@@ -48,6 +48,12 @@
 
     <profiles>
         <profile>
+            <id>examples</id>
+            <modules>
+                <module>examples/graaljs</module>
+            </modules>
+        </profile>
+        <profile>
             <id>wasm</id>
             <modules>
                 <module>tessera-wasm</module>
@@ -141,6 +147,7 @@
     </profiles>
 
     <properties>
+        <graalvm.version>25.6.5.1</graalvm.version>
         <maven.compiler.release>25</maven.compiler.release>
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>

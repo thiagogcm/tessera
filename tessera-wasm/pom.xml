@@ -13,10 +13,6 @@
     <name>Tessera Browser Backend</name>
     <description>Experimental Java browser rendering through GraalVM Web Image.</description>
 
-    <properties>
-        <webimage.version>25.5.5.0.3</webimage.version>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>
@@ -26,7 +22,7 @@
         <dependency>
             <groupId>org.graalvm.sdk</groupId>
             <artifactId>webimage-preview</artifactId>
-            <version>${webimage.version}</version>
+            <version>${graalvm.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>

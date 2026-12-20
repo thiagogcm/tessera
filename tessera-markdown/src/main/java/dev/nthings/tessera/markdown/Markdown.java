@@ -5,6 +5,8 @@ import dev.nthings.tessera.core.DocumentContent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.commonmark.Extension;
@@ -53,16 +55,19 @@ public final class Markdown {
           .build();
 
   private final Map<String, Function<Fence, ? extends DocumentContent>> fences;
+  private final CodeHighlighter highlighter;
   private final UnaryOperator<String> urlResolver;
   private final boolean permalinks;
   private final boolean smartPunctuation;
 
   private Markdown(
       Map<String, Function<Fence, ? extends DocumentContent>> fences,
+      CodeHighlighter highlighter,
       UnaryOperator<String> urlResolver,
       boolean permalinks,
       boolean smartPunctuation) {
     this.fences = Map.copyOf(fences);
+    this.highlighter = Objects.requireNonNull(highlighter);
     this.urlResolver = urlResolver;
     this.permalinks = permalinks;
     this.smartPunctuation = smartPunctuation;
@@ -70,7 +75,8 @@ public final class Markdown {
 
   /// Markdown with no fence renderers and URLs kept as written.
   public static Markdown of() {
-    return new Markdown(Map.of(), UnaryOperator.identity(), false, false);
+    return new Markdown(
+        Map.of(), (code, language) -> Optional.empty(), UnaryOperator.identity(), false, false);
   }
 
   /// Returns a copy that renders fenced code blocks of `language`, such as `mermaid`, with
@@ -84,21 +90,28 @@ public final class Markdown {
     }
     var copy = new HashMap<>(fences);
     copy.put(language.strip().toLowerCase(java.util.Locale.ROOT), renderer);
-    return new Markdown(copy, urlResolver, permalinks, smartPunctuation);
+    return new Markdown(copy, highlighter, urlResolver, permalinks, smartPunctuation);
+  }
+
+  /// Uses `highlighter` for language-tagged fences without a dedicated [#withFence] renderer.
+  /// Indented code and untagged fences always use the built-in code block.
+  @CheckReturnValue
+  public Markdown withHighlighter(CodeHighlighter highlighter) {
+    return new Markdown(fences, highlighter, urlResolver, permalinks, smartPunctuation);
   }
 
   /// Returns a copy that passes every link and image URL through `resolver` before it is placed,
   /// such as to turn `../guide.md#install` into `/guide/#install`.
   @CheckReturnValue
   public Markdown withUrlResolver(UnaryOperator<String> resolver) {
-    return new Markdown(fences, resolver, permalinks, smartPunctuation);
+    return new Markdown(fences, highlighter, resolver, permalinks, smartPunctuation);
   }
 
   /// Returns a copy that ends each heading below the first level with a link to itself; see
   /// [dev.nthings.tessera.components.Heading#permalink()].
   @CheckReturnValue
   public Markdown withHeadingPermalinks() {
-    return new Markdown(fences, urlResolver, true, smartPunctuation);
+    return new Markdown(fences, highlighter, urlResolver, true, smartPunctuation);
   }
 
   /// Returns a copy that turns straight quotes into curly ones, `--` into an en dash, `---` into an
@@ -106,7 +119,7 @@ public final class Markdown {
   /// punctuation, so links to them stay the same.
   @CheckReturnValue
   public Markdown withSmartPunctuation() {
-    return new Markdown(fences, urlResolver, permalinks, true);
+    return new Markdown(fences, highlighter, urlResolver, permalinks, true);
   }
 
   /// Parses `source` into its front matter and document body. Parsing never fails: text that is not
@@ -114,7 +127,8 @@ public final class Markdown {
   public MarkdownPage parse(String source) {
     var document = (Document) PARSER.parse(source);
     var converter =
-        new MarkdownConverter(source, fences, urlResolver, permalinks, smartPunctuation);
+        new MarkdownConverter(
+            source, fences, highlighter, urlResolver, permalinks, smartPunctuation);
     return new MarkdownPage(converter.frontMatter(document), converter.body(document));
   }
 

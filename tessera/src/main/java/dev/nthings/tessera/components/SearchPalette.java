@@ -112,6 +112,41 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
     }
   }
 
+  /// Relative importance of each field. Zero excludes a field from matching.
+  public record Ranking(int title, int keywords, int description, int body) {
+    public static final Ranking DEFAULT = new Ranking(8, 4, 2, 1);
+
+    public Ranking {
+      if (title < 0
+          || keywords < 0
+          || description < 0
+          || body < 0
+          || (title == 0 && keywords == 0 && description == 0 && body == 0)) {
+        throw new IllegalArgumentException(
+            "Search weights must be nonnegative with at least one positive weight");
+      }
+    }
+  }
+
+  private @Nullable String indexUrl;
+  private Ranking ranking = Ranking.DEFAULT;
+
+  /// On static pages, search a generated site index on demand. Authored items remain available
+  /// while the query is empty or the index is unavailable.
+  public SearchPalette index(String url) {
+    if (url.isBlank()) {
+      throw new IllegalArgumentException("Search index URL cannot be blank");
+    }
+    indexUrl = url;
+    return this;
+  }
+
+  /// Sets the field weights for indexed search.
+  public SearchPalette ranking(Ranking weights) {
+    ranking = weights;
+    return this;
+  }
+
   private final ElementRef dialog = ElementRef.scoped("dialog");
   private List<Shortcut> shortcuts = List.of(Shortcut.MOD_K, Shortcut.SLASH);
   private String placeholder = "Search documentation, routes, and sections...";
@@ -325,6 +360,19 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
             .child(resultsContainer)
             .child(footerEl);
     if (!live) {
+      var url = indexUrl;
+      if (url != null) {
+        root.attr("data-search-index", url)
+            .attr(
+                "data-search-weights",
+                ranking.title()
+                    + " "
+                    + ranking.keywords()
+                    + " "
+                    + ranking.description()
+                    + " "
+                    + ranking.body());
+      }
       // Portable expansion marks the host `is="tessera-search"` so static pages load its script.
       AuthoringAccess.tag(root).behavior = BundledBehavior.SEARCH;
     }

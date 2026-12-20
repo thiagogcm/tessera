@@ -34,16 +34,20 @@ final class HtmlWriter {
     // Null for inline output.
     private final @Nullable Asset stylesheet;
     private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
-    private final String moduleBase;
+    private final Map<String, String> entryPaths = new LinkedHashMap<>();
     private final List<Asset> vendored = new ArrayList<>();
 
     /// Resources for `css` and every module in `behaviors`, in order; a repeated behavior is
     /// encoded once.
     Resources(String css, OutputMode outputMode, Iterable<PageScript> behaviors) {
       this.css = css;
-      moduleBase = ScriptModules.base(outputMode);
+      var moduleBase = ScriptModules.base(outputMode);
       for (var module : ScriptModules.imported(behaviors)) {
-        vendored.add(Asset.text(ScriptModules.path(moduleBase, module), module.source()));
+        var directory = ScriptModules.directory(moduleBase, module);
+        entryPaths.put(module.name(), directory + module.entry());
+        for (var file : module.files()) {
+          vendored.add(new Asset(directory + file.path(), file.contentType(), file.contentView()));
+        }
       }
       switch (outputMode) {
         case OutputMode.External(var base) -> {
@@ -70,8 +74,8 @@ final class HtmlWriter {
     }
 
     /// The import map resolving the vendored modules `behaviors` import, or null for none.
-    private @Nullable String importMap(List<PageScript> behaviors) {
-      return ScriptModules.importMap(behaviors, moduleBase);
+    @Nullable String importMap(List<PageScript> behaviors) {
+      return ScriptModules.importMap(behaviors, entryPaths);
     }
 
     /// The path of `behavior`'s module, which must be one these resources were built with.

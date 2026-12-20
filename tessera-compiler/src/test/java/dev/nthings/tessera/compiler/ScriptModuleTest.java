@@ -12,8 +12,12 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -52,11 +56,12 @@ class ScriptModuleTest {
     var map = home.element("script[type=importmap]");
     var imports = Json.parse(map.data()).get("imports");
     var chartPath = imports.get("chart").string();
-    assertThat(chartPath).matches("/static/modules/chart-[a-z0-9]+\\.js");
-    assertThat(site.assets().get(chartPath).textContent()).isEqualTo(CHART.source());
+    assertThat(chartPath).matches("/static/modules/chart-[a-z0-9]+/index\\.js");
+    assertThat(site.assets().get(chartPath).textContent())
+        .isEqualTo(CHART.files().getFirst().textContent());
     assertThat(site.assets().get(chartPath).contentType()).startsWith("text/javascript");
     assertThat(site.assets().get(imports.get("@acme/dates").string()).textContent())
-        .isEqualTo(DATES.source());
+        .isEqualTo(DATES.files().getFirst().textContent());
     assertThat(home.html().indexOf("type=\"importmap\""))
         .isLessThan(home.html().indexOf("type=\"module\""));
     assertThat(RenderedPage.of(site, "/plain").elements("script[type=importmap]")).isEmpty();
@@ -81,6 +86,38 @@ class ScriptModuleTest {
             .withImports(ScriptModule.of("chart", "export function draw() { return 2; }"));
 
     assertThat(importPath(changed)).isNotEqualTo(importPath(chartScript()));
+  }
+
+  @Test
+  void preservesRelativeImportsAndVersionsBinaryDependencies(@TempDir Path root)
+      throws IOException {
+    Files.createDirectories(root.resolve("chunks"));
+    Files.writeString(root.resolve("main.mjs"), "import './chunks/lazy.js';");
+    Files.writeString(
+        root.resolve("chunks/lazy.js"),
+        "export default new URL('../image.wasm', import.meta.url);");
+    var image = root.resolve("image.wasm");
+    Files.write(image, new byte[] {0, -1});
+    var script = PageScript.of("consumer", "import 'chart';");
+    var first = script.withImports(ScriptModule.directory("chart", root, "main.mjs"));
+    Files.write(image, new byte[] {1});
+    var second = script.withImports(ScriptModule.directory("chart", root, "main.mjs"));
+    var entry = importPath(first);
+    assertThat(entry).endsWith("/main.mjs").isNotEqualTo(importPath(second));
+    var page = Compiler.forPage().compile(PageDocument.of("Home", widget(first)));
+    var base = entry.substring(0, entry.lastIndexOf('/') + 1);
+    assertThat(page.assets())
+        .extracting(Asset::path)
+        .containsExactlyInAnyOrder(entry, base + "chunks/lazy.js", base + "image.wasm");
+    var wasm =
+        page.assets().stream()
+            .filter(asset -> asset.path().endsWith(".wasm"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(wasm.content()).containsExactly(0, -1);
+    assertThat(wasm.contentType()).isEqualTo("application/wasm");
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> ScriptModule.directory("chart", root, "../main.mjs"));
   }
 
   private static String importPath(PageScript script) {

@@ -1,17 +1,99 @@
 const normalize = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
+// Keep matching independent of rendering. The page's metadata is shared by its sections.
+function indexPage(page) {
+  const url = new URL(page.url, location.origin);
+  if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) return [];
+  const keywords = normalize(page.keywords.join(" "));
+  const description = normalize(page.description ?? "");
+  const pageTitle = normalize(page.title);
+  function entry(title, text, id) {
+    const href = id ? url.href + "#" + encodeURIComponent(id) : url.href;
+    return {
+      href, title, text, description: page.description,
+      parent: id ? page.title : "", pageTitle,
+      fields: [normalize(title), keywords, description, normalize(text)],
+    };
+  }
+  return [
+    entry(page.title, page.text),
+    ...page.headings.map(({ title, text, id }) => entry(title, text, id)),
+  ];
+}
+
+function score(entry, terms, weights) {
+  let total = 0;
+  let local = !entry.parent;
+  for (const term of terms) {
+    let best = 0;
+    for (const [i, field] of entry.fields.entries()) {
+      if (weights[i] && field.includes(term)) {
+        best = Math.max(best, weights[i]);
+        if (i === 0 || i === 3) local = true;
+      }
+    }
+    if (!best && entry.parent && entry.pageTitle.includes(term)) best = weights[0];
+    if (!best) return 0;
+    total += best;
+  }
+  return local ? total : 0;
+}
+
+function snippet(entry, terms) {
+  const body = entry.fields[3];
+  const match = terms.find(term => body.includes(term));
+  if (!match) return entry.description || entry.text.slice(0, 140);
+  const offset = body.indexOf(match);
+  // Normalization can change string length. Locate the match in the original text.
+  let start = 0;
+  let end = 0;
+  let position = 0;
+  for (const char of entry.text) {
+    if (position < offset - 50) start += char.length;
+    if (position >= offset + Math.max(90, match.length)) break;
+    end += char.length;
+    position += normalize(char).length;
+  }
+  return (start ? "…" : "") + entry.text.slice(start, end) + (end < entry.text.length ? "…" : "");
+}
+
+function resultLink(entry, terms) {
+  const link = document.createElement("a");
+  link.className = "palette-item";
+  link.href = entry.href;
+  const main = document.createElement("div");
+  main.className = "palette-item-main";
+  const title = document.createElement("span");
+  title.className = "palette-item-title";
+  title.textContent = entry.parent ? entry.parent + " › " + entry.title : entry.title;
+  const summary = document.createElement("span");
+  summary.className = "palette-item-desc";
+  summary.textContent = snippet(entry, terms);
+  main.append(title, summary);
+  link.append(main);
+  return { link };
+}
+
 class TesseraSearch extends HTMLDialogElement {
   #controller;
   #input;
   #entries;
   #empty;
+  #fallback;
+  #index;
+  #loading = false;
+  #results;
+  #weights;
 
   connectedCallback() {
     this.#controller = new AbortController();
     const { signal } = this.#controller;
     this.#input = this.querySelector("input[type=search]");
     this.#empty = this.querySelector(".palette-empty");
-    this.#entries = Array.from(this.querySelectorAll(".palette-item"), (link) => ({
+    this.#results = document.createElement("div");
+    this.#empty.before(this.#results);
+    this.#weights = this.dataset.searchWeights?.split(" ").map(Number);
+    this.#fallback = Array.from(this.querySelectorAll(".palette-item"), (link) => ({
       link,
       text: normalize(`${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
     }));
@@ -33,16 +115,54 @@ class TesseraSearch extends HTMLDialogElement {
 
   disconnectedCallback() {
     this.#controller.abort();
+    this.#results.remove();
+    this.#input.removeAttribute("aria-busy");
+    this.#loading = false;
   }
 
   #visibleEntries() {
     return this.#entries.filter(({ link }) => !link.hidden);
   }
 
+  async #load(url) {
+    this.#loading = true;
+    const { signal } = this.#controller;
+    this.#input.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch(url, { signal });
+      if (!response.ok) return;
+      const pages = await response.json();
+      if (signal.aborted) return;
+      this.#index = pages.flatMap(indexPage);
+    } catch {
+      // Offline and invalid indexes leave the authored links searchable.
+    } finally {
+      if (!signal.aborted) {
+        this.#input.removeAttribute("aria-busy");
+        this.#loading = false;
+        if (this.#index) this.#filter();
+      }
+    }
+  }
+
   #filter() {
     const terms = normalize(this.#input.value).trim().split(/\s+/).filter(Boolean);
-    for (const { link, text } of this.#entries) {
-      link.hidden = !terms.every((term) => text.includes(term));
+    const url = this.dataset.searchIndex;
+    if (terms.length && url && !this.#index && !this.#loading) void this.#load(url);
+    const indexed = terms.length && this.#index;
+    for (const { link, text } of this.#fallback) {
+      link.hidden = Boolean(indexed) || !terms.every((term) => text.includes(term));
+    }
+    this.#results.replaceChildren();
+    if (indexed) {
+      this.#entries = this.#index
+        .map(entry => ({ entry, score: score(entry, terms, this.#weights) }))
+        .filter(result => result.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ entry }) => resultLink(entry, terms));
+      for (const { link } of this.#entries) this.#results.append(link);
+    } else {
+      this.#entries = this.#fallback;
     }
     this.#empty.hidden = this.#visibleEntries().length !== 0;
   }

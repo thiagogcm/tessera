@@ -35,6 +35,10 @@ final class SiteArtifacts {
     var directories = new LinkedHashSet<String>();
     for (var file : hashedFiles) {
       var directory = file.substring(0, file.lastIndexOf('/'));
+      var modules = directory.lastIndexOf("/modules/");
+      if (modules >= 0) {
+        directory = directory.substring(0, modules + "/modules".length());
+      }
       var prefix = directory + "/";
       var onlyHashed =
           !directory.isEmpty()
@@ -83,6 +87,19 @@ final class SiteArtifacts {
       sb.append("  {\n");
       sb.append("    \"path\": \"").append(escapeJson(route.path())).append("\",\n");
       sb.append("    \"title\": \"").append(escapeJson(title)).append("\"");
+      var text = new SearchText(preparedPages.get(i));
+      sb.append(",\n    \"url\": \"")
+          .append(escapeJson(route.documentUri().toASCIIString()))
+          .append('"');
+      sb.append(",\n    \"text\": \"").append(escapeJson(text.introduction())).append('"');
+      sb.append(",\n    \"keywords\": [");
+      for (var j = 0; j < route.keywords().size(); j++) {
+        if (j > 0) {
+          sb.append(", ");
+        }
+        sb.append('"').append(escapeJson(route.keywords().get(j))).append('"');
+      }
+      sb.append(']');
       var routeDesc = route.document().description();
       if (routeDesc != null) {
         sb.append(",\n    \"description\": \"").append(escapeJson(routeDesc)).append("\"");
@@ -100,6 +117,9 @@ final class SiteArtifacts {
             .append(escapeJson(heading.title()))
             .append("\", \"level\": ")
             .append(heading.level())
+            .append(", \"text\": \"")
+            .append(escapeJson(text.section(heading)))
+            .append('"')
             .append("}");
       }
       sb.append("]\n");

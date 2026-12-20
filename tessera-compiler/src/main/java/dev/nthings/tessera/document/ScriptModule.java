@@ -1,17 +1,22 @@
 package dev.nthings.tessera.document;
 
+import dev.nthings.tessera.compiler.Asset;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /// A third-party ES module, such as a chart or date library, that a [PageScript] imports by
 /// [#name]. Declare it with [PageScript#withImports(ScriptModule...)]. The compiler publishes the
-/// source as a content-hashed file under `<assetBase>/modules/` on the site's own origin, and each
-/// page that runs an importing script gets a `<script type="importmap">` that maps the name to that
-/// file, so the script can write `import { format } from "date-fns";`.
+/// files in a content-hashed directory under `<assetBase>/modules/` on the site's own origin, and
+/// each page that runs an importing script gets a `<script type="importmap">` that maps the name to
+/// that file, so the script can write `import { format } from "date-fns";`.
 ///
 /// A vendored module that imports another vendored module by name works when the page script
 /// declares both. Two different modules with one name in one compilation are reported as
@@ -19,8 +24,11 @@ import java.util.regex.Pattern;
 ///
 /// @param name the bare import specifier, such as `chart` or `@scope/lib`: letters, digits, `.`,
 ///   `_`, `-` and `/`, not starting with `.` or `/`, with an optional leading `@scope/`
-/// @param source the module's JavaScript source
-public record ScriptModule(String name, String source) {
+/// @param entry the entry asset's path within the module, such as `/index.js`
+/// @param files the entry and its dependencies, rooted at the module's own directory
+public record ScriptModule(String name, String entry, List<Asset> files) {
+
+  private static final Pattern SAFE_PATH = Pattern.compile("(/[a-zA-Z0-9_@~-][a-zA-Z0-9_.@~-]*)+");
 
   private static final Pattern NAME =
       Pattern.compile(
@@ -31,17 +39,50 @@ public record ScriptModule(String name, String source) {
     if (!NAME.matcher(name).matches() || name.contains("..")) {
       throw new IllegalArgumentException("Script module name must be a bare specifier: " + name);
     }
+    files = files.stream().sorted(Comparator.comparing(Asset::path)).toList();
+    var paths = new HashSet<String>();
+    for (var file : files) {
+      if (!SAFE_PATH.matcher(file.path()).matches() || !paths.add(file.path())) {
+        throw new IllegalArgumentException("Invalid or duplicate module path: " + file.path());
+      }
+    }
+    if (!paths.contains(entry) || !(entry.endsWith(".js") || entry.endsWith(".mjs"))) {
+      throw new IllegalArgumentException("Missing JavaScript entry: " + entry);
+    }
+    for (var path : paths) {
+      for (int slash = path.indexOf('/', 1); slash >= 0; slash = path.indexOf('/', slash + 1)) {
+        if (paths.contains(path.substring(0, slash))) {
+          throw new IllegalArgumentException("Module file also used as a directory: " + path);
+        }
+      }
+    }
+  }
+
+  /// Snapshots a browser build, preserving relative imports and binary resources. Pass the entry
+  /// relative to the build directory. Symbolic links are skipped.
+  public static ScriptModule directory(String name, Path directory, String entry) {
+    try (var paths = Files.walk(directory)) {
+      var files =
+          paths
+              .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+              .map(path ->
+                  Asset.file("/" + directory.relativize(path).toString().replace('\\', '/'), path))
+              .toList();
+      return new ScriptModule(name, "/" + entry, files);
+    } catch (IOException error) {
+      throw new UncheckedIOException("Cannot read module directory " + directory, error);
+    }
   }
 
   /// The module `name` with `source`.
   public static ScriptModule of(String name, String source) {
-    return new ScriptModule(name, source);
+    return new ScriptModule(name, "/index.js", List.of(Asset.text("/index.js", source)));
   }
 
   /// Reads `source` as UTF-8 now. Throws UncheckedIOException if the file cannot be read.
   public static ScriptModule file(String name, Path source) {
     try {
-      return new ScriptModule(name, Files.readString(source, StandardCharsets.UTF_8));
+      return of(name, Files.readString(source, StandardCharsets.UTF_8));
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot read script module " + source, e);
     }
@@ -50,6 +91,6 @@ public record ScriptModule(String name, String source) {
   /// Loads the module source bundled as `resource`, resolved relative to the package of `anchor`.
   /// Throws IllegalArgumentException if the resource is missing.
   public static ScriptModule fromResource(String name, Class<?> anchor, String resource) {
-    return new ScriptModule(name, PageScript.readResource(anchor, resource));
+    return of(name, PageScript.readResource(anchor, resource));
   }
 }

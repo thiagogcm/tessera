@@ -25,7 +25,7 @@ var document =
 var route = SiteRoute.of("/guide", document);
 ```
 
-`parse` never fails. It returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. Portable containers such as `Prose` do not accept it.
+`parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. Portable containers such as `Prose` do not accept it.
 
 ## Read front matter
 
@@ -38,7 +38,9 @@ Front matter is YAML between `---` lines at the top of the file.
 | `frontMatter().values()` | All keys with their values as strings |
 | `frontMatter().yaml()` | The raw YAML, for a YAML library when you need nested maps or typed values |
 
-A page without front matter returns `FrontMatter.NONE`.
+A page without front matter returns `FrontMatter.NONE`. The parser reads block lists and inline lists such as `tags: ["Java, JVM", web]`. Dates, booleans and numbers stay strings. Use `frontMatter().yaml()` for nested structures. Invalid YAML, duplicate keys and non-mapping roots throw `IllegalArgumentException`. You can also read a standalone YAML mapping with `FrontMatter.parse(yaml)`.
+
+Pass the tags to site search with `route.withKeywords(page.frontMatter().list("tags"))`.
 
 ## Supported syntax
 

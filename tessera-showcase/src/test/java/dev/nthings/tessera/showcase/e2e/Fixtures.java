@@ -24,6 +24,7 @@ import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
@@ -51,6 +52,7 @@ final class Fixtures {
   /// Every compiled fixture site by name.
   static Map<String, CompiledSite> all() {
     var sites = new LinkedHashMap<String, CompiledSite>();
+    sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
@@ -73,6 +75,22 @@ final class Fixtures {
         .withOutputMode(OutputMode.inline())
         .withTheme(theme)
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
+  }
+
+  private static CompiledSite indexedSearch() {
+    var palette = SearchPalette.of().index("search-index.json").item("Pages", "/", "Fallback");
+    var body =
+        DocumentElement.of(
+                main()
+                    .children(
+                        palette.triggerButton(),
+                        p("Installation overview"),
+                        Section.of("setup", "Installation")
+                            .child(p("Enable café mode for <widgets>.")),
+                        Section.of("settings", "Settings").child(p("Configure shortcuts."))))
+            .child(Documents.deferred(palette, 10));
+    var route = SiteRoute.of("/", PageDocument.of("Guide", body)).withKeywords(List.of("manual"));
+    return Compiler.forSite().withOutputMode(OutputMode.inline()).compile(SiteDefinition.of(route));
   }
 
   /// Two independent palettes whose links point at headings on the same page.

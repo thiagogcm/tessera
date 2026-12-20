@@ -13,7 +13,7 @@ import java.util.List;
 /// `<script type="module">`.
 ///
 /// @param imports the vendored [ScriptModule]s the module imports by name. Each is published as a
-///   content-hashed file, and the page's import map resolves its name.
+///   content-hashed directory, and the page's import map resolves its name.
 public record PageScript(String id, String module, List<ScriptModule> imports) {
 
   public PageScript {

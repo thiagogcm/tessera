@@ -78,6 +78,27 @@ class MarkdownTest {
     }
 
     @Test
+    void readsFlowSequencesAndQuotedScalars() {
+      var front =
+          MARKDOWN
+              .parse(
+                  """
+                  ---
+                  title: "One: two"
+                  tags: [ "java, web", 'it''s', 007, true ] # comment
+                  empty: []
+                  nested: {foo: bar}
+                  ---
+                  """)
+              .frontMatter();
+      assertThat(front.list("tags")).containsExactly("java, web", "it's", "007", "true");
+      assertThat(front.value("title")).hasValue("One: two");
+      assertThat(front.values()).containsKey("empty").doesNotContainKey("nested");
+      assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse("tags: [oops"));
+      assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse("a: 1\na: 2"));
+    }
+
+    @Test
     @DisplayName("is empty without a front matter block")
     void noFrontMatter() {
       assertThat(MARKDOWN.parse("# Title").frontMatter()).isEqualTo(FrontMatter.NONE);

@@ -152,6 +152,26 @@ class SearchIT {
         .isInViewport();
   }
 
+  @BrowserTest
+  @DisplayName("indexed results rank headings, match tags, and display prose as text")
+  void searchesSections(Session session) {
+    session.open("/fixtures/indexed/");
+    var dialog = openSearch(session);
+    var query = dialog.getByRole(AriaRole.SEARCHBOX);
+    var links = dialog.getByRole(AriaRole.LINK);
+    query.fill("installation");
+    assertThat(links).hasCount(2);
+    assertThat(links.first()).hasAttribute("href", Pattern.compile("#setup$"));
+    query.fill("manual cafe");
+    assertThat(links).hasCount(1);
+    assertThat(links.first()).containsText("café mode for <widgets>");
+    query.press("ArrowDown");
+    assertThat(links.first()).isFocused();
+    query.fill("");
+    assertThat(links).hasCount(1);
+    assertThat(links.first()).containsText("Fallback");
+  }
+
   private static Locator openSearch(Session session) {
     var page = session.page();
     page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(SEARCH_BUTTON)).click();

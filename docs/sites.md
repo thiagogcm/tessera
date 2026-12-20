@@ -63,7 +63,7 @@ Compile a standalone page with external assets:
 var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
 ```
 
-Vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>.js` in both modes, under `/assets` for inline output; see [Import a vendored module](documents.md#import-a-vendored-module).
+Vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>` in both modes, under `/assets` for inline output; see [Import a vendored module](documents.md#import-a-vendored-module).
 
 Asset base paths must be absolute URL paths; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
@@ -207,7 +207,19 @@ DocumentElement.of(Elements.main().child(search.triggerButton()))
     .child(Documents.deferred(search, 10));
 ```
 
-`SearchPalette` filters its rendered links in the browser without fetching `search-index.json` or calling a backend endpoint. `search-index.json` is emitted separately for external search consumers.
+By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
+
+```java
+var guide = SiteRoute.of("/guide", document).withKeywords(List.of("manual", "setup"));
+var routes = List.of(home, guide);
+var search = SiteNavigation.searchPalette(routes, "Pages")
+    .index("/search-index.json")
+    .ranking(new SearchPalette.Ranking(8, 4, 2, 1));
+```
+
+The first nonempty query loads the index. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
+
+Each JSON entry has a logical `path`, published `url`, `title`, optional `description`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
 
 The trigger lists the palette's shortcuts in `aria-keyshortcuts` and shows a hint for the first one. `shortcuts(Shortcut.MOD_K, Shortcut.SLASH)` is the default; `Shortcut.ALT_K` also sets `accesskey="k"`, and `shortcuts()` with no arguments leaves only the button.
 

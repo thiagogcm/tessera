@@ -107,12 +107,12 @@ jwebserver -b 127.0.0.1 -d target/site -p 8082
 
 Open `http://localhost:8082/` and follow the link to the guide page. The output directory contains:
 
-| File                       | Purpose                             |
-| -------------------------- | ----------------------------------- |
-| `index.html`               | Home page                           |
-| `guide/index.html`         | Guide page                          |
-| `assets/styles-<hash>.css` | Shared, content-hashed stylesheet   |
-| `search-index.json`        | Route and outlined heading metadata |
+| File                       | Purpose                                   |
+| -------------------------- | ----------------------------------------- |
+| `index.html`               | Home page                                 |
+| `guide/index.html`         | Guide page                                |
+| `assets/styles-<hash>.css` | Shared, content-hashed stylesheet         |
+| `search-index.json`        | Page and section search text and metadata |
 
 Upload the entire output directory to your static host. These examples assume hosting at the origin root; enable directory indexes and redirect `/guide` to `/guide/` so relative URLs resolve consistently. See [Sites](sites.md#publish-and-preview) for preview server APIs and hosting details.
 

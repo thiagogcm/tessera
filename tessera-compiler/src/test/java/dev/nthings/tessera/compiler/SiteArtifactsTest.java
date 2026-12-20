@@ -9,6 +9,7 @@ import static dev.nthings.tessera.support.SiteFixtures.documentationRoutes;
 
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Heading;
+import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;
@@ -139,6 +140,33 @@ class SiteArtifactsTest {
         .containsExactly(
             tuple("quickstart", "Quick Start", 2), tuple("config", "Configuration", 3));
     assertThat(index.get(2).get("headings").list()).isEmpty();
+  }
+
+  @Test
+  void partitionsProseAndExcludesPageChrome() {
+    var body =
+        main()
+            .children(
+                Elements.nav().text("Menu"),
+                p("Intro"),
+                p().attr("data-search-ignore", "").text("Ignored"),
+                Elements.pre().text("Example"),
+                Section.of("one", "One").child(p("First")),
+                Section.of("two", "Two").child(p("Second")));
+    var route =
+        SiteRoute.of("/café", PageDocument.of("Test", body))
+            .withKeywords(List.of("a\"b", "tag"))
+            .withTitle("Example");
+    var site = Compiler.forSite().compile(SiteDefinition.of(route));
+    var entry = Json.parse(site.searchIndexJson()).list().getFirst();
+    assertThat(entry.get("url").string()).isEqualTo("/caf%C3%A9/");
+    assertThat(entry.get("keywords").list())
+        .extracting(item -> item.string())
+        .containsExactly("a\"b", "tag");
+    assertThat(entry.get("text").string()).isEqualTo("Intro");
+    assertThat(entry.get("headings").list())
+        .extracting(item -> item.get("text").string())
+        .containsExactly("First", "Second");
   }
 
   @Test

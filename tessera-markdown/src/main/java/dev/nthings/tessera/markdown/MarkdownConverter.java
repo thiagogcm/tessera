@@ -49,7 +49,6 @@ import org.commonmark.ext.footnotes.FootnoteDefinition;
 import org.commonmark.ext.footnotes.FootnoteReference;
 import org.commonmark.ext.footnotes.InlineFootnote;
 import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
-import org.commonmark.ext.front.matter.YamlFrontMatterVisitor;
 import org.commonmark.ext.gfm.alerts.Alert;
 import org.commonmark.ext.gfm.alerts.AlertTitle;
 import org.commonmark.ext.gfm.strikethrough.Strikethrough;
@@ -140,7 +139,7 @@ final class MarkdownConverter {
       yaml.append(source, span.getInputIndex(), span.getInputIndex() + span.getLength())
           .append('\n');
     }
-    return new FrontMatter(yaml.toString(), YamlFrontMatterVisitor.readData(document));
+    return FrontMatter.parse(yaml.toString());
   }
 
   DocumentContent body(Document document) {

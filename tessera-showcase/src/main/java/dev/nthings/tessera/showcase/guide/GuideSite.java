@@ -82,6 +82,7 @@ public final class GuideSite {
     var search =
         SearchPalette.of()
             .scopeId("guide-search")
+            .index("/search-index.json")
             .item("Pages", "/", "Home")
             .item("Guide", "/guide/#installation", "Installation")
             .item("Guide", "/guide/#publishing", "Publishing");

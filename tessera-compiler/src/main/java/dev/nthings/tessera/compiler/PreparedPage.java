@@ -102,11 +102,11 @@ final class PreparedPage {
 
   /// The deployment headers of this page: the bundle CSP under external output, allowing the page's
   /// import map by hash; otherwise none.
-  Map<String, String> responseHeaders(OutputMode mode) {
+  Map<String, String> responseHeaders(OutputMode mode, HtmlWriter.Resources resources) {
     if (bundleBootstrap == null || !(mode instanceof OutputMode.External)) {
       return Map.of();
     }
-    var importMap = ScriptModules.importMap(behaviors, ScriptModules.base(mode));
+    var importMap = resources.importMap(behaviors);
     return importMap == null
         ? BundlePublication.HEADERS
         : Map.of(

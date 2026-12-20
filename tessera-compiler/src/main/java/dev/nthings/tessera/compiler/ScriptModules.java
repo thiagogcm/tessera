@@ -11,6 +11,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Publishes the vendored [ScriptModule]s that page scripts import, and writes the import map that
@@ -27,10 +29,23 @@ final class ScriptModules {
     };
   }
 
-  /// `<base>/modules/<sanitized name>-<content hash>.js`.
-  static String path(String base, ScriptModule module) {
-    return HtmlWriter.hashedPath(
-        base + "/modules", Fnv1a64.sanitizeIdentifier(module.name()), module.source(), ".js");
+  /// Hash the whole tree so a change to a lazy chunk also invalidates its importers.
+  static String directory(String base, ScriptModule module) {
+    var hash = Fnv1a64.updateText(Fnv1a64.OFFSET_BASIS, module.name());
+    for (var file : module.files()) {
+      hash = Fnv1a64.updateText(hash, file.path());
+      hash = Fnv1a64.updateText(hash, file.contentType());
+      var bytes = file.contentView();
+      hash = Fnv1a64.updateInt(hash, bytes.length);
+      for (var value : bytes) {
+        hash = Fnv1a64.updateByte(hash, value);
+      }
+    }
+    return base
+        + "/modules/"
+        + Fnv1a64.sanitizeIdentifier(module.name())
+        + "-"
+        + Fnv1a64.toBase36Hash(hash);
   }
 
   /// The modules `scripts` import, each name once, in first-import order.
@@ -69,9 +84,9 @@ final class ScriptModules {
     return List.copyOf(reported.values());
   }
 
-  /// The JSON import map mapping each module `scripts` import to its path under `base`, or null
-  /// when they import none.
-  static @Nullable String importMap(Iterable<PageScript> scripts, String base) {
+  /// The JSON import map mapping each module `scripts` import to its published entry, or null when
+  /// they import none.
+  static @Nullable String importMap(Iterable<PageScript> scripts, Map<String, String> entryPaths) {
     var modules = imported(scripts);
     if (modules.isEmpty()) {
       return null;
@@ -85,7 +100,7 @@ final class ScriptModules {
       json.append('"')
           .append(SiteArtifacts.escapeJson(module.name()))
           .append("\":\"")
-          .append(SiteArtifacts.escapeJson(path(base, module)))
+          .append(SiteArtifacts.escapeJson(Objects.requireNonNull(entryPaths.get(module.name()))))
           .append('"');
     }
     return json.append("}}").toString();

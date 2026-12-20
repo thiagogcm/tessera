@@ -109,8 +109,8 @@ public final class Markdown {
     return new Markdown(fences, urlResolver, permalinks, true);
   }
 
-  /// Parses `source` into its front matter and document body. Parsing never fails: text that is not
-  /// valid Markdown syntax stays text.
+  /// Parses `source` into its front matter and document body. Invalid YAML throws
+  /// IllegalArgumentException.
   public MarkdownPage parse(String source) {
     var document = (Document) PARSER.parse(source);
     var converter =

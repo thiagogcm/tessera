@@ -2,6 +2,7 @@ module dev.nthings.tessera.markdown {
   requires transitive dev.nthings.tessera.compiler;
   requires static transitive com.google.errorprone.annotations;
   requires static transitive org.jspecify;
+  requires org.snakeyaml.engine;
   requires org.commonmark;
   requires org.commonmark.ext.autolink;
   requires org.commonmark.ext.footnotes;

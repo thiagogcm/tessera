@@ -144,7 +144,9 @@ final class SiteCompiler {
                   page,
                   resources,
                   preloads,
-                  page.responseHeaders(output).isEmpty() ? speculation.inlineRules() : null,
+                  page.responseHeaders(output, resources).isEmpty()
+                      ? speculation.inlineRules()
+                      : null,
                   i < routes.size() ? canonicalUrl(routes.get(i), addresses.get(i)) : null);
             });
     var pages = new LinkedHashMap<String, String>(routes.size());
@@ -162,7 +164,7 @@ final class SiteCompiler {
     var pageHeaders = new LinkedHashMap<String, Map<String, String>>();
     var ruleHeaders = new LinkedHashMap<String, Map<String, String>>();
     preparedByRoute.forEach((route, page) -> {
-      var headers = page.responseHeaders(output);
+      var headers = page.responseHeaders(output, resources);
       if (!headers.isEmpty()) {
         var published = new LinkedHashMap<>(headers);
         if (externalRules != null) {

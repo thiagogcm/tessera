@@ -4,6 +4,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A route and the [PageDocument] published there. The path is normalized: it is trimmed, gains a
@@ -13,21 +14,29 @@ import org.jspecify.annotations.Nullable;
 /// Create a route with [#of(String, PageDocument)] and optionally refine it with
 /// [#withTitle(String)], which replaces the label in navigation and search without altering
 /// `<title>`. Page metadata such as the description belongs to the [PageDocument].
-public record SiteRoute(String path, PageDocument document, @Nullable String title) {
+public record SiteRoute(
+    String path, PageDocument document, @Nullable String title, List<String> keywords) {
 
   public SiteRoute {
     path = normalizePath(path);
+    keywords = List.copyOf(keywords);
   }
 
   /// Creates a route publishing `document` at `path`.
   public static SiteRoute of(String path, PageDocument document) {
-    return new SiteRoute(path, document, null);
+    return new SiteRoute(path, document, null, List.of());
   }
 
   /// Returns a copy of this route with `title` for navigation and search labels.
   @CheckReturnValue
   public SiteRoute withTitle(String title) {
-    return new SiteRoute(path, document, title);
+    return new SiteRoute(path, document, title, keywords);
+  }
+
+  /// Replaces the terms used to find this page and its sections, such as tags or synonyms.
+  @CheckReturnValue
+  public SiteRoute withKeywords(List<String> keywords) {
+    return new SiteRoute(path, document, title, keywords);
   }
 
   /// Normalizes a route path: trims it, adds a leading `/`, and removes one trailing `/` except on

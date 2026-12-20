@@ -44,7 +44,7 @@ final class PageCompiler {
         emit(prepared, resources, List.of(), null, prepared.document().canonicalUrl()),
         css,
         assets,
-        prepared.responseHeaders(outputMode));
+        prepared.responseHeaders(outputMode, resources));
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page),

@@ -122,7 +122,17 @@ var script =
         .withImports(chart);
 ```
 
-Tessera publishes each imported module from your own origin at `<assetBase>/modules/<sanitized-name>-<hash>.js`, in every output mode, and gives each page that runs an importing script a `<script type="importmap">` mapping the name to that file. A changed source gets a new URL, so the file can be cached forever. `ScriptModule.of(name, source)` and `ScriptModule.fromResource(name, anchor, resource)` build a module from a string or a classpath resource.
+Tessera publishes each imported module from your own origin at `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, in every output mode, and gives each page that runs an importing script a `<script type="importmap">` mapping the name to that file. A changed source gets a new URL, so the file can be cached forever. `ScriptModule.of(name, source)` and `ScriptModule.fromResource(name, anchor, resource)` build a module from a string or a classpath resource.
+
+For a browser build with dynamic imports, workers or Wasm files, pass the build directory and its relative entry path. Tessera copies all regular files below that directory, skips symbolic links and preserves relative URLs. Use a dedicated output directory. Changing any file changes the directory hash. Single-source modules use `index.js` as their entry.
+
+```java
+var charts = ScriptModule.directory("charts", Path.of("dist/charts"), "main.mjs");
+var script = PageScript.of("charts", "import { draw } from 'charts'; draw();")
+    .withImports(charts);
+```
+
+For generated files, construct a `ScriptModule` with a name, an entry such as `"/main.mjs"` and a list of `Asset` values rooted at the module directory. Use browser-ready JavaScript. Resolve package dependencies during bundling or declare their bare names in the same import map.
 
 - The name is a bare import specifier such as `chart` or `@scope/dates`; relative paths and URLs are rejected.
 - A vendored module that imports another vendored module by name works when the page script declares both, since the import map covers every module on the page.

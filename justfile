@@ -96,7 +96,7 @@ format-check:
 no-suppress-warnings:
     #!/usr/bin/env bash
     set -euo pipefail
-    if rg -n '@SuppressWarnings' tessera/src tessera-compiler/src tessera-markdown/src tessera-showcase/src tessera-wasm/src tessera-wasm-showcase/src; then
+    if rg -n '@SuppressWarnings' tessera/src tessera-compiler/src tessera-markdown/src examples/graaljs/src tessera-showcase/src tessera-wasm/src tessera-wasm-showcase/src; then
         echo "ERROR: @SuppressWarnings is forbidden in tessera." >&2
         exit 1
     fi
@@ -121,7 +121,7 @@ version:
 [group('release')]
 [positional-arguments]
 set-version version:
-    {{mvn}} -Pwasm org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$1" -DprocessAllModules -DgenerateBackupPoms=false
+    {{mvn}} -Pwasm,examples org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$1" -DprocessAllModules -DgenerateBackupPoms=false
 
 # Verify the JVM reactor and stage the two published modules locally.
 [group('release')]
@@ -136,3 +136,23 @@ release version next="" dry="true":
 [group('release')]
 release-watch:
     gh run watch "$(gh run list --workflow=release.yml --branch main --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+
+_shiki-build:
+    npm --prefix examples/graaljs ci --ignore-scripts --no-audit --no-fund
+    npm --prefix examples/graaljs run build
+    {{mvn}} -Pexamples -pl examples/graaljs -am compile org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath -DincludeScope=runtime -DexcludeTypes=pom -Dmdep.outputFile=target/runtime.cp
+
+# Render a Markdown file with Shiki on GraalJS, or use the built-in sample.
+[group('build')]
+[positional-arguments]
+shiki source="": _shiki-build
+    java -cp "examples/graaljs/target/classes:$(cat examples/graaljs/target/runtime.cp)" -Dshiki.source="$1" example.Demo
+
+# Compile Shiki and GraalJS into a native executable and compare its output with the JVM.
+[group('test')]
+[positional-arguments]
+shiki-native source="": (shiki source)
+    cp examples/graaljs/target/demo.html examples/graaljs/target/jvm.html
+    native-image -Ob -cp "examples/graaljs/target/classes:$(cat examples/graaljs/target/runtime.cp)" -o examples/graaljs/target/shiki-demo example.Demo
+    examples/graaljs/target/shiki-demo -Dshiki.source="$1"
+    cmp examples/graaljs/target/jvm.html examples/graaljs/target/demo.html

@@ -105,6 +105,7 @@ final class MarkdownConverter {
 
   private final String source;
   private final Map<String, Function<Fence, ? extends DocumentContent>> fences;
+  private final CodeHighlighter highlighter;
   private final UnaryOperator<String> urlResolver;
   private final boolean permalinks;
   private final boolean smartPunctuation;
@@ -117,11 +118,13 @@ final class MarkdownConverter {
   MarkdownConverter(
       String source,
       Map<String, Function<Fence, ? extends DocumentContent>> fences,
+      CodeHighlighter highlighter,
       UnaryOperator<String> urlResolver,
       boolean permalinks,
       boolean smartPunctuation) {
     this.source = source;
     this.fences = fences;
+    this.highlighter = highlighter;
     this.urlResolver = urlResolver;
     this.permalinks = permalinks;
     this.smartPunctuation = smartPunctuation;
@@ -241,12 +244,19 @@ final class MarkdownConverter {
     var info = fenced.getInfo() == null ? "" : fenced.getInfo().strip();
     var language = info.isEmpty() ? "" : info.split("\\s+", 2)[0];
     var code = trimEnd(fenced.getLiteral());
-    var renderer = fences.get(language.toLowerCase(Locale.ROOT));
+    var key = language.toLowerCase(Locale.ROOT);
+    var renderer = fences.get(key);
     if (renderer != null) {
       return new Out.Document(renderer.apply(new Fence(language, info, code)));
     }
-    var block = CodeBlock.of(code);
-    return portable(language.isEmpty() ? block : block.language(language));
+    if (language.isEmpty()) {
+      return portable(CodeBlock.of(code));
+    }
+    var highlighted = highlighter.highlight(code, key);
+    return portable(
+        highlighted.isPresent()
+            ? highlighted.orElseThrow()
+            : CodeBlock.of(code).language(language));
   }
 
   private Out table(TableBlock tableBlock) {

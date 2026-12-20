@@ -68,11 +68,14 @@ class BundleDistributionIT {
       }
     }
     Assertions.assertThat(problems).isEmpty();
-    // Nothing else is published but the site's search index: no compiler intermediates or stray
-    // build outputs.
+    // Site metadata is consumed independently of page references.
+    var headers = site.resolve("_headers");
+    var searchIndex = site.resolve("search-index.json");
+    Assertions.assertThat(Files.readString(headers)).isEqualTo(compiled.headersFile());
+    Assertions.assertThat(Files.readString(searchIndex)).isEqualTo(compiled.searchIndexJson());
     Assertions.assertThat(files())
         .filteredOn(file -> !file.toString().endsWith(".html"))
-        .filteredOn(file -> !file.equals(site.resolve("search-index.json")))
+        .filteredOn(file -> !file.equals(headers) && !file.equals(searchIndex))
         .allSatisfy(file -> Assertions.assertThat(referenced).contains(file));
   }
 

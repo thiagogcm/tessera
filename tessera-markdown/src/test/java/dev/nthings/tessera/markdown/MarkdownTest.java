@@ -2,6 +2,7 @@ package dev.nthings.tessera.markdown;
 
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.pre;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -14,6 +15,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -255,6 +257,30 @@ class MarkdownTest {
       assertThat(first(dom, "pre.mermaid").text()).isEqualTo("graph TD");
       assertThat(first(dom, "pre.mermaid").attr("data-info")).isEqualTo("mermaid theme=dark");
       assertThat(dom.select(".code-block-wrapper")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("composes portable highlighting with dedicated fences and built-in code blocks")
+    void highlightsTaggedCode() {
+      var calls = new java.util.ArrayList<String>();
+      var markdown =
+          MARKDOWN
+              .withHighlighter((code, language) -> {
+                calls.add(language);
+                return language.equals("demo") ? Optional.of(pre().text(code)) : Optional.empty();
+              })
+              .withFence("diagram", fence -> p().text("diagram"))
+              .withHeadingPermalinks()
+              .withSmartPunctuation()
+              .withUrlResolver(url -> url);
+      var source =
+          "```DEMO title=x\n<a>--\n```\n```diagram\nx\n```\n```java\nint x;\n```\n```\ny\n```\n\n    z\n";
+      var dom = render(markdown, source);
+      assertThat(calls).containsExactly("demo", "java");
+      assertThat(first(dom, "pre").text()).isEqualTo("<a>--");
+      assertThat(dom.select("p").text()).isEqualTo("diagram");
+      assertThat(dom.select(".code-line").eachText()).containsExactly("int x;", "y", "z");
+      assertThat(render(MARKDOWN, source).select(".code-block-wrapper")).hasSize(5);
     }
 
     @Test

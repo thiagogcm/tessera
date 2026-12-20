@@ -84,6 +84,33 @@ var markdown =
 
 Languages match case-insensitively on the first word of the info string. Register the element's script with a document component as described in [Documents](documents.md#contribute-a-page-script).
 
+### Highlight code during parsing
+
+`withHighlighter` takes a [CodeHighlighter](../tessera-markdown/src/main/java/dev/nthings/tessera/markdown/CodeHighlighter.java). It receives the source and lowercase language and returns a complete portable element. A dedicated `withFence` renderer takes precedence. Return `Optional.empty()` to keep the built-in `CodeBlock`. Untagged fences and indented code always use `CodeBlock`.
+
+```java
+var markdown = Markdown.of().withHighlighter((source, language) ->
+    language.equals("log")
+        ? Optional.of(pre().child(code().text(source).textColor(Tokens.TEXT_MUTED)))
+        : Optional.empty());
+```
+
+### Example: Shiki on GraalJS
+
+The [example application](../examples/graaljs/src/main/java/example/Demo.java) loads a [JavaScript bundle](../examples/graaljs/shiki.mjs) with GraalJS and uses [TokensView](../examples/graaljs/src/main/java/example/TokensView.java) to copy token text and colors into Tessera elements. Parse all pages before closing the context. The resulting pages can be compiled afterward.
+
+```java
+var highlight = js.getBindings("js").getMember("Shiki").getMember("highlight");
+var markdown = Markdown.of().withHighlighter((code, language) ->
+    TokensView.render(language, highlight.execute(code, language)));
+```
+
+Use Oracle GraalVM 25.6.5.1 (`sdk env` with SDKMAN), Node.js 20+ and npm. Run `just shiki` for Java, JSON, Bash and XML samples or `just shiki path/to/page.md` for a trusted local file. The `examples` profile keeps GraalJS out of the default build. The recipe writes `examples/graaljs/target/demo.html`.
+
+Run `just shiki-native path/to/page.md` with the [Native Image prerequisites](https://www.graalvm.org/latest/reference-manual/native-image/) to compare native and JVM output byte for byte. Keep the example dependencies off the [Web Image](browser-rendering.md) classpath.
+
+Shiki runs during parsing. Tessera renders escaped text and GitHub light and dark token colors without shipping Shiki to the browser. The prototype ignores font styles and disables the per-line tokenization timeout so cold grammar compilation can finish. The demo times two parses and checks that both produce identical HTML.
+
 ## Rewrite links
 
 Markdown often links to other `.md` files. `withUrlResolver` rewrites every link and image URL before it is placed, so site link validation checks the final URL:

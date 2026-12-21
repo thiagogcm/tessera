@@ -145,16 +145,27 @@ public final class SiteWriter {
             if (keep(file)) {
               var destination = staged.resolve(root.relativize(file));
               if (!Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)) {
-                Files.copy(
-                    file,
-                    destination,
-                    LinkOption.NOFOLLOW_LINKS,
-                    StandardCopyOption.COPY_ATTRIBUTES);
+                retain(file, destination, attrs);
               }
             }
             return FileVisitResult.CONTINUE;
           }
         });
+  }
+
+  /// Hard-links a retained regular file into the staged tree, so `.git` or a preserved site costs
+  /// no copy; the old tree is only moved aside and unlinked. Copies when linking is unsupported.
+  private static void retain(Path file, Path destination, BasicFileAttributes attrs)
+      throws IOException {
+    if (attrs.isRegularFile()) {
+      try {
+        Files.createLink(destination, file);
+        return;
+      } catch (UnsupportedOperationException | IOException unsupported) {
+        // Fall through to a copy, e.g. on filesystems without hard links.
+      }
+    }
+    Files.copy(file, destination, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.COPY_ATTRIBUTES);
   }
 
   private static void deleteTree(Path root) throws IOException {

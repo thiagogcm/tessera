@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.PageAddress;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,29 +34,35 @@ final class SiteArtifacts {
       rule(sb, "/*", siteHeaders);
     }
     var cache = Map.of("Cache-Control", IMMUTABLE);
+    // One wildcard per highest directory that publishes nothing but hashed files, however deep
+    // the hashed tree below it is, keeps the rule count within host limits.
+    var onlyHashed = new HashMap<String, Boolean>();
     var directories = new LinkedHashSet<String>();
     for (var file : hashedFiles) {
+      var highest = "";
       var directory = file.substring(0, file.lastIndexOf('/'));
-      var modules = directory.lastIndexOf("/modules/");
-      if (modules >= 0) {
-        directory = directory.substring(0, modules + "/modules".length());
+      while (!directory.isEmpty()
+          && onlyHashed.computeIfAbsent(
+              directory, dir -> onlyHashedUnder(dir, hashedFiles, publishedFiles))) {
+        highest = directory;
+        directory = directory.substring(0, directory.lastIndexOf('/'));
       }
-      var prefix = directory + "/";
-      var onlyHashed =
-          !directory.isEmpty()
-              && publishedFiles.stream()
-                  .filter(path -> path.startsWith(prefix))
-                  .allMatch(hashedFiles::contains);
-      if (onlyHashed) {
-        if (directories.add(directory)) {
-          rule(sb, prefix + "*", cache);
-        }
-      } else {
+      if (highest.isEmpty()) {
         rule(sb, file, cache);
+      } else if (directories.add(highest)) {
+        rule(sb, highest + "/*", cache);
       }
     }
     pageHeaders.forEach((path, headers) -> rule(sb, path, headers));
     return sb.toString();
+  }
+
+  private static boolean onlyHashedUnder(
+      String directory, Set<String> hashedFiles, Set<String> publishedFiles) {
+    var prefix = directory + "/";
+    return publishedFiles.stream()
+        .filter(path -> path.startsWith(prefix))
+        .allMatch(hashedFiles::contains);
   }
 
   private static void rule(StringBuilder sb, String path, Map<String, String> headers) {

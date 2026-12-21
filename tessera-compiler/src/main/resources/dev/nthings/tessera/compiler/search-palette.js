@@ -39,6 +39,9 @@ function score(entry, terms, weights) {
   return local ? total : 0;
 }
 
+// Only the best matches are rendered, so a short query stays cheap on a large site.
+const MAX_RESULTS = 50;
+
 function snippet(entry, terms) {
   const body = entry.fields[3];
   const match = terms.find(term => body.includes(term));
@@ -159,6 +162,7 @@ class TesseraSearch extends HTMLDialogElement {
         .map(entry => ({ entry, score: score(entry, terms, this.#weights) }))
         .filter(result => result.score > 0)
         .sort((a, b) => b.score - a.score)
+        .slice(0, MAX_RESULTS)
         .map(({ entry }) => resultLink(entry, terms));
       for (const { link } of this.#entries) this.#results.append(link);
     } else {

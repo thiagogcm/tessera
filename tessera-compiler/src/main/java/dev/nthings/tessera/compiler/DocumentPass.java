@@ -44,11 +44,16 @@ final class DocumentPass {
       StyleSheet styles,
       BundlePublication bundles) {
     this.pageTitle = document.title();
-    var own = document.seo().canonicalUrl();
-    this.canonicalUrl = own != null || address == null ? own : address.absoluteUrl().orElse(null);
+    this.canonicalUrl = canonicalUrl(document, address);
     this.address = address;
     this.bundles = bundles;
     this.expansion = new DocumentExpansion(this, styles);
+  }
+
+  /// The document's own canonical URL, else the page's absolute URL, else none.
+  static @Nullable URI canonicalUrl(PageDocument document, @Nullable PageAddress address) {
+    var own = document.seo().canonicalUrl();
+    return own != null || address == null ? own : address.absoluteUrl().orElse(null);
   }
 
   private record Deferred(int priority, long sequence, ViewNode<String> node)

@@ -23,10 +23,7 @@ public record Asset(String path, String contentType, byte[] content) {
     if (!path.startsWith("/")
         || path.endsWith("/")
         || path.contains("..")
-        || path.contains("//")
-        || (path + "/").contains("/./")
-        || path.contains("\\")
-        || path.indexOf('\0') >= 0) {
+        || OutputFiles.hasUnsafeSegment(path)) {
       throw new IllegalArgumentException("Asset path must be an absolute file path: " + path);
     }
     if (contentType.isBlank()) {

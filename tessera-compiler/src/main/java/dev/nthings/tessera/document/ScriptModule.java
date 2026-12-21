@@ -32,6 +32,8 @@ public final class ScriptModule {
   private final String name;
   private final String entry;
   private final List<Asset> files;
+  // Content hashing walks every byte of every file; PageScript keys hash this once per page.
+  private final int hash;
 
   private static final Pattern SAFE_PATH = Pattern.compile("(/[a-zA-Z0-9_@~-][a-zA-Z0-9_.@~-]*)+");
 
@@ -64,6 +66,7 @@ public final class ScriptModule {
     this.name = Objects.requireNonNull(name);
     this.entry = Objects.requireNonNull(entry);
     this.files = Objects.requireNonNull(files);
+    this.hash = Objects.hash(name, entry, files);
   }
 
   /// Snapshots a browser build, preserving relative imports and binary resources. Pass the entry
@@ -123,6 +126,7 @@ public final class ScriptModule {
   public boolean equals(@Nullable Object other) {
     return this == other
         || (other instanceof ScriptModule that
+            && hash == that.hash
             && Objects.equals(name, that.name)
             && Objects.equals(entry, that.entry)
             && Objects.equals(files, that.files));
@@ -130,6 +134,6 @@ public final class ScriptModule {
 
   @Override
   public int hashCode() {
-    return Objects.hash(name, entry, files);
+    return hash;
   }
 }

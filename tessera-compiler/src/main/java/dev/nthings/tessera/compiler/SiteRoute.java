@@ -21,11 +21,7 @@ public final class SiteRoute {
   private SiteRoute(
       String path, PageDocument document, NavigationMetadata navigation, SearchMetadata search) {
     path = normalizePath(path);
-    if (path.contains("//")
-        || path.contains("\\")
-        || (path + "/").contains("/./")
-        || (path + "/").contains("/../")
-        || path.indexOf('\0') >= 0) {
+    if (OutputFiles.hasUnsafeSegment(path)) {
       throw new IllegalArgumentException("Invalid route output path: " + path);
     }
     this.path = path;

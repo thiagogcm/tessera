@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /// Cross-route contracts over prepared page metadata.
 final class SiteValidator {
@@ -83,11 +84,13 @@ final class SiteValidator {
       publishedPages.put(route, page);
       publishedPages.put(SiteRoute.outputUrlPathFor(route), page);
     });
+    Predicate<String> published =
+        path ->
+            assetPaths.contains(path) || publishedPages.containsKey(SiteRoute.normalizePath(path));
     var endpoints = new LinkedHashSet<>(site.dynamicRoutes());
     endpoints.addAll(site.redirects().keySet());
     for (var path : endpoints) {
-      if (assetPaths.contains(path)
-          || publishedPages.containsKey(SiteRoute.normalizePath(path))
+      if (published.test(path)
           || (site.dynamicRoutes().contains(path) && site.redirects().containsKey(path))) {
         diagnostics.add(
             new Diagnostic(
@@ -100,9 +103,7 @@ final class SiteValidator {
     site.redirects()
         .forEach((from, to) -> {
           if (site.redirects().containsKey(to)
-              || (!site.dynamicRoutes().contains(to)
-                  && !assetPaths.contains(to)
-                  && !publishedPages.containsKey(SiteRoute.normalizePath(to)))) {
+              || (!site.dynamicRoutes().contains(to) && !published.test(to))) {
             diagnostics.add(
                 new Diagnostic(
                     "invalid-redirect",

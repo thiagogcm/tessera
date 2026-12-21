@@ -261,10 +261,7 @@ public final class SiteDefinition {
   }
 
   private static String hostPath(String path) {
-    if (!path.matches("/[a-zA-Z0-9_~./-]*")
-        || path.contains("//")
-        || (path + "/").contains("/../")
-        || (path + "/").contains("/./")) {
+    if (!path.matches("/[a-zA-Z0-9_~./-]*") || OutputFiles.hasUnsafeSegment(path)) {
       throw new IllegalArgumentException("Expected an exact root-relative path: " + path);
     }
     return path;

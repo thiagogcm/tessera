@@ -10,6 +10,16 @@ import java.util.Set;
 final class OutputFiles {
   private OutputFiles() {}
 
+  /// Whether `path` has an empty, `.` or `..` segment, a backslash or a NUL character.
+  static boolean hasUnsafeSegment(String path) {
+    var segments = path + "/";
+    return path.contains("//")
+        || segments.contains("/./")
+        || segments.contains("/../")
+        || path.contains("\\")
+        || path.indexOf('\0') >= 0;
+  }
+
   static void register(Map<String, Asset> files, Asset file, List<Diagnostic> diagnostics) {
     var previous = files.putIfAbsent(file.path(), file);
     if (previous != null && !previous.equals(file)) {

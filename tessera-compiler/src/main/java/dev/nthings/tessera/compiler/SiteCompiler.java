@@ -62,24 +62,20 @@ final class SiteCompiler {
           diagnostics);
     }
     // Generated later; a route or registered file must not take their paths.
-    collides(files, routePaths, SEARCH_INDEX_PATH, "Generated file", diagnostics);
-    collides(files, routePaths, HEADERS_PATH, "Generated file", diagnostics);
-    var notFound = site.notFoundPage();
-    if (notFound != null) {
-      collides(files, routePaths, NOT_FOUND_PATH, "Not-found page", diagnostics);
-    }
+    var generatedPaths = new ArrayList<>(List.of(SEARCH_INDEX_PATH, HEADERS_PATH));
     if (baseUrl != null) {
-      collides(files, routePaths, SITEMAP_PATH, "Generated file", diagnostics);
+      generatedPaths.add(SITEMAP_PATH);
+    }
+    for (var path : generatedPaths) {
+      collides(files, routePaths, path, "Generated file", diagnostics);
     }
     var outputPaths = new LinkedHashSet<>(routePaths.routesByOutput.keySet());
     outputPaths.addAll(files.keySet());
-    outputPaths.add(SEARCH_INDEX_PATH);
-    outputPaths.add(HEADERS_PATH);
+    outputPaths.addAll(generatedPaths);
+    var notFound = site.notFoundPage();
     if (notFound != null) {
+      collides(files, routePaths, NOT_FOUND_PATH, "Not-found page", diagnostics);
       outputPaths.add(NOT_FOUND_PATH);
-    }
-    if (baseUrl != null) {
-      outputPaths.add(SITEMAP_PATH);
     }
     OutputFiles.validate(outputPaths, diagnostics);
     if (!diagnostics.isEmpty()) {
@@ -139,11 +135,7 @@ final class SiteCompiler {
     // Links may point at any published file, including the generated ones.
     var publishedFiles = new LinkedHashSet<>(files.keySet());
     publishedFiles.addAll(linkedFiles.keySet());
-    publishedFiles.add(SEARCH_INDEX_PATH);
-    publishedFiles.add(HEADERS_PATH);
-    if (baseUrl != null) {
-      publishedFiles.add(SITEMAP_PATH);
-    }
+    publishedFiles.addAll(generatedPaths);
     SiteValidator.validateSiteLinks(site, preparedByRoute, publishedFiles, diagnostics);
     if (notFound != null) {
       SiteValidator.validateNotFoundLinks(allPages.getLast(), diagnostics);
@@ -171,7 +163,9 @@ final class SiteCompiler {
                   page.responseHeaders(output, resources).isEmpty()
                       ? speculation.inlineRules()
                       : null,
-                  i < routes.size() ? canonicalUrl(routes.get(i), addresses.get(i)) : null);
+                  i < routes.size()
+                      ? DocumentPass.canonicalUrl(routes.get(i).document(), addresses.get(i))
+                      : null);
             });
     var pages = new LinkedHashMap<String, String>(routes.size());
     for (var i = 0; i < routes.size(); i++) {
@@ -351,12 +345,6 @@ final class SiteCompiler {
   private static PageAddress address(SiteRoute route, @Nullable URI baseUrl) {
     var address = PageAddress.of(route.path());
     return baseUrl != null ? address.withBaseUrl(baseUrl) : address;
-  }
-
-  /// The document's own canonical URL, else the page's absolute URL, else none.
-  private static @Nullable URI canonicalUrl(SiteRoute route, PageAddress address) {
-    var own = route.document().seo().canonicalUrl();
-    return own != null ? own : address.absoluteUrl().orElse(null);
   }
 
   /// Applies `fn` to every input on virtual threads, returning results in input order.

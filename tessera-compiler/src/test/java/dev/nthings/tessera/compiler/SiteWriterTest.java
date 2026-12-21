@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.net.URI;
@@ -121,6 +122,28 @@ class SiteWriterTest {
     SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE);
     assertThat(out.resolve("notes.txt")).hasContent("mine");
     assertThat(out.resolve("guide/index.html")).isRegularFile();
+  }
+
+  @Test
+  void explicitHtmlPageCannotBeAnOutputDirectory() {
+    var notes = SiteRoute.of("/notes.html", PageDocument.of("Notes", main().text("Notes")));
+    var child = SiteRoute.of("/notes.html/child", PageDocument.of("Child", main().text("Child")));
+    var site = SiteDefinition.of(notes);
+    for (var conflict :
+        List.of(
+            site.withAssets(List.of(Asset.text("/notes.html/icon.svg", "svg"))),
+            SiteDefinition.of(notes, child),
+            SiteDefinition.of(child, notes))) {
+      assertThatThrownBy(() -> Compiler.forSite().compile(conflict))
+          .isInstanceOf(CompilationException.class)
+          .hasMessageContaining("file-path-collision")
+          .hasMessageContaining("/notes.html");
+    }
+    var compiler = Compiler.forSite().withOutputMode(OutputMode.external("/notes.html"));
+    assertThatThrownBy(() -> compiler.compile(site))
+        .isInstanceOf(CompilationException.class)
+        .hasMessageContaining("file-path-collision")
+        .hasMessageContaining("/notes.html");
   }
 
   @Test

@@ -53,7 +53,7 @@ final class OutputPaths {
   void page(SiteRoute route) {
     var path = route.path().value();
     var output = SiteRoute.outputUrlPathFor(path);
-    var claim = new Claim(Kind.PAGE, "Route \"" + path + "\"", null, route, false);
+    var claim = new Claim(Kind.PAGE, "Route \"" + path + "\"", null, route, output.equals(path));
     if (!claim(path, claim)) {
       return;
     }
@@ -61,7 +61,7 @@ final class OutputPaths {
     if (!document.equals(path)) {
       claim(document, claim);
     }
-    if (!output.equals(path)) {
+    if (!claim.written()) {
       claim(
           output,
           new Claim(Kind.PAGE, "Route \"" + path + "\" output " + output, null, route, true));

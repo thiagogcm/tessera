@@ -71,7 +71,7 @@ class ScriptModuleTest {
   @DisplayName("inline output publishes modules under the default asset base")
   void inlineOutputStillPublishesModuleFiles() {
     var compiled = Compiler.forPage().compile(PageDocument.of("Home", widget(chartScript())));
-    var paths = compiled.assets().stream().map(Asset::path).toList();
+    var paths = compiled.assets().stream().map(asset -> asset.path().value()).toList();
 
     var map = Json.parse(RenderedPage.of(compiled).element("script[type=importmap]").data());
     assertThat(paths).contains(map.get("imports").get("chart").string());
@@ -107,11 +107,11 @@ class ScriptModuleTest {
     var page = Compiler.forPage().compile(PageDocument.of("Home", widget(first)));
     var base = entry.substring(0, entry.lastIndexOf('/') + 1);
     assertThat(page.assets())
-        .extracting(Asset::path)
+        .extracting(asset -> asset.path().value())
         .containsExactlyInAnyOrder(entry, base + "chunks/lazy.js", base + "image.wasm");
     var wasm =
         page.assets().stream()
-            .filter(asset -> asset.path().endsWith(".wasm"))
+            .filter(asset -> asset.path().value().endsWith(".wasm"))
             .findFirst()
             .orElseThrow();
     assertThat(wasm.content()).containsExactly(0, -1);

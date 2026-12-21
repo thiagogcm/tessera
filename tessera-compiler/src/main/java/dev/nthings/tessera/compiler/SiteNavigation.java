@@ -23,7 +23,7 @@ public final class SiteNavigation {
         continue;
       }
       var href = route.documentUri().toASCIIString();
-      var item = SearchPalette.Item.of(href, search.title()).badge(route.path());
+      var item = SearchPalette.Item.of(href, search.title()).badge(route.path().value());
       var description = route.searchDescription();
       palette.item(
           Objects.requireNonNullElse(search.category(), group),
@@ -39,7 +39,7 @@ public final class SiteNavigation {
   public static DocPager docPager(List<SiteRoute> routes, PageAddress current) {
     var index = -1;
     for (var i = 0; i < routes.size(); i++) {
-      if (routes.get(i).path().equals(current.routePath())) {
+      if (routes.get(i).path().value().equals(current.routePath())) {
         index = i;
         break;
       }

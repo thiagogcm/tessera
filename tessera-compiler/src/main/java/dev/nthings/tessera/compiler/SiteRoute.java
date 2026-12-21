@@ -7,24 +7,23 @@ import java.nio.file.Path;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// A route and the [PageDocument] published there. The path is normalized: it is trimmed, gains a
-/// leading `/`, and loses one trailing `/` except on the root, so `guide/` and `/guide` name the
-/// same route. A blank path throws IllegalArgumentException.
+/// A route and the [PageDocument] published there. The path is normalized by
+/// [OutputPath#route(String)], so `guide/` and `/guide` name the same route. A blank or invalid
+/// path throws IllegalArgumentException.
 ///
 /// Navigation and search independently default to the document title.
 public final class SiteRoute {
-  private final String path;
+  private final OutputPath path;
   private final PageDocument document;
   private final NavigationMetadata navigation;
   private final SearchMetadata search;
 
   private SiteRoute(
-      String path, PageDocument document, NavigationMetadata navigation, SearchMetadata search) {
-    path = normalizePath(path);
-    if (OutputFiles.hasUnsafeSegment(path)) {
-      throw new IllegalArgumentException("Invalid route output path: " + path);
-    }
-    this.path = path;
+      OutputPath path,
+      PageDocument document,
+      NavigationMetadata navigation,
+      SearchMetadata search) {
+    this.path = Objects.requireNonNull(path);
     this.document = Objects.requireNonNull(document);
     this.navigation = Objects.requireNonNull(navigation);
     this.search = Objects.requireNonNull(search);
@@ -33,7 +32,7 @@ public final class SiteRoute {
   /// Creates a route publishing `document` at `path`.
   public static SiteRoute of(String path, PageDocument document) {
     return new SiteRoute(
-        path,
+        OutputPath.route(path),
         document,
         NavigationMetadata.of(document.title()),
         SearchMetadata.of(document.title()));
@@ -51,12 +50,6 @@ public final class SiteRoute {
     return new SiteRoute(path, document, navigation, search);
   }
 
-  /// Normalizes a route path: trims it, adds a leading `/`, and removes one trailing `/` except on
-  /// the root. Throws IllegalArgumentException if `rawPath` is blank.
-  public static String normalizePath(String rawPath) {
-    return PageAddress.of(rawPath).routePath();
-  }
-
   /// Search uses the page description unless explicitly overridden.
   public @Nullable String searchDescription() {
     var text = search.description();
@@ -66,7 +59,7 @@ public final class SiteRoute {
   /// The browser URL of the published page. Directory routes end in `/`; routes ending in `.html`
   /// keep their path.
   public URI documentUri() {
-    return documentUriFor(path);
+    return documentUriFor(path.value());
   }
 
   static URI documentUriFor(String routePath) {
@@ -91,7 +84,7 @@ public final class SiteRoute {
     return "/" + outputPathFor(routePath).toString().replace('\\', '/');
   }
 
-  public String path() {
+  public OutputPath path() {
     return path;
   }
 

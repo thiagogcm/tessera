@@ -33,7 +33,7 @@ final class ScriptModules {
   static String directory(String base, ScriptModule module) {
     var hash = Fnv1a64.updateText(Fnv1a64.OFFSET_BASIS, module.name());
     for (var file : module.files()) {
-      hash = Fnv1a64.updateText(hash, file.path());
+      hash = Fnv1a64.updateText(hash, file.path().value());
       hash = Fnv1a64.updateText(hash, file.contentType());
       var bytes = file.contentView();
       hash = Fnv1a64.updateInt(hash, bytes.length);

@@ -130,7 +130,7 @@ public final class FontFace {
     return "@font-face{font-family:\""
         + cssString(family)
         + "\";src:url(\""
-        + cssString(file.path())
+        + cssString(file.path().value())
         + "\")"
         + format()
         + ";font-weight:"
@@ -158,7 +158,7 @@ public final class FontFace {
   /// The `<link rel="preload">` of this face.
   String preloadLink() {
     return "<link rel=\"preload\" href=\""
-        + Encode.forHtmlAttribute(file.path())
+        + Encode.forHtmlAttribute(file.path().value())
         + "\" as=\"font\" type=\""
         + Encode.forHtmlAttribute(file.contentType())
         + "\" crossorigin>";

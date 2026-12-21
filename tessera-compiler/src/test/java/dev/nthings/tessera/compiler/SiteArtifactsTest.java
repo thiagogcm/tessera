@@ -195,7 +195,7 @@ class SiteArtifactsTest {
 
     assertThat(index)
         .extracting(
-            entry -> site.route(entry.get("path").string()).orElseThrow().path(),
+            entry -> site.route(entry.get("path").string()).orElseThrow().path().value(),
             entry -> entry.get("title").string(),
             entry -> entry.keys().contains("description"))
         .containsExactly(

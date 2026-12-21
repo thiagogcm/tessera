@@ -94,7 +94,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `script-module-conflict` | Page scripts import two different `ScriptModule` sources under one name |
 | `page-script-conflict` | A page registers different source or imports under one script ID |
 | `host-route-conflict` | An endpoint or redirect overlaps another handler, page or file |
-| `invalid-redirect` | A redirect targets an unknown path or another redirect |
+| `invalid-redirect` | A redirect targets a path no page, file or endpoint answers |
 | `duplicate-route` | Two `SiteRoute` entries declare the same normalized path |
 | `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory |
 | `not-found-relative-link` | The `withNotFoundPage` page links relative to its own URL instead of from `/` |

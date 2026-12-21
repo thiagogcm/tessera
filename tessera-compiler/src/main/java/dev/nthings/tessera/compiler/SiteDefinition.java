@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -42,32 +43,55 @@ public final class SiteDefinition {
   private final List<FontFace> fonts;
   private final @Nullable PageDocument notFoundPage;
   private final SequencedMap<String, String> headers;
-  private final Set<String> dynamicRoutes;
-  private final Map<String, String> redirects;
+  private final Set<OutputPath> dynamicRoutes;
+  private final Map<OutputPath, OutputPath> redirects;
 
   /// The headers a site sends by default: `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   /// strict-origin-when-cross-origin`.
   public static final SequencedMap<String, String> DEFAULT_HEADERS = defaultHeaders();
 
+  private static final Pattern HOST_PATH = Pattern.compile("[a-zA-Z0-9_~./-]*");
+
   private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 
-  /// Throws IllegalArgumentException if a header name is not an HTTP token or a value holds a line
-  /// break.
-  private SiteDefinition(
-      List<SiteRoute> routes,
-      @Nullable URI baseUrl,
-      LinkSpeculation linkSpeculation,
-      List<Asset> assets,
-      List<FontFace> fonts,
-      @Nullable PageDocument notFoundPage,
-      SequencedMap<String, String> headers,
-      Set<String> dynamicRoutes,
-      Map<String, String> redirects) {
-    if (routes.isEmpty()) {
+  /// The settings of a site under construction, so each `with` method changes one of them.
+  private static final class Builder {
+    private List<SiteRoute> routes;
+    private @Nullable URI baseUrl;
+    private LinkSpeculation linkSpeculation = LinkSpeculation.PRERENDER;
+    private List<Asset> assets = List.of();
+    private List<FontFace> fonts = List.of();
+    private @Nullable PageDocument notFoundPage;
+    private SequencedMap<String, String> headers = DEFAULT_HEADERS;
+    private Set<OutputPath> dynamicRoutes = Set.of();
+    private Map<OutputPath, OutputPath> redirects = Map.of();
+
+    private Builder(List<SiteRoute> routes) {
+      this.routes = routes;
+    }
+
+    private Builder(SiteDefinition site) {
+      this.routes = site.routes;
+      this.baseUrl = site.baseUrl;
+      this.linkSpeculation = site.linkSpeculation;
+      this.assets = site.assets;
+      this.fonts = site.fonts;
+      this.notFoundPage = site.notFoundPage;
+      this.headers = site.headers;
+      this.dynamicRoutes = site.dynamicRoutes;
+      this.redirects = site.redirects;
+    }
+  }
+
+  /// Throws IllegalArgumentException if there are no routes, a header name is not an HTTP token or
+  /// a value holds a line break, a path is both a dynamic route and a redirect, or a redirect ends
+  /// at another redirect.
+  private SiteDefinition(Builder settings) {
+    if (settings.routes.isEmpty()) {
       throw new IllegalArgumentException("SiteDefinition must contain at least one route");
     }
     var checked = new LinkedHashMap<String, String>();
-    headers.forEach((name, value) -> {
+    settings.headers.forEach((name, value) -> {
       if (!HEADER_NAME.matcher(name).matches()) {
         throw new IllegalArgumentException("Invalid response header name: " + name);
       }
@@ -76,15 +100,31 @@ public final class SiteDefinition {
       }
       checked.put(name, value.strip());
     });
-    this.routes = List.copyOf(routes);
-    this.baseUrl = baseUrl == null ? null : normalizeBaseUrl(baseUrl);
-    this.linkSpeculation = Objects.requireNonNull(linkSpeculation);
-    this.assets = List.copyOf(assets);
-    this.fonts = List.copyOf(fonts);
-    this.notFoundPage = notFoundPage;
+    settings.redirects.forEach((from, to) -> {
+      if (settings.dynamicRoutes.contains(from)) {
+        throw new IllegalArgumentException("Path is both a dynamic route and a redirect: " + from);
+      }
+      if (settings.redirects.containsKey(to)) {
+        throw new IllegalArgumentException(
+            "Redirect " + from + " -> " + to + " ends at another redirect; target its destination");
+      }
+    });
+    this.routes = List.copyOf(settings.routes);
+    this.baseUrl = settings.baseUrl == null ? null : normalizeBaseUrl(settings.baseUrl);
+    this.linkSpeculation = Objects.requireNonNull(settings.linkSpeculation);
+    this.assets = List.copyOf(settings.assets);
+    this.fonts = List.copyOf(settings.fonts);
+    this.notFoundPage = settings.notFoundPage;
     this.headers = Collections.unmodifiableSequencedMap(checked);
-    this.dynamicRoutes = Objects.requireNonNull(dynamicRoutes);
-    this.redirects = Objects.requireNonNull(redirects);
+    this.dynamicRoutes = Collections.unmodifiableSet(new LinkedHashSet<>(settings.dynamicRoutes));
+    this.redirects = Collections.unmodifiableMap(new LinkedHashMap<>(settings.redirects));
+  }
+
+  /// A copy with `change` applied to its settings.
+  private SiteDefinition with(Consumer<Builder> change) {
+    var settings = new Builder(this);
+    change.accept(settings);
+    return new SiteDefinition(settings);
   }
 
   private static SequencedMap<String, String> defaultHeaders() {
@@ -103,8 +143,8 @@ public final class SiteDefinition {
   /// The route published at `path`, normalized like a route path (so `guide/` finds `/guide`), or
   /// empty when no route has that path. Throws IllegalArgumentException if `path` is blank.
   public Optional<SiteRoute> route(String path) {
-    var normalized = SiteRoute.normalizePath(path);
-    return routes.stream().filter(route -> route.path().equals(normalized)).findFirst();
+    var normalized = OutputPath.normalizeRoute(path);
+    return routes.stream().filter(route -> route.path().value().equals(normalized)).findFirst();
   }
 
   /// Returns a site with `routes` and default settings: no base URL, [LinkSpeculation#PRERENDER],
@@ -115,16 +155,7 @@ public final class SiteDefinition {
 
   /// Returns a site with `routes`, in iteration order, and default settings.
   public static SiteDefinition of(Collection<SiteRoute> routes) {
-    return new SiteDefinition(
-        List.copyOf(routes),
-        null,
-        LinkSpeculation.PRERENDER,
-        List.of(),
-        List.of(),
-        null,
-        DEFAULT_HEADERS,
-        Set.of(),
-        Map.of());
+    return new SiteDefinition(new Builder(List.copyOf(routes)));
   }
 
   /// Returns a copy with `baseUrl`, which is prepended to each page's published URL in
@@ -134,46 +165,19 @@ public final class SiteDefinition {
   /// no user info, path, query, or fragment.
   @CheckReturnValue
   public SiteDefinition withBaseUrl(URI baseUrl) {
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+    return with(settings -> settings.baseUrl = baseUrl);
   }
 
   /// Returns a copy with the same-site speculation rules added to each page's `<head>`.
   @CheckReturnValue
   public SiteDefinition withLinkSpeculation(LinkSpeculation linkSpeculation) {
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+    return with(settings -> settings.linkSpeculation = linkSpeculation);
   }
 
   /// Returns a copy that publishes `assets` beside the pages, replacing any earlier assets.
   @CheckReturnValue
   public SiteDefinition withAssets(List<Asset> assets) {
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+    return with(settings -> settings.assets = assets);
   }
 
   /// Returns a copy with the self-hosted `fonts`, replacing any earlier fonts. Each file is
@@ -181,16 +185,7 @@ public final class SiteDefinition {
   /// ([FontFace#withPreload()]) is preloaded by every page.
   @CheckReturnValue
   public SiteDefinition withFonts(List<FontFace> fonts) {
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+    return with(settings -> settings.fonts = fonts);
   }
 
   /// Returns a copy that publishes `page` as `/404.html`, the file Cloudflare Pages, Netlify and
@@ -200,8 +195,7 @@ public final class SiteDefinition {
   /// and `search-index.json`.
   @CheckReturnValue
   public SiteDefinition withNotFoundPage(PageDocument page) {
-    return new SiteDefinition(
-        routes, baseUrl, linkSpeculation, assets, fonts, page, headers, dynamicRoutes, redirects);
+    return with(settings -> settings.notFoundPage = page);
   }
 
   /// Returns a copy that sends `headers` with every page and file, replacing the earlier ones (by
@@ -209,62 +203,40 @@ public final class SiteDefinition {
   /// an empty map to send none.
   @CheckReturnValue
   public SiteDefinition withHeaders(SequencedMap<String, String> headers) {
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+    return with(settings -> settings.headers = headers);
   }
 
   /// Replaces the exact paths served by the host application. No files are generated for them.
+  /// Throws IllegalArgumentException if a path is also a redirect source.
   @CheckReturnValue
   public SiteDefinition withDynamicRoutes(String... paths) {
-    var endpoints = new LinkedHashSet<String>();
+    var endpoints = new LinkedHashSet<OutputPath>();
     for (var path : paths) {
       endpoints.add(hostPath(path));
     }
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        Collections.unmodifiableSet(endpoints),
-        redirects);
+    return with(settings -> settings.dynamicRoutes = endpoints);
   }
 
   /// Adds a permanent redirect between exact, root-relative paths. The destination must be a
-  /// published page, file or dynamic endpoint. Redirect chains are rejected.
+  /// published page, file or dynamic endpoint, reported as `invalid-redirect` when the site is
+  /// compiled. Throws IllegalArgumentException if `from` is already redirected or is a dynamic
+  /// route, or if the redirect would chain with another one.
   @CheckReturnValue
   public SiteDefinition withRedirect(String from, String to) {
-    var copy = new LinkedHashMap<>(redirects);
-    if (copy.putIfAbsent(hostPath(from), hostPath(to)) != null) {
+    var redirects = new LinkedHashMap<>(this.redirects);
+    if (redirects.putIfAbsent(hostPath(from), hostPath(to)) != null) {
       throw new IllegalArgumentException("Duplicate redirect: " + from);
     }
-    return new SiteDefinition(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        Collections.unmodifiableMap(copy));
+    return with(settings -> settings.redirects = redirects);
   }
 
-  private static String hostPath(String path) {
-    if (!path.matches("/[a-zA-Z0-9_~./-]*") || OutputFiles.hasUnsafeSegment(path)) {
-      throw new IllegalArgumentException("Expected an exact root-relative path: " + path);
+  /// `path` as an [OutputPath] that host rule files can hold verbatim: unreserved URL characters
+  /// only.
+  private static OutputPath hostPath(String path) {
+    if (!HOST_PATH.matcher(path).matches()) {
+      throw new IllegalArgumentException("Host paths use only letters, digits and _~.-/: " + path);
     }
-    return path;
+    return OutputPath.of(path);
   }
 
   public List<SiteRoute> routes() {
@@ -295,11 +267,11 @@ public final class SiteDefinition {
     return headers;
   }
 
-  public Set<String> dynamicRoutes() {
+  public Set<OutputPath> dynamicRoutes() {
     return dynamicRoutes;
   }
 
-  public Map<String, String> redirects() {
+  public Map<OutputPath, OutputPath> redirects() {
     return redirects;
   }
 

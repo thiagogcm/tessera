@@ -35,7 +35,7 @@ class SiteSmokeIT {
   /// The documentation routes, in navigation order.
   static List<String> routes() {
     return ShowcaseSite.createDefinition().routes().stream()
-        .map(route -> route.path())
+        .map(route -> route.path().value())
         .filter(path -> !path.startsWith("/stories/"))
         .toList();
   }

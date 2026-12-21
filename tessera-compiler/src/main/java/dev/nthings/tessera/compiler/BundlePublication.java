@@ -80,7 +80,7 @@ final class BundlePublication {
         var published = file(resource);
         assets.add(published.asset());
         manifest.add(resource.name());
-        manifest.add(published.asset().path());
+        manifest.add(published.asset().path().value());
         manifest.add(published.integrity());
       }
     }

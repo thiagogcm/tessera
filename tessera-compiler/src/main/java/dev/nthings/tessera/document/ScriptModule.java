@@ -1,6 +1,7 @@
 package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.compiler.OutputPath;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -35,8 +36,6 @@ public final class ScriptModule {
   // Content hashing walks every byte of every file; PageScript keys hash this once per page.
   private final int hash;
 
-  private static final Pattern SAFE_PATH = Pattern.compile("(/[a-zA-Z0-9_@~-][a-zA-Z0-9_.@~-]*)+");
-
   private static final Pattern NAME =
       Pattern.compile(
           "(?:@[A-Za-z0-9_-][A-Za-z0-9._-]*/)?[A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9._-]+)*");
@@ -47,20 +46,19 @@ public final class ScriptModule {
       throw new IllegalArgumentException("Script module name must be a bare specifier: " + name);
     }
     files = files.stream().sorted(Comparator.comparing(Asset::path)).toList();
-    var paths = new HashSet<String>();
+    var paths = new HashSet<OutputPath>();
     for (var file : files) {
-      if (!SAFE_PATH.matcher(file.path()).matches() || !paths.add(file.path())) {
-        throw new IllegalArgumentException("Invalid or duplicate module path: " + file.path());
+      if (!paths.add(file.path())) {
+        throw new IllegalArgumentException("Duplicate module path: " + file.path());
       }
     }
-    if (!paths.contains(entry) || !(entry.endsWith(".js") || entry.endsWith(".mjs"))) {
+    if (!paths.contains(OutputPath.of(entry))
+        || !(entry.endsWith(".js") || entry.endsWith(".mjs"))) {
       throw new IllegalArgumentException("Missing JavaScript entry: " + entry);
     }
     for (var path : paths) {
-      for (int slash = path.indexOf('/', 1); slash >= 0; slash = path.indexOf('/', slash + 1)) {
-        if (paths.contains(path.substring(0, slash))) {
-          throw new IllegalArgumentException("Module file also used as a directory: " + path);
-        }
+      if (path.parents().stream().anyMatch(paths::contains)) {
+        throw new IllegalArgumentException("Module file also used as a directory: " + path);
       }
     }
     this.name = Objects.requireNonNull(name);

@@ -61,7 +61,7 @@ public final class CompiledSite {
 
   /// The HTML and response headers for a single route. Shared assets belong to this site.
   public CompiledPage page(String route) {
-    var path = SiteRoute.normalizePath(route);
+    var path = OutputPath.normalizeRoute(route);
     var html = pages.get(path);
     if (html == null) {
       throw new IllegalArgumentException("No page at route: " + path);

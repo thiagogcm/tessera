@@ -46,7 +46,9 @@ final class HtmlWriter {
         var directory = ScriptModules.directory(moduleBase, module);
         entryPaths.put(module.name(), directory + module.entry());
         for (var file : module.files()) {
-          vendored.add(new Asset(directory + file.path(), file.contentType(), file.contentView()));
+          vendored.add(
+              new Asset(
+                  OutputPath.of(directory + file.path()), file.contentType(), file.contentView()));
         }
       }
       switch (outputMode) {
@@ -80,7 +82,7 @@ final class HtmlWriter {
 
     /// The path of `behavior`'s module, which must be one these resources were built with.
     private String moduleHref(PageScript behavior) {
-      return Objects.requireNonNull(modules.get(behavior), behavior.id()).path();
+      return Objects.requireNonNull(modules.get(behavior), behavior.id()).path().value();
     }
   }
 
@@ -156,7 +158,7 @@ final class HtmlWriter {
       }
     } else {
       out.append("<link rel=\"stylesheet\" href=\"");
-      out.append(Encode.forHtmlAttribute(stylesheet.path()));
+      out.append(Encode.forHtmlAttribute(stylesheet.path().value()));
       out.append("\">\n");
       for (var behavior : behaviors) {
         out.append("<script type=\"module\" src=\"");
@@ -167,7 +169,7 @@ final class HtmlWriter {
 
     if (bootstrap != null) {
       out.append("<script type=\"module\" src=\"")
-          .append(Encode.forHtmlAttribute(bootstrap.asset().path()))
+          .append(Encode.forHtmlAttribute(bootstrap.asset().path().value()))
           .append("\" integrity=\"")
           .append(Encode.forHtmlAttribute(bootstrap.integrity()))
           .append("\" crossorigin=\"anonymous\"></script>\n");

@@ -109,7 +109,7 @@ final class SiteArtifacts {
       first = false;
       var title = search.title();
       sb.append("  {\n");
-      sb.append("    \"path\": \"").append(escapeJson(route.path())).append("\",\n");
+      sb.append("    \"path\": \"").append(escapeJson(route.path().value())).append("\",\n");
       sb.append("    \"title\": \"").append(escapeJson(title)).append("\"");
       var text = new SearchText(preparedPages.get(i));
       sb.append(",\n    \"url\": \"")

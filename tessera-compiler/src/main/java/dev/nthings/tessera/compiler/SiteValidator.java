@@ -6,12 +6,10 @@ import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Predicate;
 
 /// Cross-route contracts over prepared page metadata.
 final class SiteValidator {
@@ -74,36 +72,12 @@ final class SiteValidator {
     }
   }
 
-  static void validateSiteLinks(
-      SiteDefinition site,
-      Map<String, PreparedPage> preparedByRoute,
-      Set<String> assetPaths,
-      List<Diagnostic> diagnostics) {
-    var publishedPages = new LinkedHashMap<String, PreparedPage>();
-    preparedByRoute.forEach((route, page) -> {
-      publishedPages.put(route, page);
-      publishedPages.put(SiteRoute.outputUrlPathFor(route), page);
-    });
-    Predicate<String> published =
-        path ->
-            assetPaths.contains(path) || publishedPages.containsKey(SiteRoute.normalizePath(path));
-    var endpoints = new LinkedHashSet<>(site.dynamicRoutes());
-    endpoints.addAll(site.redirects().keySet());
-    for (var path : endpoints) {
-      if (published.test(path)
-          || (site.dynamicRoutes().contains(path) && site.redirects().containsKey(path))) {
-        diagnostics.add(
-            new Diagnostic(
-                "host-route-conflict",
-                "Host path is already registered: " + path,
-                "Give each page, file, endpoint and redirect its own path.",
-                Location.ROOT));
-      }
-    }
+  /// Reports each redirect whose target no page, file or endpoint answers.
+  static void validateRedirectTargets(
+      SiteDefinition site, OutputPaths paths, List<Diagnostic> diagnostics) {
     site.redirects()
         .forEach((from, to) -> {
-          if (site.redirects().containsKey(to)
-              || (!site.dynamicRoutes().contains(to) && !published.test(to))) {
+          if (paths.kind(to.value()) == null) {
             diagnostics.add(
                 new Diagnostic(
                     "invalid-redirect",
@@ -112,6 +86,20 @@ final class SiteValidator {
                     Location.ROOT));
           }
         });
+  }
+
+  static void validateSiteLinks(
+      SiteDefinition site,
+      Map<String, PreparedPage> preparedByRoute,
+      OutputPaths paths,
+      List<Diagnostic> diagnostics) {
+    var publishedPages = new LinkedHashMap<String, PreparedPage>();
+    preparedByRoute.forEach((route, page) -> {
+      publishedPages.put(route, page);
+      publishedPages.put(SiteRoute.outputUrlPathFor(route), page);
+    });
+    var redirects = new HashMap<String, String>();
+    site.redirects().forEach((from, to) -> redirects.put(from.value(), to.value()));
     for (var entry : preparedByRoute.entrySet()) {
       var sourceRoute = entry.getKey();
       var sourcePage = entry.getValue();
@@ -128,12 +116,13 @@ final class SiteValidator {
         var local = base.resolvePath(reference);
         if (local.isPresent()) {
           var path = local.orElseThrow();
-          var rawPath = site.redirects().getOrDefault(path, path);
+          var rawPath = redirects.getOrDefault(path, path);
           var fragment = reference.getFragment();
-          if (assetPaths.contains(rawPath) || site.dynamicRoutes().contains(rawPath)) {
+          var kind = paths.kind(rawPath);
+          if (kind == OutputPaths.Kind.FILE || kind == OutputPaths.Kind.ENDPOINT) {
             continue;
           }
-          var targetRoute = SiteRoute.normalizePath(rawPath);
+          var targetRoute = OutputPath.normalizeRoute(rawPath);
 
           var targetPage = publishedPages.get(targetRoute);
           if (targetPage == null) {

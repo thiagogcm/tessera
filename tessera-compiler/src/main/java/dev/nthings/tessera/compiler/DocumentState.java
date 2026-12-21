@@ -26,7 +26,7 @@ final class DocumentState {
   private final List<Contribution<DocumentNode>> headElements = new ArrayList<>();
   private final Map<String, Contribution<PageScript>> behaviors = new LinkedHashMap<>();
   private final List<Diagnostic> conflicts = new ArrayList<>();
-  private final Map<String, Asset> bundleAssets = new LinkedHashMap<>();
+  private final OutputPaths bundleAssets = new OutputPaths(conflicts);
   private @Nullable File bootstrap;
   private final Set<ViewKey<?>> documentEndOwners = new HashSet<>();
   private final List<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
@@ -70,12 +70,12 @@ final class DocumentState {
 
   void contributeBundle(BundlePublication.File script, BundlePublication.Entry entry) {
     bootstrap = script;
-    OutputFiles.register(bundleAssets, script.asset(), conflicts);
-    entry.assets().forEach(asset -> OutputFiles.register(bundleAssets, asset, conflicts));
+    bundleAssets.generated(script.asset());
+    entry.assets().forEach(asset -> bundleAssets.generated(asset));
   }
 
   List<Asset> bundleAssets() {
-    return List.copyOf(bundleAssets.values());
+    return List.copyOf(bundleAssets.files().values());
   }
 
   @Nullable File bootstrap() {

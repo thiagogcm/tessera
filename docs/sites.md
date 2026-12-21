@@ -165,7 +165,7 @@ Site validation resolves local `href`, `src`, and `poster` attributes against th
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 
@@ -178,7 +178,7 @@ var site = SiteDefinition.of(routes)
 
 `withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links without creating pages, search results, sitemap entries or preview handlers.
 
-Each `withRedirect` adds one permanent redirect. Use simple root-relative paths without query strings, fragments or wildcards. The destination must resolve directly to a page, asset or declared endpoint. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
+Each `withRedirect` adds one permanent redirect. Endpoints and redirects use only letters, digits and `_~.-/`, since host rule files hold them verbatim. A path cannot be both an endpoint and a redirect, and a redirect cannot point at another redirect; both throw `IllegalArgumentException` when the site is defined. The destination must resolve directly to a page, asset or declared endpoint, or compilation reports `invalid-redirect` before any page renders. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
 
 ## Add navigation and search
 

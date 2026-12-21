@@ -6,7 +6,6 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
 import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
@@ -20,7 +19,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.SequencedMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -36,48 +34,35 @@ final class SiteCompiler {
   static CompiledSite compile(SiteDefinition site, Theme theme, OutputMode output) {
     var routes = site.routes();
 
-    // Route paths and declared-file paths are known up front: reject them before rendering.
+    // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
-    var routePaths = new RoutePaths();
-    for (var route : routes) {
-      routePaths.add(route, diagnostics);
-    }
-    var files = new LinkedHashMap<String, Asset>();
+    var paths = new OutputPaths(diagnostics);
+    routes.forEach(paths::page);
     for (var asset : site.assets()) {
-      addFile(files, routePaths, asset, "File", diagnostics);
+      paths.file(asset, "File");
     }
     for (var font : site.fonts()) {
-      addFile(files, routePaths, font.file(), "Font file", diagnostics);
+      paths.file(font.file(), "Font file");
     }
     var baseUrl = site.baseUrl();
     if (!site.redirects().isEmpty()) {
       var rules = new StringBuilder();
       site.redirects()
           .forEach((from, to) -> rules.append(from).append(' ').append(to).append(" 301\n"));
-      addFile(
-          files,
-          routePaths,
-          Asset.text(SiteArtifacts.REDIRECTS_PATH, rules.toString()),
-          "Redirect rules",
-          diagnostics);
+      paths.file(Asset.text(SiteArtifacts.REDIRECTS_PATH, rules.toString()), "Redirect rules");
     }
-    // Generated later; a route or registered file must not take their paths.
-    var generatedPaths = new ArrayList<>(List.of(SEARCH_INDEX_PATH, HEADERS_PATH));
+    paths.reserve(SEARCH_INDEX_PATH, "Generated file");
+    paths.reserve(HEADERS_PATH, "Generated file");
     if (baseUrl != null) {
-      generatedPaths.add(SITEMAP_PATH);
+      paths.reserve(SITEMAP_PATH, "Generated file");
     }
-    for (var path : generatedPaths) {
-      collides(files, routePaths, path, "Generated file", diagnostics);
-    }
-    var outputPaths = new LinkedHashSet<>(routePaths.routesByOutput.keySet());
-    outputPaths.addAll(files.keySet());
-    outputPaths.addAll(generatedPaths);
     var notFound = site.notFoundPage();
     if (notFound != null) {
-      collides(files, routePaths, NOT_FOUND_PATH, "Not-found page", diagnostics);
-      outputPaths.add(NOT_FOUND_PATH);
+      paths.reserve(NOT_FOUND_PATH, "Not-found page");
     }
-    OutputFiles.validate(outputPaths, diagnostics);
+    site.dynamicRoutes().forEach(path -> paths.host(path, OutputPaths.Kind.ENDPOINT));
+    site.redirects().keySet().forEach(path -> paths.host(path, OutputPaths.Kind.REDIRECT));
+    SiteValidator.validateRedirectTargets(site, paths, diagnostics);
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
@@ -102,7 +87,7 @@ final class SiteCompiler {
     var preparedPages = allPages.subList(0, routes.size());
     var preparedByRoute = new LinkedHashMap<String, PreparedPage>(allPages.size());
     for (var i = 0; i < pageRoutes.size(); i++) {
-      preparedByRoute.put(pageRoutes.get(i).path(), allPages.get(i));
+      preparedByRoute.put(pageRoutes.get(i).path().value(), allPages.get(i));
     }
 
     // Merge route stylesheets in route order so output is deterministic.
@@ -126,32 +111,22 @@ final class SiteCompiler {
                 && allPages.stream().anyMatch(page -> page.bundleBootstrap() != null)
             ? speculation.externalRules(externalBase)
             : null;
-    var linkedFiles = new LinkedHashMap<String, Asset>();
-    for (var asset : resources.assets()) {
-      OutputFiles.register(linkedFiles, asset, diagnostics);
-    }
-    for (var page : allPages) {
-      for (var asset : page.bundleAssets()) {
-        OutputFiles.register(linkedFiles, asset, diagnostics);
-      }
-    }
+    // Content-hashed resources the pages link, each published once.
+    var linked = new ArrayList<>(resources.assets());
+    allPages.forEach(page -> linked.addAll(page.bundleAssets()));
     if (externalRules != null) {
-      OutputFiles.register(linkedFiles, externalRules, diagnostics);
+      linked.add(externalRules);
     }
-    // Links may point at any published file, including the generated ones.
-    var publishedFiles = new LinkedHashSet<>(files.keySet());
-    publishedFiles.addAll(linkedFiles.keySet());
-    publishedFiles.addAll(generatedPaths);
-    SiteValidator.validateSiteLinks(site, preparedByRoute, publishedFiles, diagnostics);
+    var hashedFiles = new LinkedHashSet<String>();
+    for (var asset : linked) {
+      paths.generated(asset);
+      hashedFiles.add(asset.path().value());
+    }
+    SiteValidator.validateSiteLinks(site, preparedByRoute, paths, diagnostics);
     if (notFound != null) {
       SiteValidator.validateNotFoundLinks(allPages.getLast(), diagnostics);
     }
     SiteValidator.validateViewTransitions(preparedByRoute, diagnostics);
-    for (var asset : linkedFiles.values()) {
-      addFile(files, routePaths, asset, "Generated file", diagnostics);
-    }
-    outputPaths.addAll(linkedFiles.keySet());
-    OutputFiles.validate(outputPaths, diagnostics);
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
@@ -172,8 +147,9 @@ final class SiteCompiler {
             });
     var pages = new LinkedHashMap<String, String>(routes.size());
     for (var i = 0; i < routes.size(); i++) {
-      pages.put(routes.get(i).path(), emitted.get(i));
+      pages.put(routes.get(i).path().value(), emitted.get(i));
     }
+    var files = new LinkedHashMap<>(paths.files());
     if (baseUrl != null) {
       files.put(
           SITEMAP_PATH,
@@ -190,7 +166,7 @@ final class SiteCompiler {
       if (!headers.isEmpty()) {
         var published = new LinkedHashMap<>(headers);
         if (externalRules != null) {
-          published.put("Speculation-Rules", '"' + externalRules.path() + '"');
+          published.put("Speculation-Rules", '"' + externalRules.path().value() + '"');
         }
         pageHeaders.put(route, published);
         // The host serves the not-found page at unknown URLs, where no path rule can reach it.
@@ -200,18 +176,14 @@ final class SiteCompiler {
         }
       }
     });
-    var allFiles = new LinkedHashSet<>(publishedFiles);
-    // A wildcard immutable rule must never include a host endpoint or redirect.
-    allFiles.addAll(site.dynamicRoutes());
-    allFiles.addAll(site.redirects().keySet());
-    pageRoutes.forEach(route -> allFiles.add(SiteRoute.outputUrlPathFor(route.path())));
+    // A wildcard immutable rule must never cover a page, endpoint, redirect or other file.
     files.put(
         HEADERS_PATH,
         new Asset(
-            HEADERS_PATH,
+            OutputPath.of(HEADERS_PATH),
             "text/plain; charset=utf-8",
             SiteArtifacts.generateHeadersFile(
-                    site.headers(), linkedFiles.keySet(), allFiles, ruleHeaders)
+                    site.headers(), hashedFiles, paths.claimed(), ruleHeaders)
                 .getBytes(StandardCharsets.UTF_8)));
     return new CompiledSite(
         pages,
@@ -220,91 +192,7 @@ final class SiteCompiler {
         files,
         pageHeaders,
         site.headers(),
-        site.redirects());
-  }
-
-  /// The URL paths and output files taken by routes.
-  private static final class RoutePaths {
-    private final Map<String, String> titles = new LinkedHashMap<>();
-    private final Map<String, String> routesByOutput = new LinkedHashMap<>();
-
-    /// Takes `route`'s path and output file, reporting a route that already holds either.
-    void add(SiteRoute route, List<Diagnostic> diagnostics) {
-      var path = route.path();
-      var title = route.document().title();
-      if (titles.putIfAbsent(path, title) != null) {
-        diagnostics.add(
-            new Diagnostic(
-                "duplicate-route",
-                "Route path \"" + path + "\" is declared more than once",
-                "Give each route a distinct path, or remove the duplicate route.",
-                CompilationState.siteLocation(path, title)));
-        return;
-      }
-      var output = SiteRoute.outputUrlPathFor(path);
-      var other = routesByOutput.putIfAbsent(output, path);
-      if (other != null) {
-        diagnostics.add(
-            new Diagnostic(
-                "file-path-collision",
-                "Route \"" + path + "\" is written to " + output + ", like route \"" + other + "\"",
-                "Publish one of the routes at a different path.",
-                CompilationState.siteLocation(path, title)));
-      }
-    }
-  }
-
-  /// Adds `file`, reporting a path already used by a route or another file.
-  private static void addFile(
-      SequencedMap<String, Asset> files,
-      RoutePaths routes,
-      Asset file,
-      String kind,
-      List<Diagnostic> diagnostics) {
-    if (collides(files, routes, file.path(), kind, diagnostics)) {
-      return;
-    }
-    files.put(file.path(), file);
-  }
-
-  /// Reports `path` if a route or another file already uses it, or if a route's page is written to
-  /// the same output file.
-  private static boolean collides(
-      Map<String, Asset> files,
-      RoutePaths routes,
-      String path,
-      String kind,
-      List<Diagnostic> diagnostics) {
-    var title = routes.titles.get(path);
-    if (title != null) {
-      diagnostics.add(
-          new Diagnostic(
-              "file-path-collision",
-              kind + " \"" + path + "\" has the same path as a route",
-              "Publish the file or the route at a different path.",
-              CompilationState.siteLocation(path, title)));
-      return true;
-    }
-    var page = routes.routesByOutput.get(path);
-    if (page != null) {
-      diagnostics.add(
-          new Diagnostic(
-              "file-path-collision",
-              kind + " \"" + path + "\" is written over the page of route \"" + page + "\"",
-              "Publish the file or the route at a different path.",
-              CompilationState.siteLocation(page, routes.titles.get(page))));
-      return true;
-    }
-    if (files.containsKey(path)) {
-      diagnostics.add(
-          new Diagnostic(
-              "file-path-collision",
-              kind + " \"" + path + "\" has the same path as another file",
-              "Register each file at a distinct path.",
-              Location.ROOT));
-      return true;
-    }
-    return false;
+        redirects(site));
   }
 
   private sealed interface Preparation permits Prepared, Failed {}
@@ -330,7 +218,7 @@ final class SiteCompiler {
               } catch (CompilationException failure) {
                 return new Failed(
                     failure.diagnostics().stream()
-                        .map(d -> CompilationState.atRoute(d, route.path()))
+                        .map(d -> CompilationState.atRoute(d, route.path().value()))
                         .toList());
               }
             });
@@ -348,9 +236,15 @@ final class SiteCompiler {
     return pages;
   }
 
+  private static Map<String, String> redirects(SiteDefinition site) {
+    var redirects = new LinkedHashMap<String, String>();
+    site.redirects().forEach((from, to) -> redirects.put(from.value(), to.value()));
+    return redirects;
+  }
+
   /// Where `route` is published, absolute under `baseUrl` when the site has one.
   private static PageAddress address(SiteRoute route, @Nullable URI baseUrl) {
-    var address = PageAddress.of(route.path());
+    var address = PageAddress.of(route.path().value());
     return baseUrl != null ? address.withBaseUrl(baseUrl) : address;
   }
 

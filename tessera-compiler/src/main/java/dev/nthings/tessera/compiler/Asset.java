@@ -13,18 +13,15 @@ import org.jspecify.annotations.Nullable;
 /// A file published at `path`: a static file registered on a site, or a stylesheet or client page
 /// script produced under [OutputMode#external(String)].
 ///
-/// The path must start with `/` and must not end with `/`, contain `..`, or contain `//`; the
-/// content type must not be blank. Violations throw IllegalArgumentException. Site compilation
-/// validates internal `href`, `src` and `poster` URLs against registered assets, as it does routes.
-/// The record holds its own copy of the bytes.
-public record Asset(String path, String contentType, byte[] content) {
+/// The path is an [OutputPath] that does not end in `/`; the content type must not be blank.
+/// Violations throw IllegalArgumentException. Site compilation validates internal `href`, `src` and
+/// `poster` URLs against registered assets, as it does routes. The record holds its own copy of the
+/// bytes.
+public record Asset(OutputPath path, String contentType, byte[] content) {
 
   public Asset {
-    if (!path.startsWith("/")
-        || path.endsWith("/")
-        || path.contains("..")
-        || OutputFiles.hasUnsafeSegment(path)) {
-      throw new IllegalArgumentException("Asset path must be an absolute file path: " + path);
+    if (path.isDirectory()) {
+      throw new IllegalArgumentException("Asset path must name a file: " + path);
     }
     if (contentType.isBlank()) {
       throw new IllegalArgumentException("Asset content type cannot be blank: " + path);
@@ -35,7 +32,7 @@ public record Asset(String path, String contentType, byte[] content) {
   /// Creates an asset with `content`, inferring the content type from the extension of `path`
   /// (`application/octet-stream` when unknown).
   public static Asset of(String path, byte[] content) {
-    return new Asset(path, contentTypeFor(path), content);
+    return new Asset(OutputPath.of(path), contentTypeFor(path), content);
   }
 
   /// Creates a UTF-8 text asset, such as SVG, JSON or CSS, with the content type inferred from the
@@ -95,7 +92,7 @@ public record Asset(String path, String contentType, byte[] content) {
   }
 
   Path relativeOutputPath() {
-    return Path.of(path.substring(1));
+    return Path.of(path.value().substring(1));
   }
 
   static String contentTypeFor(String path) {

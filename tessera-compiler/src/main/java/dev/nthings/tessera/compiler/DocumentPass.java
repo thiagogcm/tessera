@@ -187,7 +187,7 @@ final class DocumentPass {
     contributions.contributeBundle(bundles.bootstrap(), entry);
     var attributes = new LinkedHashMap<String, String>();
     attributes.put(BundlePublication.MOUNT_ATTRIBUTE, "");
-    attributes.put("data-tessera-entry", entry.launcher().asset().path());
+    attributes.put("data-tessera-entry", entry.launcher().asset().path().value());
     attributes.put("data-tessera-integrity", entry.launcher().integrity());
     attributes.put("data-tessera-image", entry.image());
     attributes.put("data-tessera-resources", entry.resources());

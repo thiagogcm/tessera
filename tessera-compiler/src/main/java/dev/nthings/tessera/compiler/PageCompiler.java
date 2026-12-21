@@ -10,7 +10,6 @@ import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.internal.view.ViewValidation;
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -41,18 +40,17 @@ final class PageCompiler {
     }
     var css = prepared.stylesheet(theme);
     var resources = new HtmlWriter.Resources(css, outputMode, prepared.scripts());
-    var assets = new LinkedHashMap<String, Asset>();
     var diagnostics = new ArrayList<Diagnostic>();
-    resources.assets().forEach(asset -> OutputFiles.register(assets, asset, diagnostics));
-    prepared.bundleAssets().forEach(asset -> OutputFiles.register(assets, asset, diagnostics));
-    OutputFiles.validate(assets.keySet(), diagnostics);
+    var paths = new OutputPaths(diagnostics);
+    resources.assets().forEach(asset -> paths.generated(asset));
+    prepared.bundleAssets().forEach(asset -> paths.generated(asset));
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
     return new CompiledPage(
         emit(prepared, resources, List.of(), null),
         css,
-        List.copyOf(assets.values()),
+        List.copyOf(paths.files().values()),
         prepared.responseHeaders(outputMode, resources));
   }
 

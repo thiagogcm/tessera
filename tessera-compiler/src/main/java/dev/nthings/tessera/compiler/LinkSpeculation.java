@@ -34,7 +34,7 @@ public enum LinkSpeculation {
       return null;
     }
     return new Asset(
-        HtmlWriter.hashedPath(assetBase, "speculation", json, ".json"),
+        OutputPath.of(HtmlWriter.hashedPath(assetBase, "speculation", json, ".json")),
         "application/speculationrules+json",
         json.getBytes(StandardCharsets.UTF_8));
   }

@@ -120,11 +120,11 @@ class PageOutputTest {
   }
 
   @Test
-  @DisplayName("external output links one stylesheet asset under the normalized base")
+  @DisplayName("external output links one stylesheet asset under the base, without its slash")
   void externalOutputLinksTheStylesheetAsset() {
     var compiled =
         Compiler.forPage()
-            .withOutputMode(OutputMode.external("/static/./assets/"))
+            .withOutputMode(OutputMode.external("/static/assets/"))
             .compile(PageDocument.of("External", main().p(CssLength.rem(2)).text("Hello")));
     var page = RenderedPage.of(compiled);
 
@@ -132,17 +132,18 @@ class PageOutputTest {
     assertThat(compiled.assets())
         .singleElement()
         .satisfies(asset -> {
-          assertThat(asset.path()).isEqualTo(href).startsWith("/static/assets/");
+          assertThat(asset.path().value()).isEqualTo(href).startsWith("/static/assets/");
           assertThat(asset.contentType()).startsWith("text/css");
           assertThat(asset.textContent()).isEqualTo(compiled.css());
         });
     assertThat(page.elements("style")).isEmpty();
   }
 
-  @Test
-  @DisplayName("external output rejects a relative asset base")
-  void externalOutputRejectsRelativeBase() {
-    assertThatIllegalArgumentException().isThrownBy(() -> OutputMode.external("assets"));
+  @ParameterizedTest
+  @ValueSource(strings = {"assets", "/static/./assets", "/static/../assets", "//assets"})
+  @DisplayName("external output rejects a base that is not an exact root-relative path")
+  void externalOutputRejectsInexactBase(String base) {
+    assertThatIllegalArgumentException().isThrownBy(() -> OutputMode.external(base));
   }
 
   @Test
@@ -330,7 +331,7 @@ class PageOutputTest {
 
     assertThat(script.data()).isEmpty();
     assertThat(compiled.assets())
-        .filteredOn(asset -> asset.path().equals(script.attr("src")))
+        .filteredOn(asset -> asset.path().value().equals(script.attr("src")))
         .singleElement()
         .satisfies(asset -> {
           assertThat(asset.contentType()).startsWith("text/javascript");

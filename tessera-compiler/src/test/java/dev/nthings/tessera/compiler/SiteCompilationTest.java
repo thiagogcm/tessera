@@ -310,7 +310,7 @@ class SiteCompilationTest {
   @Test
   @DisplayName("a registered asset is published with its bytes and inferred content type")
   void publishesRegisteredAsset() {
-    var file = Compiler.forSite().compile(docsSite()).assets().get(logo().path());
+    var file = Compiler.forSite().compile(docsSite()).assets().get(logo().path().value());
 
     assertThat(file.contentType()).isEqualTo("image/png");
     assertThat(file.content()).isEqualTo(logo().content());

@@ -17,20 +17,14 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
   /// content, so a changed file is never served stale from a cache. The stylesheet and modules are
   /// returned as [Asset]s, which the caller must publish at their paths.
   ///
-  /// `assetBase` must be an absolute URL path such as `/assets`; trailing slashes and `.` path
-  /// segments are normalized (the root path `/` normalizes to `""`). Throws
-  /// IllegalArgumentException if it does not start with `/`, or contains `//` or `..`.
+  /// `assetBase` must be an [OutputPath] such as `/assets`; a trailing slash is removed, so the
+  /// root path `/` becomes `""`. Throws IllegalArgumentException otherwise.
   record External(String assetBase) implements OutputMode {
     public External {
-      if (!assetBase.startsWith("/") || assetBase.contains("//") || assetBase.contains("..")) {
-        throw new IllegalArgumentException(
-            "External asset base must be an absolute path such as /assets: " + assetBase);
+      assetBase = OutputPath.of(assetBase).value();
+      if (assetBase.endsWith("/")) {
+        assetBase = assetBase.substring(0, assetBase.length() - 1);
       }
-      var normalized = assetBase.replaceAll("/\\.(?=/|$)", "");
-      if (normalized.endsWith("/")) {
-        normalized = normalized.substring(0, normalized.length() - 1);
-      }
-      assetBase = normalized;
     }
   }
 

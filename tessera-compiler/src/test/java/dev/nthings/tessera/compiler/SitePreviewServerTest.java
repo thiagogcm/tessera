@@ -67,9 +67,9 @@ class SitePreviewServerTest {
   void servesEveryFile() throws Exception {
     assertThat(site.assets()).hasSizeGreaterThan(3);
     for (var file : site.assets().values()) {
-      var response = get(new URI(null, null, file.path(), null).toASCIIString());
+      var response = get(new URI(null, null, file.path().value(), null).toASCIIString());
 
-      assertThat(response.statusCode()).as(file.path()).isEqualTo(200);
+      assertThat(response.statusCode()).as(file.path().value()).isEqualTo(200);
       assertThat(response.headers().firstValue("Content-Type")).hasValue(file.contentType());
       assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-store");
       assertThat(response.body()).isEqualTo(file.content());

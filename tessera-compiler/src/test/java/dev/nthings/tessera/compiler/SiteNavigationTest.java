@@ -23,7 +23,7 @@ class SiteNavigationTest {
 
   /// The route a rendered link leads to.
   private String routeOf(Element link) {
-    return site.route(link.attr("href")).map(SiteRoute::path).orElseThrow();
+    return site.route(link.attr("href")).map(route -> route.path().value()).orElseThrow();
   }
 
   private Elements pagerLinks(String path) {
@@ -115,7 +115,8 @@ class SiteNavigationTest {
         SiteDefinition.of(
             site.routes().stream()
                 .map(route ->
-                    SiteRoute.of(route.path(), PageDocument.of(route.document().title(), layout)))
+                    SiteRoute.of(
+                        route.path().value(), PageDocument.of(route.document().title(), layout)))
                 .toList());
 
     var compiled = Compiler.forSite().compile(withNavigation);

@@ -105,12 +105,13 @@ class WasmPublicationTest {
     var id = "editor\"<&";
     var compiled =
         Compiler.forPage()
-            .withOutputMode(OutputMode.external("/assets/./nested/"))
+            .withOutputMode(OutputMode.external("/assets/nested/"))
             .compile(PageDocument.of("Mount", wasmMount(id, view, bundle(), p("Fallback"))));
     var page = RenderedPage.of(compiled);
     var host = page.elementById(id);
     Map<String, Asset> assets =
-        compiled.assets().stream().collect(Collectors.toMap(Asset::path, asset -> asset));
+        compiled.assets().stream()
+            .collect(Collectors.toMap(asset -> asset.path().value(), asset -> asset));
 
     assertThat(host.attr("data-tessera-view")).isEqualTo(view);
     assertThat(host.text()).isEqualTo("Fallback");

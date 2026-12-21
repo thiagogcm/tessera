@@ -208,7 +208,7 @@ public final class SitePreviewServer implements AutoCloseable {
         requestPath.endsWith("/index.html")
             ? requestPath.substring(0, requestPath.length() - "/index.html".length())
             : requestPath;
-    var normalized = SiteRoute.normalizePath(withoutIndex.isEmpty() ? "/" : withoutIndex);
+    var normalized = OutputPath.normalizeRoute(withoutIndex.isEmpty() ? "/" : withoutIndex);
 
     var page = site.pages().get(normalized);
     if (page != null) {

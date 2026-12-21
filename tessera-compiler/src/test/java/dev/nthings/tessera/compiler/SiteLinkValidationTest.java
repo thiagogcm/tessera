@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -65,10 +66,14 @@ class SiteLinkValidationTest {
     assertThat(compiled.pages()).doesNotContainKey("/api/export");
     assertThat(compiled.assets()).doesNotContainKey("/api/export");
     assertThat(compiled.sitemapXml()).doesNotContain("/api/export");
+    var withoutEndpoint = definition.withDynamicRoutes("/api");
+    assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(withoutEndpoint)))
+        .containsExactly("invalid-redirect");
     assertThat(
-            Diagnostics.rules(
-                () -> Compiler.forSite().compile(definition.withDynamicRoutes("/api"))))
-        .contains("missing-route-or-asset", "invalid-redirect");
+            Diagnostics.rules(() ->
+                Compiler.forSite()
+                    .compile(site("/", a("/api/export").text("export")).withDynamicRoutes("/api"))))
+        .contains("missing-route-or-asset");
   }
 
   @Test
@@ -80,11 +85,29 @@ class SiteLinkValidationTest {
                   () -> Compiler.forSite().compile(definition.withDynamicRoutes(path))))
           .contains("host-route-conflict");
     }
-    assertThat(
-            Diagnostics.rules(() ->
-                Compiler.forSite()
-                    .compile(definition.withRedirect("/a", "/b").withRedirect("/b", "/a"))))
-        .contains("invalid-redirect");
+  }
+
+  @Test
+  void endpointsShareDirectoriesWithFiles() {
+    var site =
+        site("/", a("/api/schema.json").text("schema"))
+            .withDynamicRoutes("/api")
+            .withAssets(List.of(Asset.text("/api/schema.json", "{}")));
+    assertThat(Compiler.forSite().compile(site).assets()).containsKey("/api/schema.json");
+  }
+
+  @Test
+  void rejectsRedirectChainsAndRedirectedEndpointsWhenDefined() {
+    var definition = site("/", a("/guide").text("guide"));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> definition.withRedirect("/a", "/b").withRedirect("/b", "/a"));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> definition.withRedirect("/a", "/guide").withRedirect("/b", "/a"));
+    assertThatIllegalArgumentException().isThrownBy(() -> definition.withRedirect("/a", "/a"));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> definition.withRedirect("/api", "/guide").withDynamicRoutes("/api"));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> definition.withRedirect("/a b", "/guide"));
   }
 
   /// A docs site whose route at `source` also holds `link`: `/guide` has an `install` anchor and

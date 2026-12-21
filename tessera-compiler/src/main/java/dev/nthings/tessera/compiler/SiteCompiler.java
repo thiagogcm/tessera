@@ -50,6 +50,17 @@ final class SiteCompiler {
       addFile(files, routePaths, font.file(), "Font file", diagnostics);
     }
     var baseUrl = site.baseUrl();
+    if (!site.redirects().isEmpty()) {
+      var rules = new StringBuilder();
+      site.redirects()
+          .forEach((from, to) -> rules.append(from).append(' ').append(to).append(" 301\n"));
+      addFile(
+          files,
+          routePaths,
+          Asset.text(SiteArtifacts.REDIRECTS_PATH, rules.toString()),
+          "Redirect rules",
+          diagnostics);
+    }
     // Generated later; a route or registered file must not take their paths.
     collides(files, routePaths, SEARCH_INDEX_PATH, "Generated file", diagnostics);
     collides(files, routePaths, HEADERS_PATH, "Generated file", diagnostics);
@@ -60,6 +71,17 @@ final class SiteCompiler {
     if (baseUrl != null) {
       collides(files, routePaths, SITEMAP_PATH, "Generated file", diagnostics);
     }
+    var outputPaths = new LinkedHashSet<>(routePaths.routesByOutput.keySet());
+    outputPaths.addAll(files.keySet());
+    outputPaths.add(SEARCH_INDEX_PATH);
+    outputPaths.add(HEADERS_PATH);
+    if (notFound != null) {
+      outputPaths.add(NOT_FOUND_PATH);
+    }
+    if (baseUrl != null) {
+      outputPaths.add(SITEMAP_PATH);
+    }
+    OutputFiles.validate(outputPaths, diagnostics);
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
@@ -104,15 +126,15 @@ final class SiteCompiler {
             : null;
     var linkedFiles = new LinkedHashMap<String, Asset>();
     for (var asset : resources.assets()) {
-      linkedFiles.putIfAbsent(asset.path(), asset);
+      OutputFiles.register(linkedFiles, asset, diagnostics);
     }
     for (var page : allPages) {
       for (var asset : page.bundleAssets()) {
-        linkedFiles.putIfAbsent(asset.path(), asset);
+        OutputFiles.register(linkedFiles, asset, diagnostics);
       }
     }
     if (externalRules != null) {
-      linkedFiles.putIfAbsent(externalRules.path(), externalRules);
+      OutputFiles.register(linkedFiles, externalRules, diagnostics);
     }
     // Links may point at any published file, including the generated ones.
     var publishedFiles = new LinkedHashSet<>(files.keySet());
@@ -122,7 +144,7 @@ final class SiteCompiler {
     if (baseUrl != null) {
       publishedFiles.add(SITEMAP_PATH);
     }
-    SiteValidator.validateSiteLinks(preparedByRoute, publishedFiles, diagnostics);
+    SiteValidator.validateSiteLinks(site, preparedByRoute, publishedFiles, diagnostics);
     if (notFound != null) {
       SiteValidator.validateNotFoundLinks(allPages.getLast(), diagnostics);
     }
@@ -130,6 +152,8 @@ final class SiteCompiler {
     for (var asset : linkedFiles.values()) {
       addFile(files, routePaths, asset, "Generated file", diagnostics);
     }
+    outputPaths.addAll(linkedFiles.keySet());
+    OutputFiles.validate(outputPaths, diagnostics);
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
@@ -179,6 +203,9 @@ final class SiteCompiler {
       }
     });
     var allFiles = new LinkedHashSet<>(publishedFiles);
+    // A wildcard immutable rule must never include a host endpoint or redirect.
+    allFiles.addAll(site.dynamicRoutes());
+    allFiles.addAll(site.redirects().keySet());
     pageRoutes.forEach(route -> allFiles.add(SiteRoute.outputUrlPathFor(route.path())));
     files.put(
         HEADERS_PATH,
@@ -194,7 +221,8 @@ final class SiteCompiler {
         css,
         files,
         pageHeaders,
-        site.headers());
+        site.headers(),
+        site.redirects());
   }
 
   /// The URL paths and output files taken by routes.

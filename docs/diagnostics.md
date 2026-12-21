@@ -92,8 +92,11 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `tab-selection` | A static or live tab selection names an absent or disabled tab, or a live binding is empty while an enabled tab exists |
 | `wasm-mount-placement` | A `Documents.wasmMount(...)` sits in `<head>`, inside another mount, or inside a non-host container |
 | `script-module-conflict` | Page scripts import two different `ScriptModule` sources under one name |
+| `page-script-conflict` | A page registers different source or imports under one script ID |
+| `host-route-conflict` | An endpoint or redirect overlaps another handler, page or file |
+| `invalid-redirect` | A redirect targets an unknown path or another redirect |
 | `duplicate-route` | Two `SiteRoute` entries declare the same normalized path |
-| `file-path-collision` | Two routes, registered assets, or generated files map to the same URL or output path |
+| `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory |
 | `not-found-relative-link` | The `withNotFoundPage` page links relative to its own URL instead of from `/` |
 | `missing-route-or-asset`, `missing-route-fragment` | A local site link targets a missing route, asset, or target-page fragment |
 | `markdown-unplaceable-content` | A Markdown heading, alert, or footnote holds raw HTML, a footnote reference, or fence-renderer output, which it cannot contain |
@@ -105,7 +108,7 @@ A backend checks a `Theme` once, where it accepts it, before anything renders:
 
 | Backend | Entry point | A failing theme |
 | --- | --- | --- |
-| Static compiler | `Compiler.withTheme(theme)` (the `Compiler` constructor) | Throws `CompilationException` with one `theme-contrast` diagnostic per failing pair and scheme. `compile(...)` never sees it, because no `Compiler` holds a failing theme. |
+| Static compiler | `Compiler.forSite().withTheme(theme)` or `Compiler.forPage().withTheme(theme)` | Throws `CompilationException` with one `theme-contrast` diagnostic per failing pair and scheme. |
 | Browser root | `MountOptions.withTheme(theme)` (the `MountOptions` constructor) | Throws `IllegalArgumentException` listing the same diagnostics. Inside a `BrowserEntry` mount it is reported as a failed mount in the browser console, and the host keeps its fallback content. |
 
 ```text

@@ -30,6 +30,63 @@ class SiteLinkValidationTest {
 
   private static final String[] PATHS = {"/", "/setup", "/guide", "/guides/start", "/guides/café"};
 
+  @Test
+  void validatesSameOriginUrlsAndRedirectFragments() {
+    var compiler = Compiler.forSite();
+    for (var href : List.of("https://EXAMPLE.com:443/missing", "//example.com/missing")) {
+      assertThat(Diagnostics.rules(() -> compiler.compile(site("/", a(href).text("link")))))
+          .contains("missing-route-or-asset");
+    }
+    var redirected = site("/", a("/old#absent").text("link")).withRedirect("/old", "/guide/");
+    assertThat(Diagnostics.rules(() -> compiler.compile(redirected)))
+        .contains("missing-route-fragment");
+    compiler.compile(site("/", a("https://example.com:444/missing").text("external")));
+    compiler.compile(site("/", a("/old#install").text("link")).withRedirect("/old", "/guide/"));
+  }
+
+  @Test
+  void hostPathsStayOutOfImmutableCacheRules() {
+    var site =
+        SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
+            .withDynamicRoutes("/assets/activity")
+            .withRedirect("/assets/old", "/");
+    var result = Compiler.forSite().compile(site);
+    assertThat(result.headersFile()).doesNotContain("/assets/*").contains("/assets/styles-");
+  }
+
+  @Test
+  void dynamicRoutesAreExactAndNeverPublished() {
+    var definition =
+        site("/", a("/api/export?format=json").text("export"))
+            .withDynamicRoutes("/api/export")
+            .withRedirect("/download", "/api/export")
+            .withLinkSpeculation(LinkSpeculation.PRERENDER);
+    var compiled = Compiler.forSite().compile(definition);
+    assertThat(compiled.pages()).doesNotContainKey("/api/export");
+    assertThat(compiled.assets()).doesNotContainKey("/api/export");
+    assertThat(compiled.sitemapXml()).doesNotContain("/api/export");
+    assertThat(
+            Diagnostics.rules(
+                () -> Compiler.forSite().compile(definition.withDynamicRoutes("/api"))))
+        .contains("missing-route-or-asset", "invalid-redirect");
+  }
+
+  @Test
+  void rejectsAmbiguousHostRoutesAndRedirectLoops() {
+    var definition = site("/", a("/guide").text("guide"));
+    for (var path : List.of("/guide/", "/guide/index.html", "/_headers", "/search-index.json")) {
+      assertThat(
+              Diagnostics.rules(
+                  () -> Compiler.forSite().compile(definition.withDynamicRoutes(path))))
+          .contains("host-route-conflict");
+    }
+    assertThat(
+            Diagnostics.rules(() ->
+                Compiler.forSite()
+                    .compile(definition.withRedirect("/a", "/b").withRedirect("/b", "/a"))))
+        .contains("invalid-redirect");
+  }
+
   /// A docs site whose route at `source` also holds `link`: `/guide` has an `install` anchor and
   /// `/guides/café` a `café+intro` anchor, and one PDF is registered.
   private static SiteDefinition site(String source, IntoElement link) {

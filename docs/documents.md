@@ -107,7 +107,7 @@ DocumentComponent widget =
     };
 ```
 
-Each page emits a script ID at most once, keeping the first registration. Keep the module source identical across all registrations of the same ID. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
+Each page emits a script ID once. Repeated registrations must have identical source and ordered imports, or compilation reports `page-script-conflict`. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
 
 How scripts are packaged (embedded or external hashed files) is governed by the [output mode](sites.md#choose-an-output-mode).
 
@@ -132,7 +132,7 @@ var script = PageScript.of("charts", "import { draw } from 'charts'; draw();")
     .withImports(charts);
 ```
 
-For generated files, construct a `ScriptModule` with a name, an entry such as `"/main.mjs"` and a list of `Asset` values rooted at the module directory. Use browser-ready JavaScript. Resolve package dependencies during bundling or declare their bare names in the same import map.
+For generated files, use `ScriptModule.of("charts", "/main.mjs", files)` with a list of `Asset` values rooted at the module directory. Use browser-ready JavaScript. Resolve package dependencies during bundling or declare their bare names in the same import map.
 
 - The name is a bare import specifier such as `chart` or `@scope/dates`; relative paths and URLs are rejected.
 - A vendored module that imports another vendored module by name works when the page script declares both, since the import map covers every module on the page.

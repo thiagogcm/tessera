@@ -281,13 +281,26 @@ class PageOutputTest {
     var page =
         RenderedPage.of(
             withScripts(
-                PageScript.of("test-widget", WIDGET),
-                PageScript.of("test-widget", "console.log('second');")));
+                PageScript.of("test-widget", WIDGET), PageScript.of("test-widget", WIDGET)));
 
     assertThat(page.elements("script"))
         .singleElement()
         .satisfies(script -> assertThat(script.data().strip()).isEqualTo(WIDGET));
     assertThat(page.compiled().assets()).isEmpty();
+  }
+
+  @Test
+  void rejectsConflictingScriptSourcesAndImports() {
+    var script = PageScript.of("chart", WIDGET);
+    var imported =
+        script.withImports(dev.nthings.tessera.document.ScriptModule.of("dep", "export default 1"));
+    for (var other : java.util.List.of(imported, PageScript.of("chart", "other()"))) {
+      assertThatThrownBy(() -> Compiler.forPage().compile(withScripts(script, other)))
+          .isInstanceOf(CompilationException.class)
+          .hasMessageContaining("page-script-conflict")
+          .hasMessageContaining("chart")
+          .hasMessageContaining("first registration");
+    }
   }
 
   @Test

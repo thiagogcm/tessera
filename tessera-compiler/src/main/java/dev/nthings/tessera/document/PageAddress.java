@@ -94,32 +94,42 @@ public final class PageAddress {
     } catch (URISyntaxException e) {
       return false;
     }
+    var local = resolvePath(reference);
+    if (local.isEmpty()) {
+      return false;
+    }
+    var path = local.orElseThrow();
+    if (path.endsWith("/index.html")) {
+      path = path.substring(0, path.length() - "index.html".length());
+    }
+    var current = Objects.requireNonNull(documentUri.getPath());
+    return path.equals(current) || (path + "/").equals(current);
+  }
+
+  /// Resolves a reference to its local decoded path, ignoring the query and fragment. References
+  /// with an authority require a configured base URL with the same scheme, host and effective port.
+  public Optional<String> resolvePath(URI reference) {
     String path;
     if (reference.isAbsolute() || reference.getRawAuthority() != null) {
       if (absoluteUrl == null) {
-        return false;
+        return Optional.empty();
       }
       var resolved = absoluteUrl.resolve(reference);
       if (!sameOrigin(resolved, absoluteUrl)) {
-        return false;
+        return Optional.empty();
       }
       path = resolved.normalize().getPath();
     } else {
       var rawPath = reference.getRawPath();
       if (rawPath == null || rawPath.isEmpty()) {
-        return true;
+        return Optional.of(Objects.requireNonNull(documentUri.getPath()));
       }
       path = documentUri.resolve(reference).normalize().getPath();
     }
     if (path == null || path.isEmpty()) {
       path = "/";
     }
-    path = withinRoot(path);
-    if (path.endsWith("/index.html")) {
-      path = path.substring(0, path.length() - "index.html".length());
-    }
-    var current = Objects.requireNonNull(documentUri.getPath());
-    return path.equals(current) || (path + "/").equals(current);
+    return Optional.of(withinRoot(path));
   }
 
   private static boolean sameOrigin(URI a, URI b) {

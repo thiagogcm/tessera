@@ -25,8 +25,7 @@ public interface DocumentContext extends ViewContext {
   void atDocumentEnd(
       ViewKey<?> owner, Function<DocumentContext, ? extends DocumentContent> section);
 
-  /// Adds `script` to the page once. The first registration with a given id wins, and later ones
-  /// with that id are ignored silently.
+  /// Adds `script` once per page. Reusing its ID with different source or imports is an error.
   void contributeScript(PageScript script);
 
   /// Where the page is published. Every route of a compiled site has an address, absolute when the

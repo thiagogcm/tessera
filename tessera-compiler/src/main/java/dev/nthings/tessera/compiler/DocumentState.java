@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.compiler.BundlePublication.File;
+import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.ViewKey;
@@ -23,7 +24,8 @@ import org.jspecify.annotations.Nullable;
 final class DocumentState {
 
   private final List<Contribution<DocumentNode>> headElements = new ArrayList<>();
-  private final Map<String, PageScript> behaviors = new LinkedHashMap<>();
+  private final Map<String, Contribution<PageScript>> behaviors = new LinkedHashMap<>();
+  private final List<Diagnostic> conflicts = new ArrayList<>();
   private final Map<String, Asset> bundleAssets = new LinkedHashMap<>();
   private @Nullable File bootstrap;
   private final Set<ViewKey<?>> documentEndOwners = new HashSet<>();
@@ -46,15 +48,30 @@ final class DocumentState {
     }
   }
 
-  /// Registers `behavior` once per page; a later behavior with the same id is ignored.
-  void contributeScript(PageScript behavior) {
-    behaviors.putIfAbsent(behavior.id(), behavior);
+  void contributeScript(PageScript behavior, Location placedBy) {
+    var first = behaviors.putIfAbsent(behavior.id(), new Contribution<>(behavior, placedBy));
+    if (first != null && !first.content().equals(behavior)) {
+      var origin = first.placedBy().describe();
+      conflicts.add(
+          new Diagnostic(
+              "page-script-conflict",
+              "Page script \""
+                  + behavior.id()
+                  + "\" differs from its first registration at "
+                  + (origin.isBlank() ? "the document root" : origin),
+              "Use identical source and imports for this ID, or choose a different ID.",
+              placedBy));
+    }
+  }
+
+  List<Diagnostic> conflicts() {
+    return List.copyOf(conflicts);
   }
 
   void contributeBundle(BundlePublication.File script, BundlePublication.Entry entry) {
     bootstrap = script;
-    bundleAssets.putIfAbsent(script.asset().path(), script.asset());
-    entry.assets().forEach(asset -> bundleAssets.putIfAbsent(asset.path(), asset));
+    OutputFiles.register(bundleAssets, script.asset(), conflicts);
+    entry.assets().forEach(asset -> OutputFiles.register(bundleAssets, asset, conflicts));
   }
 
   List<Asset> bundleAssets() {
@@ -66,7 +83,7 @@ final class DocumentState {
   }
 
   List<PageScript> scripts() {
-    return List.copyOf(behaviors.values());
+    return behaviors.values().stream().map(Contribution::content).toList();
   }
 
   /// Head contributions, in registration order; live, since laying one out may add more.

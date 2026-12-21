@@ -2,7 +2,9 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.owasp.encoder.Encode;
 
 /// A self-hosted font file, registered on a site with [SiteDefinition#withFonts(List)]. The site
@@ -18,24 +20,63 @@ import org.owasp.encoder.Encode;
 ///             .withWeight(100, 900)
 ///             .withPreload()))
 /// ```
-///
-/// @param family the `font-family` name the rule declares
-/// @param file the font file, published at its path; its content type is the `format()` hint
-/// @param weight the `font-weight` descriptor: one weight such as `400`, or a range `100 900` for a
-///   variable font
-/// @param style the `font-style` descriptor, `normal` or `italic`
-/// @param preloaded whether every page preloads the file
 @CheckReturnValue
-public record FontFace(String family, Asset file, String weight, String style, boolean preloaded) {
+public final class FontFace {
+  private final String family;
+  private final Asset file;
+  private final String weight;
+  private final String style;
+  private final boolean preloaded;
 
   /// Throws IllegalArgumentException if `family` or `weight` is blank.
-  public FontFace {
+  private FontFace(String family, Asset file, String weight, String style, boolean preloaded) {
     if (family.isBlank()) {
       throw new IllegalArgumentException("Font family cannot be blank");
     }
     if (weight.isBlank()) {
       throw new IllegalArgumentException("Font weight cannot be blank");
     }
+    this.family = family;
+    this.file = Objects.requireNonNull(file);
+    this.weight = weight;
+    this.style = style;
+    this.preloaded = preloaded;
+  }
+
+  public String family() {
+    return family;
+  }
+
+  public Asset file() {
+    return file;
+  }
+
+  public String weight() {
+    return weight;
+  }
+
+  public String style() {
+    return style;
+  }
+
+  public boolean preloaded() {
+    return preloaded;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof FontFace that
+            && family.equals(that.family)
+            && file.equals(that.file)
+            && weight.equals(that.weight)
+            && style.equals(that.style)
+            && preloaded == that.preloaded);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(family, file, weight, style, preloaded);
   }
 
   /// The upright, weight 400 face of `family` in `file`, not preloaded.

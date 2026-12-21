@@ -10,7 +10,9 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 /// A third-party ES module, such as a chart or date library, that a [PageScript] imports by
 /// [#name]. Declare it with [PageScript#withImports(ScriptModule...)]. The compiler publishes the
@@ -22,11 +24,14 @@ import java.util.regex.Pattern;
 /// declares both. Two different modules with one name in one compilation are reported as
 /// `script-module-conflict`.
 ///
-/// @param name the bare import specifier, such as `chart` or `@scope/lib`: letters, digits, `.`,
-///   `_`, `-` and `/`, not starting with `.` or `/`, with an optional leading `@scope/`
-/// @param entry the entry asset's path within the module, such as `/index.js`
-/// @param files the entry and its dependencies, rooted at the module's own directory
-public record ScriptModule(String name, String entry, List<Asset> files) {
+/// - `name`: the bare import specifier, such as `chart` or `@scope/lib`: letters, digits, `.`, `_`,
+///   `-` and `/`, not starting with `.` or `/`, with an optional leading `@scope/`
+/// - `entry`: the entry asset's path within the module, such as `/index.js`
+/// - `files`: the entry and its dependencies, rooted at the module's own directory
+public final class ScriptModule {
+  private final String name;
+  private final String entry;
+  private final List<Asset> files;
 
   private static final Pattern SAFE_PATH = Pattern.compile("(/[a-zA-Z0-9_@~-][a-zA-Z0-9_.@~-]*)+");
 
@@ -35,7 +40,7 @@ public record ScriptModule(String name, String entry, List<Asset> files) {
           "(?:@[A-Za-z0-9_-][A-Za-z0-9._-]*/)?[A-Za-z0-9_-][A-Za-z0-9._-]*(?:/[A-Za-z0-9._-]+)*");
 
   /// Throws IllegalArgumentException unless `name` is a bare import specifier.
-  public ScriptModule {
+  private ScriptModule(String name, String entry, List<Asset> files) {
     if (!NAME.matcher(name).matches() || name.contains("..")) {
       throw new IllegalArgumentException("Script module name must be a bare specifier: " + name);
     }
@@ -56,6 +61,9 @@ public record ScriptModule(String name, String entry, List<Asset> files) {
         }
       }
     }
+    this.name = Objects.requireNonNull(name);
+    this.entry = Objects.requireNonNull(entry);
+    this.files = Objects.requireNonNull(files);
   }
 
   /// Snapshots a browser build, preserving relative imports and binary resources. Pass the entry
@@ -79,6 +87,11 @@ public record ScriptModule(String name, String entry, List<Asset> files) {
     return new ScriptModule(name, "/index.js", List.of(Asset.text("/index.js", source)));
   }
 
+  /// A generated module with an absolute entry path relative to the module root.
+  public static ScriptModule of(String name, String entry, List<Asset> files) {
+    return new ScriptModule(name, entry, files);
+  }
+
   /// Reads `source` as UTF-8 now. Throws UncheckedIOException if the file cannot be read.
   public static ScriptModule file(String name, Path source) {
     try {
@@ -92,5 +105,31 @@ public record ScriptModule(String name, String entry, List<Asset> files) {
   /// Throws IllegalArgumentException if the resource is missing.
   public static ScriptModule fromResource(String name, Class<?> anchor, String resource) {
     return of(name, PageScript.readResource(anchor, resource));
+  }
+
+  public String name() {
+    return name;
+  }
+
+  public String entry() {
+    return entry;
+  }
+
+  public List<Asset> files() {
+    return files;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof ScriptModule that
+            && Objects.equals(name, that.name)
+            && Objects.equals(entry, that.entry)
+            && Objects.equals(files, that.files));
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(name, entry, files);
   }
 }

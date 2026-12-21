@@ -2,6 +2,8 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.Theme;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
 /// (default theme, inline CSS and scripts) or [#forSite()] (default theme, external assets under
@@ -15,18 +17,22 @@ import dev.nthings.tessera.css.Theme;
 /// [#compile(PageDocument)] and [#compile(SiteDefinition)] throw [CompilationException] on
 /// authoring errors, carrying every collected diagnostic. Exceptions thrown by expand callbacks
 /// propagate unchanged.
-public record Compiler(Theme theme, OutputMode outputMode) {
+public final class Compiler {
+  private final Theme theme;
+  private final OutputMode outputMode;
 
   private static final Compiler FOR_PAGE = new Compiler(Theme.defaults(), OutputMode.inline());
   private static final Compiler FOR_SITE =
       new Compiler(Theme.defaults(), OutputMode.external(OutputMode.DEFAULT_EXTERNAL_BASE));
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  public Compiler {
+  private Compiler(Theme theme, OutputMode outputMode) {
     var failures = theme.contrastDiagnostics();
     if (!failures.isEmpty()) {
       throw new CompilationException(failures);
     }
+    this.theme = Objects.requireNonNull(theme);
+    this.outputMode = Objects.requireNonNull(outputMode);
   }
 
   /// Compiler configured for a standalone page: [Theme#defaults()] and [OutputMode#inline()].
@@ -70,5 +76,26 @@ public record Compiler(Theme theme, OutputMode outputMode) {
   /// output mode do not affect the element tree.
   public static PageTree explain(PageDocument document) {
     return PageCompiler.prepare(document, null, new BundlePublication(OutputMode.inline())).tree();
+  }
+
+  public Theme theme() {
+    return theme;
+  }
+
+  public OutputMode outputMode() {
+    return outputMode;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof Compiler that
+            && Objects.equals(theme, that.theme)
+            && Objects.equals(outputMode, that.outputMode));
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(theme, outputMode);
   }
 }

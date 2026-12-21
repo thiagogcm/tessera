@@ -37,7 +37,7 @@ On `SiteRoute`, `.withTitle(String)` overrides navigation and search labels with
 
 `site.route("/guide")` returns `Optional<SiteRoute>` using the same path normalization as route construction.
 
-`SiteDefinition` is a record; each `with...` call returns a new site:
+Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call returns a new site:
 
 - `withAssets(List<Asset>)`: Static files published alongside pages.
 - `withFonts(List<FontFace>)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
@@ -143,7 +143,7 @@ Site validation resolves local `href`, `src`, and `poster` attributes against th
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
 - Explicit `index.html` links are accepted for directory routes.
-- Absolute (`https://...`) and protocol-relative (`//...`) URLs are treated as external and skipped by local validation.
+- With `withBaseUrl`, absolute and protocol-relative URLs matching the site's scheme, host and effective port get the same checks as local URLs. Other origins are skipped. Without a base URL the compiler skips URLs with an authority.
 
 | Source route | Authored link | Validated destination |
 | --- | --- | --- |
@@ -153,6 +153,19 @@ Site validation resolves local `href`, `src`, and `poster` attributes against th
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
 Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+
+### Combine static pages with a backend
+
+```java
+var site = SiteDefinition.of(routes)
+    .withBaseUrl(URI.create("https://nthings.dev"))
+    .withDynamicRoutes("/api/confluence-adf.json", "/api/github/activity")
+    .withRedirect("/old-guide", "/guide/");
+```
+
+`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links without creating pages, search results, sitemap entries or preview handlers.
+
+Each `withRedirect` adds one permanent redirect. Use simple root-relative paths without query strings, fragments or wildcards. The destination must resolve directly to a page, asset or declared endpoint. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
 
 ## Add navigation and search
 
@@ -263,7 +276,9 @@ It is compiled with the site's stylesheet and scripts and written as `/404.html`
 
 ## Publish and preview
 
-Write a compiled site to disk with `SiteWriter.writeToDirectory(compiled, output)` and upload the entire directory to your static host. The writer deletes every file and empty directory a previous build left in `output`, so a removed or renamed page is not deployed; top-level dot entries such as `.git` are kept. It refuses a file system root, the home directory, and the working directory or its parents, so point it at a dedicated directory such as `target/site`.
+Write to a dedicated directory such as `target/site` with `SiteWriter.writeToDirectory(compiled, output)`. The default `SiteWriter.Cleanup.REPLACE` removes stale output and retains top-level dot entries such as `.git`. Use `SiteWriter.writeToDirectory(compiled, output, SiteWriter.Cleanup.PRESERVE)` to keep other unrelated files too. A preserved file that would have to become a directory, or vice versa, aborts publication.
+
+Use one writer per directory. The writer stages the complete output beside the destination. Replacing an existing directory takes two atomic moves, so a reader can briefly see a missing directory. If the second move fails, the writer attempts to restore the previous tree and reports its backup path if recovery fails. Allow space for both trees and use a filesystem that supports atomic directory moves. Upload the finished directory after the writer returns.
 
 - Enable directory indexes and redirect extensionless directory paths (such as `/guide`) to trailing slashes (`/guide/`). Cloudflare Pages and Netlify do this by default.
 - On a host that does not read `_headers`, apply `compiled.siteHeaders()` to every response and `compiled.headers()` to the routes that mount [browser bundles](browser-rendering.md#publish-a-browser-bundle).

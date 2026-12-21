@@ -62,10 +62,12 @@ final class ScriptModules {
   /// Reports each name that `scripts` bind to more than one source.
   static List<Diagnostic> conflicts(Iterable<PageScript> scripts) {
     var byName = new LinkedHashMap<String, ScriptModule>();
+    var owners = new LinkedHashMap<String, String>();
     var reported = new LinkedHashMap<String, Diagnostic>();
     for (var script : scripts) {
       for (var module : script.imports()) {
         var first = byName.putIfAbsent(module.name(), module);
+        owners.putIfAbsent(module.name(), script.id());
         if (first != null && !first.equals(module) && !reported.containsKey(module.name())) {
           reported.put(
               module.name(),
@@ -73,7 +75,9 @@ final class ScriptModules {
                   "script-module-conflict",
                   "Script module \""
                       + module.name()
-                      + "\" is declared with different sources (page script \""
+                      + "\" is declared with different sources (page scripts \""
+                      + owners.get(module.name())
+                      + "\" and \""
                       + script.id()
                       + "\")",
                   "Import one source under each module name, or give the other module its own name.",

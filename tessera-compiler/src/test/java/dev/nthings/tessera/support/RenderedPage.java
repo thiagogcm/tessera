@@ -11,7 +11,6 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.document.DocumentElement;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -46,13 +45,7 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
   /// The page at `route` of `site`, with the site's shared stylesheet and the route's response
   /// headers. Its assets are empty: the site publishes them in [CompiledSite#files()].
   public static RenderedPage of(CompiledSite site, String route) {
-    var html = site.pages().get(route);
-    if (html == null) {
-      throw new AssertionError("No page at route: " + route);
-    }
-    return of(
-        new CompiledPage(
-            html, site.css(), List.of(), site.headers().getOrDefault(route, Map.of())));
+    return of(site.page(route));
   }
 
   public static RenderedPage of(CompiledPage compiled) {

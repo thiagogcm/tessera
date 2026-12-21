@@ -174,7 +174,7 @@ final class DocumentExpansion extends ViewExpansion<String> {
     var node = super.tag(host, forcedId, extra, payload, context);
     var behavior = AuthoringAccess.tag(host).behavior;
     if (behavior != null) {
-      assembly.contributeScript(bundledScript(behavior));
+      assembly.contributeScript(bundledScript(behavior), context.location());
       if (behavior == BundledBehavior.COLOR_SCHEME && !colorSchemeRestored) {
         colorSchemeRestored = true;
         assembly.contributeHead(
@@ -183,7 +183,7 @@ final class DocumentExpansion extends ViewExpansion<String> {
       }
     }
     if (node.companion() != null) {
-      assembly.contributeScript(TooltipScript.INSTANCE);
+      assembly.contributeScript(TooltipScript.INSTANCE, context.location());
     }
     return node;
   }

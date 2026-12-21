@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.Theme;
@@ -9,6 +10,7 @@ import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.internal.view.ViewValidation;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -38,12 +40,18 @@ final class PageCompiler {
     }
     var css = prepared.stylesheet(theme);
     var resources = new HtmlWriter.Resources(css, outputMode, prepared.scripts());
-    var assets = new ArrayList<>(resources.assets());
-    assets.addAll(prepared.bundleAssets());
+    var assets = new LinkedHashMap<String, Asset>();
+    var diagnostics = new ArrayList<Diagnostic>();
+    resources.assets().forEach(asset -> OutputFiles.register(assets, asset, diagnostics));
+    prepared.bundleAssets().forEach(asset -> OutputFiles.register(assets, asset, diagnostics));
+    OutputFiles.validate(assets.keySet(), diagnostics);
+    if (!diagnostics.isEmpty()) {
+      throw new CompilationException(diagnostics);
+    }
     return new CompiledPage(
         emit(prepared, resources, List.of(), null, prepared.document().canonicalUrl()),
         css,
-        assets,
+        List.copyOf(assets.values()),
         prepared.responseHeaders(outputMode, resources));
   }
 
@@ -54,6 +62,11 @@ final class PageCompiler {
     var styles = new StyleSheet();
     var layout = DocumentPass.layout(document, address, styles, bundles);
     var state = layout.compilation();
+    layout
+        .contributions()
+        .conflicts()
+        .forEach(diagnostic ->
+            state.diagnostics.add(CompilationState.atPage(diagnostic, document.title())));
     var bodyNodes = layout.bodyNodes();
     var headNodes = layout.headNodes();
 

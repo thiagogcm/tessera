@@ -92,6 +92,53 @@ class SiteWriterTest {
   }
 
   @Test
+  void switchesBetweenFileAndDirectory() {
+    var page = PageDocument.of("Home", main().text("Home"));
+    var file =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(SiteRoute.of("/", page))
+                    .withAssets(List.of(Asset.text("/guide", "old"))));
+    var directory = Compiler.forSite().compile(docsSite());
+    SiteWriter.writeToDirectory(file, out);
+    SiteWriter.writeToDirectory(directory, out);
+    assertThat(out.resolve("guide/index.html")).isRegularFile();
+    SiteWriter.writeToDirectory(file, out);
+    assertThat(out.resolve("guide")).hasContent("old");
+  }
+
+  @Test
+  void preservesUnmanagedFilesAndLeavesPreviousOutputOnFailure() throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    Files.writeString(out.resolve("notes.txt"), "mine");
+    Files.writeString(out.resolve("guide"), "conflict");
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE))
+        .isInstanceOf(java.io.UncheckedIOException.class);
+    assertThat(out.resolve("guide")).hasContent("conflict");
+    assertThat(out.resolve("index.html")).doesNotExist();
+    Files.delete(out.resolve("guide"));
+    SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE);
+    assertThat(out.resolve("notes.txt")).hasContent("mine");
+    assertThat(out.resolve("guide/index.html")).isRegularFile();
+  }
+
+  @Test
+  void detectsFileDirectoryConflictsBeforePublication() {
+    for (var files :
+        List.of(
+            List.of(Asset.text("/icons", "a"), Asset.text("/icons/b.svg", "b")),
+            List.of(Asset.text("/_headers/sub", "a")),
+            List.of(Asset.text("/assets", "a")),
+            List.of(Asset.text("/guide/index.html/sub", "a")))) {
+      org.assertj.core.api.Assertions.assertThatThrownBy(
+              () -> Compiler.forSite().compile(docsSite().withAssets(files)))
+          .isInstanceOf(CompilationException.class)
+          .hasMessageContaining("file-path-collision");
+    }
+  }
+
+  @Test
   @DisplayName("the not-found page is written as 404.html")
   void writesNotFoundPage() {
     var site =

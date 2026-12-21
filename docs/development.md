@@ -103,6 +103,7 @@ Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaul
 
 ## Change policy
 
+- Use records for closed values with a stable set of components. Keep extensible configuration and compilation results in final classes with named factories or compiler-controlled construction. Return immutable snapshots of collections and preserve value equality where callers deduplicate contributions.
 - Update implementation, examples, tests, and documentation in the same change whenever public behavior changes.
 - Replace superseded APIs directly; do not leave compatibility shims, deprecated aliases, or parallel legacy paths.
 - Use Conventional Commits for commit messages.

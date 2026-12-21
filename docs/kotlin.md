@@ -29,7 +29,7 @@ data class MetricCard(val title: String, val value: String) : Scope {
 
 fun main() {
     val body = Elements.main(notice, MetricCard("Builds", "42"))
-    println(Compiler.forPage().compile(PageDocument.of("Home", body)).html)
+    println(Compiler.forPage().compile(PageDocument.of("Home", body)).html())
 }
 ```
 
@@ -44,7 +44,7 @@ This example uses standard SAM lambdas with `it`. Enabling the optional receiver
 | `CssLength.plus`, `minus`, `times` | Available as `+`, `-`, and `*` operators |
 | `Component` SAM interface | `Component { context -> ... }` |
 | `Scope` interface | Implement a class or `data class` with `expand` and optional `scopeId`/`configureScope` |
-| Java record accessors | Kotlin properties: `diagnostic.rule`, `page.html`, `site.pages` |
+| Accessors | Use `diagnostic.rule` for records and `page.html()` or `site.pages()` for compiled results |
 | Public sealed hierarchies | Exhaustive `when` over `Element`, `TagName`, `Condition`, `OutputMode`, `BrowserEvent`, `FetchResult`, and `PageTree.Node` |
 | `@CheckReturnValue` value types | Pass `-Xreturn-value-checker=check` to flag discarded derived values |
 

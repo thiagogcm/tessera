@@ -20,7 +20,13 @@ import org.jspecify.annotations.Nullable;
 public record Asset(String path, String contentType, byte[] content) {
 
   public Asset {
-    if (!path.startsWith("/") || path.endsWith("/") || path.contains("..") || path.contains("//")) {
+    if (!path.startsWith("/")
+        || path.endsWith("/")
+        || path.contains("..")
+        || path.contains("//")
+        || (path + "/").contains("/./")
+        || path.contains("\\")
+        || path.indexOf('\0') >= 0) {
       throw new IllegalArgumentException("Asset path must be an absolute file path: " + path);
     }
     if (contentType.isBlank()) {

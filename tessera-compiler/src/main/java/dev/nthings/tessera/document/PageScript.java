@@ -6,21 +6,28 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
-/// ES module emitted once per compiled page, identified by [#id]. A later script with the same id
-/// is ignored silently. With `compiler.OutputMode.external` the module is written as a
+/// ES module emitted once per compiled page, identified by [#id()]. An ID must always have the same
+/// source and imports on that page. With `compiler.OutputMode.external` the module is written as a
 /// content-hashed file, and each page's script tag references it; otherwise it is inlined as a
 /// `<script type="module">`.
 ///
-/// @param imports the vendored [ScriptModule]s the module imports by name. Each is published as a
+/// - `imports`: the vendored [ScriptModule]s the module imports by name. Each is published as a
 ///   content-hashed directory, and the page's import map resolves its name.
-public record PageScript(String id, String module, List<ScriptModule> imports) {
+public final class PageScript {
+  private final String id;
+  private final String module;
+  private final List<ScriptModule> imports;
 
-  public PageScript {
+  private PageScript(String id, String module, List<ScriptModule> imports) {
     if (id.isBlank()) {
       throw new IllegalArgumentException("Page script id cannot be blank");
     }
-    imports = List.copyOf(imports);
+    this.id = id;
+    this.module = Objects.requireNonNull(module);
+    this.imports = List.copyOf(imports);
   }
 
   /// The script `id` running `module`, with no vendored imports.
@@ -52,5 +59,31 @@ public record PageScript(String id, String module, List<ScriptModule> imports) {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  public String id() {
+    return id;
+  }
+
+  public String module() {
+    return module;
+  }
+
+  public List<ScriptModule> imports() {
+    return imports;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof PageScript that
+            && Objects.equals(id, that.id)
+            && Objects.equals(module, that.module)
+            && Objects.equals(imports, that.imports));
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(id, module, imports);
   }
 }

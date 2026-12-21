@@ -3,12 +3,13 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
+import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /// Cross-route contracts over prepared page metadata.
@@ -17,15 +18,6 @@ final class SiteValidator {
   private static final String TOP_FRAGMENT = "top";
 
   private SiteValidator() {}
-
-  /// `path` with the `..` segments that climb above the root dropped, as browsers resolve them.
-  private static String withinRoot(String path) {
-    var resolved = path;
-    while (resolved.startsWith("/../") || resolved.equals("/..")) {
-      resolved = resolved.substring(3);
-    }
-    return resolved.isEmpty() ? "/" : resolved;
-  }
 
   static void validateViewTransitions(
       Map<String, PreparedPage> preparedByRoute, List<Diagnostic> diagnostics) {
@@ -82,6 +74,7 @@ final class SiteValidator {
   }
 
   static void validateSiteLinks(
+      SiteDefinition site,
       Map<String, PreparedPage> preparedByRoute,
       Set<String> assetPaths,
       List<Diagnostic> diagnostics) {
@@ -90,25 +83,53 @@ final class SiteValidator {
       publishedPages.put(route, page);
       publishedPages.put(SiteRoute.outputUrlPathFor(route), page);
     });
+    var endpoints = new LinkedHashSet<>(site.dynamicRoutes());
+    endpoints.addAll(site.redirects().keySet());
+    for (var path : endpoints) {
+      if (assetPaths.contains(path)
+          || publishedPages.containsKey(SiteRoute.normalizePath(path))
+          || (site.dynamicRoutes().contains(path) && site.redirects().containsKey(path))) {
+        diagnostics.add(
+            new Diagnostic(
+                "host-route-conflict",
+                "Host path is already registered: " + path,
+                "Give each page, file, endpoint and redirect its own path.",
+                Location.ROOT));
+      }
+    }
+    site.redirects()
+        .forEach((from, to) -> {
+          if (site.redirects().containsKey(to)
+              || (!site.dynamicRoutes().contains(to)
+                  && !assetPaths.contains(to)
+                  && !publishedPages.containsKey(SiteRoute.normalizePath(to)))) {
+            diagnostics.add(
+                new Diagnostic(
+                    "invalid-redirect",
+                    "Invalid redirect from " + from + " to " + to,
+                    "Target a published page, asset or dynamic endpoint directly.",
+                    Location.ROOT));
+          }
+        });
     for (var entry : preparedByRoute.entrySet()) {
       var sourceRoute = entry.getKey();
       var sourcePage = entry.getValue();
-      var base = SiteRoute.documentUriFor(sourceRoute);
+      var base = PageAddress.of(sourceRoute);
+      var origin = site.baseUrl();
+      if (origin != null) {
+        base = base.withBaseUrl(origin);
+      }
 
       for (var link : sourcePage.outgoingLinks().entrySet()) {
         var href = link.getKey();
         var location = CompilationState.atRoute(link.getValue(), sourceRoute);
         var reference = URI.create(href);
-        if (!reference.isAbsolute() && reference.getRawAuthority() == null) {
-          // Empty path (query or fragment only) means the current document.
-          var referencePath = Objects.requireNonNull(reference.getRawPath());
-          var rawPath =
-              referencePath.isEmpty()
-                  ? Objects.requireNonNull(base.getPath())
-                  : withinRoot(
-                      Objects.requireNonNull(base.resolve(reference).normalize().getPath()));
+        var local = base.resolvePath(reference);
+        if (local.isPresent()) {
+          var path = local.orElseThrow();
+          var rawPath = site.redirects().getOrDefault(path, path);
           var fragment = reference.getFragment();
-          if (assetPaths.contains(rawPath)) {
+          if (assetPaths.contains(rawPath) || site.dynamicRoutes().contains(rawPath)) {
             continue;
           }
           var targetRoute = SiteRoute.normalizePath(rawPath);

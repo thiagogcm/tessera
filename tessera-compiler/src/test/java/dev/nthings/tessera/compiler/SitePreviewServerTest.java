@@ -42,6 +42,7 @@ class SitePreviewServerTest {
         Compiler.forSite()
             .compile(
                 docsSite()
+                    .withRedirect("/old", "/guide/")
                     .withAssets(
                         List.of(logo(), Asset.of("/assets/manual v1.pdf", new byte[] {1, 2}))));
     server = SitePreviewServer.start(site, 0);
@@ -51,6 +52,14 @@ class SitePreviewServerTest {
   private static HttpResponse<byte[]> get(String rawPath) throws IOException, InterruptedException {
     var request = HttpRequest.newBuilder(URI.create(server.baseUrl() + rawPath)).build();
     return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+  }
+
+  @Test
+  void servesConfiguredRedirects() throws Exception {
+    var response = get("/old?lang=pt");
+    assertThat(response.statusCode()).isEqualTo(301);
+    assertThat(response.headers().firstValue("Location")).hasValue("/guide/?lang=pt");
+    assertThat(site.assets().get("/_redirects").textContent()).isEqualTo("/old /guide/ 301\n");
   }
 
   @Test

@@ -186,7 +186,7 @@ final class DocumentPass {
     return attributes;
   }
 
-  void contributeScript(PageScript script) {
-    contributions.contributeScript(script);
+  void contributeScript(PageScript script, Location placedBy) {
+    contributions.contributeScript(script, placedBy);
   }
 }

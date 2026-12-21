@@ -7,7 +7,6 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static dev.nthings.tessera.support.HtmlAssertions.within;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.OutputMode;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
@@ -420,7 +419,7 @@ class ThemeContrastTest {
       assertThat(Diagnostics.rules(() -> Compiler.forPage().withTheme(failing)))
           .isNotEmpty()
           .containsOnly("theme-contrast");
-      assertThat(Diagnostics.rules(() -> new Compiler(failing, OutputMode.inline())))
+      assertThat(Diagnostics.rules(() -> Compiler.forSite().withTheme(failing)))
           .containsOnly("theme-contrast");
     }
 

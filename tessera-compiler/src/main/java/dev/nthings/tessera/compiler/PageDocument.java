@@ -20,17 +20,22 @@ import org.jspecify.annotations.Nullable;
 ///
 /// The theme and output mode belong to [Compiler], not the document.
 ///
-/// @param description a short summary of the page, or `null`; blank values are rejected
-/// @param canonicalUrl the canonical URL of the page, or `null`; it must be an absolute `http` or
+/// - `description`: a short summary of the page, or `null`; blank values are rejected
+/// - `canonicalUrl`: the canonical URL of the page, or `null`; it must be an absolute `http` or
 ///   `https` URI with a host and no user info or fragment
-public record PageDocument(
-    Locale lang,
-    String title,
-    DocumentContent bodyRoot,
-    @Nullable String description,
-    @Nullable URI canonicalUrl) {
+public final class PageDocument {
+  private final Locale lang;
+  private final String title;
+  private final DocumentContent bodyRoot;
+  private final @Nullable String description;
+  private final @Nullable URI canonicalUrl;
 
-  public PageDocument {
+  private PageDocument(
+      Locale lang,
+      String title,
+      DocumentContent bodyRoot,
+      @Nullable String description,
+      @Nullable URI canonicalUrl) {
     if (lang.toLanguageTag().equals("und")) {
       throw new IllegalArgumentException("Document language locale must specify a language");
     }
@@ -42,6 +47,11 @@ public record PageDocument(
           "Canonical URL must be an absolute http(s) URL without user info or a fragment: "
               + canonicalUrl);
     }
+    this.lang = Objects.requireNonNull(lang);
+    this.title = Objects.requireNonNull(title);
+    this.bodyRoot = Objects.requireNonNull(bodyRoot);
+    this.description = description;
+    this.canonicalUrl = canonicalUrl;
   }
 
   private static boolean isCanonicalUrl(URI url) {
@@ -80,5 +90,41 @@ public record PageDocument(
   @CheckReturnValue
   public PageDocument withCanonicalUrl(URI url) {
     return new PageDocument(lang, title, bodyRoot, description, Objects.requireNonNull(url));
+  }
+
+  public Locale lang() {
+    return lang;
+  }
+
+  public String title() {
+    return title;
+  }
+
+  public DocumentContent bodyRoot() {
+    return bodyRoot;
+  }
+
+  public @Nullable String description() {
+    return description;
+  }
+
+  public @Nullable URI canonicalUrl() {
+    return canonicalUrl;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof PageDocument that
+            && Objects.equals(lang, that.lang)
+            && Objects.equals(title, that.title)
+            && Objects.equals(bodyRoot, that.bodyRoot)
+            && Objects.equals(description, that.description)
+            && Objects.equals(canonicalUrl, that.canonicalUrl));
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(lang, title, bodyRoot, description, canonicalUrl);
   }
 }

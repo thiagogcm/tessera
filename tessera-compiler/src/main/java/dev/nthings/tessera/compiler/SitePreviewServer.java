@@ -190,6 +190,14 @@ public final class SitePreviewServer implements AutoCloseable {
     }
 
     site.siteHeaders().forEach(exchange.getResponseHeaders()::set);
+    var redirect = site.redirects().get(requestPath);
+    if (redirect != null) {
+      var query = exchange.getRequestURI().getRawQuery();
+      exchange.getResponseHeaders().set("Location", redirect + (query == null ? "" : "?" + query));
+      exchange.sendResponseHeaders(301, -1);
+      exchange.close();
+      return;
+    }
     var file = site.assets().get(requestPath);
     if (file != null) {
       sendBytes(exchange, 200, file.contentType(), file.contentView());

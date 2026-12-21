@@ -14,6 +14,7 @@ final class SiteArtifacts {
   static final String SITEMAP_PATH = "/sitemap.xml";
   static final String SEARCH_INDEX_PATH = "/search-index.json";
   static final String HEADERS_PATH = "/_headers";
+  static final String REDIRECTS_PATH = "/_redirects";
   static final String NOT_FOUND_PATH = "/404.html";
   static final String IMMUTABLE = "public, max-age=31536000, immutable";
 

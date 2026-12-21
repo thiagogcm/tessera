@@ -48,7 +48,7 @@ final class DocumentView implements DocumentContext {
 
   @Override
   public void contributeScript(PageScript script) {
-    backend.contributeScript(script);
+    backend.contributeScript(script, context.location());
   }
 
   @Override

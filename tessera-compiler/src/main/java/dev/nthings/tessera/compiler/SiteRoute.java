@@ -5,6 +5,7 @@ import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// A route and the [PageDocument] published there. The path is normalized: it is trimmed, gains a
@@ -14,12 +15,26 @@ import org.jspecify.annotations.Nullable;
 /// Create a route with [#of(String, PageDocument)] and optionally refine it with
 /// [#withTitle(String)], which replaces the label in navigation and search without altering
 /// `<title>`. Page metadata such as the description belongs to the [PageDocument].
-public record SiteRoute(
-    String path, PageDocument document, @Nullable String title, List<String> keywords) {
+public final class SiteRoute {
+  private final String path;
+  private final PageDocument document;
+  private final @Nullable String title;
+  private final List<String> keywords;
 
-  public SiteRoute {
+  private SiteRoute(
+      String path, PageDocument document, @Nullable String title, List<String> keywords) {
     path = normalizePath(path);
-    keywords = List.copyOf(keywords);
+    if (path.contains("//")
+        || path.contains("\\")
+        || (path + "/").contains("/./")
+        || (path + "/").contains("/../")
+        || path.indexOf('\0') >= 0) {
+      throw new IllegalArgumentException("Invalid route output path: " + path);
+    }
+    this.path = path;
+    this.document = Objects.requireNonNull(document);
+    this.title = title;
+    this.keywords = List.copyOf(keywords);
   }
 
   /// Creates a route publishing `document` at `path`.
@@ -76,5 +91,36 @@ public record SiteRoute(
   /// The URL path of the output file of a normalized route, such as `/guide/index.html`.
   static String outputUrlPathFor(String routePath) {
     return "/" + outputPathFor(routePath).toString().replace('\\', '/');
+  }
+
+  public String path() {
+    return path;
+  }
+
+  public PageDocument document() {
+    return document;
+  }
+
+  public @Nullable String title() {
+    return title;
+  }
+
+  public List<String> keywords() {
+    return keywords;
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return this == other
+        || (other instanceof SiteRoute that
+            && Objects.equals(path, that.path)
+            && Objects.equals(document, that.document)
+            && Objects.equals(title, that.title)
+            && Objects.equals(keywords, that.keywords));
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(path, document, title, keywords);
   }
 }

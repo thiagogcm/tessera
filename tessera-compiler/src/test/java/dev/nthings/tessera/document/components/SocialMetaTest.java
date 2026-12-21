@@ -14,6 +14,8 @@ import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
+import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +76,25 @@ class SocialMetaTest {
             Map.entry("og:type", "website"),
             Map.entry("twitter:card", "summary"),
             Map.entry("twitter:title", "Hello"));
+  }
+
+  @Test
+  @DisplayName("the not-found page keeps an absolute image but claims no URL of its own")
+  void notFoundPageHasNoUrl() {
+    var meta = SocialMeta.of("Not found").image("/og.png");
+    var compiled =
+        Compiler.forSite()
+            .compile(
+                site(meta)
+                    .withNotFoundPage(
+                        PageDocument.of("Not found", Documents.fragment(main().text("Gone"), meta)))
+                    .withBaseUrl(URI.create("https://nthings.dev")));
+    var page = Jsoup.parse(Objects.requireNonNull(compiled.notFoundPage()));
+
+    assertThat(page.select("link[rel=canonical]")).isEmpty();
+    assertThat(page.select("meta[property=og:url]")).isEmpty();
+    assertThat(page.select("meta[property=og:image]").attr("content"))
+        .isEqualTo("https://nthings.dev/og.png");
   }
 
   @Test

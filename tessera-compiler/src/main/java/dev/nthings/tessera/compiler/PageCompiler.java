@@ -33,7 +33,8 @@ final class PageCompiler {
   private PageCompiler() {}
 
   static CompiledPage compile(PageDocument document, Theme theme, OutputMode outputMode) {
-    var prepared = prepare(document, null, new BundlePublication(outputMode));
+    var prepared =
+        prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
     var moduleConflicts = ScriptModules.conflicts(prepared.scripts());
     if (!moduleConflicts.isEmpty()) {
       throw new CompilationException(moduleConflicts);
@@ -49,18 +50,22 @@ final class PageCompiler {
       throw new CompilationException(diagnostics);
     }
     return new CompiledPage(
-        emit(prepared, resources, List.of(), null, prepared.document().seo().canonicalUrl()),
+        emit(prepared, resources, List.of(), null),
         css,
         List.copyOf(assets.values()),
         prepared.responseHeaders(outputMode, resources));
   }
 
-  /// Lays out and validates `document`, published at `address` (null for a standalone page),
-  /// without emitting HTML. Throws [CompilationException] if the document has authoring errors.
+  /// Lays out and validates `document`, published at `address` (null for a standalone page) with
+  /// `canonicalUrl` for its canonical link and `og:url`, without emitting HTML. Throws
+  /// [CompilationException] if the document has authoring errors.
   static PreparedPage prepare(
-      PageDocument document, @Nullable PageAddress address, BundlePublication bundles) {
+      PageDocument document,
+      @Nullable PageAddress address,
+      @Nullable URI canonicalUrl,
+      BundlePublication bundles) {
     var styles = new StyleSheet();
-    var layout = DocumentPass.layout(document, address, styles, bundles);
+    var layout = DocumentPass.layout(document, address, canonicalUrl, styles, bundles);
     var state = layout.compilation();
     layout
         .contributions()
@@ -94,7 +99,8 @@ final class PageCompiler {
         layout.headings(),
         layout.contributions().scripts(),
         layout.contributions().bundleAssets(),
-        layout.contributions().bootstrap());
+        layout.contributions().bootstrap(),
+        canonicalUrl);
   }
 
   private static void validateMounts(
@@ -125,8 +131,7 @@ final class PageCompiler {
       PreparedPage prepared,
       HtmlWriter.Resources resources,
       List<FontFace> preloads,
-      @Nullable String speculationRules,
-      @Nullable URI canonicalUrl) {
+      @Nullable String speculationRules) {
     return HtmlWriter.emit(
         prepared.document(),
         prepared.bodyNodes(),
@@ -136,6 +141,6 @@ final class PageCompiler {
         prepared.scripts(),
         prepared.bundleBootstrap(),
         speculationRules,
-        canonicalUrl);
+        prepared.canonicalUrl());
   }
 }

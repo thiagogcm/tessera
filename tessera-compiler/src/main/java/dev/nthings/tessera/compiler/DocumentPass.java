@@ -41,19 +41,14 @@ final class DocumentPass {
   private DocumentPass(
       PageDocument document,
       @Nullable PageAddress address,
+      @Nullable URI canonicalUrl,
       StyleSheet styles,
       BundlePublication bundles) {
     this.pageTitle = document.title();
-    this.canonicalUrl = canonicalUrl(document, address);
+    this.canonicalUrl = canonicalUrl;
     this.address = address;
     this.bundles = bundles;
     this.expansion = new DocumentExpansion(this, styles);
-  }
-
-  /// The document's own canonical URL, else the page's absolute URL, else none.
-  static @Nullable URI canonicalUrl(PageDocument document, @Nullable PageAddress address) {
-    var own = document.seo().canonicalUrl();
-    return own != null || address == null ? own : address.absoluteUrl().orElse(null);
   }
 
   private record Deferred(int priority, long sequence, ViewNode<String> node)
@@ -76,9 +71,10 @@ final class DocumentPass {
   static Result layout(
       PageDocument document,
       @Nullable PageAddress address,
+      @Nullable URI canonicalUrl,
       StyleSheet styles,
       BundlePublication bundles) {
-    return new DocumentPass(document, address, styles, bundles).document(document);
+    return new DocumentPass(document, address, canonicalUrl, styles, bundles).document(document);
   }
 
   /// Where the page is published, or null for a standalone page.

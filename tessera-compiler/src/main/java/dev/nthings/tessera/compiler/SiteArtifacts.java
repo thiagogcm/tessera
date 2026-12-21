@@ -71,15 +71,16 @@ final class SiteArtifacts {
         (name, value) -> sb.append("  ").append(name).append(": ").append(value).append('\n'));
   }
 
-  static String generateSitemapXml(List<SiteRoute> routes, List<PageAddress> addresses) {
+  /// Lists each page whose canonical URL is its own absolute URL.
+  static String generateSitemapXml(List<PreparedPage> pages, List<PageAddress> addresses) {
     var sb = new StringBuilder(1024);
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     sb.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-    for (var i = 0; i < routes.size(); i++) {
-      var seo = routes.get(i).document().seo();
+    for (var i = 0; i < pages.size(); i++) {
+      var page = pages.get(i);
+      var seo = page.document().seo();
       var url = addresses.get(i).absoluteUrl().orElseThrow();
-      if (!seo.includeInSitemap()
-          || (seo.canonicalUrl() != null && !url.equals(seo.canonicalUrl()))) {
+      if (!seo.includeInSitemap() || !url.equals(page.canonicalUrl())) {
         continue;
       }
       var loc = url.toASCIIString();

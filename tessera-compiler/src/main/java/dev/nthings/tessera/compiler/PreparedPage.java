@@ -7,6 +7,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
+import java.net.URI;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ final class PreparedPage {
   private final List<PageScript> behaviors;
   private final List<Asset> bundleAssets;
   private final @Nullable File bundleBootstrap;
+  private final @Nullable URI canonicalUrl;
 
   PreparedPage(
       PageDocument document,
@@ -39,7 +41,8 @@ final class PreparedPage {
       List<PageHeading> headings,
       List<PageScript> behaviors,
       List<Asset> bundleAssets,
-      @Nullable File bundleBootstrap) {
+      @Nullable File bundleBootstrap,
+      @Nullable URI canonicalUrl) {
     this.document = document;
     // Taken over as is: the compilation that produced them is finished and discarded, and its ids
     // and transitions are already read-only views.
@@ -53,6 +56,7 @@ final class PreparedPage {
     this.behaviors = behaviors;
     this.bundleAssets = bundleAssets;
     this.bundleBootstrap = bundleBootstrap;
+    this.canonicalUrl = canonicalUrl;
   }
 
   PageDocument document() {
@@ -98,6 +102,12 @@ final class PreparedPage {
 
   @Nullable File bundleBootstrap() {
     return bundleBootstrap;
+  }
+
+  /// The URL for `<link rel="canonical">` and `og:url`: the document's own, else the absolute URL
+  /// of the page's address, else none.
+  @Nullable URI canonicalUrl() {
+    return canonicalUrl;
   }
 
   /// The deployment headers of this page: the bundle CSP under external output, allowing the page's

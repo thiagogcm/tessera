@@ -285,7 +285,7 @@ Register a not-found page to replace the host's generic error page:
 site.withNotFoundPage(PageDocument.of("Not found", layout(h1("Page not found"), a("/").text("Home"))));
 ```
 
-It is compiled with the site's stylesheet and scripts and written as `/404.html`, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link and stays out of `sitemap.xml` and `search-index.json`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. A route or asset at `/404.html` or `/_headers` reports `file-path-collision`.
+It is compiled with the site's stylesheet and scripts and written as `/404.html`, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, and stays out of `sitemap.xml` and `search-index.json`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. A route or asset at `/404.html` or `/_headers` reports `file-path-collision`.
 
 ## Publish and preview
 

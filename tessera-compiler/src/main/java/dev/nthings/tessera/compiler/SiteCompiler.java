@@ -83,16 +83,22 @@ final class SiteCompiler {
     }
 
     var speculation = site.linkSpeculation();
-    var addresses = routes.stream().map(route -> address(route, baseUrl)).toList();
-    // The not-found page is prepared, validated and painted as one more page after the routes.
-    var pageRoutes = new ArrayList<>(routes);
-    var pageAddresses = new ArrayList<>(addresses);
+    var placements = new ArrayList<Placement>(routes.size() + 1);
+    for (var route : routes) {
+      var address = address(route, baseUrl);
+      var own = route.document().seo().canonicalUrl();
+      placements.add(
+          new Placement(route, address, own != null ? own : address.absoluteUrl().orElse(null)));
+    }
+    var addresses = placements.stream().map(Placement::address).toList();
+    // The not-found page is prepared, validated and painted as one more page after the routes. The
+    // host serves it at any unknown URL, so only its document can give it a canonical URL.
     if (notFound != null) {
       var route = SiteRoute.of(NOT_FOUND_PATH, notFound);
-      pageRoutes.add(route);
-      pageAddresses.add(address(route, baseUrl));
+      placements.add(new Placement(route, address(route, baseUrl), notFound.seo().canonicalUrl()));
     }
-    var allPages = preparePages(pageRoutes, pageAddresses, new BundlePublication(output));
+    var pageRoutes = placements.stream().map(Placement::route).toList();
+    var allPages = preparePages(placements, new BundlePublication(output));
     var preparedPages = allPages.subList(0, routes.size());
     var preparedByRoute = new LinkedHashMap<String, PreparedPage>(allPages.size());
     for (var i = 0; i < pageRoutes.size(); i++) {
@@ -162,9 +168,6 @@ final class SiteCompiler {
                   preloads,
                   page.responseHeaders(output, resources).isEmpty()
                       ? speculation.inlineRules()
-                      : null,
-                  i < routes.size()
-                      ? DocumentPass.canonicalUrl(routes.get(i).document(), addresses.get(i))
                       : null);
             });
     var pages = new LinkedHashMap<String, String>(routes.size());
@@ -174,7 +177,7 @@ final class SiteCompiler {
     if (baseUrl != null) {
       files.put(
           SITEMAP_PATH,
-          Asset.text(SITEMAP_PATH, SiteArtifacts.generateSitemapXml(routes, addresses)));
+          Asset.text(SITEMAP_PATH, SiteArtifacts.generateSitemapXml(preparedPages, addresses)));
     }
     files.put(
         SEARCH_INDEX_PATH,
@@ -310,16 +313,20 @@ final class SiteCompiler {
 
   private record Failed(List<Diagnostic> diagnostics) implements Preparation {}
 
+  /// Where a page is published and the canonical URL it declares.
+  private record Placement(SiteRoute route, PageAddress address, @Nullable URI canonicalUrl) {}
+
   private static List<PreparedPage> preparePages(
-      List<SiteRoute> routes, List<PageAddress> addresses, BundlePublication bundles) {
+      List<Placement> placements, BundlePublication bundles) {
     List<Preparation> preparations =
         parallelMap(
-            IntStream.range(0, routes.size()).boxed().toList(),
-            i -> {
-              var route = routes.get(i);
+            placements,
+            placement -> {
+              var route = placement.route();
               try {
                 return new Prepared(
-                    PageCompiler.prepare(route.document(), addresses.get(i), bundles));
+                    PageCompiler.prepare(
+                        route.document(), placement.address(), placement.canonicalUrl(), bundles));
               } catch (CompilationException failure) {
                 return new Failed(
                     failure.diagnostics().stream()

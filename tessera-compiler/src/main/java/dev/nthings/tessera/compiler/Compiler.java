@@ -75,7 +75,12 @@ public final class Compiler {
   /// Lays out and validates `document` and returns its element tree instead of HTML. The theme and
   /// output mode do not affect the element tree.
   public static PageTree explain(PageDocument document) {
-    return PageCompiler.prepare(document, null, new BundlePublication(OutputMode.inline())).tree();
+    return PageCompiler.prepare(
+            document,
+            null,
+            document.seo().canonicalUrl(),
+            new BundlePublication(OutputMode.inline()))
+        .tree();
   }
 
   public Theme theme() {

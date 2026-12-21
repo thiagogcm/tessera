@@ -162,8 +162,9 @@ class SearchIT {
     query.fill("installation");
     assertThat(links).hasCount(2);
     assertThat(links.first()).hasAttribute("href", Pattern.compile("#setup$"));
-    query.fill("manual cafe");
+    query.fill("docs manual cafe");
     assertThat(links).hasCount(1);
+    assertThat(links.first()).containsText("Docs › Guide");
     assertThat(links.first()).containsText("café mode for <widgets>");
     query.press("ArrowDown");
     assertThat(links.first()).isFocused();

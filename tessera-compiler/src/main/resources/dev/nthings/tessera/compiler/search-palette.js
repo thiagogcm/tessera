@@ -4,13 +4,13 @@ const normalize = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowe
 function indexPage(page) {
   const url = new URL(page.url, location.origin);
   if (url.origin !== location.origin || !["http:", "https:"].includes(url.protocol)) return [];
-  const keywords = normalize(page.keywords.join(" "));
+  const keywords = normalize([...page.keywords, page.category ?? ""].join(" "));
   const description = normalize(page.description ?? "");
   const pageTitle = normalize(page.title);
   function entry(title, text, id) {
     const href = id ? url.href + "#" + encodeURIComponent(id) : url.href;
     return {
-      href, title, text, description: page.description,
+      href, title, text, description: page.description, category: page.category,
       parent: id ? page.title : "", pageTitle,
       fields: [normalize(title), keywords, description, normalize(text)],
     };
@@ -65,7 +65,7 @@ function resultLink(entry, terms) {
   main.className = "palette-item-main";
   const title = document.createElement("span");
   title.className = "palette-item-title";
-  title.textContent = entry.parent ? entry.parent + " › " + entry.title : entry.title;
+  title.textContent = [entry.category, entry.parent, entry.title].filter(Boolean).join(" › ");
   const summary = document.createElement("span");
   summary.className = "palette-item-desc";
   summary.textContent = snippet(entry, terms);

@@ -65,7 +65,9 @@ class PageOutputTest {
         RenderedPage.of(
             PageDocument.of("Guide", main(p("Hi")))
                 .withDescription("Q&A <draft> \"notes\"")
-                .withCanonicalUrl(URI.create("https://tessera.dev/guide/?v=1")));
+                .withSeo(
+                    SeoMetadata.defaults()
+                        .canonicalUrl(URI.create("https://tessera.dev/guide/?v=1"))));
 
     assertThat(page.element("head > meta[name=description]"))
         .hasAttribute("content", "Q&A <draft> \"notes\"");
@@ -95,7 +97,8 @@ class PageOutputTest {
   void rejectsNonAbsoluteCanonicalUrls(String url) {
     var doc = PageDocument.of("Guide", main(p("Hi")));
 
-    assertThatIllegalArgumentException().isThrownBy(() -> doc.withCanonicalUrl(URI.create(url)));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> doc.withSeo(SeoMetadata.defaults().canonicalUrl(URI.create(url))));
   }
 
   @Test

@@ -7,7 +7,9 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.compiler.CompiledSite;
+import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Section;
@@ -62,7 +64,8 @@ public final class SiteFixtures {
                 "/",
                 PageDocument.of("Home", main().child(Section.of("features", "Features").child(p())))
                     .withDescription("Static HTML/CSS compiler"))
-            .withTitle("Tessera Home"),
+            .withNavigation(NavigationMetadata.of("Tessera Home"))
+            .withSearch(SearchMetadata.of("Tessera Home")),
         SiteRoute.of(
                 "/guide",
                 PageDocument.of(
@@ -71,7 +74,8 @@ public final class SiteFixtures {
                         .children(
                             Section.of("quickstart", "Quick Start").child(p()),
                             Section.of("config", "Configuration").level(3).child(p()))))
-            .withTitle("Getting Started"),
+            .withNavigation(NavigationMetadata.of("Getting Started"))
+            .withSearch(SearchMetadata.of("Getting Started")),
         SiteRoute.of("/faq", PageDocument.of("FAQ", main(p("Q&A")))));
   }
 }

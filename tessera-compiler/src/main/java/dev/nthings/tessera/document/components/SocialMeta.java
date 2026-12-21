@@ -19,9 +19,9 @@ import org.jspecify.annotations.Nullable;
 ///
 /// It sets `og:title`, `og:type` (`website`, or `article`), and, when given, `og:description`,
 /// `og:site_name` and `og:image`, with the matching `twitter:` tags and a `twitter:card` of
-/// `summary_large_image` with an image or `summary` without. `og:url` is the page's absolute URL
-/// when the site has a base URL. Link previews need an absolute image URL, so a site-relative image
-/// resolves against the page's absolute URL; without one it reports `social-meta-url`.
+/// `summary_large_image` with an image or `summary` without. `og:url` uses the canonical URL. A
+/// relative image resolves against the published URL, falling back to the canonical URL. Without
+/// either it reports `social-meta-url`.
 @CheckReturnValue
 public final class SocialMeta extends BuiltinDocumentComponent {
 
@@ -71,7 +71,7 @@ public final class SocialMeta extends BuiltinDocumentComponent {
 
   @Override
   DocumentContent expand(DocumentContext context) {
-    var pageUrl = context.address().flatMap(address -> address.absoluteUrl()).orElse(null);
+    var pageUrl = context.canonicalUrl().orElse(null);
     property(context, "og:title", title);
     property(context, "og:type", article ? "article" : "website");
     if (description != null) {
@@ -83,7 +83,8 @@ public final class SocialMeta extends BuiltinDocumentComponent {
     if (pageUrl != null) {
       property(context, "og:url", pageUrl.toASCIIString());
     }
-    var imageUrl = image == null ? null : absolute(image, pageUrl, context);
+    var imageBase = context.address().flatMap(address -> address.absoluteUrl()).orElse(pageUrl);
+    var imageUrl = image == null ? null : absolute(image, imageBase, context);
     if (imageUrl != null) {
       property(context, "og:image", imageUrl);
     }

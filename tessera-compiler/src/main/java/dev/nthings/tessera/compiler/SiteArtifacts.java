@@ -64,15 +64,23 @@ final class SiteArtifacts {
         (name, value) -> sb.append("  ").append(name).append(": ").append(value).append('\n'));
   }
 
-  /// Lists the absolute URL of each of `addresses`, which all carry one.
-  static String generateSitemapXml(List<PageAddress> addresses) {
+  static String generateSitemapXml(List<SiteRoute> routes, List<PageAddress> addresses) {
     var sb = new StringBuilder(1024);
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     sb.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-    for (var address : addresses) {
-      var loc = address.absoluteUrl().orElseThrow().toASCIIString();
+    for (var i = 0; i < routes.size(); i++) {
+      var seo = routes.get(i).document().seo();
+      var url = addresses.get(i).absoluteUrl().orElseThrow();
+      if (!seo.includeInSitemap()
+          || (seo.canonicalUrl() != null && !url.equals(seo.canonicalUrl()))) {
+        continue;
+      }
+      var loc = url.toASCIIString();
       sb.append("  <url>\n");
       sb.append("    <loc>").append(Encode.forXmlContent(loc)).append("</loc>\n");
+      if (seo.lastModified() != null) {
+        sb.append("    <lastmod>").append(seo.lastModified()).append("</lastmod>\n");
+      }
       sb.append("  </url>\n");
     }
     sb.append("</urlset>\n");
@@ -81,10 +89,17 @@ final class SiteArtifacts {
 
   static String generateSearchIndexJson(List<SiteRoute> routes, List<PreparedPage> preparedPages) {
     var sb = new StringBuilder(2048);
-    sb.append("[\n");
+    sb.append("[");
+    var first = true;
     for (var i = 0; i < routes.size(); i++) {
       var route = routes.get(i);
-      var title = route.displayTitle();
+      var search = route.search();
+      if (!search.included()) {
+        continue;
+      }
+      sb.append(first ? "\n" : ",\n");
+      first = false;
+      var title = search.title();
       sb.append("  {\n");
       sb.append("    \"path\": \"").append(escapeJson(route.path())).append("\",\n");
       sb.append("    \"title\": \"").append(escapeJson(title)).append("\"");
@@ -94,14 +109,18 @@ final class SiteArtifacts {
           .append('"');
       sb.append(",\n    \"text\": \"").append(escapeJson(text.introduction())).append('"');
       sb.append(",\n    \"keywords\": [");
-      for (var j = 0; j < route.keywords().size(); j++) {
+      for (var j = 0; j < search.keywords().size(); j++) {
         if (j > 0) {
           sb.append(", ");
         }
-        sb.append('"').append(escapeJson(route.keywords().get(j))).append('"');
+        sb.append('"').append(escapeJson(search.keywords().get(j))).append('"');
       }
       sb.append(']');
-      var routeDesc = route.document().description();
+      var category = search.category();
+      if (category != null) {
+        sb.append(",\n    \"category\": \"").append(escapeJson(category)).append("\"");
+      }
+      var routeDesc = route.searchDescription();
       if (routeDesc != null) {
         sb.append(",\n    \"description\": \"").append(escapeJson(routeDesc)).append("\"");
       }
@@ -125,12 +144,8 @@ final class SiteArtifacts {
       }
       sb.append("]\n");
       sb.append("  }");
-      if (i < routes.size() - 1) {
-        sb.append(",");
-      }
-      sb.append("\n");
     }
-    sb.append("]\n");
+    sb.append("\n]\n");
     return sb.toString();
   }
 

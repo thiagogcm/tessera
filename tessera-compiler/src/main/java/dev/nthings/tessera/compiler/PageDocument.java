@@ -2,7 +2,6 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.core.DocumentContent;
-import java.net.URI;
 import java.util.Locale;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -15,64 +14,48 @@ import org.jspecify.annotations.Nullable;
 /// - [#withLang(Locale)] sets `<html lang>`.
 /// - [#withDescription(String)] emits `<meta name="description">` and feeds `search-index.json` and
 ///   [SiteNavigation] search items.
-/// - [#withCanonicalUrl(URI)] emits `<link rel="canonical">`. In a site with a base URL the
+/// - [#withSeo(SeoMetadata)] configures search engines and social previews. With a base URL the
 ///   canonical URL defaults to the route's absolute URL.
 ///
 /// The theme and output mode belong to [Compiler], not the document.
 ///
 /// - `description`: a short summary of the page, or `null`; blank values are rejected
-/// - `canonicalUrl`: the canonical URL of the page, or `null`; it must be an absolute `http` or
-///   `https` URI with a host and no user info or fragment
 public final class PageDocument {
   private final Locale lang;
   private final String title;
   private final DocumentContent bodyRoot;
   private final @Nullable String description;
-  private final @Nullable URI canonicalUrl;
+  private final SeoMetadata seo;
 
   private PageDocument(
       Locale lang,
       String title,
       DocumentContent bodyRoot,
       @Nullable String description,
-      @Nullable URI canonicalUrl) {
+      SeoMetadata seo) {
     if (lang.toLanguageTag().equals("und")) {
       throw new IllegalArgumentException("Document language locale must specify a language");
     }
     if (description != null && description.isBlank()) {
       throw new IllegalArgumentException("Document description cannot be blank");
     }
-    if (canonicalUrl != null && !isCanonicalUrl(canonicalUrl)) {
-      throw new IllegalArgumentException(
-          "Canonical URL must be an absolute http(s) URL without user info or a fragment: "
-              + canonicalUrl);
-    }
     this.lang = Objects.requireNonNull(lang);
     this.title = Objects.requireNonNull(title);
     this.bodyRoot = Objects.requireNonNull(bodyRoot);
     this.description = description;
-    this.canonicalUrl = canonicalUrl;
-  }
-
-  private static boolean isCanonicalUrl(URI url) {
-    var scheme = url.getScheme();
-    return scheme != null
-        && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
-        && url.getHost() != null
-        && url.getRawUserInfo() == null
-        && url.getRawFragment() == null;
+    this.seo = Objects.requireNonNull(seo);
   }
 
   /// Creates an English document whose body is `bodyRoot`.
   public static PageDocument of(String title, DocumentContent bodyRoot) {
-    return new PageDocument(Locale.ENGLISH, title, bodyRoot, null, null);
+    return new PageDocument(Locale.ENGLISH, title, bodyRoot, null, SeoMetadata.defaults());
   }
 
   /// Returns a copy of this document with `lang`. Throws IllegalArgumentException if `lang` has no
   /// language.
   @CheckReturnValue
   public PageDocument withLang(Locale lang) {
-    return new PageDocument(lang, title, bodyRoot, description, canonicalUrl);
+    return new PageDocument(lang, title, bodyRoot, description, seo);
   }
 
   /// Returns a copy of this document with `description`, a short summary of the page for search
@@ -80,16 +63,13 @@ public final class PageDocument {
   /// blank.
   @CheckReturnValue
   public PageDocument withDescription(String description) {
-    return new PageDocument(
-        lang, title, bodyRoot, Objects.requireNonNull(description), canonicalUrl);
+    return new PageDocument(lang, title, bodyRoot, Objects.requireNonNull(description), seo);
   }
 
-  /// Returns a copy of this document whose canonical URL is `url`. In a site compiled with a base
-  /// URL this replaces the route's own absolute URL. Throws IllegalArgumentException unless `url`
-  /// is an absolute `http` or `https` URI with a host and no user info or fragment.
+  /// Replaces search engine and social preview settings.
   @CheckReturnValue
-  public PageDocument withCanonicalUrl(URI url) {
-    return new PageDocument(lang, title, bodyRoot, description, Objects.requireNonNull(url));
+  public PageDocument withSeo(SeoMetadata seo) {
+    return new PageDocument(lang, title, bodyRoot, description, seo);
   }
 
   public Locale lang() {
@@ -108,8 +88,8 @@ public final class PageDocument {
     return description;
   }
 
-  public @Nullable URI canonicalUrl() {
-    return canonicalUrl;
+  public SeoMetadata seo() {
+    return seo;
   }
 
   @Override
@@ -120,11 +100,11 @@ public final class PageDocument {
             && Objects.equals(title, that.title)
             && Objects.equals(bodyRoot, that.bodyRoot)
             && Objects.equals(description, that.description)
-            && Objects.equals(canonicalUrl, that.canonicalUrl));
+            && seo.equals(that.seo));
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(lang, title, bodyRoot, description, canonicalUrl);
+    return Objects.hash(lang, title, bodyRoot, description, seo);
   }
 }

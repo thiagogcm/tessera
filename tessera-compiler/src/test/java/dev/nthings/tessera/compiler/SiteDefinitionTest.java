@@ -18,7 +18,9 @@ class SiteDefinitionTest {
   void findsRouteByNormalizedPath() {
     var site = SiteDefinition.of(documentationRoutes());
 
-    assertThat(site.route("guide/")).map(SiteRoute::displayTitle).hasValue("Getting Started");
+    assertThat(site.route("guide/"))
+        .map(route -> route.navigation().title())
+        .hasValue("Getting Started");
     assertThat(site.route("/missing")).isEmpty();
   }
 

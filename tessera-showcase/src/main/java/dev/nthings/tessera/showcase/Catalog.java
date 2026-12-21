@@ -3,7 +3,9 @@ package dev.nthings.tessera.showcase;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Forms;
@@ -101,7 +103,8 @@ public final class Catalog {
                                 "Tessera — " + heading,
                                 new StoryPage(story, variant, appearance, density))
                             .withDescription(variant.label()))
-                    .withTitle(heading));
+                    .withNavigation(NavigationMetadata.of(heading))
+                    .withSearch(SearchMetadata.of(heading)));
           }
         }
       }

@@ -58,6 +58,32 @@ class SiteNavigationTest {
   }
 
   @Test
+  void pagerAndPaletteFilterIndependently() {
+    var routes =
+        List.of(
+            site.routes().getFirst().withNavigation(NavigationMetadata.of("Start").group("docs")),
+            site.routes().get(1).withNavigation(NavigationMetadata.of("Other").group("blog")),
+            SiteRoute.of("/hidden", PageDocument.of("Hidden", main()))
+                .withNavigation(NavigationMetadata.of("Hidden").group("docs").hidden())
+                .withSearch(SearchMetadata.of("Find me").category("Docs")),
+            site.routes()
+                .getLast()
+                .withNavigation(NavigationMetadata.of("End").group("docs"))
+                .withSearch(SearchMetadata.of("FAQ").excluded()));
+    var links = renderMain(SiteNavigation.docPager(routes, PageAddress.of("/"))).elements("nav a");
+    assertThat(links)
+        .extracting(Element::text)
+        .satisfiesExactly(label -> assertThat(label).contains("Next", "End"));
+    assertThat(
+            renderMain(SiteNavigation.docPager(routes, PageAddress.of("/hidden")))
+                .elements("nav a"))
+        .isEmpty();
+    var palette = renderMain(SiteNavigation.searchPalette(routes, "Pages"));
+    assertThat(palette.elements("a[href]").text()).contains("Find me").doesNotContain("FAQ");
+    assertThat(palette.elements(".palette-group-title").text()).contains("Docs");
+  }
+
+  @Test
   @DisplayName("the pager rejects an unknown route")
   void pagerRejectsUnknownRoute() {
     assertThatIllegalArgumentException()

@@ -5,6 +5,7 @@ import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.document.PageAddress;
 import java.util.List;
+import java.util.Objects;
 
 /// Navigation components derived from a site's routes, such as [SiteDefinition#routes()].
 public final class SiteNavigation {
@@ -17,10 +18,16 @@ public final class SiteNavigation {
   public static SearchPalette searchPalette(List<SiteRoute> routes, String group) {
     var palette = SearchPalette.of();
     for (var route : routes) {
+      var search = route.search();
+      if (!search.included()) {
+        continue;
+      }
       var href = route.documentUri().toASCIIString();
-      var item = SearchPalette.Item.of(href, route.displayTitle()).badge(route.path());
-      var description = route.document().description();
-      palette.item(group, description != null ? item.description(description) : item);
+      var item = SearchPalette.Item.of(href, search.title()).badge(route.path());
+      var description = route.searchDescription();
+      palette.item(
+          Objects.requireNonNullElse(search.category(), group),
+          description != null ? item.description(description) : item);
     }
     return palette;
   }
@@ -41,16 +48,27 @@ public final class SiteNavigation {
       throw new IllegalArgumentException("No route registered at " + current.routePath());
     }
     var pager = DocPager.of();
-    if (index > 0) {
-      pager.previous(link(routes.get(index - 1)));
+    var navigation = routes.get(index).navigation();
+    if (!navigation.visible()) {
+      return pager;
     }
-    if (index < routes.size() - 1) {
-      pager.next(link(routes.get(index + 1)));
+    for (var i = 0; i < routes.size(); i++) {
+      var route = routes.get(i);
+      if (!route.navigation().visible()
+          || !Objects.equals(navigation.group(), route.navigation().group())) {
+        continue;
+      }
+      if (i < index) {
+        pager.previous(link(route));
+      } else if (i > index) {
+        pager.next(link(route));
+        break;
+      }
     }
     return pager;
   }
 
   private static Link link(SiteRoute route) {
-    return new Link(route.documentUri().toASCIIString(), route.displayTitle());
+    return new Link(route.documentUri().toASCIIString(), route.navigation().title());
   }
 }

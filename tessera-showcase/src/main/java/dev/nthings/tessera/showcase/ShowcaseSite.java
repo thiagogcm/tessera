@@ -1,7 +1,9 @@
 package dev.nthings.tessera.showcase;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SitePreviewServer;
 import dev.nthings.tessera.compiler.SiteRoute;
@@ -40,7 +42,8 @@ public final class ShowcaseSite {
                   page.path(),
                   PageDocument.of("Tessera — " + page.navLabel(), new Shell(page))
                       .withDescription(page.summary()))
-              .withTitle(page.title()));
+              .withNavigation(NavigationMetadata.of(page.navLabel()))
+              .withSearch(SearchMetadata.of(page.title())));
     }
     routes.addAll(Catalog.routes());
     return SiteDefinition.of(routes)

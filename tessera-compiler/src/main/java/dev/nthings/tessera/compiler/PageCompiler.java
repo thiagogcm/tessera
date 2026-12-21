@@ -49,7 +49,7 @@ final class PageCompiler {
       throw new CompilationException(diagnostics);
     }
     return new CompiledPage(
-        emit(prepared, resources, List.of(), null, prepared.document().canonicalUrl()),
+        emit(prepared, resources, List.of(), null, prepared.document().seo().canonicalUrl()),
         css,
         List.copyOf(assets.values()),
         prepared.responseHeaders(outputMode, resources));

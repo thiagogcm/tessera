@@ -93,7 +93,7 @@ Place `SocialMeta` from `dev.nthings.tessera.document.components` in a page or a
 SocialMeta.of(title).description(description).image("/og.png").siteName("nthings.dev").article();
 ```
 
-It sets `og:title`, `og:type`, `og:url` (from the page's absolute URL), and, when given, the description, site name, and image, with the matching `twitter:` tags. A site-relative image resolves against the page's absolute URL, so it needs a site base URL; without one it reports `social-meta-url`.
+You can also attach the component through `document.withSeo(SeoMetadata.defaults().social(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 

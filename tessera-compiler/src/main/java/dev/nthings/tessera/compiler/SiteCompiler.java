@@ -179,7 +179,8 @@ final class SiteCompiler {
     }
     if (baseUrl != null) {
       files.put(
-          SITEMAP_PATH, Asset.text(SITEMAP_PATH, SiteArtifacts.generateSitemapXml(addresses)));
+          SITEMAP_PATH,
+          Asset.text(SITEMAP_PATH, SiteArtifacts.generateSitemapXml(routes, addresses)));
     }
     files.put(
         SEARCH_INDEX_PATH,
@@ -354,7 +355,7 @@ final class SiteCompiler {
 
   /// The document's own canonical URL, else the page's absolute URL, else none.
   private static @Nullable URI canonicalUrl(SiteRoute route, PageAddress address) {
-    var own = route.document().canonicalUrl();
+    var own = route.document().seo().canonicalUrl();
     return own != null ? own : address.absoluteUrl().orElse(null);
   }
 

@@ -4,7 +4,6 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -12,17 +11,15 @@ import org.jspecify.annotations.Nullable;
 /// leading `/`, and loses one trailing `/` except on the root, so `guide/` and `/guide` name the
 /// same route. A blank path throws IllegalArgumentException.
 ///
-/// Create a route with [#of(String, PageDocument)] and optionally refine it with
-/// [#withTitle(String)], which replaces the label in navigation and search without altering
-/// `<title>`. Page metadata such as the description belongs to the [PageDocument].
+/// Navigation and search independently default to the document title.
 public final class SiteRoute {
   private final String path;
   private final PageDocument document;
-  private final @Nullable String title;
-  private final List<String> keywords;
+  private final NavigationMetadata navigation;
+  private final SearchMetadata search;
 
   private SiteRoute(
-      String path, PageDocument document, @Nullable String title, List<String> keywords) {
+      String path, PageDocument document, NavigationMetadata navigation, SearchMetadata search) {
     path = normalizePath(path);
     if (path.contains("//")
         || path.contains("\\")
@@ -33,25 +30,29 @@ public final class SiteRoute {
     }
     this.path = path;
     this.document = Objects.requireNonNull(document);
-    this.title = title;
-    this.keywords = List.copyOf(keywords);
+    this.navigation = Objects.requireNonNull(navigation);
+    this.search = Objects.requireNonNull(search);
   }
 
   /// Creates a route publishing `document` at `path`.
   public static SiteRoute of(String path, PageDocument document) {
-    return new SiteRoute(path, document, null, List.of());
+    return new SiteRoute(
+        path,
+        document,
+        NavigationMetadata.of(document.title()),
+        SearchMetadata.of(document.title()));
   }
 
-  /// Returns a copy of this route with `title` for navigation and search labels.
+  /// Replaces the navigation settings without changing search or page metadata.
   @CheckReturnValue
-  public SiteRoute withTitle(String title) {
-    return new SiteRoute(path, document, title, keywords);
+  public SiteRoute withNavigation(NavigationMetadata navigation) {
+    return new SiteRoute(path, document, navigation, search);
   }
 
-  /// Replaces the terms used to find this page and its sections, such as tags or synonyms.
+  /// Replaces search settings for the page and its sections.
   @CheckReturnValue
-  public SiteRoute withKeywords(List<String> keywords) {
-    return new SiteRoute(path, document, title, keywords);
+  public SiteRoute withSearch(SearchMetadata search) {
+    return new SiteRoute(path, document, navigation, search);
   }
 
   /// Normalizes a route path: trims it, adds a leading `/`, and removes one trailing `/` except on
@@ -60,9 +61,10 @@ public final class SiteRoute {
     return PageAddress.of(rawPath).routePath();
   }
 
-  /// The title shown in navigation and search: `title` if set, otherwise the document title.
-  public String displayTitle() {
-    return title != null ? title : document.title();
+  /// Search uses the page description unless explicitly overridden.
+  public @Nullable String searchDescription() {
+    var text = search.description();
+    return text == null ? document.description() : text;
   }
 
   /// The browser URL of the published page. Directory routes end in `/`; routes ending in `.html`
@@ -101,12 +103,12 @@ public final class SiteRoute {
     return document;
   }
 
-  public @Nullable String title() {
-    return title;
+  public NavigationMetadata navigation() {
+    return navigation;
   }
 
-  public List<String> keywords() {
-    return keywords;
+  public SearchMetadata search() {
+    return search;
   }
 
   @Override
@@ -115,12 +117,12 @@ public final class SiteRoute {
         || (other instanceof SiteRoute that
             && Objects.equals(path, that.path)
             && Objects.equals(document, that.document)
-            && Objects.equals(title, that.title)
-            && Objects.equals(keywords, that.keywords));
+            && navigation.equals(that.navigation)
+            && search.equals(that.search));
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(path, document, title, keywords);
+    return Objects.hash(path, document, navigation, search);
   }
 }

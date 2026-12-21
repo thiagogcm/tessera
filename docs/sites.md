@@ -25,9 +25,22 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 | --- | --- |
 | `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
 | `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withCanonicalUrl(URI)` | `<link rel="canonical">` with an absolute `http(s)` URL; in a site with a `baseUrl`, this replaces the route's default canonical URL |
+| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, sitemap settings and social previews |
 
-On `SiteRoute`, `.withTitle(String)` overrides navigation and search labels without altering `<title>`.
+Navigation and site search each default to the document title. Set them independently when several projects share a heading:
+
+```java
+var seo = SeoMetadata.defaults().lastModified(LocalDate.of(2026, 1, 5))
+    .social(SocialMeta.of("Tessera architecture").image("/preview.png"));
+var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
+    .withNavigation(NavigationMetadata.of("Architecture").group("tessera"))
+    .withSearch(SearchMetadata.of("Architecture (Tessera)").category("Docs")
+        .description("How Tessera compiles a site"));
+```
+
+The pager skips `.hidden()` routes and stays in the current group. A hidden page has no pager links. Search `.excluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
+
+`SeoMetadata.defaults().canonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.noIndex()` also removes a page from the sitemap, `.noFollow()` controls link crawling, and `.excludeFromSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -173,8 +186,8 @@ The compiler builds `search-index.json` automatically from routes and [outlined 
 
 `SiteNavigation` (in `dev.nthings.tessera.compiler`) derives navigation components directly from your routes:
 
-- `SiteNavigation.searchPalette(site.routes(), "Pages")` builds a `SearchPalette` pre-populated with every route under one group.
-- `SiteNavigation.docPager(site.routes(), current)` builds a previous/next `DocPager` around the page at a `PageAddress`, in route declaration order.
+- `SiteNavigation.searchPalette(site.routes(), "Pages")` groups included routes by search category, using "Pages" as the default.
+- `SiteNavigation.docPager(site.routes(), current)` links adjacent visible routes in the current navigation group, in declaration order.
 
 ### Know the current page in a shared layout
 
@@ -223,7 +236,7 @@ DocumentElement.of(Elements.main().child(search.triggerButton()))
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withKeywords(List.of("manual", "setup"));
+var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").keywords(List.of("manual", "setup")));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")
@@ -232,7 +245,7 @@ var search = SiteNavigation.searchPalette(routes, "Pages")
 
 The first nonempty query loads the index. The original links remain available during loading, if fetching fails, and when the query is cleared. Each term must match. The default weights above apply to title, keywords, description and body respectively. Set a weight to zero to exclude a field. Results with equal scores keep document order. A section can match its parent page's metadata and must also match a term in its own title or prose. Selecting it opens the heading anchor. Body matches show an excerpt around the match.
 
-Each JSON entry has a logical `path`, published `url`, `title`, optional `description`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
+Each JSON entry has a logical `path`, published `url`, `title`, optional `description` and `category`, `keywords`, introductory `text` and `headings`. Each heading has an `id`, `title`, `level` and the `text` up to the next outlined anchor. The compiler skips navigation, dialogs, hidden content, preformatted blocks, raw HTML and footers when collecting prose. Add `.attr("data-search-ignore", "")` to exclude a subtree's prose, for example a diagram source.
 
 The trigger lists the palette's shortcuts in `aria-keyshortcuts` and shows a hint for the first one. `shortcuts(Shortcut.MOD_K, Shortcut.SLASH)` is the default; `Shortcut.ALT_K` also sets `accesskey="k"`, and `shortcuts()` with no arguments leaves only the button.
 

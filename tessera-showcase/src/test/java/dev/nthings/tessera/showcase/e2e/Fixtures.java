@@ -14,6 +14,7 @@ import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.OutputMode;
 import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Button;
@@ -89,7 +90,9 @@ final class Fixtures {
                             .child(p("Enable café mode for <widgets>.")),
                         Section.of("settings", "Settings").child(p("Configure shortcuts."))))
             .child(Documents.deferred(palette, 10));
-    var route = SiteRoute.of("/", PageDocument.of("Guide", body)).withKeywords(List.of("manual"));
+    var route =
+        SiteRoute.of("/", PageDocument.of("Guide", body))
+            .withSearch(SearchMetadata.of("Guide").category("Docs").keywords(List.of("manual")));
     return Compiler.forSite().withOutputMode(OutputMode.inline()).compile(SiteDefinition.of(route));
   }
 

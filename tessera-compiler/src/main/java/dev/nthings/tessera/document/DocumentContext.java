@@ -34,6 +34,9 @@ public interface DocumentContext extends ViewContext {
   /// current entry of a navigation with `aria-current`.
   Optional<PageAddress> address();
 
+  /// The explicit canonical URL, otherwise the absolute publication URL when available.
+  Optional<java.net.URI> canonicalUrl();
+
   /// Headings collected so far on this page, in collection order. A late callback sees every
   /// heading collected from the body. The first heading for a target is kept. An unbound target
   /// reports `unbound-reference` when the document is linked.

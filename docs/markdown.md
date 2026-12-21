@@ -40,7 +40,7 @@ Front matter is YAML between `---` lines at the top of the file.
 
 A page without front matter returns `FrontMatter.NONE`. The parser reads block lists and inline lists such as `tags: ["Java, JVM", web]`. Dates, booleans and numbers stay strings. Use `frontMatter().yaml()` for nested structures. Invalid YAML, duplicate keys and non-mapping roots throw `IllegalArgumentException`. You can also read a standalone YAML mapping with `FrontMatter.parse(yaml)`.
 
-Pass the tags to site search with `route.withKeywords(page.frontMatter().list("tags"))`.
+Pass the tags to site search with `route.withSearch(route.search().keywords(page.frontMatter().list("tags")))`.
 
 ## Supported syntax
 

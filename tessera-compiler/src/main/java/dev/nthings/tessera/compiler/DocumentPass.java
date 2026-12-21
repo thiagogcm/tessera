@@ -6,12 +6,14 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.internal.view.ViewNode;
+import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 /// element contracts.
 final class DocumentPass {
   private final String pageTitle;
+  final @Nullable URI canonicalUrl;
   private final @Nullable PageAddress address;
   private final DocumentState contributions = new DocumentState();
   private final DocumentExpansion expansion;
@@ -36,11 +39,13 @@ final class DocumentPass {
   private long sequence;
 
   private DocumentPass(
-      String pageTitle,
+      PageDocument document,
       @Nullable PageAddress address,
       StyleSheet styles,
       BundlePublication bundles) {
-    this.pageTitle = pageTitle;
+    this.pageTitle = document.title();
+    var own = document.seo().canonicalUrl();
+    this.canonicalUrl = own != null || address == null ? own : address.absoluteUrl().orElse(null);
     this.address = address;
     this.bundles = bundles;
     this.expansion = new DocumentExpansion(this, styles);
@@ -68,7 +73,7 @@ final class DocumentPass {
       @Nullable PageAddress address,
       StyleSheet styles,
       BundlePublication bundles) {
-    return new DocumentPass(document.title(), address, styles, bundles).document(document);
+    return new DocumentPass(document, address, styles, bundles).document(document);
   }
 
   /// Where the page is published, or null for a standalone page.
@@ -77,7 +82,10 @@ final class DocumentPass {
   }
 
   private Result document(PageDocument document) {
-    var body = expansion.expandDocument(Location.ROOT, DocumentNode.capture(document.bodyRoot()));
+    var social = document.seo().social();
+    var root =
+        social == null ? document.bodyRoot() : Documents.fragment(social, document.bodyRoot());
+    var body = expansion.expandDocument(Location.ROOT, DocumentNode.capture(root));
     resolveLate();
     // Sections and head content may register further sections and head content in either
     // direction, so both lists are read by index until neither grows.

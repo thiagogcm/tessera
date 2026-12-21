@@ -52,6 +52,11 @@ final class DocumentView implements DocumentContext {
   }
 
   @Override
+  public Optional<java.net.URI> canonicalUrl() {
+    return Optional.ofNullable(backend.canonicalUrl);
+  }
+
+  @Override
   public Optional<PageAddress> address() {
     return Optional.ofNullable(backend.address());
   }

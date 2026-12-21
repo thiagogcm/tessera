@@ -112,6 +112,13 @@ final class HtmlWriter {
           .append(Encode.forHtmlAttribute(description))
           .append("\">\n");
     }
+    var seo = doc.seo();
+    if (!seo.indexable() || !seo.followLinks()) {
+      out.append("<meta name=\"robots\" content=\"")
+          .append(seo.indexable() ? "index" : "noindex")
+          .append(seo.followLinks() ? ", follow" : ", nofollow")
+          .append("\">\n");
+    }
     if (canonicalUrl != null) {
       out.append("<link rel=\"canonical\" href=\"")
           .append(Encode.forHtmlAttribute(canonicalUrl.toASCIIString()))

@@ -15,6 +15,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
+import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
 import java.io.IOException;
@@ -22,6 +23,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
@@ -68,13 +70,82 @@ class SiteArtifactsTest {
                         page("/guides/café"),
                         SiteRoute.of(
                             "/copy",
-                            PageDocument.of("Copy", main().text("copy")).withCanonicalUrl(own)))
+                            PageDocument.of("Copy", main().text("copy"))
+                                .withSeo(SeoMetadata.defaults().canonicalUrl(own))))
                     .withBaseUrl(URI.create("https://tessera.dev/")));
 
     assertThat(canonicalHref(site, "/")).isEqualTo("https://tessera.dev/");
     assertThat(canonicalHref(site, "/guides/café"))
         .isEqualTo("https://tessera.dev/guides/caf%C3%A9/");
     assertThat(canonicalHref(site, "/copy")).isEqualTo(own.toString());
+    assertThat(site.sitemapXml()).doesNotContain("/copy/", own.toString());
+  }
+
+  @Test
+  void socialPreviewsUseCanonicalUrlAndPublishedImageOrigin() {
+    var seo =
+        SeoMetadata.defaults()
+            .canonicalUrl(URI.create("https://original.example/post/"))
+            .social(SocialMeta.of("Post").image("/preview.png"));
+    var route =
+        SiteRoute.of("/copy", PageDocument.of("Copy", main().text("Copy")).withSeo(seo))
+            .withSearch(SearchMetadata.of("Copy").excluded());
+    var site =
+        Compiler.forSite()
+            .compile(SiteDefinition.of(route).withBaseUrl(URI.create("https://copy.example")));
+    var html = Jsoup.parse(site.pages().get("/copy"));
+    assertThat(html.select("meta[property=og:url]").attr("content"))
+        .isEqualTo("https://original.example/post/");
+    assertThat(html.select("meta[property=og:image]").attr("content"))
+        .isEqualTo("https://copy.example/preview.png");
+    assertThat(Json.parse(site.searchIndexJson()).list()).isEmpty();
+  }
+
+  @Test
+  void separatesSearchFromPageAndCrawlerMetadata() {
+    var hidden = SearchMetadata.of("Hidden").excluded();
+    var doc =
+        PageDocument.of("Architecture", main().text("Components"))
+            .withDescription("Page summary")
+            .withSeo(SeoMetadata.defaults().noIndex().noFollow().social(SocialMeta.of("Preview")));
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(
+                        SiteRoute.of(
+                                "/",
+                                PageDocument.of("Start", main().text("Home"))
+                                    .withSeo(
+                                        SeoMetadata.defaults()
+                                            .lastModified(LocalDate.of(2026, 1, 5))))
+                            .withSearch(hidden),
+                        SiteRoute.of("/guide", doc)
+                            .withNavigation(NavigationMetadata.of("Guide").hidden())
+                            .withSearch(
+                                SearchMetadata.of("Architecture (Tessera)")
+                                    .description("Search summary")
+                                    .category("Docs")),
+                        SiteRoute.of(
+                                "/extra",
+                                PageDocument.of("Extra", main())
+                                    .withSeo(SeoMetadata.defaults().excludeFromSitemap()))
+                            .withSearch(hidden))
+                    .withBaseUrl(URI.create("https://example.org")));
+    var entries = Json.parse(site.searchIndexJson()).list();
+    assertThat(entries).hasSize(1);
+    var entry = entries.getFirst();
+    assertThat(entry.get("title").string()).isEqualTo("Architecture (Tessera)");
+    assertThat(entry.get("category").string()).isEqualTo("Docs");
+    assertThat(entry.get("description").string()).isEqualTo("Search summary");
+    assertThat(entry.get("text").string()).contains("Components");
+    var html = Jsoup.parse(site.pages().get("/guide"));
+    assertThat(html.title()).isEqualTo("Architecture");
+    assertThat(html.select("meta[name=description]").attr("content")).isEqualTo("Page summary");
+    assertThat(html.select("meta[name=robots]").attr("content")).isEqualTo("noindex, nofollow");
+    assertThat(html.select("meta[property=og:title]").attr("content")).isEqualTo("Preview");
+    assertThat(site.sitemapXml())
+        .contains("<lastmod>2026-01-05</lastmod>")
+        .doesNotContain("/guide/", "/extra/");
   }
 
   @Test
@@ -155,8 +226,7 @@ class SiteArtifactsTest {
                 Section.of("two", "Two").child(p("Second")));
     var route =
         SiteRoute.of("/café", PageDocument.of("Test", body))
-            .withKeywords(List.of("a\"b", "tag"))
-            .withTitle("Example");
+            .withSearch(SearchMetadata.of("Example").keywords(List.of("a\"b", "tag")));
     var site = Compiler.forSite().compile(SiteDefinition.of(route));
     var entry = Json.parse(site.searchIndexJson()).list().getFirst();
     assertThat(entry.get("url").string()).isEqualTo("/caf%C3%A9/");
@@ -214,7 +284,7 @@ class SiteArtifactsTest {
                     SiteRoute.of(
                             "/",
                             PageDocument.of("Home", main().text("x")).withDescription(description))
-                        .withTitle(title)));
+                        .withSearch(SearchMetadata.of(title))));
 
     var entry = Json.parse(site.searchIndexJson()).list().getFirst();
     assertThat(entry.get("title").string()).isEqualTo(title);

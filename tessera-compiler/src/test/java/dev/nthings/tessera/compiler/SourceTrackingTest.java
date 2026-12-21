@@ -28,7 +28,7 @@ class SourceTrackingTest {
   }
 
   private static SourceLocation sourceAt(int line) {
-    return new SourceLocation(THIS_FILE, line);
+    return SourceLocation.tracked(THIS_FILE, line);
   }
 
   static final class Panel implements Component {

@@ -2,6 +2,9 @@ package dev.nthings.tessera.markdown;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.core.DocumentContent;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,9 +115,23 @@ public final class Markdown {
   /// Parses `source` into its front matter and document body. Invalid YAML throws
   /// IllegalArgumentException.
   public MarkdownPage parse(String source) {
+    return parse("<markdown>", source);
+  }
+
+  /// Reads a UTF-8 file and retains the supplied path for diagnostics.
+  public MarkdownPage parse(Path path) throws IOException {
+    return parse(path.toString(), Files.readString(path));
+  }
+
+  /// Parses in-memory text with a diagnostic source name. Invalid YAML throws
+  /// [MarkdownParseException].
+  public MarkdownPage parse(String name, String source) {
+    if (name.isBlank()) {
+      throw new IllegalArgumentException("Markdown source name cannot be blank");
+    }
     var document = (Document) PARSER.parse(source);
     var converter =
-        new MarkdownConverter(source, fences, urlResolver, permalinks, smartPunctuation);
+        new MarkdownConverter(name, source, fences, urlResolver, permalinks, smartPunctuation);
     return new MarkdownPage(converter.frontMatter(document), converter.body(document));
   }
 

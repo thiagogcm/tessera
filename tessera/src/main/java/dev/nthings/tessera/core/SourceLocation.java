@@ -2,12 +2,21 @@ package dev.nthings.tessera.core;
 
 import java.io.Serializable;
 
-/// Authoring source file and line of an element, captured only while source tracking is active.
-/// `toString()` gives the `File.java:42` form used in `data-src`.
-public record SourceLocation(String file, int line) implements Serializable {
+/// One-based source position. A zero column means the parser or runtime supplied only a line. Only
+/// explicit Java source tracking makes a location visible in HTML.
+public record SourceLocation(String file, int line, int column, boolean emitInHtml)
+    implements Serializable {
+
+  public static SourceLocation diagnostic(String file, int line, int column) {
+    return new SourceLocation(file, line, column, false);
+  }
+
+  public static SourceLocation tracked(String file, int line) {
+    return new SourceLocation(file, line, 0, true);
+  }
 
   @Override
   public String toString() {
-    return file + ":" + line;
+    return file + ":" + line + (column == 0 ? "" : ":" + column);
   }
 }

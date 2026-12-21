@@ -9,10 +9,17 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import dev.nthings.tessera.compiler.CompilationException;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.SiteDefinition;
+import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.compiler.SourceTracking;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
@@ -21,11 +28,71 @@ import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("Markdown")
 class MarkdownTest {
 
   private static final Markdown MARKDOWN = Markdown.of();
+
+  @Test
+  void preservesFileCoordinatesAfterFrontMatter(@TempDir Path directory) throws IOException {
+    var file =
+        Files.writeString(
+            directory.resolve("guide.md"),
+            "---\r\ntitle: Guide\r\n---\r\n\r\nSee [missing](/gone)\r\n");
+    var parsed = MARKDOWN.parse(file);
+    var site =
+        SiteDefinition.of(SiteRoute.of("/guide", PageDocument.of("Guide", inMain(parsed.body()))));
+    var failure =
+        assertThatExceptionOfType(CompilationException.class)
+            .isThrownBy(() -> Compiler.forSite().compile(site))
+            .actual();
+    var diagnostic = failure.diagnostics().getFirst();
+    assertThat(diagnostic.rule()).isEqualTo("missing-route-or-asset");
+    assertThat(diagnostic.location().route()).isEqualTo("/guide");
+    assertThat(diagnostic.location().source())
+        .isEqualTo(SourceLocation.diagnostic(file.toString(), 5, 5));
+    assertThat(failure.getMessage()).contains(file + ":5:5");
+  }
+
+  @Test
+  void preservesImageOrigin() {
+    var page =
+        PageDocument.of("Test", inMain(MARKDOWN.parse("sync.md", "Hi ![](/icon.png)").body()));
+    var failure =
+        assertThatExceptionOfType(CompilationException.class)
+            .isThrownBy(() -> Compiler.forPage().compile(page))
+            .actual();
+    assertThat(failure.diagnostics())
+        .anySatisfy(d -> {
+          assertThat(d.rule()).isEqualTo("decorative-image");
+          assertThat(d.location().source()).isEqualTo(SourceLocation.diagnostic("sync.md", 1, 4));
+        });
+  }
+
+  @Test
+  void neverPublishesMarkdownOrigins() {
+    for (var tracking : List.of(false, true)) {
+      var dom =
+          SourceTracking.run(
+              tracking,
+              () -> render(MARKDOWN.parse("/private/guide.md", "[Guide](/guide)").body()));
+      assertThat(dom.html()).doesNotContain("/private/guide.md");
+      assertThat(first(dom, "a").hasAttr("data-src")).isFalse();
+    }
+  }
+
+  @Test
+  void mapsYamlErrorsToOriginalLines() {
+    var failure =
+        assertThatExceptionOfType(MarkdownParseException.class)
+            .isThrownBy(() -> MARKDOWN.parse("docs.md", "---\ntitle: Good\nother: ]\n---\nHello"))
+            .actual();
+    assertThat(failure.diagnostic().rule()).isEqualTo("markdown-front-matter");
+    assertThat(failure.diagnostic().location().source())
+        .isEqualTo(SourceLocation.diagnostic("docs.md", 3, 8));
+  }
 
   private static Document render(Markdown markdown, String source) {
     return render(markdown.parse(source).body());
@@ -342,7 +409,9 @@ class MarkdownTest {
               .actual()
               .diagnostics();
       assertThat(diagnostics).extracting(Diagnostic::rule).contains("markdown-unplaceable-content");
-      assertThat(diagnostics).extracting(Diagnostic::message).anyMatch(m -> m.contains("line 3"));
+      assertThat(diagnostics)
+          .extracting(d -> d.location().source())
+          .contains(SourceLocation.diagnostic("<markdown>", 3, 9));
     }
   }
 

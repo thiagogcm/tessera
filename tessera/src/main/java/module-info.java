@@ -9,6 +9,7 @@ module dev.nthings.tessera {
   exports dev.nthings.tessera.foundation;
   exports dev.nthings.tessera.internal.authoring to
       dev.nthings.tessera.compiler,
+      dev.nthings.tessera.markdown,
       dev.nthings.tessera.wasm;
   exports dev.nthings.tessera.internal.components to
       dev.nthings.tessera.compiler,

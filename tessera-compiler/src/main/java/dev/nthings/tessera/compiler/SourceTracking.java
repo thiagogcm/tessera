@@ -94,7 +94,7 @@ public final class SourceTracking {
       var file = frame.getFileName();
       return file == null
           ? Optional.empty()
-          : Optional.of(new SourceLocation(file, frame.getLineNumber()));
+          : Optional.of(SourceLocation.tracked(file, frame.getLineNumber()));
     }
     return Optional.empty();
   }

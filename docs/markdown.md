@@ -16,7 +16,7 @@ On the module path, require `dev.nthings.tessera.markdown`. It requires `dev.nth
 
 ```java
 var markdown = Markdown.of();
-var page = markdown.parse(Files.readString(Path.of("content/guide.md")));
+var page = markdown.parse(Path.of("content/guide.md"));
 
 var title = page.frontMatter().value("title").orElseThrow();
 var document =
@@ -26,6 +26,8 @@ var route = SiteRoute.of("/guide", document);
 ```
 
 `parse` returns a `MarkdownPage` with the front matter and the body as `DocumentContent`. The body holds document content, so place it in a document container such as `DocLayout`, a `DocumentElement`, or the page body itself. Portable containers such as `Prose` do not accept it.
+
+`parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 
 ## Read front matter
 
@@ -72,7 +74,7 @@ Raw HTML passes through unchanged, which suits tables with merged cells or custo
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 ```
 
-Raw HTML bypasses escaping and validation, so parse only Markdown you trust. Headings, alerts, and footnotes hold portable content: raw HTML, a footnote reference, or fence-renderer output inside one reports `markdown-unplaceable-content` with its line number when the page compiles.
+Raw HTML bypasses escaping and validation, so parse only Markdown you trust. Headings, alerts, and footnotes hold portable content: raw HTML, a footnote reference, or fence-renderer output inside one reports `markdown-unplaceable-content` when the page compiles.
 
 ## Render fences with components
 

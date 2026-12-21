@@ -26,18 +26,22 @@ import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
+import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -81,6 +85,7 @@ import org.commonmark.node.StrongEmphasis;
 import org.commonmark.node.Text;
 import org.commonmark.node.ThematicBreak;
 import org.jspecify.annotations.Nullable;
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
 
 /// Converts one parsed Markdown document to Tessera content. Each node becomes [Out]: portable when
 /// its subtree is plain elements, document content when it holds raw HTML, a footnote reference, or
@@ -92,7 +97,11 @@ final class MarkdownConverter {
 
     record Portable(Element element) implements Out {}
 
-    record Document(DocumentContent content) implements Out {}
+    record Document(DocumentContent content, @Nullable SourceLocation origin) implements Out {
+      Document(DocumentContent content) {
+        this(content, SourceProvenance.capture());
+      }
+    }
 
     default DocumentContent document() {
       return switch (this) {
@@ -103,6 +112,7 @@ final class MarkdownConverter {
   }
 
   private final String source;
+  private final String name;
   private final Map<String, Function<Fence, ? extends DocumentContent>> fences;
   private final UnaryOperator<String> urlResolver;
   private final boolean permalinks;
@@ -114,11 +124,13 @@ final class MarkdownConverter {
   private int inlineFootnotes;
 
   MarkdownConverter(
+      String name,
       String source,
       Map<String, Function<Fence, ? extends DocumentContent>> fences,
       UnaryOperator<String> urlResolver,
       boolean permalinks,
       boolean smartPunctuation) {
+    this.name = name;
     this.source = source;
     this.fences = fences;
     this.urlResolver = urlResolver;
@@ -139,7 +151,33 @@ final class MarkdownConverter {
       yaml.append(source, span.getInputIndex(), span.getInputIndex() + span.getLength())
           .append('\n');
     }
-    return FrontMatter.parse(yaml.toString());
+    try {
+      return FrontMatter.parse(yaml.toString());
+    } catch (IllegalArgumentException error) {
+      var line = 0;
+      var column = 0;
+      var message = error.getMessage();
+      if (error.getCause() instanceof MarkedYamlEngineException marked) {
+        var mark = marked.getProblemMark().orElse(null);
+        if (mark != null) {
+          line = mark.getLine();
+          column = mark.getColumn();
+        }
+        message = marked.getProblem();
+      }
+      var span = spans.get(Math.min(line + 1, spans.size() - 1));
+      var sourceLocation =
+          SourceLocation.diagnostic(
+              name, span.getLineIndex() + 1, span.getColumnIndex() + column + 1);
+      var location = new Location(List.of(), "", null, sourceLocation);
+      throw new MarkdownParseException(
+          new Diagnostic(
+              "markdown-front-matter",
+              message == null ? "Invalid YAML front matter" : message,
+              "Use a YAML mapping with unique keys between the separators.",
+              location),
+          error);
+    }
   }
 
   DocumentContent body(Document document) {
@@ -162,10 +200,17 @@ final class MarkdownConverter {
   // --- Blocks -----------------------------------------------------------------------------
 
   private @Nullable Out block(Node node) {
+    if (node instanceof YamlFrontMatterBlock
+        || node instanceof LinkReferenceDefinition
+        || node instanceof FootnoteDefinition) {
+      return null;
+    }
+    var sourceLocation = origin(node);
+    return SourceProvenance.with(() -> sourceLocation, () -> convertBlock(node));
+  }
+
+  private Out convertBlock(Node node) {
     return switch (node) {
-      case YamlFrontMatterBlock ignored -> null;
-      case LinkReferenceDefinition ignored -> null;
-      case FootnoteDefinition ignored -> null;
       case org.commonmark.node.Heading heading -> heading(heading);
       case Paragraph paragraph -> container(p(), inlines(paragraph));
       case BlockQuote quote -> container(blockquote(), blocks(quote));
@@ -319,6 +364,14 @@ final class MarkdownConverter {
   }
 
   private @Nullable Out inline(Node node) {
+    if (node instanceof ImageAttributes) {
+      return null;
+    }
+    var sourceLocation = origin(node);
+    return SourceProvenance.with(() -> sourceLocation, () -> convertInline(node));
+  }
+
+  private Out convertInline(Node node) {
     return switch (node) {
       case Text text -> portable(text(smartText(text)));
       case SoftLineBreak ignored -> portable(text("\n"));
@@ -329,7 +382,6 @@ final class MarkdownConverter {
       case Strikethrough strikethrough -> container(del(), inlines(strikethrough));
       case org.commonmark.node.Link link -> link(link);
       case org.commonmark.node.Image image -> image(image);
-      case ImageAttributes ignored -> null;
       case HtmlInline html -> new Out.Document(Documents.rawHtml(html.getLiteral()));
       case FootnoteReference reference -> footnoteReference(reference);
       case InlineFootnote footnote -> inlineFootnote(footnote);
@@ -438,10 +490,14 @@ final class MarkdownConverter {
       return new Out.Portable(host);
     }
     var element = DocumentElement.of(host);
+    SourceLocation origin = null;
     for (var child : children) {
       element.child(child.document());
+      if (origin == null && child instanceof Out.Document document) {
+        origin = document.origin();
+      }
     }
-    return new Out.Document(element);
+    return new Out.Document(element, origin);
   }
 
   /// The portable children of a container that only takes portable content. Document children are
@@ -451,13 +507,12 @@ final class MarkdownConverter {
     for (var child : children) {
       if (child instanceof Out.Portable(var element)) {
         portable.add(element);
-      } else {
+      } else if (child instanceof Out.Document document) {
         report(
+            document.origin() == null ? origin(node) : document.origin(),
             "Raw HTML, a footnote reference, or a fence renderer's output inside "
                 + container
-                + " cannot be placed"
-                + at(node)
-                + ".",
+                + " cannot be placed.",
             "Move it out of " + container + ", or write it as Markdown.");
       }
     }
@@ -466,27 +521,30 @@ final class MarkdownConverter {
 
   private Out unsupported(Node node) {
     report(
-        "Markdown node "
-            + node.getClass().getSimpleName()
-            + " has no Tessera form"
-            + at(node)
-            + ".",
+        origin(node),
+        "Markdown node " + node.getClass().getSimpleName() + " has no Tessera form.",
         "Remove the construct or write it as raw HTML.");
     return new Out.Portable(Elements.empty());
   }
 
-  private void report(String message, String fix) {
-    problems.add(
-        (DocumentComponent)
-            context -> {
-              context.report("markdown-unplaceable-content", message, fix);
-              return Documents.fragment();
-            });
+  private void report(@Nullable SourceLocation origin, String message, String fix) {
+    DocumentComponent problem =
+        context -> {
+          context.report("markdown-unplaceable-content", message, fix);
+          return Documents.fragment();
+        };
+    problems.add(SourceProvenance.with(() -> origin, () -> Documents.fragment(problem)));
   }
 
-  private static String at(Node node) {
-    var spans = node.getSourceSpans();
-    return spans.isEmpty() ? "" : " on line " + (spans.getFirst().getLineIndex() + 1);
+  private @Nullable SourceLocation origin(Node node) {
+    for (var current = node; current != null; current = current.getParent()) {
+      var spans = current.getSourceSpans();
+      if (!spans.isEmpty()) {
+        var span = spans.getFirst();
+        return SourceLocation.diagnostic(name, span.getLineIndex() + 1, span.getColumnIndex() + 1);
+      }
+    }
+    return null;
   }
 
   private String smart(String text) {

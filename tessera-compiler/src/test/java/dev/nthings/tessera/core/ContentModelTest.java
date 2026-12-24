@@ -64,6 +64,6 @@ class ContentModelTest {
   void fragmentsAreValidated() {
     assertThat(Diagnostics.of(() -> render(main().child(fragment().child(button())))))
         .extracting(Found::rule, Found::tag)
-        .containsExactly(tuple("interactive-label", "button"));
+        .containsExactly(tuple("role-name-required", "button"));
   }
 }

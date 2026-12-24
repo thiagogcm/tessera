@@ -208,7 +208,7 @@ class SiteCompilationTest {
         .extracting(Found::rule, Found::route, Found::tag)
         .containsExactlyInAnyOrder(
             tuple("image-dimensions", "/profile", "img"),
-            tuple("interactive-label", "/settings", "button"));
+            tuple("role-name-required", "/settings", "button"));
   }
 
   static Stream<Arguments> callbackFailures() {

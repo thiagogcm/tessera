@@ -2,6 +2,7 @@ package dev.nthings.tessera.view;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.dialog;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.main;
@@ -18,6 +19,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.document.DocumentElement;
@@ -58,14 +60,18 @@ class AuthoringDiagnosticsTest {
         argumentSet(
             "button whose text sits under an aria-hidden wrapper",
             button().child(span().ariaHidden(true).child(span().text("Save"))),
-            "button"));
+            "button"),
+        argumentSet(
+            "icon button declared inside a dialog",
+            dialog().ariaLabel("Confirm").child(div().role(Role.BUTTON)),
+            "div"));
   }
 
   @ParameterizedTest
   @MethodSource("unnamedControls")
-  @DisplayName("a control whose only text is hidden from assistive technology has no name")
+  @DisplayName("a control without text that assistive technology reads has no name")
   void hiddenTextDoesNotName(TagElement control, String tag) {
-    assertBothReport(main().child(control), "interactive-label", tag);
+    assertBothReport(main().child(control), "role-name-required", tag);
   }
 
   @Test

@@ -166,7 +166,8 @@ final class AccessibilityRules {
     if (tag.tag() == HtmlTag.LABEL) {
       checkLabelTarget(tag);
     }
-    if (isAriaHidden(tag)) {
+    var hidden = isAriaHidden(tag);
+    if (hidden) {
       checkHiddenFocus(tag);
     }
 
@@ -178,9 +179,10 @@ final class AccessibilityRules {
     if (role == null) {
       return;
     }
-    if (!context.detached()
+    if (!hidden
+        && !context.hidden()
         && NAME_REQUIRED.contains(role)
-        && (explicit != null || tag.tag() == HtmlTag.DIALOG)
+        && (explicit != null || isNameChecked(tag))
         && !hasName(tag, role, context)) {
       state.report(
           tag.location(),
@@ -190,37 +192,17 @@ final class AccessibilityRules {
               + (NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
               + ".");
     }
-    if (explicit == null) {
-      checkNativeName(tag, context);
-    }
     if (document && !context.detached()) {
       recordStructure(tag, role);
     }
   }
 
-  private void checkNativeName(Tag<?> tag, Context context) {
-    var readable = ViewValidation.containsReadableText(tag.children());
-    if ((tag.tag() == HtmlTag.BUTTON || tag.tag() == HtmlTag.A)
-        && !readable
-        && !ViewValidation.hasAuthorName(tag)) {
-      state.report(
-          tag.location(),
-          "interactive-label",
-          "Interactive <"
-              + tag.tag().tagName()
-              + "> element must have text content or an aria-label / aria-labelledby / title attribute",
-          "Add visible label text, .ariaLabel(...), or .ariaLabelledBy(...) referencing a label.");
-    }
-    if (!context.detached()
-        && tag.tag().headingLevel() > 0
-        && !readable
-        && !ViewValidation.hasAriaName(tag)) {
-      state.report(
-          tag.location(),
-          "empty-heading",
-          "<" + tag.tag().tagName() + "> heading has no readable text",
-          "Give the heading text or an aria-label, or use an element that is not a heading.");
-    }
+  /// Whether a native element must have an accessible name without declaring a role.
+  private static boolean isNameChecked(Tag<?> tag) {
+    return tag.tag() == HtmlTag.A
+        || tag.tag() == HtmlTag.BUTTON
+        || tag.tag() == HtmlTag.DIALOG
+        || tag.tag().headingLevel() > 0;
   }
 
   // --- Declared roles ---

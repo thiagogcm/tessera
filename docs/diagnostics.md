@@ -18,8 +18,8 @@ The exception message prints the complete formatted report:
 
 ```text
 Compilation failed with 1 error:
-[interactive-label] Route "/settings", page "Settings" > toolbar[toolbar] > <button id="toolbar--save">: Interactive <button> element must have text content or an aria-label / aria-labelledby / title attribute
-  Fix: Add visible label text, .ariaLabel(...), or .ariaLabelledBy(...) referencing a label.
+[role-name-required] Route "/settings", page "Settings" > toolbar[toolbar] > <button id="toolbar--save">: <button> has no accessible name
+  Fix: Add .ariaLabel(...) or .ariaLabelledBy(...), or readable content.
 ```
 
 | Accessor | Meaning |
@@ -155,19 +155,17 @@ Fix a failure by adjusting the named token for the reported scheme. Use `CssColo
 
 ### Accessibility rules
 
-Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
+Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Names are not required inside `aria-hidden` subtrees. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
 
 | Rule | Reported when |
 | --- | --- |
-| `interactive-label` | A native interactive control without an explicit role lacks an accessible name |
-| `role-name-required` | A role requiring an accessible name, a native `<dialog>`, or a heading/link/button with an explicit role has no accessible name |
+| `role-name-required` | A declared role that requires an accessible name, or a native link, `<button>`, `<dialog>`, or heading, has none |
 | `role-required-children` | A role such as `tablist`, `list`, `listbox`, `menu`, or `tree` lacks required owned roles |
 | `role-required-attribute` | A declared role lacks a required state (`aria-checked`, `aria-level`, `aria-valuenow`, `aria-selected`) not provided natively |
 | `aria-attribute-not-allowed` | An ARIA attribute is neither global nor valid on the declared role |
 | `landmark-name-unique` | Repeated landmarks of the same kind lack distinct accessible names |
 | `multiple-main` | A page contains more than one `main` landmark |
 | `heading-level-skip` | Heading levels jump by more than one in document order |
-| `empty-heading` | A native heading contains no text |
 | `tabindex-positive` | A positive `tabindex` disrupts natural keyboard focus order |
 | `label-target` | A `<label>` targets a non-labellable element |
 | `aria-hidden-focusable` | An `aria-hidden="true"` subtree contains a focusable control in the tab order |

@@ -43,8 +43,8 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   LiveContent expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(palette),
-        scope -> {
-          var parts = WidgetBridge.search(palette, scope);
+        _ -> {
+          var parts = WidgetBridge.search(palette);
           return LiveElement.of(parts.host()).widget(new Binding(parts));
         });
   }
@@ -64,11 +64,12 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     private @Nullable Boolean hidden;
 
     Entry(SearchLink link, JSObject node) {
+      var item = link.item();
       this.link = link;
       this.node = node;
       this.text =
           normalize(
-              Stream.of(link.group(), link.title(), link.description(), link.badge())
+              Stream.of(link.group(), item.title(), item.description(), item.badge())
                   .filter(Objects::nonNull)
                   .collect(Collectors.joining(" ")));
     }

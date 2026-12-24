@@ -37,7 +37,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | `Dropdown` with command items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 
-Host-bound modules (tabs, menu, search, and color scheme) attach their listeners with an `AbortSignal` and clean up when their host disconnects. The tooltip module listens on the document for the page's lifetime. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
+The tabs, menu, search, and color scheme modules listen on their own host element, so their listeners go away with it. The tooltip module listens on the document for the page's lifetime. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
 
 ## Verification boundary
 

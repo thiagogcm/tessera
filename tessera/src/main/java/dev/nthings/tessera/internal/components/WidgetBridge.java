@@ -16,7 +16,6 @@ import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -29,7 +28,7 @@ public final class WidgetBridge {
   private static final Registration<TabsRenderer> TABS = new Registration<>("Tabs widget accessor");
   private static final Registration<Function<Field, FieldParts>> FIELDS =
       new Registration<>("Field widget accessor");
-  private static final Registration<BiFunction<SearchPalette, ViewContext, SearchParts>> SEARCH =
+  private static final Registration<Function<SearchPalette, SearchParts>> SEARCH =
       new Registration<>("SearchPalette widget accessor");
   private static final Registration<Function<Section, SectionParts>> SECTIONS =
       new Registration<>("Section accessor");
@@ -68,12 +67,7 @@ public final class WidgetBridge {
   public record SearchResult(ElementRef ref, SearchLink link) {}
 
   /// What a result shows, compared by value: a result that changes position keeps its identity.
-  public record SearchLink(
-      String group,
-      String title,
-      String href,
-      @Nullable String description,
-      @Nullable String badge) {}
+  public record SearchLink(String group, SearchPalette.Item item) {}
 
   public record SectionParts(TagElement section, TagElement body) {}
 
@@ -99,12 +93,12 @@ public final class WidgetBridge {
     return ((PortableNode.ScopePlacement) AuthoringAccess.portable(source.intoElement())).scope();
   }
 
-  public static void registerSearch(BiFunction<SearchPalette, ViewContext, SearchParts> renderer) {
+  public static void registerSearch(Function<SearchPalette, SearchParts> renderer) {
     SEARCH.register(renderer);
   }
 
-  public static SearchParts search(SearchPalette palette, ViewContext context) {
-    return SEARCH.get().apply(palette, context);
+  public static SearchParts search(SearchPalette palette) {
+    return SEARCH.get().apply(palette);
   }
 
   public static void registerSection(Function<Section, SectionParts> renderer) {

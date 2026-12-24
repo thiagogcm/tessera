@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.footer;
 import static dev.nthings.tessera.core.Elements.input;
-import static dev.nthings.tessera.core.Elements.kbd;
 import static dev.nthings.tessera.core.Elements.span;
 
 import com.google.errorprone.annotations.CheckReturnValue;
@@ -14,16 +13,19 @@ import dev.nthings.tessera.core.ClosedBy;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
@@ -50,38 +52,28 @@ import org.jspecify.annotations.Nullable;
 public final class SearchPalette extends BuiltinScope<SearchPalette> {
 
   static {
-    WidgetBridge.registerSearch((palette, _) -> palette.render(true));
+    WidgetBridge.registerSearch(SearchPalette::parts);
   }
 
   /// One link of a [SearchPalette], added with [SearchPalette#item(String, Item)]. The value is
   /// immutable: [#description(String)] and [#badge(String)] return a new one.
   @CheckReturnValue
-  public static final class Item {
-    private final String title;
-    private final String href;
-    private final @Nullable String description;
-    private final @Nullable String badge;
-
-    private Item(String title, String href, @Nullable String description, @Nullable String badge) {
-      this.title = title;
-      this.href = href;
-      this.description = description;
-      this.badge = badge;
-    }
+  public record Item(
+      String href, String title, @Nullable String description, @Nullable String badge) {
 
     /// A link to `href`, titled `title`.
     public static Item of(String href, String title) {
-      return new Item(title, href, null, null);
+      return new Item(href, title, null, null);
     }
 
     /// The same link with a secondary `description` line under its title.
     public Item description(String description) {
-      return new Item(title, href, description, badge);
+      return new Item(href, title, description, badge);
     }
 
     /// The same link with `badge`, such as `New`, shown at its end instead of the arrow.
     public Item badge(String badge) {
-      return new Item(title, href, description, badge);
+      return new Item(href, title, description, badge);
     }
   }
 
@@ -191,60 +183,38 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   /// lists every shortcut, and in a static document the palette's script opens the first palette
   /// whose trigger advertises the chord pressed. Returns a plain [TagElement].
   public TagElement triggerButton() {
-    var button =
-        button()
-            .command(dialog, BuiltinCommand.SHOW_MODAL)
-            .flex()
-            .itemsCenter()
-            .justifyBetween()
-            .gap(Tokens.SPACE_3)
-            .px(Tokens.SPACE_3)
-            .py(CssLength.rem(0.4))
-            .rounded(Tokens.RADIUS_LG)
-            .border(Border.hairline(Tokens.BORDER_SUBTLE))
-            .bg(Tokens.SURFACE_CARD)
-            .textColor(Tokens.TEXT_MUTED)
-            .fontSize(Tokens.FONT_SIZE_SM)
-            .cursor(Cursor.POINTER)
-            .child(
-                div()
-                    .flex()
-                    .itemsCenter()
-                    .gap(Tokens.SPACE_2)
-                    .child(Icons.search())
-                    .child(span().text(triggerLabel)));
-    if (shortcuts.isEmpty()) {
-      return button;
-    }
-    button.ariaKeyShortcuts(
-        shortcuts.stream().map(shortcut -> shortcut.aria).collect(Collectors.joining(" ")));
-    if (shortcuts.contains(Shortcut.ALT_K)) {
-      button.attr("accesskey", "k");
-    }
-    var hint = div().flex().itemsCenter().gap(CssLength.rem(0.2)).ariaHidden(true);
-    var first = shortcuts.getFirst();
-    for (var key : first.keys) {
-      var cap = keyCap(key);
-      if (first == Shortcut.MOD_K && key.equals("Ctrl")) {
-        cap.attr("data-mod-key", "");
+    var content = new ArrayList<IntoElement>();
+    content.add(Icons.search());
+    content.add(span().text(triggerLabel));
+    if (!shortcuts.isEmpty()) {
+      var first = shortcuts.getFirst();
+      var hint = div().flex().itemsCenter().gap(CssLength.rem(0.2)).ms(CssLength.auto());
+      for (var key : first.keys) {
+        hint.child(
+            Formatting.keybinding(key)
+                .onlyIf(
+                    first == Shortcut.MOD_K && key.equals("Ctrl"),
+                    cap -> cap.boolAttr("data-mod-key")));
       }
-      hint.child(cap);
+      content.add(hint.ariaHidden(true));
     }
-    return button.child(hint);
-  }
-
-  /// One key of the trigger's shortcut hint.
-  private static TagElement keyCap(String key) {
-    return kbd()
-        .px(CssLength.rem(0.35))
-        .py(CssLength.rem(0.1))
-        .rounded(Tokens.RADIUS_SM)
-        .bg(Tokens.SURFACE_SUBTLE)
-        .border(Border.hairline(Tokens.BORDER_SUBTLE))
-        .fontSize(Tokens.FONT_SIZE_XS)
-        .fontWeight(600)
-        .textColor(Tokens.TEXT_PRIMARY)
-        .text(key);
+    return Button.of(triggerLabel, content.toArray(IntoElement[]::new))
+        .tone(Tone.NEUTRAL)
+        .variant(Variant.OUTLINE)
+        .command(dialog, BuiltinCommand.SHOW_MODAL)
+        .toTagElement()
+        .justifyStart()
+        .bg(Tokens.SURFACE_CARD)
+        .textColor(Tokens.TEXT_MUTED)
+        .fontWeight(400)
+        .onlyIf(
+            !shortcuts.isEmpty(),
+            button ->
+                button.ariaKeyShortcuts(
+                    shortcuts.stream()
+                        .map(shortcut -> shortcut.aria)
+                        .collect(Collectors.joining(" "))))
+        .onlyIf(shortcuts.contains(Shortcut.ALT_K), button -> button.attr("accesskey", "k"));
   }
 
   @Override
@@ -254,125 +224,98 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
 
   @Override
   TagElement expand(ViewContext context) {
-    return render(false).host();
+    var host = parts().host();
+    if (indexUrl != null) {
+      host.attr("data-search-index", indexUrl)
+          .attr(
+              "data-search-weights",
+              "%d %d %d %d"
+                  .formatted(
+                      ranking.title(), ranking.keywords(), ranking.description(), ranking.body()));
+    }
+    // Portable expansion marks the host `is="tessera-search"` so static pages load its script.
+    AuthoringAccess.tag(host).behavior = BundledBehavior.SEARCH;
+    return host;
   }
 
-  /// Builds the palette; `live` is set for a live adapter, which owns the behavior itself.
-  private SearchParts render(boolean live) {
+  private SearchParts parts() {
     var input = ElementRef.scoped("input");
     var empty = ElementRef.scoped("empty");
     var results = new ArrayList<SearchResult>();
-    var headerEl =
-        Elements.search()
-            .attr("class", "palette-header")
-            .child(Icons.search())
-            .child(
-                input(InputType.SEARCH)
-                    .id(input)
-                    .attr("class", "palette-input")
-                    .attr("placeholder", placeholder)
-                    .attr("autocomplete", "off")
-                    .attr("autofocus", "")
-                    .ariaLabel("Search query"))
-            .child(
-                button()
-                    .attr("class", "palette-close")
-                    .command(dialog, BuiltinCommand.CLOSE)
-                    .ariaLabel("Esc, close search palette")
-                    .child(kbd().attr("class", "palette-esc-kbd").text("Esc")));
-
-    var resultsContainer =
+    var list =
         div()
             .attr("class", "palette-results")
             .role(Role.REGION)
             .ariaLabel("Search navigation links");
-
-    for (var entry : groupedItems.entrySet()) {
-      var groupBlock = div().attr("class", "palette-group");
-      groupBlock.child(div().attr("class", "palette-group-title").text(entry.getKey()));
-
-      for (var item : entry.getValue()) {
+    groupedItems.forEach((title, items) -> {
+      var group =
+          div()
+              .attr("class", "palette-group")
+              .child(div().attr("class", "palette-group-title").text(title));
+      for (var item : items) {
         var ref = ElementRef.scoped("result-" + (results.size() + 1));
-        results.add(
-            new SearchResult(
-                ref,
-                new SearchLink(
-                    entry.getKey(), item.title, item.href, item.description, item.badge)));
-        var link =
-            a(item.href)
-                .id(ref)
-                .attr("class", "palette-item")
-                .tabIndex(0)
-                .child(
-                    div()
-                        .attr("class", "palette-item-main")
-                        .child(span().attr("class", "palette-item-title").text(item.title))
-                        .ifPresent(
-                            item.description,
-                            (main, description) ->
-                                main.child(
-                                    span().attr("class", "palette-item-desc").text(description))));
-
-        var badge = item.badge;
-        if (badge != null) {
-          link.child(span().attr("class", "palette-item-badge").text(badge));
-        } else {
-          link.child(span().attr("class", "palette-item-arrow").ariaHidden(true).text("→"));
-        }
-        groupBlock.child(link);
+        results.add(new SearchResult(ref, new SearchLink(title, item)));
+        group.child(resultLink(item).id(ref));
       }
-      resultsContainer.child(groupBlock);
-    }
-
-    resultsContainer.child(
+      list.child(group);
+    });
+    list.child(
         Elements.p()
             .id(empty)
             .attr("class", "palette-empty")
-            .attr("hidden", "")
+            .boolAttr("hidden")
             .role(Role.STATUS)
             .text("No results found. Try another search."));
-
-    var footerEl =
-        footer()
-            .attr("class", "palette-footer")
-            .child(footerHint("↑ ↓", "navigate"))
-            .child(footerHint("↵", "select"))
-            .child(footerHint("esc", "close"));
-
-    var root =
+    var host =
         Elements.dialog()
             .id(dialog)
             .closedBy(ClosedBy.ANY)
             .ariaLabel("Quick open command palette")
-            .child(headerEl)
-            .child(resultsContainer)
-            .child(footerEl);
-    if (!live) {
-      var url = indexUrl;
-      if (url != null) {
-        root.attr("data-search-index", url)
-            .attr(
-                "data-search-weights",
-                ranking.title()
-                    + " "
-                    + ranking.keywords()
-                    + " "
-                    + ranking.description()
-                    + " "
-                    + ranking.body());
-      }
-      // Portable expansion marks the host `is="tessera-search"` so static pages load its script.
-      AuthoringAccess.tag(root).behavior = BundledBehavior.SEARCH;
-    }
-    return new SearchParts(root, input, empty, results);
+            .children(
+                Elements.search()
+                    .attr("class", "palette-header")
+                    .children(
+                        Icons.search(),
+                        input(InputType.SEARCH)
+                            .id(input)
+                            .attr("class", "palette-input")
+                            .attr("placeholder", placeholder)
+                            .attr("autocomplete", "off")
+                            .boolAttr("autofocus")
+                            .ariaLabel("Search query"),
+                        Button.of("Esc, close search palette", Formatting.keybinding("Esc"))
+                            .tone(Tone.NEUTRAL)
+                            .variant(Variant.GHOST)
+                            .size(Size.SM)
+                            .command(dialog, BuiltinCommand.CLOSE)),
+                list,
+                footer()
+                    .attr("class", "palette-footer")
+                    .children(hint("↑ ↓", "navigate"), hint("↵", "select"), hint("Esc", "close")));
+    return new SearchParts(host, input, empty, results);
+  }
+
+  private static TagElement resultLink(Item item) {
+    var main =
+        div()
+            .attr("class", "palette-item-main")
+            .child(span().attr("class", "palette-item-title").text(item.title()))
+            .ifPresent(
+                item.description(),
+                (el, text) -> el.child(span().attr("class", "palette-item-desc").text(text)));
+    return a(item.href())
+        .attr("class", "palette-item")
+        .child(main)
+        .ifPresent(item.badge(), (link, text) -> link.child(Badge.of(text).size(Size.SM)));
   }
 
   /// One footer hint: `keys` followed by the `action` they perform.
-  private static TagElement footerHint(String keys, String action) {
+  private static TagElement hint(String keys, String action) {
     return div()
-        .attr("class", "palette-hint")
-        .child(kbd().attr("class", "palette-hint-kbd").text(keys))
-        .child(span().text(action));
+        .flex()
+        .itemsCenter()
+        .gap(Tokens.SPACE_1)
+        .children(Formatting.keybinding(keys), span().text(action));
   }
 
   @Override
@@ -400,27 +343,15 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
             ":scope .palette-input",
             s ->
                 s.flexGrow(1)
+                    .inlineSize(CssLength.zero())
                     .fontSize(Tokens.FONT_SIZE_MD)
                     .textColor(Tokens.TEXT_PRIMARY)
                     .bg(CssColor.transparent())
                     .border(Border.none())
                     .outline(Border.none()))
         .select(
-            ":scope .palette-close",
-            s ->
-                s.bg(Tokens.SURFACE_SUBTLE)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .rounded(Tokens.RADIUS_MD)
-                    .px(CssLength.rem(0.4))
-                    .py(CssLength.rem(0.2))
-                    .cursor(Cursor.POINTER))
-        .select(
-            ":scope .palette-esc-kbd",
-            s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(600).textColor(Tokens.TEXT_MUTED))
-        .select(
             ":scope .palette-results",
             s -> s.maxBlockSize(CssLength.rem(24)).overflowY(Overflow.AUTO).p(Tokens.SPACE_3))
-        .select(":scope .palette-group", s -> s.m(CssLength.px(0)).p(CssLength.px(0)))
         .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
         .select(
             ":scope .palette-group-title",
@@ -457,17 +388,12 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
             ":scope .palette-item-desc",
             s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
         .select(
-            ":scope .palette-item-badge",
+            // The arrow of a result without a badge.
+            ":scope .palette-item:has(> .palette-item-main:only-child)::after",
             s ->
-                s.fontSize(Tokens.FONT_SIZE_XS)
+                s.content(CssContent.decorative("→"))
                     .textColor(Tokens.TEXT_MUTED)
-                    .bg(Tokens.SURFACE_SUBTLE)
-                    .px(CssLength.rem(0.4))
-                    .py(CssLength.rem(0.15))
-                    .rounded(Tokens.RADIUS_SM))
-        .select(
-            ":scope .palette-item-arrow",
-            s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM))
+                    .fontSize(Tokens.FONT_SIZE_SM))
         .select(
             ":scope .palette-footer",
             s ->
@@ -480,17 +406,6 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
                     .bg(Tokens.SURFACE_SUBTLE)
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_XS))
-        .select(":scope .palette-hint", s -> s.flex().itemsCenter().gap(Tokens.SPACE_1))
-        .select(
-            ":scope .palette-hint-kbd",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_XS)
-                    .px(CssLength.rem(0.3))
-                    .py(CssLength.rem(0.1))
-                    .rounded(Tokens.RADIUS_SM)
-                    .bg(Tokens.SURFACE_CARD)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .textColor(Tokens.TEXT_PRIMARY))
         .select(":scope [hidden]", s -> s.hidden());
   }
 }

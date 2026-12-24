@@ -22,7 +22,7 @@ class ColorSchemeToggleTest {
   @Test
   @DisplayName("each toggle is a named button inside the tessera-color-scheme element")
   void rendersNamedButton() {
-    var buttons = page.elements("main > tessera-color-scheme > button[data-color-scheme-toggle]");
+    var buttons = page.elements("main > tessera-color-scheme > button");
 
     assertThat(buttons).hasSize(2);
     assertThat(AccessibleText.name(buttons.getFirst())).isEqualTo("Color scheme: system");

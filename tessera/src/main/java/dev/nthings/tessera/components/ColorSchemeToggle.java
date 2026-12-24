@@ -1,8 +1,8 @@
 package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.ScopeStyle;
@@ -37,18 +37,11 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
   @Override
   TagElement expand(ViewContext context) {
     var icons =
-        span()
-            .attr("class", "scheme-icons")
-            .child(Icons.monitor().attr("class", "scheme-icon scheme-system"))
-            .child(Icons.sun().attr("class", "scheme-icon scheme-light"))
-            .child(Icons.moon().attr("class", "scheme-icon scheme-dark"));
-    var root =
-        div()
-            .inlineFlex()
-            .child(
-                Button.icon("Color scheme: system", icons)
-                    .toTagElement()
-                    .attr("data-color-scheme-toggle", ""));
+        Elements.fragment(
+            Icons.monitor().attr("class", "scheme-icon scheme-system"),
+            Icons.sun().attr("class", "scheme-icon scheme-light"),
+            Icons.moon().attr("class", "scheme-icon scheme-dark"));
+    var root = div().inlineFlex().child(Button.icon("Color scheme: system", icons));
     AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }
@@ -56,7 +49,6 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
   @Override
   void configureScope(ScopeStyle scope) {
     scope
-        .select(":scope .scheme-icons", s -> s.flex())
         .select(":scope .scheme-icon", s -> s.hidden())
         .select(
             ":root:not([data-color-scheme=\"light\"],[data-color-scheme=\"dark\"]) :scope"

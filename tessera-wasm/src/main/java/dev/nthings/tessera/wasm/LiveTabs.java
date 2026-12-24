@@ -4,7 +4,7 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.TabsParts;
-import java.util.ArrayList;
+import dev.nthings.tessera.wasm.TabSelection.Move;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -72,165 +72,109 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
     }
   }
 
-  private record Tab(String key, boolean enabled, JSObject button, JSObject panel) {}
+  /// The committed elements of one tab.
+  private record Nodes(String key, JSObject button, JSObject panel) {}
 
   private static final class Controller extends WidgetController {
     private Binding binding;
-    private List<Tab> tabs = List.of();
-    private @Nullable String selected;
-    private @Nullable String roving;
-    private @Nullable Tab focusedBeforePatch;
-    // The selection and tab stop the DOM shows. A changed model may have rewritten the rendered
-    // attributes of any tab, so `stale` makes the next apply write every tab.
-    private @Nullable String shownSelected;
-    private @Nullable String shownRoving;
-    private boolean stale = true;
+    private List<Nodes> nodes = List.of();
+    private TabSelection state;
+    private @Nullable Nodes focusedBeforePatch;
+    // The state the DOM shows, or null when a changed model may have rewritten the rendered
+    // attributes of any tab, so the next apply writes every tab.
+    private @Nullable TabSelection shown;
 
     Controller(JSObject node, BrowserRoot root, Binding binding) {
       super(node, root);
       this.binding = binding;
-      selected = binding.parts().selected();
+      state = TabSelection.of(tabs(binding.parts()), binding.parts().selected());
       listen(node, "click", this::click);
       listen(node, "keydown", this::navigate);
       listen(
           node,
           "focusout",
           event -> {
-            if (tabOf(WidgetDom.related(event)) == null) {
-              roving = selected;
+            if (nodesOf(WidgetDom.related(event)) == null) {
+              state = state.withStop(state.selected());
               apply();
             }
           });
     }
 
+    private static List<TabSelection.Tab> tabs(TabsParts parts) {
+      return parts.tabs().stream()
+          .map(tab -> new TabSelection.Tab(tab.key(), tab.enabled()))
+          .toList();
+    }
+
     @Override
     void beforePatch() {
-      focusedBeforePatch = focusedItem(tabs, Tab::button);
+      focusedBeforePatch = focusedItem(nodes, Nodes::button);
     }
 
     @Override
     void update(WidgetBinding next) {
       var parts = ((Binding) next).parts();
-      var previous = tabs;
-      if (stale || changed(parts)) {
-        var current = new ArrayList<Tab>(parts.tabs().size());
-        for (var tab : parts.tabs()) {
-          current.add(
-              new Tab(
-                  tab.key(), tab.enabled(), root.resolve(tab.tab()), root.resolve(tab.panel())));
-        }
-        tabs = current;
-        stale = true;
+      var tabs = tabs(parts);
+      // Equal tabs render the same keyed elements with the same attributes, so the patch left them
+      // as `apply` wrote them; a changed rendered selection means it rewrote the selection.
+      if (shown == null
+          || !tabs.equals(state.tabs())
+          || !Objects.equals(parts.selected(), binding.parts().selected())) {
+        nodes =
+            parts.tabs().stream()
+                .map(
+                    tab -> new Nodes(tab.key(), root.resolve(tab.tab()), root.resolve(tab.panel())))
+                .toList();
+        shown = null;
       }
       binding = (Binding) next;
-      if (binding.controlled()) {
-        selected = binding.selection();
-      } else if (!enabled(selected)) {
-        selected = fallback(previous, selected);
-      }
-
-      var before = focusToRestore(focusedBeforePatch, Tab::button);
+      var previous = state;
+      state =
+          binding.controlled()
+              ? TabSelection.of(tabs, binding.selection())
+              : previous.withTabs(tabs);
+      var focused = focusToRestore(focusedBeforePatch, Nodes::button);
       focusedBeforePatch = null;
-      roving = selected;
-      if (before != null) {
-        roving = enabled(before.key()) ? before.key() : fallback(previous, before.key());
+      if (focused != null) {
+        state = previous.withFocus(state, focused.key());
       }
       apply();
-      if (before != null) {
-        var tab = tab(roving);
-        if (tab != null) {
-          WidgetDom.focus(tab.button());
-        }
+      var stop = state.stop();
+      if (focused != null && stop != null) {
+        WidgetDom.focus(button(stop));
       }
     }
 
-    /// Whether `parts` differ from the tabs of the previous binding. Equal parts render the same
-    /// keyed elements with the same attributes, so the patch left them as [#apply] wrote them; a
-    /// changed rendered selection means the patch rewrote the selection attributes.
-    private boolean changed(TabsParts parts) {
-      if (!Objects.equals(parts.selected(), binding.parts().selected())
-          || parts.tabs().size() != tabs.size()) {
-        return true;
-      }
-      for (var index = 0; index < tabs.size(); index++) {
-        var tab = tabs.get(index);
-        var rendered = parts.tabs().get(index);
-        if (!tab.key().equals(rendered.key()) || tab.enabled() != rendered.enabled()) {
-          return true;
-        }
-      }
-      return false;
+    private JSObject button(String key) {
+      return nodes.stream().filter(tab -> tab.key().equals(key)).findFirst().orElseThrow().button();
     }
 
-    private @Nullable Tab tab(@Nullable String key) {
-      return tabs.stream().filter(tab -> tab.key().equals(key)).findFirst().orElse(null);
-    }
-
-    private @Nullable Tab tabOf(@Nullable JSObject button) {
+    private @Nullable Nodes nodesOf(@Nullable JSObject button) {
       if (button == null) {
         return null;
       }
-      return tabs.stream()
+      return nodes.stream()
           .filter(tab -> WidgetDom.same(tab.button(), button))
           .findFirst()
           .orElse(null);
     }
 
-    private boolean enabled(@Nullable String key) {
-      var tab = tab(key);
-      return tab != null && tab.enabled();
-    }
-
-    private @Nullable String fallback(List<Tab> previous, @Nullable String key) {
-      var start = indexOf(tabs, key);
-      if (start < 0) {
-        start = 0;
-        var removed = indexOf(previous, key);
-        if (removed >= 0) {
-          start = Math.min(removed, tabs.size());
-          for (var index = removed + 1; index < previous.size(); index++) {
-            var successor = indexOf(tabs, previous.get(index).key());
-            if (successor >= 0) {
-              start = successor;
-              break;
-            }
-          }
-        }
-      }
-      for (var index = start; index < tabs.size(); index++) {
-        if (tabs.get(index).enabled()) {
-          return tabs.get(index).key();
-        }
-      }
-      for (var index = start - 1; index >= 0; index--) {
-        if (tabs.get(index).enabled()) {
-          return tabs.get(index).key();
-        }
-      }
-      return null;
-    }
-
-    private static int indexOf(List<Tab> tabs, @Nullable String key) {
-      for (var index = 0; index < tabs.size(); index++) {
-        if (tabs.get(index).key().equals(key)) {
-          return index;
-        }
-      }
-      return -1;
+    /// The key of the enabled tab `event` happened on, or `null`.
+    private @Nullable String eventTab(JSObject event) {
+      var target = nodesOf(WidgetDom.closest(event, "[role=tab]"));
+      return target != null && state.tabs().contains(new TabSelection.Tab(target.key(), true))
+          ? target.key()
+          : null;
     }
 
     private void click(JSObject event) {
       if (!Dom.flag(event, "defaultPrevented")) {
-        var tab = eventTab(event);
-        if (tab != null) {
-          select(tab);
+        var key = eventTab(event);
+        if (key != null) {
+          select(key);
         }
       }
-    }
-
-    private @Nullable Tab eventTab(JSObject event) {
-      var tab = tabOf(WidgetDom.closest(event, "[role=tab]"));
-      return tab != null && tab.enabled() ? tab : null;
     }
 
     private void navigate(JSObject event) {
@@ -238,70 +182,59 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
         return;
       }
       var from = eventTab(event);
-      if (from == null) {
+      var move = from == null ? null : move(Dom.eventString(event, "key"));
+      if (from == null || move == null) {
         return;
       }
-      var enabled = tabs.stream().filter(Tab::enabled).toList();
-      var index = indexOf(enabled, from.key());
-      var next =
-          switch (Dom.eventString(event, "key")) {
-            case "Home" -> 0;
-            case "End" -> enabled.size() - 1;
-            case "ArrowLeft" ->
-                Math.floorMod(index + (WidgetDom.rtl(node) ? 1 : -1), enabled.size());
-            case "ArrowRight" ->
-                Math.floorMod(index + (WidgetDom.rtl(node) ? -1 : 1), enabled.size());
-            default -> -1;
-          };
-      if (next < 0) {
-        return;
-      }
-
       Dom.preventDefault(event);
-      var target = enabled.get(next);
-      roving = target.key();
-      Dom.focus(target.button());
+      var target = state.target(from, move);
+      Dom.focus(button(target));
       if (binding.parts().manual()) {
+        state = state.withStop(target);
         apply();
       } else {
         select(target);
       }
     }
 
-    private void select(Tab tab) {
-      roving = tab.key();
-      var changed = !Objects.equals(selected, tab.key());
-      if (changed && !binding.controlled()) {
-        selected = tab.key();
-      }
+    /// The move `key` asks for; the arrows follow the visual order.
+    private @Nullable Move move(String key) {
+      return switch (key) {
+        case "Home" -> Move.FIRST;
+        case "End" -> Move.LAST;
+        case "ArrowLeft" -> WidgetDom.rtl(node) ? Move.NEXT : Move.PREVIOUS;
+        case "ArrowRight" -> WidgetDom.rtl(node) ? Move.PREVIOUS : Move.NEXT;
+        default -> null;
+      };
+    }
+
+    private void select(String key) {
+      var changed = !key.equals(state.selected());
+      state = binding.controlled() ? state.withStop(key) : state.select(key);
       apply();
       if (changed) {
-        notifyApplication(() -> binding.request().accept(tab.key()));
+        notifyApplication(() -> binding.request().accept(key));
       }
     }
 
     /// Shows the selection and tab stop, writing only the tabs whose state changed.
     private void apply() {
-      if (!stale
-          && Objects.equals(shownSelected, selected)
-          && Objects.equals(shownRoving, roving)) {
+      var before = shown;
+      if (state.equals(before)) {
         return;
       }
-      for (var tab : tabs) {
-        var key = tab.key();
-        var active = key.equals(selected);
-        if (stale || active != key.equals(shownSelected)) {
+      for (var tab : nodes) {
+        var active = tab.key().equals(state.selected());
+        if (before == null || active != tab.key().equals(before.selected())) {
           Dom.attribute(tab.button(), "aria-selected", Boolean.toString(active));
           WidgetDom.hidden(tab.panel(), !active);
         }
-        var stop = key.equals(roving);
-        if (stale || stop != key.equals(shownRoving)) {
+        var stop = tab.key().equals(state.stop());
+        if (before == null || stop != tab.key().equals(before.stop())) {
           Dom.attribute(tab.button(), "tabindex", stop ? "0" : "-1");
         }
       }
-      shownSelected = selected;
-      shownRoving = roving;
-      stale = false;
+      shown = state;
     }
   }
 }

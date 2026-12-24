@@ -11,7 +11,6 @@ import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.Group;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,10 +27,15 @@ public final class TagData {
   public final @Nullable SourceLocation source;
   public final Declarations style = new Declarations();
   public final Map<String, String> attributes = new LinkedHashMap<>();
-  public final Map<String, IdReference> idReferences = new LinkedHashMap<>();
+
+  /// The targets of each attribute that names other elements. Linking writes their DOM ids, joined
+  /// with spaces, and for `href` as a `#` fragment. An unbound target is reported as
+  /// `unbound-reference`, and the attribute is omitted.
+  public final Map<String, List<ElementRef>> idReferences = new LinkedHashMap<>();
+
   public final List<Element> children = new ArrayList<>();
   public final List<ElementRef> refs = new ArrayList<>(1);
-  public final Set<Group> groups = new LinkedHashSet<>(1);
+  public final List<Group> groups = new ArrayList<>(0);
 
   public InitialControl initial = InitialControl.NONE;
   public @Nullable Declarations live;

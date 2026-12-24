@@ -71,6 +71,7 @@ class BackendParityTest {
                 Button.of("Save"),
                 Field.of("Name", Forms.input("name", InputType.TEXT)).hint("Full name"),
                 fragment().children(p().text("Visible"), p().text("Details")),
+                Image.of("https://example.com/photo.png", "External").unknownDimensions(),
                 ul().role(Role.LIST)
                     .child(fragment().child(li().role(Role.LISTITEM).text("Entry"))));
     var live = render(content);
@@ -233,15 +234,6 @@ class BackendParityTest {
 
     assertThat(staticCss).contains("inline-size:7px").doesNotContain("--tl-");
     assertThat(liveTag.liveProperties()).containsEntry("--tl-inline-size", "7px");
-  }
-
-  @Test
-  @DisplayName("unknownDimensions opts an image out of image-dimensions in both backends")
-  void unknownDimensionsParityAcrossBackends() {
-    var content =
-        main().child(Image.of("https://example.com/photo.png", "External").unknownDimensions());
-
-    assertThat(semantics(dom(render(content)))).isEqualTo(semantics(page(content)));
   }
 
   /// The selectors of the rules in `css`, looking through at-rules.

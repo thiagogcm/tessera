@@ -63,6 +63,6 @@ final class DocumentView implements DocumentContext {
 
   @Override
   public List<OutlineHeading> headings() {
-    return context.expansion().registry().headings();
+    return backend.headings();
   }
 }

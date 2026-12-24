@@ -78,16 +78,13 @@ final class PageCompiler {
     var layout = pass.layout();
     var body = layout.bodyNodes();
     var head = layout.headNodes();
-    var expansion = pass.expansion;
-    var links =
-        ViewValidation.check(
-                body, head, expansion.ids(), expansion.ambiguousIds(), expansion.reporter())
-            .checkDocument(body, head);
+    var state = pass.expansion.state();
+    var links = ViewValidation.checkDocument(body, head, state);
     if (pass.bootstrap() != null) {
-      validateMounts(body, expansion.reporter(), false);
-      validateMounts(head, expansion.reporter(), true);
+      validateMounts(body, state, false);
+      validateMounts(head, state, true);
     }
-    var diagnostics = expansion.diagnostics();
+    var diagnostics = state.diagnostics();
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(
           diagnostics.stream().map(diagnostic -> locate(diagnostic, document, address)).toList());
@@ -99,9 +96,9 @@ final class PageCompiler {
         pass.styles,
         body,
         head,
-        expansion.ids(),
+        state.ids(),
         links,
-        expansion.transitions(),
+        state.transitions(),
         layout.headings(),
         pass.scripts(),
         pass.bundleAssets(),

@@ -4,9 +4,11 @@ import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
+import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -17,9 +19,12 @@ import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-/// The identities, transitions and diagnostics of one expansion: a page or one live render.
-/// Expansion and linking share it.
-final class ViewState {
+/// The identities, transitions, diagnostics and
+/// [dev.nthings.tessera.core.ViewContext#state(ViewKey)] values of one expansion: a page or one
+/// attempted live render. Expansion, linking and validation share it, and a rejected render
+/// discards it.
+public final class ViewState implements DiagnosticSink {
+  private final Map<ViewKey<?>, Object> values = new HashMap<>();
   private final Map<ElementRef, String> references = new IdentityHashMap<>();
   private final Map<IdCounter, Integer> counters = new HashMap<>();
   private final Set<String> ids = new LinkedHashSet<>();
@@ -28,32 +33,17 @@ final class ViewState {
   private final Set<String> transitionNames = new HashSet<>();
   private final List<Diagnostic> diagnostics = new ArrayList<>();
 
-  /// Generated ids are numbered per dom id, keyed flag and prefix. `generated` is not part of the
-  /// key, so an explicit scope id and a generated one in the same namespace share a counter.
-  private record IdCounter(String domId, boolean keyed, String prefix) {}
+  /// Generated ids are numbered per scope id and prefix, so an explicit scope id and a generated
+  /// one in the same namespace share a counter.
+  private record IdCounter(String domId, String prefix) {}
 
-  private static final String DUPLICATE_ID_FIX =
-      "Give each element a distinct ID within its id scope.";
+  <T> T value(ViewKey<T> key) {
+    return AuthoringAccess.state(key, values);
+  }
 
-  private static final String DUPLICATE_KEYED_ID_FIX =
-      "Give each element a distinct ID within its id scope. Keyed content is scoped by its id"
-          + " scope, the nearest enclosing element bound to a named ElementRef, and its key, so"
-          + " keyed lists in one id scope that reuse a key share ids: bind a named ElementRef"
-          + " (ElementRef.scoped or ElementRef.page) on each list's parent.";
-
-  void report(Location location, String rule, String message, String fix) {
+  @Override
+  public void report(Location location, String rule, String message, String fix) {
     diagnostics.add(new Diagnostic(rule, message, fix, location));
-  }
-
-  void registerId(String id, Location location) {
-    registerId(id, location, DUPLICATE_ID_FIX);
-  }
-
-  private void registerId(String id, Location location, String fix) {
-    if (!ids.add(id)) {
-      ambiguousIds.add(id);
-      report(location, "duplicate-id", "Duplicate DOM id '" + id + "' on the same page", fix);
-    }
   }
 
   /// Binds every ref of one element in `scope` to a single DOM id and registers it. The id comes
@@ -119,12 +109,16 @@ final class ViewState {
     for (var ref : refs) {
       references.put(ref, id);
     }
-    var scopedInKeyedContent =
-        scope.keyed() && (named == null || !AuthoringAccess.reference(named).pageLevel());
-    registerId(
-        id,
-        withDomId(location, id),
-        scopedInKeyedContent ? DUPLICATE_KEYED_ID_FIX : DUPLICATE_ID_FIX);
+    if (!ids.add(id)) {
+      ambiguousIds.add(id);
+      report(
+          withDomId(location, id),
+          "duplicate-id",
+          "Duplicate DOM id '" + id + "' on the same page",
+          "Give each element a distinct ID within its id scope. Keyed lists in one id scope that"
+              + " reuse a key share ids: bind a named ElementRef (ElementRef.scoped or"
+              + " ElementRef.page) on each list's parent.");
+    }
     return id;
   }
 
@@ -138,8 +132,9 @@ final class ViewState {
         location.source());
   }
 
-  /// DOM id bound to `ref`, or `null` when ambiguous or unbound (unbound is reported).
-  @Nullable String boundId(ElementRef ref, String usage, Location location) {
+  /// The DOM id bound to `ref`, or `null` when it is ambiguous or unbound; an unbound ref is
+  /// reported as `unbound-reference`, naming `usage`.
+  public @Nullable String boundId(ElementRef ref, String usage, Location location) {
     var id = references.get(ref);
     if (ambiguousIds.contains(id)) {
       return null;
@@ -157,9 +152,7 @@ final class ViewState {
   /// The local id `<prefix>-<n>`, numbered within `scope` so other scopes never shift it.
   String nextId(String prefix, ViewScope scope) {
     return Fnv1a64.sanitizeLocalId(
-        prefix
-            + "-"
-            + counters.merge(new IdCounter(scope.domId(), scope.keyed(), prefix), 1, Integer::sum));
+        prefix + "-" + counters.merge(new IdCounter(scope.domId(), prefix), 1, Integer::sum));
   }
 
   /// Records `key` at `location`, reporting a name another key already uses.
@@ -176,26 +169,23 @@ final class ViewState {
     transitions.putIfAbsent(key, location);
   }
 
-  List<Diagnostic> diagnostics() {
+  /// The diagnostics reported so far, in order.
+  public List<Diagnostic> diagnostics() {
     return List.copyOf(diagnostics);
   }
 
-  /// Every registered DOM id, in registration order; live, since expansion state is discarded after
-  /// its turn.
-  Set<String> ids() {
-    return ids;
+  /// Every DOM id bound so far, in order.
+  public Set<String> ids() {
+    return Collections.unmodifiableSet(ids);
   }
 
-  Set<String> ambiguousIds() {
-    return ambiguousIds;
+  /// Each transition key and where it was first used.
+  public Map<TransitionKey, Location> transitions() {
+    return Collections.unmodifiableMap(transitions);
   }
 
-  Map<TransitionKey, Location> transitions() {
-    return transitions;
-  }
-
-  /// The bound refs and their DOM ids; live, since expansion state is discarded after its turn.
-  Map<ElementRef, String> references() {
-    return references;
+  /// The bound refs and their DOM ids.
+  public Map<ElementRef, String> references() {
+    return Collections.unmodifiableMap(references);
   }
 }

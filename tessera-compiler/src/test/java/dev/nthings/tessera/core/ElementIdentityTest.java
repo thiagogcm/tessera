@@ -8,7 +8,6 @@ import static dev.nthings.tessera.core.Elements.label;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
-import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.RenderedPage.render;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
@@ -127,15 +126,19 @@ class ElementIdentityTest {
   }
 
   @Test
-  @DisplayName("an unbound ref is reported at the element that uses it")
-  void reportsUnboundRef() {
-    var dangling = ElementRef.scoped("ghost");
+  @DisplayName("a ref bound inside a tooltip names the tooltip for other elements")
+  void tooltipKeepsItsOwnRef() {
+    var tip = ElementRef.scoped("save-tip");
+    var page =
+        renderMain(
+            button().text("Save").tooltip(tooltip -> tooltip.id(tip).text("Saves a draft")),
+            p().ariaDescribedBy(tip).text("Draft"));
 
-    assertThat(
-            Diagnostics.of(() ->
-                render(div().child(button().command(dangling, BuiltinCommand.CLOSE).text("x")))))
-        .extracting(Found::rule, Found::tag)
-        .containsExactly(tuple("unbound-reference", "button"));
+    assertThat(page.element("button").id()).isNotEmpty();
+    var tooltip = page.elementById("save-tip");
+    assertThat(tooltip).hasText("Saves a draft");
+    assertThat(page.target(page.element("button"), "aria-describedby")).isEqualTo(tooltip);
+    assertThat(page.target(page.element("p"), "aria-describedby")).isEqualTo(tooltip);
   }
 
   static Stream<Arguments> ambiguousTargets() {

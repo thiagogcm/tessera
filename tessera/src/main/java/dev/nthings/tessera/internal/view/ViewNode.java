@@ -1,104 +1,76 @@
 package dev.nthings.tessera.internal.view;
 
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
-import dev.nthings.tessera.internal.authoring.IdReference;
+import dev.nthings.tessera.internal.authoring.InitialControl;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/// Expanded content before linking. Component boundaries, scope boundaries, fragments, late slots
-/// and tooltip companions exist only here; [ViewExpansion] links them into [LinkedNode]s.
+/// Expanded content before linking. Late slots, unresolved references and tooltip companions exist
+/// only here; [ViewExpansion] links them into [LinkedNode]s.
 public sealed interface ViewNode<M>
     permits ViewNode.Tag,
         LinkedNode.Text,
-        ViewNode.Boundary,
-        ViewNode.ScopeBoundary,
-        ViewNode.Fragment,
+        ViewNode.Group,
         ViewNode.Slot,
         LinkedNode.Special,
         ViewNode.Empty {
 
-  /// The content of a component or keyed child, emitted without a wrapper. A scope looks through
-  /// this wrapper for its element host.
-  record Boundary<M>(
+  /// The content of a component, scope, fragment or keyed child, emitted without a wrapper; `key`
+  /// is the sibling key, if any.
+  record Group<M>(
       @Nullable String key, Object definition, Location location, List<ViewNode<M>> children)
       implements ViewNode<M> {
-    public Boundary {
-      children = List.copyOf(children);
+    public Group {
+      children = Collections.unmodifiableList(children);
+    }
+
+    Group<M> withKey(String key) {
+      return new Group<>(key, definition, location, children);
     }
   }
 
-  /// A scope's own sibling namespace, emitted without a wrapper. An enclosing scope does not look
-  /// through it or replace its host.
-  record ScopeBoundary<M>(
-      @Nullable String key, String definition, Location location, List<ViewNode<M>> children)
-      implements ViewNode<M> {
-    public ScopeBoundary {
-      children = List.copyOf(children);
-    }
-  }
-
-  /// The children of a fragment, emitted without a wrapper; `key` is the sibling key, if any.
-  record Fragment<M>(@Nullable String key, Location location, List<ViewNode<M>> children)
-      implements ViewNode<M> {
-    public Fragment {
-      children = List.copyOf(children);
-    }
+  /// The transparent group of a fragment placed at `location`.
+  static <M> Group<M> fragment(Location location, List<ViewNode<M>> children) {
+    return new Group<>(null, FragmentElement.class, location, children);
   }
 
   /// An expanded element. Only expansion builds one, handing over collections it no longer touches,
-  /// so linking reuses them without copying.
-  final class Tag<M> implements ViewNode<M> {
-    private final TagCore<M> core;
-    private final Map<String, String> attributes;
-    private final Map<String, IdReference> references;
-    private final List<ViewNode<M>> children;
-    private final @Nullable Tag<M> companion;
-
-    Tag(
-        TagCore<M> core,
-        Map<String, String> attributes,
-        Map<String, IdReference> references,
-        List<ViewNode<M>> children,
-        @Nullable Tag<M> companion) {
-      this.core = core;
-      this.attributes = TagCore.readOnly(attributes);
-      this.references = TagCore.readOnly(references);
-      this.children = TagCore.readOnly(children);
-      this.companion = companion;
-    }
-
-    public TagName tag() {
-      return core.tag();
-    }
-
-    public Location location() {
-      return core.location();
-    }
-
-    public Map<String, String> attributes() {
-      return attributes;
-    }
-
-    public Map<String, IdReference> references() {
-      return references;
-    }
-
-    public List<ViewNode<M>> children() {
-      return children;
-    }
-
-    public @Nullable Tag<M> companion() {
-      return companion;
-    }
-
-    TagCore<M> core() {
-      return core;
+  /// so linking reuses them without copying. `references` are the attributes that name other
+  /// elements, `initial` the authored defaults of a control, and `companion` its tooltip, if any.
+  record Tag<M>(
+      TagName tag,
+      Location location,
+      @Nullable M payload,
+      Map<String, String> attributes,
+      Map<String, List<ElementRef>> references,
+      List<ViewNode<M>> children,
+      Map<String, String> liveProperties,
+      InitialControl initial,
+      @Nullable Tag<M> companion)
+      implements ViewNode<M> {
+    public Tag {
+      attributes = Collections.unmodifiableMap(attributes);
+      references = Collections.unmodifiableMap(references);
+      children = Collections.unmodifiableList(children);
+      liveProperties = Collections.unmodifiableMap(liveProperties);
     }
 
     Tag<M> withAttributes(Map<String, String> attributes) {
-      return new Tag<>(core, attributes, references, children, companion);
+      return new Tag<>(
+          tag,
+          location,
+          payload,
+          attributes,
+          references,
+          children,
+          liveProperties,
+          initial,
+          companion);
     }
   }
 

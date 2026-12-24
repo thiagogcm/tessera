@@ -58,7 +58,7 @@ class AuthoringDiagnosticsTest {
     var target = ElementRef.scoped("target");
     return Stream.of(
         argumentSet(
-            "a button without a label", main().child(button()), "interactive-label", "button", 1),
+            "a button without a label", main().child(button()), "role-name-required", "button", 1),
         argumentSet(
             "an image with neither dimensions nor aspect-ratio",
             main().child(img("/banner.jpg", "Banner")),
@@ -175,7 +175,7 @@ class AuthoringDiagnosticsTest {
         argumentSet(
             "an empty heading",
             main().children(h1().text("Title"), h2()),
-            "empty-heading",
+            "role-name-required",
             "h2",
             1));
   }
@@ -302,7 +302,7 @@ class AuthoringDiagnosticsTest {
             tuple("image-dimensions", profile, "img", null),
             tuple("unbound-reference", actions, "button", "settings--actions--save"),
             tuple("invalid-url", actions, "a", "settings--actions--details"),
-            tuple("interactive-label", actions, "button", "settings--actions--cancel"));
+            tuple("role-name-required", actions, "button", "settings--actions--cancel"));
   }
 
   record DocumentExtras() implements DocumentScope {
@@ -332,7 +332,7 @@ class AuthoringDiagnosticsTest {
     assertThat(Diagnostics.of(() -> Compiler.forPage().compile(document)))
         .extracting(Found::rule, Found::components, Found::tag)
         .containsExactlyInAnyOrder(
-            tuple("invalid-url", origin, "link"), tuple("interactive-label", origin, "button"));
+            tuple("invalid-url", origin, "link"), tuple("role-name-required", origin, "button"));
   }
 
   @ParameterizedTest

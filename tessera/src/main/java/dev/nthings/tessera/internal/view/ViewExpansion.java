@@ -4,13 +4,13 @@ import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
+import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
@@ -22,11 +22,12 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -37,81 +38,48 @@ import org.jspecify.annotations.Nullable;
 /// placements using the same operations.
 public abstract class ViewExpansion<M> {
 
-  /// A component placement of any family: its authoring class, diagnostic name, call site and the
-  /// expansion of its body in the component's context.
-  public record Placement<M>(
-      Class<?> type,
-      @Nullable SourceLocation source,
-      Function<ExpansionContext, ViewNode<M>> body) {
-    String name() {
-      return ClassNames.componentName(type);
-    }
-  }
-
-  private final ViewState state = new ViewState();
-  // A lambda rather than `state::report`, whose receiver null check SpotBugs reads as a constructor
-  // throw.
-  private final DiagnosticSink reporter =
-      (location, rule, message, fix) -> state.report(location, rule, message, fix);
-  private final ExpansionRegistry registry = new ExpansionRegistry();
-  private final ViewScope rootScope;
-  private @Nullable ExpansionContext root;
+  protected final ViewState state = new ViewState();
+  protected final ExpansionContext root;
+  protected final StyleSheet styles;
 
   /// The content of every composition being expanded, by the identity of its place.
   private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
       new IdentityHashMap<>();
 
-  protected final StyleSheet styles;
-
   protected ViewExpansion(StyleSheet styles, ViewScope scope) {
     this.styles = styles;
-    this.rootScope = scope;
-  }
-
-  protected final ExpansionContext root() {
-    var context = root;
-    if (context == null) {
-      context =
-          new ExpansionContext(rootScope, this, List.of(), null, null, TagName.Namespace.HTML);
-      root = context;
-    }
-    return context;
+    this.root = new ExpansionContext(scope, state, Location.ROOT, null, TagName.Namespace.HTML);
   }
 
   protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
-          new ViewNode.Fragment<>(
-              null,
+          ViewNode.fragment(
               context.location(),
               children(AuthoringAccess.fragment(fragment), context, this::expandPortable));
-      case TagElement tag -> tag(tag, null, _ -> List.of(), null, context);
+      case TagElement tag -> tag(tag, context);
       default ->
           switch (AuthoringAccess.portable(node)) {
             case PortableNode.Empty _ -> new ViewNode.Empty<>();
             case PortableNode.Text(var text) -> new LinkedNode.Text<>(text);
             case PortableNode.Place(var identity) -> placed(identity, context);
             case PortableNode.Keyed(var key, var content) ->
-                keyed(
-                    key,
-                    content.getClass(),
-                    portablePlacement(content),
-                    context,
-                    child -> expandPortable(content, child));
+                keyed(key, context, child -> expandPortable(content, child));
             case PortableNode.ScopePlacement(var scope, var source) ->
                 scope(
                     scope,
                     source,
                     context,
+                    child -> tag(callback(child, "Expand", () -> scope.expand(child)), child));
+            case PortableNode.ComponentPlacement(var component, var type, var source) ->
+                component(
+                    type,
+                    source,
+                    context,
                     child ->
-                        tag(
-                            callback(child, "Expand", () -> scope.expand(child)),
-                            null,
-                            _ -> List.of(),
-                            null,
+                        expandPortable(
+                            callback(child, "Expand", () -> component.expand(child).intoElement()),
                             child));
-            case PortableNode.ComponentPlacement component ->
-                component(portablePlacement(component), context);
           };
     };
   }
@@ -127,7 +95,7 @@ public abstract class ViewExpansion<M> {
     try {
       return expandPortable(composition.layout(), context);
     } finally {
-      places.keySet().removeAll(composition.placed().keySet());
+      composition.placed().keySet().forEach(places::remove);
     }
   }
 
@@ -145,36 +113,20 @@ public abstract class ViewExpansion<M> {
     return content.apply(context);
   }
 
-  protected final @Nullable Placement<M> portablePlacement(Element node) {
-    return !(node instanceof TagElement || node instanceof FragmentElement)
-            && AuthoringAccess.portable(node) instanceof PortableNode.ComponentPlacement component
-        ? portablePlacement(component)
-        : null;
-  }
-
-  private Placement<M> portablePlacement(PortableNode.ComponentPlacement component) {
-    return new Placement<>(
-        component.type(),
-        component.source(),
-        child ->
-            expandPortable(
-                callback(child, "Expand", () -> component.component().expand(child).intoElement()),
-                child));
-  }
-
-  protected final ViewNode<M> component(Placement<M> placement, ExpansionContext context) {
-    var child = context.withComponent(placement.name(), placement.source());
-    return boundary(null, placement.type(), child, placement.body().apply(child));
+  /// Expands a component of the authoring class `type` with `body`, in the component's own context.
+  protected final ViewNode<M> component(
+      Class<?> type,
+      @Nullable SourceLocation source,
+      ExpansionContext context,
+      Function<ExpansionContext, ViewNode<M>> body) {
+    var child = context.withComponent(ClassNames.componentName(type), source);
+    return new ViewNode.Group<>(null, type, child.location(), List.of(body.apply(child)));
   }
 
   protected abstract RuntimeException failureContext(Diagnostic diagnostic);
 
   /// Compiles the values of this element's live declarations for this backend.
   protected abstract Map<String, String> liveDeclarations(Declarations live, Declarations into);
-
-  /// Validates a host's backend-specific bindings while its authoring location is available.
-  protected void validateHost(
-      @Nullable M payload, TagName tag, Map<String, String> attributes, Location location) {}
 
   /// Opens the id scope of `scope`, registers its styles and marks the explicit host that `host`
   /// expands in the scope's context with `data-scope` and `data-scope-id`.
@@ -222,31 +174,28 @@ public abstract class ViewExpansion<M> {
     var attributes = new LinkedHashMap<>(tag.attributes());
     attributes.put("data-scope", scopeKey);
     attributes.put("data-scope-id", scopeId);
-    return new ViewNode.ScopeBoundary<>(
+    return new ViewNode.Group<>(
         null, name, child.location(), List.of(tag.withAttributes(attributes)));
   }
 
-  /// The key as hexadecimal UTF-16 units, so distinct keys always give distinct scopes.
-  private static String encodeKey(String key) {
-    var encoded = new StringBuilder(key.length() * 4);
-    for (var index = 0; index < key.length(); index++) {
-      var hex = Integer.toHexString(key.charAt(index));
-      encoded.append("0000", 0, 4 - hex.length()).append(hex);
-    }
-    return encoded.toString();
-  }
-
-  /// Expands keyed `content` in the context [#keyedContext] made for it.
+  /// Expands keyed `content` in an id scope of its own, named after its key and the nearest
+  /// enclosing element with a named ref. The key is written as hexadecimal UTF-16, so distinct keys
+  /// always give distinct scopes.
   protected final ViewNode<M> keyed(
-      String key,
-      Class<?> definition,
-      @Nullable Placement<M> component,
-      ExpansionContext context,
-      Function<ExpansionContext, ViewNode<M>> expand) {
-    var child = keyedContext(key, component, context);
+      String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
+    var owner = context.keyOwner();
+    var slug =
+        Fnv1a64.sanitizeLocalId((owner == null ? "" : owner + "-") + "key-" + encodeKey(key));
+    var child = context.withIdScope(slug, false).withComponent("[key=" + key + "]", null);
+    var content = expand.apply(child);
+    var group =
+        content instanceof ViewNode.Group<M> unkeyed && unkeyed.key() == null
+            ? unkeyed.withKey(key)
+            : new ViewNode.Group<>(
+                key, PortableNode.Keyed.class, child.location(), List.of(content));
     if (context.idScope().generated()) {
       state.report(
-          child.location(),
+          group.location(),
           "generated-scope-id",
           "Keyed content is inside scope '"
               + context.idScope().domId()
@@ -254,37 +203,17 @@ public abstract class ViewExpansion<M> {
           "Set scopeId() on each enclosing scope. A generated id is numbered in encounter"
               + " order, so moving a sibling scope renames every keyed id inside it.");
     }
-    if (component != null) {
-      return boundary(key, component.type(), child, component.body().apply(child));
-    }
-    var expanded = expand.apply(child);
-    return switch (expanded) {
-      case ViewNode.Boundary<M> boundary when boundary.key() == null ->
-          new ViewNode.Boundary<>(
-              key, boundary.definition(), boundary.location(), boundary.children());
-      case ViewNode.ScopeBoundary<M> scope when scope.key() == null ->
-          new ViewNode.ScopeBoundary<>(key, scope.definition(), scope.location(), scope.children());
-      case ViewNode.Fragment<M> fragment when fragment.key() == null ->
-          new ViewNode.Fragment<>(key, fragment.location(), fragment.children());
-      default -> boundary(key, definition, child, expanded);
-    };
+    return group;
   }
 
-  private static ExpansionContext keyedContext(
-      String key, @Nullable Placement<?> component, ExpansionContext context) {
-    var owner = context.keyOwner();
-    var slug = (owner == null ? "" : owner + "-") + "key-" + encodeKey(key);
-    var scoped = context.withKeyedScope(slug);
-    var label = "[key=" + key + "]";
-    if (component != null) {
-      return scoped.withComponent(component.name() + label, component.source());
+  /// The UTF-16 units of `key` as four hexadecimal digits each.
+  private static String encodeKey(String key) {
+    var hex = HexFormat.of();
+    var encoded = new StringBuilder(key.length() * 4);
+    for (var index = 0; index < key.length(); index++) {
+      encoded.append(hex.toHexDigits(key.charAt(index)));
     }
-    return scoped.withComponent(label, null);
-  }
-
-  private ViewNode.Boundary<M> boundary(
-      @Nullable String key, Object definition, ExpansionContext context, ViewNode<M> content) {
-    return new ViewNode.Boundary<>(key, definition, context.location(), List.of(content));
+    return encoded.toString();
   }
 
   /// Runs an authoring callback; a failure keeps its type and gains the component path as a
@@ -319,10 +248,13 @@ public abstract class ViewExpansion<M> {
     return result;
   }
 
+  protected final ViewNode.Tag<M> tag(TagElement host, ExpansionContext context) {
+    return tag(host, _ -> List.of(), null, context);
+  }
+
   /// Expands a portable host, then any additional children its backend contributes.
   protected ViewNode.Tag<M> tag(
       TagElement host,
-      @Nullable String forcedId,
       Function<ExpansionContext, List<ViewNode<M>>> extra,
       @Nullable M payload,
       ExpansionContext context) {
@@ -339,18 +271,16 @@ public abstract class ViewExpansion<M> {
       }
     }
     attrs.putAll(element.attributes);
-    var source = element.source != null ? element.source : context.origin();
-    var location = new Location(context.components(), tagName.tagName(), null, source);
-    var domId = forcedId;
+    var placedBy = context.location();
+    var source = element.source != null ? element.source : placedBy.source();
+    var location = new Location(placedBy.components(), tagName.tagName(), null, source);
+    String domId = null;
     var refs = element.refs;
-    if (domId == null && !refs.isEmpty()) {
+    if (!refs.isEmpty()) {
       domId = state.bind(refs, context.idScope(), location);
-    }
-    if (domId != null) {
       attrs.put("id", domId);
       location = ViewState.withDomId(location, domId);
     }
-    validateHost(payload, tagName, attrs, location);
     validateNamespace(tagName, context.namespace(), location);
 
     var style = identityStyles(element, domId, location);
@@ -387,15 +317,8 @@ public abstract class ViewExpansion<M> {
     ViewNode.Tag<M> companion = null;
     var tooltip = element.tooltip;
     if (tooltip != null) {
-      var tooltipId = domId + "--tooltip";
-      attrs.put("data-tessera-tooltip", tooltipId);
-      state.registerId(tooltipId, location);
-      companion = tag(tooltip, tooltipId, _ -> List.of(), null, context);
-    }
-
-    var navigation = element.navigationHeading;
-    if (navigation != null) {
-      context.collectHeading(navigation, location);
+      companion = tag(tooltip, context);
+      attrs.put("data-tessera-tooltip", Objects.requireNonNull(companion.attributes().get("id")));
     }
 
     // The builder keeps its own maps live, so the node takes copies.
@@ -407,12 +330,18 @@ public abstract class ViewExpansion<M> {
     children.addAll(extra.apply(childContext));
     var node =
         new ViewNode.Tag<>(
-            new TagCore<>(tagName, location, payload, live, element.initial),
+            tagName,
+            location,
+            payload,
             attrs,
             references.isEmpty() ? Map.of() : new LinkedHashMap<>(references),
             children,
+            live,
+            element.initial,
             companion);
-    ViewValidation.checkElement(node, style, element.unknownDimensions, reporter);
+    if (tagName == HtmlTag.IMG) {
+      ViewValidation.checkImage(node, style, element.unknownDimensions, state);
+    }
     return node;
   }
 
@@ -467,12 +396,12 @@ public abstract class ViewExpansion<M> {
     return Anchor.named("anchor-" + sanitized + "-" + hash);
   }
 
+  /// The first named ref of an element, which names the id scopes of the keyed content below it.
   private static @Nullable String keyOwner(List<ElementRef> refs) {
     for (var ref : refs) {
       var name = AuthoringAccess.reference(ref).name();
       if (name != null) {
-        var slug = Fnv1a64.sanitizeLocalId(name).replaceAll("^-+|-+$", "");
-        return slug.isEmpty() ? null : slug;
+        return name;
       }
     }
     return null;
@@ -483,42 +412,8 @@ public abstract class ViewExpansion<M> {
     return new ReferenceLinker<M>(state).link(node);
   }
 
-  /// The DOM id bound to `ref`, or `null` when it is ambiguous or unbound; an unbound ref is
-  /// reported as `unbound-reference`, naming `usage`.
-  public @Nullable String boundId(ElementRef ref, String usage, Location location) {
-    return state.boundId(ref, usage, location);
-  }
-
-  /// The expansion state and headings registered so far.
-  public ExpansionRegistry registry() {
-    return registry;
-  }
-
-  public DiagnosticSink reporter() {
-    return reporter;
-  }
-
-  /// The diagnostics reported so far, in order.
-  public List<Diagnostic> diagnostics() {
-    return state.diagnostics();
-  }
-
-  /// Every DOM id registered so far, in registration order.
-  public Set<String> ids() {
-    return state.ids();
-  }
-
-  /// The DOM ids registered more than once, which references cannot resolve.
-  public Set<String> ambiguousIds() {
-    return state.ambiguousIds();
-  }
-
-  /// Each transition key and where it was first used.
-  public Map<TransitionKey, Location> transitions() {
-    return state.transitions();
-  }
-
-  public Map<ElementRef, String> references() {
-    return state.references();
+  /// The identities, transitions and diagnostics collected so far.
+  public final ViewState state() {
+    return state;
   }
 }

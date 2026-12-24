@@ -14,12 +14,10 @@ public final class ControlSemantics {
 
   private ControlSemantics() {}
 
-  /// The ASCII case-insensitive input keyword, defaulting to text for absent or non-ASCII types.
+  /// The case-insensitive input keyword, `text` when absent.
   public static String inputType(Map<String, String> attributes) {
     var type = attributes.get("type");
-    return type == null || type.chars().anyMatch(character -> character > 0x7f)
-        ? "text"
-        : type.toLowerCase(Locale.ROOT);
+    return type == null ? "text" : type.toLowerCase(Locale.ROOT);
   }
 
   /// Whether this element's value is user-edited state rather than a reflection of its `value`

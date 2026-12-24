@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.view;
 
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +20,7 @@ public sealed interface LinkedNode<M>
   record Group<M>(@Nullable String key, Object definition, List<LinkedNode<M>> children)
       implements LinkedNode<M> {
     public Group {
-      children = List.copyOf(children);
+      children = Collections.unmodifiableList(children);
     }
   }
 
@@ -29,71 +30,26 @@ public sealed interface LinkedNode<M>
     public static final Defaults NONE = new Defaults(false, false, false, false);
   }
 
-  /// A linked element. `unresolvedAttributes` names reference attributes whose targets were
-  /// reported missing or ambiguous, so validators skip secondary errors for them. `liveProperties`
-  /// are the custom properties a live backend sets on the element for its live styles.
-  final class Tag<M> implements LinkedNode<M> {
-    private final TagName tag;
-    private final Location location;
-    private final @Nullable M payload;
-    private final Map<String, String> liveProperties;
-    private final Map<String, String> attributes;
-    private final Set<String> unresolvedAttributes;
-    private final List<LinkedNode<M>> children;
-    private final Defaults defaults;
-
-    Tag(
-        TagName tag,
-        Location location,
-        @Nullable M payload,
-        Map<String, String> liveProperties,
-        Map<String, String> attributes,
-        Set<String> unresolvedAttributes,
-        List<LinkedNode<M>> children,
-        Defaults defaults) {
-      this.tag = tag;
-      this.location = location;
-      this.payload = payload;
-      this.liveProperties = TagCore.readOnly(liveProperties);
-      this.attributes = TagCore.readOnly(attributes);
-      this.unresolvedAttributes = TagCore.readOnly(unresolvedAttributes);
-      this.children = TagCore.readOnly(children);
-      this.defaults = defaults;
-    }
-
-    /// The element's tag.
-    public TagName tag() {
-      return tag;
-    }
-
-    /// Where the element was built.
-    public Location location() {
-      return location;
-    }
-
-    /// The attributes, reference attributes resolved.
-    public Map<String, String> attributes() {
-      return attributes;
-    }
-
-    /// Reference attributes left out because a target was missing or ambiguous.
-    Set<String> unresolvedAttributes() {
-      return unresolvedAttributes;
-    }
-
-    /// Metadata attached by the backend, such as a browser host's bindings.
-    public @Nullable M payload() {
-      return payload;
-    }
-
-    /// The custom properties to set on the element for its live styles.
-    public Map<String, String> liveProperties() {
-      return liveProperties;
-    }
-
-    /// The control markup that is applied only when the element is inserted.
-    public Defaults defaults() {
-      return defaults;
+  /// A linked element, its reference attributes resolved. `payload` is metadata attached by the
+  /// backend, such as a browser host's bindings. `unresolvedAttributes` names reference attributes
+  /// left out because a target was reported missing or ambiguous, so validators skip secondary
+  /// errors for them. `liveProperties` are the custom properties a live backend sets on the element
+  /// for its live styles, and `defaults` the control markup it applies only on insertion.
+  record Tag<M>(
+      TagName tag,
+      Location location,
+      @Nullable M payload,
+      Map<String, String> attributes,
+      Set<String> unresolvedAttributes,
+      List<LinkedNode<M>> children,
+      Map<String, String> liveProperties,
+      Defaults defaults)
+      implements LinkedNode<M> {
+    public Tag {
+      attributes = Collections.unmodifiableMap(attributes);
+      unresolvedAttributes = Collections.unmodifiableSet(unresolvedAttributes);
+      children = Collections.unmodifiableList(children);
+      liveProperties = Collections.unmodifiableMap(liveProperties);
     }
 
     /// Copies this tag with lowered control markup.
@@ -103,16 +59,11 @@ public sealed interface LinkedNode<M>
           tag,
           location,
           payload,
-          liveProperties,
           attributes,
           unresolvedAttributes,
           children,
+          liveProperties,
           defaults);
-    }
-
-    /// The linked children.
-    public List<LinkedNode<M>> children() {
-      return children;
     }
   }
 

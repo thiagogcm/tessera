@@ -37,9 +37,9 @@ sequenceDiagram
 | Collaborator | Responsibility |
 | --- | --- |
 | `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
-| `DocumentExpansion` | Lowers `DocumentNode` placements, registers `BundlePublication` entries, and contributes bundled widget scripts |
-| `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles and outline headings, and preserves origins |
-| `ViewState` | Tracks reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
+| `DocumentExpansion` | Lowers `DocumentNode` placements, collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
+| `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles, and preserves origins |
+| `ViewState` | Tracks `ViewKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |
 | `ViewValidation` / `AccessibilityRules` | Runs markup, security, image, command, URL, and ARIA checks |
 | `PreparedPage` | Record of the linked trees, page `StyleSheet`, IDs, headings, URLs, transition keys, scripts, and bundle assets |
@@ -50,11 +50,11 @@ sequenceDiagram
 
 `ReferenceLinker` transforms `ViewNode` trees into `LinkedNode` trees. Component boundaries, scope boundaries, fragments, and keyed children remain transparent `LinkedNode.Group` wrappers (flattened during HTML emission) so keyed content returned from late callbacks participates in its enclosing sibling namespace. Tooltip companions are spliced immediately after their invokers.
 
-Linked tags own copies of their attribute maps and child lists. `TagElement.copy` copies descendant tags while preserving `ElementRef` identities and nested component/scope instances. Built-in wrappers such as `Field` and `Image` copy elements when adding labels, hints, errors, or anchors so repeated compilations never mutate a caller's retained builder.
+Linked tags own copies of their attribute maps and child lists. `TagElement.copy` copies one tag and shares its children and `ElementRef` identities. Built-in wrappers such as `Field` and `Image` copy elements when adding labels, hints, errors, or anchors so repeated compilations never mutate a caller's retained builder.
 
 ### Validation and prepared pages
 
-Image checks run during expansion while authored CSS dimensions are available. Linked-tree validation then checks interactive labels, fragment targets, invoker commands, URLs (in both `<head>` and `<body>`), and body accessibility rules. Ambiguous ID bindings and unresolved references are flagged so dependent checks do not emit secondary errors.
+Image checks run during expansion while authored CSS dimensions are available. Linked-tree validation then checks fragment targets, invoker commands, URLs (in both `<head>` and `<body>`), and body accessibility rules. Ambiguous ID bindings and unresolved references are flagged so dependent checks do not emit secondary errors.
 
 `PreparedPage` retains its own `StyleSheet`, which `SiteCompiler` merges into the site stylesheet, and keeps only the first location for each outgoing URL and `TransitionKey`. Diagnostics gain the page's route and title when they are reported. Emission reads `PreparedPage` without ever calling application callbacks a second time.
 

@@ -3,7 +3,6 @@ package dev.nthings.tessera.view;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import java.util.HashMap;
 import java.util.List;
@@ -27,11 +26,6 @@ final class LiveDom {
   }
 
   /// The compiled page of `content`.
-  static Document page(IntoElement content) {
-    return Jsoup.parse(Compiler.forPage().compile(PageDocument.of("Test", content)).html());
-  }
-
-  /// The compiled page of document `content`.
   static Document page(DocumentContent content) {
     return Jsoup.parse(Compiler.forPage().compile(PageDocument.of("Test", content)).html());
   }

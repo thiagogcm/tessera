@@ -3,7 +3,9 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
@@ -31,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 
 /// The document backend of the shared [ViewExpansion]: orders one page's expansion (body, late
 /// elements, end sections, head), links it, and collects what its content contributes to the page:
-/// scripts, bundles, head content and end-of-body sections.
+/// outline headings, scripts, bundles, head content and end-of-body sections.
 final class DocumentPass {
   private final PageDocument document;
   final @Nullable PageAddress address;
@@ -45,6 +47,8 @@ final class DocumentPass {
   private final ArrayDeque<Contribution<DocumentNode>> heads = new ArrayDeque<>();
   private final ArrayDeque<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
       endSections = new ArrayDeque<>();
+  // ElementRef keeps identity equality, so targets are told apart by handle.
+  private final Map<ElementRef, Contribution<OutlineHeading>> headings = new LinkedHashMap<>();
   private final Set<ViewKey<?>> endSectionOwners = new HashSet<>();
   private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
   private final Map<String, ScriptModule> modules = new HashMap<>();
@@ -102,22 +106,23 @@ final class DocumentPass {
   /// Links each document forest in one sibling namespace, including deferred body content and
   /// separately contributed head elements. Writers emit each group's children in its place.
   private List<LinkedNode<String>> link(List<ViewNode<String>> nodes) {
-    return expansion.link(new ViewNode.Fragment<>(null, Location.ROOT, nodes));
+    return expansion.link(ViewNode.fragment(Location.ROOT, nodes));
   }
 
   /// Resolves each collected heading's target; an unbound target is reported.
   private List<PageHeading> resolveHeadings() {
-    var headings = new ArrayList<PageHeading>();
-    for (var placed : expansion.registry().placedHeadings()) {
-      var heading = placed.heading();
+    var resolved = new ArrayList<PageHeading>();
+    for (var placed : headings.values()) {
+      var heading = placed.content();
       var domId =
-          expansion.boundId(
-              heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
+          expansion
+              .state()
+              .boundId(heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
       if (domId != null) {
-        headings.add(new PageHeading(domId, heading.title(), heading.level()));
+        resolved.add(new PageHeading(domId, heading.title(), heading.level()));
       }
     }
-    return headings;
+    return resolved;
   }
 
   /// Expands an end-of-page section in its registering component context, then its late elements.
@@ -151,6 +156,15 @@ final class DocumentPass {
     return slot;
   }
 
+  void registerHeading(OutlineHeading heading, Location placedBy) {
+    headings.putIfAbsent(heading.target(), new Contribution<>(heading, placedBy));
+  }
+
+  /// The headings expanded so far, at most one per target.
+  List<OutlineHeading> headings() {
+    return headings.values().stream().map(Contribution::content).toList();
+  }
+
   void contributeHead(DocumentNode content, Location placedBy) {
     heads.add(new Contribution<>(content, placedBy));
   }
@@ -171,7 +185,7 @@ final class DocumentPass {
       if (!first.content().equals(script)) {
         var origin = first.placedBy().describe();
         expansion
-            .reporter()
+            .state()
             .report(
                 placedBy,
                 "page-script-conflict",
@@ -187,7 +201,7 @@ final class DocumentPass {
       var known = modules.putIfAbsent(module.name(), module);
       if (known != null && !known.equals(module)) {
         expansion
-            .reporter()
+            .state()
             .report(
                 placedBy,
                 "script-module-conflict",

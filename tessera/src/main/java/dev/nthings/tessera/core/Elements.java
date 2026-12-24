@@ -294,7 +294,7 @@ public final class Elements {
 
   /// Creates a `<button type="button">`, which does not submit its form.
   public static TagElement button() {
-    return new TagElement(HtmlTag.BUTTON).attr("type", "button");
+    return new TagElement(HtmlTag.BUTTON).set("type", "button");
   }
 
   /// Creates a `<button type="button">` with visible `text`.
@@ -309,7 +309,7 @@ public final class Elements {
 
   /// Creates a link to the URL `href`.
   public static TagElement a(String href) {
-    return new TagElement(HtmlTag.A).attr("href", href);
+    return new TagElement(HtmlTag.A).set("href", href);
   }
 
   /// Creates a link to the URL `href` with visible `text`.
@@ -368,7 +368,7 @@ public final class Elements {
 
   /// Creates an `<input>` with the typed `type` attribute.
   public static TagElement input(InputType type) {
-    return new TagElement(HtmlTag.INPUT).attr("type", type.wireValue());
+    return new TagElement(HtmlTag.INPUT).set("type", type.wireValue());
   }
 
   public static TagElement select() {
@@ -384,11 +384,11 @@ public final class Elements {
   }
 
   public static TagElement option(String value, String text) {
-    return new TagElement(HtmlTag.OPTION).attr("value", value).text(text);
+    return new TagElement(HtmlTag.OPTION).set("value", value).text(text);
   }
 
   public static TagElement optgroup(String label) {
-    return new TagElement(HtmlTag.OPTGROUP).attr("label", label);
+    return new TagElement(HtmlTag.OPTGROUP).set("label", label);
   }
 
   public static TagElement datalist() {
@@ -438,10 +438,10 @@ public final class Elements {
   /// loading, wrap `components.Image` with `document.components.HeroImage`.
   public static TagElement img(String src, String alt) {
     return new TagElement(HtmlTag.IMG)
-        .attr("src", src)
-        .attr("alt", alt)
-        .attr("loading", "lazy")
-        .attr("decoding", "async");
+        .set("src", src)
+        .set("alt", alt)
+        .set("loading", "lazy")
+        .set("decoding", "async");
   }
 
   public static TagElement video() {

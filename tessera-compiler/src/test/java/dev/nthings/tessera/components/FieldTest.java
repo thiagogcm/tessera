@@ -43,8 +43,7 @@ class FieldTest {
         renderMain(
             Field.of("Username", Forms.input("username", InputType.TEXT))
                 .hint("3-20 characters.")
-                .error("Username is taken.")
-                .tooltip("Alphanumeric only"));
+                .error("Username is taken."));
 
     var input = page.element("input[name=username]");
     assertThat(page.target(input, "aria-describedby")).hasText("3-20 characters.");
@@ -58,7 +57,7 @@ class FieldTest {
         renderMain(
             Field.of("Email", Forms.input("email", InputType.EMAIL))
                 .error("Enter an email.")
-                .validation(new Field.Validation(true, "Already registered.")));
+                .validation(true, "Already registered."));
 
     var input = page.element("input[name=email]");
     assertThat(input).hasAttribute("aria-invalid", "true");
@@ -74,7 +73,7 @@ class FieldTest {
         renderMain(
             Field.of("Email", Forms.input("email", InputType.EMAIL))
                 .error("Enter an email.")
-                .validation(new Field.Validation(false, "Already registered.")));
+                .validation(false, "Already registered."));
 
     var input = page.element("input[name=email]");
     assertThat(input)

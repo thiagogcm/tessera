@@ -1,18 +1,16 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.components.Field;
-import dev.nthings.tessera.components.Field.Validation;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import java.util.function.Consumer;
-import org.jspecify.annotations.Nullable;
 
-/// A portable field whose control supports live bindings and application-supplied validation.
+/// A portable field whose control supports live bindings. Application-supplied validity comes from
+/// [Field#validation(boolean, String)].
 public final class LiveField extends BuiltinLiveComponent implements FluentBuilder<LiveField> {
 
   private final Field field;
   private final Consumer<LiveElement> bindControl;
-  private @Nullable Validation validation;
 
   private LiveField(Field field, Consumer<LiveElement> bindControl) {
     this.field = field;
@@ -30,25 +28,21 @@ public final class LiveField extends BuiltinLiveComponent implements FluentBuild
     return this;
   }
 
-  /// Supplies the current validation state. Set `invalid` to false to clear the error.
-  public LiveField validation(boolean invalid, @Nullable String message) {
-    validation = new Validation(invalid, message);
-    return this;
-  }
-
   @Override
   LiveContent expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(field),
         _ -> {
-          var parts = WidgetBridge.field(field, validation);
+          var parts = WidgetBridge.field(field);
           var host = LiveElement.of(parts.host());
-          parts.before().forEach(host::child);
           var control = LiveElement.of(parts.control());
           bindControl.accept(control);
           var scope = parts.controlScope();
           host.child(scope == null ? control : new WidgetScope(scope, _ -> control));
-          parts.after().forEach(host::child);
+          var error = parts.error();
+          if (error != null) {
+            host.child(error);
+          }
           return host;
         });
   }

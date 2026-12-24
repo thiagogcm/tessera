@@ -32,16 +32,19 @@ final class FormsPage {
             "Fields wire label, hint and error through compiler-resolved ids (for, "
                 + "aria-describedby, aria-errormessage). Errors appear only after the user edits "
                 + "the field, and a tooltip anchors to the input.")
-        .features(":user-invalid", ":user-valid", "aria-errormessage", "anchor-name")
+        .features(":user-invalid", ":user-valid", "aria-errormessage", "popover=\"hint\"")
         .example(
             Grid.autoFit(
                     CssLength.rem(16),
                     Field.of(
                             "Full name",
-                            Forms.input("fullName", InputType.TEXT).attr("required", ""))
+                            Forms.input("fullName", InputType.TEXT)
+                                .attr("required", "")
+                                .tooltip(tip ->
+                                    Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
+                                        .text("First and last name")))
                         .hint("As it appears on official documents.")
-                        .error("Full name is required.")
-                        .tooltip("First and last name"),
+                        .error("Full name is required."),
                     Field.of(
                             "Work email",
                             Forms.input("email", InputType.EMAIL).attr("required", ""))
@@ -49,10 +52,11 @@ final class FormsPage {
                         .error("Enter a valid email address, e.g. ada@example.com."))
                 .gap(CssLength.rem(1)))
         .code(
-            "Field.of(\"Work email\", Forms.input(\"email\", InputType.EMAIL).attr(\"required\", \"\"))",
-            "    .hint(\"We send build notifications here.\")",
-            "    .error(\"Enter a valid email address.\")",
-            "    .tooltip(\"user@domain\");");
+            "Field.of(\"Full name\", Forms.input(\"fullName\", InputType.TEXT)",
+            "        .attr(\"required\", \"\")",
+            "        .tooltip(tip -> tip.text(\"First and last name\")))",
+            "    .hint(\"As it appears on official documents.\")",
+            "    .error(\"Full name is required.\");");
   }
 
   private static Demo textarea() {

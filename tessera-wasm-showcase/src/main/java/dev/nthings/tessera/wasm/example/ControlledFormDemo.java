@@ -103,18 +103,18 @@ final class ControlledFormDemo {
     }
     var username =
         LiveField.of(
-                Field.of("Username", Forms.input("username", InputType.TEXT))
-                    .hint("Shown on your public profile"),
-                control ->
-                    control.on(
-                        Events.INPUT,
-                        event -> {
-                          var invalid = event.control().value().length() < 3;
-                          if (invalid != usernameInvalid) {
-                            root.update(() -> usernameInvalid = invalid).run();
-                          }
-                        }))
-            .validation(usernameInvalid, "Use at least 3 characters");
+            Field.of("Username", Forms.input("username", InputType.TEXT))
+                .hint("Shown on your public profile")
+                .validation(usernameInvalid, "Use at least 3 characters"),
+            control ->
+                control.on(
+                    Events.INPUT,
+                    event -> {
+                      var invalid = event.control().value().length() < 3;
+                      if (invalid != usernameInvalid) {
+                        root.update(() -> usernameInvalid = invalid).run();
+                      }
+                    }));
     return LiveElement.of(Elements.form().ariaLabel("Profile form"))
         .children(
             field("Controlled text", input, text),

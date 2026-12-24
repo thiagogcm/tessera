@@ -161,10 +161,10 @@ final class Fixtures {
             .children(
                 h1().text("Fragment links"),
                 Field.of(
-                        "Contact email",
-                        Forms.input("contact", InputType.EMAIL)
-                            .id(ElementRef.page("contact.email")))
-                    .tooltip("A work address is best"),
+                    "Contact email",
+                    Forms.input("contact", InputType.EMAIL)
+                        .id(ElementRef.page("contact.email"))
+                        .tooltip(tip -> tip.text("A work address is best"))),
                 links);
     for (var i = 0; i < refs.size(); i++) {
       content.child(tallSection(refs.get(i), UNUSUAL_IDS.get(i) + " section"));

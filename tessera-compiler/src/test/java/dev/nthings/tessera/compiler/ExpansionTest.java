@@ -29,6 +29,7 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
 import dev.nthings.tessera.support.RenderedPage;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -354,5 +355,38 @@ class ExpansionTest {
             new Box("open-2", new Box("inner", p().id(ElementRef.anonymous()))));
 
     assertThat(page.elements("p").eachAttr("id")).hasSize(4).doesNotHaveDuplicates();
+  }
+
+  @Test
+  @DisplayName("composed document content expands in the scope and order of its place")
+  void composesDocumentContent() {
+    var content =
+        Documents.compose(at ->
+            new Box(
+                "outer",
+                fragment()
+                    .children(
+                        p("Before"),
+                        at.place(new DocBox("inner", p("Nested").id(ElementRef.scoped("note")))),
+                        at.place(Documents.rawHtml("<b>Trusted</b>")))));
+    var page = RenderedPage.renderDocumentMain(content);
+
+    assertThat(page.element("main").text()).isEqualTo("Before Nested Trusted");
+    assertThat(page.element("p[id]").id()).isEqualTo("outer--inner--note");
+  }
+
+  @Test
+  @DisplayName("a place used outside its composition is reported")
+  void reportsForeignPlacement() {
+    var leaked = new ArrayList<IntoElement>();
+    var composed =
+        Documents.compose(at -> {
+          leaked.add(at.place(p("Placed")));
+          return p("Layout");
+        });
+    var body = DocumentElement.of(main()).child(composed).child(leaked.getFirst());
+
+    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Page", body))))
+        .containsExactly("foreign-placement");
   }
 }

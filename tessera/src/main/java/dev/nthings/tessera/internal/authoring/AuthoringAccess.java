@@ -80,6 +80,10 @@ public final class AuthoringAccess {
     return PORTABLE_UNWRAP.get().apply(placement);
   }
 
+  static Element place(Object identity) {
+    return PORTABLE_WRAP.get().apply(new PortableNode.Place(identity));
+  }
+
   public static Element component(Class<?> type, Component component) {
     return PORTABLE_WRAP
         .get()

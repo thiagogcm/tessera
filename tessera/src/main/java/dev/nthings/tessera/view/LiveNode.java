@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import java.util.List;
 import java.util.function.Function;
@@ -26,6 +27,9 @@ public sealed interface LiveNode<M> {
       children = List.copyOf(children);
     }
   }
+
+  /// A portable layout with live content placed in it.
+  record Composed<M>(Composition<LiveNode<M>> composition) implements LiveNode<M> {}
 
   record Fragment<M>(List<LiveNode<M>> children) implements LiveNode<M> {
     public Fragment {

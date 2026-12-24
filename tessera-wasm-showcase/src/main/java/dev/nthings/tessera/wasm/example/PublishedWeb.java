@@ -82,6 +82,7 @@ public final class PublishedWeb {
                 page("/dialogs", "Dialogs", mount("dialogs", "dialogs", demo, p("Loading."))),
                 page("/search", "Search", mount("search", "search", demo, p("Loading."))),
                 page("/events", "Events", mount("events", "events", demo, p("Loading."))),
+                page("/compose", "Composition", mount("compose", "compose", demo, p("Loading."))),
                 page("/services", "Services", mount("services", "services", demo, p("Loading."))),
                 page(
                     "/lifecycle",

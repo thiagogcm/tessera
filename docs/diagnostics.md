@@ -64,6 +64,7 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 | `invalid-url` | A local URL cannot be parsed |
 | `missing-fragment` | A same-page `#fragment` link does not match any DOM ID on the page |
 | `missing-command-target`, `incompatible-command-target` | A `commandfor` target is missing, or a built-in dialog/popover command targets an incompatible element |
+| `foreign-placement` | A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition |
 | `image-alt`, `decorative-image`, `image-dimensions` | An image lacks `alt` text, mixes empty `alt` without decorative ARIA, or lacks dimensions, an aspect ratio, or `.unknownDimensions()` |
 | `duplicate-hero-image` | More than one `HeroImage` is placed on the same page |
 | `social-meta-url` | A `SocialMeta` image is not a valid URL, or is relative on a page without an absolute URL |

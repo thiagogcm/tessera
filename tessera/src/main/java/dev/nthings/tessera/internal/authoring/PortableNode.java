@@ -15,6 +15,9 @@ public sealed interface PortableNode {
 
   record Text(String content) implements PortableNode {}
 
+  /// The place a [Composition] fills with content of its own family, found by `identity`.
+  record Place(Object identity) implements PortableNode {}
+
   record Keyed(String key, Element content) implements PortableNode {
     public Keyed {
       requireKey(key);

@@ -15,12 +15,14 @@ import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.ClassNames;
+import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +56,11 @@ public abstract class ViewExpansion<M> {
   private final ExpansionRegistry registry = new ExpansionRegistry();
   private final ViewScope rootScope;
   private @Nullable ExpansionContext root;
+
+  /// The content of every composition being expanded, by the identity of its place.
+  private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
+      new IdentityHashMap<>();
+
   protected final StyleSheet styles;
 
   protected ViewExpansion(StyleSheet styles, ViewScope scope) {
@@ -83,6 +90,7 @@ public abstract class ViewExpansion<M> {
           switch (AuthoringAccess.portable(node)) {
             case PortableNode.Empty _ -> new ViewNode.Empty<>();
             case PortableNode.Text(var text) -> new LinkedNode.Text<>(text);
+            case PortableNode.Place(var identity) -> placed(identity, context);
             case PortableNode.Keyed(var key, var content) ->
                 keyed(
                     key,
@@ -106,6 +114,35 @@ public abstract class ViewExpansion<M> {
                 component(portablePlacement(component), context);
           };
     };
+  }
+
+  /// Expands the layout of `composition`, lowering the content placed in it with `expand`.
+  protected final <N> ViewNode<M> compose(
+      Composition<N> composition,
+      ExpansionContext context,
+      BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
+    composition
+        .placed()
+        .forEach((identity, content) -> places.put(identity, at -> expand.apply(content, at)));
+    try {
+      return expandPortable(composition.layout(), context);
+    } finally {
+      places.keySet().removeAll(composition.placed().keySet());
+    }
+  }
+
+  private ViewNode<M> placed(Object identity, ExpansionContext context) {
+    var content = places.get(identity);
+    if (content == null) {
+      state.report(
+          context.location(),
+          "foreign-placement",
+          "Placed content is outside the composition that placed it",
+          "Call place(...) while the compose callback builds its layout, and return the place in"
+              + " that layout.");
+      return new ViewNode.Empty<>();
+    }
+    return content.apply(context);
   }
 
   protected final @Nullable Placement<M> portablePlacement(Element node) {

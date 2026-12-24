@@ -106,6 +106,7 @@ public final class Editor {
 ```
 
 - `LiveElement.of(tag)` wraps a portable `TagElement` without mutating it, so portable subtrees remain safe for static compilation.
+- To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
 - Multiple entries can share a page; each launcher executes once regardless of how many hosts it mounts.
 - The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again.
@@ -201,6 +202,27 @@ stateDiagram-v2
 - **Controlled reconciliation**: User edits on a bound control always trigger a render. If application state does not accept the edit, the render writes the bound value back to the DOM.
 - **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the element's bubble-phase `input` handler and `onValueChange` run once more with the committed text and `composing()` set to `false`.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
+
+## Place live content in portable components
+
+`Card`, `Modal`, `ContentTabs`, and other portable components accept only portable children. `Live.compose` builds a portable layout and passes it a placer, whose `place(...)` turns live content into a portable child:
+
+```java
+private LiveContent order(BrowserRoot root) {
+  return Live.compose(
+      at ->
+          Card.of("Order")
+              .body(Elements.p("Status: " + status))
+              .actions(
+                  at.place(
+                      LiveElement.of(Button.of("Cancel")).onClick(root.update(this::cancel)))));
+}
+```
+
+- The placed content expands where it appears: it takes the ID scope of that place, and keyed content keeps its node, focus, and text when it moves among siblings. Set `scopeId(...)` on each component around keyed content.
+- Adapters can be placed too, so `at.place(LiveTabs.of(...))` puts live tabs in a card. The panels of those tabs can hold places of the same composition.
+- The result is `LiveContent`, so it cannot enter a static page. [`Documents.compose`](documents.md#place-document-content-in-portable-components) does the same for document content.
+- Call `place` while the callback builds the layout, and return the place in that layout. A place used anywhere else reports `foreign-placement`.
 
 ## Adapt portable widgets
 

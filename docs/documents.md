@@ -33,6 +33,18 @@ var body =
 - **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and compiler validation of IDs, links, and accessibility. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
 - **Document sections**: A portable `Section` accepts only portable children. Wrap it with `DocumentSection.of(section, ...)` when its body includes footnotes or other document content.
 
+### Place document content in portable components
+
+`Card`, `Callout`, and other portable components accept only portable children. `Documents.compose` builds a portable layout and passes it a placer, whose `place(...)` turns document content into a portable child:
+
+```java
+var notice =
+    Documents.compose(
+        at -> Card.of("Notice").body(at.place(Documents.rawHtml(trustedHtml))));
+```
+
+The placed content expands where it appears, in the ID scope of that place. Call `place` while the callback builds the layout, and return the place in that layout; a place used anywhere else reports `foreign-placement`.
+
 ## Implement document components and scopes
 
 Implement `DocumentComponent` or `DocumentScope` when a reusable component needs document assembly. Both receive a `DocumentContext`, which extends `ViewContext` with document-level registrations:

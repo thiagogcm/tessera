@@ -1,9 +1,13 @@
 package dev.nthings.tessera.wasm;
 
+import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Placer;
+import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.view.LiveNode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /// Static factories for live content that is not an element: effects and fragments. Wrap elements
@@ -24,6 +28,21 @@ public final class Live {
         new LiveNode.Keyed<LiveBehavior>(
             key, new LiveNode.EffectPlacement<>(new LiveBehavior.Reaction(effect)));
     return new LivePlacement(node);
+  }
+
+  /// Places live content inside portable components, which accept only portable children: a button
+  /// with a handler in a `Card`, or [LiveTabs] in a `Modal`. `layout` builds the portable content
+  /// once, now, and receives the placer that turns each live value into a portable child.
+  ///
+  /// ```java
+  /// Live.compose(
+  ///     at ->
+  ///         Card.of("Order")
+  ///             .actions(at.place(LiveElement.of(Button.of("Cancel")).onClick(cancel))));
+  /// ```
+  public static LiveContent compose(Function<Placer<LiveContent>, ? extends IntoElement> layout) {
+    return new LivePlacement(
+        new LiveNode.Composed<>(Composition.of(layout, LivePlacement::capture)));
   }
 
   /// Groups live `children` as siblings without wrapper markup.

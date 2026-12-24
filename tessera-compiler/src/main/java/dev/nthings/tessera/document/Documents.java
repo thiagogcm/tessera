@@ -1,6 +1,9 @@
 package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Placer;
+import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -81,6 +84,20 @@ public final class Documents {
     }
     return new DocumentPlacement(
         new DocumentNode.Mount(id, view, bundle, DocumentNode.capture(fallback)));
+  }
+
+  /// Places document content inside portable components, which accept only portable children: a
+  /// footnote reference in a `Callout`, or trusted HTML in a `Card`. `layout` builds the portable
+  /// content once, now, and receives the placer that turns each document value into a portable
+  /// child.
+  ///
+  /// ```java
+  /// Documents.compose(at -> Card.of("Notice").body(at.place(Documents.rawHtml(trustedHtml))));
+  /// ```
+  public static DocumentContent compose(
+      Function<Placer<DocumentContent>, ? extends IntoElement> layout) {
+    return new DocumentPlacement(
+        new DocumentNode.Composed(Composition.of(layout, DocumentNode::capture)));
   }
 
   /// Groups document `children` as siblings without wrapper markup.

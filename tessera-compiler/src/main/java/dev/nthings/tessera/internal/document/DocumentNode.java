@@ -11,6 +11,7 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.DocumentTree;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import java.util.List;
@@ -48,6 +49,9 @@ public sealed interface DocumentNode {
   /// live root renders in.
   record Mount(String id, String view, WasmBundle bundle, DocumentNode fallback)
       implements DocumentNode {}
+
+  /// A portable layout with document content placed in it.
+  record Composed(Composition<DocumentNode> composition) implements DocumentNode {}
 
   record Fragment(List<DocumentNode> children) implements DocumentNode {
     public Fragment {

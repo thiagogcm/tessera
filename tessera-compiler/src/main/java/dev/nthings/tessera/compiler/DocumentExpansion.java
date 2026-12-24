@@ -94,6 +94,8 @@ final class DocumentExpansion extends ViewExpansion<String> {
             null,
             context);
       }
+      case DocumentNode.Composed(var composition) ->
+          compose(composition, context, this::expandDocument);
       case DocumentNode.Fragment(var children) ->
           new ViewNode.Fragment<>(
               null, context.location(), children(children, context, this::expandDocument));

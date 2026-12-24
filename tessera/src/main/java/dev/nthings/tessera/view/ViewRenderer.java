@@ -82,6 +82,8 @@ public final class ViewRenderer {
       return switch (content) {
         case LiveNode.Portable<M>(var element) -> expandPortable(element, context);
         case LiveNode.Host<M> host -> liveHost(host, context);
+        case LiveNode.Composed<M>(var composition) ->
+            compose(composition, context, this::expandLive);
         case LiveNode.Fragment<M>(var children) ->
             new ViewNode.Fragment<>(
                 null, context.location(), children(children, context, this::expandLive));

@@ -4,16 +4,22 @@ import static dev.nthings.tessera.core.Elements.div;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.view.ViewException;
 import dev.nthings.tessera.view.ViewRenderer;
 import dev.nthings.tessera.view.ViewSnapshot;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -100,5 +106,51 @@ class LiveBindingsTest {
   @DisplayName("controlled properties on a compatible native host render")
   void controlledPropertiesRenderOnCompatibleHosts(LiveElement control) {
     render(control);
+  }
+
+  @Test
+  @DisplayName("composed live content keeps its handlers inside portable components")
+  void composesLiveContent() {
+    var clicked = LiveElement.of(Button.of("Cancel")).onClick(() -> {});
+    var content =
+        Live.compose(at ->
+            Card.of("Order")
+                .scopeId("order")
+                .body(
+                    at.place(
+                        Live.compose(
+                            inner -> div().children(inner.place(clicked), Elements.p("Open"))))));
+
+    var clickable =
+        tags(render(content).roots())
+            .filter(tag -> !LiveBehavior.bindings(tag).events().isEmpty())
+            .toList();
+    assertThat(clickable).hasSize(1);
+    assertThat(clickable.getFirst().tag().tagName()).isEqualTo("button");
+  }
+
+  private static Stream<LinkedNode.Tag<LiveBehavior>> tags(List<LinkedNode<LiveBehavior>> nodes) {
+    return nodes.stream()
+        .flatMap(node ->
+            switch (node) {
+              case LinkedNode.Tag<LiveBehavior> tag ->
+                  Stream.concat(Stream.of(tag), tags(tag.children()));
+              case LinkedNode.Group<LiveBehavior> group -> tags(group.children());
+              case LinkedNode.Text<LiveBehavior> _, LinkedNode.Special<LiveBehavior> _ ->
+                  Stream.empty();
+            });
+  }
+
+  @Test
+  @DisplayName("a place used in a later composition is reported")
+  void reportsForeignPlacement() {
+    var leaked = new ArrayList<IntoElement>();
+    Live.compose(at -> {
+      leaked.add(at.place(LiveContent.of(div())));
+      return div();
+    });
+
+    assertThat(rules(Live.compose(_ -> div().child(leaked.getFirst()))))
+        .containsExactly("foreign-placement");
   }
 }

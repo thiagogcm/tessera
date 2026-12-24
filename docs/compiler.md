@@ -51,7 +51,7 @@ Deferred nodes expand in their lexical `ViewScope` and emit at the end of `<body
 
 `ReferenceLinker` transforms `ViewNode` trees into `LinkedNode` trees. Component boundaries, scope boundaries, fragments, and keyed children remain transparent `LinkedNode.Group` wrappers (flattened during HTML emission) so keyed content returned from late callbacks participates in its enclosing sibling namespace. Tooltip companions are spliced immediately after their invokers.
 
-Linked tags own copies of their attribute maps and child lists. `TagElement.copy` copies descendant tags while preserving `ElementRef` identities and nested component/scope instances. Built-in wrappers such as `Field` and `Image` copy elements when adding labels, hints, errors, or anchors so repeated compilations never mutate a caller's retained builder.
+Linked tags own copies of their attribute maps and child lists. `TagElement.copy` copies one tag and shares its children and `ElementRef` identities. Built-in wrappers such as `Field` and `Image` copy elements when adding labels, hints, errors, or anchors so repeated compilations never mutate a caller's retained builder.
 
 ### Validation and preparation snapshots
 

@@ -29,13 +29,4 @@ public final class FragmentElement
     children.add(child.intoElement());
     return this;
   }
-
-  /// A copy of this group whose children are also copies.
-  FragmentElement copy() {
-    var copy = new FragmentElement();
-    for (var child : children) {
-      copy.children.add(TagElement.detach(child));
-    }
-    return copy;
-  }
 }

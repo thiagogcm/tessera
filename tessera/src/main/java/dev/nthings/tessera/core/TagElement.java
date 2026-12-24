@@ -10,7 +10,6 @@ import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.IdReference;
-import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.foundation.Decimals;
@@ -62,18 +61,15 @@ public final class TagElement
     data = new TagData(tag, source);
   }
 
-  /// Copies this builder and every descendant element, so expansion can wire the copy without
-  /// writing the builder the caller still holds. [ElementRef] handles are the same objects: a ref
-  /// is an identity, not configuration. Component and scope instances nested in the tree are
-  /// shared. Live styles are a new declaration set.
+  /// Copies this builder, so a component can wire the copy without writing the builder the caller
+  /// still holds. The children are the same objects, as are the [ElementRef] handles: a ref is an
+  /// identity, not configuration. The tooltip and live styles are copies.
   public TagElement copy() {
     var copy = new TagElement(data.tag, data.source);
     copy.data.style.mergeFrom(data.style);
     copy.data.attributes.putAll(data.attributes);
     copy.data.idReferences.putAll(data.idReferences);
-    for (var child : data.children) {
-      copy.data.children.add(detach(child));
-    }
+    copy.data.children.addAll(data.children);
     copy.data.refs.addAll(data.refs);
     copy.data.groups.addAll(data.groups);
     var liveStyle = data.live;
@@ -89,17 +85,6 @@ public final class TagElement
     copy.data.behavior = data.behavior;
     copy.data.initial = data.initial;
     return copy;
-  }
-
-  /// A copy of `element` when it owns descendant elements, otherwise `element` itself.
-  static Element detach(Element element) {
-    return switch (element) {
-      case TagElement tag -> tag.copy();
-      case FragmentElement fragment -> fragment.copy();
-      case PortablePlacement(PortableNode.Keyed keyed) ->
-          new PortablePlacement(new PortableNode.Keyed(keyed.key(), detach(keyed.content())));
-      case PortablePlacement _ -> element;
-    };
   }
 
   @Override

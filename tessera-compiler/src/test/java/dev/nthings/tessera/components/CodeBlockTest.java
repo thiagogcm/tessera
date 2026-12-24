@@ -182,6 +182,28 @@ class CodeBlockTest {
     assertThat(tokens(language, source)).containsExactlyElementsOf(expected);
   }
 
+  static Stream<Arguments> longLiterals() {
+    var text = "x".repeat(50_000);
+    return Stream.of(
+        argumentSet("double-quoted", "java", '"' + text + '"', "string"),
+        argumentSet("single-quoted", "js", "'" + text + "'", "string"),
+        argumentSet("template", "ts", "`" + text + "`", "string"),
+        argumentSet("shell", "sh", '"' + text + '"', "string"),
+        argumentSet("YAML", "yaml", "- '" + text + "'", "string"),
+        argumentSet("SQL", "sql", "'" + text + "'", "string"),
+        argumentSet("markup attribute", "html", "<a " + text + ">", "property"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("longLiterals")
+  @DisplayName("a very long literal is colored as one span")
+  void highlightsLongLiterals(String language, String source, String kind) {
+    assertThat(tokens(language, source))
+        .filteredOn(token -> token.length() > 50_000)
+        .singleElement()
+        .satisfies(token -> assertThat(token).startsWith(kind + ":"));
+  }
+
   @Test
   @DisplayName("a block comment that spans lines is colored on each line, and the text is kept")
   void spansCrossLines() {

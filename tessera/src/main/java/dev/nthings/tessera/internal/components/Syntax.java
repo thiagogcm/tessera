@@ -189,11 +189,13 @@ public final class Syntax {
     }
   }
 
+  // Alternatives repeat possessively: a backtracking repeat recurses per character, so one long
+  // literal would overflow the stack.
   private static final String LINE_COMMENT = "//[^\\n]*";
   private static final String BLOCK_COMMENT = "/\\*[\\s\\S]*?(?:\\*/|\\z)";
   private static final String HASH_COMMENT = "(?<![^\\s;|&(])#[^\\n]*";
-  private static final String DOUBLE_QUOTED = "\"(?:[^\"\\\\\\n]|\\\\.)*\"";
-  private static final String SINGLE_QUOTED = "'(?:[^'\\\\\\n]|\\\\.)*'";
+  private static final String DOUBLE_QUOTED = "\"(?:[^\"\\\\\\n]|\\\\.)*+\"";
+  private static final String SINGLE_QUOTED = "'(?:[^'\\\\\\n]|\\\\.)*+'";
   private static final String NUMBER =
       "(?<![\\w$.])(?:0[xX][\\da-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?"
           + "(?:[eE][+-]?\\d+)?)[a-zA-Z]*";
@@ -223,7 +225,7 @@ public final class Syntax {
         new Grammar()
             .rule(LINE_COMMENT, Kind.COMMENT)
             .rule(BLOCK_COMMENT, Kind.COMMENT)
-            .rule("`(?:[^`\\\\]|\\\\[\\s\\S])*(?:`|\\z)", Kind.STRING)
+            .rule("`(?:[^`\\\\]|\\\\[\\s\\S])*+(?:`|\\z)", Kind.STRING)
             .rule(DOUBLE_QUOTED, Kind.STRING)
             .rule(SINGLE_QUOTED, Kind.STRING)
             .rule(NUMBER, Kind.CONSTANT)
@@ -279,7 +281,7 @@ public final class Syntax {
             .rule("<!--[\\s\\S]*?(?:-->|\\z)", Kind.COMMENT)
             .rule("<![^>]*>|<\\?[\\s\\S]*?(?:\\?>|\\z)", Kind.META)
             .rule("<\\[CDATA\\[[\\s\\S]*?(?:]]>|\\z)", Kind.STRING)
-            .rule("</?[A-Za-z][\\w:.-]*(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>", tag)
+            .rule("</?[A-Za-z][\\w:.-]*(?:[^<>\"']|\"[^\"]*\"|'[^']*')*+>", tag)
             .rule("&[#\\w]+;", Kind.CONSTANT)
             .name("[^<&]+");
 
@@ -287,7 +289,7 @@ public final class Syntax {
         new Grammar()
             .rule(HASH_COMMENT, Kind.COMMENT)
             .rule("'[^']*'", Kind.STRING)
-            .rule("\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"", Kind.STRING)
+            .rule("\"(?:[^\"\\\\]|\\\\[\\s\\S])*+\"", Kind.STRING)
             .rule("\\$(?:\\{[^}\\n]*}|[A-Za-z_]\\w*|[\\d@#?$!*-])", Kind.CONSTANT)
             .name("[A-Za-z_][\\w-]*")
             .keywords(
@@ -304,7 +306,7 @@ public final class Syntax {
                     + "|[^\\s#'\"\\-?:,\\[\\]{}&*!|>][^\\n:#]*?)(?=[ \\t]*:(?:\\s|$))",
                 Kind.PROPERTY)
             .rule(DOUBLE_QUOTED, Kind.STRING)
-            .rule("'(?:[^']|'')*'", Kind.STRING)
+            .rule("'(?:[^']|'')*+'", Kind.STRING)
             .rule("[&*][\\w-]+|!!?[\\w-]*", Kind.META)
             .rule("(?<![\\w.-])-?\\d+(?:\\.\\d+)?(?![\\w.-])", Kind.CONSTANT)
             .rule("(?<![\\w-])~(?![\\w-])", Kind.CONSTANT)
@@ -333,7 +335,7 @@ public final class Syntax {
         new Grammar()
             .rule("--[^\\n]*", Kind.COMMENT)
             .rule(BLOCK_COMMENT, Kind.COMMENT)
-            .rule("'(?:[^']|'')*'", Kind.STRING)
+            .rule("'(?:[^']|'')*+'", Kind.STRING)
             .rule("\"[^\"\\n]*\"|`[^`\\n]*`", Kind.PROPERTY)
             .rule(NUMBER, Kind.CONSTANT)
             .name("[A-Za-z_]\\w*")

@@ -21,14 +21,14 @@ public sealed interface CssValue
         CssFilter,
         FontStack,
         CssContent,
-        CssIdent,
-        NamedValue,
+        Anchor,
+        Counter,
+        CustomProperty,
         DesignToken,
         PositionArea,
         PositionTry,
         ScrollSnap,
         GridTrack,
-        FontStack.Entry,
         CssKeyword {
 
   /// The value as it appears after the property name in a declaration.

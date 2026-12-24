@@ -25,15 +25,9 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return self();
   }
 
-  /// `font-family` set to a font family token.
-  default SELF fontFamily(DesignToken.FontFamily family) {
+  /// `font-family`, a stack of families or a font family token.
+  default SELF fontFamily(FontStack family) {
     StyleTarget.declarations(this).put(CssProperty.FONT_FAMILY, family);
-    return self();
-  }
-
-  /// `font-family` set to a stack of families.
-  default SELF fontFamily(FontStack stack) {
-    StyleTarget.declarations(this).put(CssProperty.FONT_FAMILY, stack);
     return self();
   }
 

@@ -261,7 +261,7 @@ public final class Spring {
         }
         from = to;
       }
-      return new Easings.LinearStops(css.append(", 1)").toString());
+      return new CssText(css.append(", 1)").toString());
     }
   }
 }

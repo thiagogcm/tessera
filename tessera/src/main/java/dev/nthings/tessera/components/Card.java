@@ -205,9 +205,7 @@ public final class Card extends BuiltinScope<Card> {
                 s.grid()
                     .gridColumns(
                         TrackList.of(
-                            GridTrack.minmax(
-                                GridTrack.length(CssLength.rem(10)),
-                                GridTrack.length(CssLength.pct(35))),
+                            GridTrack.minmax(CssLength.rem(10), CssLength.pct(35)),
                             GridTrack.fr(1)))
                     .colGap(Tokens.SPACE_5)
                     .rowGap(Tokens.SPACE_3)

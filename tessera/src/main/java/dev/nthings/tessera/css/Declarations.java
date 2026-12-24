@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// A mutable set of declarations and custom properties, written through the [Styled] methods, plus
@@ -76,7 +75,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// A comma-separated list of values, as `box-shadow` and `transition-property` take.
   Declarations put(CssProperty property, List<? extends CssValue> values) {
-    return put(property, values.stream().map(CssValue::toCss).collect(Collectors.joining(", ")));
+    return put(property, CssText.joined(", ", values));
   }
 
   Declarations put(CssProperty property, CssValue first, CssValue... rest) {

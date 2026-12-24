@@ -35,14 +35,14 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
   /// scheme, or another color token to alias it.
   record Color(String name, CssColor defaultValue) implements DesignToken<CssColor>, CssColor {
     public Color {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 
   /// A length token. Spacing tokens in [Tokens] multiply by `--density`; other lengths do not.
   record Length(String name, CssLength defaultValue) implements DesignToken<CssLength>, CssLength {
     public Length {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 
@@ -50,7 +50,7 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
   record Duration(String name, CssDuration defaultValue)
       implements DesignToken<CssDuration>, CssDuration {
     public Duration {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 
@@ -60,23 +60,22 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
   record Easing(String name, dev.nthings.tessera.css.Easing defaultValue)
       implements DesignToken<dev.nthings.tessera.css.Easing>, dev.nthings.tessera.css.Easing {
     public Easing {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 
-  /// A font family token, used with [Styled#fontFamily(DesignToken.FontFamily)] or as a [FontStack]
-  /// entry.
+  /// A font family token, used with [Styled#fontFamily(FontStack)] or as part of a [FontStack].
   record FontFamily(String name, FontStack defaultValue)
-      implements DesignToken<FontStack>, FontStack.Entry {
+      implements DesignToken<FontStack>, FontStack {
     public FontFamily {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 
   /// A unitless number token, such as a line height or the density multiplier.
   record Number(String name, CssNumber defaultValue) implements DesignToken<CssNumber>, CssNumber {
     public Number {
-      CssIdent.custom(name);
+      CssIdent.requireCustom(name);
     }
   }
 }

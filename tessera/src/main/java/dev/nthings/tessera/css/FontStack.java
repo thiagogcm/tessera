@@ -1,29 +1,17 @@
 package dev.nthings.tessera.css;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 import org.owasp.encoder.Encode;
 
-/// A `font-family` list of named families, generic fallbacks, and font family tokens. Set it with
-/// [Styled#fontFamily(FontStack)], or give a [DesignToken.FontFamily] a stack with [Theme#with].
-public record FontStack(List<Entry> entries) implements CssValue {
-
-  /// One item of a [FontStack]: a named family from [FontStack#named(String)], a [Generic] family,
-  /// or a font family token.
-  public sealed interface Entry extends CssValue permits Named, Generic, DesignToken.FontFamily {}
-
-  /// A family looked up by name; names that are not plain identifiers are quoted.
-  record Named(String family) implements Entry {
-    @Override
-    public String toCss() {
-      return family.matches("[A-Za-z_-][A-Za-z0-9_-]*")
-          ? family
-          : "\"" + Encode.forCssString(family) + "\"";
-    }
-  }
+/// A `font-family` list: a named family, a [Generic] family, a font family token, or several of
+/// them in order of preference. Set it with [Styled#fontFamily(FontStack)], or give a
+/// [DesignToken.FontFamily] a stack with [Theme#with].
+public sealed interface FontStack extends CssValue
+    permits CssText, FontStack.Generic, DesignToken.FontFamily {
 
   /// Generic families resolved by the platform.
-  public enum Generic implements Entry, CssKeyword {
+  enum Generic implements FontStack, CssKeyword {
     SERIF,
     SANS_SERIF,
     MONOSPACE,
@@ -31,27 +19,17 @@ public record FontStack(List<Entry> entries) implements CssValue {
     UI_MONOSPACE
   }
 
-  public FontStack {
-    if (entries.isEmpty()) {
-      throw new IllegalArgumentException("A font stack needs at least one family");
-    }
-    entries = List.copyOf(entries);
+  /// `first`, then `rest` in order, such as `"Georgia",serif`.
+  static FontStack of(FontStack first, FontStack... rest) {
+    var families = new ArrayList<FontStack>(rest.length + 1);
+    families.add(first);
+    families.addAll(List.of(rest));
+    return new CssText(CssText.joined(",", families));
   }
 
-  /// A stack of `entries` in order, such as `Georgia,serif`. Throws IllegalArgumentException with
-  /// no entries.
-  public static FontStack of(Entry... entries) {
-    return new FontStack(List.of(entries));
-  }
-
-  /// A family looked up by name, quoted in CSS when it is not a plain identifier, such as `"Fira
-  /// Code"`.
-  public static Entry named(String family) {
-    return new Named(family);
-  }
-
-  @Override
-  public String toCss() {
-    return entries.stream().map(Entry::toCss).collect(Collectors.joining(","));
+  /// A family looked up by name, always quoted in CSS, so a name never reads as a generic family or
+  /// another keyword.
+  static FontStack named(String family) {
+    return new CssText("\"" + Encode.forCssString(family) + "\"");
   }
 }

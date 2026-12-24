@@ -4,7 +4,6 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// A query container: declare it on an element with [Styled#container(Container)], then style
@@ -48,15 +47,18 @@ public final class Container {
     BOTH
   }
 
-  private final @Nullable CssIdent ident;
+  private final @Nullable String name;
   private final Set<Type> types;
 
-  private Container(@Nullable CssIdent ident, Type first, Type... rest) {
+  private Container(@Nullable String name, Type first, Type... rest) {
     var all = EnumSet.of(first, rest);
     if (all.contains(Type.SIZE) && all.contains(Type.INLINE_SIZE)) {
       throw new IllegalArgumentException("A container is SIZE or INLINE_SIZE, not both");
     }
-    this.ident = ident;
+    if (name != null) {
+      CssIdent.requirePlain(name);
+    }
+    this.name = name;
     this.types = all;
   }
 
@@ -64,7 +66,7 @@ public final class Container {
   /// a CSS identifier, starts with `--`, or is `none`, `default` or a CSS-wide keyword, and if both
   /// `SIZE` and `INLINE_SIZE` are given.
   public static Container named(String name, Type first, Type... rest) {
-    return new Container(CssIdent.of(name), first, rest);
+    return new Container(name, first, rest);
   }
 
   /// An unnamed container of the given types. Its queries match the nearest ancestor container of
@@ -77,49 +79,46 @@ public final class Container {
   /// Matches while the container's inline size is at least `minInlineSize`: `@container [name]
   /// (inline-size >= min)`. Paired with [#below(CssLength)] at the same length, the two ranges do
   /// not overlap.
-  public ContainerQuery atLeast(CssLength minInlineSize) {
-    return new ContainerQuery(this, "(inline-size >= " + minInlineSize.toCss() + ")");
+  public Condition.Query atLeast(CssLength minInlineSize) {
+    return query("(inline-size >= " + minInlineSize.toCss() + ")");
   }
 
   /// Matches while the container's inline size is less than `maxInlineSize`: `@container [name]
   /// (inline-size < max)`.
-  public ContainerQuery below(CssLength maxInlineSize) {
-    return new ContainerQuery(this, "(inline-size < " + maxInlineSize.toCss() + ")");
+  public Condition.Query below(CssLength maxInlineSize) {
+    return query("(inline-size < " + maxInlineSize.toCss() + ")");
   }
 
   /// Matches while the sticky container is stuck to `edge`: `scroll-state(stuck: edge)`.
-  public ContainerQuery stuck(Edge edge) {
-    return new ContainerQuery(this, "scroll-state(stuck: " + edge.toCss() + ")");
+  public Condition.Query stuck(Edge edge) {
+    return query("scroll-state(stuck: " + edge.toCss() + ")");
   }
 
   /// Matches while the container is a snap target snapped on `axis`: `scroll-state(snapped: axis)`.
-  public ContainerQuery snapped(Axis axis) {
-    return new ContainerQuery(this, "scroll-state(snapped: " + axis.toCss() + ")");
+  public Condition.Query snapped(Axis axis) {
+    return query("scroll-state(snapped: " + axis.toCss() + ")");
   }
 
-  /// The container name, or null for an unnamed container.
-  @Nullable CssIdent ident() {
-    return ident;
+  private Condition.Query query(String condition) {
+    return new ContainerQuery("@container " + (name == null ? "" : name + " ") + condition);
   }
 
   /// The `container` value, such as `card / inline-size scroll-state`, with the types in [Type]
   /// order.
   String toCss() {
-    return (ident == null ? "none" : ident.toCss())
-        + " / "
-        + types.stream().map(Type::toCss).collect(Collectors.joining(" "));
+    return (name == null ? "none" : name) + " / " + CssText.joined(" ", types);
   }
 
   @Override
   public boolean equals(@Nullable Object other) {
     return other instanceof Container container
-        && Objects.equals(container.ident, ident)
+        && Objects.equals(container.name, name)
         && container.types.equals(types);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(ident, types);
+    return Objects.hash(name, types);
   }
 
   @Override

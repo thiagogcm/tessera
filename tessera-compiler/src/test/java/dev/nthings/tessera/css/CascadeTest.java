@@ -421,7 +421,7 @@ class CascadeTest {
     }
   }
 
-  private record Wide(ContainerQuery wide) implements Scope {
+  private record Wide(Condition.Query wide) implements Scope {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope.on(

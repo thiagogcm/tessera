@@ -1,7 +1,6 @@
 package dev.nthings.tessera.css;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /// One `position-try-fallbacks` candidate: flips tried together on overflow. Applied with
 /// [Styled#positionTryFallbacks].
@@ -34,6 +33,6 @@ public record PositionTry(List<Flip> flips) implements CssValue {
 
   @Override
   public String toCss() {
-    return flips.stream().map(Flip::toCss).collect(Collectors.joining(" "));
+    return CssText.joined(" ", flips);
   }
 }

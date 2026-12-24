@@ -4,54 +4,42 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/// A validated CSS identifier, the name inside the public handles ([Container], [Keyframes],
-/// [Anchor], [Counter], [CustomProperty]). [#of] makes a plain name and [#custom] a dashed one.
-record CssIdent(String value) implements CssValue {
+/// Validates the CSS identifiers that name [Container], [Keyframes], [Group], [Anchor], [Counter],
+/// [CustomProperty] and [DesignToken] handles.
+final class CssIdent {
 
-  private static final Pattern IDENT =
-      Pattern.compile("--[A-Za-z0-9_-]+|-?[A-Za-z_][A-Za-z0-9_-]*");
+  private static final Pattern PLAIN = Pattern.compile("-?[A-Za-z_][A-Za-z0-9_-]*");
+  private static final Pattern CUSTOM = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_-]*");
 
   /// Rejected as names: the CSS-wide keywords, `default`, and `none`, which name-taking properties
   /// also accept as values.
   private static final Set<String> RESERVED =
       Set.of("initial", "inherit", "unset", "revert", "revert-layer", "default", "none");
 
-  CssIdent {
-    if (!IDENT.matcher(value).matches()) {
-      throw new IllegalArgumentException("Not a CSS identifier: '" + value + "'");
-    }
-  }
+  private CssIdent() {}
 
-  /// A plain name, such as `metric-card`. Throws IllegalArgumentException for a dashed name, for
-  /// `none`, `default`, or a CSS-wide keyword in any letter case, and for text that is not an
-  /// identifier.
-  static CssIdent of(String name) {
-    var ident = new CssIdent(name);
-    if (ident.value.startsWith("--")) {
-      throw new IllegalArgumentException("Pass the name without a leading '--': '" + name + "'");
-    }
+  /// Requires `name` to be a plain name, such as `metric-card`. Throws IllegalArgumentException for
+  /// a dashed name, for `none`, `default`, or a CSS-wide keyword in any letter case, and for text
+  /// that is not an identifier.
+  static void requirePlain(String name) {
+    require(PLAIN, name);
     if (RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
       throw new IllegalArgumentException("'" + name + "' is a CSS keyword, not a name");
     }
-    return ident;
   }
 
-  /// The dashed identifier `--name`. Throws IllegalArgumentException if `name` is empty, starts
-  /// with `-`, or has characters outside `[A-Za-z0-9_-]`.
-  static CssIdent custom(String name) {
-    if (name.startsWith("-")) {
+  /// Requires `name` to form the dashed identifier `--name`. Throws IllegalArgumentException if it
+  /// is empty, starts with `-`, or has characters outside `[A-Za-z0-9_-]`.
+  static void requireCustom(String name) {
+    require(CUSTOM, name);
+  }
+
+  private static void require(Pattern pattern, String name) {
+    if (name.startsWith("--")) {
       throw new IllegalArgumentException("Pass the name without a leading '--': '" + name + "'");
     }
-    return new CssIdent("--" + name);
-  }
-
-  /// `var(--name)` of a dashed identifier.
-  String varReference() {
-    return "var(" + value + ")";
-  }
-
-  @Override
-  public String toCss() {
-    return value;
+    if (!pattern.matcher(name).matches()) {
+      throw new IllegalArgumentException("Not a CSS identifier: '" + name + "'");
+    }
   }
 }

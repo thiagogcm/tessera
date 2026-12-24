@@ -173,11 +173,8 @@ final class ThemeContrast {
 
   /// A `color-mix()` weight as a share in `[0, 1]`, or null unless it is a plain percentage.
   private static @Nullable Double share(CssLength weight) {
-    return weight instanceof CssLengths.Dimension dimension
-            && dimension.unit() == CssLengths.Unit.PERCENT
-            && dimension.value() >= 0
-            && dimension.value() <= 100
-        ? dimension.value() / 100
+    return weight instanceof CssPercentage(var value) && value >= 0 && value <= 100
+        ? value / 100
         : null;
   }
 

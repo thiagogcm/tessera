@@ -47,23 +47,24 @@ public final class Keyframes {
           .start(s -> s.opacity(1))
           .end(s -> s.opacity(0).transform(Transform.scale(0.95)));
 
-  private final CssIdent ident;
+  private final String name;
 
   /// Step bodies by offset, ascending.
   private final SortedMap<Double, String> steps;
 
   private final String rule;
 
-  private Keyframes(CssIdent ident, SortedMap<Double, String> steps) {
-    this.ident = ident;
+  private Keyframes(String name, SortedMap<Double, String> steps) {
+    CssIdent.requirePlain(name);
+    this.name = name;
     this.steps = steps;
-    this.rule = rule(ident, steps);
+    this.rule = rule(name, steps);
   }
 
   /// Keyframes named `name`, with no steps yet. Throws IllegalArgumentException if `name` is not a
   /// CSS identifier, starts with `--`, or is `none`, `default` or a CSS-wide keyword.
   public static Keyframes named(String name) {
-    return new Keyframes(CssIdent.of(name), new TreeMap<>());
+    return new Keyframes(name, new TreeMap<>());
   }
 
   /// The same keyframes with a start step (0%) written by `styles`, replacing any 0% step.
@@ -86,12 +87,12 @@ public final class Keyframes {
     styles.configure(style);
     var next = new TreeMap<>(steps);
     next.put(percent, style.toCssBlockBody());
-    return new Keyframes(ident, next);
+    return new Keyframes(name, next);
   }
 
   /// The animation name.
   String name() {
-    return ident.toCss();
+    return name;
   }
 
   /// Whether no step has been added.
@@ -104,8 +105,8 @@ public final class Keyframes {
     return rule;
   }
 
-  private static String rule(CssIdent ident, SortedMap<Double, String> steps) {
-    var sb = new StringBuilder("@keyframes ").append(ident.toCss()).append('{');
+  private static String rule(String name, SortedMap<Double, String> steps) {
+    var sb = new StringBuilder("@keyframes ").append(name).append('{');
     steps.forEach(
         (offset, body) -> sb.append(Decimals.format(offset)).append("%{").append(body).append('}'));
     return sb.append('}').toString();

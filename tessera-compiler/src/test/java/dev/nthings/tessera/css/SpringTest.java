@@ -224,10 +224,9 @@ class SpringTest {
   }
 
   private static double millis(CssDuration duration) {
-    if (duration instanceof CssDurations.Millis(var millis)) {
-      return millis;
-    }
-    throw new AssertionError("Not a literal duration: " + duration);
+    var css = duration.toCss();
+    assertThat(css).endsWith("ms");
+    return Double.parseDouble(css.substring(0, css.length() - 2));
   }
 
   /// A parsed `linear()` function: its stops, as (progress, value) pairs with explicit positions.

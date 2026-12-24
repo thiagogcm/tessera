@@ -52,7 +52,7 @@ public final class Tokens {
       new DesignToken.Length("radius-full", CssLength.px(9999));
 
   public static final DesignToken.FontFamily CONTROL_FAMILY =
-      new DesignToken.FontFamily("control-family", FontStack.of(FONT_BODY));
+      new DesignToken.FontFamily("control-family", FONT_BODY);
   public static final DesignToken.Length CONTROL_FONT_SIZE =
       new DesignToken.Length("control-font-size", FONT_SIZE_SM);
   public static final DesignToken.Number CONTROL_LINE_HEIGHT =

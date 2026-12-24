@@ -32,38 +32,30 @@ public final class SiteNavigation {
     return palette;
   }
 
-  /// Previous/next pager around the page at `current` in `routes` declaration order. The first
-  /// route has no previous link and the last has no next link. Inside a document callback, pass
-  /// `context.address().orElseThrow()`. Throws IllegalArgumentException if no route is published at
-  /// `current`.
+  /// Previous/next pager around the page at `current`, over the visible routes of its group in
+  /// `routes` declaration order. The first route has no previous link and the last has no next
+  /// link. Inside a document callback, pass `context.address().orElseThrow()`. Throws
+  /// IllegalArgumentException if no route is published at `current`.
   public static DocPager docPager(List<SiteRoute> routes, PageAddress current) {
-    var index = -1;
-    for (var i = 0; i < routes.size(); i++) {
-      if (routes.get(i).path().value().equals(current.routePath())) {
-        index = i;
-        break;
-      }
-    }
-    if (index < 0) {
-      throw new IllegalArgumentException("No route registered at " + current.routePath());
-    }
+    var here =
+        routes.stream()
+            .filter(route -> route.path().value().equals(current.routePath()))
+            .findFirst()
+            .orElseThrow(() ->
+                new IllegalArgumentException("No route registered at " + current.routePath()));
+    var group =
+        routes.stream()
+            .filter(route -> route.navigation().visible())
+            .filter(route -> Objects.equals(route.navigation().group(), here.navigation().group()))
+            .toList();
     var pager = DocPager.of();
-    var navigation = routes.get(index).navigation();
-    if (!navigation.visible()) {
-      return pager;
+    // -1 for a hidden page, which has no pager links.
+    var index = group.indexOf(here);
+    if (index > 0) {
+      pager.previous(link(group.get(index - 1)));
     }
-    for (var i = 0; i < routes.size(); i++) {
-      var route = routes.get(i);
-      if (!route.navigation().visible()
-          || !Objects.equals(navigation.group(), route.navigation().group())) {
-        continue;
-      }
-      if (i < index) {
-        pager.previous(link(route));
-      } else if (i > index) {
-        pager.next(link(route));
-        break;
-      }
+    if (index >= 0 && index + 1 < group.size()) {
+      pager.next(link(group.get(index + 1)));
     }
     return pager;
   }

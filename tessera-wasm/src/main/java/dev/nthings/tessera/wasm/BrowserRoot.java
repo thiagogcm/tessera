@@ -224,6 +224,13 @@ public final class BrowserRoot implements AutoCloseable {
     }
   }
 
+  /// Runs application `work` that `what` names unless the root is closed, reporting its failure.
+  void run(String what, Runnable work) {
+    if (!closed()) {
+      Failures.run(what, hostId, work);
+    }
+  }
+
   /// Queues `task` for the root's next animation frame and returns its removal. Every task queued
   /// for one frame runs in one batch; a task queued while the batch runs waits for the next frame.
   Runnable frame(Runnable task) {

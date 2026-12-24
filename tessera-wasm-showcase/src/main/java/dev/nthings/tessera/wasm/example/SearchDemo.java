@@ -9,7 +9,6 @@ import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
 import dev.nthings.tessera.wasm.LiveSearchPalette;
-import dev.nthings.tessera.wasm.LiveTooltip;
 import java.time.Duration;
 
 /// A search palette whose results a background sync changes a minute after mounting, and a tooltip
@@ -46,11 +45,10 @@ final class SearchDemo {
             .child(search);
     if (!synced) {
       section.child(
-          LiveTooltip.of(
-              Elements.button()
-                  .id(ElementRef.page("search.tip"))
-                  .tooltip(hint -> hint.text("More search details"))
-                  .text("Search tip")));
+          Elements.button()
+              .id(ElementRef.page("search.tip"))
+              .tooltip(hint -> hint.text("More search details"))
+              .text("Search tip"));
     }
     return section;
   }

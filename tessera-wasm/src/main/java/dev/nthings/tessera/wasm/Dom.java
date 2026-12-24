@@ -304,6 +304,14 @@ final class Dom {
       value = "cleanup();")
   static native void release(JSObject cleanup);
 
+  /// Runs `cleanup`, if any, like [#release]; returns `null` to clear the field that held it.
+  static @Nullable JSObject cancel(@Nullable JSObject cleanup) {
+    if (cleanup != null) {
+      release(cleanup);
+    }
+    return null;
+  }
+
   /// Runs `work` in a later task; returns a cleanup for [#release].
   static JSObject defer(Runnable work) {
     return timeout(0, work);
@@ -351,6 +359,12 @@ final class Dom {
       args = {"object", "name"},
       value = "return String(object[name] ?? '');")
   static native String string(JSObject object, String name);
+
+  @JS.Coerce
+  @JS(
+      args = {"object", "name"},
+      value = "return object[name] ?? null;")
+  static native @Nullable JSObject object(JSObject object, String name);
 
   @JS.Coerce
   @JS(
@@ -534,6 +548,36 @@ final class Dom {
       args = {"node"},
       value = "return document.activeElement === node;")
   static native boolean isActiveElement(JSObject node);
+
+  /// Focuses `node` without scrolling, as closing a dialog returns focus.
+  @JS(
+      args = {"node"},
+      value = "node.focus({preventScroll: true});")
+  static native void returnFocus(JSObject node);
+
+  /// Whether `node` is no element with focus: `null`, or the document itself.
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value = "return node == null || node === document.body || node === document.documentElement;")
+  static native boolean noFocus(@Nullable JSObject node);
+
+  @JS.Coerce
+  @JS(
+      args = {"a", "b"},
+      value = "return a === b;")
+  static native boolean same(@Nullable JSObject a, @Nullable JSObject b);
+
+  /// Shows a popover; `source`, if any, becomes its implicit anchor.
+  @JS(
+      args = {"node", "source"},
+      value = "node.showPopover(source ? {source} : {});")
+  static native void showPopover(JSObject node, @Nullable JSObject source);
+
+  @JS(
+      args = {"node"},
+      value = "node.close();")
+  static native void closeDialog(JSObject node);
 
   /// Whether `node` supports `setSelectionRange`, which throws for inputs such as checkboxes.
   @JS.Coerce

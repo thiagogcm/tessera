@@ -14,7 +14,6 @@ abstract class WidgetController {
   final JSObject node;
   final BrowserRoot root;
   private final List<JSObject> listeners = new ArrayList<>();
-  private boolean disposed;
 
   WidgetController(JSObject node, BrowserRoot root) {
     this.node = node;
@@ -26,49 +25,29 @@ abstract class WidgetController {
 
   /// Applies the latest binding. It runs on every commit, so it should return early when nothing it
   /// drives changed.
-  abstract void update(WidgetBinding binding);
+  void update(WidgetBinding binding) {}
 
-  final JSObject listen(JSObject target, String type, Consumer<JSObject> handler) {
-    var listener =
+  /// Listens on `target` until the controller closes.
+  final void listen(JSObject target, String type, Consumer<JSObject> handler) {
+    listeners.add(
         Dom.listen(
             target,
             type,
-            event -> {
-              if (!disposed && !root.closed()) {
-                root.runScheduled(() -> handler.accept(event), false);
-              }
-            });
-    listeners.add(listener);
-    return listener;
-  }
-
-  final void unlisten(JSObject listener) {
-    listeners.remove(listener);
-    Dom.release(listener);
-  }
-
-  /// Runs an application callback, then requests a render even if it fails, so bound state
-  /// reconciles with whatever the callback did.
-  final void notifyApplication(Runnable callback) {
-    try {
-      callback.run();
-    } finally {
-      root.invalidate();
-    }
+            event -> root.run("Widget '" + type + "' handler", () -> handler.accept(event))));
   }
 
   /// The item whose element has focus, or `null`. Call it from [#beforePatch] to remember focus
   /// before the patch can move or replace the element.
   final <T> @Nullable T focusedItem(List<T> items, Function<T, JSObject> element) {
-    if (items.isEmpty()) {
-      return null;
-    }
     var active = Dom.activeElement();
-    if (!WidgetDom.contains(node, active)) {
-      return null;
-    }
+    return WidgetDom.contains(node, active) ? itemAt(items, element, active) : null;
+  }
+
+  /// The item whose element is `target`, or `null`.
+  static <T> @Nullable T itemAt(
+      List<T> items, Function<T, JSObject> element, @Nullable JSObject target) {
     for (var item : items) {
-      if (WidgetDom.same(element.apply(item), active)) {
+      if (Dom.same(element.apply(item), target)) {
         return item;
       }
     }
@@ -82,15 +61,11 @@ abstract class WidgetController {
       return null;
     }
     var active = Dom.activeElement();
-    return WidgetDom.same(element.apply(before), active) || WidgetDom.noFocus(active)
-        ? before
-        : null;
+    return Dom.same(element.apply(before), active) || Dom.noFocus(active) ? before : null;
   }
 
   final void close() {
-    disposed = true;
     listeners.forEach(Dom::release);
-    listeners.clear();
     dispose();
   }
 

@@ -14,12 +14,9 @@ import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.IdReference;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -56,8 +53,6 @@ public final class WidgetBridge {
       TagElement control,
       @Nullable Scope controlScope,
       List<TagElement> after) {}
-
-  public record TooltipParts(TagElement trigger, TagElement popup, ElementRef popupRef) {}
 
   /// Keyed tabs: the host, each tab in order, the selection the host renders, or `null` when no tab
   /// is enabled, and whether arrow keys only move focus.
@@ -146,28 +141,5 @@ public final class WidgetBridge {
 
   public static SectionParts section(Section section) {
     return SECTIONS.get().apply(section);
-  }
-
-  /// Splits a trigger configured with `tooltip` into a copy of the trigger, anchored and described
-  /// by the popup, and the popup anchored to it.
-  public static TooltipParts tooltip(TagElement source) {
-    var trigger = source.copy().anchor();
-    var data = AuthoringAccess.tag(trigger);
-    var popup =
-        Objects.requireNonNull(
-            data.tooltip, "Configure the trigger with tooltip before adapting it");
-    data.tooltip = null;
-    var popupRef = popup.ref();
-    AuthoringAccess.tag(popup).anchorTarget = trigger.ref();
-    var description = data.idReferences.get("aria-describedby");
-    var targets = new ArrayList<ElementRef>();
-    if (description != null) {
-      targets.addAll(description.targets());
-    }
-    if (!targets.contains(popupRef)) {
-      targets.add(popupRef);
-    }
-    data.idReferences.put("aria-describedby", new IdReference("", targets));
-    return new TooltipParts(trigger, popup, popupRef);
   }
 }

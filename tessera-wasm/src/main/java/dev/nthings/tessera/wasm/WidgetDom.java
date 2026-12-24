@@ -14,28 +14,11 @@ final class WidgetDom {
       value = "node.hidden = hidden;")
   static native void hidden(JSObject node, boolean hidden);
 
-  /// Focuses `node` unless it already has focus.
-  @JS(
-      args = {"node"},
-      value = "if (document.activeElement !== node) node.focus();")
-  static native void focus(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"a", "b"},
-      value = "return a === b;")
-  static native boolean same(@Nullable JSObject a, @Nullable JSObject b);
-
   @JS.Coerce
   @JS(
       args = {"node", "other"},
       value = "return node.contains(other);")
   static native boolean contains(JSObject node, @Nullable JSObject other);
-
-  @JS(
-      args = {"event"},
-      value = "return event.target;")
-  static native @Nullable JSObject target(JSObject event);
 
   @JS.Coerce
   @JS(
@@ -43,15 +26,14 @@ final class WidgetDom {
       value = "return event.target.closest?.(selector) || null;")
   static native @Nullable JSObject closest(JSObject event, String selector);
 
-  @JS(
-      args = {"event"},
-      value = "return event.relatedTarget;")
-  static native @Nullable JSObject related(JSObject event);
+  @JS("return document;")
+  static native JSObject document();
 
+  /// The tooltip of `node`, which its `data-tessera-tooltip` attribute names.
   @JS(
-      args = {"event"},
-      value = "return event.source || null;")
-  static native @Nullable JSObject source(JSObject event);
+      args = {"node"},
+      value = "return document.getElementById(node.dataset.tesseraTooltip);")
+  static native JSObject tooltip(JSObject node);
 
   @JS.Coerce
   @JS(
@@ -64,22 +46,17 @@ final class WidgetDom {
       value = "node.click();")
   static native void click(JSObject node);
 
+  /// Whether a widget must leave a key or click `event` alone: it is handled already, belongs to an
+  /// input method composition, or has a modifier that gives it another meaning.
   @JS.Coerce
   @JS(
-      args = {"node"},
-      value = "return node == null || node === document.body || node === document.documentElement;")
-  static native boolean noFocus(@Nullable JSObject node);
-
-  @JS("return document;")
-  static native JSObject document();
-
-  static boolean skipKey(JSObject event) {
-    return Dom.flag(event, "defaultPrevented")
-        || Dom.flag(event, "isComposing")
-        || Dom.flag(event, "altKey")
-        || Dom.flag(event, "ctrlKey")
-        || Dom.flag(event, "metaKey");
-  }
+      args = {"event"},
+      value =
+          """
+          return event.defaultPrevented || event.isComposing === true
+              || event.altKey || event.ctrlKey || event.metaKey;
+          """)
+  static native boolean skip(JSObject event);
 
   @JS(
       args = {"node"},

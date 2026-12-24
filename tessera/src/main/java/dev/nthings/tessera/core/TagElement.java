@@ -401,7 +401,7 @@ public final class TagElement
 
   /// Adds a tooltip that describes this element, shown while it is hovered or focused; Escape hides
   /// it. HTML has no such behavior, so a static document loads the `tessera-tooltip` page script,
-  /// and a browser root needs its live tooltip adapter. The tooltip is emitted right after this
+  /// and a browser root runs its own Java counterpart. The tooltip is emitted right after this
   /// element, which `aria-describedby` links to it, and positioned above it, with flip fallbacks.
   /// `tooltip` configures the tooltip element, a `<span>` with `popover="hint"` and
   /// `role="tooltip"`: its text, children and styles. Its DOM id is this element's id followed by

@@ -31,6 +31,15 @@ sealed interface LiveBehavior {
     return tag.payload() instanceof Bindings binding ? binding : Bindings.NONE;
   }
 
+  /// The widget that drives the element of `tag`, or `null`: the one its live adapter bound, or the
+  /// tooltip of any element configured with `TagElement.tooltip`.
+  static @Nullable WidgetBinding widget(LinkedNode.Tag<LiveBehavior> tag) {
+    var bound = bindings(tag).widget();
+    return bound == null && tag.attributes().containsKey("data-tessera-tooltip")
+        ? TooltipController::new
+        : bound;
+  }
+
   static void validate(
       LiveBehavior payload,
       TagName tag,

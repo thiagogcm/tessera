@@ -230,7 +230,7 @@ final class DomReconciler {
     for (var instance : pending) {
       requireOpen();
       var tag = (LinkedNode.Tag<LiveBehavior>) instance.view;
-      var binding = LiveBehavior.bindings(tag).widget();
+      var binding = LiveBehavior.widget(tag);
       var controller = instance.widget;
       if (controller != null && (binding == null || instance.widgetKind != binding.getClass())) {
         instance.widget = null;
@@ -456,7 +456,7 @@ final class DomReconciler {
         events(instance, bindings.events());
         instance.children = reconcile(node, List.of(), tag.children(), null, false);
         Dom.insert(parent, node, before);
-        if (bindings.widget() != null) {
+        if (LiveBehavior.widget(tag) != null) {
           widgetUpdates.add(instance);
         }
         queueCreatedControl(instance, tag, bindings.controls());
@@ -520,7 +520,7 @@ final class DomReconciler {
     var defaults = instance.keepDefaults(tag.defaults());
     var node = instance.first;
     var bindings = LiveBehavior.bindings(tag);
-    if (bindings.widget() != null || instance.widget != null) {
+    if (LiveBehavior.widget(tag) != null || instance.widget != null) {
       widgetUpdates.add(instance);
     }
     var preserveText = defaults.text() && !hadTextDefault && !instance.children.isEmpty();

@@ -13,8 +13,6 @@
 /// - Debugging: [Compiler#explain(PageDocument)] returns the element tree as a [PageTree];
 ///   [SourceTracking] records the Java line that built each element.
 @NullMarked
-@SourceBoundary
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.internal.authoring.SourceBoundary;
 import org.jspecify.annotations.NullMarked;

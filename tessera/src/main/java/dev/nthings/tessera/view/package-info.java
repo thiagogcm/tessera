@@ -3,8 +3,6 @@
 /// and its embedded `internal.css.StyleSheet.Rule`s. The backend reads widget structure, control
 /// semantics and embedded-style constants from the internal packages exported to it.
 @NullMarked
-@SourceBoundary
 package dev.nthings.tessera.view;
 
-import dev.nthings.tessera.internal.authoring.SourceBoundary;
 import org.jspecify.annotations.NullMarked;

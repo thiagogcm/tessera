@@ -171,8 +171,7 @@ public final class Catalog {
         List.of("role=\"switch\"", "appearance: none", ":checked"),
         List.of(
             "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\"));",
-            "Forms.switchField(\"Weekly digest\","
-                + " Forms.switchInput(\"notify_digest\").initialChecked(true));"),
+            "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\").initialChecked(true));"),
         List.of(
             variant("off", "Off", true, Catalog::digestOff),
             variant("on", "On", false, Catalog::digestOn)));

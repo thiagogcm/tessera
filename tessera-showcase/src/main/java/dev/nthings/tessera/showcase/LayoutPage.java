@@ -42,8 +42,8 @@ final class LayoutPage {
         "/layout",
         "Layout",
         "Layout & content",
-        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists,"
-            + " callouts, badges, and inline formatting.",
+        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
+            + "callouts, badges, and inline formatting.",
         grid(),
         cards(),
         prose(),
@@ -126,8 +126,7 @@ final class LayoutPage {
                 .media(Image.of(Art.MEDIA_BANNER, "Media card banner").dimensions(600, 240))
                 .description("Container-adaptive")
                 .bodyText(
-                    "This card switches to media-beside-content once its container is wide"
-                        + " enough."))
+                    "This card switches to media-beside-content once its container is wide enough."))
         .code(
             "Card.of(\"Stretched link\").stretchedLink(\"/data\").actions(Button.of(\"Save\"));",
             "Card.of(\"Team plan\").radio(\"plan\", \"team\").checked();",
@@ -152,9 +151,8 @@ final class LayoutPage {
                     .children(
                         h3().text("No hydration"),
                         p().text(
-                                "Because nothing hydrates, pages are interactive as soon as they"
-                                    + " render, and the markup is exactly what the compiler"
-                                    + " validated.")),
+                                "Because nothing hydrates, pages are interactive as soon as they "
+                                    + "render, and the markup is exactly what the compiler validated.")),
                 Card.of("Changelog")
                     .description("Card with actions")
                     .bodyText("Components placed in prose keep their own styles.")))

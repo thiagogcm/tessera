@@ -31,11 +31,11 @@ final class ShippingDemo {
     }
     var group = LiveElement.of(Elements.fieldset().child(Elements.legend().text("Delivery")));
     if (loaded) {
-      group.child(radio("express", "Express", true, root).key("express"));
+      group.child(radio("express", "Express", true).key("express"));
     }
     group
-        .child(radio("standard", "Standard", false, root).key("standard"))
-        .child(radio("pickup", "Pickup", false, root).key("pickup"));
+        .child(radio("standard", "Standard", false).key("standard"))
+        .child(radio("pickup", "Pickup", false).key("pickup"));
     return LiveElement.of(Elements.section().ariaLabel("Shipping"))
         .child(
             Live.effect(
@@ -45,7 +45,7 @@ final class ShippingDemo {
         .child(Field.of("Country", country));
   }
 
-  private LiveElement radio(String value, String label, boolean byDefault, BrowserRoot root) {
+  private LiveElement radio(String value, String label, boolean byDefault) {
     return LiveElement.of(Elements.label())
         .child(
             LiveElement.of(
@@ -56,7 +56,7 @@ final class ShippingDemo {
                 .bindChecked(delivery.equals(value))
                 .onCheckedChange(checked -> {
                   if (checked) {
-                    root.update(() -> delivery = value).run();
+                    delivery = value;
                   }
                 }))
         .text(label);

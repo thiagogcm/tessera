@@ -6,7 +6,6 @@ import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.Events;
@@ -92,16 +91,10 @@ final class DialogDemo {
                       host.timeout(Duration.ofHours(1), () -> warning = true);
                       host.interval(Duration.ofMinutes(1), () -> minutes++);
                     }))
-            .child(Elements.h2().id(entries).attr("tabindex", "-1").text("Entries"))
+            .child(Elements.h2().id(entries).tabIndex(-1).text("Entries"))
             .child(Elements.p().role(Role.STATUS).text("Dismiss attempts: " + dismissals))
             .child(Elements.p().text("Minutes on page: " + minutes))
-            .child(
-                LiveElement.of(Elements.label())
-                    .child(
-                        LiveElement.of(Elements.input(InputType.CHECKBOX))
-                            .bindChecked(unsaved)
-                            .onCheckedChange(value -> root.update(() -> unsaved = value).run()))
-                    .text("Unsaved changes"));
+            .child(Ui.checkbox("Unsaved changes", unsaved, value -> unsaved = value));
     if (showEntry && showEditor) {
       // Keyed, so removing it never hands its node, and the focus it would get back, to a sibling.
       page.child(editor.triggerButton("Edit entry").key("edit-entry"));

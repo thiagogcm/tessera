@@ -68,11 +68,7 @@ final class EventsDemo {
                     EventOption.CAPTURE)
                 .child(Ui.button("Delete", () -> log(root, "deleted"))))
         .children(
-            LiveElement.of(Elements.label())
-                .child(
-                    LiveElement.of(Elements.input(InputType.CHECKBOX))
-                        .on(Events.CHANGE, _ -> root.update(() -> readOnly = !readOnly).run()))
-                .text("Read-only"),
+            Ui.checkbox("Read-only", readOnly, value -> readOnly = value),
             LiveElement.of(Elements.label())
                 .child(
                     LiveElement.of(Elements.input(InputType.CHECKBOX))

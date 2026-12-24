@@ -67,14 +67,15 @@ class BundleDistributionIT {
       }
     }
     Assertions.assertThat(problems).isEmpty();
-    // Deployment metadata is consumed independently of links in the HTML.
+    // Deployment metadata, and what views request at run time, are not linked from the HTML.
     var headers = site.resolve("_headers");
     var index = site.resolve("search-index.json");
+    var unlinked = Set.of(headers, index, site.resolve("greeting.txt"), site.resolve("tone.wav"));
     Assertions.assertThat(Files.readString(headers)).isEqualTo(compiled.headersFile());
     Assertions.assertThat(Files.readString(index)).isEqualTo(compiled.searchIndexJson());
     Assertions.assertThat(files())
         .filteredOn(file -> !file.toString().endsWith(".html"))
-        .filteredOn(file -> !file.equals(index) && !file.equals(headers))
+        .filteredOn(file -> !unlinked.contains(file))
         .allSatisfy(file -> Assertions.assertThat(referenced).contains(file));
   }
 

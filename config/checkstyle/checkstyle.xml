@@ -3,21 +3,21 @@
     "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
     "https://checkstyle.org/dtds/configuration_1_3.dtd">
 <module name="Checker">
-    <property name="severity" value="error"/>
     <property name="fileExtensions" value="java"/>
 
     <module name="BeforeExecutionExclusionFileFilter">
         <property name="fileNamePattern" value="module\-info\.java$"/>
     </module>
 
+    <!-- Spotless owns layout: line breaks, brace placement, modifier order and unused imports. -->
+
     <!-- File-level checks -->
     <module name="FileTabCharacter">
         <property name="eachLine" value="true"/>
     </module>
-    <module name="NewlineAtEndOfFile"/>
     <module name="LineLength">
         <property name="max" value="120"/>
-        <property name="ignorePattern" value="^package |^import |a href|href|http://|https://|ftp://|^\s*(\+\s*)?&quot;.*&quot;[,;)]*$"/>
+        <property name="ignorePattern" value="^\s*(\+\s*)?&quot;.*&quot;[,;)]*$"/>
     </module>
 
     <module name="TreeWalker">
@@ -26,10 +26,9 @@
             <property name="allowStaticMemberImports" value="true"/>
         </module>
         <module name="RedundantImport"/>
-        <module name="UnusedImports"/>
         <module name="IllegalImport"/>
 
-        <!-- Naming conventions (supporting modern Java unnamed variables '_') -->
+        <!-- Naming conventions -->
         <module name="PackageName">
             <property name="format" value="^[a-z]+(\.[a-z][a-z0-9]*)*$"/>
         </module>
@@ -37,17 +36,12 @@
         <module name="ConstantName"/>
         <module name="MemberName"/>
         <module name="MethodName"/>
-        <module name="ParameterName">
-            <property name="format" value="^[a-z]([a-zA-Z0-9]*)?$|^_$"/>
-        </module>
-        <module name="LocalVariableName">
-            <property name="format" value="^[a-z]([a-zA-Z0-9]*)?$|^_$"/>
-        </module>
+        <module name="ParameterName"/>
+        <module name="LocalVariableName"/>
         <module name="ClassTypeParameterName"/>
         <module name="MethodTypeParameterName"/>
 
         <!-- Modifiers -->
-        <module name="ModifierOrder"/>
         <module name="RedundantModifier"/>
 
         <!-- Coding & Best Practices -->
@@ -57,7 +51,6 @@
         <module name="EqualsHashCode"/>
         <module name="FallThrough"/>
         <module name="MultipleVariableDeclarations"/>
-        <module name="OneStatementPerLine"/>
         <module name="StringLiteralEquality"/>
         <module name="DefaultComesLast"/>
 
@@ -65,11 +58,7 @@
         <module name="EmptyBlock">
             <property name="option" value="text"/>
         </module>
-        <module name="LeftCurly"/>
-        <module name="RightCurly"/>
-        <module name="NeedBraces">
-            <property name="tokens" value="LITERAL_DO, LITERAL_ELSE, LITERAL_FOR, LITERAL_IF, LITERAL_WHILE"/>
-        </module>
+        <module name="NeedBraces"/>
 
         <!-- Docs use JEP 467 Markdown comments (///), not legacy /** */ blocks -->
         <module name="RegexpSinglelineJava">

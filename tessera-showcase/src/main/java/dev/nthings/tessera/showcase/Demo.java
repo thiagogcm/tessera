@@ -16,8 +16,6 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocumentSection;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
-import org.jspecify.annotations.Nullable;
 
 /// One showcase section: description, platform features, live example and its Java source.
 final class Demo implements DocumentComponent {
@@ -27,7 +25,6 @@ final class Demo implements DocumentComponent {
   private String summary = "";
   private List<String> features = List.of();
   private final List<DocumentContent> examples = new ArrayList<>();
-  private @Nullable Supplier<List<DocumentContent>> stage;
   private List<String> code = List.of();
   private Section.Surface surface = Section.Surface.CARD;
 
@@ -53,12 +50,6 @@ final class Demo implements DocumentComponent {
   /// Adds examples, portable or document content such as deferred dialogs or footnotes.
   Demo example(DocumentContent... content) {
     examples.addAll(List.of(content));
-    return this;
-  }
-
-  /// Called on each render, so every compilation gets fresh elements.
-  Demo stage(Supplier<List<DocumentContent>> content) {
-    this.stage = content;
     return this;
   }
 
@@ -93,26 +84,20 @@ final class Demo implements DocumentComponent {
 
   @Override
   public DocumentContent expand(DocumentContext context) {
-    var stageItems = new ArrayList<DocumentContent>(examples);
-    var fresh = stage;
-    if (fresh != null) {
-      stageItems.addAll(fresh.get());
-    }
-    var section = Section.of(id, title).surface(surface).description(summary);
-    if (!features.isEmpty()) {
-      section.child(
-          div()
-              .attr("class", "demo-features")
-              .ariaLabel("Platform features")
-              .flex()
-              .flexWrap()
-              .gap(CssLength.rem(0.375))
-              .children(features.stream().map(Formatting::inlineCode)));
-    }
-    var stageElement =
+    var section =
+        Section.of(id, title)
+            .surface(surface)
+            .description(summary)
+            .child(
+                div()
+                    .ariaLabel("Platform features")
+                    .flex()
+                    .flexWrap()
+                    .gap(CssLength.rem(0.375))
+                    .children(features.stream().map(Formatting::inlineCode)));
+    var stage =
         DocumentElement.of(
                 div()
-                    .attr("class", "demo-stage")
                     .flex()
                     .flexCol()
                     .gap(CssLength.rem(1))
@@ -120,13 +105,10 @@ final class Demo implements DocumentComponent {
                     .rounded(CssLength.rem(0.75))
                     .bg(Tokens.SURFACE_CANVAS)
                     .border(Border.hairline(Tokens.BORDER_SUBTLE)))
-            .children(stageItems);
-    if (code.isEmpty()) {
-      return DocumentSection.of(section, stageElement);
-    }
+            .children(examples);
     return DocumentSection.of(
         section,
-        stageElement,
+        stage,
         CodeBlock.ofLines(code.toArray(String[]::new)).filename("Usage").language("java"));
   }
 }

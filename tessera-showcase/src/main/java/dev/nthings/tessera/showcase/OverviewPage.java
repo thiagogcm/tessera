@@ -34,23 +34,24 @@ final class OverviewPage {
 
   private OverviewPage() {}
 
-  static Page page() {
-    return Page.custom(
+  /// The overview, with a card for each of the `areas` pages.
+  static Page page(List<Page> areas) {
+    return new Page(
         "/",
         "Overview",
         "Declarative HTML & CSS components for JDK 25",
         "Tessera compiles Java component trees into static HTML and one layered stylesheet. "
             + "Interactivity comes from the platform — dialogs, popovers, invoker commands, anchor "
             + "positioning, scroll-driven CSS — with automatically bundled search behavior.",
-        () -> content(ShowcaseSite.pages()));
+        List.of(),
+        content(areas));
   }
 
-  private static Element content(List<Page> pages) {
+  private static Element content(List<Page> areas) {
     var cards = new ArrayList<IntoElement>();
-    for (var target : pages.subList(1, pages.size())) {
+    for (var target : areas) {
       var card =
           Card.of(target.navLabel())
-              .scopeId("area-" + target.navLabel().toLowerCase(java.util.Locale.ROOT))
               .headingLevel(2)
               .description(target.demos().size() + " demos")
               .bodyText(target.summary())

@@ -1,9 +1,7 @@
 package dev.nthings.tessera.showcase;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SitePreviewServer;
 import dev.nthings.tessera.compiler.SiteRoute;
@@ -14,38 +12,32 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/// Entry point; the page registry drives routes, navigation, search and pagers.
+/// Entry point; the list of pages drives routes, navigation, search and pagers.
 public final class ShowcaseSite {
-
-  private static final List<Page> PAGES =
-      List.of(
-          OverviewPage.page(),
-          LayoutPage.page(),
-          NavigationPage.page(),
-          OverlaysPage.page(),
-          FormsPage.page(),
-          DataPage.page(),
-          DocsPage.page(),
-          MotionPage.page());
 
   private ShowcaseSite() {}
 
-  static List<Page> pages() {
-    return PAGES;
-  }
-
+  /// Builds every page anew, so [SourceTracking] records the lines that built its elements.
   public static SiteDefinition createDefinition() {
-    var routes = new ArrayList<SiteRoute>();
-    for (var page : PAGES) {
-      routes.add(
-          SiteRoute.of(
-                  page.path(),
-                  PageDocument.of("Tessera — " + page.navLabel(), new Shell(page))
-                      .withDescription(page.summary()))
-              .withNavigation(NavigationMetadata.of(page.navLabel()))
-              .withSearch(SearchMetadata.of(page.title())));
-    }
-    routes.addAll(Catalog.routes());
+    var pages =
+        new ArrayList<>(
+            List.of(
+                LayoutPage.page(),
+                NavigationPage.page(),
+                OverlaysPage.page(),
+                FormsPage.page(),
+                DataPage.page(),
+                DocsPage.page(),
+                MotionPage.page()));
+    pages.addFirst(OverviewPage.page(List.copyOf(pages)));
+    var routes =
+        pages.stream()
+            .map(page ->
+                SiteRoute.of(
+                    page.path(),
+                    PageDocument.of("Tessera — " + page.navLabel(), new Shell(pages, page))
+                        .withDescription(page.summary())))
+            .toList();
     return SiteDefinition.of(routes)
         .withBaseUrl(URI.create("http://localhost:8188"))
         .withAssets(Art.assets());

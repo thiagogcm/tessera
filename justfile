@@ -7,7 +7,6 @@
 #               just explain /overlays/  (print a route's element tree with Java source lines)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
-set windows-shell := ["bash", "-euo", "pipefail", "-c"]
 
 mvn := "./mvnw -B -ntp"
 
@@ -17,7 +16,7 @@ default:
 
 # --- Build --------------------------------------------------------------------
 
-# Compile and package the library jar (skip tests).
+# Package the jars without running tests.
 [group('build')]
 build:
     {{mvn}} -DskipTests clean package
@@ -25,7 +24,7 @@ build:
 # Compile main and test sources without running tests.
 [group('build')]
 compile:
-    {{mvn}} -DskipTests clean test-compile
+    {{mvn}} clean test-compile
 
 # Compile the experimental browser demo with Oracle GraalVM and Binaryen.
 [group('build')]
@@ -40,7 +39,7 @@ wasm-verify:
 # Compile the multi-page showcase static site into target/site.
 [group('build')]
 site output="target/site":
-    {{mvn}} -q compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.ShowcaseSite -Dexec.args="--output {{absolute_path(output)}}"
+    {{mvn}} -q compile exec:java -Dexec.args="--output {{absolute_path(output)}}"
 
 # Build the runnable two-page example from the consumer guide.
 [group('build')]
@@ -50,12 +49,12 @@ guide output="target/guide":
 # Build and serve the multi-page showcase site over HTTP for live browser/DevTools evaluation.
 [group('build')]
 demo port="8080":
-    {{mvn}} -q compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.ShowcaseSite -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
+    {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
 
 # Print one showcase route's element tree with the Java line that built each element.
 [group('build')]
 explain route:
-    {{mvn}} -q compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.ShowcaseSite -Dexec.args="--explain {{route}}"
+    {{mvn}} -q compile exec:java -Dexec.args="--explain {{route}}"
 
 # Remove Maven build outputs.
 [group('build')]
@@ -76,7 +75,7 @@ browsers options="":
 
 # Canonical gate: unit tests, browser E2E, strict compilation, coverage, and quality checks.
 [group('test')]
-verify:
+verify: no-suppress-warnings
     {{mvn}} clean verify
 
 # --- Quality ------------------------------------------------------------------
@@ -96,11 +95,12 @@ format-check:
 no-suppress-warnings:
     #!/usr/bin/env bash
     set -euo pipefail
-    if rg -n '@SuppressWarnings' tessera/src tessera-compiler/src tessera-markdown/src tessera-showcase/src tessera-wasm/src tessera-wasm-showcase/src; then
+    found="$(git grep --untracked -n '@SuppressWarnings' -- '*/src/*' || [ $? -eq 1 ])"
+    if [ -n "$found" ]; then
+        echo "$found" >&2
         echo "ERROR: @SuppressWarnings is forbidden in tessera." >&2
         exit 1
     fi
-    echo "OK: Zero @SuppressWarnings found."
 
 # Report the versions of the tools used by the build.
 [group('quality')]
@@ -113,19 +113,15 @@ doctor:
 
 # --- Release ------------------------------------------------------------------
 
-[group('release')]
-version:
-    @{{mvn}} -q -N help:evaluate -Dexpression=project.version -DforceStdout
-
 # Update the parent and every module, including the opt-in Wasm reactor.
 [group('release')]
 [positional-arguments]
 set-version version:
     {{mvn}} -Pwasm org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$1" -DprocessAllModules -DgenerateBackupPoms=false
 
-# Verify the JVM reactor and stage the two published modules locally.
+# Verify the JVM reactor and stage the three published modules locally.
 [group('release')]
-stage:
+stage: no-suppress-warnings
     {{mvn}} -Ppublication clean deploy
 
 [group('release')]

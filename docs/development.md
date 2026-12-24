@@ -16,7 +16,7 @@ tessera/
 |-- config/                   Checkstyle and SpotBugs rule configurations
 |-- docs/                     User guides and architecture
 |-- justfile                  Local and CI task definitions
-`-- .github/workflows/ci.yml  GitHub Actions verification workflow
+`-- .github/workflows/        GitHub Actions verification and release workflows
 ```
 
 The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-wasm` and `tessera-wasm-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
@@ -43,7 +43,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | Print local tool versions | `just doctor` |
 | Remove Maven build outputs | `just clean` |
 
-`just verify` executes `./mvnw -B -ntp clean verify`:
+`just verify` checks for forbidden `@SuppressWarnings` annotations, then executes `./mvnw -B -ntp clean verify`:
 
 1. Surefire runs unit tests on the classpath during `test`, while module-boundary tests invoke `javac` on the module path to verify consumer access.
 2. Failsafe runs Playwright browser integration tests (`*IT`) during `integration-test` and checks outcomes at `verify`.
@@ -53,7 +53,7 @@ Install Playwright browsers once per machine and whenever the Playwright version
 
 ## Quality checks
 
-The parent [pom.xml](../pom.xml) enforces uniform checks across all five modules:
+The parent [pom.xml](../pom.xml) enforces uniform checks across all six modules:
 
 | Gate | Requirement |
 | --- | --- |
@@ -97,7 +97,7 @@ Inspect static test failures here:
 
 ### Wasm showcase (`tessera-wasm-showcase`)
 
-Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb` and serves them with full deployment response headers (`Content-Security-Policy` and `Speculation-Rules`). Each engine launches once per JVM with a fresh page per test, failing on any undeclared page error, `console.error`, or CSP violation.
+Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb` and serves them with full deployment response headers (`Content-Security-Policy` and `Speculation-Rules`). Each engine launches once per JVM with a fresh browser context per test, failing on any undeclared page error, `console.error`, or CSP violation.
 
 Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-wasm-showcase/target/failsafe-reports/`.
 

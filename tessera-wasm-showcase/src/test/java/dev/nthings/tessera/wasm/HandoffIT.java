@@ -27,7 +27,6 @@ class HandoffIT {
     assertThat(note).isFocused();
 
     release(session, images);
-    assertThat(session.role(AriaRole.COMPLEMENTARY, "Reading tools")).isAttached();
     assertThat(session.text("Loading the reading tools.")).hasCount(0);
     assertThat(note).hasValue("Read chapter five again");
     assertThat(note).isFocused();
@@ -44,7 +43,6 @@ class HandoffIT {
     bookmark.fill("Chapter 4");
 
     release(session, images);
-    assertThat(session.role(AriaRole.COMPLEMENTARY, "Reading tools")).isAttached();
     assertThat(bookmark).hasValue("Chapter 1");
     assertThat(bookmark).isFocused();
     bookmark.fill("Chapter 6");
@@ -63,7 +61,6 @@ class HandoffIT {
     Assertions.assertThat(top(chapter)).isCloseTo(100, within(1.0));
 
     release(session, images);
-    assertThat(session.role(AriaRole.COMPLEMENTARY, "Reading tools")).isAttached();
     Assertions.assertThat(top(chapter)).isCloseTo(100, within(2.0));
   }
 
@@ -74,11 +71,13 @@ class HandoffIT {
     return held;
   }
 
+  /// Lets the held images load and waits for the live view.
   private static void release(Session session, List<Route> held) {
     var page = session.page();
     page.waitForCondition(() -> !held.isEmpty());
     page.unrouteAll();
     held.forEach(Route::resume);
+    assertThat(session.role(AriaRole.COMPLEMENTARY, "Reading tools")).isAttached();
   }
 
   private static double top(Locator element) {

@@ -8,24 +8,14 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
-import com.microsoft.playwright.options.ReducedMotion;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Accessibility")
 class AccessibilityIT {
-
-  /// A route audited in one color scheme.
-  record Audit(String route, ColorScheme scheme) {
-    @Override
-    public String toString() {
-      return route + " in " + scheme.name().toLowerCase(java.util.Locale.ROOT) + " mode";
-    }
-  }
 
   /// Something that opens on top of a page, and how a visitor opens it.
   record Overlay(
@@ -36,10 +26,8 @@ class AccessibilityIT {
     }
   }
 
-  static Stream<Audit> audits() {
-    return SiteSmokeIT.routes().stream()
-        .flatMap(
-            route -> Stream.of(ColorScheme.LIGHT, ColorScheme.DARK).map(s -> new Audit(route, s)));
+  static List<String> routes() {
+    return SiteSmokeIT.routes();
   }
 
   static List<Overlay> overlays() {
@@ -47,12 +35,7 @@ class AccessibilityIT {
         new Overlay(
             "search palette",
             "/",
-            s ->
-                s.page()
-                    .getByRole(
-                        AriaRole.BUTTON,
-                        new Page.GetByRoleOptions().setName(Pattern.compile("^Search")))
-                    .click(),
+            s -> s.button("Search").click(),
             s -> s.page().getByRole(AriaRole.DIALOG)),
         new Overlay(
             "Pages menu", "/", s -> s.button("Pages").click(), s -> s.link("Layout").first()),
@@ -88,57 +71,37 @@ class AccessibilityIT {
             s -> s.page().getByRole(AriaRole.TOOLTIP)));
   }
 
-  /// An overlay audited in dark mode.
-  record DarkOverlay(Overlay overlay) {
-    @Override
-    public String toString() {
-      return overlay + " in dark mode";
-    }
-  }
-
-  @BrowserTest(cases = "audits")
+  @BrowserTest(cases = "routes")
   @DisplayName("pages have no WCAG A/AA violations in light or dark mode")
-  void pagesHaveNoViolations(Session session, Audit audit) {
+  void pagesHaveNoViolations(Session session, String route) {
     // Settled pages: entry animations would otherwise skew contrast.
-    session
-        .page()
-        .emulateMedia(
-            new Page.EmulateMediaOptions()
-                .setColorScheme(audit.scheme())
-                .setReducedMotion(ReducedMotion.REDUCE));
-    var page = session.open(audit.route());
+    session.reducedMotion().open(route);
 
-    assertThat(Axe.violations(page)).as("axe violations on %s", audit).isEmpty();
+    assertNoViolations(session, route);
   }
 
   @BrowserTest(cases = "overlays")
-  @DisplayName("open overlays have no WCAG A/AA violations")
+  @DisplayName("open overlays have no WCAG A/AA violations in light or dark mode")
   void openOverlaysHaveNoViolations(Session session, Overlay overlay) {
-    audit(session, overlay, ColorScheme.LIGHT);
-  }
-
-  @BrowserTest(cases = "darkOverlays")
-  @DisplayName("open overlays have no WCAG A/AA violations in dark mode")
-  void openOverlaysHaveNoViolationsInDarkMode(Session session, DarkOverlay dark) {
-    audit(session, dark.overlay(), ColorScheme.DARK);
-  }
-
-  static Stream<DarkOverlay> darkOverlays() {
-    return overlays().stream().map(DarkOverlay::new);
-  }
-
-  private static void audit(Session session, Overlay overlay, ColorScheme scheme) {
-    session
-        .page()
-        .emulateMedia(
-            new Page.EmulateMediaOptions()
-                .setColorScheme(scheme)
-                .setReducedMotion(ReducedMotion.REDUCE));
-    var page = session.open(overlay.route());
+    session.reducedMotion().open(overlay.route());
     overlay.open().accept(session);
     assertThat(overlay.shown().apply(session)).isVisible();
 
-    assertThat(Axe.violations(page)).as("axe violations with the %s open", overlay).isEmpty();
+    assertNoViolations(session, "the open " + overlay);
+  }
+
+  /// Audits the page as it is now in both color schemes.
+  private static void assertNoViolations(Session session, String subject) {
+    var page = session.page();
+    var softly = new SoftAssertions();
+    for (var scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+      session.colorScheme(scheme);
+      // Controls fade to the colors of the new scheme.
+      page.waitForFunction(
+          "() => !document.getAnimations().some((a) => a instanceof CSSTransition)");
+      softly.assertThat(Axe.violations(page)).as("axe on %s in %s", subject, scheme).isEmpty();
+    }
+    softly.assertAll();
   }
 
   @BrowserTest
@@ -160,7 +123,8 @@ class AccessibilityIT {
   void selectionSurvivesForcedColors(Session session) {
     var page = forcedColors(session).open("/navigation/");
     var nav = session.role(AriaRole.NAVIGATION, "Primary navigation");
-    DisclosureIT.assertUnderlined(page, navLink(nav, "Navigation"), navLink(nav, "Forms"));
+    DisclosureIT.assertUnderlined(
+        page, Session.link(nav, "Navigation"), Session.link(nav, "Forms"));
 
     var java = session.role(AriaRole.TAB, "Java");
     java.scrollIntoViewIfNeeded();
@@ -171,9 +135,7 @@ class AccessibilityIT {
   @DisplayName("in forced colors, the focused search result is visibly focused")
   void searchFocusSurvivesForcedColors(Session session) {
     var page = forcedColors(session).open("/");
-    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("^Search")))
-        .click();
-    var dialog = page.getByRole(AriaRole.DIALOG);
+    var dialog = SearchIT.openSearch(session);
     dialog.getByRole(AriaRole.SEARCHBOX).fill("drawer");
     var first = dialog.getByRole(AriaRole.LINK).first();
     var resting = first.screenshot();
@@ -184,18 +146,10 @@ class AccessibilityIT {
     assertThat(first.screenshot()).as("focused and resting result").isNotEqualTo(resting);
   }
 
-  private static Locator navLink(Locator nav, String name) {
-    return nav.getByRole(
-        AriaRole.LINK, new Locator.GetByRoleOptions().setName(name).setExact(true));
-  }
-
   private static Session forcedColors(Session session) {
     session
         .page()
-        .emulateMedia(
-            new Page.EmulateMediaOptions()
-                .setForcedColors(ForcedColors.ACTIVE)
-                .setReducedMotion(ReducedMotion.REDUCE));
-    return session;
+        .emulateMedia(new Page.EmulateMediaOptions().setForcedColors(ForcedColors.ACTIVE));
+    return session.reducedMotion();
   }
 }

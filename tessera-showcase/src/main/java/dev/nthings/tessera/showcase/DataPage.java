@@ -174,8 +174,8 @@ final class DataPage {
                         row(data("theme"), data("Design tokens as custom properties")),
                         row(data("components"), data("@scope rules per scope name")),
                         row(data("utilities"), data("Content-hashed element styles")),
-                        row(data("interactive"), data("Pseudo-class and motion states")),
-                        row(data("container"), data("Container query overrides"))))))
+                        row(data("container"), data("Container query overrides")),
+                        row(data("interactive"), data("Pseudo-class and motion states"))))))
         .code(
             "DataTable.of(\"Cascade layers\", TableGrid.of(",
             "    head(row(columnHeader(\"Layer\"), columnHeader(\"Contents\"))),",

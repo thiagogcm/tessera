@@ -4,6 +4,7 @@ import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.FetchResult;
@@ -62,11 +63,7 @@ final class ServicesDemo {
                   status = "selection " + selection.start() + "-" + selection.end();
                 })),
             Ui.button("Re-render services", root.update(() -> {})),
-            LiveElement.of(
-                    Elements.button()
-                        .id(opener)
-                        .attr("data-generation", Integer.toString(generation))
-                        .text("Open services dialog"))
+            LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
                 .onClick(() -> host.showModal(dialog))
                 .key("opener-" + generation),
             LiveElement.of(
@@ -86,7 +83,7 @@ final class ServicesDemo {
                           host.afterRender(() -> host.focus(opener));
                         })),
             Ui.button("Toggle menu", () -> host.togglePopover(menu)))
-        .child(Elements.div().id(menu).attr("popover", "manual").text("Menu"))
+        .child(Elements.div().id(menu).popover(PopoverMode.MANUAL).text("Menu"))
         .child(Elements.audio().id(audio).attr("src", "/tone.wav").boolAttr("loop"))
         .children(
             Ui.button(
@@ -120,7 +117,7 @@ final class ServicesDemo {
                 })),
             Ui.button(
                 "Load greeting",
-                () -> host.fetchText("/text", result -> status = formatFetch(result))),
+                () -> host.fetchText("/greeting.txt", result -> status = formatFetch(result))),
             Ui.button(
                 "Load missing page",
                 () -> host.fetchText("/missing", result -> status = formatFetch(result))),

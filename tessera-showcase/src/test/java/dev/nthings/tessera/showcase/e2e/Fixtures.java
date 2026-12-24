@@ -77,7 +77,11 @@ final class Fixtures {
   }
 
   private static CompiledSite indexedSearch() {
-    var palette = SearchPalette.of().index("search-index.json").item("Pages", "/", "Fallback");
+    var palette =
+        SearchPalette.of()
+            .triggerLabel("Search")
+            .index("search-index.json")
+            .item("Pages", "/", "Fallback");
     var body =
         DocumentElement.of(
                 main()

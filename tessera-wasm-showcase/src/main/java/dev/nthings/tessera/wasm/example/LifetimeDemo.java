@@ -4,7 +4,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
-import dev.nthings.tessera.wasm.FetchResult;
 import dev.nthings.tessera.wasm.Host;
 import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
@@ -17,7 +16,6 @@ import java.time.Duration;
 /// in the shared [ActivityLog].
 final class LifetimeDemo {
   private final ActivityLog activity;
-  private final MountedRoot panel = new MountedRoot("lifetime panel");
   private final ElementRef settings = ElementRef.scoped("settings");
   private String host = "lifetime";
   private int ticks;
@@ -34,7 +32,6 @@ final class LifetimeDemo {
     var mounted = BrowserRoot.mount(host, this::view);
     mounted.host().onDispose(() -> activity.record("panel closed"));
     this.host = host;
-    panel.set(mounted);
     return mounted;
   }
 
@@ -62,13 +59,15 @@ final class LifetimeDemo {
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Live.fragment(),
-            preview ? Live.effect("preview", this::loadPreview) : Live.fragment(),
+            preview
+                ? Live.effect("preview", this::loadPreview)
+                : Live.fragment(),
             Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
             Ui.button("Restart auto-refresh", root.update(() -> generation++)),
             Ui.button("Stop auto-refresh", root.update(() -> refreshing = false)),
             Ui.button("Load preview", root.update(() -> preview = true)),
             Ui.button("Cancel preview", root.update(() -> preview = false)),
-            Ui.button("Load report", this::loadReport),
+            Ui.button("Load report", () -> loadReport(root)),
             Ui.button("Open settings", () -> root.host().showModal(settings)),
             LiveElement.of(
                     Elements.dialog()
@@ -87,33 +86,12 @@ final class LifetimeDemo {
 
   /// The preview request belongs to its effect: removing the effect aborts it.
   private void loadPreview(Host effect) {
-    effect.fetchText(
-        "/slow",
-        result -> {
-          switch (result) {
-            case FetchResult.Ok _ -> activity.record("preview loaded");
-            case FetchResult.HttpError(var status, _) ->
-                activity.record("preview failed " + status);
-            case FetchResult.NetworkError _ -> activity.record("preview failed 0");
-          }
-        });
+    effect.fetchText("/slow", _ -> activity.record("preview finished"));
   }
 
   /// The report request belongs to the panel: closing the panel aborts it.
-  private void loadReport() {
+  private void loadReport(BrowserRoot root) {
     activity.record("report requested");
-    panel
-        .get()
-        .host()
-        .fetchText(
-            "/slow",
-            result -> {
-              switch (result) {
-                case FetchResult.Ok _ -> activity.record("report loaded");
-                case FetchResult.HttpError(var status, _) ->
-                    activity.record("report failed " + status);
-                case FetchResult.NetworkError _ -> activity.record("report failed 0");
-              }
-            });
+    root.host().fetchText("/slow", _ -> activity.record("report finished"));
   }
 }

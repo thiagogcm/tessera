@@ -8,11 +8,9 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -54,7 +52,10 @@ public final class WebImageDemo {
                 "broken",
                 host ->
                     BrowserRoot.mount(
-                        host, _ -> LiveContent.of(Elements.section().child(new BrokenPanel())))),
+                        host,
+                        _ -> {
+                          throw new IllegalStateException("Simulated initial render failure");
+                        })),
             Map.entry("app", host -> BrowserRoot.mount(host, home::view)),
             Map.entry(
                 "notes",
@@ -130,13 +131,6 @@ public final class WebImageDemo {
         liveMeter++;
         animate(host, frames - 1);
       });
-    }
-  }
-
-  private record BrokenPanel() implements Component {
-    @Override
-    public IntoElement expand(ViewContext context) {
-      throw new IllegalStateException("Simulated initial render failure");
     }
   }
 

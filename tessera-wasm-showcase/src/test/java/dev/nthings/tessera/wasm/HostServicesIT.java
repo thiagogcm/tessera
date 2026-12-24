@@ -69,7 +69,7 @@ class HostServicesIT {
     session.open("/services/");
     var opener = session.button("Open services dialog");
     opener.click();
-    var dialog = dialog(session, "Services dialog");
+    var dialog = session.dialog("Services dialog");
     assertThat(dialog).isVisible();
     var renders = dialog.getByText("Renders:").textContent();
     session.button("Re-render inside dialog").click();
@@ -87,7 +87,7 @@ class HostServicesIT {
     session.open("/services/");
     session.button("Open services dialog").click();
     session.button("Close and replace opener").click();
-    assertThat(dialog(session, "Services dialog")).isHidden();
+    assertThat(session.dialog("Services dialog")).isHidden();
     assertThat(session.button("Open services dialog")).isFocused();
   }
 
@@ -124,7 +124,7 @@ class HostServicesIT {
     session.open("/services/");
     session.button("Remind me in 5 seconds").click();
     page.clock().runFor(5_000);
-    var reminder = dialog(session, "Confirm later");
+    var reminder = session.dialog("Confirm later");
     assertThat(reminder).isVisible();
     page.keyboard().press("Escape");
     assertThat(reminder).isHidden();
@@ -133,19 +133,11 @@ class HostServicesIT {
     session.button("Remind me through a stale reference").click();
     page.clock().runFor(5_000);
     session.awaitError("not bound");
-    assertThat(dialog(session, "Stale later")).isHidden();
+    assertThat(session.dialog("Stale later")).isHidden();
     Assertions.assertThat(session.errors()).hasSize(1);
   }
 
   private static Locator status(Session session) {
     return session.page().getByRole(AriaRole.STATUS);
-  }
-
-  private static Locator dialog(Session session, String name) {
-    return session
-        .page()
-        .getByRole(
-            AriaRole.DIALOG,
-            new Page.GetByRoleOptions().setName(name).setExact(true).setIncludeHidden(true));
   }
 }

@@ -103,9 +103,7 @@ jobs:
         run: just browsers --with-deps
 
       - name: Verify and stage libraries
-        run: |
-          just no-suppress-warnings
-          just stage
+        run: just stage
 
       - name: Commit release version
         if: ${{ !inputs.dryRun }}

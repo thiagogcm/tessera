@@ -75,7 +75,7 @@ final class ComposeDemo {
   private LiveElement input(BrowserRoot root, String name) {
     return LiveElement.of(Forms.input(name, InputType.TEXT).ariaLabel(name))
         .bindValue(values.getOrDefault(name, ""))
-        .onValueChange(value -> root.update(() -> values.put(name, value)).run())
+        .onValueChange(value -> values.put(name, value))
         .on(
             Events.KEYDOWN,
             event -> {

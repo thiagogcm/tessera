@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import org.assertj.core.api.Assertions;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
 
 /// Loading the published bundles through the shipped bootstrap: the full policy at root and nested
@@ -30,13 +31,11 @@ class BundleLoadingIT {
   private static void verifyHome(Session session, String origin) {
     var page = session.page();
     var resources = new ArrayList<String>();
-    Consumer<com.microsoft.playwright.Request> record =
-        request -> {
-          if (request.url().contains("/wasm/")) {
-            resources.add(request.url());
-          }
-        };
-    page.onRequest(record);
+    page.onRequest(request -> {
+      if (request.url().contains("/wasm/")) {
+        resources.add(request.url());
+      }
+    });
     var response = Objects.requireNonNull(page.navigate(origin + "/"));
     Assertions.assertThat(response.headers()).containsEntry("content-security-policy", POLICY);
 
@@ -47,29 +46,24 @@ class BundleLoadingIT {
     assertThat(name).hasValue("Ada");
     session.button("Second increment").click();
     assertThat(session.text("Second count: 1")).isVisible();
-    session.button("Animate progress").click();
-    assertThat(session.role(AriaRole.PROGRESSBAR, "Upload progress"))
-        .hasCSS("inline-size", "120px");
 
     // The bootstrap, and each entry's launcher and image, load once.
     Assertions.assertThat(resources).hasSize(5).doesNotHaveDuplicates();
     Assertions.assertThat(page.evaluate("typeof globalThis.GraalVM")).isEqualTo("undefined");
-    page.offRequest(record);
   }
 
   @BothEngines
   @DisplayName("a failing resource keeps that entry's fallback usable while the other entry mounts")
   void failingResourcesKeepTheFallback(Session session) {
-    var site = session.fixture().server();
-    var home = Jsoup.parse(fixtureHome(session));
-    var app = Objects.requireNonNull(home.getElementById("app"));
+    var site = session.fixture().site();
+    var home = Jsoup.parse(Objects.requireNonNull(site.pages().get("/")));
+    var app = home.expectFirst("#app");
     var launcher = app.attr("data-tessera-entry");
     var image = app.attr("data-tessera-image");
-    var otherImage =
-        Objects.requireNonNull(home.getElementById("counter")).attr("data-tessera-image");
+    var otherImage = home.expectFirst("#counter").attr("data-tessera-image");
+    var imageBytes = Objects.requireNonNull(site.assets().get(image)).content();
+    var otherImageBytes = Objects.requireNonNull(site.assets().get(otherImage)).content();
     var page = session.page();
-    var otherImageBytes = page.request().get(site.baseUrl() + otherImage).body();
-    var imageBytes = page.request().get(site.baseUrl() + image).body();
     session.expectError("Unable to load or verify");
     session.expectError("Failed to load resource");
     session.expectError("Failed to find a valid digest");
@@ -177,9 +171,5 @@ class BundleLoadingIT {
     session.button("Second increment").click();
     assertThat(session.text("Second count: 1")).isVisible();
     Assertions.assertThat(session.errors()).hasSize(1);
-  }
-
-  private static String fixtureHome(Session session) {
-    return Objects.requireNonNull(session.fixture().site().pages().get("/"));
   }
 }

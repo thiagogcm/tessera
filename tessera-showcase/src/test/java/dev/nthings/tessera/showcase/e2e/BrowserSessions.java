@@ -2,13 +2,13 @@ package dev.nthings.tessera.showcase.e2e;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Playwright;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -35,7 +35,7 @@ final class BrowserSessions implements TestTemplateInvocationContextProvider {
 
   @Override
   public boolean supportsTestTemplate(ExtensionContext context) {
-    return context.getTestMethod().map(m -> m.isAnnotationPresent(BrowserTest.class)).orElse(false);
+    return true;
   }
 
   @Override
@@ -50,32 +50,25 @@ final class BrowserSessions implements TestTemplateInvocationContextProvider {
                 .mapToObj(index -> new Run(engine, cases.get(index), index)));
   }
 
+  /// The values of the `factory` method, or one null for a test without cases.
   private static List<@Nullable Object> cases(Class<?> testClass, String factory) {
-    var cases = new ArrayList<@Nullable Object>();
     if (factory.isEmpty()) {
-      cases.add(null);
-      return cases;
+      return Collections.singletonList(null);
     }
     try {
-      Method source = testClass.getDeclaredMethod(factory);
-      source.setAccessible(true);
-      var values = source.invoke(null);
-      if (values instanceof Stream<?> stream) {
-        stream.forEach(cases::add);
-      } else if (values instanceof Collection<?> collection) {
-        cases.addAll(collection);
-      } else {
-        throw new IllegalStateException(factory + " must return a Stream or a Collection");
-      }
+      return List.copyOf((List<?>) testClass.getDeclaredMethod(factory).invoke(null));
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException("Cannot read cases from " + factory, e);
     }
-    return cases;
   }
 
-  /// One engine and case of a [BrowserTest].
+  /// One engine and case of a [BrowserTest]: opens its session before the test, and checks and
+  /// closes it afterwards.
   private record Run(Engine engine, @Nullable Object testCase, int index)
-      implements TestTemplateInvocationContext {
+      implements TestTemplateInvocationContext,
+          BeforeEachCallback,
+          AfterTestExecutionCallback,
+          ParameterResolver {
 
     @Override
     public String getDisplayName(int invocationIndex) {
@@ -84,27 +77,20 @@ final class BrowserSessions implements TestTemplateInvocationContextProvider {
 
     @Override
     public List<Extension> getAdditionalExtensions() {
-      return List.of(new Lifecycle(this));
+      return List.of(this);
     }
-  }
-
-  /// Opens the run's session before the test, and checks and closes it afterwards.
-  private record Lifecycle(Run run)
-      implements BeforeEachCallback, AfterTestExecutionCallback, ParameterResolver {
 
     @Override
     public void beforeEach(ExtensionContext context) {
-      var browser = Browsers.shared(context).browser(run.engine());
+      var browser = Browsers.shared(context).browser(engine);
       var site = PublishedSite.shared(context);
-      context
-          .getStore(NAMESPACE)
-          .put(Session.class, new Session(run.engine(), browser, site.baseUrl()));
+      context.getStore(NAMESPACE).put(Session.class, new Session(engine, browser, site.baseUrl()));
     }
 
     @Override
     public boolean supportsParameter(ParameterContext parameter, ExtensionContext context) {
       var type = parameter.getParameter().getType();
-      return type == Session.class || (run.testCase() != null && type.isInstance(run.testCase()));
+      return type == Session.class || (testCase != null && type.isInstance(testCase));
     }
 
     @Override
@@ -112,11 +98,7 @@ final class BrowserSessions implements TestTemplateInvocationContextProvider {
       if (parameter.getParameter().getType() == Session.class) {
         return session(context);
       }
-      var value = run.testCase();
-      if (value == null) {
-        throw new IllegalStateException("No case for " + parameter.getParameter());
-      }
-      return value;
+      return Objects.requireNonNull(testCase);
     }
 
     @Override
@@ -145,14 +127,13 @@ final class BrowserSessions implements TestTemplateInvocationContextProvider {
 
     private Path artifacts(ExtensionContext context) {
       var name = context.getRequiredTestMethod().getName();
-      if (run.testCase() != null) {
-        name +=
-            "-" + run.index() + "-" + run.testCase().toString().replaceAll("[^A-Za-z0-9-]+", "_");
+      if (testCase != null) {
+        name += "-" + index + "-" + testCase.toString().replaceAll("[^A-Za-z0-9-]+", "_");
       }
       return Path.of(
           "target",
           "playwright",
-          run.engine().toString(),
+          engine.toString(),
           context.getRequiredTestClass().getSimpleName(),
           name);
     }

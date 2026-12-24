@@ -8,7 +8,10 @@ import dev.nthings.tessera.components.BulletList;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Formatting;
+import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.document.Documents;
@@ -25,11 +28,36 @@ final class OverlaysPage {
         "Overlays & top layer",
         "Dialogs, drawers, popovers and tooltips rendered in the browser's top layer, opened by "
             + "declarative invoker commands and animated in and out with @starting-style.",
-        Catalog.MODAL.documentation(),
+        modal(),
         drawer(),
-        Catalog.POPOVER.documentation(),
+        popover(),
         tooltip(),
         searchPalette());
+  }
+
+  private static Demo modal() {
+    var modal =
+        Modal.of("Publish release?")
+            .scopeId("publish")
+            .description("A native <dialog> opened with command=\"show-modal\".")
+            .bodyText(
+                "Press Escape or click the backdrop to dismiss — closedby=\"any\" handles both.")
+            .closeLabel("Got it");
+    return Demo.of("modal", "Modal dialog")
+        .summary(
+            "A modal <dialog> with light dismiss. The trigger's commandfor is resolved by the "
+                + "compiler to the dialog's scoped id.")
+        .features(
+            "command=\"show-modal\"", "<dialog closedby=\"any\">", "@starting-style", "::backdrop")
+        .example(
+            div()
+                .child(
+                    Button.of("Open modal").command(modal.dialogRef(), BuiltinCommand.SHOW_MODAL)),
+            Documents.deferred(modal, 10))
+        .code(
+            "var modal = Modal.of(\"Publish release?\").scopeId(\"publish\").closeLabel(\"Got it\");",
+            "Button.of(\"Open modal\").command(modal.dialogRef(), BuiltinCommand.SHOW_MODAL);",
+            "Documents.deferred(modal, 10);");
   }
 
   private static Demo drawer() {
@@ -62,6 +90,25 @@ final class OverlaysPage {
         .code(
             "var drawer = Drawer.of(\"Filters\").side(Drawer.Side.INLINE_START);",
             "Button.of(\"Open drawer\").command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL);");
+  }
+
+  private static Demo popover() {
+    var panel = ElementRef.scoped("panel");
+    return Demo.of("popover", "Popover")
+        .summary(
+            "Any element can become a light-dismiss popover. The button references it through an "
+                + "ElementRef, so the id link is checked at compile time.")
+        .features("popover=\"auto\"", "command=\"toggle-popover\"", "ElementRef")
+        .example(
+            Button.of("Toggle popover").command(panel, BuiltinCommand.TOGGLE_POPOVER),
+            Demo.surface(
+                    div().id(panel).popover(PopoverMode.AUTO).p(CssLength.rem(1)),
+                    CssLength.rem(0.75))
+                .text("Click outside or press Escape to close."))
+        .code(
+            "var panel = ElementRef.scoped(\"panel\");",
+            "Button.of(\"Toggle popover\").command(panel, BuiltinCommand.TOGGLE_POPOVER);",
+            "div().id(panel).popover(PopoverMode.AUTO).text(\"…\");");
   }
 
   private static Demo tooltip() {

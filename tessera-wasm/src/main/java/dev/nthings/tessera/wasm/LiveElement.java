@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /// LiveElement.of(Button.of("Save")).onClick(root.update(this::save));
 /// LiveElement.of(Forms.input("name", InputType.TEXT)).bindValue(name).onValueChange(value -> name = value);
 /// ```
-public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
+public final class LiveElement implements LiveContent, FluentBuilder<LiveElement> {
 
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
@@ -43,14 +43,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return new LiveElement(host.toTagElement());
   }
 
-  /// Wraps `host` and runs `configure` on the resulting live element, allowing mixed portable and
-  /// live children and bindings to be attached in one block.
-  public static LiveElement of(TagHost host, Consumer<LiveElement> configure) {
-    var element = of(host);
-    configure.accept(element);
-    return element;
-  }
-
   @Override
   public LiveElement self() {
     return this;
@@ -61,12 +53,12 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// A handler for the same type and phase replaces the previous one. Re-rendering rebinds the
   /// current handler, so it may capture the state of the render that created it.
   ///
-  /// On an input or textarea, the [Events#INPUT] handler also runs when an IME composition ends,
-  /// with the event type `compositionend` and the committed text: browsers dispatch the
-  /// composition's last `input` event while [ControlState#composing()] is still true.
+  /// On an input or textarea, one more [Events#INPUT] event follows the end of an IME composition,
+  /// carrying the committed text: browsers dispatch the composition's own last `input` event while
+  /// [ControlState#composing()] is still true.
   public <E extends BrowserEvent> LiveElement on(
       EventType<E> event, Consumer<E> handler, EventOption... options) {
-    return listen(EventListener.of(event, options, handler, null));
+    return listen(EventListener.of(event, handler, null, options));
   }
 
   private LiveElement listen(EventListener listener) {
@@ -111,7 +103,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.INPUT,
-            new EventOption[0],
             event -> handler.accept(event.control().value()),
             ControlProperties.Kind.VALUE));
   }
@@ -121,7 +112,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.CHANGE,
-            new EventOption[0],
             event -> handler.accept(event.control().checked()),
             ControlProperties.Kind.CHECKED));
   }
@@ -131,7 +121,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.INPUT,
-            new EventOption[0],
             event -> handler.accept(event.control().selectedValues()),
             ControlProperties.Kind.SELECTION));
   }
@@ -143,7 +132,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
 
   /// Adds live `child` as the next child. Throws IllegalStateException for a void host.
   public LiveElement child(LiveContent child) {
-    return append(LivePlacement.capture(child));
+    return append(LiveTree.capture(child));
   }
 
   /// Adds a text child, escaped on output.
@@ -163,7 +152,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// Adds each live child in order.
   public LiveElement children(LiveContent... children) {
     for (var child : children) {
-      append(LivePlacement.capture(child));
+      append(LiveTree.capture(child));
     }
     return this;
   }
@@ -171,7 +160,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// Adds each live child in iteration order.
   public LiveElement children(Collection<? extends LiveContent> children) {
     for (var child : children) {
-      append(LivePlacement.capture(child));
+      append(LiveTree.capture(child));
     }
     return this;
   }
@@ -191,6 +180,11 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   LiveElement widget(WidgetBinding binding) {
     widget = binding;
     return this;
+  }
+
+  @Override
+  public LiveTree intoLiveTree() {
+    return new LiveTree(capture());
   }
 
   LiveNode.Host<LiveBehavior> capture() {

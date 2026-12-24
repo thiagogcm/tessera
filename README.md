@@ -66,7 +66,7 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 | --- | --- |
 | Understand modules, package boundaries, content families, and CSS layers | [Architecture](docs/architecture.md) |
 | Follow static page preparation, site validation, and resource emission | [Compiler internals](docs/compiler.md) |
-| Follow DOM reconciliation, commit ownership, lifecycles, and style ledgers | [Browser runtime internals](docs/browser-internals.md) |
+| Follow DOM reconciliation, commit phases, root lifecycle, and embedded styles | [Browser runtime internals](docs/browser-internals.md) |
 | Run builds, quality gates, browser suites, and doc checks | [Development](docs/development.md) |
 | Stage and publish a release | [Release guide](RELEASE.md) |
 

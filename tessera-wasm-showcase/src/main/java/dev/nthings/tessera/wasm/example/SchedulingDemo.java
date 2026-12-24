@@ -13,7 +13,6 @@ import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
-import dev.nthings.tessera.wasm.MountOptions;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,8 +29,7 @@ final class SchedulingDemo {
   private int partialUpdates;
 
   BrowserRoot mount(String host) {
-    return BrowserRoot.mount(
-        host, this::view, MountOptions.DEFAULT.withScheduling(new BrowserRoot.Scheduling(2, 8)));
+    return BrowserRoot.mount(host, this::view);
   }
 
   private LiveContent view(LiveContext context) {

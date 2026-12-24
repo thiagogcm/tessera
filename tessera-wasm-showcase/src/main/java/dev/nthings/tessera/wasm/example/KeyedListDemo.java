@@ -69,11 +69,9 @@ public final class KeyedListDemo {
             feed
                 ? Live.effect(
                     "feed",
-                    lifetime ->
-                        root.host()
-                            .within(lifetime)
-                            .interval(
-                                Duration.ofMinutes(1), () -> keys.addFirst("item-" + nextKey++)))
+                    host ->
+                        host.interval(
+                            Duration.ofMinutes(1), () -> keys.addFirst("item-" + nextKey++)))
                 : Live.fragment())
         .child(
             LiveElement.of(Elements.div().flex().gap(Tokens.SPACE_2))

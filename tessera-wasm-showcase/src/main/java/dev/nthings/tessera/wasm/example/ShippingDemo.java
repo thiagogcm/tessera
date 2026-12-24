@@ -39,11 +39,7 @@ final class ShippingDemo {
     return LiveElement.of(Elements.section().ariaLabel("Shipping"))
         .child(
             Live.effect(
-                "options",
-                lifetime ->
-                    root.host()
-                        .within(lifetime)
-                        .timeout(Duration.ofMinutes(1), () -> loaded = true)))
+                "options", host -> host.timeout(Duration.ofMinutes(1), () -> loaded = true)))
         .child(Elements.p().role(Role.STATUS).text("Delivery: " + delivery))
         .child(group)
         .child(Field.of("Country", country));

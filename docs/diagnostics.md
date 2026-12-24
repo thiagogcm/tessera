@@ -109,7 +109,7 @@ A backend checks a `Theme` once, where it accepts it, before anything renders:
 | Backend | Entry point | A failing theme |
 | --- | --- | --- |
 | Static compiler | `Compiler.forSite().withTheme(theme)` or `Compiler.forPage().withTheme(theme)` | Throws `CompilationException` with one `theme-contrast` diagnostic per failing pair and scheme. |
-| Browser root | `MountOptions.withTheme(theme)` (the `MountOptions` constructor) | Throws `IllegalArgumentException` listing the same diagnostics. Inside a `BrowserEntry` mount it is reported as a failed mount in the browser console, and the host keeps its fallback content. |
+| Browser root | `BrowserRoot.mount(host, view, theme)` | Throws `IllegalArgumentException` listing the same diagnostics. Inside a `BrowserEntry` mount it is reported as a failed mount in the browser console, and the host keeps its fallback content. |
 
 ```text
 [theme-contrast] the solid accent label color (#ffffff) on --accent-primary (#008c2f) has a contrast ratio of 4.36:1 in the light scheme, below the WCAG AA minimum of 4.5:1 for text in accent solid buttons and badges

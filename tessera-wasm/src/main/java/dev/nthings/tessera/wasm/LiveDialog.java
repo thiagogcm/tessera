@@ -9,7 +9,6 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.DialogParts;
-import java.util.ArrayDeque;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
@@ -57,7 +56,8 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
     return this;
   }
 
-  /// Chooses modal or non-modal openings. Defaults to modal for a closed portable dialog.
+  /// Chooses modal or non-modal openings; a change applies from the next one. Defaults to modal for
+  /// a closed portable dialog.
   public LiveDialog mode(Mode mode) {
     this.mode = mode;
     return this;
@@ -100,14 +100,18 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
         WidgetBridge.scope(dialog),
         scope -> {
           var dialogParts = parts.apply(scope);
+          var openingMode =
+              mode != null ? mode : dialogParts.opened() ? Mode.NON_MODAL : Mode.MODAL;
           return LiveElement.of(dialogParts.host())
-              .widget(new Binding(mode, open, dialogParts.opened(), fallback, opening, dismissal));
+              .widget(
+                  new Binding(
+                      openingMode, open, dialogParts.opened(), fallback, opening, dismissal));
         });
   }
 
   /// `opened` is whether the portable dialog was authored open.
   private record Binding(
-      @Nullable Mode mode,
+      Mode mode,
       @Nullable Boolean open,
       boolean opened,
       @Nullable ElementRef fallback,
@@ -120,102 +124,74 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
     }
   }
 
-  private record Closure(long session, boolean application, @Nullable JSObject opener) {}
-
   private static final class Controller extends WidgetController {
     private Binding binding;
-    private final Mode initialMode;
-    private final ArrayDeque<Closure> closing = new ArrayDeque<>();
-    private long session;
+
+    /// What had focus when the dialog opened, or the invoker that requested it, until focus
+    /// returns.
     private @Nullable JSObject opener;
-    private @Nullable JSObject invoker;
-    private boolean changing;
+
+    /// Whether the dialog closed otherwise than through its binding, until the `close` event, which
+    /// the browser dispatches in a later task, reports the dismissal.
+    private boolean dismissed;
 
     Controller(JSObject node, BrowserRoot root, Binding binding) {
       super(node, root);
       this.binding = binding;
-      this.initialMode = binding.opened() ? Mode.NON_MODAL : Mode.MODAL;
       listen(node, "beforetoggle", this::beforeToggle);
       listen(node, "command", this::command);
       listen(node, "cancel", this::cancel);
       listen(node, "close", _ -> closed());
       // A browser-owned dialog authored open starts open, like the portable `open` attribute.
       if (binding.open() == null && binding.opened()) {
-        changing = true;
-        try {
-          show(Mode.NON_MODAL);
-        } finally {
-          changing = false;
-        }
+        Dom.show(node);
       }
     }
 
     @Override
     void update(WidgetBinding next) {
       binding = (Binding) next;
-      var isOpen = Dom.flag(node, "open");
-      var wanted = binding.open();
-      var shouldOpen = wanted == null ? isOpen : wanted;
-      var modeChanged =
-          wanted != null && isOpen && Dom.isModal(node) != (openingMode() == Mode.MODAL);
-      var previousOpener = opener;
-      changing = true;
-      try {
-        if (isOpen && (!shouldOpen || modeChanged)) {
-          Dom.closeDialog(node, "");
-        }
-        if (shouldOpen && (!isOpen || modeChanged) && !root.closed()) {
-          if (modeChanged) {
-            invoker = previousOpener;
-          }
-          show(openingMode());
-        } else if (!shouldOpen && isOpen && !root.closed()) {
-          restoreFocus(previousOpener);
-        }
-      } finally {
-        invoker = null;
-        changing = false;
+      var open = binding.open();
+      // A dismissal reaches the application first; the render it requests then applies the answer.
+      if (open == null || dismissed || open == Dom.flag(node, "open")) {
+        return;
+      }
+      if (open) {
+        show();
+      } else {
+        Dom.closeDialog(node);
+        returnFocus();
       }
     }
 
     private void beforeToggle(JSObject event) {
-      if (Dom.eventString(event, "newState").equals("closed")) {
-        closing.addLast(new Closure(session, changing, opener));
-        opener = null;
-        return;
-      }
-      if (!changing && Boolean.FALSE.equals(binding.open())) {
+      var closedByBinding = Boolean.FALSE.equals(binding.open());
+      if (Dom.string(event, "newState").equals("closed")) {
+        dismissed = !closedByBinding;
+      } else if (closedByBinding) {
         Dom.preventDefault(event);
-        return;
+      } else if (opener == null) {
+        opener = Dom.activeElement();
       }
-      session++;
-      var source = WidgetDom.source(event);
-      opener = invoker != null ? invoker : source != null ? source : Dom.activeElement();
-      invoker = null;
     }
 
     private void command(JSObject event) {
       if (Dom.flag(event, "defaultPrevented")
-          || !Dom.eventString(event, "command").equals("show-modal")
+          || !Dom.string(event, "command").equals("show-modal")
           || Dom.flag(node, "open")) {
         return;
       }
       Dom.preventDefault(event);
-      invoker = WidgetDom.source(event);
+      opener = Dom.object(event, "source");
       if (binding.open() == null) {
-        show(openingMode());
+        show();
       } else {
-        notifyApplication(binding.opening());
+        root.update(binding.opening()).run();
       }
     }
 
-    private Mode openingMode() {
-      var mode = binding.mode();
-      return mode == null ? initialMode : mode;
-    }
-
-    private void show(Mode mode) {
-      if (mode == Mode.MODAL) {
+    private void show() {
+      if (binding.mode() == Mode.MODAL) {
         Dom.showModal(node);
       } else {
         Dom.show(node);
@@ -227,57 +203,53 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
           && Dom.flag(event, "cancelable")
           && !Dom.flag(event, "defaultPrevented")) {
         Dom.preventDefault(event);
-        notifyApplication(binding.dismissal());
+        root.update(binding.dismissal()).run();
       }
     }
 
     private void closed() {
-      var closed = closing.pollFirst();
-      if (closed == null || closed.application()) {
-        return;
+      if (dismissed) {
+        dismissed = false;
+        if (!Dom.flag(node, "open")) {
+          returnFocus();
+        }
+        root.update(binding.dismissal()).run();
       }
-      if (closed.session() == session && !Dom.flag(node, "open")) {
-        restoreFocus(closed.opener());
-      }
-      notifyApplication(binding.dismissal());
     }
 
-    /// Returns focus to `target`, the opener, or to the fallback when the opener is gone, is the
-    /// document itself (the dialog opened with nothing focused) or cannot take focus, such as a
-    /// button disabled while the dialog was open.
-    private void restoreFocus(@Nullable JSObject target) {
-      if (target != null
-          && !WidgetDom.noFocus(target)
-          && Dom.flag(target, "isConnected")
-          && !WidgetDom.contains(node, target)) {
-        WidgetDom.focus(target);
-        if (Dom.isActiveElement(target)) {
+    /// Completes the browser's own focus return after the dialog closed. When focus is still in the
+    /// dialog or on the document, because the dialog opened with nothing focused or its opener is
+    /// gone or disabled, focuses the opener if it can take focus, else the fallback. Focus that
+    /// moved elsewhere stays there.
+    private void returnFocus() {
+      var target = opener;
+      opener = null;
+      var active = Dom.activeElement();
+      if (!Dom.noFocus(active) && !WidgetDom.contains(node, active)) {
+        return;
+      }
+      if (target != null && !Dom.noFocus(target)) {
+        Dom.returnFocus(target);
+        if (Dom.same(Dom.activeElement(), target)) {
           return;
         }
       }
       var fallback = binding.fallback();
-      if (fallback != null) {
-        var replacement = root.findReference(fallback);
-        if (replacement != null) {
-          WidgetDom.focus(replacement);
-        }
+      var replacement = fallback == null ? null : root.findReference(fallback);
+      if (replacement != null) {
+        Dom.returnFocus(replacement);
       }
     }
 
+    /// A removed dialog gets no focus return from the browser.
     @Override
     void dispose() {
       if (Dom.flag(node, "open")) {
-        Dom.closeDialog(node, "");
-        restoreFocus(opener);
-      } else {
-        var pending = closing.peekLast();
-        if (pending != null && !pending.application() && pending.session() == session) {
-          restoreFocus(pending.opener());
-        }
+        Dom.closeDialog(node);
       }
-      opener = null;
-      invoker = null;
-      closing.clear();
+      if (opener != null) {
+        returnFocus();
+      }
     }
   }
 }

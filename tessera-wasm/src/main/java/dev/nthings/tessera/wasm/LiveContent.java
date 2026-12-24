@@ -14,7 +14,7 @@ public interface LiveContent {
 
   /// Portable `content` placed as live content. It is lowered when this method is called.
   static LiveTree of(IntoElement content) {
-    return new LivePlacement(new LiveNode.Portable<>(content.intoElement()));
+    return new LiveTree(new LiveNode.Portable<>(content.intoElement()));
   }
 
   /// Gives this content a stable identity among its siblings, so a browser root keeps its DOM,
@@ -23,6 +23,6 @@ public interface LiveContent {
   /// describes. Calling `key` again replaces the key. Throws IllegalArgumentException if `key` is
   /// blank.
   default LiveTree key(String key) {
-    return new LivePlacement(LivePlacement.capture(this).key(key));
+    return new LiveTree(LiveTree.capture(this).key(key));
   }
 }

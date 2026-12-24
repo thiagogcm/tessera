@@ -11,6 +11,6 @@ public interface LiveComponent extends LiveContent {
 
   @Override
   default LiveTree intoLiveTree() {
-    return LivePlacement.component(getClass(), this::expand);
+    return LiveTree.component(getClass(), this::expand);
   }
 }

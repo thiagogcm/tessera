@@ -51,20 +51,15 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
 
   @Override
   LiveContent expand(LiveContext context) {
-    var controlled = this.controlled;
-    var selection = selected;
-    var request = this.request;
     return new WidgetScope(
         WidgetBridge.scope(tabs),
         scope -> {
-          var parts = WidgetBridge.tabs(tabs, scope, controlled, selection);
-          return LiveElement.of(parts.host())
-              .widget(new Binding(parts, controlled, selection, request));
+          var parts = WidgetBridge.tabs(tabs, scope, controlled, selected);
+          return LiveElement.of(parts.host()).widget(new Binding(parts, controlled, request));
         });
   }
 
-  private record Binding(
-      TabsParts parts, boolean controlled, @Nullable String selection, Consumer<String> request)
+  private record Binding(TabsParts parts, boolean controlled, Consumer<String> request)
       implements WidgetBinding {
     @Override
     public WidgetController create(JSObject node, BrowserRoot root) {
@@ -94,7 +89,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
           node,
           "focusout",
           event -> {
-            if (nodesOf(WidgetDom.related(event)) == null) {
+            if (nodesOf(Dom.object(event, "relatedTarget")) == null) {
               state = state.withStop(state.selected());
               apply();
             }
@@ -131,9 +126,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
       binding = (Binding) next;
       var previous = state;
       state =
-          binding.controlled()
-              ? TabSelection.of(tabs, binding.selection())
-              : previous.withTabs(tabs);
+          binding.controlled() ? TabSelection.of(tabs, parts.selected()) : previous.withTabs(tabs);
       var focused = focusToRestore(focusedBeforePatch, Nodes::button);
       focusedBeforePatch = null;
       if (focused != null) {
@@ -142,7 +135,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
       apply();
       var stop = state.stop();
       if (focused != null && stop != null) {
-        WidgetDom.focus(button(stop));
+        Dom.returnFocus(button(stop));
       }
     }
 
@@ -151,13 +144,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
     }
 
     private @Nullable Nodes nodesOf(@Nullable JSObject button) {
-      if (button == null) {
-        return null;
-      }
-      return nodes.stream()
-          .filter(tab -> WidgetDom.same(tab.button(), button))
-          .findFirst()
-          .orElse(null);
+      return itemAt(nodes, Nodes::button, button);
     }
 
     /// The key of the enabled tab `event` happened on, or `null`.
@@ -178,11 +165,11 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
     }
 
     private void navigate(JSObject event) {
-      if (WidgetDom.skipKey(event)) {
+      if (WidgetDom.skip(event)) {
         return;
       }
       var from = eventTab(event);
-      var move = from == null ? null : move(Dom.eventString(event, "key"));
+      var move = from == null ? null : move(Dom.string(event, "key"));
       if (from == null || move == null) {
         return;
       }
@@ -213,7 +200,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
       state = binding.controlled() ? state.withStop(key) : state.select(key);
       apply();
       if (changed) {
-        notifyApplication(() -> binding.request().accept(key));
+        root.update(() -> binding.request().accept(key)).run();
       }
     }
 

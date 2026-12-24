@@ -7,6 +7,6 @@ abstract class BuiltinLiveComponent implements LiveContent {
 
   @Override
   public final LiveTree intoLiveTree() {
-    return LivePlacement.component(getClass(), this::expand);
+    return LiveTree.component(getClass(), this::expand);
   }
 }

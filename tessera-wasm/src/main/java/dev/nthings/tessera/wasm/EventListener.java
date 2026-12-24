@@ -1,42 +1,32 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.wasm.ControlProperties.Kind;
-import dev.nthings.tessera.wasm.EventType.Source;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-/// Backend-facing: a Java event handler bound with [LiveElement#on], with its native options.
-record EventListener(String type, Flags flags, Consumer<Source> handler, @Nullable Kind observed) {
-
-  record Flags(boolean capture, boolean passive, boolean once) {
-    static Flags of(EventOption... options) {
-      var capture = false;
-      var passive = false;
-      var once = false;
-      for (var option : options) {
-        switch (option) {
-          case CAPTURE -> capture = true;
-          case PASSIVE -> passive = true;
-          case ONCE -> once = true;
-        }
-      }
-      return new Flags(capture, passive, once);
-    }
-  }
+/// Backend-facing: a Java event handler bound with [LiveElement#on], with its native options and
+/// the form property it observes, if any.
+record EventListener(
+    String type, Set<EventOption> options, Consumer<NativeEvent> handler, @Nullable Kind observed) {
 
   /// Binds `handler` to `event`, whose name [EventType] has already checked is not blank.
   static <E extends BrowserEvent> EventListener of(
-      EventType<E> event, EventOption[] options, Consumer<E> handler, @Nullable Kind observed) {
+      EventType<E> event, Consumer<E> handler, @Nullable Kind observed, EventOption... options) {
     return new EventListener(
-        event.name(), Flags.of(options), source -> handler.accept(event.adapt(source)), observed);
+        event.name(),
+        Set.copyOf(List.of(options)),
+        dispatched -> handler.accept(event.adapt(dispatched)),
+        observed);
   }
 
   /// The listener's identity on its element: one listener per type and phase, as with
   /// `addEventListener`.
-  public Key key() {
-    return new Key(type, flags.capture());
+  Key key() {
+    return new Key(type, options.contains(EventOption.CAPTURE));
   }
 
   /// Native listener identity: the exact event type and capture phase.
-  public record Key(String type, boolean capture) {}
+  record Key(String type, boolean capture) {}
 }

@@ -191,7 +191,10 @@ final class ControlLowerer {
           matched = true;
           attributes.put("selected", "");
         }
-        return tag.withControlMarkup(attributes, tag.children(), tag.defaults());
+        return tag.withControlMarkup(
+            attributes,
+            tag.children(),
+            selectOption ? new Defaults(false, false, false, true) : tag.defaults());
       }
       if (!ControlSemantics.mayContainOptions(tag.tag())
           || (tag.tag() == HtmlTag.OPTGROUP && inOptgroup)

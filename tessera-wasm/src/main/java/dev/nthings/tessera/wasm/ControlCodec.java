@@ -10,8 +10,8 @@ final class ControlCodec {
   private ControlCodec() {}
 
   /// Decodes [Dom#controlState]: the checked and composing flags, the value, then the selected
-  /// option values. `composing` is the composition the reconciler already tracks for the control.
-  static ControlState state(String encoded, boolean composing) {
+  /// option values.
+  static ControlState state(String encoded) {
     var texts = new ArrayList<String>();
     for (var at = 2; at < encoded.length(); ) {
       var colon = encoded.indexOf(':', at);
@@ -23,7 +23,7 @@ final class ControlCodec {
         texts.getFirst(),
         encoded.charAt(0) == '1',
         texts.subList(1, texts.size()),
-        composing || encoded.charAt(1) == '1');
+        encoded.charAt(1) == '1');
   }
 
   /// Encodes option values for [Dom#selectValues].

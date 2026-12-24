@@ -5,12 +5,11 @@ import dev.nthings.tessera.internal.view.ControlSemantics;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.view.ViewSnapshot;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.graalvm.webimage.api.JSObject;
@@ -18,310 +17,166 @@ import org.jspecify.annotations.Nullable;
 
 /// Retains native elements and anchored logical groups within one owned host.
 ///
-/// A commit runs in phases, and each phase owns what it touches. [#apply] reconciles a candidate
-/// against the committed tree, registering every instance it creates before that instance acquires
-/// listeners or an effect lifetime, and detaching obsolete ranges; a first commit builds off the
-/// host, so a failure before publication leaves the fallback nodes in place, and treats each
-/// fallback control as the previous instance of the created control with the same id, so the user's
-/// edits carry over as on a retained control. [#publish] installs the candidate as the committed
-/// tree, moving a first build into the host. [#retire] then releases the resources of replaced
-/// subtrees with their application cleanups, [#handOff] moves focus and the reading position from a
-/// replaced fallback, and [#activate] starts the effects the commit placed. A root that closes
-/// while a phase runs settles through [ClosedRoot]: the commit publishes nothing and starts
-/// nothing, and the closing root releases what the commit acquired along with what it already
-/// owned.
+/// A render turn runs these phases in order. [#commit] patches the DOM from the committed tree to
+/// the candidate, which becomes the committed tree, and only detaches what it replaces; the first
+/// commit builds off the host and then replaces the fallback content. [#retire] releases the
+/// resources of replaced subtrees with their application cleanups, [#updateWidgets] applies the
+/// widget bindings, [#handOff] moves focus and the reading position from a replaced fallback, and
+/// [#activate] starts the effects the commit placed. No application cleanup or effect runs while
+/// the DOM is being patched. A root that closes or fails during a phase releases everything through
+/// [#close] once its turn ends.
 final class DomReconciler {
   /// Identity of every unkeyed text node; keyed groups are [KeyedGroup]s, kinds are tag names and
   /// group definitions.
   private static final Object TEXT = new Object();
 
-  /// Identity of every effect. `Elements.effect` places each effect alone in a keyed group, so the
+  /// Identity of every effect. `Live.effect` places each effect alone in a keyed group, so the
   /// group's key restarts it.
   private static final Object EFFECT = new Object();
 
   /// A keyed group matches only a previous group with the same key and definition.
   private record KeyedGroup(String key, Object definition) {}
 
-  /// One prepared commit: the candidate tree [#publish] installs as the committed tree.
-  record Commit(List<Mounted> tree) {}
-
   private final JSObject host;
-  private final String hostId;
-  private final Runnable invalidate;
-
-  /// The closing boundary of the owning root: `false` once the root starts closing.
-  private final BooleanSupplier open;
-
+  private final BrowserRoot root;
   private List<Mounted> roots = List.of();
-
-  /// Acquired by the active commit; released by [#abort] when the commit fails or the root closes.
-  private final List<Mounted> created = new ArrayList<>();
 
   /// Obsolete subtrees the active commit detached; released with their cleanups by [#retire].
   private final List<Mounted> retiring = new ArrayList<>();
 
-  /// Effects the active commit placed; started by [#activate] while the root remains open.
+  /// Effects the active commit placed; started by [#activate].
   private final List<Mounted> starting = new ArrayList<>();
 
+  /// The elements of the latest commit that have or had a widget.
   private List<Mounted> widgets = List.of();
-  private final List<Mounted> widgetUpdates = new ArrayList<>();
 
-  /// Native state of bindings already on the DOM, read before any sibling mutates their values.
-  private final Map<Mounted, JSObject> previousControls = new IdentityHashMap<>();
-
-  private List<Mounted> boundControls = List.of();
+  /// Controls whose native state the active commit sets once every sibling is in place.
   private final List<ControlUpdate> controlUpdates = new ArrayList<>();
 
-  private record ControlUpdate(
-      Mounted instance,
-      ControlProperties bindings,
-      @Nullable JSObject retained,
-      boolean restoreValue,
-      boolean restoreChecked) {}
+  /// `retained` is the native state to restore for the properties that bindings leave to the
+  /// browser, or `null` to apply only the bindings.
+  private record ControlUpdate(Mounted instance, @Nullable JSObject retained) {}
 
-  private final List<RuntimeException> disposalFailures = new ArrayList<>();
   private boolean mounted;
 
-  /// Where the reader was in the fallback content the first commit replaced: the focused fallback
-  /// element, and the id of the first fallback element with an id below the top of the viewport
-  /// with its offset from that edge, when the window was scrolled into the host.
-  private record Fallback(@Nullable JSObject focused, String anchor, double offset) {}
+  /// The fallback content the first commit replaced, until [#handOff].
+  private @Nullable JSObject fallback;
 
-  /// What the first commit took over from the fallback content, until [#handOff] applies it.
-  private @Nullable Fallback handoff;
-
-  DomReconciler(JSObject host, String hostId, Runnable invalidate, BooleanSupplier open) {
+  DomReconciler(JSObject host, BrowserRoot root) {
     this.host = host;
-    this.hostId = hostId;
-    this.invalidate = invalidate;
-    this.open = open;
+    this.root = root;
   }
 
-  /// Applies a candidate without publishing it, returning the commit for [#publish].
-  ///
-  /// A first commit builds off the host, so failure leaves the fallback nodes intact. Instances the
-  /// commit creates are registered before they acquire resources, obsolete ranges are detached and
-  /// queued for [#retire], and no application callback runs during the phase. The caller settles a
-  /// failure or closure: the closing root has already released the created instances, and a native
-  /// failure closes the root, whose teardown releases the committed tree and the acquisitions.
-  Commit apply(ViewSnapshot<LiveBehavior> snapshot) {
-    // The previous commit drained every queue, or failed and closed the root.
+  /// Patches the DOM to `snapshot` and makes it the committed tree. The first commit builds off the
+  /// host and replaces the fallback content in one step; if that installation fails, the original
+  /// fallback nodes return, with their native state and focus. A failure of a later commit leaves
+  /// the DOM inconsistent, so the caller closes the root.
+  void commit(ViewSnapshot<LiveBehavior> snapshot) {
     for (var instance : widgets) {
-      requireOpen();
       var controller = instance.widget;
       if (controller != null) {
         controller.beforePatch();
       }
     }
-    for (var control : boundControls) {
-      requireOpen();
-      // Other controls are captured lazily, before their own patch can change them.
-      if (sharesNativeState((LinkedNode.Tag<LiveBehavior>) control.view)) {
-        previousControls.put(control, Dom.captureControl(control.first));
-      }
-    }
-    var parent = host;
-    if (!mounted) {
-      parent = Dom.element("div");
-    }
-    return new Commit(reconcile(parent, roots, snapshot.roots(), null, false));
-  }
-
-  /// Publishes a prepared commit: installs its tree as the committed tree, replacing fallback
-  /// content on the first commit, then restores browser-owned control state and applies control
-  /// bindings. Acquired instances transfer to the committed tree here; a failure during first
-  /// installation releases them, restores the original fallback nodes and returns focus to the
-  /// fallback element that had it. A successful first installation leaves the focus and scroll
-  /// handoff to [#handOff].
-  void publish(Commit commit) {
-    // A root that closed after the last mutation of [#apply] already released its acquisitions.
-    requireOpen();
+    widgets = new ArrayList<>();
     if (mounted) {
+      roots = reconcile(host, roots, snapshot.roots(), null);
       finishControls();
-      requireOpen();
-    } else {
-      // Retain the real nodes until installation succeeds, including dirty native controls.
-      var fallback = Dom.snapshotChildren(host);
-      var focused = Dom.focusedWithin(host);
-      var anchor = Dom.readingAnchor(host);
-      var reader =
-          anchor == null
-              ? new Fallback(focused, "", 0)
-              : new Fallback(focused, Dom.id(anchor), Dom.top(anchor));
-      var installed = false;
-      try {
-        Dom.clear(host);
-        for (var instance : commit.tree()) {
-          Dom.moveRange(host, instance.first, instance.last, null);
-        }
-        finishControls();
-        requireOpen();
-        installed = true;
-      } finally {
-        if (!installed) {
-          try {
-            abort();
-          } finally {
-            Dom.restoreChildren(host, fallback);
-            if (focused != null) {
-              Dom.refocus(focused);
-            }
-          }
-        }
-      }
-      mounted = true;
-      handoff = reader;
-    }
-    roots = commit.tree();
-    created.clear();
-  }
-
-  /// Completes the first commit's handoff from fallback content, once the committed tree, its
-  /// references and its widgets are in place and before effects start: scrolls the window so the
-  /// committed element with the reading anchor's id keeps the anchor's offset from the top of the
-  /// viewport, then focuses the committed element with the id of the focused fallback element, if
-  /// focus fell back to the document meanwhile. A missing counterpart changes nothing. Focus events
-  /// it fires reach the committed handlers.
-  void handOff() {
-    var reader = handoff;
-    handoff = null;
-    if (reader == null) {
       return;
     }
-    var anchor = find(reader.anchor());
-    if (anchor != null) {
-      var delta = Dom.top(anchor) - reader.offset();
-      if (Math.abs(delta) >= 1) {
-        Dom.scrollWindow(delta);
+    var staging = Dom.element("div");
+    roots = reconcile(staging, List.of(), snapshot.roots(), null);
+    var replaced = Dom.takeFallback(host);
+    try {
+      Dom.replaceChildren(host, staging);
+      finishControls();
+      mounted = true;
+    } finally {
+      if (!mounted) {
+        Dom.restoreFallback(host, replaced);
       }
     }
-    var focused = reader.focused();
-    if (focused != null && Dom.focusLost()) {
-      var target = find(Dom.id(focused));
-      if (target != null) {
-        Dom.refocus(target);
-      }
-    }
+    fallback = replaced;
   }
 
-  /// The element with `id` within the host, or `null`; an empty id matches nothing.
-  private @Nullable JSObject find(String id) {
-    return id.isEmpty() ? null : Dom.find(host, id);
-  }
-
-  /// Releases the obsolete subtrees the last commit replaced, descendant first and each resource
-  /// once, running their application cleanups. A cleanup that closes the root joins the teardown
-  /// already in progress; the remaining cleanups still run and are still reported.
+  /// Releases the obsolete subtrees the last commit replaced, descendant first, running their
+  /// application cleanups, and reports the cleanups that failed.
   void retire() {
-    var obsolete = List.copyOf(retiring);
+    var failures = new ArrayList<RuntimeException>();
+    retiring.forEach(instance -> release(instance, failures));
     retiring.clear();
-    for (var instance : obsolete) {
-      dispose(instance);
-    }
-    report("Effect cleanup failed", disposalFailures);
+    report("Effect cleanup failed", failures);
   }
 
-  /// Applies browser-owned state once the tree and references are visible.
-  void updateWidgets(BrowserRoot root) {
-    var pending = List.copyOf(widgetUpdates);
-    widgetUpdates.clear();
-    var retained = new ArrayList<Mounted>();
-    for (var instance : pending) {
-      requireOpen();
-      var tag = (LinkedNode.Tag<LiveBehavior>) instance.view;
-      var binding = LiveBehavior.bindings(tag).widget();
-      var controller = instance.widget;
-      if (controller != null && (binding == null || instance.widgetKind != binding.getClass())) {
-        instance.widget = null;
-        controller.close();
-        controller = null;
+  /// Creates and updates the widget controllers, once the tree and references are committed.
+  void updateWidgets() {
+    for (var instance : widgets) {
+      // A widget can fire events whose handler closes the root.
+      if (root.closed()) {
+        return;
       }
+      var binding = LiveBehavior.widget((LinkedNode.Tag<LiveBehavior>) instance.view);
+      var controller = instance.widget;
       if (binding != null) {
         if (controller == null) {
           controller = binding.create(instance.first, root);
           instance.widget = controller;
-          instance.widgetKind = binding.getClass();
         }
         controller.update(binding);
-        retained.add(instance);
+      } else if (controller != null) {
+        instance.widget = null;
+        controller.close();
       }
     }
-    requireOpen();
-    widgets = List.copyOf(retained);
+  }
+
+  /// Completes the first commit's handoff from the fallback content, once references and widgets
+  /// are in place and before effects start. Focus events it fires reach the committed handlers.
+  void handOff() {
+    var replaced = fallback;
+    fallback = null;
+    if (replaced != null) {
+      Dom.handOff(host, replaced);
+    }
   }
 
   /// Starts the effects the last commit placed, in document order, while the root remains open. A
   /// start that closes the root stops the batch: no later effect starts. Start failures are
   /// collected and reported without closing the root.
   void activate() {
-    var pending = List.copyOf(starting);
-    starting.clear();
-    var started = new ArrayList<RuntimeException>();
-    for (var instance : pending) {
-      if (!open.getAsBoolean()) {
+    var failures = new ArrayList<RuntimeException>();
+    for (var instance : starting) {
+      if (root.closed()) {
         break;
       }
-      var lifetime = instance.lifetime;
-      if (lifetime != null && !lifetime.disposed()) {
-        var placement = (LinkedNode.Special<LiveBehavior>) instance.view;
-        var effect = ((LiveBehavior.Reaction) placement.payload()).effect();
-        Failures.attempt(started, () -> effect.start(lifetime));
-      }
+      var placement = (LinkedNode.Special<LiveBehavior>) instance.view;
+      var effect = ((LiveBehavior.Reaction) placement.payload()).effect();
+      var services = new Host(root);
+      instance.effect = services;
+      Failures.attempt(failures, () -> effect.start(services));
     }
-    report("Effect failed to start", started);
-  }
-
-  /// Releases what an aborted commit acquired: newest first, so descendants release before their
-  /// parents, detaching what the commit had attached. A closing root has already released the
-  /// committed tree; a native failure closes the root next.
-  private void abort() {
-    for (var index = created.size() - 1; index >= 0; index--) {
-      dispose(created.get(index));
-    }
-    created.clear();
-    retiring.clear();
-    clearQueued();
-  }
-
-  /// Drops the work queued for the active commit's later phases.
-  private void clearQueued() {
     starting.clear();
-    previousControls.clear();
-    controlUpdates.clear();
-    widgetUpdates.clear();
+    report("Effect failed to start", failures);
   }
 
-  /// Whether siblings can change this control's state before its own patch: a radio unchecked by
-  /// its group, or a select whose options change.
-  private static boolean sharesNativeState(LinkedNode.Tag<LiveBehavior> tag) {
-    return tag.tag() == HtmlTag.SELECT
-        || (ControlSemantics.isCheckable(tag.tag(), tag.attributes())
-            && "radio".equals(ControlSemantics.inputType(tag.attributes())));
-  }
-
-  /// Reports and clears `failures`, if any.
+  /// Reports `failures`, if any.
   private void report(String what, List<RuntimeException> failures) {
-    Failures.reportAll(Failures.inRoot(what, hostId), failures);
+    Failures.reportAll(Failures.inRoot(what, root.hostId()), failures);
   }
 
   /// Releases every listener and effect, closes open dialogs and popovers, then empties the owned
-  /// host. A commit interrupted by this close owns what it acquired and what it retired; each is
-  /// released here once. Application cleanup failures are collected for one report. Clearing the
-  /// host rather than removing retained ranges also disposes a tree left inconsistent by a failed
-  /// update.
+  /// host. Application cleanup failures are collected for one report. Clearing the host rather than
+  /// removing retained ranges also disposes a tree left inconsistent by a failed commit, whose new
+  /// nodes hold nothing but listeners.
   void close(List<RuntimeException> failures) {
     roots.forEach(instance -> release(instance, failures));
     roots = List.of();
     retiring.forEach(instance -> release(instance, failures));
     retiring.clear();
-    for (var index = created.size() - 1; index >= 0; index--) {
-      release(created.get(index), failures);
-    }
-    created.clear();
-    clearQueued();
-    boundControls = List.of();
+    starting.clear();
+    controlUpdates.clear();
     widgets = List.of();
-    handoff = null;
+    fallback = null;
     if (mounted) {
       Dom.closeTransient(host);
       Dom.clear(host);
@@ -329,66 +184,52 @@ final class DomReconciler {
   }
 
   /// Releases the resources of `instance` and its descendants, innermost first, without touching
-  /// the DOM. Each instance releases once, so repeated requests join the same teardown.
+  /// the DOM. Each instance releases once, although a failed commit can leave one reachable twice.
   private static void release(Mounted instance, List<RuntimeException> failures) {
     if (instance.released) {
       return;
     }
     instance.released = true;
     instance.children.forEach(child -> release(child, failures));
-    var lifetime = instance.lifetime;
-    if (lifetime != null) {
-      lifetime.dispose(failures);
+    var effect = instance.effect;
+    if (effect != null) {
+      effect.dispose(failures);
     }
     var widget = instance.widget;
-    instance.widget = null;
     if (widget != null) {
       Failures.attempt(failures, widget::close);
     }
     instance.events.values().forEach(binding -> Dom.release(binding.cleanup));
-    instance.events = Map.of();
     instance.formListeners.forEach(Dom::release);
-    instance.formListeners = List.of();
-  }
-
-  /// Releases a subtree's resources, then detaches its whole DOM range at once.
-  private void dispose(Mounted instance) {
-    release(instance, disposalFailures);
-    Dom.removeRange(instance.first, instance.last);
   }
 
   /// Plans the change from `previous` to `next` with [SiblingPlan], then moves only the retained
   /// ranges outside the longest run already in order, creates new nodes in their final position,
   /// and detaches the rest for [#retire]. Matched nodes are patched in sibling order with
-  /// creations, so effects start in document order. The root closing mid-mutation aborts at the
-  /// next child or range boundary.
+  /// creations, so effects start in document order.
   private List<Mounted> reconcile(
       JSObject parent,
       List<Mounted> previous,
       List<LinkedNode<LiveBehavior>> next,
-      @Nullable JSObject end,
-      boolean retainOptionDefaults) {
+      @Nullable JSObject end) {
     if (previous.isEmpty() && next.isEmpty()) {
       return List.of();
     }
-    requireOpen();
     var plan =
         SiblingPlan.of(previous, instance -> instance.identity, next, DomReconciler::identity);
     // Backwards, so each retained range moves before an anchor already in its final place.
     for (var index = next.size() - 1; index >= 0; index--) {
       if (plan.moves(index)) {
-        requireOpen();
         var old = previous.get(plan.match(index));
         Dom.moveRange(parent, old.first, old.last, anchor(previous, plan.anchor(index), end));
       }
     }
     var result = new ArrayList<Mounted>(next.size());
     for (var index = 0; index < next.size(); index++) {
-      requireOpen();
       var slot = plan.match(index);
       if (slot != SiblingPlan.NEW) {
         var old = previous.get(slot);
-        patch(parent, old, next.get(index), retainOptionDefaults);
+        patch(parent, old, next.get(index));
         result.add(old);
       } else {
         var before = anchor(previous, plan.anchor(index), end);
@@ -409,13 +250,6 @@ final class DomReconciler {
   private static @Nullable JSObject anchor(
       List<Mounted> previous, int slot, @Nullable JSObject end) {
     return slot == SiblingPlan.END ? end : previous.get(slot).first;
-  }
-
-  /// The root closed mid-mutation: settle at this boundary, releasing what was acquired.
-  private void requireOpen() {
-    if (!open.getAsBoolean()) {
-      throw new ClosedRoot();
-    }
   }
 
   /// What a child matches among its previous siblings: a keyed child its key, an unkeyed child the
@@ -443,22 +277,21 @@ final class DomReconciler {
       case LinkedNode.Text(var text) -> {
         var node = Dom.text(text);
         Dom.insert(parent, node, before);
-        yield track(view, node, node);
+        yield new Mounted(view, node, node);
       }
       case LinkedNode.Tag<LiveBehavior> tag -> {
         var node = Dom.element(tag.tag().namespace().uri(), tag.tag().tagName());
-        var instance = track(view, node, node);
-        attributes(node, Map.of(), tag.attributes(), LinkedNode.Defaults.NONE, false);
+        var instance = new Mounted(view, node, node);
+        attributes(node, Map.of(), tag.attributes(), LinkedNode.Defaults.NONE);
         liveProperties(node, Map.of(), tag.liveProperties());
         formListeners(instance, tag);
-        var bindings = LiveBehavior.bindings(tag);
-        events(instance, bindings.events());
-        instance.children = reconcile(node, List.of(), tag.children(), null, false);
+        events(instance, LiveBehavior.bindings(tag).events());
+        instance.children = reconcile(node, List.of(), tag.children(), null);
         Dom.insert(parent, node, before);
-        if (bindings.widget() != null) {
-          widgetUpdates.add(instance);
+        if (LiveBehavior.widget(tag) != null) {
+          widgets.add(instance);
         }
-        queueCreatedControl(instance, tag, bindings.controls());
+        queueControl(instance, tag, fallbackState(node, tag));
         yield instance;
       }
       case LinkedNode.Group<LiveBehavior> group -> {
@@ -466,252 +299,182 @@ final class DomReconciler {
         var last = Dom.marker();
         Dom.insert(parent, first, before);
         Dom.insert(parent, last, before);
-        var instance = track(view, first, last);
-        instance.children = reconcile(parent, List.of(), group.children(), last, false);
+        var instance = new Mounted(view, first, last);
+        instance.children = reconcile(parent, List.of(), group.children(), last);
         yield instance;
       }
       case LinkedNode.Special<LiveBehavior> _ -> {
         var anchor = Dom.marker();
         Dom.insert(parent, anchor, before);
-        var instance = track(view, anchor, anchor);
-        instance.lifetime = new LifetimeScope();
+        var instance = new Mounted(view, anchor, anchor);
         starting.add(instance);
         yield instance;
       }
     };
   }
 
-  /// Registers a new instance before it acquires anything, so a failure or closure releases it.
-  private Mounted track(LinkedNode<LiveBehavior> view, JSObject first, JSObject last) {
-    var instance = new Mounted(view, first, last);
-    created.add(instance);
-    return instance;
-  }
-
-  private void patch(
-      JSObject parent,
-      Mounted instance,
-      LinkedNode<LiveBehavior> next,
-      boolean retainOptionDefaults) {
+  private void patch(JSObject parent, Mounted instance, LinkedNode<LiveBehavior> next) {
     switch (next) {
       case LinkedNode.Text(var text) -> {
         if (!((LinkedNode.Text<LiveBehavior>) instance.view).content().equals(text)) {
           Dom.textValue(instance.first, text);
         }
       }
-      case LinkedNode.Tag<LiveBehavior> tag -> {
-        patchTag(instance, tag, retainOptionDefaults);
-      }
-      case LinkedNode.Group<LiveBehavior> group -> {
-        instance.children =
-            reconcile(
-                parent, instance.children, group.children(), instance.last, retainOptionDefaults);
-      }
+      case LinkedNode.Tag<LiveBehavior> tag -> patchTag(instance, tag);
+      case LinkedNode.Group<LiveBehavior> group ->
+          instance.children = reconcile(parent, instance.children, group.children(), instance.last);
       case LinkedNode.Special<LiveBehavior> _ -> {}
     }
     instance.view = next;
   }
 
-  private void patchTag(
-      Mounted instance, LinkedNode.Tag<LiveBehavior> tag, boolean retainOptionDefaults) {
+  private void patchTag(Mounted instance, LinkedNode.Tag<LiveBehavior> tag) {
     var previous = (LinkedNode.Tag<LiveBehavior>) instance.view;
-    var hadTextDefault = instance.defaults.text();
     var defaults = instance.keepDefaults(tag.defaults());
     var node = instance.first;
-    var bindings = LiveBehavior.bindings(tag);
-    if (bindings.widget() != null || instance.widget != null) {
-      widgetUpdates.add(instance);
+    if (LiveBehavior.widget(tag) != null || instance.widget != null) {
+      widgets.add(instance);
     }
-    var preserveText = defaults.text() && !hadTextDefault && !instance.children.isEmpty();
-    queueRetainedControl(instance, previous, tag, defaults, bindings.controls(), preserveText);
-
-    attributes(
-        node,
-        previous.attributes(),
-        tag.attributes(),
-        defaults,
-        retainOptionDefaults && tag.tag() == HtmlTag.OPTION);
+    // Read before the patch can change it.
+    queueControl(
+        instance, tag, keepsState(previous, tag, defaults) ? Dom.captureControl(node) : null);
+    attributes(node, previous.attributes(), tag.attributes(), defaults);
     liveProperties(node, previous.liveProperties(), tag.liveProperties());
-    events(instance, bindings.events());
+    events(instance, LiveBehavior.bindings(tag).events());
+    // The children of a textarea with a typed default are its reset baseline, which stays in place.
     if (!defaults.text()) {
-      instance.children =
-          reconcile(
-              node,
-              instance.children,
-              tag.children(),
-              null,
-              defaults.selection()
-                  || (retainOptionDefaults && ControlSemantics.mayContainOptions(tag.tag())));
-    } else if (preserveText) {
-      // Keep the native default but release any previously mounted logical children.
-      var text = Dom.defaultText(node);
-      instance.children = reconcile(node, instance.children, List.of(), null, false);
-      Dom.defaultText(node, text);
+      instance.children = reconcile(node, instance.children, tag.children(), null);
     }
   }
 
-  private void queueRetainedControl(
-      Mounted instance,
+  /// Whether a retained control must get its native state back after the patch: a binding hands a
+  /// property back to the browser, or the options of a browser-owned select with a typed default
+  /// may change.
+  private static boolean keepsState(
       LinkedNode.Tag<LiveBehavior> previous,
       LinkedNode.Tag<LiveBehavior> tag,
-      LinkedNode.Defaults defaults,
-      ControlProperties next,
-      boolean preserveText) {
+      LinkedNode.Defaults defaults) {
     var old = LiveBehavior.bindings(previous).controls();
-    var handoff = previousControls.get(instance);
-    var attributes = tag.attributes();
-    var restoreValue =
-        preserveText
-            || (old.value() != null
-                && next.value() == null
-                && ControlSemantics.hasEditableValue(tag.tag(), attributes));
-    var restoreChecked =
-        old.checked() != null
-            && next.checked() == null
-            && ControlSemantics.isCheckable(tag.tag(), attributes);
-    var restoreSelection =
-        tag.tag() == HtmlTag.SELECT
-            && next.value() == null
-            && next.selectedValues() == null
-            && (defaults.selection() || handoff != null);
-    if ((restoreSelection || restoreValue || restoreChecked) && handoff == null) {
-      handoff = Dom.captureControl(instance.first);
+    var next = LiveBehavior.bindings(tag).controls();
+    if (tag.tag() == HtmlTag.SELECT) {
+      return !next.isControlled() && (defaults.selection() || old.isControlled());
     }
-    var retained = restoreValue || restoreChecked || restoreSelection ? handoff : null;
-    if (retained != null || next.isControlled()) {
-      controlUpdates.add(new ControlUpdate(instance, next, retained, restoreValue, restoreChecked));
-    }
+    return (old.value() != null && next.value() == null)
+        || (old.checked() != null && next.checked() == null);
   }
 
-  /// Queues a created control for [#finishControls] when it has bindings or, on the first commit,
-  /// takes over a fallback control. A fallback control with the same id stands in for the previous
-  /// instance: as a retained control keeps the properties its bindings leave to the browser, the
-  /// created control takes over what the user changed on the fallback control for those properties
-  /// only. A bound property shows application state, so text typed into the fallback field of a
-  /// bound value is dropped rather than bypassing that state.
-  private void queueCreatedControl(
-      Mounted instance, LinkedNode.Tag<LiveBehavior> tag, ControlProperties controls) {
-    @Nullable JSObject retained = null;
-    var restoreValue = false;
-    var restoreChecked = false;
+  /// What the user changed on the fallback control that the created control `node` replaces, or
+  /// `null`. On the first commit, a fallback control with the same id stands in for the previous
+  /// instance, so the user's edits carry over as on a retained control.
+  private @Nullable JSObject fallbackState(JSObject node, LinkedNode.Tag<LiveBehavior> tag) {
     var id = tag.attributes().get("id");
-    if (!mounted && id != null) {
-      var attributes = tag.attributes();
-      restoreValue =
-          controls.value() == null && ControlSemantics.hasEditableValue(tag.tag(), attributes);
-      restoreChecked =
-          controls.checked() == null && ControlSemantics.isCheckable(tag.tag(), attributes);
-      var restoreSelection =
-          tag.tag() == HtmlTag.SELECT
-              && controls.value() == null
-              && controls.selectedValues() == null;
-      var fallback = restoreValue || restoreChecked || restoreSelection ? find(id) : null;
-      if (fallback != null) {
-        retained = Dom.captureFallbackControl(fallback, instance.first);
-      }
+    if (mounted || id == null || !isFormControl(tag)) {
+      return null;
     }
-    if (retained != null || controls.isControlled()) {
-      controlUpdates.add(
-          new ControlUpdate(instance, controls, retained, restoreValue, restoreChecked));
+    var control = Dom.find(host, id);
+    return control == null ? null : Dom.captureFallbackControl(control, node);
+  }
+
+  private static boolean isFormControl(LinkedNode.Tag<LiveBehavior> tag) {
+    return tag.tag() == HtmlTag.INPUT
+        || tag.tag() == HtmlTag.TEXTAREA
+        || tag.tag() == HtmlTag.SELECT;
+  }
+
+  private void queueControl(
+      Mounted instance, LinkedNode.Tag<LiveBehavior> tag, @Nullable JSObject retained) {
+    if (retained != null || LiveBehavior.bindings(tag).controls().isControlled()) {
+      controlUpdates.add(new ControlUpdate(instance, retained));
     }
   }
 
-  /// Restore browser-owned state before applying bindings. Connected siblings (including radios)
-  /// are in their final positions, and each live property is compared with the actual DOM.
+  /// Restores browser-owned state, then applies bindings, once connected siblings (including the
+  /// radios of a group) are in their final positions. A bound property shows application state, so
+  /// only the properties without a binding are restored.
   private void finishControls() {
-    for (var index = 0; index < controlUpdates.size(); index++) {
-      requireOpen();
-      var update = controlUpdates.get(index);
+    for (var update : controlUpdates) {
       var retained = update.retained();
       if (retained != null) {
+        var tag = (LinkedNode.Tag<LiveBehavior>) update.instance().view;
+        var controls = LiveBehavior.bindings(tag).controls();
         Dom.restoreControl(
-            update.instance().first, retained, update.restoreValue(), update.restoreChecked());
+            update.instance().first,
+            retained,
+            controls.value() == null
+                && ControlSemantics.hasEditableValue(tag.tag(), tag.attributes()),
+            controls.checked() == null
+                && ControlSemantics.isCheckable(tag.tag(), tag.attributes()));
       }
     }
-    var bound = new ArrayList<Mounted>();
-    for (var index = 0; index < controlUpdates.size(); index++) {
-      requireOpen();
-      var update = controlUpdates.get(index);
-      if (update.bindings().isControlled()) {
-        controls(update.instance(), update.bindings());
-        bound.add(update.instance());
-      }
+    for (var update : controlUpdates) {
+      applyBindings(update.instance());
     }
-    boundControls = List.copyOf(bound);
-    previousControls.clear();
     controlUpdates.clear();
   }
 
   /// Listens for what the user changes on a form control. After an edit, a control with a bound
   /// property requests a render: the application may have accepted the edit, and a bound property
   /// it left unchanged reverts the control. Text controls also track IME composition, so a bound
-  /// value waits for it to end.
+  /// value waits for it to end. Browsers dispatch a composition's last `input` event while it is
+  /// still composing, so an application that waits for the end would never see the committed text:
+  /// one more `input` event follows the end.
   private void formListeners(Mounted instance, LinkedNode.Tag<LiveBehavior> tag) {
-    var text = tag.tag() == HtmlTag.INPUT || tag.tag() == HtmlTag.TEXTAREA;
-    if (!text && tag.tag() != HtmlTag.SELECT) {
+    if (!isFormControl(tag)) {
       return;
     }
-    Consumer<JSObject> edited =
-        _ -> {
-          if (bindings(instance).isControlled()) {
-            invalidate.run();
-          }
-        };
-    var listeners = new ArrayList<JSObject>(4);
-    listeners.add(Dom.listen(instance.first, "input", edited));
-    listeners.add(Dom.listen(instance.first, "change", edited));
-    if (text) {
-      listeners.add(Dom.listen(instance.first, "compositionstart", _ -> instance.composing = true));
+    var node = instance.first;
+    var listeners = new ArrayList<JSObject>(3);
+    listeners.add(
+        Dom.listen(
+            node,
+            "input",
+            _ -> {
+              if (bindings(instance).isControlled()) {
+                root.invalidate();
+              }
+            }));
+    if (tag.tag() != HtmlTag.SELECT) {
+      listeners.add(Dom.listen(node, "compositionstart", _ -> instance.composing = true));
       listeners.add(
-          Dom.listen(instance.first, "compositionend", event -> compositionEnded(instance, event)));
+          Dom.listen(
+              node,
+              "compositionend",
+              _ -> {
+                instance.composing = false;
+                Dom.dispatchInput(node);
+              }));
     }
     instance.formListeners = List.copyOf(listeners);
-  }
-
-  /// Browsers dispatch a composition's last `input` event while it is still composing, so an
-  /// application that waits for the composition to end would never see the committed text. The
-  /// element's `input` handler therefore runs once more with it, and a bound value is reconciled.
-  private void compositionEnded(Mounted instance, JSObject event) {
-    instance.composing = false;
-    if (!open.getAsBoolean()) {
-      return;
-    }
-    var input = instance.events.get(new EventListener.Key("input", false));
-    if (input != null) {
-      input.dispatch(event, instance, "input", hostId);
-    }
-    // Only a controlled value skipped writes during composition.
-    if (bindings(instance).value() != null) {
-      invalidate.run();
-    }
   }
 
   private static ControlProperties bindings(Mounted instance) {
     return LiveBehavior.bindings((LinkedNode.Tag<LiveBehavior>) instance.view).controls();
   }
 
-  private static void controls(Mounted instance, ControlProperties properties) {
+  private static void applyBindings(Mounted instance) {
     var node = instance.first;
-    var value = properties.value();
-    if (value != null && !instance.composing && !value.equals(Dom.value(node))) {
+    var controls = bindings(instance);
+    var value = controls.value();
+    if (value != null && !instance.composing) {
       Dom.value(node, value);
     }
-    var checked = properties.checked();
-    if (checked != null && checked != Dom.flag(node, "checked")) {
+    var checked = controls.checked();
+    if (checked != null) {
       Dom.checked(node, checked);
     }
-    var selectedValues = properties.selectedValues();
+    var selectedValues = controls.selectedValues();
     if (selectedValues != null) {
       Dom.selectValues(node, ControlCodec.values(selectedValues));
     }
   }
 
+  /// Writes changed attributes, except those a typed default of the retained element supplied: they
+  /// are its reset baseline.
   private static void attributes(
       JSObject node,
       Map<String, String> previous,
       Map<String, String> next,
-      LinkedNode.Defaults defaults,
-      boolean retainSelected) {
+      LinkedNode.Defaults defaults) {
     diff(
         node,
         previous,
@@ -721,7 +484,7 @@ final class DomReconciler {
         name ->
             !(defaults.value() && "value".equals(name))
                 && !(defaults.checked() && "checked".equals(name))
-                && !(retainSelected && "selected".equals(name)));
+                && !(defaults.selection() && "selected".equals(name)));
   }
 
   /// Sets changed live custom properties through CSSOM, which a `style-src` policy without
@@ -758,21 +521,16 @@ final class DomReconciler {
   /// Keeps one native listener per type and phase. A re-render with the same options only swaps the
   /// Java handler it calls, so the previous callback is no longer referenced; different options
   /// register a new listener. A dispatched `once` listener stays spent while it remains bound and
-  /// is re-armed only after a render removes it. A root that has started closing dispatches
-  /// nothing, so a detached node cannot run application handlers after teardown.
+  /// is re-armed only after a render removes it.
   private void events(Mounted instance, Map<EventListener.Key, EventListener> next) {
     if (instance.events.isEmpty() && next.isEmpty()) {
-      return;
-    }
-    // The root is closing: released instances keep no bindings and acquire none.
-    if (!open.getAsBoolean()) {
       return;
     }
     var iterator = instance.events.entrySet().iterator();
     while (iterator.hasNext()) {
       var event = iterator.next();
       var listener = next.get(event.getKey());
-      if (listener == null || !listener.flags().equals(event.getValue().flags)) {
+      if (listener == null || !listener.options().equals(event.getValue().options)) {
         Dom.release(event.getValue().cleanup);
         iterator.remove();
       }
@@ -785,7 +543,7 @@ final class DomReconciler {
       if (binding != null) {
         binding.handler = listener.handler();
       } else {
-        instance.events.put(key, new Binding(instance, listener, hostId, open));
+        instance.events.put(key, new Binding(instance, listener, root));
       }
     });
   }
@@ -806,9 +564,11 @@ final class DomReconciler {
 
     private List<JSObject> formListeners = List.of();
     private boolean composing;
-    private @Nullable LifetimeScope lifetime;
+
+    /// The services of a started effect.
+    private @Nullable Host effect;
+
     private @Nullable WidgetController widget;
-    private @Nullable Class<?> widgetKind;
 
     /// Set when this instance's resources are released, so each releases once.
     private boolean released;
@@ -840,40 +600,26 @@ final class DomReconciler {
   }
 
   private static final class Binding {
-    private Consumer<EventType.Source> handler;
-    private final EventListener.Flags flags;
+    private Consumer<NativeEvent> handler;
+    private final Set<EventOption> options;
     private final JSObject cleanup;
 
-    private Binding(Mounted target, EventListener listener, String hostId, BooleanSupplier open) {
+    private Binding(Mounted target, EventListener listener, BrowserRoot root) {
       this.handler = listener.handler();
-      this.flags = listener.flags();
+      this.options = listener.options();
       var type = listener.type();
+      var tag = ((LinkedNode.Tag<LiveBehavior>) target.view).tag();
       this.cleanup =
           Dom.listen(
               target.first,
               type,
-              flags.capture(),
-              flags.passive(),
-              flags.once(),
-              event -> {
-                if (open.getAsBoolean()) {
-                  dispatch(event, target, type, hostId);
-                }
-              });
-    }
-
-    /// An application handler failure is reported and does not affect the root or its tree.
-    private void dispatch(JSObject event, Mounted target, String type, String hostId) {
-      try {
-        handler.accept(
-            new NativeEvent.Source(
-                event,
-                target.first,
-                ((LinkedNode.Tag<LiveBehavior>) target.view).tag(),
-                target.composing));
-      } catch (RuntimeException failure) {
-        Failures.report("Java '" + type + "' handler", hostId, failure);
-      }
+              options.contains(EventOption.CAPTURE),
+              options.contains(EventOption.PASSIVE),
+              options.contains(EventOption.ONCE),
+              event ->
+                  root.run(
+                      "Java '" + type + "' handler",
+                      () -> handler.accept(new NativeEvent(event, target.first, tag))));
     }
   }
 }

@@ -27,7 +27,7 @@ public final class Live {
     var node =
         new LiveNode.Keyed<LiveBehavior>(
             key, new LiveNode.EffectPlacement<>(new LiveBehavior.Reaction(effect)));
-    return new LivePlacement(node);
+    return new LiveTree(node);
   }
 
   /// Places live content inside portable components, which accept only portable children: a button
@@ -41,8 +41,7 @@ public final class Live {
   ///             .actions(at.place(LiveElement.of(Button.of("Cancel")).onClick(cancel))));
   /// ```
   public static LiveContent compose(Function<Placer<LiveContent>, ? extends IntoElement> layout) {
-    return new LivePlacement(
-        new LiveNode.Composed<>(Composition.of(layout, LivePlacement::capture)));
+    return new LiveTree(new LiveNode.Composed<>(Composition.of(layout, LiveTree::capture)));
   }
 
   /// Groups live `children` as siblings without wrapper markup.
@@ -54,10 +53,10 @@ public final class Live {
   public static LiveContent fragment(Collection<? extends LiveContent> children) {
     var nodes = new ArrayList<LiveNode<LiveBehavior>>(children.size());
     for (var child : children) {
-      nodes.add(LivePlacement.capture(child));
+      nodes.add(LiveTree.capture(child));
     }
     var node = new LiveNode.Fragment<>(nodes);
-    return new LivePlacement(node);
+    return new LiveTree(node);
   }
 
   /// Groups live children from `stream` as siblings without wrapper markup. The stream is consumed.

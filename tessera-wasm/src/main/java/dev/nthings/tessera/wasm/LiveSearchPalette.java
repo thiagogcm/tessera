@@ -56,94 +56,65 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     }
   }
 
-  /// A resolved result, its normalized search text and the `hidden` state last written to it.
-  private static final class Entry {
-    final SearchLink link;
-    final JSObject node;
-    final String text;
-    private @Nullable Boolean hidden;
-
+  /// A resolved result and its normalized search text.
+  private record Entry(SearchLink link, JSObject node, String text) {
     Entry(SearchLink link, JSObject node) {
-      this.link = link;
-      this.node = node;
-      this.text =
+      this(
+          link,
+          node,
           normalize(
               Stream.of(link.group(), link.title(), link.description(), link.badge())
                   .filter(Objects::nonNull)
-                  .collect(Collectors.joining(" ")));
-    }
-
-    /// Hides or shows the result; returns whether that changed what the DOM shows.
-    boolean hide(boolean hide) {
-      if (Objects.equals(hidden, hide)) {
-        return false;
-      }
-      WidgetDom.hidden(node, hide);
-      hidden = hide;
-      return true;
+                  .collect(Collectors.joining(" "))));
     }
   }
 
   private static final class Controller extends WidgetController {
+    private final JSObject input;
+    private final JSObject empty;
     private List<SearchLink> links;
-    private JSObject input;
-    private JSObject empty;
-    private @Nullable Boolean emptyHidden;
     private List<Entry> entries;
     private List<Entry> visible = List.of();
     private @Nullable Entry focusedBeforePatch;
 
     Controller(JSObject node, BrowserRoot root, SearchParts parts) {
       super(node, root);
-      links = links(parts);
       input = root.resolve(parts.input());
       empty = root.resolve(parts.empty());
+      links = links(parts);
       entries = entries(parts);
-      listen(
-          node,
-          "input",
-          event -> {
-            if (WidgetDom.same(input, WidgetDom.target(event))) {
-              filter(null);
-            }
-          });
+      listen(input, "input", _ -> filter());
       listen(node, "keydown", this::navigate);
       listen(node, "click", this::click);
-      listen(
-          node,
-          "toggle",
-          event -> {
-            if (Dom.eventString(event, "newState").equals("open")) {
-              filter(null);
-            }
-          });
-      filter(null);
+      filter();
     }
 
     @Override
     void beforePatch() {
-      focusedBeforePatch = focusedItem(visible, entry -> entry.node);
+      focusedBeforePatch = focusedItem(visible, Entry::node);
     }
 
     @Override
     void update(WidgetBinding binding) {
       var parts = ((Binding) binding).parts();
-      var before = focusToRestore(focusedBeforePatch, entry -> entry.node);
-      focusedBeforePatch = null;
       var next = links(parts);
+      // The patch kept every result and the query.
       if (next.equals(links)) {
-        // The patch kept every result and the query, so only focus can need restoring.
-        if (before != null) {
-          WidgetDom.focus(before.node);
-        }
         return;
       }
       links = next;
-      input = root.resolve(parts.input());
-      empty = root.resolve(parts.empty());
-      emptyHidden = null;
       entries = entries(parts);
-      filter(before);
+      filter();
+      // Results match by position, so the focused element can now show another link: focus follows
+      // the link, or goes to the first match when it is gone.
+      var before = focusToRestore(focusedBeforePatch, Entry::node);
+      if (before != null) {
+        var same = visible.stream().filter(entry -> entry.link().equals(before.link())).findFirst();
+        Dom.returnFocus(
+            same.isPresent()
+                ? same.get().node()
+                : visible.isEmpty() ? input : visible.getFirst().node());
+      }
     }
 
     private static List<SearchLink> links(SearchParts parts) {
@@ -156,68 +127,34 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
           .toList();
     }
 
-    /// Shows the results that match every query term. Focus returns to `previous`, the result
-    /// focused before a patch, or to a result like it; it leaves a result that becomes hidden.
-    private void filter(@Nullable Entry previous) {
+    /// Shows the results that match every query term, or the empty status.
+    private void filter() {
       var terms =
-          Arrays.stream(SPACE.split(normalize(Dom.value(input))))
+          Arrays.stream(SPACE.split(normalize(Dom.string(input, "value"))))
               .filter(term -> !term.isEmpty())
               .toList();
-      var matches = new ArrayList<Entry>();
-      var focusHidden = false;
+      visible = new ArrayList<>();
       for (var entry : entries) {
-        var match = terms.stream().allMatch(entry.text::contains);
-        if (match) {
-          matches.add(entry);
-        }
-        // Only a result that was visible can have focus.
-        if (entry.hide(!match) && !match && Dom.isActiveElement(entry.node)) {
-          focusHidden = true;
+        var matches = terms.stream().allMatch(entry.text()::contains);
+        WidgetDom.hidden(entry.node(), !matches);
+        if (matches) {
+          visible.add(entry);
         }
       }
-      visible = matches;
-      var none = visible.isEmpty();
-      if (!Objects.equals(emptyHidden, !none)) {
-        WidgetDom.hidden(empty, !none);
-        emptyHidden = !none;
-      }
-      if (previous != null) {
-        var sameLink = matches.stream().filter(entry -> entry.link.equals(previous.link)).toList();
-        var retained =
-            sameLink.stream()
-                .filter(entry -> WidgetDom.same(entry.node, previous.node))
-                .findFirst()
-                .orElse(sameLink.isEmpty() ? null : sameLink.getFirst());
-        WidgetDom.focus(retained == null ? firstMatchOrInput() : retained.node);
-      } else if (focusHidden) {
-        WidgetDom.focus(firstMatchOrInput());
-      }
-    }
-
-    private JSObject firstMatchOrInput() {
-      return visible.isEmpty() ? input : visible.getFirst().node;
-    }
-
-    private int visibleIndex(@Nullable JSObject node) {
-      for (var index = 0; index < visible.size(); index++) {
-        if (WidgetDom.same(visible.get(index).node, node)) {
-          return index;
-        }
-      }
-      return -1;
+      WidgetDom.hidden(empty, !visible.isEmpty());
     }
 
     private void navigate(JSObject event) {
-      if (WidgetDom.skipKey(event)) {
+      if (WidgetDom.skip(event)) {
         return;
       }
-      var target = WidgetDom.target(event);
-      var fromInput = WidgetDom.same(input, target);
-      var index = fromInput ? -1 : visibleIndex(target);
-      if (!fromInput && index < 0) {
+      var target = Dom.object(event, "target");
+      var fromInput = Dom.same(input, target);
+      var current = fromInput ? null : itemAt(visible, Entry::node, target);
+      if (!fromInput && current == null) {
         return;
       }
-      var key = Dom.eventString(event, "key");
+      var key = Dom.string(event, "key");
       switch (key) {
         case "Escape" -> {
           Dom.preventDefault(event);
@@ -227,7 +164,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
           if (fromInput) {
             Dom.preventDefault(event);
             if (!visible.isEmpty()) {
-              WidgetDom.click(visible.getFirst().node);
+              WidgetDom.click(visible.getFirst().node());
             }
           }
         }
@@ -236,10 +173,10 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
             Dom.preventDefault(event);
             var forward = key.equals("ArrowDown");
             var next =
-                index < 0
+                current == null
                     ? (forward ? 0 : visible.size() - 1)
-                    : Math.floorMod(index + (forward ? 1 : -1), visible.size());
-            Dom.focus(visible.get(next).node);
+                    : Math.floorMod(visible.indexOf(current) + (forward ? 1 : -1), visible.size());
+            Dom.focus(visible.get(next).node());
           }
         }
         default -> {}
@@ -247,18 +184,11 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     }
 
     private void click(JSObject event) {
-      if (!WidgetDom.skipKey(event)
+      if (!WidgetDom.skip(event)
           && !Dom.flag(event, "shiftKey")
           && Dom.number(event, "button") == 0
-          && visibleIndex(WidgetDom.closest(event, "a[href]")) >= 0) {
+          && itemAt(visible, Entry::node, WidgetDom.closest(event, "a[href]")) != null) {
         WidgetDom.requestClose(node);
-      }
-    }
-
-    @Override
-    void dispose() {
-      if (Dom.flag(node, "open")) {
-        Dom.closeDialog(node, "");
       }
     }
   }

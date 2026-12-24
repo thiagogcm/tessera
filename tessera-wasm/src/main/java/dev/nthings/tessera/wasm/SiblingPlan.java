@@ -1,6 +1,5 @@
 package dev.nthings.tessera.wasm;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,47 +33,38 @@ final class SiblingPlan {
   /// For each previous child: whether a next child retains it.
   private final boolean[] retained;
 
-  /// For each previous child: whether it stays in place, or `null` when every retained child does.
-  private final boolean @Nullable [] stable;
+  /// For each previous child: whether a next child retains it where it is.
+  private final boolean[] stable;
 
-  private SiblingPlan(
-      int[] matches, int[] anchors, boolean[] retained, boolean @Nullable [] stable) {
+  private SiblingPlan(int[] matches, int[] anchors, boolean[] retained, boolean[] stable) {
     this.matches = matches;
     this.anchors = anchors;
     this.retained = retained;
     this.stable = stable;
   }
 
-  /// The previous children from some index on that no next child retains yet, by identity. Each
-  /// identity's children form a chain through `nextSame`, earliest first, so polling allocates
-  /// nothing.
+  /// The previous children from some index on that no next child retains yet: the earliest of each
+  /// identity, linked through `nextSame` to the later ones.
   private static final class Unmatched {
-    private final Map<Object, Chain> chains = new HashMap<>();
+    private final Map<Object, Integer> earliest = new HashMap<>();
     private final int[] nextSame;
-
-    private static final class Chain {
-      private int head = NEW;
-    }
 
     <P> Unmatched(List<P> previous, Function<? super P, ?> identity, int from) {
       nextSame = new int[previous.size()];
       // Prepending from the end leaves each chain in previous order.
       for (var slot = previous.size() - 1; slot >= from; slot--) {
-        var chain = chains.computeIfAbsent(identity.apply(previous.get(slot)), _ -> new Chain());
-        nextSame[slot] = chain.head;
-        chain.head = slot;
+        var later = earliest.put(identity.apply(previous.get(slot)), slot);
+        nextSame[slot] = later == null ? NEW : later;
       }
     }
 
     /// Removes and returns the earliest unmatched previous child with `identity`, or
     /// [SiblingPlan#NEW].
     int poll(Object identity) {
-      var chain = chains.get(identity);
-      if (chain == null || chain.head == NEW) {
-        return NEW;
+      var slot = earliest.getOrDefault(identity, NEW);
+      if (slot != NEW) {
+        earliest.put(identity, nextSame[slot]);
       }
-      var slot = chain.head;
-      chain.head = nextSame[slot];
       return slot;
     }
   }
@@ -123,7 +113,7 @@ final class SiblingPlan {
       }
     }
     return new SiblingPlan(
-        matches, anchors, retained, reordered ? stableSlots(matches, previous.size()) : null);
+        matches, anchors, retained, reordered ? stableSlots(matches, previous.size()) : retained);
   }
 
   /// The index of the previous child next child `index` retains, or [#NEW].
@@ -140,17 +130,12 @@ final class SiblingPlan {
   /// Whether next child `index` retains a previous child that must move.
   boolean moves(int index) {
     var slot = matches[index];
-    return slot != NEW && stable != null && !stable[slot];
+    return slot != NEW && !stable[slot];
   }
 
   /// Whether a next child retains previous child `slot`; otherwise it is removed.
   boolean retains(int slot) {
     return retained[slot];
-  }
-
-  @Override
-  public String toString() {
-    return "SiblingPlan" + Arrays.toString(matches);
   }
 
   /// Marks the previous slots on one longest increasing run of retained slots in next order; those

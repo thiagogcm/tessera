@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.within;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import com.microsoft.playwright.options.ReducedMotion;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
@@ -28,17 +27,14 @@ class NavigationIT {
   void navigationReachesItsTargets(Session session) {
     var page = session.open("/");
 
-    nav(session, "Primary navigation").getByRole(AriaRole.LINK, exactly("Forms")).click();
+    Session.link(nav(session, "Primary navigation"), "Forms").click();
     assertThat(page).hasURL(session.url("/forms/"));
 
-    nav(session, "On this page").getByRole(AriaRole.LINK, exactly("Switch")).click();
+    Session.link(nav(session, "On this page"), "Switch").click();
     assertThat(page).hasURL(session.url("/forms/#switches"));
-    var heading =
-        page.getByRole(
-            AriaRole.HEADING, new Page.GetByRoleOptions().setName("Switch").setExact(true));
-    page.waitForFunction(
-        "el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }",
-        heading.elementHandle());
+    var heading = session.role(AriaRole.HEADING, "Switch");
+    heading.waitForFunction(
+        "el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }");
     assertThat(Session.unobscured(heading)).as("heading clear of the sticky header").isTrue();
   }
 
@@ -59,7 +55,7 @@ class NavigationIT {
             new Locator.GetByRoleOptions().setName(Pattern.compile("Previous.*Forms")))
         .click();
     assertThat(page).hasURL(session.url("/forms/"));
-    nav(session, "Breadcrumb").getByRole(AriaRole.LINK, exactly("Tessera")).click();
+    Session.link(nav(session, "Breadcrumb"), "Tessera").click();
     assertThat(page).hasURL(session.url("/"));
   }
 
@@ -82,14 +78,10 @@ class NavigationIT {
   void headerControlsWorkOnPhones(Session session) {
     var page = session.width(Session.PHONE_WIDTH).open("/");
 
-    for (var name : List.of("Pages", "Inspector")) {
+    for (var name : List.of("Search", "Pages", "Inspector")) {
       assertThat(session.button(name)).isVisible();
     }
-    assertThat(
-            page.getByRole(
-                AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("^Search"))))
-        .isVisible();
-    nav(session, "Primary navigation").getByRole(AriaRole.LINK, exactly("Motion")).click();
+    Session.link(nav(session, "Primary navigation"), "Motion").click();
     assertThat(page).hasURL(session.url("/motion/"));
     assertThat(session.fitsViewport()).isTrue();
   }
@@ -98,7 +90,7 @@ class NavigationIT {
   @DisplayName("the header stays in view while reading a long page")
   void headerStaysInView(Session session) {
     var page = session.open("/navigation/");
-    var brand = page.getByRole(AriaRole.BANNER).getByRole(AriaRole.LINK, exactly("Tessera"));
+    var brand = Session.link(page.getByRole(AriaRole.BANNER), "Tessera");
 
     page.mouse().wheel(0, 1500);
     page.waitForFunction("() => scrollY >= 1000");
@@ -117,7 +109,7 @@ class NavigationIT {
     page.mouse().wheel(0, 1500);
     page.waitForFunction("() => scrollY >= 1000");
 
-    assertThat(header.evaluate("el => getComputedStyle(el).boxShadow")).isNotEqualTo("none");
+    assertThat(header).not().hasCSS("box-shadow", "none");
     assertThat(header.screenshot()).isNotEqualTo(resting);
   }
 
@@ -125,9 +117,7 @@ class NavigationIT {
   @DisplayName("footnote references and backlinks lead to each other and stay in view")
   void footnotesLeadBothWays(Session session) {
     var page = session.open("/docs/");
-    var references =
-        page.getByRole(
-            AriaRole.LINK, new Page.GetByRoleOptions().setName("Footnote 1").setExact(true));
+    var references = session.link("Footnote 1");
     assertThat(references).hasCount(2);
 
     var repeated = references.nth(1);
@@ -149,10 +139,7 @@ class NavigationIT {
     var page = session.open("/docs/");
     var reference = session.link("Footnote 2");
     reference.scrollIntoViewIfNeeded();
-    var preview =
-        page.getByRole(AriaRole.TOOLTIP)
-            .filter(
-                new Locator.FilterOptions().setHasText("Search includes its JavaScript module"));
+    var preview = session.tooltip("Search includes its JavaScript module");
 
     reference.hover();
     assertThat(preview).isVisible();
@@ -171,8 +158,8 @@ class NavigationIT {
   void tableOfContentsFollowsScrolling(Session session) {
     var page = session.open("/docs/");
     var toc = nav(session, "On this page");
-    var steps = toc.getByRole(AriaRole.LINK, exactly("Steps"));
-    var hero = toc.getByRole(AriaRole.LINK, exactly("Hero image"));
+    var steps = Session.link(toc, "Steps");
+    var hero = Session.link(toc, "Hero image");
     var before = steps.screenshot();
 
     page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Steps"))
@@ -215,9 +202,7 @@ class NavigationIT {
   @BrowserTest(Engine.CHROMIUM)
   @DisplayName("with reduced motion, moving between pages does not animate")
   void reducedMotionSkipsPageTransitions(Session session) {
-    session
-        .page()
-        .emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    session.reducedMotion();
     session.context().addInitScript(RECORD_REVEAL);
     var page = session.open("/");
 
@@ -264,10 +249,6 @@ class NavigationIT {
 
   private static Locator nav(Session session, String name) {
     return session.role(AriaRole.NAVIGATION, name);
-  }
-
-  private static Locator.GetByRoleOptions exactly(String name) {
-    return new Locator.GetByRoleOptions().setName(name).setExact(true);
   }
 
   private static String style(Locator element) {

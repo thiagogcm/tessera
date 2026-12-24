@@ -14,7 +14,7 @@ class DataIT {
   @BrowserTest
   @DisplayName("on a phone, a flat table turns into cards whose values carry their headers")
   void flatTableStacksIntoLabelledCards(Session session) {
-    var page = session.width(1280).open("/data/");
+    session.width(1280).open("/data/");
     var table = session.role(AriaRole.TABLE, "Service health by region");
     var gateway =
         table.getByRole(AriaRole.ROW, new Locator.GetByRoleOptions().setName("gateway us-east-1"));
@@ -43,14 +43,13 @@ class DataIT {
   @BrowserTest
   @DisplayName("far-off list entries skip rendering until scrolled near, at their reserved size")
   void longListSkipsFarOffEntries(Session session) {
-    var page = session.open("/data/");
+    session.open("/data/");
     var title = session.text("Release 1.1");
     var entry = title.locator("xpath=..");
     var text = entry.locator("p");
 
-    assertThat(entry.evaluate("el => getComputedStyle(el).contentVisibility")).isEqualTo("auto");
-    assertThat(entry.evaluate("el => getComputedStyle(el).containIntrinsicBlockSize"))
-        .isEqualTo("auto 48px");
+    assertThat(entry).hasCSS("content-visibility", "auto");
+    assertThat(entry).hasCSS("contain-intrinsic-block-size", "auto 48px");
     assertThat(entry.evaluate("el => el.getBoundingClientRect().height"))
         .isEqualTo(
             entry.evaluate(
@@ -64,8 +63,7 @@ class DataIT {
 
     entry.scrollIntoViewIfNeeded();
 
-    page.waitForFunction(
-        "el => el.checkVisibility({ contentVisibilityAuto: true })", text.elementHandle());
+    text.waitForFunction("el => el.checkVisibility({ contentVisibilityAuto: true })");
     assertThat(text).isVisible();
   }
 
@@ -83,7 +81,7 @@ class DataIT {
     region.focus();
     page.keyboard().press("ArrowRight");
 
-    page.waitForFunction("el => el.scrollLeft > 0", region.elementHandle());
+    region.waitForFunction("el => el.scrollLeft > 0");
     assertThat(session.fitsViewport()).isTrue();
   }
 
@@ -97,7 +95,7 @@ class DataIT {
     code.focus();
     page.keyboard().press("ArrowRight");
 
-    page.waitForFunction("el => el.scrollLeft > 0", code.elementHandle());
+    code.waitForFunction("el => el.scrollLeft > 0");
     assertThat(session.fitsViewport()).isTrue();
   }
 

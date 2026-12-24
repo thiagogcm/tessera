@@ -4,12 +4,13 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Mouse;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
-import java.util.List;
+import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Layout and content")
@@ -147,22 +148,16 @@ class LayoutIT {
   }
 
   private static BoundingBox resizableBox(Locator inside) {
-    var box =
-        (List<?>)
-            inside.evaluate(
+    var resizable =
+        (ElementHandle)
+            inside.evaluateHandle(
                 """
                 el => {
-                  while (el && getComputedStyle(el).resize === 'none') el = el.parentElement;
-                  const r = el.getBoundingClientRect();
-                  return [r.x, r.y, r.width, r.height];
+                  while (getComputedStyle(el).resize === 'none') el = el.parentElement;
+                  return el;
                 }
                 """);
-    var result = new BoundingBox();
-    result.x = Session.number(box.get(0));
-    result.y = Session.number(box.get(1));
-    result.width = Session.number(box.get(2));
-    result.height = Session.number(box.get(3));
-    return result;
+    return Objects.requireNonNull(resizable.boundingBox());
   }
 
   private static String look(Locator element) {

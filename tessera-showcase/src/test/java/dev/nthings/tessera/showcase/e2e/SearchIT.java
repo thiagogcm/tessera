@@ -11,8 +11,6 @@ import org.junit.jupiter.api.DisplayName;
 @DisplayName("Search")
 class SearchIT {
 
-  private static final Pattern SEARCH_BUTTON = Pattern.compile("^Search");
-
   @BrowserTest
   @DisplayName("typing filters the results, and the keyboard opens one")
   void filtersAndOpensByKeyboard(Session session) {
@@ -59,9 +57,7 @@ class SearchIT {
   @DisplayName("the advertised Ctrl+K shortcut opens search")
   void controlKOpensSearch(Session session) {
     var page = session.open("/");
-    var trigger =
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(SEARCH_BUTTON));
-    assertThat(trigger).hasAttribute("aria-keyshortcuts", "Control+K Meta+K /");
+    assertThat(session.button("Search")).hasAttribute("aria-keyshortcuts", "Control+K Meta+K /");
 
     page.keyboard().press("Control+K");
 
@@ -121,9 +117,7 @@ class SearchIT {
   @DisplayName("two palettes on one page search their own links, ignoring accents")
   void palettesSearchIndependently(Session session) {
     var page = session.open("/fixtures/search/");
-    page.getByRole(
-            AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("^Find articles")))
-        .click();
+    session.button("Find articles").click();
     var dialog = page.getByRole(AriaRole.DIALOG);
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
 
@@ -133,9 +127,7 @@ class SearchIT {
     query.press("Escape");
     assertThat(dialog).isHidden();
 
-    page.getByRole(
-            AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("^Find guides")))
-        .click();
+    session.button("Find guides").click();
     var other = page.getByRole(AriaRole.DIALOG);
     var otherQuery = other.getByRole(AriaRole.SEARCHBOX);
     assertThat(otherQuery).hasValue("");
@@ -173,10 +165,10 @@ class SearchIT {
     assertThat(links.first()).containsText("Fallback");
   }
 
-  private static Locator openSearch(Session session) {
-    var page = session.page();
-    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(SEARCH_BUTTON)).click();
-    var dialog = page.getByRole(AriaRole.DIALOG);
+  /// Opens the page's search palette from its button.
+  static Locator openSearch(Session session) {
+    session.button("Search").click();
+    var dialog = session.page().getByRole(AriaRole.DIALOG);
     assertThat(dialog).isVisible();
     return dialog;
   }

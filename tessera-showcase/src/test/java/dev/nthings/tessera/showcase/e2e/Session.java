@@ -13,6 +13,8 @@ import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.Tracing;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.ColorScheme;
+import com.microsoft.playwright.options.ReducedMotion;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,26 +93,52 @@ final class Session {
     return this;
   }
 
+  /// Asks pages for reduced motion, as the visitor's system setting would.
+  Session reducedMotion() {
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    return this;
+  }
+
+  /// Shows pages in `scheme`, as the visitor's system setting would.
+  Session colorScheme(ColorScheme scheme) {
+    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(scheme));
+    return this;
+  }
+
+  /// An element of the given role by exact accessible name.
+  Locator role(AriaRole role, String name) {
+    return page.getByRole(role, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
   /// A button by exact accessible name.
   Locator button(String name) {
-    return page.getByRole(
-        AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true));
+    return role(AriaRole.BUTTON, name);
   }
 
   /// A link by exact accessible name.
   Locator link(String name) {
-    return page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(name).setExact(true));
+    return role(AriaRole.LINK, name);
+  }
+
+  /// A link inside `container` by exact accessible name.
+  static Locator link(Locator container, String name) {
+    return container.getByRole(
+        AriaRole.LINK, new Locator.GetByRoleOptions().setName(name).setExact(true));
   }
 
   /// A dialog by exact accessible name.
   Locator dialog(String name) {
-    return page.getByRole(
-        AriaRole.DIALOG, new Page.GetByRoleOptions().setName(name).setExact(true));
+    return role(AriaRole.DIALOG, name);
   }
 
-  /// A landmark or other role by exact accessible name.
-  Locator role(AriaRole role, String name) {
-    return page.getByRole(role, new Page.GetByRoleOptions().setName(name).setExact(true));
+  /// A form control by its exact label.
+  Locator field(String label) {
+    return page.getByLabel(label, new Page.GetByLabelOptions().setExact(true));
+  }
+
+  /// The tooltip containing `text`.
+  Locator tooltip(String text) {
+    return page.getByRole(AriaRole.TOOLTIP).filter(new Locator.FilterOptions().setHasText(text));
   }
 
   /// Text by exact content.
@@ -144,20 +172,18 @@ final class Session {
   /// Waits up to two seconds for scrolling to settle before answering no.
   static boolean unobscured(Locator element) {
     try {
-      element
-          .page()
-          .waitForFunction(
-              """
-              el => {
-                const r = el.getBoundingClientRect();
-                const x = r.left + r.width / 2, y = r.top + r.height / 2;
-                if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
-                const hit = document.elementFromPoint(x, y);
-                return hit !== null && (el === hit || el.contains(hit));
-              }
-              """,
-              element.elementHandle(),
-              new Page.WaitForFunctionOptions().setTimeout(2000));
+      element.waitForFunction(
+          """
+          el => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+            const hit = document.elementFromPoint(x, y);
+            return hit !== null && (el === hit || el.contains(hit));
+          }
+          """,
+          null,
+          new Locator.WaitForFunctionOptions().setTimeout(2000));
       return true;
     } catch (TimeoutError e) {
       return false;

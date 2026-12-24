@@ -3,11 +3,9 @@ package dev.nthings.tessera.showcase.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
-import com.microsoft.playwright.options.ReducedMotion;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -19,8 +17,8 @@ class FormsIT {
   @BrowserTest
   @DisplayName("a field explains an invalid value only after it is edited, and clears once fixed")
   void validationFollowsEditing(Session session) {
-    var page = session.open("/forms/");
-    var email = email(page);
+    session.open("/forms/");
+    var email = session.field("Work email");
     var error = session.text(EMAIL_ERROR);
 
     session.text("Work email").click();
@@ -41,14 +39,8 @@ class FormsIT {
   @BrowserTest
   @DisplayName("in dark mode, an invalid field stays readable")
   void invalidFieldReadableInDarkMode(Session session) {
-    session
-        .page()
-        .emulateMedia(
-            new Page.EmulateMediaOptions()
-                .setColorScheme(ColorScheme.DARK)
-                .setReducedMotion(ReducedMotion.REDUCE));
-    var page = session.open("/forms/");
-    var email = email(page);
+    session.colorScheme(ColorScheme.DARK).reducedMotion().open("/forms/");
+    var email = session.field("Work email");
     email.fill("invalid");
     email.press("Tab");
     assertThat(session.text(EMAIL_ERROR)).isVisible();
@@ -76,7 +68,7 @@ class FormsIT {
   @DisplayName("choosing a deployment target from the keyboard shows the choice")
   void selectFromKeyboard(Session session) {
     var page = session.open("/forms/");
-    var select = page.getByLabel("Deployment target", new Page.GetByLabelOptions().setExact(true));
+    var select = session.field("Deployment target");
     assertThat(select).hasValue("cloud-run");
 
     select.focus();
@@ -106,7 +98,7 @@ class FormsIT {
   @DisplayName("the release notes field grows as lines are typed")
   void textareaGrows(Session session) {
     var page = session.open("/forms/");
-    var notes = page.getByLabel("Release notes", new Page.GetByLabelOptions().setExact(true));
+    var notes = session.field("Release notes");
     var empty = Session.box(notes).height;
 
     notes.click();
@@ -143,11 +135,9 @@ class FormsIT {
   @BrowserTest
   @DisplayName("a field tooltip appears just above its control")
   void fieldTooltipAboveControl(Session session) {
-    var page = session.open("/forms/");
-    var name = page.getByLabel("Full name", new Page.GetByLabelOptions().setExact(true));
-    var tooltip =
-        page.getByRole(AriaRole.TOOLTIP)
-            .filter(new Locator.FilterOptions().setHasText("First and last name"));
+    session.open("/forms/");
+    var name = session.field("Full name");
+    var tooltip = session.tooltip("First and last name");
     assertThat(tooltip).isHidden();
 
     name.hover();
@@ -159,9 +149,5 @@ class FormsIT {
         .as("tooltip bottom against the control top")
         .isBetween(f.y - 8, f.y + 1);
     assertThat(t.x).isLessThan(f.x + f.width);
-  }
-
-  private static Locator email(Page page) {
-    return page.getByLabel("Work email", new Page.GetByLabelOptions().setExact(true));
   }
 }

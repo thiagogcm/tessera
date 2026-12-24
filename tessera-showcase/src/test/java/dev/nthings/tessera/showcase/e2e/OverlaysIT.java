@@ -113,17 +113,15 @@ class OverlaysIT {
   @BrowserTest(cases = "drawers")
   @DisplayName("a drawer docks to its edge, closes on Escape, and returns focus")
   void drawerDocksAndReturnsFocus(Session session, DrawerCase drawerCase) {
+    var page = session.open("/overlays/");
+    var trigger = session.button(drawerCase.trigger());
+    var drawer = session.dialog(drawerCase.title());
     for (var width : widths()) {
-      var page = session.width(width).open("/overlays/");
-      var trigger = session.button(drawerCase.trigger());
-      var drawer = session.dialog(drawerCase.title());
-
+      session.width(width);
       trigger.focus();
       page.keyboard().press("Enter");
       assertThat(drawer).isVisible();
-      page.waitForFunction(
-          "el => el.getAnimations().every(a => a.playState === 'finished')",
-          drawer.elementHandle());
+      drawer.waitForFunction("el => el.getAnimations().every(a => a.playState === 'finished')");
       var box = Session.box(drawer);
       var edge = drawerCase.startEdge() ? box.x : box.x + box.width;
       assertThat(edge)
@@ -140,7 +138,7 @@ class OverlaysIT {
   @BrowserTest
   @DisplayName("in right-to-left content, the start drawer docks to and slides from the right")
   void startDrawerInRightToLeft(Session session) {
-    var page = session.open("/fixtures/rtl/");
+    session.open("/fixtures/rtl/");
     var drawer = session.dialog("Filters");
 
     session.button("Open filters").click();
@@ -158,7 +156,7 @@ class OverlaysIT {
                   return [x, moves.length];
                 }
                 """);
-    page.waitForFunction("el => el.getAnimations().length === 0", drawer.elementHandle());
+    drawer.waitForFunction("el => el.getAnimations().length === 0");
     var docked = Session.box(drawer);
 
     assertThat(docked.x + docked.width)
@@ -243,9 +241,7 @@ class OverlaysIT {
   void tooltipFollowsHoverAndFocus(Session session) {
     var page = session.open("/overlays/");
     var trigger = session.button("Hover me");
-    var tooltip =
-        page.getByRole(AriaRole.TOOLTIP)
-            .filter(new Locator.FilterOptions().setHasText("Saved 2 minutes ago"));
+    var tooltip = session.tooltip("Saved 2 minutes ago");
     trigger.scrollIntoViewIfNeeded();
 
     assertThat(trigger).hasAccessibleDescription("Saved 2 minutes ago");
@@ -270,11 +266,9 @@ class OverlaysIT {
   @BrowserTest
   @DisplayName("a field tooltip sits above its control, even when the control id has dots")
   void fieldTooltipWithDottedId(Session session) {
-    var page = session.open("/fixtures/ids/");
-    var field = page.getByLabel("Contact email", new Page.GetByLabelOptions().setExact(true));
-    var tooltip =
-        page.getByRole(AriaRole.TOOLTIP)
-            .filter(new Locator.FilterOptions().setHasText("A work address is best"));
+    session.open("/fixtures/ids/");
+    var field = session.field("Contact email");
+    var tooltip = session.tooltip("A work address is best");
 
     field.hover();
 

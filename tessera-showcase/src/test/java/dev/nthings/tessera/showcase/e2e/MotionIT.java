@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import com.microsoft.playwright.options.ReducedMotion;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +36,7 @@ class MotionIT {
   @DisplayName("with reduced motion, opening and toggling controls moves nothing")
   void reducedMotionMovesNothing(Session session) {
     var page = session.page();
-    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    session.reducedMotion();
 
     session.open("/overlays/");
     session.button("Open modal").click();
@@ -48,9 +47,7 @@ class MotionIT {
     page.keyboard().press("Escape");
 
     session.open("/navigation/");
-    page.locator("summary")
-        .filter(new Locator.FilterOptions().setHasText("Can several items be open?"))
-        .click();
+    DisclosureIT.summary(session, "Can several items be open?").click();
     assertStill(page, "switching accordion items");
     session.role(AriaRole.TAB, "HTML").click();
     assertStill(page, "switching tabs");
@@ -71,18 +68,17 @@ class MotionIT {
     assertThat(translate(spring)).isEqualTo("0px -12px");
 
     session.open("/docs/");
-    page.locator("summary").filter(new Locator.FilterOptions().setHasText("On this page")).click();
+    var contents = DisclosureIT.summary(session, "On this page");
+    contents.click();
     assertStill(page, "collapsing the table of contents");
-    page.locator("summary").filter(new Locator.FilterOptions().setHasText("On this page")).click();
+    contents.click();
     assertStill(page, "expanding the table of contents");
   }
 
   @BrowserTest
   @DisplayName("with reduced motion, every tile is visible without scrolling to it")
   void reducedMotionShowsTilesAtOnce(Session session) {
-    session
-        .page()
-        .emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    session.reducedMotion();
     session.open("/motion/");
 
     for (var tile : tiles(session)) {
@@ -93,12 +89,11 @@ class MotionIT {
   @BrowserTest
   @DisplayName("tiles that animate in end fully visible once scrolled into view")
   void tilesEndVisible(Session session) {
-    var page = session.open("/motion/");
+    session.open("/motion/");
 
     for (var element : tiles(session)) {
       element.evaluate("el => el.scrollIntoView({ block: 'center' })");
-      page.waitForFunction(
-          "el => parseFloat(getComputedStyle(el).opacity) > 0.99", element.elementHandle());
+      element.waitForFunction("el => parseFloat(getComputedStyle(el).opacity) > 0.99");
       assertThat(element).isInViewport();
     }
   }
@@ -106,7 +101,7 @@ class MotionIT {
   @BrowserTest
   @DisplayName("hovering a spring tile moves it along the compiled linear() curve")
   void springTileFollowsItsCurve(Session session) {
-    var page = session.open("/motion/");
+    session.open("/motion/");
     var tile = session.text("Snappy spring");
     tile.scrollIntoViewIfNeeded();
 
@@ -129,7 +124,7 @@ class MotionIT {
     assertThat(timing.get("property")).isEqualTo("translate");
     assertThat(String.valueOf(timing.get("easing"))).startsWith("linear(0");
     assertThat(Session.number(timing.get("duration"))).isEqualTo(697);
-    page.waitForFunction("el => el.getAnimations().length === 0", tile.elementHandle());
+    tile.waitForFunction("el => el.getAnimations().length === 0");
     assertThat(translate(tile)).isEqualTo("0px -12px");
   }
 

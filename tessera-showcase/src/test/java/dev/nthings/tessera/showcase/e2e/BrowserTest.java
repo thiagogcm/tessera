@@ -23,6 +23,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
   /// The engines that run this scenario.
   Engine[] value() default {Engine.CHROMIUM, Engine.FIREFOX};
 
-  /// Name of a static method returning a `List` or `Stream` of cases, or empty for one run.
+  /// Name of a static method returning a `List` of cases, or empty for one run.
   String cases() default "";
 }

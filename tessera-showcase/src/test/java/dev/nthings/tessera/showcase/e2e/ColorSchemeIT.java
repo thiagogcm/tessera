@@ -19,8 +19,7 @@ class ColorSchemeIT {
   @DisplayName("the toggle cycles system, light and dark, and the choice survives navigation")
   void cyclesAndPersists(Session session) {
     var page = session.page();
-    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(ColorScheme.LIGHT));
-    session.open("/");
+    session.colorScheme(ColorScheme.LIGHT).open("/");
     var toggle = toggle(page);
     assertThat(toggle).hasAccessibleName("Color scheme: system");
     assertThat(scheme(page)).isEqualTo("light");

@@ -1,6 +1,5 @@
 package dev.nthings.tessera.showcase.e2e;
 
-import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,11 +15,11 @@ final class Axe {
 
   private static final String REPORT =
       """
-      async ([root, rules]) => {
-        const options = rules
-          ? { runOnly: { type: 'rule', values: rules } }
-          : { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } };
-        const results = await axe.run(root ?? document, { ...options, resultTypes: ['violations'] });
+      async () => {
+        const results = await axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+          resultTypes: ['violations'],
+        });
         return results.violations
           .map((violation) =>
             `${violation.id} (${violation.impact}): ${violation.help}\\n  ` +
@@ -34,21 +33,10 @@ final class Axe {
 
   /// WCAG A/AA violations in the page as it is now, one block per rule; empty when there are none.
   static String violations(Page page) {
-    load(page);
-    return String.valueOf(page.evaluate(REPORT, new Object[] {null, null}));
-  }
-
-  /// Color-contrast violations inside `element`; empty when its text is legible.
-  static String contrastViolations(Locator element) {
-    load(element.page());
-    return String.valueOf(
-        element.evaluate("(el, report) => (0, eval)(report)([el, ['color-contrast']])", REPORT));
-  }
-
-  private static void load(Page page) {
     if (Boolean.TRUE.equals(page.evaluate("typeof axe === 'undefined'"))) {
       page.addScriptTag(new Page.AddScriptTagOptions().setContent(SOURCE));
     }
+    return String.valueOf(page.evaluate(REPORT));
   }
 
   /// Reads the axe-core script of the WebJar version on the classpath.

@@ -25,6 +25,7 @@ import dev.nthings.tessera.document.WasmBundle.Resource;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import dev.nthings.tessera.support.Snapshots;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
@@ -159,6 +161,39 @@ class WasmPublicationTest {
                 MessageDigest.getInstance("SHA-256").digest(map.getBytes(StandardCharsets.UTF_8)));
     assertThat(compiled.headers().get("Content-Security-Policy"))
         .contains("script-src 'self' 'sha256-" + hash + "'");
+  }
+
+  @Test
+  @DisplayName("an inline page holds each bundle resource once and links no file")
+  void inlinePageHoldsItsBundles() throws Exception {
+    var body =
+        DocumentElement.of(main())
+            .child(wasmMount("one", "a", bundle(), p("Home")))
+            .child(wasmMount("two", "b", bundle(), p("More")));
+    var compiled = Compiler.forPage().compile(PageDocument.of("Mount", body));
+    var page = RenderedPage.of(compiled);
+
+    assertThat(compiled.assets()).isEmpty();
+    assertThat(page.elements("[src], link[rel=stylesheet]")).isEmpty();
+    assertThat(page.element("script[type=module]").data()).contains("WebAssembly");
+    var host = page.elementById("two");
+    var declared = new LinkedHashMap<String, String>();
+    declared.put(host.attr("data-tessera-entry"), host.attr("data-tessera-integrity"));
+    var manifest = host.attr("data-tessera-resources").split(" ");
+    for (var i = 0; i < manifest.length; i += 3) {
+      declared.put(manifest[i + 1], manifest[i + 2]);
+    }
+    var embedded = new LinkedHashMap<String, String>();
+    for (var block : page.elements("script[data-tessera-embedded]")) {
+      assertThat(block).hasAttribute("type", "application/gzip");
+      try (var content =
+          new GZIPInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(block.data())))) {
+        embedded.put(block.attr("data-tessera-embedded"), sha384(content.readAllBytes()));
+      }
+    }
+    assertThat(embedded).containsExactlyInAnyOrderEntriesOf(declared);
+    assertThat(compiled.headers().get("Content-Security-Policy"))
+        .contains("connect-src 'self' data: blob:");
   }
 
   @Test

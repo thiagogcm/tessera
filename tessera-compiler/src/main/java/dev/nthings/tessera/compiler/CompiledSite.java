@@ -15,11 +15,10 @@ import org.jspecify.annotations.Nullable;
 /// The output of [Compiler#compile(SiteDefinition)].
 ///
 /// - `pages`: each route path mapped to its HTML document, in route declaration order.
-/// - `css`: the stylesheet every page shares. Under [OutputMode#inline()] each page embeds it;
-///   under [OutputMode#external(String)] it is also one of the `assets`.
+/// - `css`: the stylesheet every page shares, which is also one of the `assets`.
 /// - `assets`: each published URL path mapped to its file: registered assets, the shared stylesheet
-///   and page scripts (external output), published browser bundles, `search-index.json`, and
-///   `sitemap.xml` when the site has a base URL.
+///   and page scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the
+///   site has a base URL.
 /// - `notFoundPage`: the HTML of the [SiteDefinition#withNotFoundPage(PageDocument)] page,
 ///   published as `/404.html`, or null.
 /// - `headers`: deployment response headers keyed by route (and `/404.html`). Apply them to each

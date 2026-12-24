@@ -16,9 +16,8 @@ class FontFaceTest {
   private static final Asset INTER_ITALIC =
       Asset.of("/fonts/inter-italic.woff2", new byte[] {4, 5, 6});
 
-  private static CompiledSite site(OutputMode output) {
+  private static CompiledSite site() {
     return Compiler.forSite()
-        .withOutputMode(output)
         .compile(
             SiteDefinition.of(
                     SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))),
@@ -32,7 +31,7 @@ class FontFaceTest {
   @Test
   @DisplayName("the stylesheet declares each face with swap display and the file's format")
   void declaresFaces() {
-    assertThat(site(OutputMode.external("/assets")).css())
+    assertThat(site().css())
         .startsWith(
             "@font-face{font-family:\"Inter\";src:url(\"/fonts/inter.woff2\") format(\"woff2\");"
                 + "font-weight:100 900;font-style:normal;font-display:swap}"
@@ -43,7 +42,7 @@ class FontFaceTest {
   @Test
   @DisplayName("the site publishes each font file at its path")
   void publishesFiles() {
-    var files = site(OutputMode.external("/assets")).assets();
+    var files = site().assets();
 
     assertThat(files).containsKeys("/fonts/inter.woff2", "/fonts/inter-italic.woff2");
     assertThat(files.get("/fonts/inter.woff2").content()).containsExactly(1, 2, 3);
@@ -52,18 +51,13 @@ class FontFaceTest {
   @Test
   @DisplayName("every page preloads only the preloaded faces, before the stylesheet")
   void preloadsOnEveryPage() {
-    for (var output : List.of(OutputMode.external("/assets"), OutputMode.inline())) {
-      for (var html : site(output).pages().values()) {
-        var head = Jsoup.parse(html).head();
-        var preloads = head.select("link[rel=preload][as=font]");
-        assertThat(preloads).hasSize(1);
-        assertThat(preloads.getFirst().attr("href")).isEqualTo("/fonts/inter.woff2");
-        assertThat(preloads.getFirst().attr("type")).isEqualTo("font/woff2");
-        assertThat(preloads.getFirst().hasAttr("crossorigin")).isTrue();
-        assertThat(html.indexOf("rel=\"preload\""))
-            .isLessThan(
-                html.indexOf(output instanceof OutputMode.Inline ? "<style>" : "stylesheet"));
-      }
+    for (var html : site().pages().values()) {
+      var preloads = Jsoup.parse(html).head().select("link[rel=preload][as=font]");
+      assertThat(preloads).hasSize(1);
+      assertThat(preloads.getFirst().attr("href")).isEqualTo("/fonts/inter.woff2");
+      assertThat(preloads.getFirst().attr("type")).isEqualTo("font/woff2");
+      assertThat(preloads.getFirst().hasAttr("crossorigin")).isTrue();
+      assertThat(html.indexOf("rel=\"preload\"")).isLessThan(html.indexOf("stylesheet"));
     }
   }
 

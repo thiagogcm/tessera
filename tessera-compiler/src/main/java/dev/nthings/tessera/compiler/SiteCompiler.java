@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 final class SiteCompiler {
   private SiteCompiler() {}
 
-  static CompiledSite compile(SiteDefinition site, Theme theme, OutputMode output) {
+  static CompiledSite compile(SiteDefinition site, Theme theme, OutputMode.External output) {
     var routes = site.routes();
 
     // Every path but the generated resources is known up front: reject conflicts before rendering.
@@ -105,11 +105,10 @@ final class SiteCompiler {
       throw new CompilationException(moduleConflicts);
     }
     // One stylesheet and one file per distinct module, hashed and encoded once for every page.
-    var resources = new HtmlWriter.Resources(css, output, behaviors);
+    var resources = HtmlWriter.Resources.external(css, output, behaviors);
     var externalRules =
-        output instanceof OutputMode.External(var externalBase)
-                && allPages.stream().anyMatch(page -> page.bundleBootstrap() != null)
-            ? speculation.externalRules(externalBase)
+        allPages.stream().anyMatch(page -> page.bundleBootstrap() != null)
+            ? speculation.externalRules(output.assetBase())
             : null;
     // Content-hashed resources the pages link, each published once.
     var linked = new ArrayList<>(resources.assets());

@@ -16,11 +16,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
-/// Resolves one compilation's bundle resources to immutable published URLs.
+/// Resolves one compilation's bundle resources to immutable URLs. External output publishes each
+/// one at its URL; inline output embeds it in the document under that name.
 final class BundlePublication {
   static final String CSP =
       "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'";
-  static final Map<String, String> HEADERS = Map.of("Content-Security-Policy", CSP);
+
+  /// The policy of an inline page that runs code: every script, style and bundle resource comes
+  /// from the document itself, as inline text or as the `data:` and `blob:` URLs made from it.
+  static final String INLINE_CSP =
+      "default-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:;"
+          + " style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
+          + " connect-src 'self' data: blob:; object-src 'none'";
 
   /// Marks a mount host; the bootstrap module starts every element carrying it.
   static final String MOUNT_ATTRIBUTE = "data-tessera-bundle";
@@ -39,7 +46,8 @@ final class BundlePublication {
     base =
         switch (output) {
           case OutputMode.External(var externalBase) -> externalBase;
-          case OutputMode.Inline() -> OutputMode.DEFAULT_EXTERNAL_BASE;
+          // Names the embedded resource; nothing is published there.
+          case OutputMode.Inline() -> "";
         };
   }
 

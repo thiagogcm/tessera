@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 /// content-hashed file, and each page's script tag references it; otherwise it is inlined as a
 /// `<script type="module">`.
 ///
-/// - `imports`: the vendored [ScriptModule]s the module imports by name. Each is published as a
-///   content-hashed directory, and the page's import map resolves its name.
+/// - `imports`: the vendored [ScriptModule]s the module imports by name, which the page's import
+///   map resolves.
 public final class PageScript {
   private final String id;
   private final String module;

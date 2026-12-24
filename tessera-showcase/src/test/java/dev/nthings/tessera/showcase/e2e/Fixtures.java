@@ -12,7 +12,6 @@ import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.OutputMode;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
@@ -42,7 +41,7 @@ import java.util.Map;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
 /// right-to-left content, fragment ids with unusual characters, and two densities of one theme.
-/// Each is published at `/fixtures/<name>/`.
+/// Each is published at `/fixtures/<name>/`, with its stylesheet and scripts under `/assets/`.
 final class Fixtures {
 
   /// Names of the fragment targets on the `ids` fixture, as authored.
@@ -73,7 +72,6 @@ final class Fixtures {
 
   private static CompiledSite site(Theme theme, String title, DocumentElement body) {
     return Compiler.forSite()
-        .withOutputMode(OutputMode.inline())
         .withTheme(theme)
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
   }
@@ -93,7 +91,7 @@ final class Fixtures {
     var route =
         SiteRoute.of("/", PageDocument.of("Guide", body))
             .withSearch(SearchMetadata.of("Guide").category("Docs").keywords(List.of("manual")));
-    return Compiler.forSite().withOutputMode(OutputMode.inline()).compile(SiteDefinition.of(route));
+    return Compiler.forSite().compile(SiteDefinition.of(route));
   }
 
   /// Two independent palettes whose links point at headings on the same page.

@@ -110,19 +110,25 @@ final class PreparedPage {
     return canonicalUrl;
   }
 
-  /// The deployment headers of this page: the bundle CSP under external output, allowing the page's
-  /// import map by hash; otherwise none.
+  /// The deployment headers of this page. Under external output, a page with a bundle gets the
+  /// bundle policy, which allows its import map by hash. Under inline output, a page that runs any
+  /// code gets the policy it needs.
   Map<String, String> responseHeaders(OutputMode mode, HtmlWriter.Resources resources) {
-    if (bundleBootstrap == null || !(mode instanceof OutputMode.External)) {
-      return Map.of();
-    }
+    var policy =
+        switch (mode) {
+          case OutputMode.Inline() ->
+              bundleBootstrap == null && behaviors.isEmpty() ? null : BundlePublication.INLINE_CSP;
+          case OutputMode.External _ -> bundleBootstrap == null ? null : externalPolicy(resources);
+        };
+    return policy == null ? Map.of() : Map.of("Content-Security-Policy", policy);
+  }
+
+  private String externalPolicy(HtmlWriter.Resources resources) {
     var importMap = resources.importMap(behaviors);
     return importMap == null
-        ? BundlePublication.HEADERS
-        : Map.of(
-            "Content-Security-Policy",
-            BundlePublication.CSP.replace(
-                "script-src 'self'", "script-src 'self' " + ScriptModules.cspHash(importMap)));
+        ? BundlePublication.CSP
+        : BundlePublication.CSP.replace(
+            "script-src 'self'", "script-src 'self' " + ScriptModules.cspHash(importMap));
   }
 
   /// An inspection snapshot of this page's element tree.

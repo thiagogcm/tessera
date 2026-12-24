@@ -92,6 +92,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `tab-selection` | A static or live tab selection names an absent or disabled tab, or a live binding is empty while an enabled tab exists |
 | `wasm-mount-placement` | A `Documents.wasmMount(...)` sits in `<head>`, inside another mount, or inside a non-host container |
 | `script-module-conflict` | Page scripts import two different `ScriptModule` sources under one name |
+| `unembeddable-module` | Under inline output, a vendored module computes the path of a file it loads, names a file it does not contain, or loads by URL a script that loads other files |
 | `page-script-conflict` | A page registers different source or imports under one script ID |
 | `host-route-conflict` | An endpoint or redirect overlaps another handler, page or file |
 | `invalid-redirect` | A redirect targets a path no page, file or endpoint answers |

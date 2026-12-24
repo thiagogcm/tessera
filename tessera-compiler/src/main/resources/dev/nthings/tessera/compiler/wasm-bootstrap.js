@@ -26,15 +26,28 @@ function requireIntegrity(integrity) {
   }
 }
 
+// Where the resource at `url` loads from: the block an inline page embeds it in, decompressed into a
+// blob, or the published file itself. Either way the caller checks its integrity.
+async function locate(url) {
+  const block = document.querySelector(`[data-tessera-embedded="${CSS.escape(url)}"]`);
+  if (!block) return { url, release() {} };
+  const compressed = new Blob([Uint8Array.fromBase64(block.textContent)]);
+  const stream = compressed.stream().pipeThrough(new DecompressionStream("gzip"));
+  const content = await new Response(stream).arrayBuffer();
+  const blob = URL.createObjectURL(new Blob([content], { type: block.dataset.tesseraType }));
+  return { url: blob, release: () => URL.revokeObjectURL(blob) };
+}
+
 // One script execution per entry, with the VM captured before the next launcher runs.
 async function loadLauncher(url, integrity) {
   requireIntegrity(integrity);
+  const source = await locate(url);
   const previous = globalThis.GraalVM;
   globalThis.GraalVM = undefined;
   try {
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = url;
+      script.src = source.url;
       script.integrity = integrity;
       script.crossOrigin = "anonymous";
       script.onload = resolve;
@@ -50,6 +63,7 @@ async function loadLauncher(url, integrity) {
     return vm;
   } finally {
     globalThis.GraalVM = previous;
+    source.release();
   }
 }
 
@@ -61,12 +75,17 @@ async function loadResources(manifest, image) {
     resources.push((async () => {
       try {
         requireIntegrity(integrity);
-        const response = await fetch(url, { integrity, mode: "same-origin" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        if (name === image && response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
-          throw new Error("Expected application/wasm.");
+        const source = await locate(url);
+        try {
+          const response = await fetch(source.url, { integrity, mode: "same-origin" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          if (name === image && response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
+            throw new Error("Expected application/wasm.");
+          }
+          return [name, await response.arrayBuffer()];
+        } finally {
+          source.release();
         }
-        return [name, await response.arrayBuffer()];
       } catch (error) {
         throw new Error(`Unable to load or verify bundle resource ${url}. ${error.message}`, { cause: error });
       }

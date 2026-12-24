@@ -6,9 +6,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Immutable output of one page: its HTML document, its stylesheet text, and the files the HTML
-/// refers to. `css` is always present. External output returns its stylesheet and page scripts.
-/// Wasm bundles always contribute separate assets. Publish every asset at its path and apply
-/// `headers` to the HTML response.
+/// refers to. `css` is always present. `assets` holds the stylesheet, scripts and Wasm bundles of
+/// external output, and is empty for inline output, whose HTML holds them. Publish every asset at
+/// its path and apply `headers` to the HTML response.
 public final class CompiledPage {
   private final String html;
   private final String css;

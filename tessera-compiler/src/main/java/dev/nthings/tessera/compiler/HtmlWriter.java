@@ -4,17 +4,23 @@ import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.internal.view.LinkedNode.Tag;
 import dev.nthings.tessera.internal.view.LinkedNode.Text;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 import org.owasp.encoder.Encode;
 
@@ -26,44 +32,59 @@ final class HtmlWriter {
 
   private HtmlWriter() {}
 
-  /// The stylesheet and behavior modules shared by the pages of one compilation, hashed and encoded
-  /// once: under external output each file is an [Asset] at a content-hashed path, which every page
-  /// painted with these resources links.
+  /// The stylesheet and modules shared by the pages of one compilation, hashed and encoded once.
+  /// Under external output each file is an [Asset] at a content-hashed path, which every page
+  /// painted with these resources links; under inline output the page holds them.
   static final class Resources {
     private final String css;
     // Null for inline output.
     private final @Nullable Asset stylesheet;
     private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
-    private final Map<String, String> entryPaths = new LinkedHashMap<>();
+
+    /// The import map entries of each vendored module, by its name.
+    private final Map<String, Map<String, String>> specifiers = new LinkedHashMap<>();
+
     private final List<Asset> vendored = new ArrayList<>();
 
-    /// Resources for `css` and every module in `behaviors`, in order; a repeated behavior is
-    /// encoded once.
-    Resources(String css, OutputMode outputMode, Iterable<PageScript> behaviors) {
+    private Resources(String css, @Nullable Asset stylesheet) {
       this.css = css;
-      var moduleBase = ScriptModules.base(outputMode);
+      this.stylesheet = stylesheet;
+    }
+
+    /// The published resources for `css` and every module in `behaviors`, in order; a repeated
+    /// behavior is encoded once.
+    static Resources external(
+        String css, OutputMode.External output, Iterable<PageScript> behaviors) {
+      var base = output.assetBase();
+      var resources = new Resources(css, Asset.text(stylesheetPath(base, css), css));
       for (var module : ScriptModules.imported(behaviors)) {
-        var directory = ScriptModules.directory(moduleBase, module);
-        entryPaths.put(module.name(), directory + module.entry());
+        var directory = ScriptModules.directory(base, module);
+        resources.specifiers.put(module.name(), Map.of(module.name(), directory + module.entry()));
         for (var file : module.files()) {
-          vendored.add(
+          resources.vendored.add(
               new Asset(
                   OutputPath.of(directory + file.path()), file.contentType(), file.contentView()));
         }
       }
-      switch (outputMode) {
-        case OutputMode.External(var base) -> {
-          stylesheet = Asset.text(stylesheetPath(base, css), css);
-          for (var behavior : behaviors) {
-            modules.computeIfAbsent(behavior, b -> Asset.text(scriptPath(base, b), b.module()));
-          }
-        }
-        case OutputMode.Inline() -> stylesheet = null;
+      for (var behavior : behaviors) {
+        resources.modules.computeIfAbsent(
+            behavior, b -> Asset.text(scriptPath(base, b), b.module()));
       }
+      return resources;
     }
 
-    /// The files the pages link: under external output the stylesheet, then each module in
-    /// first-use order; then, in any mode, each vendored module the scripts import.
+    /// The resources one page holds itself. Reports a vendored module it cannot embed to
+    /// `reporter`.
+    static Resources inline(String css, Iterable<PageScript> behaviors, DiagnosticSink reporter) {
+      var resources = new Resources(css, null);
+      for (var module : ScriptModules.imported(behaviors)) {
+        resources.specifiers.put(module.name(), EmbeddedModule.specifiers(module, reporter));
+      }
+      return resources;
+    }
+
+    /// The files the pages link: the stylesheet, each module in first-use order, then the files of
+    /// each vendored module the scripts import. Inline output links none.
     List<Asset> assets() {
       var assets = new ArrayList<Asset>(modules.size() + vendored.size() + 1);
       var linked = stylesheet;
@@ -77,7 +98,7 @@ final class HtmlWriter {
 
     /// The import map resolving the vendored modules `behaviors` import, or null for none.
     @Nullable String importMap(List<PageScript> behaviors) {
-      return ScriptModules.importMap(behaviors, entryPaths);
+      return ScriptModules.importMap(behaviors, specifiers);
     }
 
     /// The path of `behavior`'s module, which must be one these resources were built with.
@@ -87,7 +108,8 @@ final class HtmlWriter {
   }
 
   /// Paints the document envelope and linked nodes. Under external output the stylesheet and
-  /// `behaviors` are linked at the paths of `resources`' assets.
+  /// `behaviors` are linked at the paths of `resources`' assets. Under inline output the document
+  /// holds them, the bootstrap and `bundles`, the resources of its Wasm bundles.
   static String emit(
       PageDocument doc,
       List<LinkedNode<String>> bodyNodes,
@@ -96,6 +118,7 @@ final class HtmlWriter {
       List<FontFace> preloads,
       List<PageScript> behaviors,
       @Nullable File bootstrap,
+      List<Asset> bundles,
       @Nullable String speculationRules,
       @Nullable URI canonicalUrl) {
     var out = new StringBuilder(4096);
@@ -152,9 +175,10 @@ final class HtmlWriter {
       out.append(resources.css);
       out.append("</style>\n");
       for (var behavior : behaviors) {
-        out.append("<script type=\"module\">\n");
-        out.append(inlineModule(behavior.module()));
-        out.append("\n</script>\n");
+        writeInlineModule(behavior.module(), out);
+      }
+      if (bootstrap != null) {
+        writeInlineModule(bootstrap.asset().textContent(), out);
       }
     } else {
       out.append("<link rel=\"stylesheet\" href=\"");
@@ -165,21 +189,53 @@ final class HtmlWriter {
         out.append(Encode.forHtmlAttribute(resources.moduleHref(behavior)));
         out.append("\"></script>\n");
       }
-    }
-
-    if (bootstrap != null) {
-      out.append("<script type=\"module\" src=\"")
-          .append(Encode.forHtmlAttribute(bootstrap.asset().path().value()))
-          .append("\" integrity=\"")
-          .append(Encode.forHtmlAttribute(bootstrap.integrity()))
-          .append("\" crossorigin=\"anonymous\"></script>\n");
+      if (bootstrap != null) {
+        out.append("<script type=\"module\" src=\"")
+            .append(Encode.forHtmlAttribute(bootstrap.asset().path().value()))
+            .append("\" integrity=\"")
+            .append(Encode.forHtmlAttribute(bootstrap.integrity()))
+            .append("\" crossorigin=\"anonymous\"></script>\n");
+      }
     }
     out.append("</head>\n<body>\n");
     for (var node : bodyNodes) {
       writeNode(node, out);
     }
+    if (stylesheet == null) {
+      // Last, so the browser shows the page before it parses megabytes of text.
+      for (var resource : bundles) {
+        if (bootstrap == null || !resource.path().equals(bootstrap.asset().path())) {
+          writeEmbedded(resource, out);
+        }
+      }
+    }
     out.append("\n</body>\n</html>\n");
     return out.toString();
+  }
+
+  private static void writeInlineModule(String module, StringBuilder out) {
+    out.append("<script type=\"module\">\n").append(inlineModule(module)).append("\n</script>\n");
+  }
+
+  /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
+  private static void writeEmbedded(Asset resource, StringBuilder out) {
+    out.append("\n<script type=\"application/gzip\" data-tessera-embedded=\"")
+        .append(Encode.forHtmlAttribute(resource.path().value()))
+        .append("\" data-tessera-type=\"")
+        .append(Encode.forHtmlAttribute(resource.contentType()))
+        .append("\">")
+        .append(Base64.getEncoder().encodeToString(gzip(resource.contentView())))
+        .append("</script>");
+  }
+
+  private static byte[] gzip(byte[] content) {
+    var compressed = new ByteArrayOutputStream();
+    try (var out = new GZIPOutputStream(compressed)) {
+      out.write(content);
+    } catch (IOException impossible) {
+      throw new UncheckedIOException(impossible);
+    }
+    return compressed.toByteArray();
   }
 
   private static String stylesheetPath(String base, String css) {

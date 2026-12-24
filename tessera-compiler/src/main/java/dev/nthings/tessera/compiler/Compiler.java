@@ -60,16 +60,23 @@ public final class Compiler {
   }
 
   /// Compiles `document` with this compiler's theme and output mode, throwing
-  /// [CompilationException] on authoring errors. Publish every returned asset at its path and apply
-  /// the response headers to the page when serving it.
+  /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
+  /// output has none) and apply the response headers to the page when serving it.
   public CompiledPage compile(PageDocument document) {
     return PageCompiler.compile(document, theme, outputMode);
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output
-  /// mode, throwing [CompilationException] on authoring errors.
+  /// mode, throwing [CompilationException] on authoring errors. The pages of a site share their
+  /// files, so the output mode must be external; throws IllegalStateException for inline output.
   public CompiledSite compile(SiteDefinition site) {
-    return SiteCompiler.compile(site, theme, outputMode);
+    return switch (outputMode) {
+      case OutputMode.External external -> SiteCompiler.compile(site, theme, external);
+      case OutputMode.Inline() ->
+          throw new IllegalStateException(
+              "Inline output holds one standalone page: compile a site with"
+                  + " OutputMode.external(assetBase)");
+    };
   }
 
   /// Lays out and validates `document` and returns its element tree instead of HTML. The theme and

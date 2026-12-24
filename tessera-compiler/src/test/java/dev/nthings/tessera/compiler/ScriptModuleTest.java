@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
@@ -13,8 +14,10 @@ import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,14 +71,84 @@ class ScriptModuleTest {
   }
 
   @Test
-  @DisplayName("inline output publishes modules under the default asset base")
-  void inlineOutputStillPublishesModuleFiles() {
+  @DisplayName("inline output holds every module in the import map and publishes no file")
+  void inlineOutputEmbedsModules() {
     var compiled = Compiler.forPage().compile(PageDocument.of("Home", widget(chartScript())));
-    var paths = compiled.assets().stream().map(asset -> asset.path().value()).toList();
 
-    var map = Json.parse(RenderedPage.of(compiled).element("script[type=importmap]").data());
-    assertThat(paths).contains(map.get("imports").get("chart").string());
-    assertThat(paths).allMatch(path -> path.startsWith("/assets/modules/"));
+    assertThat(compiled.assets()).isEmpty();
+    var imports =
+        Json.parse(RenderedPage.of(compiled).element("script[type=importmap]").data())
+            .get("imports");
+    assertThat(embedded(imports.get("chart").string()))
+        .isEqualTo(CHART.files().getFirst().textContent());
+    assertThat(embedded(imports.get("@acme/dates").string()))
+        .isEqualTo(DATES.files().getFirst().textContent());
+    assertThat(compiled.headers().get("Content-Security-Policy"))
+        .contains("script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:");
+  }
+
+  @Test
+  @DisplayName("an embedded module names its other files through the import map or a data URL")
+  void inlineOutputRewritesReferences(@TempDir Path root) throws IOException {
+    Files.createDirectories(root.resolve("chunks"));
+    Files.writeString(
+        root.resolve("main.js"),
+        "import { a } from './chunks/a.js'; import('./chunks/a.js'); import 'other';");
+    Files.writeString(
+        root.resolve("chunks/a.js"),
+        "import '../main.js'; export const a = new URL('../data.bin', import.meta.url);");
+    Files.write(root.resolve("data.bin"), new byte[] {1, 2});
+    var imports = inlineImports(ScriptModule.directory("chart", root, "main.js"));
+
+    assertThat(embedded(imports.get("chart").string()))
+        .isEqualTo(
+            "import { a } from \"tessera-module:chart/chunks/a.js\";"
+                + " import(\"tessera-module:chart/chunks/a.js\"); import 'other';");
+    assertThat(embedded(imports.get("tessera-module:chart/chunks/a.js").string()))
+        .isEqualTo(
+            "import \"chart\"; export const a = new URL("
+                + "\"data:application/octet-stream;base64,AQI=\", import.meta.url);");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "const name = './a.js'; import(name);",
+        "import './missing.js';",
+        "import '../../outside.js';",
+        "fetch(import.meta.url);",
+        "new Worker(new URL('./worker.js', import.meta.url));"
+      })
+  @DisplayName("a module that loads files inline output cannot resolve is reported")
+  void reportsUnembeddableModules(String source, @TempDir Path root) throws IOException {
+    Files.writeString(root.resolve("main.js"), source);
+    Files.writeString(root.resolve("worker.js"), "import './main.js';");
+    var module = ScriptModule.directory("chart", root, "main.js");
+
+    assertThat(Diagnostics.rules(() -> inlineImports(module)))
+        .containsExactly("unembeddable-module");
+    assertThatNoException().isThrownBy(() -> externalPage(chartImport(module)));
+  }
+
+  private static PageScript chartImport(ScriptModule module) {
+    return PageScript.of("consumer", "import 'chart';").withImports(module);
+  }
+
+  private static Json.Node inlineImports(ScriptModule module) {
+    var page = RenderedPage.of(PageDocument.of("Home", widget(chartImport(module))));
+    return Json.parse(page.element("script[type=importmap]").data()).get("imports");
+  }
+
+  private static String embedded(String url) {
+    assertThat(url).startsWith("data:text/javascript;charset=utf-8;base64,");
+    return new String(
+        Base64.getDecoder().decode(url.substring(url.indexOf(',') + 1)), StandardCharsets.UTF_8);
+  }
+
+  private static CompiledPage externalPage(PageScript script) {
+    return Compiler.forPage()
+        .withOutputMode(OutputMode.external("/assets"))
+        .compile(PageDocument.of("Home", widget(script)));
   }
 
   @Test
@@ -104,10 +177,11 @@ class ScriptModuleTest {
     var second = script.withImports(ScriptModule.directory("chart", root, "main.mjs"));
     var entry = importPath(first);
     assertThat(entry).endsWith("/main.mjs").isNotEqualTo(importPath(second));
-    var page = Compiler.forPage().compile(PageDocument.of("Home", widget(first)));
+    var page = externalPage(first);
     var base = entry.substring(0, entry.lastIndexOf('/') + 1);
     assertThat(page.assets())
         .extracting(asset -> asset.path().value())
+        .filteredOn(path -> path.startsWith("/assets/modules/"))
         .containsExactlyInAnyOrder(entry, base + "chunks/lazy.js", base + "image.wasm");
     var wasm =
         page.assets().stream()
@@ -121,7 +195,7 @@ class ScriptModuleTest {
   }
 
   private static String importPath(PageScript script) {
-    var page = RenderedPage.of(PageDocument.of("Home", widget(script)));
+    var page = RenderedPage.of(externalPage(script));
     return Json.parse(page.element("script[type=importmap]").data())
         .get("imports")
         .get("chart")

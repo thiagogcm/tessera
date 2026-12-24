@@ -51,6 +51,14 @@ final class PublishedSite implements AutoCloseable {
       for (var fixture : Fixtures.all().entrySet()) {
         SiteWriter.writeToDirectory(
             fixture.getValue(), root.resolve(Path.of("fixtures", fixture.getKey())));
+        for (var asset : fixture.getValue().assets().values()) {
+          var path = asset.path().value();
+          if (path.startsWith("/assets/")) {
+            var file = root.resolve(path.substring(1));
+            Files.createDirectories(file.getParent());
+            Files.write(file, asset.content());
+          }
+        }
       }
       var server =
           SimpleFileServer.createFileServer(

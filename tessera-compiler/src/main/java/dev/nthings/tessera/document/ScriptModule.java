@@ -16,10 +16,13 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// A third-party ES module, such as a chart or date library, that a [PageScript] imports by
-/// [#name]. Declare it with [PageScript#withImports(ScriptModule...)]. The compiler publishes the
-/// files in a content-hashed directory under `<assetBase>/modules/` on the site's own origin, and
-/// each page that runs an importing script gets a `<script type="importmap">` that maps the name to
-/// that file, so the script can write `import { format } from "date-fns";`.
+/// [#name]. Declare it with [PageScript#withImports(ScriptModule...)]. Each page that runs an
+/// importing script gets a `<script type="importmap">` that maps the name to the entry file, so the
+/// script can write `import { format } from "date-fns";`.
+///
+/// External output publishes the files in a content-hashed directory under `<assetBase>/modules/`
+/// on the site's own origin. Inline output holds them in the import map as `data:` URLs; there, a
+/// file the module names in a way the compiler cannot resolve is reported as `unembeddable-module`.
 ///
 /// A vendored module that imports another vendored module by name works when the page script
 /// declares both. Two different modules with one name in one compilation are reported as

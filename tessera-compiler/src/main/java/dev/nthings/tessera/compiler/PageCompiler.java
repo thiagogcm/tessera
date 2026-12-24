@@ -39,11 +39,23 @@ final class PageCompiler {
       throw new CompilationException(moduleConflicts);
     }
     var css = prepared.stylesheet(theme);
-    var resources = new HtmlWriter.Resources(css, outputMode, prepared.scripts());
     var diagnostics = new ArrayList<Diagnostic>();
+    var resources =
+        switch (outputMode) {
+          case OutputMode.External external ->
+              HtmlWriter.Resources.external(css, external, prepared.scripts());
+          case OutputMode.Inline() ->
+              HtmlWriter.Resources.inline(
+                  css,
+                  prepared.scripts(),
+                  (location, rule, message, fix) ->
+                      diagnostics.add(new Diagnostic(rule, message, fix, location)));
+        };
     var paths = new OutputPaths(diagnostics);
     resources.assets().forEach(asset -> paths.generated(asset));
-    prepared.bundleAssets().forEach(asset -> paths.generated(asset));
+    if (outputMode instanceof OutputMode.External) {
+      prepared.bundleAssets().forEach(asset -> paths.generated(asset));
+    }
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
@@ -138,6 +150,7 @@ final class PageCompiler {
         preloads,
         prepared.scripts(),
         prepared.bundleBootstrap(),
+        prepared.bundleAssets(),
         speculationRules,
         prepared.canonicalUrl());
   }

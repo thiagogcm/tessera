@@ -1,21 +1,33 @@
 package dev.nthings.tessera.compiler;
 
-/// How compiled CSS and page scripts are packaged: [Inline] or [External].
+/// How a compilation packages the files it generates: stylesheet, page scripts, vendored modules
+/// and Wasm bundles. [Inline] puts them all in the page; [External] publishes them beside it.
 public sealed interface OutputMode permits OutputMode.Inline, OutputMode.External {
 
-  /// The default site asset base, which inline output also uses for browser bundles.
+  /// The default site asset base.
   String DEFAULT_EXTERNAL_BASE = "/assets";
 
-  /// Inline output: the stylesheet is embedded in a `<style>` element in `<head>`, and each page
-  /// script in an inline `<script type="module">`. Browser bundles still publish separate assets.
+  /// Inline output for a standalone page: one HTML document that holds every file Tessera
+  /// generates, so [CompiledPage#assets()] is empty. The stylesheet is a `<style>` element, each
+  /// page script an inline `<script type="module">`, each vendored module a `data:` URL in the
+  /// import map, and each Wasm bundle compressed text at the end of `<body>`. URLs the author
+  /// writes stay as written.
+  ///
+  /// The page needs a policy that allows inline scripts and `data:` and `blob:` modules, which
+  /// [CompiledPage#headers()] declares. That policy protects less against script injection than the
+  /// one of external output, so serve the page isolated, such as in a sandboxed frame.
+  ///
+  /// A site shares its files between pages, so [Compiler#compile(SiteDefinition)] rejects this
+  /// mode.
   record Inline() implements OutputMode {
     private static final Inline INSTANCE = new Inline();
   }
 
   /// External output: the page links `<assetBase>/styles-<hash>.css` from `<head>` and loads each
-  /// page script from `<assetBase>/scripts/<sanitized id>-<hash>.js`. Hashes derive from the
-  /// content, so a changed file is never served stale from a cache. The stylesheet and modules are
-  /// returned as [Asset]s, which the caller must publish at their paths.
+  /// page script from `<assetBase>/scripts/<sanitized id>-<hash>.js`. Vendored modules publish
+  /// under `<assetBase>/modules/` and Wasm bundles under `<assetBase>/wasm/`. Hashes derive from
+  /// the content, so a changed file is never served stale from a cache. Every file is returned as
+  /// an [Asset], which the caller must publish at its path.
   ///
   /// `assetBase` must be an [OutputPath] such as `/assets`; a trailing slash is removed, so the
   /// root path `/` becomes `""`. Throws IllegalArgumentException otherwise.

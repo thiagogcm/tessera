@@ -67,7 +67,7 @@ Configure themes and output modes on the immutable [`Compiler`](#choose-an-outpu
 
 | Mode | Stylesheet | Page scripts | Publication contract |
 | --- | --- | --- | --- |
-| `OutputMode.inline()` | Embedded `<style>` | Embedded `<script type="module">` | Standalone pages emit no stylesheet or script assets |
+| `OutputMode.inline()` | Embedded `<style>` | Embedded `<script type="module">` | Standalone pages only; `assets()` is always empty |
 | `OutputMode.external("/assets")` | `/assets/styles-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
 
 Compile a standalone page with external assets:
@@ -76,9 +76,17 @@ Compile a standalone page with external assets:
 var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
 ```
 
-Vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>` in both modes, under `/assets` for inline output; see [Import a vendored module](documents.md#import-a-vendored-module).
+Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
 
 Asset base paths must be absolute URL paths; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
+
+### Hold everything in one document
+
+With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written.
+
+- Compiling a `SiteDefinition` with this mode throws `IllegalStateException`: the pages of a site share their files, so a site needs `OutputMode.external(assetBase)`.
+- When the page runs code, `headers()` holds the policy it needs: `script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:`, with `data:` and `blob:` also allowed for images and connections. A host that embeds the HTML another way must allow the same sources.
+- That policy protects less against script injection than the one of external output, so serve the page isolated from your other pages.
 
 ### Understand compiled outputs
 

@@ -10,8 +10,8 @@ import java.util.Locale;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// A file published at `path`: a static file registered on a site, or a stylesheet or client page
-/// script produced under [OutputMode#external(String)].
+/// A file published at `path`: a static file registered on a site, or a stylesheet, script or
+/// bundle resource produced under [OutputMode#external(String)].
 ///
 /// The path is an [OutputPath] that does not end in `/`; the content type must not be blank.
 /// Violations throw IllegalArgumentException. Site compilation validates internal `href`, `src` and

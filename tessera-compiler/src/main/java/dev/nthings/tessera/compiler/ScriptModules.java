@@ -13,21 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.StringJoiner;
 import org.jspecify.annotations.Nullable;
 
-/// Publishes the vendored [ScriptModule]s that page scripts import, and writes the import map that
+/// Collects the vendored [ScriptModule]s that page scripts import, and writes the import map that
 /// resolves their names.
 final class ScriptModules {
   private ScriptModules() {}
-
-  /// The base vendored modules publish under: the external asset base, or the default one inline,
-  /// since an import map can only point at files.
-  static String base(OutputMode output) {
-    return switch (output) {
-      case OutputMode.External(var base) -> base;
-      case OutputMode.Inline() -> OutputMode.DEFAULT_EXTERNAL_BASE;
-    };
-  }
 
   /// Hash the whole tree so a change to a lazy chunk also invalidates its importers.
   static String directory(String base, ScriptModule module) {
@@ -88,26 +80,26 @@ final class ScriptModules {
     return List.copyOf(reported.values());
   }
 
-  /// The JSON import map mapping each module `scripts` import to its published entry, or null when
-  /// they import none.
-  static @Nullable String importMap(Iterable<PageScript> scripts, Map<String, String> entryPaths) {
+  /// The JSON import map for the modules `scripts` import, or null when they import none.
+  /// `specifiers` gives the entries of each module by its name.
+  static @Nullable String importMap(
+      Iterable<PageScript> scripts, Map<String, Map<String, String>> specifiers) {
     var modules = imported(scripts);
     if (modules.isEmpty()) {
       return null;
     }
-    var json = new StringBuilder("{\"imports\":{");
-    for (var i = 0; i < modules.size(); i++) {
-      var module = modules.get(i);
-      if (i > 0) {
-        json.append(',');
-      }
-      json.append('"')
-          .append(SiteArtifacts.escapeJson(module.name()))
-          .append("\":\"")
-          .append(SiteArtifacts.escapeJson(Objects.requireNonNull(entryPaths.get(module.name()))))
-          .append('"');
+    var imports = new StringJoiner(",", "{\"imports\":{", "}}");
+    for (var module : modules) {
+      Objects.requireNonNull(specifiers.get(module.name()), module.name())
+          .forEach((specifier, url) ->
+              imports.add(
+                  '"'
+                      + SiteArtifacts.escapeJson(specifier)
+                      + "\":\""
+                      + SiteArtifacts.escapeJson(url)
+                      + '"'));
     }
-    return json.append("}}").toString();
+    return imports.toString();
   }
 
   /// The CSP source allowing the inline script whose text is `script`.

@@ -157,8 +157,8 @@ class FieldTest {
                 .optgroup(
                     "Big",
                     List.of(
-                        Select.Option.of("medium", "Medium"),
-                        Select.Option.of("large", "Large")))));
+                        new Select.Option("medium", "Medium"),
+                        new Select.Option("large", "Large")))));
   }
 
   @ParameterizedTest

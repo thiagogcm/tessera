@@ -22,22 +22,8 @@ import java.util.List;
 /// Without a [#scopeId(String)], the compiler numbers instances `select-<n>`.
 public final class Select extends BuiltinScope<Select> {
 
-  /// An option's submitted value and visible label for [Select#optgroup(String, List)].
-  public static final class Option {
-
-    private final String value;
-    private final String label;
-
-    private Option(String value, String label) {
-      this.value = value;
-      this.label = label;
-    }
-
-    /// An option submitting `value` and showing `label`.
-    public static Option of(String value, String label) {
-      return new Option(value, label);
-    }
-  }
+  /// An option's submitted `value` and visible `label`, for [Select#optgroup(String, List)].
+  public record Option(String value, String label) {}
 
   private final TagElement select;
 
@@ -49,10 +35,8 @@ public final class Select extends BuiltinScope<Select> {
     this(
         Elements.select()
             .attr("name", name)
-            .attr("class", "base-select-control")
             .child(
                 button()
-                    .attr("class", "select-trigger")
                     .child(span().visuallyHidden().text("Select " + name))
                     .child(selectedcontent())));
   }
@@ -78,7 +62,7 @@ public final class Select extends BuiltinScope<Select> {
   /// Adds an `<optgroup>` labelled `label` holding `options`.
   public Select optgroup(String label, List<Option> options) {
     var group = Elements.optgroup(label);
-    options.forEach(option -> group.child(Elements.option(option.value, option.label)));
+    options.forEach(option -> group.child(Elements.option(option.value(), option.label())));
     select.child(group);
     return this;
   }
@@ -108,10 +92,7 @@ public final class Select extends BuiltinScope<Select> {
   @Override
   void configureScope(ScopeStyle scope) {
     scope
-        .root(s ->
-            Forms.controlChrome(s.appearance(Appearance.BASE_SELECT))
-                .cursor(Cursor.POINTER)
-                .on(State.FOCUS_VISIBLE, Forms::controlFocusRing))
+        .root(s -> Forms.controlChrome(s.appearance(Appearance.BASE_SELECT)).cursor(Cursor.POINTER))
         .select(
             ":scope::picker(select)",
             s ->

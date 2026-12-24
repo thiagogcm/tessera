@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /// descendants with its queries, such as `on(cards.atLeast(CssLength.rem(36)), ...)`.
 ///
 /// A [#named] container is matched by name, so its queries skip nearer containers. An [#unnamed]
-/// container only sets `container-type`, and its queries match the nearest ancestor container of
+/// container only has types, and its queries match the nearest ancestor container of
 /// the right type. Size queries ([#atLeast], [#below]) need a [Type#INLINE_SIZE] or [Type#SIZE]
 /// container; scroll-state queries ([#stuck], [#snapped]) need [Type#SCROLL_STATE].
 @CheckReturnValue
@@ -102,9 +102,12 @@ public final class Container {
     return ident;
   }
 
-  /// The `container-type` value, such as `inline-size scroll-state`, in [Type] order.
-  String typeList() {
-    return types.stream().map(Type::toCss).collect(Collectors.joining(" "));
+  /// The `container` value, such as `card / inline-size scroll-state`, with the types in [Type]
+  /// order.
+  String toCss() {
+    return (ident == null ? "none" : ident.toCss())
+        + " / "
+        + types.stream().map(Type::toCss).collect(Collectors.joining(" "));
   }
 
   @Override
@@ -121,6 +124,6 @@ public final class Container {
 
   @Override
   public String toString() {
-    return (ident == null ? "<unnamed>" : ident.toCss()) + " " + typeList();
+    return toCss();
   }
 }

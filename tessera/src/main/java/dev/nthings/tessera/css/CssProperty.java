@@ -2,7 +2,6 @@ package dev.nthings.tessera.css;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 /// The CSS properties [Declarations] can declare. Declarations are emitted in constant order, and
 /// every shorthand precedes its longhands, so a longhand written after its shorthand wins in the
@@ -110,8 +109,7 @@ enum CssProperty {
   ANIMATION_DELAY,
   ANIMATION_TIMELINE,
   ANIMATION_RANGE,
-  CONTAINER_NAME,
-  CONTAINER_TYPE,
+  CONTAINER,
   ANCHOR_NAME,
   POSITION_ANCHOR,
   POSITION_AREA,
@@ -132,19 +130,13 @@ enum CssProperty {
     return cssName;
   }
 
-  /// The declarable properties this shorthand sets or resets; empty for a longhand. `border-color`
+  /// The declarable properties that writing this one removes; empty for a longhand. `border-color`
   /// and the side borders overlap without either containing the other, so neither clears the other
-  /// and a side border keeps its own color.
+  /// and a side border keeps its own color. A [Transition] and an [Animation] write their first
+  /// property and then only the others they need, so that first property clears the rest of the
+  /// value it replaces.
   List<CssProperty> longhands() {
-    return LONGHANDS.get(ordinal());
-  }
-
-  /// Each constant's longhands, indexed by ordinal and computed once.
-  private static final List<List<CssProperty>> LONGHANDS =
-      Stream.of(values()).map(CssProperty::computeLonghands).toList();
-
-  private static List<CssProperty> computeLonghands(CssProperty property) {
-    return switch (property) {
+    return switch (this) {
       case INSET ->
           List.of(INSET_BLOCK_START, INSET_BLOCK_END, INSET_INLINE_START, INSET_INLINE_END);
       case OVERFLOW -> List.of(OVERFLOW_X, OVERFLOW_Y);
@@ -160,7 +152,15 @@ enum CssProperty {
               BORDER_BLOCK_END,
               BORDER_INLINE_START,
               BORDER_INLINE_END);
-      case ANIMATION -> List.of(ANIMATION_DELAY, ANIMATION_TIMELINE, ANIMATION_RANGE);
+      case TRANSITION_PROPERTY ->
+          List.of(TRANSITION_DURATION, TRANSITION_TIMING_FUNCTION, TRANSITION_BEHAVIOR);
+      case ANIMATION ->
+          List.of(
+              ANIMATION_DELAY,
+              ANIMATION_TIMELINE,
+              ANIMATION_RANGE,
+              TIMELINE_TRIGGER,
+              ANIMATION_TRIGGER);
       default -> List.of();
     };
   }

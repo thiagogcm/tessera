@@ -364,24 +364,20 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return self();
   }
 
-  /// Makes this element `container`: sets `container-type` to its types and, for a named container,
-  /// `container-name`. Descendants then match the container's queries, such as
-  /// `on(container.atLeast(rem(36)), ...)`. Containment changes layout (an inline-size container
-  /// does not size to its content), so declare it only where queries need it.
+  /// Makes this element `container`: sets the `container` shorthand to its name, if any, and its
+  /// types, replacing any other container declared on the same style. Descendants then match the
+  /// container's queries, such as `on(container.atLeast(rem(36)), ...)`. Containment changes layout
+  /// (an inline-size container does not size to its content), so declare it only where queries need
+  /// it.
   default SELF container(Container container) {
-    var style = StyleTarget.declarations(this);
-    var name = container.ident();
-    if (name != null) {
-      style.put(CssProperty.CONTAINER_NAME, name);
-    }
-    style.put(CssProperty.CONTAINER_TYPE, container.typeList());
+    StyleTarget.declarations(this).put(CssProperty.CONTAINER, container.toCss());
     return self();
   }
 
-  /// `container-type: normal`: this element stops being a size or scroll-state container, so
+  /// `container: none`: this element stops being a size or scroll-state container, so
   /// descendants' queries look past it. Use it to undo a container a component declares.
   default SELF containerNone() {
-    StyleTarget.declarations(this).put(CssProperty.CONTAINER_TYPE, "normal");
+    StyleTarget.declarations(this).put(CssProperty.CONTAINER, "none");
     return self();
   }
 }

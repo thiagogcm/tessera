@@ -95,6 +95,28 @@ class CascadeTest {
   }
 
   @Test
+  @DisplayName("a later transition, animation or container replaces the whole earlier one")
+  void laterCompoundValueReplacesTheWholeEarlierOne() {
+    var page =
+        renderMain(
+            div()
+                .transition(Transition.overlayEntry())
+                .transition(Transition.controlFeedback())
+                .container(Container.named("old", Container.Type.SIZE))
+                .container(Container.unnamed(Container.Type.INLINE_SIZE))
+                .animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60))
+                .animation(Animation.of(Keyframes.FADE_IN, CssDuration.ms(200), Easing.ease())));
+
+    var element = page.element("main > div");
+    assertThat(page.ruleOf(element, "u-"))
+        .contains("transition-duration:var(--control-feedback-duration)")
+        .contains("container:none / inline-size")
+        .doesNotContain("transition-behavior");
+    assertThat(CssBlocks.block(page.ruleOf(element, "i-"), MOTION_OK))
+        .isEqualTo("animation:tessera-fade-in 200ms ease");
+  }
+
+  @Test
   @DisplayName("different custom properties never share a generated class")
   void customPropertiesHashDistinctly() {
     var page =
@@ -229,7 +251,7 @@ class CascadeTest {
                         .text("Bar")));
 
     assertThat(page.ruleOf(page.element("main > div"), "u-"))
-        .contains("container-type:inline-size scroll-state");
+        .contains("container:bar / inline-size scroll-state");
     assertThat(CssBlocks.block(page.css(), "@layer container{"))
         .contains(
             "@container bar scroll-state(stuck: top){", "@container bar (inline-size < 36rem){");

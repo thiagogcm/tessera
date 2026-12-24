@@ -26,7 +26,7 @@ public final class Documents {
   /// `missing-fragment`, site link validation or the accessibility rules, so never pass
   /// user-controlled text. Browser roots do not accept raw HTML.
   public static DocumentContent rawHtml(String trustedHtml) {
-    return new DocumentPlacement(new DocumentNode.Raw(trustedHtml));
+    return new DocumentNode.Raw(trustedHtml);
   }
 
   /// Creates a `<script>` element of `type`, such as `module` or `speculationrules`, whose body is
@@ -56,7 +56,7 @@ public final class Documents {
   /// Moves `child` to the end of `<body>` with `priority`. Lower priorities are placed first, and
   /// equal priorities keep placement order. The child keeps its id scope and DOM ids.
   public static DocumentContent deferred(DocumentContent child, int priority) {
-    return new DocumentPlacement(new DocumentNode.Deferred(DocumentNode.capture(child), priority));
+    return new DocumentNode.Deferred(DocumentNode.capture(child), priority);
   }
 
   /// Creates content resolved after the rest of the page body is expanded, in the context where it
@@ -64,7 +64,7 @@ public final class Documents {
   /// Late content resolves first in, first out, before document-end sections and head
   /// contributions.
   public static DocumentContent late(Function<DocumentContext, ? extends DocumentContent> content) {
-    return new DocumentPlacement(new DocumentNode.Late(content));
+    return new DocumentNode.Late(content);
   }
 
   /// Declares a host for `view` from an already built `bundle`. The compiler validates and
@@ -82,8 +82,7 @@ public final class Documents {
     if (view.isBlank() || view.indexOf(0) >= 0) {
       throw new IllegalArgumentException("A Wasm mount needs a nonblank view name");
     }
-    return new DocumentPlacement(
-        new DocumentNode.Mount(id, view, bundle, DocumentNode.capture(fallback)));
+    return new DocumentNode.Mount(id, view, bundle, DocumentNode.capture(fallback));
   }
 
   /// Places document content inside portable components, which accept only portable children: a
@@ -96,8 +95,7 @@ public final class Documents {
   /// ```
   public static DocumentContent compose(
       Function<Placer<DocumentContent>, ? extends IntoElement> layout) {
-    return new DocumentPlacement(
-        new DocumentNode.Composed(Composition.of(layout, DocumentNode::capture)));
+    return new DocumentNode.Composed(Composition.of(layout, DocumentNode::capture));
   }
 
   /// Groups document `children` as siblings without wrapper markup.
@@ -111,7 +109,7 @@ public final class Documents {
     for (var child : children) {
       nodes.add(DocumentNode.capture(child));
     }
-    return new DocumentPlacement(new DocumentNode.Fragment(nodes));
+    return new DocumentNode.Fragment(nodes);
   }
 
   /// Groups document children from `stream` as siblings without wrapper markup. The stream is

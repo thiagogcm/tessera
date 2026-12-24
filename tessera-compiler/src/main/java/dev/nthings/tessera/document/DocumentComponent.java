@@ -15,7 +15,7 @@ public interface DocumentComponent extends DocumentContent {
   DocumentContent expand(DocumentContext context);
 
   @Override
-  default DocumentTree key(String key) {
-    return new DocumentPlacement(DocumentNode.capture(this).withKey(key));
+  default DocumentContent key(String key) {
+    return DocumentNode.capture(this).key(key);
   }
 }

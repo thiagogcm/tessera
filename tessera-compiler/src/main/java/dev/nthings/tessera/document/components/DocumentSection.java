@@ -24,7 +24,7 @@ public final class DocumentSection {
   /// order.
   public static DocumentContent of(Section section, Collection<? extends DocumentContent> content) {
     var items = List.copyOf(content);
-    return DocumentNode.namedComponent(
+    return DocumentNode.component(
         DocumentSection.class,
         _ -> {
           var parts = WidgetBridge.section(section);

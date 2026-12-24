@@ -11,7 +11,6 @@ import dev.nthings.tessera.internal.document.DocumentNode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /// A portable host element whose children continue with document content. The host keeps its own
@@ -22,7 +21,7 @@ import java.util.stream.Stream;
 /// DocumentElement.of(p().text("Supported in current engines"))
 ///     .child(Footnote.of("Chromium and Firefox.").reference());
 /// ```
-public final class DocumentElement implements DocumentTree, FluentBuilder<DocumentElement> {
+public final class DocumentElement implements DocumentContent, FluentBuilder<DocumentElement> {
 
   static {
     DocumentAccess.registerHost(element -> new DocumentNode.Host(element.host, element.children));
@@ -40,17 +39,14 @@ public final class DocumentElement implements DocumentTree, FluentBuilder<Docume
     return new DocumentElement(host.toTagElement());
   }
 
-  /// Wraps `host` and runs `configure` on the resulting document element, allowing mixed portable
-  /// and document children to be appended in one block.
-  public static DocumentElement of(TagHost host, Consumer<DocumentElement> configure) {
-    var element = of(host);
-    configure.accept(element);
-    return element;
-  }
-
   @Override
   public DocumentElement self() {
     return this;
+  }
+
+  @Override
+  public DocumentContent key(String key) {
+    return DocumentNode.capture(this).key(key);
   }
 
   /// Adds `child` as the next child. Throws IllegalStateException for a void host.

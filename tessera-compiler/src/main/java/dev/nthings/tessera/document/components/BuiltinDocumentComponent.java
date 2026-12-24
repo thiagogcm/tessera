@@ -2,7 +2,6 @@ package dev.nthings.tessera.document.components;
 
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentTree;
 import dev.nthings.tessera.internal.document.DocumentAccess;
 import dev.nthings.tessera.internal.document.DocumentNode;
 
@@ -21,7 +20,7 @@ abstract class BuiltinDocumentComponent implements DocumentContent {
   abstract DocumentContent expand(DocumentContext context);
 
   @Override
-  public final DocumentTree key(String key) {
-    return DocumentAccess.wrap(DocumentNode.capture(this).withKey(key));
+  public final DocumentContent key(String key) {
+    return DocumentNode.capture(this).key(key);
   }
 }

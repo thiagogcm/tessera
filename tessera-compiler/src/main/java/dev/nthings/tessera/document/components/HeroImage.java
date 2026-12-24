@@ -27,7 +27,7 @@ public final class HeroImage {
   /// Places `image` as the page's hero image. Configure `image` (dimensions, element styles, ARIA)
   /// before expanding the page.
   public static DocumentContent of(Image image) {
-    return DocumentNode.namedComponent(HeroImage.class, context -> expand(image, context));
+    return DocumentNode.component(HeroImage.class, context -> expand(image, context));
   }
 
   private static DocumentContent expand(Image image, DocumentContext context) {

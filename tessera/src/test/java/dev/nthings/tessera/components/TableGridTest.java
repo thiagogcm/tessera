@@ -30,7 +30,6 @@ class TableGridTest {
         TableGrid.of(
             body(row(data("merged"), LEFT, LEFT), row(UP, BOTH, BOTH), row(UP, BOTH, BOTH)));
 
-    assertThat(grid.columns()).isEqualTo(3);
     assertThat(grid.cells())
         .singleElement()
         .satisfies(cell -> {

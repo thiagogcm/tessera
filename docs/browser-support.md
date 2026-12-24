@@ -43,4 +43,4 @@ The tabs, menu, search, and color scheme modules listen on their own host elemen
 
 CI runs against the Chromium and Firefox builds bundled with the Playwright version pinned in [pom.xml](../pom.xml). Updating Playwright and re-checking stable browser releases is part of maintaining the support contract; a green run verifies the pinned builds rather than every installed browser version.
 
-The opt-in `wasm` Maven profile builds and tests the [experimental browser rendering backend](browser-rendering.md) separately from the default JVM CI workflow.
+The opt-in `wasm` Maven profile builds and tests the [experimental browser rendering backend](browser-rendering.md), in a CI job of its own.

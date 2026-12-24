@@ -55,3 +55,60 @@ jobs:
         run: |
           just site
           just guide
+
+  wasm:
+    name: Verify Wasm (GraalVM Web Image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The compiler that builds the images must match the Web Image SDK the runtime compiles against.
+      - name: Read the Web Image version
+        id: webimage
+        run: |
+          version="$(sed -n 's:.*<webimage\.version>\(.*\)</webimage\.version>.*:\1:p' tessera-wasm/pom.xml)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Oracle GraalVM
+        uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
+        with:
+          version: ${{ steps.webimage.outputs.version }}
+          distribution: 'graalvm'
+          cache: 'maven'
+
+      - name: Install Binaryen
+        env:
+          BINARYEN_VERSION: version_134.a
+          BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          archive="$RUNNER_TEMP/binaryen.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN_VERSION/binaryen-$BINARYEN_VERSION-x86_64-linux.tar.gz"
+          echo "$BINARYEN_SHA256  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/binaryen"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/binaryen" --strip-components=1
+          echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
+
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: '1.59.0'
+
+      - name: Install Playwright Browsers and System Dependencies
+        run: just browsers --with-deps
+
+      - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
+        run: just wasm-verify
+
+      - name: Upload Test Reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-diagnostics
+          path: tessera-wasm-showcase/target/failsafe-reports/

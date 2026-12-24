@@ -99,7 +99,9 @@ Inspect static test failures here:
 
 Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb` and serves them with full deployment response headers (`Content-Security-Policy` and `Speculation-Rules`). Each engine launches once per JVM with a fresh browser context per test, failing on any undeclared page error, `console.error`, or CSP violation.
 
-Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-wasm-showcase/target/failsafe-reports/`.
+Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-wasm-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
+
+CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-wasm/pom.xml](../tessera-wasm/pom.xml) names.
 
 ## Change policy
 

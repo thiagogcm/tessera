@@ -10,7 +10,7 @@ Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent
 
 The `wasm` profile requires:
 
-- **Oracle GraalVM 25.5.5.0.3+1.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-wasm/pom.xml](../tessera-wasm/pom.xml).
+- **Oracle GraalVM 25.6.5.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-wasm/pom.xml](../tessera-wasm/pom.xml).
 - Native Image build prerequisites for your platform.
 - **Binaryen 119 or later** on `PATH`.
 - Playwright browsers installed once via `just browsers`.

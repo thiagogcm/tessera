@@ -17,21 +17,14 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssDuration;
-import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.Easing;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
-import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.components.Icons;
@@ -384,58 +377,15 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
 
   @Override
   void configureScope(ScopeStyle scope) {
+    Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
     scope
         .root(s ->
-            s.m(CssLength.auto())
+            s.styles(Overlays.PANEL)
                 .insetBlockStart(CssLength.rem(5))
                 .maxInlineSize(CssLength.rem(42))
                 .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
-                .p(CssLength.px(0))
                 .rounded(Tokens.RADIUS_XL)
-                .bg(Tokens.SURFACE_CARD)
-                .textColor(Tokens.TEXT_PRIMARY)
-                .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                .shadow(
-                    Shadow.drop(
-                        CssLength.px(25),
-                        CssLength.px(50),
-                        CssLength.px(-12),
-                        CssColor.oklch(0, 0, 0, 0.35)))
                 .overflow(Overflow.HIDDEN))
-        .select(
-            ":scope::backdrop",
-            s -> s.bg(CssColor.oklch(0, 0, 0, 0.5)).backdropFilter(CssFilter.blur(CssLength.px(4))))
-        .on(
-            Media.MOTION_SAFE,
-            m ->
-                m.select(
-                        ":scope",
-                        s ->
-                            s.opacity(0)
-                                .transform(
-                                    Transform.translateY(CssLength.px(-12))
-                                        .then(Transform.scale(0.98)))
-                                .transition(
-                                    Transition.of(
-                                            CssDuration.ms(200),
-                                            Easing.cubicBezier(0.16, 1, 0.3, 1),
-                                            Animatable.OPACITY,
-                                            Animatable.TRANSFORM,
-                                            Animatable.OVERLAY,
-                                            Animatable.DISPLAY)
-                                        .allowingDiscrete()))
-                    .select(
-                        ":scope:open",
-                        s ->
-                            s.opacity(1)
-                                .transform(
-                                    Transform.translateY(CssLength.zero()).then(Transform.scale(1)))
-                                .startingStyle(start ->
-                                    start
-                                        .opacity(0)
-                                        .transform(
-                                            Transform.translateY(CssLength.px(-12))
-                                                .then(Transform.scale(0.98))))))
         .select(
             ":scope .palette-header",
             s ->

@@ -9,12 +9,8 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Appearance;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import java.util.List;
@@ -119,18 +115,10 @@ public final class Select extends BuiltinScope<Select> {
         .select(
             ":scope::picker(select)",
             s ->
-                s.appearance(Appearance.BASE_SELECT)
-                    .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
+                s.styles(Overlays.PANEL)
+                    .appearance(Appearance.BASE_SELECT)
                     .rounded(Tokens.RADIUS_LG)
-                    .p(Tokens.SPACE_1_5)
-                    .shadow(
-                        Shadow.drop(
-                            CssLength.px(12),
-                            CssLength.px(28),
-                            CssLength.px(-6),
-                            CssColor.oklch(0, 0, 0, 0.25))))
+                    .p(Tokens.SPACE_1_5))
         .select(
             ":scope option",
             s ->

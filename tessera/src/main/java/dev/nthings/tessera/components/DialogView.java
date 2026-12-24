@@ -1,6 +1,8 @@
 package dev.nthings.tessera.components;
 
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h2;
+import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ClosedBy;
@@ -10,13 +12,9 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssFilter;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.TextWrap;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.components.WidgetBridge.DialogParts;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -27,19 +25,12 @@ import org.jspecify.annotations.Nullable;
 /// @param <D> the concrete dialog type
 abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
 
-  static {
-    WidgetBridge.registerDialog((source, context) -> {
-      var view = (DialogView<?>) source;
-      return new DialogParts(view.closedDialog(context), view.opened);
-    });
-  }
-
-  final String title;
-  ElementRef dialog = ElementRef.scoped("dialog");
-  boolean opened;
-  @Nullable String description;
+  private final String title;
+  private ElementRef dialog = ElementRef.scoped("dialog");
+  private boolean opened;
+  private @Nullable String description;
   final List<Element> body = new ArrayList<>();
-  String closeLabel = "Close";
+  private String closeLabel = "Close";
 
   DialogView(String title) {
     this.title = title;
@@ -95,32 +86,36 @@ abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
 
   @Override
   final TagElement expand(ViewContext context) {
-    return closedDialog(context).onlyIf(opened, el -> el.boolAttr("open"));
+    var heading = ElementRef.scoped("title");
+    var titles =
+        div()
+            .flex()
+            .flexCol()
+            .gap(Tokens.SPACE_1)
+            .child(
+                h2().id(heading)
+                    .fontSize(Tokens.FONT_SIZE_LG)
+                    .textWrap(TextWrap.BALANCE)
+                    .text(title));
+    if (description != null) {
+      titles.child(
+          p().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).text(description));
+    }
+    return Elements.dialog()
+        .id(dialog)
+        .ariaLabelledBy(heading)
+        .closedBy(ClosedBy.ANY)
+        .onlyIf(opened, el -> el.boolAttr("open"))
+        .child(content(titles));
   }
 
-  /// Builds the `<dialog>` without `open`; [#expand] adds it to a dialog authored `opened()`.
-  abstract TagElement closedDialog(ViewContext context);
-
-  /// The `<dialog>` element, named by the heading bound to `titleRef` and dismissed by Escape or a
-  /// click outside.
-  TagElement dialogShell(ElementRef titleRef) {
-    return Elements.dialog().id(dialog).ariaLabelledBy(titleRef).closedBy(ClosedBy.ANY);
-  }
-
-  /// The `<h2>` title, bound to `titleRef`.
-  TagElement heading(ElementRef titleRef) {
-    return h2().id(titleRef).text(title);
-  }
+  /// Lays out the dialog around `titles`, its heading and description.
+  abstract TagElement content(TagElement titles);
 
   /// The button that closes the dialog; its id is `<instance id>--close`.
   Button closeButton() {
     return Button.of(closeLabel)
         .id(ElementRef.scoped("close"))
         .command(dialog, BuiltinCommand.CLOSE);
-  }
-
-  /// Styles for the `::backdrop` behind the open dialog: dimmed, and blurred by `blur`.
-  static StyleBlock backdrop(CssLength blur) {
-    return s -> s.bg(CssColor.oklch(0, 0, 0, 0.45)).backdropFilter(CssFilter.blur(blur));
   }
 }

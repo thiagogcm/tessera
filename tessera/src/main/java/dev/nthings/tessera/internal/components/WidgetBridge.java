@@ -1,11 +1,9 @@
 package dev.nthings.tessera.internal.components;
 
 import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Field.Validation;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
@@ -35,8 +33,6 @@ public final class WidgetBridge {
       new Registration<>("Field widget accessor");
   private static final Registration<BiFunction<SearchPalette, ViewContext, SearchParts>> SEARCH =
       new Registration<>("SearchPalette widget accessor");
-  private static final Registration<BiFunction<IntoElement, ViewContext, DialogParts>> DIALOGS =
-      new Registration<>("Dialog widget accessor");
   private static final Registration<Function<Image, ImageParts>> IMAGES =
       new Registration<>("Image accessor");
   private static final Registration<Function<Section, SectionParts>> SECTIONS =
@@ -82,9 +78,6 @@ public final class WidgetBridge {
       @Nullable String description,
       @Nullable String badge) {}
 
-  /// A dialog's host without `open`, and whether the portable dialog was authored open.
-  public record DialogParts(TagElement host, boolean opened) {}
-
   public record ImageParts(String src, TagElement eagerElement) {}
 
   public record SectionParts(TagElement section, TagElement body) {}
@@ -109,19 +102,6 @@ public final class WidgetBridge {
   /// The scope of a portable built-in scope such as a dialog, field, tabs or search palette.
   public static Scope scope(IntoElement source) {
     return ((PortableNode.ScopePlacement) AuthoringAccess.portable(source.intoElement())).scope();
-  }
-
-  /// Registers the renderer shared by [Modal] and [Drawer]; it receives only those types.
-  public static void registerDialog(BiFunction<IntoElement, ViewContext, DialogParts> renderer) {
-    DIALOGS.register(renderer);
-  }
-
-  public static DialogParts dialog(Modal source, ViewContext context) {
-    return DIALOGS.get().apply(source, context);
-  }
-
-  public static DialogParts dialog(Drawer source, ViewContext context) {
-    return DIALOGS.get().apply(source, context);
   }
 
   public static void registerSearch(BiFunction<SearchPalette, ViewContext, SearchParts> renderer) {

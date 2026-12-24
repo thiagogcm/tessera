@@ -2,7 +2,6 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import java.util.List;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Labels and terms shared by the generated search index and the fallback palette.
@@ -68,20 +67,5 @@ public final class SearchMetadata {
 
   public boolean included() {
     return included;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return other instanceof SearchMetadata that
-        && title.equals(that.title)
-        && Objects.equals(description, that.description)
-        && Objects.equals(category, that.category)
-        && keywords.equals(that.keywords)
-        && included == that.included;
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(title, description, category, keywords, included);
   }
 }

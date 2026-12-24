@@ -1,13 +1,10 @@
 // A modal dialog gives focus back to whatever opened it. When a menu item opened it, the menu is
 // hidden by then, so focus would fall to the page body; send it to the menu's button instead.
 class TesseraMenu extends HTMLElement {
-  #controller;
-
-  connectedCallback() {
-    this.#controller = new AbortController();
-    const { signal } = this.#controller;
+  constructor() {
+    super();
     this.addEventListener("click", (event) => {
-      const item = event.target.closest?.("button[commandfor]");
+      const item = event.target.closest("button[commandfor]");
       const panel = item?.closest("[popover]");
       if (!panel || !this.contains(panel)) return;
       const dialog = document.getElementById(item.getAttribute("commandfor"));
@@ -21,12 +18,8 @@ class TesseraMenu extends HTMLElement {
           focused === null || focused === document.body ||
           panel.contains(focused) || dialog.contains(focused)
         ) trigger.focus();
-      }, { once: true, signal });
-    }, { signal });
-  }
-
-  disconnectedCallback() {
-    this.#controller.abort();
+      }, { once: true });
+    });
   }
 }
 

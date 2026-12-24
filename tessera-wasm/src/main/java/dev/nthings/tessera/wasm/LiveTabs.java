@@ -58,13 +58,11 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
         WidgetBridge.scope(tabs),
         scope -> {
           var parts = WidgetBridge.tabs(tabs, scope, controlled, selection);
-          return LiveElement.of(parts.host())
-              .widget(new Binding(parts, controlled, selection, request));
+          return LiveElement.of(parts.host()).widget(new Binding(parts, controlled, request));
         });
   }
 
-  private record Binding(
-      TabsParts parts, boolean controlled, @Nullable String selection, Consumer<String> request)
+  private record Binding(TabsParts parts, boolean controlled, Consumer<String> request)
       implements WidgetBinding {
     @Override
     public WidgetController create(JSObject node, BrowserRoot root) {
@@ -131,9 +129,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
       binding = (Binding) next;
       var previous = state;
       state =
-          binding.controlled()
-              ? TabSelection.of(tabs, binding.selection())
-              : previous.withTabs(tabs);
+          binding.controlled() ? TabSelection.of(tabs, parts.selected()) : previous.withTabs(tabs);
       var focused = focusToRestore(focusedBeforePatch, Nodes::button);
       focusedBeforePatch = null;
       if (focused != null) {

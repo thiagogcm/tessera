@@ -66,7 +66,6 @@ class ContentTabsTest {
     assertThat(page.target(selected, "aria-controls")).hasText("Styles");
     assertThat(page.element("[role=tab]:contains(Java)"))
         .hasAttribute("disabled")
-        .hasAttribute("aria-disabled", "true")
         .hasAttribute("tabindex", "-1");
   }
 

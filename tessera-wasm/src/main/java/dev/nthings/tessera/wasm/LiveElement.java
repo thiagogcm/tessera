@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /// LiveElement.of(Button.of("Save")).onClick(root.update(this::save));
 /// LiveElement.of(Forms.input("name", InputType.TEXT)).bindValue(name).onValueChange(value -> name = value);
 /// ```
-public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
+public final class LiveElement implements LiveContent, FluentBuilder<LiveElement> {
 
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
@@ -132,7 +132,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
 
   /// Adds live `child` as the next child. Throws IllegalStateException for a void host.
   public LiveElement child(LiveContent child) {
-    return append(LivePlacement.capture(child));
+    return append(LiveTree.capture(child));
   }
 
   /// Adds a text child, escaped on output.
@@ -152,7 +152,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// Adds each live child in order.
   public LiveElement children(LiveContent... children) {
     for (var child : children) {
-      append(LivePlacement.capture(child));
+      append(LiveTree.capture(child));
     }
     return this;
   }
@@ -160,7 +160,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// Adds each live child in iteration order.
   public LiveElement children(Collection<? extends LiveContent> children) {
     for (var child : children) {
-      append(LivePlacement.capture(child));
+      append(LiveTree.capture(child));
     }
     return this;
   }
@@ -180,6 +180,11 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   LiveElement widget(WidgetBinding binding) {
     widget = binding;
     return this;
+  }
+
+  @Override
+  public LiveTree intoLiveTree() {
+    return new LiveTree(capture());
   }
 
   LiveNode.Host<LiveBehavior> capture() {

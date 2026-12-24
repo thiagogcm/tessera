@@ -14,7 +14,7 @@ public interface LiveScope extends ScopeDefinition, LiveContent {
 
   @Override
   default LiveTree intoLiveTree() {
-    return new LivePlacement(
+    return new LiveTree(
         new LiveNode.ScopePlacement<>(
             this, SourceProvenance.capture(), context -> expand((LiveContext) context).capture()));
   }

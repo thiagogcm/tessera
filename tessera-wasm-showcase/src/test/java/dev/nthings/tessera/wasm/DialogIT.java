@@ -3,7 +3,6 @@ package dev.nthings.tessera.wasm;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.DisplayName;
 
@@ -16,7 +15,7 @@ class DialogIT {
   void boundModalRefusesDismissal(Session session) {
     var page = session.page();
     session.open("/dialogs/");
-    var editor = dialog(session, "Edit entry");
+    var editor = session.dialog("Edit entry");
     var invoker = session.button("Edit entry");
     session.field("Unsaved changes").check();
     invoker.click();
@@ -42,12 +41,12 @@ class DialogIT {
     var page = session.page();
     session.open("/dialogs/");
     session.button("Edit entry").click();
-    assertThat(dialog(session, "Edit entry")).isVisible();
+    assertThat(session.dialog("Edit entry")).isVisible();
 
     page.keyboard().press("Control+Delete");
     assertThat(session.button("Edit entry")).hasCount(0);
     page.keyboard().press("Escape");
-    assertThat(dialog(session, "Edit entry")).isHidden();
+    assertThat(session.dialog("Edit entry")).isHidden();
     assertThat(entries(session)).isFocused();
   }
 
@@ -57,10 +56,10 @@ class DialogIT {
     var page = session.page();
     session.open("/dialogs/");
     session.button("Edit entry").click();
-    assertThat(dialog(session, "Edit entry")).isVisible();
+    assertThat(session.dialog("Edit entry")).isVisible();
 
     page.keyboard().press("Control+d");
-    assertThat(dialog(session, "Edit entry")).hasCount(0);
+    assertThat(session.dialog("Edit entry")).hasCount(0);
     assertThat(entries(session)).isFocused();
     session.field("Unsaved changes").check();
     assertThat(session.field("Unsaved changes")).isChecked();
@@ -73,11 +72,11 @@ class DialogIT {
     page.clock().install();
     session.open("/dialogs/");
     // Dismissing the welcome tour leaves nothing focused.
-    button(dialog(session, "Welcome tour"), "Close").press("Enter");
-    assertThat(dialog(session, "Welcome tour")).isHidden();
+    button(session.dialog("Welcome tour"), "Close").press("Enter");
+    assertThat(session.dialog("Welcome tour")).isHidden();
 
     page.clock().fastForward(3_600_000);
-    var warning = dialog(session, "Session expiring");
+    var warning = session.dialog("Session expiring");
     assertThat(warning).isVisible();
     page.keyboard().press("Escape");
     assertThat(warning).isHidden();
@@ -89,7 +88,7 @@ class DialogIT {
   void disabledOpenerUsesTheFallback(Session session) {
     session.open("/dialogs/");
     session.button("Save").click();
-    var confirmation = dialog(session, "Save changes?");
+    var confirmation = session.dialog("Save changes?");
     assertThat(confirmation).isVisible();
 
     button(confirmation, "Confirm").click();
@@ -104,7 +103,7 @@ class DialogIT {
     session.open("/dialogs/");
     var show = session.button("Show filters");
     show.click();
-    var filters = dialog(session, "Filters");
+    var filters = session.dialog("Filters");
     assertThat(filters).isVisible();
 
     // The rest of the page stays reachable by keyboard (a click outside would light-dismiss the
@@ -122,8 +121,8 @@ class DialogIT {
   @DisplayName("a dialog authored open shows on load and stays closed once dismissed")
   void authoredStateApplies(Session session) {
     session.open("/dialogs/");
-    var tour = dialog(session, "Welcome tour");
-    var help = dialog(session, "Help");
+    var tour = session.dialog("Welcome tour");
+    var help = session.dialog("Help");
     assertThat(tour).isVisible();
     assertThat(help).isHidden();
     // Opened non-modally: the page stays reachable while the tour shows.
@@ -152,14 +151,6 @@ class DialogIT {
     } else {
       assertThat(unsaved).isChecked();
     }
-  }
-
-  private static Locator dialog(Session session, String name) {
-    return session
-        .page()
-        .getByRole(
-            AriaRole.DIALOG,
-            new Page.GetByRoleOptions().setName(name).setExact(true).setIncludeHidden(true));
   }
 
   private static Locator button(Locator dialog, String name) {

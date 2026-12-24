@@ -46,7 +46,7 @@ class LifecycleIT {
   void closingStopsWorkAndAbortsRequests(Session session) {
     var page = session.page();
     page.clock().install();
-    var aborted = abortedRequests(page);
+    var aborted = holdSlowRequests(page);
     session.open("/lifecycle/");
     session.button("Start auto-refresh").click();
     session.button("Load report").click();
@@ -102,7 +102,7 @@ class LifecycleIT {
   @DisplayName("removing an effect aborts its request without a callback")
   void removingAnEffectAbortsItsRequest(Session session) {
     var page = session.page();
-    var aborted = abortedRequests(page);
+    var aborted = holdSlowRequests(page);
     session.open("/lifecycle/");
     page.waitForRequest("**/slow", () -> session.button("Load preview").click());
     session.button("Cancel preview").click();
@@ -132,14 +132,10 @@ class LifecycleIT {
       session.open("/lifecycle/");
       session.button(closing.button()).click();
       assertThat(session.role(AriaRole.REGION, "Session")).hasCount(0);
-      var activity = session.role(AriaRole.LIST, "Activity").getByRole(AriaRole.LISTITEM);
-      assertThat(activity).hasCount(closing.activity().size());
-      Assertions.assertThat(activity.allTextContents())
-          .as(closing.button())
-          .containsExactlyInAnyOrderElementsOf(closing.activity());
+      assertActivityInAnyOrder(session, closing.activity());
       // Other roots keep working.
       session.button("Start auto-refresh").click();
-      assertThat(activity).hasCount(closing.activity().size() + 1);
+      assertThat(activity(session)).hasCount(closing.activity().size() + 1);
     }
   }
 
@@ -153,22 +149,29 @@ class LifecycleIT {
     session.button("Add failing cleanups").click();
     session.button("Remove failing cleanups").click();
     session.awaitError("Simulated cleanup failure");
-    var activity = session.role(AriaRole.LIST, "Activity").getByRole(AriaRole.LISTITEM);
-    assertThat(activity).hasCount(2);
-    Assertions.assertThat(activity.allTextContents())
-        .containsExactlyInAnyOrder("victim cleaned up", "survivor cleaned up");
+    assertActivityInAnyOrder(session, List.of("victim cleaned up", "survivor cleaned up"));
 
     session.button("Sign out").click();
     assertThat(session.role(AriaRole.REGION, "Session")).hasCount(0);
-    assertThat(activity).hasCount(5);
-    Assertions.assertThat(activity.allTextContents())
-        .containsExactlyInAnyOrder(
+    assertActivityInAnyOrder(
+        session,
+        List.of(
             "victim cleaned up",
             "survivor cleaned up",
             "failing effect cleaned up",
             "guard cleaned up",
-            "session closed");
+            "session closed"));
     Assertions.assertThat(session.errors()).hasSize(2);
+  }
+
+  private static Locator activity(Session session) {
+    return session.role(AriaRole.LIST, "Activity").getByRole(AriaRole.LISTITEM);
+  }
+
+  private static void assertActivityInAnyOrder(Session session, List<String> entries) {
+    var activity = activity(session);
+    assertThat(activity).hasCount(entries.size());
+    Assertions.assertThat(activity.allTextContents()).containsExactlyInAnyOrderElementsOf(entries);
   }
 
   private static Locator panel(Session session) {
@@ -179,8 +182,9 @@ class LifecycleIT {
     return panel(session).getByRole(AriaRole.STATUS);
   }
 
-  /// Failures of requests to `/slow`, recorded as the page aborts them.
-  private static List<String> abortedRequests(Page page) {
+  /// Leaves requests to `/slow` unanswered, and returns those the page aborts as it aborts them.
+  private static List<String> holdSlowRequests(Page page) {
+    page.route("**/slow", _ -> {});
     var aborted = new ArrayList<String>();
     page.onRequestFailed(request -> {
       if (request.url().endsWith("/slow")) {

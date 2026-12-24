@@ -1,10 +1,10 @@
 package dev.nthings.tessera.wasm;
 
 import com.microsoft.playwright.Browser;
-import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import dev.nthings.tessera.compiler.CompiledSite;
+import dev.nthings.tessera.compiler.SitePreviewServer;
 import dev.nthings.tessera.wasm.example.PublishedWeb;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -23,9 +23,8 @@ import org.junit.jupiter.api.extension.TestTemplateInvocationContextProvider;
 /// Shared browser fixture for every Wasm browser test in the failsafe JVM.
 ///
 /// One [Fixture] per JVM compiles the showcase site from the images the build produced, serves it
-/// with its deployment headers, and launches each engine once, on first use. Each test class gets
-/// one browser context per engine, so pages reuse its caches, and each test gets a fresh page
-/// through its [Session].
+/// with its deployment headers, and launches each engine once, on first use. Each test gets a fresh
+/// browser context through its [Session].
 final class BrowserSuite implements TestTemplateInvocationContextProvider {
   private static final ExtensionContext.Namespace NAMESPACE =
       ExtensionContext.Namespace.create(BrowserSuite.class);
@@ -35,8 +34,7 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
 
   @Override
   public boolean supportsTestTemplate(ExtensionContext context) {
-    return context.getRequiredTestMethod().isAnnotationPresent(BothEngines.class)
-        || context.getRequiredTestMethod().isAnnotationPresent(Chromium.class);
+    return true;
   }
 
   @Override
@@ -63,13 +61,13 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     private final Playwright playwright;
     private final Map<String, Browser> browsers = new HashMap<>();
     private final CompiledSite site;
-    private final FixtureServer server;
-    private @Nullable FixtureServer rootServer;
+    private final SitePreviewServer server;
+    private @Nullable SitePreviewServer rootServer;
 
     Fixture() {
       PlaywrightAssertions.setDefaultAssertionTimeout(ASSERTION_TIMEOUT);
       site = compile("/assets/demo");
-      server = new FixtureServer(site);
+      server = SitePreviewServer.start(site, 0);
       playwright = Playwright.create();
     }
 
@@ -88,22 +86,18 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     }
 
     /// The fixture site, publishing its bundle files under `/assets/demo`.
-    FixtureServer server() {
+    SitePreviewServer server() {
       return server;
     }
 
     /// The same site publishing its bundle files at the root asset base.
-    FixtureServer rootServer() {
+    SitePreviewServer rootServer() {
       var started = rootServer;
       if (started == null) {
-        started = new FixtureServer(compile("/"));
+        started = SitePreviewServer.start(compile("/"), 0);
         rootServer = started;
       }
       return started;
-    }
-
-    Playwright playwright() {
-      return playwright;
     }
 
     Browser browser(String engine) {
@@ -115,7 +109,6 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
 
     @Override
     public void close() {
-      browsers.values().forEach(Browser::close);
       playwright.close();
       server.close();
       var started = rootServer;
@@ -125,26 +118,9 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     }
   }
 
-  /// One browser context per engine for a test class, reporting policy violations as console errors
-  /// so every session sees them.
-  private record ClassContext(BrowserContext context) implements AutoCloseable {
-    static ClassContext open(Browser browser) {
-      var context = browser.newContext();
-      context.addInitScript(
-          """
-          document.addEventListener('securitypolicyviolation', event =>
-            console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`));
-          """);
-      return new ClassContext(context);
-    }
-
-    @Override
-    public void close() {
-      context.close();
-    }
-  }
-
-  private record Invocation(String engine) implements TestTemplateInvocationContext {
+  /// Opens the test's session in a browser context of its own, and checks and closes it afterwards.
+  private record Invocation(String engine)
+      implements TestTemplateInvocationContext, ParameterResolver, AfterTestExecutionCallback {
     @Override
     public String getDisplayName(int invocationIndex) {
       return engine;
@@ -152,13 +128,9 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
 
     @Override
     public List<Extension> getAdditionalExtensions() {
-      return List.of(new SessionResolver(engine));
+      return List.of(this);
     }
-  }
 
-  /// Opens the test's session in its class's context, and checks and closes it afterwards.
-  private record SessionResolver(String engine)
-      implements ParameterResolver, AfterTestExecutionCallback {
     @Override
     public boolean supportsParameter(ParameterContext parameter, ExtensionContext context) {
       return parameter.getParameter().getType() == Session.class;
@@ -167,14 +139,7 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     @Override
     public Object resolveParameter(ParameterContext parameter, ExtensionContext context) {
       var fixture = fixture(context);
-      var owner = classContext(context);
-      var browserContext =
-          owner
-              .getStore(NAMESPACE)
-              .computeIfAbsent(
-                  engine, _ -> ClassContext.open(fixture.browser(engine)), ClassContext.class)
-              .context();
-      var session = new Session(engine, browserContext.newPage(), fixture);
+      var session = new Session(engine, fixture.browser(engine).newContext(), fixture);
       context.getStore(NAMESPACE).put(Session.class, session);
       return session;
     }
@@ -195,14 +160,6 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
       } finally {
         session.close();
       }
-    }
-
-    private static ExtensionContext classContext(ExtensionContext context) {
-      var current = context;
-      while (current.getTestMethod().isPresent()) {
-        current = current.getParent().orElseThrow();
-      }
-      return current;
     }
   }
 }

@@ -2,6 +2,7 @@ package dev.nthings.tessera.wasm;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -12,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.assertj.core.api.Assertions;
 
-/// One test's page in one engine, opened in its class's browser context.
+/// One test's page in one engine, in a browser context of its own.
 ///
 /// The session records every uncaught page error, `console.error` message and Content Security
 /// Policy violation. After the test, any it did not expect fails the test: a scenario that provokes
@@ -25,9 +26,15 @@ final class Session {
   private final List<String> errors = new ArrayList<>();
   private final List<String> expected = new ArrayList<>();
 
-  Session(String engine, Page page, BrowserSuite.Fixture fixture) {
+  Session(String engine, BrowserContext context, BrowserSuite.Fixture fixture) {
     this.engine = engine;
-    this.page = page;
+    // Policy violations are reported as console errors, so the session sees them.
+    context.addInitScript(
+        """
+        document.addEventListener('securitypolicyviolation', event =>
+          console.error(`CSP violation: ${event.violatedDirective} ${event.blockedURI}`));
+        """);
+    this.page = context.newPage();
     this.fixture = fixture;
     this.origin = fixture.server().baseUrl();
     page.onPageError(errors::add);
@@ -62,14 +69,6 @@ final class Session {
   /// The suite's compiled sites and their servers.
   BrowserSuite.Fixture fixture() {
     return fixture;
-  }
-
-  String engine() {
-    return engine;
-  }
-
-  boolean chromium() {
-    return engine.equals("chromium");
   }
 
   /// The URL of `path` on the fixture site.
@@ -107,8 +106,7 @@ final class Session {
 
   /// Waits until an error containing `fragment` is reported, and allows it.
   void awaitError(String fragment) {
-    expectError(fragment);
-    page.waitForCondition(() -> errors.stream().anyMatch(error -> error.contains(fragment)));
+    awaitErrors(1, fragment);
   }
 
   /// Waits until at least `count` errors matching `fragment` have been reported, and allows them.
@@ -125,8 +123,7 @@ final class Session {
 
   /// The button named exactly `name`.
   Locator button(String name) {
-    return page.getByRole(
-        AriaRole.BUTTON, new Page.GetByRoleOptions().setName(name).setExact(true));
+    return role(AriaRole.BUTTON, name);
   }
 
   /// The control labelled exactly `label`.
@@ -137,6 +134,13 @@ final class Session {
   /// The element with `role` named exactly `name`.
   Locator role(AriaRole role, String name) {
     return page.getByRole(role, new Page.GetByRoleOptions().setName(name).setExact(true));
+  }
+
+  /// The dialog named exactly `name`, open or closed.
+  Locator dialog(String name) {
+    return page.getByRole(
+        AriaRole.DIALOG,
+        new Page.GetByRoleOptions().setName(name).setExact(true).setIncludeHidden(true));
   }
 
   /// The visible text `text`, matched exactly.
@@ -180,6 +184,6 @@ final class Session {
   }
 
   void close() {
-    page.close();
+    page.context().close();
   }
 }

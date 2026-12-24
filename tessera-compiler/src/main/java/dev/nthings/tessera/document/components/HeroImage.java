@@ -5,8 +5,9 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.internal.components.WidgetBridge;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentNode;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Document decorator that places a portable [Image] as the page's main above-the-fold hero image:
@@ -31,7 +32,10 @@ public final class HeroImage {
   }
 
   private static DocumentContent expand(Image image, DocumentContext context) {
-    var parts = WidgetBridge.image(image);
+    var hero = image.toTagElement().removeAttr("loading");
+    var attributes = AuthoringAccess.tag(hero).attributes;
+    attributes.putIfAbsent("fetchpriority", "high");
+    var src = Objects.requireNonNull(attributes.get("src"));
     var slot = context.state(HERO);
     var first = slot.src;
     if (first != null) {
@@ -40,18 +44,18 @@ public final class HeroImage {
           "Only one hero image is allowed per page: '"
               + first
               + "' is already the hero, so '"
-              + parts.src()
+              + src
               + "' cannot be",
           "Place one hero image per page; load the others lazily.");
-      return parts.eagerElement();
+      return hero;
     }
-    slot.src = parts.src();
+    slot.src = src;
     context.contributeHead(
         Elements.link()
             .attr("rel", "preload")
             .attr("as", "image")
-            .attr("href", parts.src())
+            .attr("href", src)
             .attr("fetchpriority", "high"));
-    return parts.eagerElement();
+    return hero;
   }
 }

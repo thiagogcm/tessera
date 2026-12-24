@@ -122,20 +122,18 @@ public final class Section extends BuiltinComponent
     var heading =
         Heading.of(level, title)
             .outline(target)
-            .present(tag ->
-                tag.fontSize(
+            .present(s ->
+                s.fontSize(
                         level == 2
                             ? Tokens.FONT_SIZE_2XL
                             : level == 3 ? Tokens.FONT_SIZE_XL : Tokens.FONT_SIZE_LG)
                     .fontWeight(level == 2 ? 700 : 600)
                     .m(CssLength.px(0)));
 
-    var headerEl =
-        header().attr("class", "section-header").flex().flexCol().gap(CssLength.rem(0.35));
+    var headerEl = header().flex().flexCol().gap(CssLength.rem(0.35));
     if (eyebrow != null) {
       headerEl.child(
           span()
-              .attr("class", "section-badge")
               .inlineFlex()
               .fontSize(Tokens.FONT_SIZE_XS)
               .fontWeight(700)
@@ -145,29 +143,25 @@ public final class Section extends BuiltinComponent
     headerEl.child(heading);
     if (description != null) {
       headerEl.child(
-          p().attr("class", "section-lead")
-              .fontSize(Tokens.FONT_SIZE_LG)
+          p().fontSize(Tokens.FONT_SIZE_LG)
               .textColor(Tokens.TEXT_MUTED)
               .lineHeight(1.6)
-              .m(CssLength.px(0))
               .text(description));
     }
 
-    var bodyContainer = div().attr("class", "section-body").flex().flexCol().gap(Tokens.SPACE_4);
+    var bodyContainer = div().flex().flexCol().gap(Tokens.SPACE_4);
     bodyContainer.children(children);
 
     var sectionEl =
         section()
             .id(target)
-            .attr("data-surface", CssNames.of(surface))
-            .attr("class", "content-section-node")
             .flex()
             .flexCol()
             .gap(Tokens.SPACE_5)
             .scrollMarginBlockStart(CssLength.rem(7));
 
     switch (surface) {
-      case GHOST -> sectionEl.p(CssLength.px(0)).bg(CssColor.transparent()).border(Border.none());
+      case GHOST -> {}
       case FLAT ->
           sectionEl.py(Tokens.SPACE_6).borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE));
       case CARD ->

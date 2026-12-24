@@ -33,8 +33,8 @@ async function locate(url) {
   if (!block) return { url, release() {} };
   const compressed = new Blob([Uint8Array.fromBase64(block.textContent)]);
   const stream = compressed.stream().pipeThrough(new DecompressionStream("gzip"));
-  const content = await new Response(stream).arrayBuffer();
-  const blob = URL.createObjectURL(new Blob([content], { type: block.dataset.tesseraType }));
+  const headers = { "Content-Type": block.dataset.tesseraType };
+  const blob = URL.createObjectURL(await new Response(stream, { headers }).blob());
   return { url: blob, release: () => URL.revokeObjectURL(blob) };
 }
 
@@ -67,31 +67,23 @@ async function loadLauncher(url, integrity) {
   }
 }
 
-async function loadResources(manifest, image) {
-  const fields = manifest.split(" ");
-  const resources = [];
-  for (let index = 0; index < fields.length; index += 3) {
-    const [name, url, integrity] = fields.slice(index, index + 3);
-    resources.push((async () => {
-      try {
-        requireIntegrity(integrity);
-        const source = await locate(url);
-        try {
-          const response = await fetch(source.url, { integrity, mode: "same-origin" });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          if (name === image && response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
-            throw new Error("Expected application/wasm.");
-          }
-          return [name, await response.arrayBuffer()];
-        } finally {
-          source.release();
-        }
-      } catch (error) {
-        throw new Error(`Unable to load or verify bundle resource ${url}. ${error.message}`, { cause: error });
+async function loadImage(url, integrity) {
+  try {
+    requireIntegrity(integrity);
+    const source = await locate(url);
+    try {
+      const response = await fetch(source.url, { integrity, mode: "same-origin" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
+        throw new Error("Expected application/wasm.");
       }
-    })());
+      return await response.arrayBuffer();
+    } finally {
+      source.release();
+    }
+  } catch (error) {
+    throw new Error(`Unable to load or verify the WebAssembly image at ${url}. ${error.message}`, { cause: error });
   }
-  return new Map(await Promise.all(resources));
 }
 
 function report(hosts, error) {
@@ -105,11 +97,9 @@ function report(hosts, error) {
   }
 }
 
-async function runEntry(vm, group, loading, image) {
-  const resources = await loading;
+async function runEntry(vm, group, image) {
   const config = new vm.Config();
-  config.tesseraResources = resources;
-  config.tesseraWasmBytes = resources.get(image);
+  config.tesseraWasmBytes = await image;
   await vm.run(group.map(host => `${host.id}=${host.dataset.tesseraView}`), config);
 }
 
@@ -120,23 +110,16 @@ async function start() {
     return;
   }
 
-  const entries = new Map();
-  for (const host of hosts) {
-    const data = host.dataset;
-    const key = JSON.stringify([
-      data.tesseraEntry, data.tesseraIntegrity, data.tesseraImage, data.tesseraResources
-    ]);
-    const group = entries.get(key) ?? [];
-    group.push(host);
-    entries.set(key, group);
-  }
-  // Every entry's resources download while the probe runs and launchers load; only launcher
+  const entries = Map.groupBy(hosts, ({ dataset }) => JSON.stringify([
+    dataset.tesseraEntry, dataset.tesseraIntegrity, dataset.tesseraImage, dataset.tesseraImageIntegrity
+  ]));
+  // Every entry's image downloads while the probe runs and launchers load; only launcher
   // execution is serialized. A failed download is reported when its entry awaits it.
-  const loads = [...entries].map(([key, group]) => {
-    const [url, integrity, image, manifest] = JSON.parse(key);
-    const loading = loadResources(manifest, image);
-    loading.catch(() => {});
-    return { group, url, integrity, image, loading };
+  const loads = [...entries.values()].map(group => {
+    const { tesseraImage, tesseraImageIntegrity } = group[0].dataset;
+    const image = loadImage(tesseraImage, tesseraImageIntegrity);
+    image.catch(() => {});
+    return { group, image };
   });
   try {
     const probe = await WebAssembly.instantiate(capabilities);
@@ -147,10 +130,11 @@ async function start() {
   }
 
   const outcomes = [];
-  for (const { group, url, integrity, image, loading } of loads) {
+  for (const { group, image } of loads) {
     try {
-      const vm = await loadLauncher(url, integrity);
-      outcomes.push(runEntry(vm, group, loading, image).catch(error =>
+      const { tesseraEntry, tesseraIntegrity } = group[0].dataset;
+      const vm = await loadLauncher(tesseraEntry, tesseraIntegrity);
+      outcomes.push(runEntry(vm, group, image).catch(error =>
         report(group.filter(host => !host.hasAttribute("data-tessera-root")), error)
       ));
     } catch (error) {

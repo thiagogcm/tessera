@@ -1,17 +1,14 @@
 package dev.nthings.tessera.document.components;
 
-import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.support.Diagnostics;
+import dev.nthings.tessera.support.Region;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.List;
 import org.jsoup.nodes.Element;
@@ -22,19 +19,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("Footnotes")
 class FootnotesTest {
-
-  /// An author scope that hosts one region of the page.
-  private record Region(String scopeId, DocumentContent content) implements DocumentScope {
-    @Override
-    public String scopeName() {
-      return "region";
-    }
-
-    @Override
-    public DocumentElement expand(DocumentContext context) {
-      return DocumentElement.of(div()).child(content);
-    }
-  }
 
   private static List<Element> references(RenderedPage page) {
     return page.elements("a[role=doc-noteref]");

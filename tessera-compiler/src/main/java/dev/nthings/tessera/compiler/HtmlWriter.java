@@ -1,8 +1,9 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -11,14 +12,13 @@ import dev.nthings.tessera.internal.view.LinkedNode.Text;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
@@ -27,7 +27,6 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 final class HtmlWriter {
 
-  private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
   private static final Pattern STYLE_CLOSE = Pattern.compile("</style", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
@@ -41,8 +40,8 @@ final class HtmlWriter {
     private final @Nullable Asset stylesheet;
     private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
 
-    /// The import map entries of each vendored module, by its name.
-    private final Map<String, Map<String, String>> specifiers = new LinkedHashMap<>();
+    /// The import map entries of each vendored module.
+    private final Map<ScriptModule, Map<String, String>> specifiers = new LinkedHashMap<>();
 
     private final List<Asset> vendored = new ArrayList<>();
 
@@ -54,12 +53,12 @@ final class HtmlWriter {
     /// The published resources for `css` and every module in `behaviors`, in order; a repeated
     /// behavior is encoded once.
     static Resources external(
-        String css, OutputMode.External output, Iterable<PageScript> behaviors) {
+        String css, OutputMode.External output, Collection<PageScript> behaviors) {
       var base = output.assetBase();
       var resources = new Resources(css, Asset.text(stylesheetPath(base, css), css));
       for (var module : ScriptModules.imported(behaviors)) {
         var directory = ScriptModules.directory(base, module);
-        resources.specifiers.put(module.name(), Map.of(module.name(), directory + module.entry()));
+        resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
         for (var file : module.files()) {
           resources.vendored.add(
               new Asset(
@@ -75,10 +74,10 @@ final class HtmlWriter {
 
     /// The resources one page holds itself. Reports a vendored module it cannot embed to
     /// `reporter`.
-    static Resources inline(String css, Iterable<PageScript> behaviors, DiagnosticSink reporter) {
+    static Resources inline(String css, Collection<PageScript> behaviors, DiagnosticSink reporter) {
       var resources = new Resources(css, null);
       for (var module : ScriptModules.imported(behaviors)) {
-        resources.specifiers.put(module.name(), EmbeddedModule.specifiers(module, reporter));
+        resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
       }
       return resources;
     }
@@ -107,20 +106,17 @@ final class HtmlWriter {
     }
   }
 
-  /// Paints the document envelope and linked nodes. Under external output the stylesheet and
-  /// `behaviors` are linked at the paths of `resources`' assets. Under inline output the document
-  /// holds them, the bootstrap and `bundles`, the resources of its Wasm bundles.
+  /// Paints the document envelope and linked nodes of `page` with `resources`: its own for a
+  /// standalone page, or the shared ones of a site. Under external output the page links their
+  /// assets. Under inline output it holds them and the resources of its Wasm bundles.
   static String emit(
-      PageDocument doc,
-      List<LinkedNode<String>> bodyNodes,
-      List<LinkedNode<String>> headNodes,
+      PreparedPage page,
       Resources resources,
       List<FontFace> preloads,
-      List<PageScript> behaviors,
-      @Nullable File bootstrap,
-      List<Asset> bundles,
-      @Nullable String speculationRules,
-      @Nullable URI canonicalUrl) {
+      @Nullable String speculationRules) {
+    var doc = page.document();
+    var behaviors = page.scripts();
+    var bootstrap = page.bundleBootstrap();
     var out = new StringBuilder(4096);
     out.append("<!doctype html>\n<html lang=\"");
     out.append(Encode.forHtmlAttribute(doc.lang().toLanguageTag()));
@@ -144,24 +140,17 @@ final class HtmlWriter {
           .append(seo.followLinks() ? ", follow" : ", nofollow")
           .append("\">\n");
     }
+    var canonicalUrl = page.canonicalUrl();
     if (canonicalUrl != null) {
       out.append("<link rel=\"canonical\" href=\"")
           .append(Encode.forHtmlAttribute(canonicalUrl.toASCIIString()))
           .append("\">\n");
     }
     if (speculationRules != null) {
-      out.append("<script type=\"speculationrules\">")
-          .append(inlineModule(speculationRules))
-          .append("</script>\n");
+      writeScript(speculationRules, "speculationrules", out);
     }
-    // Precedes every module script, as an import map must.
-    var importMap = resources.importMap(behaviors);
-    if (importMap != null) {
-      out.append("<script type=\"importmap\">")
-          .append(inlineModule(importMap))
-          .append("</script>\n");
-    }
-    for (var head : headNodes) {
+    page.inlineScripts(resources).forEach((source, type) -> writeScript(source, type, out));
+    for (var head : page.headNodes()) {
       writeNode(head, out);
       out.append('\n');
     }
@@ -175,10 +164,10 @@ final class HtmlWriter {
       out.append(resources.css);
       out.append("</style>\n");
       for (var behavior : behaviors) {
-        writeInlineModule(behavior.module(), out);
+        writeScript(behavior.module(), "module", out);
       }
       if (bootstrap != null) {
-        writeInlineModule(bootstrap.asset().textContent(), out);
+        writeScript(bootstrap.asset().textContent(), "module", out);
       }
     } else {
       out.append("<link rel=\"stylesheet\" href=\"");
@@ -198,12 +187,12 @@ final class HtmlWriter {
       }
     }
     out.append("</head>\n<body>\n");
-    for (var node : bodyNodes) {
+    for (var node : page.bodyNodes()) {
       writeNode(node, out);
     }
     if (stylesheet == null) {
       // Last, so the browser shows the page before it parses megabytes of text.
-      for (var resource : bundles) {
+      for (var resource : page.bundleAssets()) {
         if (bootstrap == null || !resource.path().equals(bootstrap.asset().path())) {
           writeEmbedded(resource, out);
         }
@@ -213,8 +202,8 @@ final class HtmlWriter {
     return out.toString();
   }
 
-  private static void writeInlineModule(String module, StringBuilder out) {
-    out.append("<script type=\"module\">\n").append(inlineModule(module)).append("\n</script>\n");
+  private static void writeScript(String source, String type, StringBuilder out) {
+    out.append(DocumentNode.Raw.script(type, source).html()).append('\n');
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
@@ -253,11 +242,6 @@ final class HtmlWriter {
     return dir + "/" + name + "-" + Fnv1a64.toBase36Hash(hash) + extension;
   }
 
-  /// Keeps a module containing a literal end tag from closing the script element.
-  private static String inlineModule(String module) {
-    return SCRIPT_CLOSE.matcher(module).replaceAll(Matcher.quoteReplacement("<\\/script"));
-  }
-
   private static void writeNode(LinkedNode<String> node, StringBuilder out) {
     switch (node) {
       case LinkedNode.Group<String> group ->
@@ -290,7 +274,7 @@ final class HtmlWriter {
             out.append('\n');
           }
           if (tag.tag() == HtmlTag.STYLE) {
-            writeRawText(tag.children(), STYLE_CLOSE, "<\\/style", out);
+            writeStyleText(tag.children(), out);
           } else {
             for (var child : tag.children()) {
               writeNode(child, out);
@@ -317,15 +301,14 @@ final class HtmlWriter {
     return null;
   }
 
-  /// Writes the text of a raw-text element such as `<style>` unencoded, escaping only a literal end
-  /// tag that would close the element.
-  private static void writeRawText(
-      List<LinkedNode<String>> nodes, Pattern close, String escaped, StringBuilder out) {
+  /// Writes the text of a `<style>` element unencoded, escaping only a literal end tag that would
+  /// close the element.
+  private static void writeStyleText(List<LinkedNode<String>> nodes, StringBuilder out) {
     for (var node : nodes) {
       switch (node) {
         case Text(var content) ->
-            out.append(close.matcher(content).replaceAll(Matcher.quoteReplacement(escaped)));
-        case LinkedNode.Group<String> group -> writeRawText(group.children(), close, escaped, out);
+            out.append(STYLE_CLOSE.matcher(content).replaceAll("<\\\\/style"));
+        case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
         default -> writeNode(node, out);
       }
     }

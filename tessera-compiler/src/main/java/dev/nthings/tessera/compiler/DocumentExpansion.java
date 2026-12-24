@@ -9,10 +9,8 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentAccess;
 import dev.nthings.tessera.internal.document.DocumentNode;
@@ -31,17 +29,9 @@ import org.jspecify.annotations.Nullable;
 /// contributions are evaluated; the only backend-specific leaf payload is trusted HTML.
 final class DocumentExpansion extends ViewExpansion<String> {
 
-  private static final Map<BundledBehavior, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
-
-  /// Restores the scheme `color-scheme.js` saved, before the body paints. A module script runs only
-  /// after parsing, too late to avoid a flash of the system scheme.
-  private static final String RESTORE_COLOR_SCHEME =
-      "try{var s=localStorage.getItem(\"tessera-color-scheme\");"
-          + "if(s===\"light\"||s===\"dark\")document.documentElement.dataset.colorScheme=s}"
-          + "catch(e){}";
+  private static final Map<String, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
 
   private final DocumentPass assembly;
-  private boolean colorSchemeRestored;
 
   DocumentExpansion(DocumentPass assembly, StyleSheet styles) {
     super(styles, ViewScope.ROOT);
@@ -83,7 +73,8 @@ final class DocumentExpansion extends ViewExpansion<String> {
       case DocumentNode.Host host -> documentHost(host, context);
       case DocumentNode.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
-        assembly.mountAttributes(mount).forEach(host::attr);
+        assembly.contributeBundle(mount.bundle()).forEach(host::attr);
+        host.attr("data-tessera-view", mount.view());
         // The fallback takes the ids the live root will render, so its first commit can hand
         // focus and the reading position over by id.
         var fallbackScope = ViewScope.host(mount.id());
@@ -176,32 +167,17 @@ final class DocumentExpansion extends ViewExpansion<String> {
     var node = super.tag(host, forcedId, extra, payload, context);
     var behavior = AuthoringAccess.tag(host).behavior;
     if (behavior != null) {
-      assembly.contributeScript(bundledScript(behavior), context.location());
-      if (behavior == BundledBehavior.COLOR_SCHEME && !colorSchemeRestored) {
-        colorSchemeRestored = true;
-        assembly.contributeHead(
-            DocumentNode.capture(Documents.script("text/javascript", RESTORE_COLOR_SCHEME)),
-            context.location());
-      }
+      assembly.contributeScript(bundledScript(behavior.element().tagName()), context.location());
     }
     if (node.companion() != null) {
-      assembly.contributeScript(TooltipScript.INSTANCE, context.location());
+      assembly.contributeScript(bundledScript("tessera-tooltip"), context.location());
     }
     return node;
   }
 
-  private static PageScript bundledScript(BundledBehavior behavior) {
+  /// The script bundled as `<name>.js`, which registers as `name`.
+  private static PageScript bundledScript(String name) {
     return BUNDLED_SCRIPTS.computeIfAbsent(
-        behavior,
-        b -> PageScript.fromResource(b.element().tagName(), DocumentExpansion.class, resource(b)));
-  }
-
-  private static String resource(BundledBehavior behavior) {
-    return switch (behavior) {
-      case TABS -> "tessera-tabs.js";
-      case MENU -> "tessera-menu.js";
-      case SEARCH -> "search-palette.js";
-      case COLOR_SCHEME -> "color-scheme.js";
-    };
+        name, id -> PageScript.fromResource(id, DocumentExpansion.class, id + ".js"));
   }
 }

@@ -93,16 +93,12 @@ final class SiteCompiler {
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
     for (var prepared : allPages) {
-      prepared.contributeStylesTo(sharedStyles);
+      sharedStyles.mergeFrom(prepared.styles());
     }
     var css = FontFace.css(site.fonts()) + sharedStyles.render(theme);
     var behaviors = new LinkedHashSet<PageScript>();
     for (var prepared : allPages) {
       behaviors.addAll(prepared.scripts());
-    }
-    var moduleConflicts = ScriptModules.conflicts(behaviors);
-    if (!moduleConflicts.isEmpty()) {
-      throw new CompilationException(moduleConflicts);
     }
     // One stylesheet and one file per distinct module, hashed and encoded once for every page.
     var resources = HtmlWriter.Resources.external(css, output, behaviors);
@@ -136,13 +132,11 @@ final class SiteCompiler {
             IntStream.range(0, pageRoutes.size()).boxed().toList(),
             i -> {
               var page = allPages.get(i);
-              return PageCompiler.emit(
+              return HtmlWriter.emit(
                   page,
                   resources,
                   preloads,
-                  page.responseHeaders(output, resources).isEmpty()
-                      ? speculation.inlineRules()
-                      : null);
+                  page.bundleBootstrap() == null ? speculation.inlineRules() : null);
             });
     var pages = new LinkedHashMap<String, String>(routes.size());
     for (var i = 0; i < routes.size(); i++) {
@@ -209,16 +203,15 @@ final class SiteCompiler {
         parallelMap(
             placements,
             placement -> {
-              var route = placement.route();
               try {
                 return new Prepared(
                     PageCompiler.prepare(
-                        route.document(), placement.address(), placement.canonicalUrl(), bundles));
+                        placement.route().document(),
+                        placement.address(),
+                        placement.canonicalUrl(),
+                        bundles));
               } catch (CompilationException failure) {
-                return new Failed(
-                    failure.diagnostics().stream()
-                        .map(d -> CompilationState.atRoute(d, route.path().value()))
-                        .toList());
+                return new Failed(failure.diagnostics());
               }
             });
     var pages = new ArrayList<PreparedPage>(preparations.size());

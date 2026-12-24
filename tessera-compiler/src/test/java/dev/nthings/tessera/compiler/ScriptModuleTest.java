@@ -1,13 +1,13 @@
 package dev.nthings.tessera.compiler;
 
-import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
+import static dev.nthings.tessera.support.HtmlAssertions.tuple;
+import static dev.nthings.tessera.support.SiteFixtures.widget;
 
-import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.Diagnostics;
@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,13 +32,6 @@ class ScriptModuleTest {
       ScriptModule.of("chart", "export function draw() { return 1; }");
   private static final ScriptModule DATES =
       ScriptModule.of("@acme/dates", "export const today = () => new Date();");
-
-  private static DocumentComponent widget(PageScript script) {
-    return context -> {
-      context.contributeScript(script);
-      return main().child(custom("test-chart"));
-    };
-  }
 
   private static PageScript chartScript() {
     return PageScript.of("test-chart", "import { draw } from \"chart\"; draw();")
@@ -56,8 +50,7 @@ class ScriptModuleTest {
                     SiteRoute.of("/plain", PageDocument.of("Plain", main(p("Plain"))))));
 
     var home = RenderedPage.of(site, "/");
-    var map = home.element("script[type=importmap]");
-    var imports = Json.parse(map.data()).get("imports");
+    var imports = imports(home);
     var chartPath = imports.get("chart").string();
     assertThat(chartPath).matches("/static/modules/chart-[a-z0-9]+/index\\.js");
     assertThat(site.assets().get(chartPath).textContent())
@@ -76,9 +69,7 @@ class ScriptModuleTest {
     var compiled = Compiler.forPage().compile(PageDocument.of("Home", widget(chartScript())));
 
     assertThat(compiled.assets()).isEmpty();
-    var imports =
-        Json.parse(RenderedPage.of(compiled).element("script[type=importmap]").data())
-            .get("imports");
+    var imports = imports(RenderedPage.of(compiled));
     assertThat(embedded(imports.get("chart").string()))
         .isEqualTo(CHART.files().getFirst().textContent());
     assertThat(embedded(imports.get("@acme/dates").string()))
@@ -135,7 +126,10 @@ class ScriptModuleTest {
   }
 
   private static Json.Node inlineImports(ScriptModule module) {
-    var page = RenderedPage.of(PageDocument.of("Home", widget(chartImport(module))));
+    return imports(RenderedPage.of(PageDocument.of("Home", widget(chartImport(module)))));
+  }
+
+  private static Json.Node imports(RenderedPage page) {
     return Json.parse(page.element("script[type=importmap]").data()).get("imports");
   }
 
@@ -152,16 +146,7 @@ class ScriptModuleTest {
   }
 
   @Test
-  @DisplayName("a changed module source is published at a new path")
-  void cacheBustsChangedModules() {
-    var changed =
-        PageScript.of("test-chart", "import { draw } from \"chart\";")
-            .withImports(ScriptModule.of("chart", "export function draw() { return 2; }"));
-
-    assertThat(importPath(changed)).isNotEqualTo(importPath(chartScript()));
-  }
-
-  @Test
+  @DisplayName("a module directory keeps its relative paths, and any changed file gets a new path")
   void preservesRelativeImportsAndVersionsBinaryDependencies(@TempDir Path root)
       throws IOException {
     Files.createDirectories(root.resolve("chunks"));
@@ -195,36 +180,41 @@ class ScriptModuleTest {
   }
 
   private static String importPath(PageScript script) {
-    var page = RenderedPage.of(externalPage(script));
-    return Json.parse(page.element("script[type=importmap]").data())
-        .get("imports")
-        .get("chart")
-        .string();
+    return imports(RenderedPage.of(externalPage(script))).get("chart").string();
+  }
+
+  private static PageScript otherChart() {
+    return PageScript.of("other-chart", "import \"chart\";")
+        .withImports(ScriptModule.of("chart", "export {};"));
   }
 
   @Test
-  @DisplayName("two sources under one module name are reported")
+  @DisplayName("two sources under one module name on a page are reported where the second is used")
   void reportsConflictingModules() {
-    var other =
-        PageScript.of("other-chart", "import \"chart\";")
-            .withImports(ScriptModule.of("chart", "export {};"));
-    DocumentComponent both =
-        context -> {
-          context.contributeScript(chartScript());
-          context.contributeScript(other);
-          return main(p("x"));
-        };
+    var page = PageDocument.of("Home", widget(chartScript(), otherChart()));
 
-    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Home", both))))
-        .containsExactly("script-module-conflict");
-    assertThat(
-            Diagnostics.rules(() ->
-                Compiler.forSite()
-                    .compile(
-                        SiteDefinition.of(
-                            SiteRoute.of("/", PageDocument.of("A", widget(chartScript()))),
-                            SiteRoute.of("/b", PageDocument.of("B", widget(other)))))))
-        .containsExactly("script-module-conflict");
+    assertThat(Diagnostics.of(() -> Compiler.forPage().compile(page)))
+        .extracting(Diagnostics.Found::rule, Diagnostics.Found::components)
+        .containsExactly(tuple("script-module-conflict", List.of("Component")));
+  }
+
+  @Test
+  @DisplayName("pages of a site may use different sources under one module name")
+  void pagesUseTheirOwnModules() {
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(
+                    SiteRoute.of("/", PageDocument.of("A", widget(chartScript()))),
+                    SiteRoute.of("/b", PageDocument.of("B", widget(otherChart())))));
+
+    assertThat(chartSource(site, "/")).isEqualTo(CHART.files().getFirst().textContent());
+    assertThat(chartSource(site, "/b")).isEqualTo("export {};");
+  }
+
+  private static String chartSource(CompiledSite site, String route) {
+    var path = imports(RenderedPage.of(site, route)).get("chart").string();
+    return site.assets().get(path).textContent();
   }
 
   @ParameterizedTest

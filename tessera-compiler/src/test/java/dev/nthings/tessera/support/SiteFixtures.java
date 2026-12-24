@@ -1,6 +1,7 @@
 package dev.nthings.tessera.support;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
@@ -13,22 +14,31 @@ import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Section;
+import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.PageScript;
 import java.util.List;
 
 /// Route sets built fresh per call, so tests cannot affect each other.
 public final class SiteFixtures {
 
-  public static final String LOGO_PATH = "/assets/logo.png";
+  private static final String LOGO_PATH = "/assets/logo.png";
 
   private SiteFixtures() {}
 
-  /// Bytes that are not valid UTF-8, so any transcoding on the way out changes them.
-  public static byte[] logoBytes() {
-    return new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xFF, (byte) 0xC3, 0x28};
+  /// An image whose bytes are not valid UTF-8, so any transcoding on the way out changes them.
+  public static Asset logo() {
+    return Asset.of(
+        LOGO_PATH, new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xFF, (byte) 0xC3, 0x28});
   }
 
-  public static Asset logo() {
-    return Asset.of(LOGO_PATH, logoBytes());
+  /// A `<main>` with a custom element that contributes `scripts` to its page.
+  public static DocumentComponent widget(PageScript... scripts) {
+    return context -> {
+      for (var script : scripts) {
+        context.contributeScript(script);
+      }
+      return main().child(custom("test-widget"));
+    };
   }
 
   /// URL path of the shared stylesheet of a site compiled with external output.

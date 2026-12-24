@@ -9,30 +9,46 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
-import dev.nthings.tessera.document.DocumentTree;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import java.util.List;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.owasp.encoder.Encode;
 
-/// Static placements captured when content is added to a document builder.
-public sealed interface DocumentNode {
+/// Document-only content, and the form a document builder captures any content in when it is added.
+public sealed interface DocumentNode extends DocumentContent {
 
-  default DocumentNode withKey(String key) {
+  @Override
+  default DocumentNode key(String key) {
     return new Keyed(key, this);
   }
 
   record Portable(Element element) implements DocumentNode {
     @Override
-    public DocumentNode withKey(String key) {
+    public DocumentNode key(String key) {
       return new Portable(element.key(key));
     }
   }
 
-  record Raw(String html) implements DocumentNode {}
+  record Raw(String html) implements DocumentNode {
+    private static final Pattern SCRIPT_CLOSE =
+        Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
+
+    /// A `<script>` element of `type` with the trusted `source`, whose literal end tags are escaped
+    /// so they cannot close the element.
+    public static Raw script(String type, String source) {
+      return new Raw(
+          "<script type=\""
+              + Encode.forHtmlAttribute(type)
+              + "\">"
+              + SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script")
+              + "</script>");
+    }
+  }
 
   record Deferred(DocumentNode child, int priority) implements DocumentNode {}
 
@@ -65,7 +81,7 @@ public sealed interface DocumentNode {
     }
 
     @Override
-    public DocumentNode withKey(String key) {
+    public DocumentNode key(String key) {
       return new Keyed(key, content);
     }
   }
@@ -79,11 +95,6 @@ public sealed interface DocumentNode {
   record ScopePlacement(DocumentScope scope, @Nullable SourceLocation source)
       implements DocumentNode {}
 
-  static DocumentTree namedComponent(
-      Class<?> type, Function<DocumentContext, ? extends DocumentContent> expand) {
-    return DocumentAccess.wrap(component(type, expand));
-  }
-
   static DocumentNode component(
       Class<?> type, Function<DocumentContext, ? extends DocumentContent> expand) {
     return new ComponentPlacement(type, SourceProvenance.capture(), expand);
@@ -94,7 +105,7 @@ public sealed interface DocumentNode {
     return switch (content) {
       case IntoElement portable -> new Portable(portable.intoElement());
       case DocumentElement element -> DocumentAccess.host(element);
-      case DocumentTree tree -> DocumentAccess.unwrap(tree);
+      case DocumentNode node -> node;
       case DocumentComponent component -> component(component.getClass(), component::expand);
       case DocumentScope scope -> new ScopePlacement(scope, SourceProvenance.capture());
       default -> {

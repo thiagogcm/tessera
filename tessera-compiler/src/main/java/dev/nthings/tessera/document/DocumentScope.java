@@ -13,7 +13,7 @@ public interface DocumentScope extends ScopeDefinition, DocumentContent {
   DocumentElement expand(DocumentContext context);
 
   @Override
-  default DocumentTree key(String key) {
-    return new DocumentPlacement(DocumentNode.capture(this).withKey(key));
+  default DocumentContent key(String key) {
+    return DocumentNode.capture(this).key(key);
   }
 }

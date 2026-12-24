@@ -42,10 +42,9 @@ class BundleDistributionIT {
       for (var host : html.select("[data-tessera-bundle]")) {
         references.add(
             new Reference(host.attr("data-tessera-entry"), host.attr("data-tessera-integrity")));
-        var manifest = host.attr("data-tessera-resources").split(" ");
-        for (var index = 0; index + 2 < manifest.length; index += 3) {
-          references.add(new Reference(manifest[index + 1], manifest[index + 2]));
-        }
+        references.add(
+            new Reference(
+                host.attr("data-tessera-image"), host.attr("data-tessera-image-integrity")));
       }
       for (var reference : references) {
         check(page, reference, referenced, problems);

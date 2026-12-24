@@ -22,14 +22,13 @@ final class SiteValidator {
       Map<String, PreparedPage> preparedByRoute, List<Diagnostic> diagnostics) {
     var locationsByKey = new LinkedHashMap<TransitionKey, List<Location>>();
     for (var entry : preparedByRoute.entrySet()) {
-      var route = entry.getKey();
       entry
           .getValue()
           .transitionLocations()
           .forEach((key, location) ->
               locationsByKey
                   .computeIfAbsent(key, _ -> new ArrayList<>())
-                  .add(CompilationState.atRoute(location, route)));
+                  .add(entry.getValue().locate(location)));
     }
     for (var entry : locationsByKey.entrySet()) {
       var key = entry.getKey();
@@ -67,7 +66,7 @@ final class SiteValidator {
                 "not-found-relative-link",
                 "The not-found page links to \"" + href + "\" relative to its own URL",
                 "Start the link with / so it resolves from any URL the host serves the page at.",
-                CompilationState.atRoute(link.getValue(), SiteArtifacts.NOT_FOUND_PATH)));
+                page.locate(link.getValue())));
       }
     }
   }
@@ -111,7 +110,7 @@ final class SiteValidator {
 
       for (var link : sourcePage.outgoingLinks().entrySet()) {
         var href = link.getKey();
-        var location = CompilationState.atRoute(link.getValue(), sourceRoute);
+        var location = sourcePage.locate(link.getValue());
         var reference = URI.create(href);
         var local = base.resolvePath(reference);
         if (local.isPresent()) {

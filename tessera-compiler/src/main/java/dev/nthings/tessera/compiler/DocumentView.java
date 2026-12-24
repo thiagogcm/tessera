@@ -58,7 +58,7 @@ final class DocumentView implements DocumentContext {
 
   @Override
   public Optional<PageAddress> address() {
-    return Optional.ofNullable(backend.address());
+    return Optional.ofNullable(backend.address);
   }
 
   @Override

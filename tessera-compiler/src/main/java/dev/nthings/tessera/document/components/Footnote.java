@@ -28,25 +28,22 @@ import org.jspecify.annotations.Nullable;
 public final class Footnote implements FluentBuilder<Footnote> {
 
   private final Element body;
-  private final @Nullable String plainText;
   private @Nullable String id;
-  private @Nullable String previewText;
   private @Nullable Element preview;
 
-  private Footnote(Element body, @Nullable String plainText) {
+  private Footnote(Element body) {
     this.body = body;
-    this.plainText = plainText;
   }
 
   /// A note whose body is the plain text `text`. Each reference previews that text.
   public static Footnote of(String text) {
-    return new Footnote(Elements.text(text), text);
+    return new Footnote(Elements.text(text)).preview(text);
   }
 
   /// A note whose body is `body`. The body is placed only in the endnote. There is no preview until
   /// [#preview(String)] or [#preview(IntoElement)].
   public static Footnote of(IntoElement body) {
-    return new Footnote(body.intoElement(), null);
+    return new Footnote(body.intoElement());
   }
 
   @Override
@@ -63,16 +60,13 @@ public final class Footnote implements FluentBuilder<Footnote> {
 
   /// Shows `text` in each reference's hover preview instead of the default plain-text preview.
   public Footnote preview(String text) {
-    this.previewText = text;
-    this.preview = null;
-    return this;
+    return preview(Elements.text(text));
   }
 
   /// Shows `preview` in each reference's hover preview. The note body is not used as the preview.
   /// The same preview element is placed at every reference.
   public Footnote preview(IntoElement preview) {
     this.preview = preview.intoElement();
-    this.previewText = null;
     return this;
   }
 
@@ -91,34 +85,17 @@ public final class Footnote implements FluentBuilder<Footnote> {
     return body;
   }
 
-  /// The preview for one reference, or `null` when this note has none. A plain-text preview is a
-  /// new text node, not [#body()].
+  /// The preview each reference places, or `null` when this note has none.
   @Nullable Element preview() {
-    if (preview != null) {
-      return preview;
-    }
-    if (previewText != null) {
-      return Elements.text(previewText);
-    }
-    if (plainText != null) {
-      return Elements.text(plainText);
-    }
-    return null;
+    return preview;
   }
 
   /// One reference occurrence. The compiler assigns its marker an id in the enclosing scope.
-  static final class FootnoteReference implements DocumentComponent {
-
-    private final Footnote note;
-
-    private FootnoteReference(Footnote note) {
-      this.note = note;
-    }
+  private record FootnoteReference(Footnote note) implements DocumentComponent {
 
     @Override
     public DocumentContent expand(DocumentContext context) {
-      var placed = Footnotes.reference(context, note);
-      var entry = placed.entry();
+      var entry = Footnotes.reference(context, note);
       var label = "[" + entry.number() + "]";
       var link =
           Elements.a(entry.note())
@@ -138,7 +115,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
                 .child(preview));
       }
       return Elements.sup()
-          .id(placed.marker())
+          .id(entry.markers().getLast())
           .scrollMarginBlockStart(CssLength.rem(7))
           .child(link);
     }

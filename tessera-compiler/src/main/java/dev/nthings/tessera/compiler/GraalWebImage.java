@@ -1,14 +1,11 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.WasmBundle;
-import dev.nthings.tessera.document.WasmBundle.Kind;
-import dev.nthings.tessera.document.WasmBundle.Resource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 /// Imports output from the pinned GraalVM Web Image toolchain built with `-H:-AutoRunVM`. The
 /// compiler consumes the returned bundle without invoking the toolchain.
@@ -59,14 +56,7 @@ public final class GraalWebImage {
           source.substring(0, position)
               + VERIFIED_LOADER
               + source.substring(position + LOADER.length());
-      var js = "launcher.js";
-      var wasm = "image.wasm";
-      return new WasmBundle(
-          js,
-          wasm,
-          List.of(
-              Resource.of(js, Kind.LAUNCHER, verified.getBytes(StandardCharsets.UTF_8), wasm),
-              Resource.of(wasm, Kind.WASM, Files.readAllBytes(image))));
+      return new WasmBundle(verified.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(image));
     } catch (IOException failure) {
       throw new UncheckedIOException(
           "Cannot read GraalVM Web Image " + launcher + " and " + image, failure);

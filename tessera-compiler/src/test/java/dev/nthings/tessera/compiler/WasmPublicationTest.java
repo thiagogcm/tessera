@@ -10,6 +10,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.DocumentContent;
@@ -20,8 +21,6 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
-import dev.nthings.tessera.document.WasmBundle.Kind;
-import dev.nthings.tessera.document.WasmBundle.Resource;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import dev.nthings.tessera.support.Snapshots;
@@ -31,12 +30,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,50 +47,22 @@ class WasmPublicationTest {
   private static final byte[] EMPTY_MODULE = {0, 'a', 's', 'm', 1, 0, 0, 0};
 
   private static WasmBundle bundle() {
-    return new WasmBundle(
-        "run.js",
-        "main.wasm",
-        List.of(
-            launcher("main.wasm"),
-            Resource.of("main.wasm", Kind.WASM, EMPTY_MODULE, "extra/data.bin"),
-            Resource.of("extra/data.bin", Kind.DATA, "data".getBytes(StandardCharsets.UTF_8))));
+    return new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
   }
 
-  private static Resource launcher(String... references) {
-    return Resource.of("run.js", Kind.LAUNCHER, new byte[0], references);
+  @Test
+  @DisplayName("an image without a WebAssembly header is rejected")
+  void rejectsInvalidImages() {
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new WasmBundle(new byte[0], new byte[] {1}));
   }
 
-  static Stream<Arguments> invalidBundles() {
-    var image = Resource.of("main.wasm", Kind.WASM, EMPTY_MODULE);
-    return Stream.of(
-        argumentSet(
-            "a reference to a missing resource",
-            (ThrowingCallable)
-                () ->
-                    new WasmBundle(
-                        "run.js",
-                        "main.wasm",
-                        List.of(launcher("main.wasm", "missing.bin"), image))),
-        argumentSet(
-            "a resource the launcher never reaches",
-            (ThrowingCallable)
-                () -> new WasmBundle("run.js", "main.wasm", List.of(launcher(), image))),
-        argumentSet(
-            "bytes that no longer match their integrity",
-            (ThrowingCallable)
-                () ->
-                    new Resource(
-                        image.name(), image.kind(), new byte[] {1}, image.integrity(), List.of())),
-        argumentSet(
-            "a module without a WebAssembly header",
-            (ThrowingCallable) () -> Resource.of("invalid.wasm", Kind.WASM, new byte[] {1})));
-  }
-
-  @ParameterizedTest
-  @MethodSource("invalidBundles")
-  @DisplayName("an incomplete or altered bundle is rejected")
-  void rejectsIncompleteOrChangedBundles(ThrowingCallable creation) {
-    assertThatIllegalArgumentException().isThrownBy(creation);
+  /// The URL and integrity `host` declares for its launcher and its image.
+  private static Map<String, String> declared(Element host) {
+    var declared = new LinkedHashMap<String, String>();
+    declared.put(host.attr("data-tessera-entry"), host.attr("data-tessera-integrity"));
+    declared.put(host.attr("data-tessera-image"), host.attr("data-tessera-image-integrity"));
+    return declared;
   }
 
   private static String sha384(byte[] content) throws NoSuchAlgorithmException {
@@ -118,19 +88,13 @@ class WasmPublicationTest {
     assertThat(host.attr("data-tessera-view")).isEqualTo(view);
     assertThat(host.text()).isEqualTo("Fallback");
     assertThat(assets.keySet()).allMatch(path -> path.startsWith("/assets/nested/"));
-    var declared = new LinkedHashMap<String, String>();
-    declared.put(host.attr("data-tessera-entry"), host.attr("data-tessera-integrity"));
-    var manifest = host.attr("data-tessera-resources").split(" ");
-    for (var i = 0; i < manifest.length; i += 3) {
-      declared.put(manifest[i + 1], manifest[i + 2]);
-      if (manifest[i].endsWith(".wasm")) {
-        assertThat(assets.get(manifest[i + 1]).contentType()).isEqualTo("application/wasm");
-      }
-    }
+    assertThat(assets.get(host.attr("data-tessera-image")).contentType())
+        .isEqualTo("application/wasm");
+    var declared = declared(host);
     var bootstrap = page.element("script[integrity]");
     assertThat(bootstrap).hasAttribute("crossorigin", "anonymous");
     declared.put(bootstrap.attr("src"), bootstrap.attr("integrity"));
-    assertThat(declared).hasSize(4);
+    assertThat(declared).hasSize(3);
     for (var entry : declared.entrySet()) {
       assertThat(assets).containsKey(entry.getKey());
       assertThat(sha384(assets.get(entry.getKey()).content())).isEqualTo(entry.getValue());
@@ -139,28 +103,33 @@ class WasmPublicationTest {
   }
 
   @Test
-  @DisplayName("a mount page's policy allows its import map by hash")
-  void policyAllowsImportMapByHash() throws NoSuchAlgorithmException {
+  @DisplayName("a mount page's policy allows its import map and saved color scheme by hash")
+  void policyAllowsInlineScriptsByHash() throws NoSuchAlgorithmException {
     var script =
         PageScript.of("chart-view", "import \"chart\";")
             .withImports(ScriptModule.of("chart", "export {};"));
     DocumentComponent page =
         context -> {
           context.contributeScript(script);
-          return DocumentElement.of(main()).child(wasmMount("one", "a", bundle(), p("Fallback")));
+          return DocumentElement.of(main().child(ColorSchemeToggle.of()))
+              .child(wasmMount("one", "a", bundle(), p("Fallback")));
         };
     var compiled =
         Compiler.forPage()
             .withOutputMode(OutputMode.external("/assets"))
             .compile(PageDocument.of("Mount", page));
 
-    var map = RenderedPage.of(compiled).element("script[type=importmap]").data();
-    var hash =
-        Base64.getEncoder()
-            .encodeToString(
-                MessageDigest.getInstance("SHA-256").digest(map.getBytes(StandardCharsets.UTF_8)));
+    var inline = RenderedPage.of(compiled).elements("script:not([src])");
+    assertThat(inline.eachAttr("type")).containsExactly("importmap", "text/javascript");
+    var hashes = new StringJoiner(" ");
+    for (var element : inline) {
+      var digest =
+          MessageDigest.getInstance("SHA-256")
+              .digest(element.data().getBytes(StandardCharsets.UTF_8));
+      hashes.add("'sha256-" + Base64.getEncoder().encodeToString(digest) + "'");
+    }
     assertThat(compiled.headers().get("Content-Security-Policy"))
-        .contains("script-src 'self' 'sha256-" + hash + "'");
+        .contains("script-src 'self' " + hashes + " 'wasm-unsafe-eval'");
   }
 
   @Test
@@ -176,13 +145,6 @@ class WasmPublicationTest {
     assertThat(compiled.assets()).isEmpty();
     assertThat(page.elements("[src], link[rel=stylesheet]")).isEmpty();
     assertThat(page.element("script[type=module]").data()).contains("WebAssembly");
-    var host = page.elementById("two");
-    var declared = new LinkedHashMap<String, String>();
-    declared.put(host.attr("data-tessera-entry"), host.attr("data-tessera-integrity"));
-    var manifest = host.attr("data-tessera-resources").split(" ");
-    for (var i = 0; i < manifest.length; i += 3) {
-      declared.put(manifest[i + 1], manifest[i + 2]);
-    }
     var embedded = new LinkedHashMap<String, String>();
     for (var block : page.elements("script[data-tessera-embedded]")) {
       assertThat(block).hasAttribute("type", "application/gzip");
@@ -191,7 +153,7 @@ class WasmPublicationTest {
         embedded.put(block.attr("data-tessera-embedded"), sha384(content.readAllBytes()));
       }
     }
-    assertThat(embedded).containsExactlyInAnyOrderEntriesOf(declared);
+    assertThat(embedded).containsExactlyInAnyOrderEntriesOf(declared(page.elementById("two")));
     assertThat(compiled.headers().get("Content-Security-Policy"))
         .contains("connect-src 'self' data: blob:");
   }
@@ -214,7 +176,7 @@ class WasmPublicationTest {
                         PageDocument.of("Share", wasmMount("one", "a", bundle(), p("Share")))),
                     SiteRoute.of("/plain", PageDocument.of("Plain", main().text("Plain")))));
 
-    assertThat(site.assets().keySet()).filteredOn(path -> path.startsWith("/wasm/")).hasSize(4);
+    assertThat(site.assets().keySet()).filteredOn(path -> path.startsWith("/wasm/")).hasSize(3);
     assertThat(site.headers().keySet()).containsExactly("/", "/share");
     var rulesHeader = site.headers().get("/").get("Speculation-Rules");
     assertThat(rulesHeader).isNotNull();

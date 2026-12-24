@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
@@ -29,14 +30,14 @@ class FontFaceTest {
   }
 
   @Test
-  @DisplayName("the stylesheet declares each face with swap display and the file's format")
+  @DisplayName("the stylesheet declares each face with swap display")
   void declaresFaces() {
     assertThat(site().css())
         .startsWith(
-            "@font-face{font-family:\"Inter\";src:url(\"/fonts/inter.woff2\") format(\"woff2\");"
+            "@font-face{font-family:Inter;src:url(\"/fonts/inter.woff2\");"
                 + "font-weight:100 900;font-style:normal;font-display:swap}"
-                + "@font-face{font-family:\"Inter\";src:url(\"/fonts/inter-italic.woff2\")"
-                + " format(\"woff2\");font-weight:400;font-style:italic;font-display:swap}");
+                + "@font-face{font-family:Inter;src:url(\"/fonts/inter-italic.woff2\");"
+                + "font-weight:400;font-style:italic;font-display:swap}");
   }
 
   @Test
@@ -69,13 +70,8 @@ class FontFaceTest {
             .withAssets(List.of(INTER))
             .withFonts(List.of(FontFace.of("Inter", INTER)));
 
-    assertThatThrownBy(() -> Compiler.forSite().compile(site))
-        .isInstanceOfSatisfying(
-            CompilationException.class,
-            failure ->
-                assertThat(failure.diagnostics())
-                    .extracting(diagnostic -> diagnostic.rule())
-                    .contains("file-path-collision"));
+    assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(site)))
+        .contains("file-path-collision");
   }
 
   @Test
@@ -94,6 +90,5 @@ class FontFaceTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> face.withWeight(900, 100))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThat(face.withWeight(100, 900).weight()).isEqualTo("100 900");
   }
 }

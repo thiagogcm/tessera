@@ -54,8 +54,7 @@ class EmbeddedPageIT {
   void alteredContentKeepsTheFallback(Session session) {
     var compiled = PublishedWeb.embedded(session.fixture().build());
     // The declared integrity no longer matches the bytes the page holds.
-    var html =
-        compiled.html().replaceFirst("(data-tessera-resources=\"\\S+ \\S+ sha384-)...", "$1AAA");
+    var html = compiled.html().replaceFirst("(data-tessera-image-integrity=\"sha384-)...", "$1AAA");
     var page = session.page();
     page.route(
         session.url("/embedded"),

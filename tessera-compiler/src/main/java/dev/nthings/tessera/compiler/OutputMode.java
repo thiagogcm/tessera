@@ -1,11 +1,10 @@
 package dev.nthings.tessera.compiler;
 
+import java.util.regex.Pattern;
+
 /// How a compilation packages the files it generates: stylesheet, page scripts, vendored modules
 /// and Wasm bundles. [Inline] puts them all in the page; [External] publishes them beside it.
 public sealed interface OutputMode permits OutputMode.Inline, OutputMode.External {
-
-  /// The default site asset base.
-  String DEFAULT_EXTERNAL_BASE = "/assets";
 
   /// Inline output for a standalone page: one HTML document that holds every file Tessera
   /// generates, so [CompiledPage#assets()] is empty. The stylesheet is a `<style>` element, each
@@ -29,13 +28,20 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
   /// the content, so a changed file is never served stale from a cache. Every file is returned as
   /// an [Asset], which the caller must publish at its path.
   ///
-  /// `assetBase` must be an [OutputPath] such as `/assets`; a trailing slash is removed, so the
-  /// root path `/` becomes `""`. Throws IllegalArgumentException otherwise.
+  /// `assetBase` must be an [OutputPath] such as `/assets` whose segments hold only ASCII letters,
+  /// digits, `.`, `_` and `-`, so every generated URL reads the same in HTML, CSS and `_headers`. A
+  /// trailing slash is removed, so the root path `/` becomes `""`. Throws IllegalArgumentException
+  /// otherwise.
   record External(String assetBase) implements OutputMode {
+    private static final Pattern URL_SAFE = Pattern.compile("(?:/[A-Za-z0-9._-]+)*");
+
     public External {
       assetBase = OutputPath.of(assetBase).value();
       if (assetBase.endsWith("/")) {
         assetBase = assetBase.substring(0, assetBase.length() - 1);
+      }
+      if (!URL_SAFE.matcher(assetBase).matches()) {
+        throw new IllegalArgumentException("Asset base must be URL-safe: " + assetBase);
       }
     }
   }

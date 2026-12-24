@@ -1,15 +1,15 @@
 package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
+import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
+import static dev.nthings.tessera.support.SiteFixtures.widget;
 
-import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.Diagnostics;
@@ -31,21 +31,16 @@ class HostIntegrationTest {
   @Test
   @DisplayName("_headers sends the site headers everywhere and caches hashed files for a year")
   void writesHeadersFile() {
-    DocumentComponent widget =
-        context -> {
-          context.contributeScript(
-              PageScript.of("test-chart", "import \"chart\";")
-                  .withImports(ScriptModule.of("chart", "export {};")));
-          return main().child(custom("test-chart"));
-        };
+    var script =
+        PageScript.of("test-chart", "import \"chart\";")
+            .withImports(ScriptModule.of("chart", "export {};"));
     var site =
         Compiler.forSite()
             .compile(
                 SiteDefinition.of(
-                        SiteRoute.of("/", PageDocument.of("Home", widget)),
+                        SiteRoute.of("/", PageDocument.of("Home", widget(script))),
                         SiteRoute.of("/about", PageDocument.of("About", main(h1("About")))))
                     .withAssets(List.of(Asset.text("/assets/logo.svg", "<svg/>"))));
-    var stylesheet = Jsoup.parse(site.pages().get("/")).selectFirst("link[rel=stylesheet]");
 
     assertThat(site.headersFile())
         .isEqualTo(
@@ -60,7 +55,7 @@ class HostIntegrationTest {
             /assets/modules/*
               Cache-Control: public, max-age=31536000, immutable
             """
-                .formatted(stylesheet.attr("href")));
+                .formatted(stylesheetPath(site)));
     assertThat(site.assets().get("/_headers").contentType()).isEqualTo("text/plain; charset=utf-8");
     assertThat(site.siteHeaders()).isEqualTo(SiteDefinition.DEFAULT_HEADERS);
   }
@@ -107,8 +102,7 @@ class HostIntegrationTest {
     var page = Jsoup.parse(site.notFoundPage());
     assertThat(page.title()).isEqualTo("Not found");
     assertThat(page.selectFirst("link[rel=stylesheet]").attr("href"))
-        .isEqualTo(
-            Jsoup.parse(site.pages().get("/")).selectFirst("link[rel=stylesheet]").attr("href"));
+        .isEqualTo(stylesheetPath(site));
     assertThat(page.select("link[rel=canonical]")).isEmpty();
     assertThat(site.pages()).doesNotContainKey("/404.html");
     assertThat(site.sitemapXml()).doesNotContain("404");

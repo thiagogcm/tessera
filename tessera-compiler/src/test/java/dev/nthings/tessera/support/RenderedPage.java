@@ -20,11 +20,7 @@ import org.jsoup.select.Elements;
 /// re-parse.
 public record RenderedPage(CompiledPage compiled, Document dom) {
 
-  public static RenderedPage render(IntoElement body) {
-    return of(PageDocument.of("Test", body));
-  }
-
-  /// Compiles a page whose body is document `body`.
+  /// Compiles a page whose body is `body`.
   public static RenderedPage render(DocumentContent body) {
     return of(PageDocument.of("Test", body));
   }
@@ -43,7 +39,7 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
   }
 
   /// The page at `route` of `site`, with the site's shared stylesheet and the route's response
-  /// headers. Its assets are empty: the site publishes them in [CompiledSite#files()].
+  /// headers. Its assets are empty: the site publishes them in [CompiledSite#assets()].
   public static RenderedPage of(CompiledSite site, String route) {
     return of(site.page(route));
   }

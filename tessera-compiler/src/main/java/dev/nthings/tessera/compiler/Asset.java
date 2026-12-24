@@ -109,6 +109,8 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
       case "ico" -> "image/x-icon";
       case "woff2" -> "font/woff2";
       case "woff" -> "font/woff";
+      case "ttf" -> "font/ttf";
+      case "otf" -> "font/otf";
       case "css" -> "text/css; charset=utf-8";
       case "js", "mjs" -> "text/javascript; charset=utf-8";
       case "json", "webmanifest" -> "application/json; charset=utf-8";

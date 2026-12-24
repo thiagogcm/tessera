@@ -112,11 +112,11 @@ Element operations on `Host` resolve `ElementRef` through the latest published `
 
 ## Bootstrap protocol and cross-root identity
 
-Every page with at least one `Documents.wasmMount` receives one shared `wasm-bootstrap.js` module and host markers (`data-tessera-bundle`, `data-tessera-entry`, `data-tessera-integrity`, `data-tessera-image`, `data-tessera-resources`, `data-tessera-view`).
+Every page with at least one `Documents.wasmMount` receives one shared `wasm-bootstrap.js` module and host markers (`data-tessera-bundle`, `data-tessera-entry`, `data-tessera-integrity`, `data-tessera-image`, `data-tessera-image-integrity`, `data-tessera-view`).
 
-1. The bootstrap starts downloading all entries' SHA-384-verified binary resources concurrently while probing WasmGC capability.
+1. The bootstrap starts downloading every entry's SHA-384-verified WebAssembly image concurrently while probing WasmGC capability.
 2. Each distinct launcher script loads once, sequentially. Because every GraalVM Web Image launcher assigns the global `GraalVM` object, the bootstrap captures each launcher's instance immediately after load and restores the previous global value.
-3. Each entry runs with its own `Config` (carrying verified bytes in `config.tesseraResources`) and receives its assigned `host=view` pairs as `main(String[] args)`.
+3. Each entry runs with its own `Config` (carrying the verified image in `config.tesseraWasmBytes`) and receives its assigned `host=view` pairs as `main(String[] args)`.
 
 Cross-root identity checks inspect the live document across all entries:
 

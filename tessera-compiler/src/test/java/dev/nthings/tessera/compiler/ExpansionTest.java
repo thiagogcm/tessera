@@ -22,12 +22,11 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
+import dev.nthings.tessera.support.Region;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,24 +54,6 @@ class ExpansionTest {
     @Override
     public TagElement expand(ViewContext context) {
       return div().child(content);
-    }
-  }
-
-  /// A document scope around document `content`.
-  private record DocBox(String name, DocumentContent content) implements DocumentScope {
-    @Override
-    public String scopeId() {
-      return name;
-    }
-
-    @Override
-    public String scopeName() {
-      return "doc-box";
-    }
-
-    @Override
-    public DocumentElement expand(DocumentContext context) {
-      return DocumentElement.of(div()).child(content);
     }
   }
 
@@ -146,8 +127,8 @@ class ExpansionTest {
         argumentSet(
             "a late callback",
             DocumentElement.of(main())
-                .child(new DocBox("outer", Documents.late(_ -> brokenConversion))),
-            List.of("doc-box[outer]")));
+                .child(new Region("outer", Documents.late(_ -> brokenConversion))),
+            List.of("region[outer]")));
   }
 
   @ParameterizedTest
@@ -367,7 +348,7 @@ class ExpansionTest {
                 fragment()
                     .children(
                         p("Before"),
-                        at.place(new DocBox("inner", p("Nested").id(ElementRef.scoped("note")))),
+                        at.place(new Region("inner", p("Nested").id(ElementRef.scoped("note")))),
                         at.place(Documents.rawHtml("<b>Trusted</b>")))));
     var page = RenderedPage.renderDocumentMain(content);
 

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.compiler;
+package dev.nthings.tessera.authoring;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
@@ -8,6 +8,13 @@ import static dev.nthings.tessera.document.Documents.rawHtml;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 
+import dev.nthings.tessera.compiler.CompilationException;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.compiler.PageTree;
+import dev.nthings.tessera.compiler.SiteDefinition;
+import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.compiler.SourceTracking;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
@@ -18,6 +25,7 @@ import dev.nthings.tessera.support.RenderedPage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/// Source tracking as an application sees it: from outside the library's packages.
 @DisplayName("Source tracking")
 class SourceTrackingTest {
 

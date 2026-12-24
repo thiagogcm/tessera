@@ -64,11 +64,9 @@ class BundleLoadingIT {
     var home = Jsoup.parse(fixtureHome(session));
     var app = Objects.requireNonNull(home.getElementById("app"));
     var launcher = app.attr("data-tessera-entry");
-    var image = imageUrl(app.attr("data-tessera-image"), app.attr("data-tessera-resources"));
+    var image = app.attr("data-tessera-image");
     var otherImage =
-        imageUrl(
-            Objects.requireNonNull(home.getElementById("counter")).attr("data-tessera-image"),
-            Objects.requireNonNull(home.getElementById("counter")).attr("data-tessera-resources"));
+        Objects.requireNonNull(home.getElementById("counter")).attr("data-tessera-image");
     var page = session.page();
     var otherImageBytes = page.request().get(site.baseUrl() + otherImage).body();
     var imageBytes = page.request().get(site.baseUrl() + image).body();
@@ -183,16 +181,5 @@ class BundleLoadingIT {
 
   private static String fixtureHome(Session session) {
     return Objects.requireNonNull(session.fixture().site().pages().get("/"));
-  }
-
-  /// The URL a bundle's resource manifest (`name url integrity` triples) gives the image `name`.
-  private static String imageUrl(String name, String manifest) {
-    var fields = manifest.split(" ");
-    for (var index = 0; index < fields.length; index += 3) {
-      if (fields[index].equals(name)) {
-        return fields[index + 1];
-      }
-    }
-    throw new IllegalArgumentException("No image " + name + " in " + manifest);
   }
 }

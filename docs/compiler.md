@@ -46,7 +46,7 @@ sequenceDiagram
 
 ### Placement, linking, and defensive copying
 
-Deferred nodes expand in their lexical `ViewScope` and emit at the end of `<body>` ordered by ascending priority, then encounter order. Late callbacks resolve FIFO after body expansion, before document-end sections and head contributions. Document-end and head passes loop until fixed point so contributions can register further contributions.
+`DocumentPass` expands content in the order that [Placement order and trust boundaries](documents.md#placement-order-and-trust-boundaries) describes. Document-end and head passes loop until fixed point so contributions can register further contributions.
 
 `ReferenceLinker` transforms `ViewNode` trees into `LinkedNode` trees. Component boundaries, scope boundaries, fragments, and keyed children remain transparent `LinkedNode.Group` wrappers (flattened during HTML emission) so keyed content returned from late callbacks participates in its enclosing sibling namespace. Tooltip companions are spliced immediately after their invokers.
 
@@ -84,7 +84,7 @@ stateDiagram-v2
     Compiled --> [*]
 ```
 
-- **Theme contrast**: The `Compiler` constructor rejects a theme whose `Theme.contrastDiagnostics()` is not empty, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. The theme computes its diagnostics once, resolving each token once per color scheme; the pairs come from `ThemeContrast`'s token pairs and the `internal.css.Tint` recipes the components paint with. See [Theme contrast](diagnostics.md#theme-contrast).
+- **Theme contrast**: The `Compiler` constructor rejects a theme with contrast diagnostics, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. The checked pairs come from `ThemeContrast` and the `internal.css.Tint` recipes the components paint with. See [Theme contrast](diagnostics.md#theme-contrast).
 - **Concurrency and determinism**: Route preparation and page emission run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), preserving route declaration order for diagnostics, CSS merging, search entries, sitemap entries, and returned `pages()`.
 - **Cross-route validation**: `SiteValidator` resolves local URLs against each route's `documentUri()`, decodes percent-encoding, ignores queries, accepts `index.html` aliases, validates fragments against target page IDs, and verifies that every `TransitionKey` spans at least two routes.
 - **Path registry**: `OutputPaths` claims every URL a compilation publishes or serves: route paths with their document URLs and output files, registered and generated files, endpoints and redirect sources. A second claim on a path, or a written file where another written file needs a directory, is reported as it is claimed. Declared paths are claimed before any page renders; the content-hashed resources pages link are claimed after preparation, and identical ones are published once.

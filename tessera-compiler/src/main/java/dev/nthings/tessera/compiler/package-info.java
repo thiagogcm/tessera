@@ -1,8 +1,9 @@
 /// Compiles pages and sites to HTML, CSS and static files.
 ///
-/// - One page: [Compiler#compile(PageDocument)] returns a [CompiledPage] with inline CSS. Pass
-///   `Tokens` and [OutputMode#external(String)] to theme it and emit a content-hashed stylesheet
-///   and page scripts as [Asset]s; publish every asset at its path.
+/// - One page: [Compiler#compile(PageDocument)] returns a [CompiledPage] with inline CSS.
+///   [Compiler#withTheme] replaces its theme, and [Compiler#withOutputMode] with
+///   [OutputMode#external(String)] emits a content-hashed stylesheet and page scripts as [Asset]s;
+///   publish every asset at its path.
 /// - A site: describe routes and files with [SiteDefinition#of(SiteRoute...)], compile them with
 ///   [Compiler#compile(SiteDefinition)], then write the [CompiledSite] with [SiteWriter] or serve
 ///   it locally with [SitePreviewServer]. Site compilation checks links, fragments and transition

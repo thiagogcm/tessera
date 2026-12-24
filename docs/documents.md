@@ -47,17 +47,16 @@ The placed content expands where it appears, in the ID scope of that place. Call
 
 ## Implement document components and scopes
 
-Implement `DocumentComponent` or `DocumentScope` when a reusable component needs document assembly. Both receive a `DocumentContext`, which extends `ViewContext` with document-level registrations:
+Implement `DocumentComponent` or `DocumentScope` when a reusable component needs document assembly. Both receive a `DocumentContext`, which adds document-level operations to the [`state` and `report` of `ViewContext`](components.md#scope-hosts-names-and-state):
 
 | Operation | Behavior |
 | --- | --- |
-| `state(ViewKey<T>)` | Page-local expansion state, created on first use |
 | `contributeHead(content)` | Appends elements to `<head>` in registration order; use `ViewKey` state to deduplicate |
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
 | `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |
+| `canonicalUrl()` | Returns the explicit canonical URL, otherwise the absolute published URL when there is one |
 | `headings()` | Returns a snapshot of collected outline headings (complete inside `Documents.late`) |
-| `report(rule, message, fix)` | Records a located diagnostic that fails compilation |
 
 A `DocumentScope` returns a single `DocumentElement` host and follows the same naming and identity rules as portable [`Scope`](components.md#scope-hosts-names-and-state).
 
@@ -134,9 +133,9 @@ var script =
         .withImports(chart);
 ```
 
-Under external output, Tessera publishes each imported module from your own origin at `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and gives each page that runs an importing script a `<script type="importmap">` mapping the name to that file. A changed source gets a new URL, so the file can be cached forever. `ScriptModule.of(name, source)` and `ScriptModule.fromResource(name, anchor, resource)` build a module from a string or a classpath resource.
+Under external output, Tessera publishes each imported module from your own origin at `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and gives each page that runs an importing script a `<script type="importmap">` mapping the name to that file. Changing any file of a module gives all its files new URLs, so they can be cached forever. `ScriptModule.of(name, source)` and `ScriptModule.fromResource(name, anchor, resource)` build a module from a string or a classpath resource.
 
-For a browser build with dynamic imports, workers or Wasm files, pass the build directory and its relative entry path. Tessera copies all regular files below that directory, skips symbolic links and preserves relative URLs. Use a dedicated output directory. Changing any file changes the directory hash. Single-source modules use `index.js` as their entry.
+For a browser build with dynamic imports, workers or Wasm files, pass the build directory and its relative entry path. Tessera copies all regular files below that directory, skips symbolic links and preserves relative URLs. Use a dedicated output directory. Single-source modules use `index.js` as their entry.
 
 ```java
 var charts = ScriptModule.directory("charts", Path.of("dist/charts"), "main.mjs");

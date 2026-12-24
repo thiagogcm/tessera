@@ -80,6 +80,8 @@ class SearchPaletteTest {
     assertThat(trigger.hasAttr("accesskey")).isFalse();
     assertThat(trigger.select("kbd")).extracting(kbd -> kbd.text()).containsExactly("Ctrl", "K");
     assertThat(trigger.selectFirst("kbd[data-mod-key]").text()).isEqualTo("Ctrl");
+    // Named by its text: an aria-label would leave out the visible key hint, which axe rejects.
+    assertThat(trigger.hasAttr("aria-label")).isFalse();
     assertThat(AccessibleText.of(trigger)).isEqualTo("Search");
   }
 

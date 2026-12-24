@@ -24,7 +24,6 @@ final class ShippingDemo {
   }
 
   private LiveContent view(LiveContext context) {
-    var root = context.root();
     var country = Select.of("country").initialValue("br");
     if (loaded) {
       country.option("ca", "Canada").option("br", "Brazil").option("pt", "Portugal");

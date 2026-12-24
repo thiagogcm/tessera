@@ -51,12 +51,19 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   /// `content`, the button shows the content and `label` becomes its `aria-label`, which assistive
   /// technology announces instead of the content text, so keep it matching the visible words.
   public static Button of(String label, IntoElement... content) {
-    var button = new Button(false, Tone.ACCENT, Variant.SOLID);
+    var button = showing(content);
     if (content.length == 0) {
       button.button.text(label);
     } else {
-      button.button.ariaLabel(label).children(content);
+      button.button.ariaLabel(label);
     }
+    return button;
+  }
+
+  /// Creates a button that shows `content` and takes its accessible name from the content's text.
+  static Button showing(IntoElement... content) {
+    var button = new Button(false, Tone.ACCENT, Variant.SOLID);
+    button.button.children(content);
     return button;
   }
 

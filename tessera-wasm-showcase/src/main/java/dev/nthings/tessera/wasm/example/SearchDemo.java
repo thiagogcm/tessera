@@ -21,7 +21,6 @@ final class SearchDemo {
   }
 
   private LiveContent view(LiveContext context) {
-    var root = context.root();
     var palette = SearchPalette.of().triggerLabel("Find pages");
     if (synced) {
       palette.item("Guides", "#cafe-three", "Café three");

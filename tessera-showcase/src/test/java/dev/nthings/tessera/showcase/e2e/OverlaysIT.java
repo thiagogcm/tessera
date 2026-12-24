@@ -138,8 +138,10 @@ class OverlaysIT {
   @BrowserTest
   @DisplayName("in right-to-left content, the start drawer docks to and slides from the right")
   void startDrawerInRightToLeft(Session session) {
-    session.open("/fixtures/rtl/");
+    var page = session.open("/fixtures/rtl/");
     var drawer = session.dialog("Filters");
+    // Outlasts the click and the visibility check, so the slide is still running when it is read.
+    page.evaluate("() => document.documentElement.style.setProperty('--overlay-duration', '60s')");
 
     session.button("Open filters").click();
     assertThat(drawer).isVisible();

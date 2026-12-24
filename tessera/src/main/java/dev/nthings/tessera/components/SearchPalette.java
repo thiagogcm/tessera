@@ -198,7 +198,7 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
       }
       content.add(hint.ariaHidden(true));
     }
-    return Button.of(triggerLabel, content.toArray(IntoElement[]::new))
+    return Button.showing(content.toArray(IntoElement[]::new))
         .tone(Tone.NEUTRAL)
         .variant(Variant.OUTLINE)
         .command(dialog, BuiltinCommand.SHOW_MODAL)

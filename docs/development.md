@@ -53,7 +53,7 @@ Install Playwright browsers once per machine and whenever the Playwright version
 
 ## Quality checks
 
-The parent [pom.xml](../pom.xml) enforces uniform checks across all five modules:
+The parent [pom.xml](../pom.xml) enforces uniform checks across all six modules:
 
 | Gate | Requirement |
 | --- | --- |

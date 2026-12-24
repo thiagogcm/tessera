@@ -230,7 +230,7 @@ Browser roots do not load static component ES modules. Wrap built-in portable wi
 
 | Adapter | Behavior and state ownership |
 | --- | --- |
-| `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `id`. |
+| `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `scopeId`. |
 | `LiveField.of(field, bindControl)` | Wraps the field's control through `bindControl` and toggles `validation(invalid, message)` without resetting the control. |
 | `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening and `focusFallback(ref)` when the opener may vanish or cannot take focus. |
 | `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. |

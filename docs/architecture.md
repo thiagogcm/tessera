@@ -32,7 +32,7 @@ The reactor defines four library artifacts and JPMS modules, plus two showcase p
 | `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, and `ScopeStyle`; serialization stays package-private |
 | `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, `Diagnostic`, and the `DocumentContent` type that portable content extends |
 | `dev.nthings.tessera` | `components` | Public portable widgets |
-| `dev.nthings.tessera` | `internal.authoring`, `internal.foundation` | Closed builder data, source capture, and deterministic hashing; `internal.authoring` is qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.wasm`, `internal.foundation` only to `dev.nthings.tessera.compiler` |
+| `dev.nthings.tessera` | `internal.authoring`, `internal.foundation` | Closed builder data, source capture, and deterministic hashing; `internal.authoring` is qualified-exported to `dev.nthings.tessera.compiler`, `dev.nthings.tessera.markdown`, and `dev.nthings.tessera.wasm`, `internal.foundation` only to `dev.nthings.tessera.compiler` |
 | `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.view` | Shared `StyleSheet`, structured SVG icons, widget bridges, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.wasm` |
 | `dev.nthings.tessera` | `view` | Live rendering entry point (`ViewRenderer`, `LiveNode`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.wasm` |
 | `dev.nthings.tessera.compiler` (`tessera-compiler`) | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
@@ -105,7 +105,7 @@ classDiagram
 
 Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `Button`, `IconButton`, and `Image` implement `TagHost` so `DocumentElement.of(...)` and `LiveElement.of(...)` wrap them directly.
 
-Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `wasm`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus) declare bundled behaviors via `internal.components.WidgetBridge`: static lowering attaches their bundled ES modules, while `tessera-wasm` adapters attach Java controllers to the same markup.
+Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `wasm`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module, while `tessera-wasm` adapters read the widget's parts through `internal.components.WidgetBridge` and attach Java controllers to the same markup.
 
 `OutlineHeading` metadata attaches directly to `Heading` elements during expansion rather than mutating context state, allowing linking to resolve fragment IDs for both `TableOfContents` and `search-index.json`.
 
@@ -113,7 +113,7 @@ Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`,
 
 `ElementRef` represents symbolic element identity until linking. The first named reference bound to an element selects its DOM ID, anonymous references alias it, and conflicting named references become diagnostics.
 
-`internal.view.ViewScope` qualifies scoped IDs and tracks per-scope generated counters. Keyed children extend the scope using the nearest named owner element (if any) and the hexadecimal UTF-16 encoding of the key, avoiding separator collisions. `ViewScope` also tracks whether any enclosing scope prefix was encounter-order-generated, allowing expansion to reject unstable keyed content with `generated-scope-id`.
+`internal.view.ViewScope` qualifies scoped IDs, and `ViewState` numbers generated ones per scope. Keyed children extend the scope using the nearest named owner element (if any) and the hexadecimal UTF-16 encoding of the key, avoiding separator collisions. `ViewScope` also tracks whether any enclosing scope prefix was encounter-order-generated, allowing expansion to reject unstable keyed content with `generated-scope-id`.
 
 ## Stylesheet assembly
 

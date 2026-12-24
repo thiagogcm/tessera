@@ -43,7 +43,7 @@ The theme is checked before any stage, when the `Compiler` is created. The compi
 
 Ambiguous duplicate bindings and unresolved references are excluded from target-dependent checks to prevent cascading noise. Cross-route link diagnostics report the first location where a broken URL appears on a page. See [Compiler internals](compiler.md#coordinate-a-site) for the complete stage machine.
 
-Exceptions thrown inside application callbacks (`expand`, `configureScope`, `late`, `atDocumentEnd`) propagate directly with a suppressed `CompilationException` adding component context. Trusted [`Documents.rawHtml(...)`](documents.md#mix-portable-and-document-content) bypasses validation.
+Exceptions thrown inside application callbacks (`expand`, `configureScope`, `late`, `atDocumentEnd`) propagate directly with a suppressed `CompilationException`, or `ViewException` in a browser root, adding component context. Trusted [`Documents.rawHtml(...)`](documents.md#mix-portable-and-document-content) bypasses validation.
 
 ## Rule reference
 
@@ -61,7 +61,7 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 | `cross-root-id` | A browser root introduces a DOM ID already owned by the host element or external document markup |
 | `svg-namespace` | An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>` |
 | `script-url` | A `javascript:` URL appears in `href`, `xlink:href`, `src`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively) |
-| `invalid-url` | A local URL cannot be parsed |
+| `invalid-url` | The URL in an `href`, `src`, or `poster` cannot be parsed |
 | `missing-fragment` | A same-page `#fragment` link does not match any DOM ID on the page |
 | `missing-command-target`, `incompatible-command-target` | A `commandfor` target is missing, or a built-in dialog/popover command targets an incompatible element |
 | `foreign-placement` | A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition |
@@ -69,7 +69,7 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 | `duplicate-hero-image` | More than one `HeroImage` is placed on the same page |
 | `social-meta-url` | A `SocialMeta` image is not a valid URL, or is relative on a page without an absolute URL |
 | `heading-permalink` | A `Heading` asks for a permalink without an anchor set by `id(...)` |
-| `callback-failure` | An expansion or styling callback throws during live rendering |
+| `callback-failure` | An expansion or styling callback throws; attached as a suppressed diagnostic to the original exception |
 
 ### Form controls
 
@@ -155,7 +155,7 @@ Fix a failure by adjusting the named token for the reported scheme. Use `CssColo
 
 ### Accessibility rules
 
-Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Closed dialogs, popovers, and `aria-hidden` subtrees are excluded from landmark and heading outline checks.
+Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
 
 | Rule | Reported when |
 | --- | --- |

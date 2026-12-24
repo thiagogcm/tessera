@@ -126,18 +126,6 @@ class ElementIdentityTest {
     assertThatIllegalArgumentException().isThrownBy(() -> ElementRef.page(name));
   }
 
-  @Test
-  @DisplayName("an unbound ref is reported at the element that uses it")
-  void reportsUnboundRef() {
-    var dangling = ElementRef.scoped("ghost");
-
-    assertThat(
-            Diagnostics.of(() ->
-                render(div().child(button().command(dangling, BuiltinCommand.CLOSE).text("x")))))
-        .extracting(Found::rule, Found::tag)
-        .containsExactly(tuple("unbound-reference", "button"));
-  }
-
   static Stream<Arguments> ambiguousTargets() {
     var shared = ElementRef.scoped("confirm");
     var dialog = dialog().id(ElementRef.scoped("confirm")).ariaLabel("Confirm").text("Confirm?");

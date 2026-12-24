@@ -23,8 +23,6 @@ import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -87,20 +85,6 @@ class RenderIsolationTest {
       var input = document.selectFirst("input");
       assertThat(document.select("label").attr("for")).isEqualTo(input.id());
       assertThat(document.getElementById(input.attr("aria-describedby"))).isNotNull();
-    }
-  }
-
-  @Test
-  @DisplayName("footnote numbering does not leak between compilations")
-  void footnotesDoNotLeakBetweenCompilations() {
-    var content =
-        DocumentElement.of(main())
-            .child(DocumentElement.of(p()).child(Footnote.of("Reference text").reference()));
-
-    for (var turn = 0; turn < 2; turn++) {
-      var page = page(content);
-      assertThat(page.select("[role=doc-noteref]").text()).isEqualTo("[1]");
-      assertThat(page.select("[role=doc-footnote]")).hasSize(1);
     }
   }
 

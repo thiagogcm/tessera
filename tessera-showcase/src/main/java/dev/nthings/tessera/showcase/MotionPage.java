@@ -152,7 +152,6 @@ final class MotionPage {
               .children(
                   span().text(name),
                   button()
-                      .attr("type", "button")
                       .ariaLabel("Rename " + name)
                       .opacity(0)
                       .on(FILE.state(State.HOVER), s -> s.opacity(1))
@@ -224,11 +223,11 @@ final class MotionPage {
                 .text(
                     "No scroll listeners: the browser evaluates the query as the sticky element "
                         + "becomes stuck."))
-        .code("new StickyHeader(\"site-header\", content); // queries scroll-state(stuck: top)");
+        .code("StickyHeader.of(content); // queries scroll-state(stuck: top)");
   }
 
   private static Demo viewTransitions() {
-    return Demo.of("view-transitions", "Scope transitions")
+    return Demo.of("view-transitions", "View transitions")
         .summary(
             "Navigating between pages cross-fades the document while the brand link and the docs "
                 + "banner morph into place. Links are prerendered on hover through speculation "

@@ -1,9 +1,11 @@
 package dev.nthings.tessera.showcase;
 
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.components.Accordion;
 import dev.nthings.tessera.components.Breadcrumbs;
+import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Carousel;
 import dev.nthings.tessera.components.ContentTabs;
@@ -13,6 +15,7 @@ import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.NavTabs;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Overflow;
 import java.util.List;
 
 /// Breadcrumbs, tabs, accordions, carousels, dropdown menus, and pagers.
@@ -34,7 +37,7 @@ final class NavigationPage {
         carousel(),
         dropdown(),
         pager(),
-        Catalog.OVERFLOW.documentation());
+        overflow());
   }
 
   private static Demo breadcrumbs() {
@@ -118,7 +121,7 @@ final class NavigationPage {
                                 .item("Does it animate?", "Only when motion is allowed.")))
                 .gap(CssLength.rem(1)))
         .code(
-            "Accordion.of().id(\"faq\").exclusive()",
+            "Accordion.of().scopeId(\"faq\").exclusive()",
             "    .openItem(\"Does it need JavaScript?\", \"No.\")",
             "    .item(\"Can several items be open?\", \"Leave out exclusive().\");");
   }
@@ -204,5 +207,32 @@ final class NavigationPage {
             "DocPager.of()",
             "    .previous(new Link(\"/layout\", \"Layout\"))",
             "    .next(new Link(\"/overlays\", \"Overlays\"));");
+  }
+
+  private static Demo overflow() {
+    return Demo.of("overflow", "Overflowing actions")
+        .summary(
+            "A wide row scrolls inside its own region, including from the keyboard, while the "
+                + "document stays within the viewport.")
+        .features("overflow-x: auto", "min-inline-size: 0")
+        .example(
+            div()
+                .overflowX(Overflow.AUTO)
+                .minInlineSize(CssLength.px(0))
+                .child(
+                    div()
+                        .flex()
+                        .gap(CssLength.rem(0.75))
+                        .minInlineSize(CssLength.rem(48))
+                        .children(
+                            Button.of("Save"),
+                            Button.of("Review"),
+                            Button.of("Publish"),
+                            Button.of("Schedule"),
+                            Button.of("Archive"))))
+        .code(
+            "div().overflowX(Overflow.AUTO).minInlineSize(CssLength.px(0))",
+            "    .child(div().flex().minInlineSize(CssLength.rem(48))",
+            "        .children(Button.of(\"Save\"), Button.of(\"Archive\")));");
   }
 }

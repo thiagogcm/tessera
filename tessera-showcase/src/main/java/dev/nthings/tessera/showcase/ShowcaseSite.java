@@ -30,15 +30,14 @@ public final class ShowcaseSite {
                 DocsPage.page(),
                 MotionPage.page()));
     pages.addFirst(OverviewPage.page(List.copyOf(pages)));
-    var routes = new ArrayList<SiteRoute>();
-    for (var page : pages) {
-      routes.add(
-          SiteRoute.of(
-              page.path(),
-              PageDocument.of("Tessera — " + page.navLabel(), new Shell(pages, page))
-                  .withDescription(page.summary())));
-    }
-    routes.addAll(Catalog.routes());
+    var routes =
+        pages.stream()
+            .map(page ->
+                SiteRoute.of(
+                    page.path(),
+                    PageDocument.of("Tessera — " + page.navLabel(), new Shell(pages, page))
+                        .withDescription(page.summary())))
+            .toList();
     return SiteDefinition.of(routes)
         .withBaseUrl(URI.create("http://localhost:8188"))
         .withAssets(Art.assets());

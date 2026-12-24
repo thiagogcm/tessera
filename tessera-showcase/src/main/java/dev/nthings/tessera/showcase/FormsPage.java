@@ -1,11 +1,17 @@
 package dev.nthings.tessera.showcase;
 
+import static dev.nthings.tessera.core.Elements.span;
+
+import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Grid;
+import dev.nthings.tessera.components.IconButton;
 import dev.nthings.tessera.components.Select;
+import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Tone;
 
 /// Text fields with validation, auto-growing textareas, switches, and customizable selects.
 final class FormsPage {
@@ -21,9 +27,9 @@ final class FormsPage {
             + "content, and fully styleable selects — all native form elements.",
         fields(),
         textarea(),
-        Catalog.SWITCHES.documentation(),
+        switches(),
         select(),
-        Catalog.ACTIONS.documentation());
+        actions());
   }
 
   private static Demo fields() {
@@ -38,18 +44,18 @@ final class FormsPage {
                     CssLength.rem(16),
                     Field.of(
                             "Full name",
-                            Forms.input("fullName", InputType.TEXT).attr("required", ""))
+                            Forms.input("fullName", InputType.TEXT).boolAttr("required"))
                         .hint("As it appears on official documents.")
                         .error("Full name is required.")
                         .tooltip("First and last name"),
                     Field.of(
                             "Work email",
-                            Forms.input("email", InputType.EMAIL).attr("required", ""))
+                            Forms.input("email", InputType.EMAIL).boolAttr("required"))
                         .hint("We send build notifications here.")
                         .error("Enter a valid email address, e.g. ada@example.com."))
                 .gap(CssLength.rem(1)))
         .code(
-            "Field.of(\"Work email\", Forms.input(\"email\", InputType.EMAIL).attr(\"required\", \"\"))",
+            "Field.of(\"Work email\", Forms.input(\"email\", InputType.EMAIL).boolAttr(\"required\"))",
             "    .hint(\"We send build notifications here.\")",
             "    .error(\"Enter a valid email address.\")",
             "    .tooltip(\"user@domain\");");
@@ -62,6 +68,18 @@ final class FormsPage {
         .features("field-sizing: content", "lh unit")
         .example(Field.of("Release notes", Forms.textarea("notes", 2)))
         .code("Field.of(\"Release notes\", Forms.textarea(\"notes\", 2));");
+  }
+
+  private static Demo switches() {
+    return Demo.of("switches", "Switch")
+        .summary(
+            "A checkbox with role=\"switch\", drawn as a track and sliding thumb with "
+                + "appearance: none and a :checked state.")
+        .features("role=\"switch\"", "appearance: none", ":checked")
+        .example(Forms.switchField("Weekly digest", Forms.switchInput("notify_digest")))
+        .code(
+            "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\"));",
+            "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\").initialChecked(true));");
   }
 
   private static Demo select() {
@@ -84,5 +102,24 @@ final class FormsPage {
             "    .initialValue(\"cloud-run\")",
             "    .option(\"cloud-run\", \"Cloud Run\")",
             "    .option(\"gke\", \"Kubernetes Engine\"));");
+  }
+
+  private static Demo actions() {
+    return Demo.of("actions", "Actions")
+        .summary(
+            "Native buttons whose tone, surface, and size stay separate from disabled and busy.")
+        .features("type=\"button\"", "disabled", "aria-busy", ":focus-visible")
+        .example(
+            Button.of("Save"),
+            Button.of("Delete").tone(Tone.DANGER).disabled(),
+            Button.of("Publishing").busy(),
+            Button.of("Edit").size(Size.SM),
+            IconButton.of("Refresh", span().text("↻")))
+        .code(
+            "Button.of(\"Save\");",
+            "Button.of(\"Delete\").tone(Tone.DANGER).disabled();",
+            "Button.of(\"Publishing\").busy();",
+            "Button.of(\"Edit\").size(Size.SM);",
+            "IconButton.of(\"Refresh\", span().text(\"↻\"));");
   }
 }

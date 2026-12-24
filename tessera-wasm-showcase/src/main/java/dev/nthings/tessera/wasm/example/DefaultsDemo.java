@@ -111,20 +111,9 @@ public final class DefaultsDemo {
             .attr("value", "two")
             .ariaLabel("Default radio two")
             .initialChecked(alternate),
-        options("choice", false).ariaLabel("Default choice").initialValue(alternate ? "c" : "b"),
-        options("choices", true)
+        Ui.options("choice", false).ariaLabel("Default choice").initialValue(alternate ? "c" : "b"),
+        Ui.options("choices", true)
             .ariaLabel("Default choices")
             .initialSelectedValues(alternate ? List.of("b") : List.of("a", "c")));
-  }
-
-  private static TagElement options(String name, boolean multiple) {
-    var select =
-        Elements.select()
-            .attr("name", name)
-            .onlyIf(multiple, element -> element.boolAttr("multiple"));
-    for (var value : List.of("a", "b", "c")) {
-      select.child(Elements.option().attr("value", value).text(value).key(value));
-    }
-    return select;
   }
 }

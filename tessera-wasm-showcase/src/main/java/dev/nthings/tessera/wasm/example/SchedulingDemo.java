@@ -5,9 +5,7 @@ import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
@@ -45,7 +43,7 @@ final class SchedulingDemo {
       rows.add("Alpha");
     }
     var list = LiveElement.of(Elements.ul().ariaLabel("Rows"));
-    rows.forEach(row -> list.child(LiveContent.of(Elements.li().text(row).key(row))));
+    rows.forEach(row -> list.child(Elements.li().text(row).key(row)));
     var section =
         LiveElement.of(
                 Elements.section()
@@ -59,14 +57,16 @@ final class SchedulingDemo {
             .child(list);
     if (fail) {
       fail = false;
-      section.child(LiveContent.of(Elements.div().child(new FailingPanel())));
+      Component failing =
+          _ -> {
+            throw new IllegalStateException("Simulated render failure");
+          };
+      section.child(Elements.div().child(failing));
     }
     if (rejectWithEffect) {
       rejectWithEffect = false;
       // Rejected for its duplicate keys: its effect must never start.
-      section
-          .child(Live.effect("audit", _ -> effectStarts++))
-          .child(LiveContent.of(Elements.div().key("audit")));
+      section.child(Live.effect("audit", _ -> effectStarts++)).child(Elements.div().key("audit"));
     }
     return section.children(
         Ui.button(
@@ -95,12 +95,5 @@ final class SchedulingDemo {
             () -> {
               throw new IllegalStateException("Simulated handler failure");
             }));
-  }
-
-  private record FailingPanel() implements Component {
-    @Override
-    public IntoElement expand(ViewContext context) {
-      throw new IllegalStateException("Simulated render failure");
-    }
   }
 }

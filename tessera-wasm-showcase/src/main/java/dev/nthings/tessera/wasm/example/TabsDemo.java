@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.p;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.ContentTabs.Activation;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.Events;
@@ -80,12 +79,7 @@ public final class TabsDemo {
         .child(settings)
         .children(
             LiveContent.of(Elements.p().role(Role.STATUS).text("Requested: " + requested)),
-            LiveElement.of(Elements.label())
-                .child(
-                    LiveElement.of(Elements.input(InputType.CHECKBOX))
-                        .bindChecked(allowSwitching)
-                        .onCheckedChange(value -> root.update(() -> allowSwitching = value).run()))
-                .text("Allow switching"),
+            Ui.checkbox("Allow switching", allowSwitching, value -> allowSwitching = value),
             Ui.button("Restore a removed section", root.update(() -> section = "privacy")),
             Ui.button("Reset settings", root.update(() -> section = "account")));
   }

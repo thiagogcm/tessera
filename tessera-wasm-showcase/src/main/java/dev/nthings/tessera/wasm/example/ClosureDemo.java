@@ -6,7 +6,6 @@ import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
-import java.util.ArrayList;
 
 /// A session panel that signs itself out from an effect start, an effect cleanup or an after-render
 /// task, and whose effects can fail to start or to clean up. The shared [ActivityLog] shows what
@@ -30,11 +29,10 @@ final class ClosureDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
-    var children = new ArrayList<LiveContent>();
-    children.add(LiveContent.of(Elements.h2().text("Session")));
+    var section = LiveElement.of(Elements.section(Elements.h2("Session")).ariaLabel("Session"));
     // Its cleanup signs out, so a render that removes it closes the root while committing.
     if (guard) {
-      children.add(
+      section.child(
           Live.effect(
               "guard",
               lifetime ->
@@ -44,7 +42,7 @@ final class ClosureDemo {
                   })));
     }
     if (closeOnStart) {
-      children.add(
+      section.child(
           Live.effect(
               "closing",
               lifetime -> {
@@ -52,10 +50,10 @@ final class ClosureDemo {
                 lifetime.onDispose(() -> activity.record("closing effect cleaned up"));
                 root.close();
               }));
-      children.add(Live.effect("later", _ -> activity.record("later effect started")));
+      section.child(Live.effect("later", _ -> activity.record("later effect started")));
     }
     if (failStart) {
-      children.add(
+      section.child(
           Live.effect(
               "failing",
               lifetime -> {
@@ -64,7 +62,7 @@ final class ClosureDemo {
               }));
     }
     if (failingCleanups) {
-      children.add(
+      section.child(
           Live.effect(
               "victim",
               lifetime ->
@@ -72,14 +70,14 @@ final class ClosureDemo {
                     activity.record("victim cleaned up");
                     throw new IllegalStateException("Simulated cleanup failure");
                   })));
-      children.add(
+      section.child(
           Live.effect(
               "survivor",
               lifetime -> lifetime.onDispose(() -> activity.record("survivor cleaned up"))));
     }
-    children.add(Ui.button("Close from cleanup", root.update(() -> guard = false)));
-    children.add(Ui.button("Close from effect start", root.update(() -> closeOnStart = true)));
-    children.add(
+    return section.children(
+        Ui.button("Close from cleanup", root.update(() -> guard = false)),
+        Ui.button("Close from effect start", root.update(() -> closeOnStart = true)),
         Ui.button(
             "Close after render",
             () -> {
@@ -89,11 +87,10 @@ final class ClosureDemo {
                     root.close();
                   });
               root.host().afterRender(() -> activity.record("second after-render task ran"));
-            }));
-    children.add(Ui.button("Fail effect start", root.update(() -> failStart = true)));
-    children.add(Ui.button("Add failing cleanups", root.update(() -> failingCleanups = true)));
-    children.add(Ui.button("Remove failing cleanups", root.update(() -> failingCleanups = false)));
-    children.add(Ui.button("Sign out", root::close));
-    return LiveElement.of(Elements.section().ariaLabel("Session")).children(children);
+            }),
+        Ui.button("Fail effect start", root.update(() -> failStart = true)),
+        Ui.button("Add failing cleanups", root.update(() -> failingCleanups = true)),
+        Ui.button("Remove failing cleanups", root.update(() -> failingCleanups = false)),
+        Ui.button("Sign out", root::close));
   }
 }

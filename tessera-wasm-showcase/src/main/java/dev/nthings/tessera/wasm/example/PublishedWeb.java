@@ -4,11 +4,13 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
+import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.compiler.CompiledPage;
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.GraalWebImage;
 import dev.nthings.tessera.compiler.OutputMode;
+import dev.nthings.tessera.compiler.OutputPath;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
@@ -26,13 +28,17 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 
 /// Publishes the showcase with the public document API: the home and guide pages, plus one page per
-/// feature that mounts only that feature's views from the two Web Image entries the build produces.
-/// The browser suite serves exactly these pages, and [#embedded(Path)], one page that needs no
-/// other file.
+/// feature that mounts only that feature's views from the two Web Image entries the build produces,
+/// and the greeting and sound the services view requests. The browser suite serves exactly these
+/// files, and [#embedded(Path)], one page that needs no other file.
 public final class PublishedWeb {
   private PublishedWeb() {}
 
@@ -44,71 +50,68 @@ public final class PublishedWeb {
   /// Compiles the site from the entries built in `build`, publishing bundle files under
   /// `assetBase`.
   public static CompiledSite compile(Path build, String assetBase) {
-    var demo = demo(build);
-    var second = second(build);
-    var counter = mount("counter", "counter", second, p().text("Counter is unavailable."));
+    var demo = image(build, "tessera-demo");
+    var second = image(build, "tessera-second");
+    var counter = mount("counter", second, p().text("Counter is unavailable."));
     return Compiler.forSite()
         .withOutputMode(OutputMode.external(assetBase))
         .compile(
             SiteDefinition.of(
-                page(
-                    "/",
-                    "Published Web Images",
-                    mount("app", "app", demo, a("/guide/", "Open the static guide")),
-                    mount(
-                        "notes",
-                        "notes",
-                        demo,
-                        Field.of("Fallback notes", Forms.input("notes", InputType.TEXT))),
-                    counter),
-                page("/guide", "Static guide", a("/", "Return to the static home"), counter),
-                page(
-                    "/broken",
-                    "Failed initial render",
-                    mount("broken", "broken", demo, a("/", "Return to the static home")),
-                    counter),
-                page(
-                    "/forms",
-                    "Forms",
-                    mount("forms", "forms", demo, p("The profile form is loading.")),
-                    mount("defaults", "defaults", demo, p("The defaults form is loading.")),
-                    mount("shipping", "shipping", demo, p("Shipping is loading."))),
-                page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
-                page("/lists", "Lists", mount("lists", "lists", demo, p("Loading."))),
-                page(
-                    "/lists/static",
-                    "Static lists",
-                    KeyedListDemo.content(List.of("a", "b", "c"), true, false)),
-                page("/tabs", "Tabs", mount("tabs", "tabs", demo, p("Loading."))),
-                page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
-                page("/dialogs", "Dialogs", mount("dialogs", "dialogs", demo, p("Loading."))),
-                page("/compose", "Composition", mount("compose", "compose", demo, p("Loading."))),
-                page("/search", "Search", mount("search", "search", demo, p("Loading."))),
-                page("/events", "Events", mount("events", "events", demo, p("Loading."))),
-                page("/services", "Services", mount("services", "services", demo, p("Loading."))),
-                page(
-                    "/lifecycle",
-                    "Lifecycle",
-                    mount("toolbar", "toolbar", demo, p("Loading.")),
-                    mount("lifetime", "lifetime", demo, p("Loading.")),
-                    mount("closure", "closure", demo, p("Loading.")),
-                    mount("activity", "activity", demo, p("Loading."))),
-                page(
-                    "/handoff",
-                    "Handoff",
-                    mount("handoff", "handoff", demo, HandoffDemo.fallback())),
-                page(
-                    "/failures",
-                    "Failures",
-                    p("A note owned by the page").id(ElementRef.page("page-note")),
-                    mount("schedule", "schedule", demo, p("Loading.")),
-                    mount("collisions", "collisions", demo, p("Loading.")),
-                    counter),
-                page(
-                    "/failures/shadowed",
-                    "Shadowed ids",
-                    mount("claim", "claim", demo, p("The claim is loading.")),
-                    p("A footer owned by the page").id(ElementRef.page("page-footer")))));
+                    page(
+                        "/",
+                        "Published Web Images",
+                        mount("app", demo, a("/guide/", "Open the static guide")),
+                        mount(
+                            "notes",
+                            demo,
+                            Field.of("Fallback notes", Forms.input("notes", InputType.TEXT))),
+                        counter),
+                    page("/guide", "Static guide", a("/", "Return to the static home"), counter),
+                    page(
+                        "/broken",
+                        "Failed initial render",
+                        mount("broken", demo, a("/", "Return to the static home")),
+                        counter),
+                    page(
+                        "/forms",
+                        "Forms",
+                        mount("forms", demo, p("The profile form is loading.")),
+                        mount("defaults", demo, p("The defaults form is loading.")),
+                        mount("shipping", demo, p("Shipping is loading."))),
+                    page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
+                    page("/lists", "Lists", mount("lists", demo, p("Loading."))),
+                    page("/lists/static", "Static lists", KeyedListDemo.content()),
+                    page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
+                    page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
+                    page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
+                    page("/compose", "Composition", mount("compose", demo, p("Loading."))),
+                    page("/search", "Search", mount("search", demo, p("Loading."))),
+                    page("/events", "Events", mount("events", demo, p("Loading."))),
+                    page("/services", "Services", mount("services", demo, p("Loading."))),
+                    page(
+                        "/lifecycle",
+                        "Lifecycle",
+                        mount("toolbar", demo, p("Loading.")),
+                        mount("lifetime", demo, p("Loading.")),
+                        mount("closure", demo, p("Loading.")),
+                        mount("activity", demo, p("Loading."))),
+                    page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())),
+                    page(
+                        "/failures",
+                        "Failures",
+                        p("A note owned by the page").id(ElementRef.page("page-note")),
+                        mount("schedule", demo, p("Loading.")),
+                        mount("collisions", demo, p("Loading.")),
+                        counter),
+                    page(
+                        "/failures/shadowed",
+                        "Shadowed ids",
+                        mount("claim", demo, p("The claim is loading.")),
+                        p("A footer owned by the page").id(ElementRef.page("page-footer"))))
+                .withAssets(
+                    List.of(
+                        Asset.text("/greeting.txt", "hello from tessera"),
+                        new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence()))));
   }
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that
@@ -129,25 +132,33 @@ public final class PublishedWeb {
           return DocumentElement.of(Elements.main(h1("Embedded application")))
               .child(p("Waiting").id(ElementRef.page("greeting")))
               .children(
-                  mount("compose", "compose", demo(build), p("Loading.")),
-                  mount("counter", "counter", second(build), p("Loading.")));
+                  mount("compose", image(build, "tessera-demo"), p("Loading.")),
+                  mount("counter", image(build, "tessera-second"), p("Loading.")));
         };
     return Compiler.forPage().compile(PageDocument.of("Embedded application", body));
   }
 
-  private static WasmBundle demo(Path build) {
-    return GraalWebImage.read(
-        build.resolve("tessera-demo.js"), build.resolve("tessera-demo.js.wasm"));
+  /// The Web Image the build wrote to `build` as `name`.
+  private static WasmBundle image(Path build, String name) {
+    return GraalWebImage.read(build.resolve(name + ".js"), build.resolve(name + ".js.wasm"));
   }
 
-  private static WasmBundle second(Path build) {
-    return GraalWebImage.read(
-        build.resolve("tessera-second.js"), build.resolve("tessera-second.js.wasm"));
+  /// A host named after the view it mounts.
+  private static DocumentContent mount(String view, WasmBundle bundle, IntoElement fallback) {
+    return Documents.wasmMount(view, view, bundle, fallback);
   }
 
-  private static DocumentContent mount(
-      String host, String view, WasmBundle bundle, IntoElement fallback) {
-    return Documents.wasmMount(host, view, bundle, fallback);
+  /// Two seconds of 8 kHz, 8-bit mono PCM silence.
+  private static byte[] silence() {
+    var samples = 16_000;
+    var wav = ByteBuffer.allocate(44 + samples).order(ByteOrder.LITTLE_ENDIAN);
+    wav.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + samples);
+    wav.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16);
+    wav.putShort((short) 1).putShort((short) 1).putInt(8_000).putInt(8_000);
+    wav.putShort((short) 1).putShort((short) 8);
+    wav.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(samples);
+    Arrays.fill(wav.array(), wav.position(), wav.capacity(), (byte) 128);
+    return wav.array();
   }
 
   private static SiteRoute page(String path, String title, DocumentContent... content) {

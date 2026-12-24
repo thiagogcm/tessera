@@ -4,7 +4,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
-import dev.nthings.tessera.wasm.FetchResult;
 import dev.nthings.tessera.wasm.Lifetime;
 import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
@@ -17,7 +16,6 @@ import java.time.Duration;
 /// in the shared [ActivityLog].
 final class LifetimeDemo {
   private final ActivityLog activity;
-  private final MountedRoot panel = new MountedRoot("lifetime panel");
   private final ElementRef settings = ElementRef.scoped("settings");
   private String host = "lifetime";
   private int ticks;
@@ -34,7 +32,6 @@ final class LifetimeDemo {
     var mounted = BrowserRoot.mount(host, this::view);
     mounted.lifetime().onDispose(() -> activity.record("panel closed"));
     this.host = host;
-    panel.set(mounted);
     return mounted;
   }
 
@@ -60,15 +57,17 @@ final class LifetimeDemo {
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
         .children(
             refreshing
-                ? Live.effect("refresh-" + current, lifetime -> refresh(lifetime, current))
+                ? Live.effect("refresh-" + current, lifetime -> refresh(root, lifetime, current))
                 : Live.fragment(),
-            preview ? Live.effect("preview", this::loadPreview) : Live.fragment(),
+            preview
+                ? Live.effect("preview", lifetime -> loadPreview(root, lifetime))
+                : Live.fragment(),
             Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
             Ui.button("Restart auto-refresh", root.update(() -> generation++)),
             Ui.button("Stop auto-refresh", root.update(() -> refreshing = false)),
             Ui.button("Load preview", root.update(() -> preview = true)),
             Ui.button("Cancel preview", root.update(() -> preview = false)),
-            Ui.button("Load report", this::loadReport),
+            Ui.button("Load report", () -> loadReport(root)),
             Ui.button("Open settings", () -> root.host().showModal(settings)),
             LiveElement.of(
                     Elements.dialog()
@@ -79,45 +78,20 @@ final class LifetimeDemo {
             Ui.button("Close", root::close));
   }
 
-  private void refresh(Lifetime lifetime, int current) {
+  private void refresh(BrowserRoot root, Lifetime lifetime, int current) {
     activity.record("auto-refresh " + current + " started");
-    panel.get().host().within(lifetime).interval(Duration.ofSeconds(1), () -> ticks++);
+    root.host().within(lifetime).interval(Duration.ofSeconds(1), () -> ticks++);
     lifetime.onDispose(() -> activity.record("auto-refresh " + current + " stopped"));
   }
 
   /// The preview request belongs to its effect: removing the effect aborts it.
-  private void loadPreview(Lifetime lifetime) {
-    panel
-        .get()
-        .host()
-        .within(lifetime)
-        .fetchText(
-            "/slow",
-            result -> {
-              switch (result) {
-                case FetchResult.Ok _ -> activity.record("preview loaded");
-                case FetchResult.HttpError(var status, _) ->
-                    activity.record("preview failed " + status);
-                case FetchResult.NetworkError _ -> activity.record("preview failed 0");
-              }
-            });
+  private void loadPreview(BrowserRoot root, Lifetime lifetime) {
+    root.host().within(lifetime).fetchText("/slow", _ -> activity.record("preview finished"));
   }
 
   /// The report request belongs to the panel: closing the panel aborts it.
-  private void loadReport() {
+  private void loadReport(BrowserRoot root) {
     activity.record("report requested");
-    panel
-        .get()
-        .host()
-        .fetchText(
-            "/slow",
-            result -> {
-              switch (result) {
-                case FetchResult.Ok _ -> activity.record("report loaded");
-                case FetchResult.HttpError(var status, _) ->
-                    activity.record("report failed " + status);
-                case FetchResult.NetworkError _ -> activity.record("report failed 0");
-              }
-            });
+    root.host().fetchText("/slow", _ -> activity.record("report finished"));
   }
 }

@@ -31,7 +31,9 @@ import java.util.List;
 /// Alt+ArrowUp and Alt+ArrowDown move the focused row, and rows can be reversed, removed, chosen or
 /// replaced by another component type. The static list route compiles the same rows.
 public final class KeyedListDemo {
-  private final List<String> keys = new ArrayList<>(List.of("a", "b", "c"));
+  private static final List<String> INITIAL_KEYS = List.of("a", "b", "c");
+
+  private final List<String> keys = new ArrayList<>(INITIAL_KEYS);
   private int nextKey = 4;
   private int revision;
   private int choices;
@@ -48,8 +50,7 @@ public final class KeyedListDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
-    var version = revision;
-    var actions = new Actions(root, version);
+    var actions = new Actions(root, revision);
     return LiveElement.of(
             Elements.aside()
                 .ariaLabel("Keyed list example")
@@ -78,12 +79,7 @@ public final class KeyedListDemo {
         .child(
             LiveElement.of(Elements.div().flex().gap(Tokens.SPACE_2))
                 .children(
-                    LiveElement.of(Elements.label())
-                        .child(
-                            LiveElement.of(Elements.input(InputType.CHECKBOX))
-                                .bindChecked(feed)
-                                .onCheckedChange(value -> root.update(() -> feed = value).run()))
-                        .text("Live feed"),
+                    Ui.checkbox("Live feed", feed, value -> feed = value),
                     Ui.button("Reverse entries", root.update(() -> Collections.reverse(keys))),
                     Ui.button(
                         "Remove first entry",
@@ -135,18 +131,15 @@ public final class KeyedListDemo {
     }
   }
 
-  /// The entries as portable content, which a static page compiles without Java callbacks. The
-  /// browser root renders the same structure with live inputs and choose buttons.
-  public static Element content(List<String> keys, boolean details, boolean alternate) {
+  /// The initial entries with their details as portable content, which a static page compiles
+  /// without Java callbacks. The browser root renders the same structure with live inputs and
+  /// choose buttons.
+  public static Element content() {
     var section = section();
-    for (var key : keys) {
-      IntoElement row = alternate && key.equals("b") ? new ReplacementEntry(key) : new Entry(key);
-      section.child(row.key(key));
+    for (var key : INITIAL_KEYS) {
+      section.child(new Entry(key).key(key));
     }
-    if (details) {
-      section.child(details());
-    }
-    return section;
+    return section.child(details());
   }
 
   private static LiveContent content(
@@ -189,15 +182,6 @@ public final class KeyedListDemo {
     @Override
     public IntoElement expand(ViewContext context) {
       var parts = new RowParts(key, "Description");
-      return Elements.fragment()
-          .children(parts.label(), parts.input(), parts.hint(), Button.of("Choose " + key));
-    }
-  }
-
-  private record ReplacementEntry(String key) implements Component {
-    @Override
-    public IntoElement expand(ViewContext context) {
-      var parts = new RowParts(key, "Replacement");
       return Elements.fragment()
           .children(parts.label(), parts.input(), parts.hint(), Button.of("Choose " + key));
     }

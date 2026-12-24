@@ -6,10 +6,10 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.ControlEvent;
 import dev.nthings.tessera.wasm.ControlState;
+import dev.nthings.tessera.wasm.EventType;
 import dev.nthings.tessera.wasm.Events;
 import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
@@ -68,39 +68,14 @@ final class ControlledFormDemo {
                     root.host()
                         .within(lifetime)
                         .interval(Duration.ofMinutes(1), () -> autosaves++)),
-            toggle("Lock form", locked, root, value -> locked = value),
-            toggle(
-                "Let the browser own the fields", !controlled, root, value -> controlled = !value),
+            Ui.checkbox("Lock form", locked, value -> locked = value),
+            Ui.checkbox(
+                "Let the browser own the fields", !controlled, value -> controlled = !value),
             Ui.button("Clear form", root.update(this::clear)),
             fields(root));
   }
 
   private LiveContent fields(BrowserRoot root) {
-    var input = Forms.input("controlled-text", InputType.TEXT).initialValue("Default text");
-    var text =
-        LiveElement.of(input).on(Events.INPUT, edit(root, state -> this.text = state.value()));
-    var textarea =
-        Elements.textarea().attr("name", "controlled-notes").initialValue("Default notes");
-    var notes =
-        LiveElement.of(textarea).on(Events.INPUT, edit(root, state -> this.notes = state.value()));
-    var checkbox =
-        Elements.input(InputType.CHECKBOX).attr("name", "controlled-check").initialChecked(true);
-    var check =
-        LiveElement.of(checkbox).on(Events.CHANGE, edit(root, state -> checked = state.checked()));
-    var select = options("choice", false).initialValue("a");
-    var choice =
-        LiveElement.of(select).on(Events.CHANGE, edit(root, state -> this.choice = state.value()));
-    var multiple = options("choices", true).initialSelectedValues(List.of("b"));
-    var choices =
-        LiveElement.of(multiple)
-            .on(Events.CHANGE, edit(root, state -> this.choices = state.selectedValues()));
-    if (controlled) {
-      text.bindValue(this.text);
-      notes.bindValue(this.notes);
-      check.bindChecked(checked);
-      choice.bindValue(this.choice);
-      choices.bindSelectedValues(this.choices);
-    }
     var username =
         LiveField.of(
                 Field.of("Username", Forms.input("username", InputType.TEXT))
@@ -117,13 +92,40 @@ final class ControlledFormDemo {
             .validation(usernameInvalid, "Use at least 3 characters");
     return LiveElement.of(Elements.form().ariaLabel("Profile form"))
         .children(
-            field("Controlled text", input, text),
-            field("Controlled notes", textarea, notes),
-            field("Controlled check", checkbox, check),
-            field("Controlled choice", select, choice),
-            field("Controlled choices", multiple, choices),
-            username,
-            LiveContent.of(Elements.button().attr("type", "reset").text("Reset to defaults")));
+            field(
+                "Controlled text",
+                Forms.input("controlled-text", InputType.TEXT).initialValue("Default text"),
+                Events.INPUT,
+                edit(root, state -> text = state.value()),
+                control -> control.bindValue(text)),
+            field(
+                "Controlled notes",
+                Elements.textarea().attr("name", "controlled-notes").initialValue("Default notes"),
+                Events.INPUT,
+                edit(root, state -> notes = state.value()),
+                control -> control.bindValue(notes)),
+            field(
+                "Controlled check",
+                Elements.input(InputType.CHECKBOX)
+                    .attr("name", "controlled-check")
+                    .initialChecked(true),
+                Events.CHANGE,
+                edit(root, state -> checked = state.checked()),
+                control -> control.bindChecked(checked)),
+            field(
+                "Controlled choice",
+                Ui.options("choice", false).initialValue("a"),
+                Events.CHANGE,
+                edit(root, state -> choice = state.value()),
+                control -> control.bindValue(choice)),
+            field(
+                "Controlled choices",
+                Ui.options("choices", true).initialSelectedValues(List.of("b")),
+                Events.CHANGE,
+                edit(root, state -> choices = state.selectedValues()),
+                control -> control.bindSelectedValues(choices)),
+            username)
+        .child(Elements.button().attr("type", "reset").text("Reset to defaults"));
   }
 
   /// Applies an accepted edit and renders it. A locked form, or text still being composed, is
@@ -138,36 +140,22 @@ final class ControlledFormDemo {
     };
   }
 
-  private static LiveContent toggle(
-      String label, boolean value, BrowserRoot root, Consumer<Boolean> change) {
-    return LiveElement.of(Elements.label())
-        .child(
-            LiveElement.of(Elements.input(InputType.CHECKBOX))
-                .bindChecked(value)
-                .onCheckedChange(checked -> root.update(() -> change.accept(checked)).run()))
-        .text(label);
-  }
-
-  /// A labelled field around a live `control` wrapping `host`.
-  private static LiveContent field(String label, TagElement host, LiveElement control) {
-    return LiveElement.of(
-            Elements.div()
-                .flex()
-                .flexCol()
-                .gap(Tokens.SPACE_1)
-                .child(Elements.label().labelFor(host.ref()).text(label)))
-        .child(control);
-  }
-
-  private static TagElement options(String name, boolean multiple) {
-    var select =
-        Elements.select()
-            .attr("name", name)
-            .onlyIf(multiple, element -> element.boolAttr("multiple"));
-    for (var value : List.of("a", "b", "c")) {
-      select.child(Elements.option().attr("value", value).text(value).key(value));
-    }
-    return select;
+  /// A labelled `control` that reports `event` to `edit`, and that `bind` binds to Java state
+  /// unless the browser owns the fields.
+  private LiveContent field(
+      String label,
+      TagElement control,
+      EventType<ControlEvent> event,
+      Consumer<ControlEvent> edit,
+      Consumer<LiveElement> bind) {
+    return LiveField.of(
+        Field.of(label, control),
+        live -> {
+          live.on(event, edit);
+          if (controlled) {
+            bind.accept(live);
+          }
+        });
   }
 
   private void clear() {

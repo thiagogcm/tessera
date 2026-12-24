@@ -7,11 +7,12 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.authoring.ClassNames;
 import org.jspecify.annotations.Nullable;
 
 /// Base of the built-in components with an id scope. Placing one wraps it in a private [Scope] that
-/// delegates to the package-private protocol methods below, so `expand`, `configureScope` and
-/// `scopeName` stay off the public component types.
+/// delegates to the package-private protocol methods below, so `expand` and `configureScope` stay
+/// off the public component types. The scope is named after the component's class.
 ///
 /// @param <B> the concrete component type, returned by the setters for chaining
 abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, FluentBuilder<B> {
@@ -27,9 +28,6 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
     this.id = id;
     return self();
   }
-
-  /// The stable `data-scope` name and `@scope` key of this component.
-  abstract String scopeName();
 
   /// Adds the component's scoped styles.
   void configureScope(ScopeStyle scope) {}
@@ -51,7 +49,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
     @Override
     public String scopeName() {
-      return component.scopeName();
+      return ClassNames.defaultScopeName(component.getClass());
     }
 
     @Override

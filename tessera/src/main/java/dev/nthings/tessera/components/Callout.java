@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 /// content as children. The title defaults to the English name of the [Kind]; [#title(String)]
 /// replaces it.
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `tessera-callout-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `callout-<n>`.
 public final class Callout extends BuiltinScope<Callout> implements ParentElement<Callout> {
 
   /// Admonition kind, each with its own icon, [Tone] and default title.
@@ -127,11 +127,6 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
   public Callout child(IntoElement child) {
     children.add(child.intoElement());
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "tessera-callout";
   }
 
   @Override

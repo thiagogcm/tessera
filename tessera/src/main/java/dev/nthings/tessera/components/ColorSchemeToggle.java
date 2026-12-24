@@ -35,11 +35,6 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
   }
 
   @Override
-  String scopeName() {
-    return "color-scheme-toggle";
-  }
-
-  @Override
   TagElement expand(ViewContext context) {
     var icons =
         span()

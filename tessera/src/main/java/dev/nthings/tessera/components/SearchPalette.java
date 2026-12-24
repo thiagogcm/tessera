@@ -260,11 +260,6 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   }
 
   @Override
-  String scopeName() {
-    return "search-palette";
-  }
-
-  @Override
   TagElement expand(ViewContext context) {
     return render(false).host();
   }

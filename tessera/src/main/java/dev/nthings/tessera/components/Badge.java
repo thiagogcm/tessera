@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 /// tinted, medium badge until [#tone(Tone)], [#variant(Variant)] or [#size(Size)] change it. It
 /// renders a `<span>`, or an `<a>` when given an [#href(String)].
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `tessera-badge-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `badge-<n>`.
 public final class Badge extends BuiltinScope<Badge> {
 
   private final String text;
@@ -90,11 +90,6 @@ public final class Badge extends BuiltinScope<Badge> {
   public Badge href(String href) {
     this.href = href;
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "tessera-badge";
   }
 
   @Override

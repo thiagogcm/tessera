@@ -146,11 +146,6 @@ public final class Card extends BuiltinScope<Card> {
     return this;
   }
 
-  @Override
-  String scopeName() {
-    return "card";
-  }
-
   private static final String MEDIA_CARD = ":scope:has(> img, > picture, > .media)";
 
   /// Container name for the card's width. [CardGrid] resets it, since layout containment makes

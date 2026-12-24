@@ -54,11 +54,6 @@ public final class NavTabs extends BuiltinScope<NavTabs> {
   }
 
   @Override
-  String scopeName() {
-    return "nav-tabs";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.inlineFlex().maxInlineSize(CssLength.pct(100)))

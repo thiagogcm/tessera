@@ -31,7 +31,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
       ":scope > table > :is(thead, tbody, tfoot) > tr > :is(th, td)";
   private static final String BODY_ROWS = ":scope > table > tbody > tr";
   private static final String STICKY_COLUMN =
-      ":scope[data-sticky-column] > table > :is(tbody, tfoot) > tr > [data-row-header][data-column=\"0\"]";
+      ":scope[data-sticky-column] > table > :is(tbody, tfoot) > tr >"
+          + " [data-row-header][data-column=\"0\"]";
 
   private final String caption;
   private final TableGrid grid;
@@ -77,11 +78,6 @@ public final class DataTable extends BuiltinScope<DataTable> {
   @Override
   public DataTable self() {
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "data-table";
   }
 
   @Override

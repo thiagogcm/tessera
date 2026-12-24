@@ -110,11 +110,6 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
   }
 
   @Override
-  String scopeName() {
-    return "content-tabs";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->

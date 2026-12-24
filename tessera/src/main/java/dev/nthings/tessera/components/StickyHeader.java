@@ -49,11 +49,6 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
   }
 
   @Override
-  String scopeName() {
-    return "sticky-header";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(30).container(STUCK))

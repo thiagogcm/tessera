@@ -24,7 +24,7 @@ import dev.nthings.tessera.css.Translation;
 /// unless [#side(Side)] changes it. Place it and open it as a [Modal].
 ///
 /// The dialog, title and close button ids are prefixed with its [#scopeId(String)]. Without a scope
-/// id, the compiler numbers instances `drawer-start-<n>` or `drawer-end-<n>`.
+/// id, the compiler numbers instances `drawer-<n>`.
 public final class Drawer extends DialogView<Drawer> {
 
   /// Edge a drawer docks to and slides in from. `INLINE_START` is the left edge in left-to-right
@@ -55,11 +55,6 @@ public final class Drawer extends DialogView<Drawer> {
   @Override
   public Drawer self() {
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return side == Side.INLINE_START ? "drawer-start" : "drawer-end";
   }
 
   @Override

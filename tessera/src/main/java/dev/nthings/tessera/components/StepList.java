@@ -49,11 +49,6 @@ public final class StepList extends BuiltinScope<StepList> {
   }
 
   @Override
-  String scopeName() {
-    return "step-list";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_3).counterReset(STEP))

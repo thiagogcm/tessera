@@ -91,11 +91,6 @@ public final class Accordion extends BuiltinScope<Accordion> {
   }
 
   @Override
-  String scopeName() {
-    return "accordion";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->

@@ -65,11 +65,6 @@ public final class Modal extends DialogView<Modal> {
   }
 
   @Override
-  String scopeName() {
-    return "modal";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->

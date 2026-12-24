@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 /// Select)].
 ///
 /// The control, hint and error ids are prefixed with its [#scopeId(String)]. Without a scope id,
-/// the compiler numbers instances `form-field-<n>`.
+/// the compiler numbers instances `field-<n>`.
 public final class Field extends BuiltinScope<Field> {
 
   static {
@@ -96,11 +96,6 @@ public final class Field extends BuiltinScope<Field> {
   @Override
   public Field self() {
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "form-field";
   }
 
   @Override
@@ -218,7 +213,8 @@ public final class Field extends BuiltinScope<Field> {
                         Shadow.drop(
                             CssLength.px(4), CssLength.px(12), CssColor.oklch(0, 0, 0, 0.15))))
         .select(
-            ":scope:has(:focus-visible) .field-anchor-tooltip, :scope:has(:hover) .field-anchor-tooltip",
+            ":scope:has(:focus-visible) .field-anchor-tooltip, :scope:has(:hover)"
+                + " .field-anchor-tooltip",
             s -> s.block());
   }
 }

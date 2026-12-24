@@ -154,11 +154,6 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
   }
 
   @Override
-  String scopeName() {
-    return "dropdown";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.inlineFlex().relative())

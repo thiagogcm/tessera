@@ -50,11 +50,6 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
   }
 
   @Override
-  String scopeName() {
-    return "breadcrumbs";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.block())

@@ -31,9 +31,7 @@ public final class PageAddress {
     this.routePath = normalize(routePath);
     this.documentUri = documentUriOf(this.routePath);
     this.absoluteUrl =
-        baseUrl == null
-            ? null
-            : URI.create(stripTrailingSlash(baseUrl.toASCIIString()) + documentUri.toASCIIString());
+        baseUrl == null ? null : URI.create(baseUrl.resolve(documentUri).toASCIIString());
   }
 
   /// The address of the route at `routePath`, without an absolute URL. Throws
@@ -178,10 +176,6 @@ public final class PageAddress {
     } catch (URISyntaxException e) {
       throw new IllegalArgumentException("Invalid route path: " + routePath, e);
     }
-  }
-
-  private static String stripTrailingSlash(String text) {
-    return text.endsWith("/") ? text.substring(0, text.length() - 1) : text;
   }
 
   @Override

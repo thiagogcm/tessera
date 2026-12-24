@@ -41,7 +41,7 @@ final class EmbeddedModule {
   /// `unembeddable-module` for a file the module names in a way that cannot be resolved here.
   static Map<String, String> specifiers(ScriptModule module, DiagnosticSink reporter) {
     var embedded = new EmbeddedModule(module, reporter);
-    embedded.specifier(module.entry());
+    embedded.specifier(Objects.requireNonNull(embedded.files.get(module.entry())));
     for (Asset next; (next = embedded.pending.poll()) != null; ) {
       embedded.specifiers.put(embedded.name(next.path().value()), embedded.embed(next));
     }
@@ -52,17 +52,13 @@ final class EmbeddedModule {
     return path.equals(module.entry()) ? module.name() : SCHEME + module.name() + path;
   }
 
-  /// The name that resolves the file at `path`, which is embedded once.
-  private String specifier(String path) {
-    var name = name(path);
+  /// The name that resolves `file`, which is embedded once.
+  private String specifier(Asset file) {
+    var name = name(file.path().value());
     if (specifiers.putIfAbsent(name, "") == null) {
-      pending.add(file(path));
+      pending.add(file);
     }
     return name;
-  }
-
-  private Asset file(String path) {
-    return Objects.requireNonNull(files.get(path), path);
   }
 
   private String embed(Asset file) {
@@ -74,32 +70,31 @@ final class EmbeddedModule {
     var copied = 0;
     for (var reference : ModuleReferences.of(source)) {
       var literal = reference.specifier();
-      switch (reference.kind()) {
-        case COMPUTED ->
-            report(file, "computes the path of a file it loads, which only exists at run time");
-        case IMPORT -> {
-          if (literal.startsWith("./") || literal.startsWith("../") || literal.startsWith("/")) {
-            var path = resolve(file, literal);
-            if (files.containsKey(path)) {
-              out.append(source, copied, reference.start()).append(quoted(specifier(path)));
-              copied = reference.end();
-            } else {
-              reportMissing(file, literal);
+      var local =
+          switch (reference.kind()) {
+            case COMPUTED -> {
+              report(file, "computes the path of a file it loads, which only exists at run time");
+              yield false;
             }
-          }
-        }
-        case FILE -> {
-          if (!ABSOLUTE.matcher(literal).matches()) {
-            var path = resolve(file, literal);
-            if (files.containsKey(path)) {
-              out.append(source, copied, reference.start()).append(quoted(standalone(file(path))));
-              copied = reference.end();
-            } else {
-              reportMissing(file, literal);
-            }
-          }
-        }
+            case IMPORT ->
+                literal.startsWith("./") || literal.startsWith("../") || literal.startsWith("/");
+            case FILE -> !ABSOLUTE.matcher(literal).matches();
+          };
+      if (!local) {
+        continue;
       }
+      var target = files.get(resolve(file, literal));
+      if (target == null) {
+        report(file, "names \"" + literal + "\", which is not one of the module's files");
+        continue;
+      }
+      var replacement =
+          reference.kind() == ModuleReferences.Kind.IMPORT ? specifier(target) : standalone(target);
+      out.append(source, copied, reference.start())
+          .append('"')
+          .append(SiteArtifacts.escapeJson(replacement))
+          .append('"');
+      copied = reference.end();
     }
     out.append(source, copied, source.length());
     return dataUrl(file.contentType(), out.toString().getBytes(StandardCharsets.UTF_8));
@@ -142,19 +137,11 @@ final class EmbeddedModule {
     return "/" + String.join("/", segments);
   }
 
-  private static String quoted(String value) {
-    return '"' + SiteArtifacts.escapeJson(value) + '"';
-  }
-
   private static String dataUrl(String contentType, byte[] content) {
     return "data:"
         + contentType.replace(" ", "")
         + ";base64,"
         + Base64.getEncoder().encodeToString(content);
-  }
-
-  private void reportMissing(Asset file, String specifier) {
-    report(file, "names \"" + specifier + "\", which is not one of the module's files");
   }
 
   private void report(Asset file, String problem) {

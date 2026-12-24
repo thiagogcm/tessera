@@ -83,7 +83,8 @@ final class DocumentExpansion extends ViewExpansion<String> {
       case DocumentNode.Host host -> documentHost(host, context);
       case DocumentNode.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
-        assembly.mountAttributes(mount).forEach(host::attr);
+        assembly.contributeBundle(mount.bundle()).forEach(host::attr);
+        host.attr("data-tessera-view", mount.view());
         // The fallback takes the ids the live root will render, so its first commit can hand
         // focus and the reading position over by id.
         var fallbackScope = ViewScope.host(mount.id());

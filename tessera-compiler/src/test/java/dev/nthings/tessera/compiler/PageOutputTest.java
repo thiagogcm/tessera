@@ -140,8 +140,9 @@ class PageOutputTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"assets", "/static/./assets", "/static/../assets", "//assets"})
-  @DisplayName("external output rejects a base that is not an exact root-relative path")
+  @ValueSource(
+      strings = {"assets", "/static/./assets", "/static/../assets", "//assets", "/my assets"})
+  @DisplayName("external output rejects a base that is not an exact, URL-safe root-relative path")
   void externalOutputRejectsInexactBase(String base) {
     assertThatIllegalArgumentException().isThrownBy(() -> OutputMode.external(base));
   }

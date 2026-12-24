@@ -23,7 +23,7 @@ public final class Compiler {
 
   private static final Compiler FOR_PAGE = new Compiler(Theme.defaults(), OutputMode.inline());
   private static final Compiler FOR_SITE =
-      new Compiler(Theme.defaults(), OutputMode.external(OutputMode.DEFAULT_EXTERNAL_BASE));
+      new Compiler(Theme.defaults(), OutputMode.external("/assets"));
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
   private Compiler(Theme theme, OutputMode outputMode) {

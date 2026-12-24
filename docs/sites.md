@@ -78,7 +78,7 @@ var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).com
 
 Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
 
-Asset base paths must be absolute URL paths; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
+Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
 ### Hold everything in one document
 

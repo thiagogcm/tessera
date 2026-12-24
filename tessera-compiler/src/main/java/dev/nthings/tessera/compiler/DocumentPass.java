@@ -10,6 +10,7 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -200,20 +201,14 @@ final class DocumentPass {
     }
   }
 
-  Map<String, String> mountAttributes(DocumentNode.Mount mount) {
-    var entry = bundles.entry(mount.bundle());
+  /// Contributes `bundle` and its bootstrap, and returns the attributes of a host that mounts it.
+  Map<String, String> contributeBundle(WasmBundle bundle) {
+    var entry = bundles.entry(bundle);
     var shared = bundles.bootstrap();
     bootstrap = shared;
     bundleAssets.putIfAbsent(shared.asset().path(), shared.asset());
     entry.assets().forEach(asset -> bundleAssets.putIfAbsent(asset.path(), asset));
-    var attributes = new LinkedHashMap<String, String>();
-    attributes.put(BundlePublication.MOUNT_ATTRIBUTE, "");
-    attributes.put("data-tessera-entry", entry.launcher().asset().path().value());
-    attributes.put("data-tessera-integrity", entry.launcher().integrity());
-    attributes.put("data-tessera-image", entry.image());
-    attributes.put("data-tessera-resources", entry.resources());
-    attributes.put("data-tessera-view", mount.view());
-    return attributes;
+    return entry.attributes();
   }
 
   List<PageScript> scripts() {

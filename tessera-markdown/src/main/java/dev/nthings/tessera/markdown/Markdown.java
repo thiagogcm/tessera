@@ -14,6 +14,7 @@ import org.commonmark.Extension;
 import org.commonmark.ext.autolink.AutolinkExtension;
 import org.commonmark.ext.footnotes.FootnotesExtension;
 import org.commonmark.ext.front.matter.YamlFrontMatterExtension;
+import org.commonmark.ext.front.matter.parser.RawContentParser;
 import org.commonmark.ext.gfm.alerts.AlertsExtension;
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension;
 import org.commonmark.ext.gfm.tables.TablesExtension;
@@ -43,8 +44,7 @@ import org.commonmark.parser.Parser;
 ///
 /// Links keep their `href`, so site link validation checks them; [#withUrlResolver(UnaryOperator)]
 /// can rewrite them first, for example from `guide.md` to `/guide/`. Raw HTML is trusted: parse
-/// only Markdown you control. Headings, alerts, and footnotes hold portable content, so raw HTML or
-/// a footnote reference inside one reports `markdown-unplaceable-content` when the page compiles.
+/// only Markdown you control.
 ///
 /// A `Markdown` value is immutable and safe to share; each `with` method returns a new one.
 public final class Markdown {
@@ -55,10 +55,10 @@ public final class Markdown {
           .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
           .build();
 
-  private final Map<String, Function<Fence, ? extends DocumentContent>> fences;
-  private final UnaryOperator<String> urlResolver;
-  private final boolean permalinks;
-  private final boolean smartPunctuation;
+  final Map<String, Function<Fence, ? extends DocumentContent>> fences;
+  final UnaryOperator<String> urlResolver;
+  final boolean permalinks;
+  final boolean smartPunctuation;
 
   private Markdown(
       Map<String, Function<Fence, ? extends DocumentContent>> fences,
@@ -130,14 +130,13 @@ public final class Markdown {
       throw new IllegalArgumentException("Markdown source name cannot be blank");
     }
     var document = (Document) PARSER.parse(source);
-    var converter =
-        new MarkdownConverter(name, source, fences, urlResolver, permalinks, smartPunctuation);
-    return new MarkdownPage(converter.frontMatter(document), converter.body(document));
+    return new MarkdownPage(
+        FrontMatter.of(document, name), new MarkdownConverter(this, name).body(document));
   }
 
   private static List<Extension> extensions() {
     return List.of(
-        YamlFrontMatterExtension.create(),
+        YamlFrontMatterExtension.create(RawContentParser::new),
         TablesExtension.create(),
         StrikethroughExtension.create(),
         TaskListItemsExtension.create(),

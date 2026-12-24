@@ -4,7 +4,6 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.document.components.SocialMeta;
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// Search engine and link preview settings, independent of the site's internal search.
@@ -89,21 +88,5 @@ public final class SeoMetadata {
 
   public boolean includeInSitemap() {
     return sitemap && index;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return other instanceof SeoMetadata that
-        && index == that.index
-        && follow == that.follow
-        && sitemap == that.sitemap
-        && Objects.equals(canonicalUrl, that.canonicalUrl)
-        && Objects.equals(lastModified, that.lastModified)
-        && Objects.equals(social, that.social);
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(canonicalUrl, index, follow, sitemap, lastModified, social);
   }
 }

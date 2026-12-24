@@ -54,12 +54,7 @@ final class ScriptModules {
     for (var module : modules) {
       Objects.requireNonNull(specifiers.get(module), module.name())
           .forEach((specifier, url) ->
-              imports.add(
-                  '"'
-                      + SiteArtifacts.escapeJson(specifier)
-                      + "\":\""
-                      + SiteArtifacts.escapeJson(url)
-                      + '"'));
+              imports.add(SiteArtifacts.json(specifier) + ":" + SiteArtifacts.json(url)));
     }
     return imports.toString();
   }

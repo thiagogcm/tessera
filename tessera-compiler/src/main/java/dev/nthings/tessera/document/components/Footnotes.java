@@ -1,13 +1,9 @@
 package dev.nthings.tessera.document.components;
 
 import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
@@ -15,9 +11,12 @@ import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.document.DocumentContext;
+import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +31,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
 
   /// One definition on the page, numbered by its first reference, with a marker for each
   /// occurrence.
-  record Entry(int number, ElementRef note, Element body, List<ElementRef> markers) {}
+  record Entry(int number, ElementRef note, DocumentContent body, List<ElementRef> markers) {}
 
   /// The page's definitions, in the order of their first references.
   private static final class Registry {
@@ -90,11 +89,12 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     return Documents.late(_ ->
         registry.entries.isEmpty()
             ? Elements.empty()
-            : new EndnotesView(heading, List.copyOf(registry.entries.values())));
+            : new EndnotesView(heading, registry.entries.values()));
   }
 
   /// The endnotes list, a scope for its scoped styles.
-  private record EndnotesView(String title, List<Entry> entries) implements Scope {
+  /// `entries` grows while it expands, because a note body may refer to further notes.
+  private record EndnotesView(String title, Collection<Entry> entries) implements DocumentScope {
 
     @Override
     public String scopeId() {
@@ -132,40 +132,54 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     }
 
     @Override
-    public TagElement expand(ViewContext context) {
-      var ol = Elements.ol().tabularNums();
-      for (var entry : entries) {
-        var li =
-            Elements.li()
-                .id(entry.note())
-                .role(Role.DOC_FOOTNOTE)
-                .scrollMarginBlockStart(CssLength.rem(7))
-                .child(entry.body());
-        var occurrence = 1;
-        for (var marker : entry.markers()) {
-          li.child(Elements.text(" "))
-              .child(
-                  Elements.a(marker)
-                      .role(Role.DOC_BACKLINK)
-                      .ariaLabel(backLabel(entry.number(), occurrence))
-                      .textColor(Tokens.ACCENT_PRIMARY)
-                      .px(Tokens.SPACE_1)
-                      .text("↩"));
-          occurrence++;
-        }
-        ol.child(li);
-      }
-
-      return Elements.aside()
-          .role(Role.DOC_ENDNOTES)
-          .ariaLabel(title)
+    public DocumentElement expand(DocumentContext context) {
+      return DocumentElement.of(Elements.aside().role(Role.DOC_ENDNOTES).ariaLabel(title))
           .children(
               Elements.h2()
                   .fontSize(Tokens.FONT_SIZE_MD)
                   .textColor(Tokens.TEXT_PRIMARY)
                   .py(Tokens.SPACE_2)
                   .text(title),
-              ol);
+              DocumentElement.of(Elements.ol().tabularNums()).child(notes(0)));
+    }
+
+    /// The notes from index `from` on, then the notes that only their bodies refer to.
+    private DocumentContent notes(int from) {
+      var batch = entries.stream().skip(from).toList();
+      return batch.isEmpty()
+          ? Elements.empty()
+          : Documents.fragment(
+              Documents.fragment(batch.stream().map(EndnotesView::note)),
+              Documents.late(_ -> notes(from + batch.size())));
+    }
+
+    /// The backlinks are resolved after the note bodies, which may refer to other notes.
+    private static DocumentContent note(Entry entry) {
+      return DocumentElement.of(
+              Elements.li()
+                  .id(entry.note())
+                  .role(Role.DOC_FOOTNOTE)
+                  .scrollMarginBlockStart(CssLength.rem(7)))
+          .child(entry.body())
+          .child(Documents.late(_ -> backlinks(entry)));
+    }
+
+    private static DocumentContent backlinks(Entry entry) {
+      var links = Elements.fragment();
+      var occurrence = 1;
+      for (var marker : entry.markers()) {
+        links
+            .text(" ")
+            .child(
+                Elements.a(marker)
+                    .role(Role.DOC_BACKLINK)
+                    .ariaLabel(backLabel(entry.number(), occurrence))
+                    .textColor(Tokens.ACCENT_PRIMARY)
+                    .px(Tokens.SPACE_1)
+                    .text("↩"));
+        occurrence++;
+      }
+      return links;
     }
   }
 }

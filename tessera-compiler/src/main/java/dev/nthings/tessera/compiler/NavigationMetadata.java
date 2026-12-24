@@ -1,7 +1,6 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// The pager moves between visible routes in the same group, in declaration order.
@@ -42,18 +41,5 @@ public final class NavigationMetadata {
 
   public boolean visible() {
     return visible;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return other instanceof NavigationMetadata that
-        && title.equals(that.title)
-        && Objects.equals(group, that.group)
-        && visible == that.visible;
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(title, group, visible);
   }
 }

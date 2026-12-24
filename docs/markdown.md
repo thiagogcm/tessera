@@ -57,7 +57,7 @@ Pass the tags to site search with `route.withSearch(route.search().keywords(page
 | Tables with `:---:` alignment | Native `<table>` with `th scope="col"` and aligned cells |
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |
 | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | `Callout`; text after the marker becomes the title; alerts may nest |
-| `[^label]` footnotes and inline `^[notes]` | `Footnote` references and the page's footnotes list |
+| `[^label]` footnotes and inline `^[notes]` | `Footnote` references and the page's footnotes list; notes may hold blocks and refer to other notes |
 | Raw HTML blocks and inline tags | Emitted as written with `Documents.rawHtml` |
 | Blockquotes, thematic breaks | `<blockquote>`, `<hr>` |
 
@@ -74,7 +74,7 @@ Raw HTML passes through unchanged, which suits tables with merged cells or custo
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search.
 ```
 
-Raw HTML bypasses escaping and validation, so parse only Markdown you trust. Headings, alerts, and footnotes hold portable content: raw HTML, a footnote reference, or fence-renderer output inside one reports `markdown-unplaceable-content` when the page compiles.
+Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It works anywhere, including inside headings, alerts, and footnotes.
 
 ## Render fences with components
 

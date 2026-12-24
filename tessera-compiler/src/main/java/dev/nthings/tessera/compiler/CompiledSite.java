@@ -4,8 +4,8 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.HEADERS_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
+import dev.nthings.tessera.document.PageAddress;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,10 +19,7 @@ import org.jspecify.annotations.Nullable;
 /// - `assets`: each published URL path mapped to its file: registered assets, the shared stylesheet
 ///   and page scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the
 ///   site has a base URL.
-/// - `notFoundPage`: the HTML of the [SiteDefinition#withNotFoundPage(PageDocument)] page,
-///   published as `/404.html`, or null.
-/// - `headers`: deployment response headers keyed by route (and `/404.html`). Apply them to each
-///   HTML response.
+/// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
@@ -32,35 +29,31 @@ import org.jspecify.annotations.Nullable;
 /// [SiteWriter] and [SitePreviewServer] publish pages and assets together.
 public final class CompiledSite {
   private final SequencedMap<String, String> pages;
-  private final @Nullable String notFoundPage;
   private final String css;
   private final SequencedMap<String, Asset> assets;
   private final Map<String, Map<String, String>> headers;
   private final SequencedMap<String, String> siteHeaders;
   private final Map<String, String> redirects;
 
+  /// Takes over the given collections as they are.
   CompiledSite(
       SequencedMap<String, String> pages,
-      @Nullable String notFoundPage,
       String css,
       SequencedMap<String, Asset> assets,
       Map<String, Map<String, String>> headers,
       SequencedMap<String, String> siteHeaders,
       Map<String, String> redirects) {
-    this.pages = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(pages));
-    this.siteHeaders = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(siteHeaders));
-    this.assets = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(assets));
-    var byRoute = new LinkedHashMap<String, Map<String, String>>();
-    headers.forEach((route, values) -> byRoute.put(route, Map.copyOf(values)));
-    this.headers = Collections.unmodifiableMap(byRoute);
-    this.redirects = Collections.unmodifiableMap(new LinkedHashMap<>(redirects));
-    this.notFoundPage = notFoundPage;
-    this.css = Objects.requireNonNull(css);
+    this.pages = Collections.unmodifiableSequencedMap(pages);
+    this.css = css;
+    this.assets = Collections.unmodifiableSequencedMap(assets);
+    this.headers = Collections.unmodifiableMap(headers);
+    this.siteHeaders = siteHeaders;
+    this.redirects = redirects;
   }
 
   /// The HTML and response headers for a single route. Shared assets belong to this site.
   public CompiledPage page(String route) {
-    var path = OutputPath.normalizeRoute(route);
+    var path = PageAddress.of(route).routePath();
     var html = pages.get(path);
     if (html == null) {
       throw new IllegalArgumentException("No page at route: " + path);
@@ -88,10 +81,6 @@ public final class CompiledSite {
     return pages;
   }
 
-  public @Nullable String notFoundPage() {
-    return notFoundPage;
-  }
-
   public String css() {
     return css;
   }
@@ -110,23 +99,5 @@ public final class CompiledSite {
 
   public Map<String, String> redirects() {
     return redirects;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof CompiledSite that
-            && Objects.equals(pages, that.pages)
-            && Objects.equals(notFoundPage, that.notFoundPage)
-            && Objects.equals(css, that.css)
-            && Objects.equals(assets, that.assets)
-            && Objects.equals(headers, that.headers)
-            && Objects.equals(siteHeaders, that.siteHeaders)
-            && Objects.equals(redirects, that.redirects));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(pages, notFoundPage, css, assets, headers, siteHeaders, redirects);
   }
 }

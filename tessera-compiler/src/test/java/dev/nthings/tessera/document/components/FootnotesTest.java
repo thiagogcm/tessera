@@ -7,6 +7,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Region;
 import dev.nthings.tessera.support.RenderedPage;
@@ -210,5 +211,20 @@ class FootnotesTest {
           assertThat(found.rule()).isEqualTo("duplicate-id");
           assertThat(found.tag()).isEqualTo("li");
         });
+  }
+
+  @Test
+  @DisplayName("a note may hold document content, including references to other notes")
+  void notesHoldDocumentContent() {
+    var second = Footnote.of(Documents.rawHtml("<kbd>K</kbd>"));
+    var first = Footnote.of(DocumentElement.of(p()).text("See").child(second.reference()));
+    var page = renderDocumentMain(first.reference(), first.reference());
+
+    var notes = page.elements("[role=doc-footnote]");
+    assertThat(notes).hasSize(2);
+    assertThat(notes.get(0).select("a[role=doc-backlink]")).hasSize(2);
+    assertThat(destination(page, notes.get(0).selectFirst("a[role=doc-noteref]")))
+        .isEqualTo(notes.get(1));
+    assertThat(notes.get(1).select("kbd")).hasSize(1);
   }
 }

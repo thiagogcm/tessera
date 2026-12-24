@@ -1,6 +1,5 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.document.PageAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,17 +38,6 @@ public record OutputPath(String value) implements Comparable<OutputPath> {
   /// The path `value`, unchanged.
   public static OutputPath of(String value) {
     return new OutputPath(value);
-  }
-
-  /// The route path `raw`, normalized: trimmed, with a leading `/`, and without one trailing `/`
-  /// except on the root, so `guide/` and `/guide` name the same route.
-  public static OutputPath route(String raw) {
-    return new OutputPath(normalizeRoute(raw));
-  }
-
-  /// [#route(String)]'s normalization without its validation, for looking a route up.
-  static String normalizeRoute(String raw) {
-    return PageAddress.of(raw).routePath();
   }
 
   /// Whether the path ends in `/`.

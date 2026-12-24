@@ -24,8 +24,9 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Host integration")
 class HostIntegrationTest {
 
-  private static PageDocument notFound() {
-    return PageDocument.of("Not found", main(h1("Page not found"), a("/").text("Home")));
+  private static SiteRoute notFound() {
+    return SiteRoute.notFound(
+        PageDocument.of("Not found", main(h1("Page not found"), a("/").text("Home"))));
   }
 
   @Test
@@ -63,7 +64,10 @@ class HostIntegrationTest {
   @Test
   @DisplayName("a directory of hashed files only gets one wildcard rule")
   void groupsHashedDirectories() {
-    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", notFound())));
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main(h1("Home"))))));
 
     assertThat(site.headersFile()).contains("/assets/*\n  Cache-Control:");
   }
@@ -94,17 +98,13 @@ class HostIntegrationTest {
   void compilesNotFoundPage() {
     var site =
         Compiler.forSite()
-            .compile(
-                docsSite()
-                    .withBaseUrl(URI.create("https://example.com"))
-                    .withNotFoundPage(notFound()));
+            .compile(docsSite(notFound()).withBaseUrl(URI.create("https://example.com")));
 
-    var page = Jsoup.parse(site.notFoundPage());
+    var page = Jsoup.parse(site.pages().get("/404.html"));
     assertThat(page.title()).isEqualTo("Not found");
     assertThat(page.selectFirst("link[rel=stylesheet]").attr("href"))
         .isEqualTo(stylesheetPath(site));
     assertThat(page.select("link[rel=canonical]")).isEmpty();
-    assertThat(site.pages()).doesNotContainKey("/404.html");
     assertThat(site.sitemapXml()).doesNotContain("404");
     assertThat(site.searchIndexJson()).doesNotContain("404");
   }
@@ -114,7 +114,7 @@ class HostIntegrationTest {
   void reportsRelativeNotFoundLinks() {
     var page = PageDocument.of("Not found", main(a("guide/").text("Guide"), a("#top").text("Top")));
 
-    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(docsSite().withNotFoundPage(page))))
+    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(docsSite(SiteRoute.notFound(page)))))
         .extracting(Diagnostics.Found::rule, Diagnostics.Found::route)
         .containsExactly(tuple("not-found-relative-link", "/404.html"));
   }
@@ -125,17 +125,13 @@ class HostIntegrationTest {
     assertThat(
             Diagnostics.rules(() ->
                 Compiler.forSite()
-                    .compile(
-                        docsSite()
-                            .withAssets(List.of(Asset.text("/_headers", "")))
-                            .withNotFoundPage(notFound()))))
+                    .compile(docsSite().withAssets(List.of(Asset.text("/_headers", ""))))))
         .containsExactly("file-path-collision");
     assertThat(
             Diagnostics.rules(() ->
                 Compiler.forSite()
                     .compile(
-                        SiteDefinition.of(SiteRoute.of("/404.html", notFound()))
-                            .withNotFoundPage(notFound()))))
+                        docsSite(notFound()).withAssets(List.of(Asset.text("/404.html", ""))))))
         .containsExactly("file-path-collision");
   }
 }

@@ -315,16 +315,4 @@ class SiteCompilationTest {
     assertThat(file.contentType()).isEqualTo("image/png");
     assertThat(file.content()).isEqualTo(logo().content());
   }
-
-  @Test
-  @DisplayName("an image of an unregistered asset is reported at its route")
-  void rejectsUnregisteredImageAsset() {
-    var site =
-        SiteDefinition.of(
-            SiteRoute.of("/", PageDocument.of("Home", main(img("/x.png", "X").dimensions(1, 1)))));
-
-    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
-        .extracting(Found::rule, Found::route, Found::tag)
-        .containsExactly(tuple("missing-route-or-asset", "/", "img"));
-  }
 }

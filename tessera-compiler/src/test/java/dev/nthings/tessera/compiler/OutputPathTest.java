@@ -47,11 +47,4 @@ class OutputPathTest {
         .containsExactly(OutputPath.of("/a"), OutputPath.of("/a/b"));
     assertThat(OutputPath.of("/a").parents()).isEmpty();
   }
-
-  @Test
-  @DisplayName("normalizes route paths before checking them")
-  void normalizesRoutes() {
-    assertThat(OutputPath.route(" guide/ ")).isEqualTo(OutputPath.of("/guide"));
-    assertThat(OutputPath.route("/")).isEqualTo(OutputPath.of("/"));
-  }
 }

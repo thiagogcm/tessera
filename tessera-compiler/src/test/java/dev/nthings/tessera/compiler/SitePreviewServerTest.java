@@ -41,7 +41,8 @@ class SitePreviewServerTest {
     site =
         Compiler.forSite()
             .compile(
-                docsSite()
+                docsSite(
+                        SiteRoute.of("/tour/index.html", PageDocument.of("Tour", main().text("T"))))
                     .withRedirect("/old", "/guide/")
                     .withAssets(
                         List.of(logo(), Asset.of("/assets/manual v1.pdf", new byte[] {1, 2}))));
@@ -77,7 +78,13 @@ class SitePreviewServerTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"/, /", "/guide/, /guide", "/guide/index.html, /guide", "/notes.html, /notes.html"})
+  @CsvSource({
+    "/, /",
+    "/guide/, /guide",
+    "/guide/index.html, /guide",
+    "/notes.html, /notes.html",
+    "/tour/index.html, /tour/index.html"
+  })
   @DisplayName("serves a page at its published URL and its index.html alias")
   void servesPages(String url, String route) throws Exception {
     var response = get(url);
@@ -102,6 +109,8 @@ class SitePreviewServerTest {
   void answersNotFound() throws Exception {
     assertThat(get("/missing").statusCode()).isEqualTo(404);
     assertThat(get("/assets/missing.png").statusCode()).isEqualTo(404);
+    assertThat(get("/notes.html/").statusCode()).isEqualTo(404);
+    assertThat(get("/%2F/").statusCode()).isEqualTo(404);
   }
 
   @Test
@@ -120,7 +129,7 @@ class SitePreviewServerTest {
     var withPage =
         Compiler.forSite()
             .compile(
-                docsSite().withNotFoundPage(PageDocument.of("Not found", main().text("Gone"))));
+                docsSite(SiteRoute.notFound(PageDocument.of("Not found", main().text("Gone")))));
     try (var preview = SitePreviewServer.start(withPage, 0)) {
       var request = HttpRequest.newBuilder(URI.create(preview.baseUrl() + "/deep/missing")).build();
       var response = client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -128,7 +137,7 @@ class SitePreviewServerTest {
       assertThat(response.statusCode()).isEqualTo(404);
       assertThat(response.headers().firstValue("Content-Type"))
           .hasValue("text/html; charset=utf-8");
-      assertThat(response.body()).isEqualTo(withPage.notFoundPage());
+      assertThat(response.body()).isEqualTo(withPage.pages().get("/404.html"));
     }
   }
 

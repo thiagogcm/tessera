@@ -11,6 +11,8 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 
 /// Publishes a complete site on disk. Use a dedicated directory and a single writer per site.
@@ -97,22 +99,15 @@ public final class SiteWriter {
           SiteRoute.outputPathFor(entry.getKey()),
           entry.getValue().getBytes(StandardCharsets.UTF_8));
     }
-    var notFound = site.notFoundPage();
-    if (notFound != null) {
-      writeFile(
-          root,
-          Path.of(SiteArtifacts.NOT_FOUND_PATH.substring(1)),
-          notFound.getBytes(StandardCharsets.UTF_8));
-    }
     for (var file : site.assets().values()) {
-      writeFile(root, file.relativeOutputPath(), file.contentView());
+      writeFile(root, file.path().value(), file.contentView());
     }
   }
 
-  private static void writeFile(Path root, Path relative, byte[] content) throws IOException {
-    var target = root.resolve(relative).normalize();
+  private static void writeFile(Path root, String urlPath, byte[] content) throws IOException {
+    var target = root.resolve(urlPath.substring(1)).normalize();
     if (!target.startsWith(root)) {
-      throw new IllegalArgumentException("Output escapes the site directory: " + relative);
+      throw new IllegalArgumentException("Output escapes the site directory: " + urlPath);
     }
     Files.createDirectories(Objects.requireNonNull(target.getParent()));
     Files.write(target, content, StandardOpenOption.CREATE_NEW);
@@ -169,25 +164,12 @@ public final class SiteWriter {
   }
 
   private static void deleteTree(Path root) throws IOException {
-    Files.walkFileTree(
-        root,
-        new SimpleFileVisitor<>() {
-          @Override
-          public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
-              throws IOException {
-            Files.delete(file);
-            return FileVisitResult.CONTINUE;
-          }
-
-          @Override
-          public FileVisitResult postVisitDirectory(Path dir, IOException failure)
-              throws IOException {
-            if (failure != null) {
-              throw failure;
-            }
-            Files.delete(dir);
-            return FileVisitResult.CONTINUE;
-          }
-        });
+    List<Path> tree;
+    try (var paths = Files.walk(root)) {
+      tree = paths.sorted(Comparator.reverseOrder()).toList();
+    }
+    for (var path : tree) {
+      Files.delete(path);
+    }
   }
 }

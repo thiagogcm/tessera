@@ -27,11 +27,11 @@ import org.jspecify.annotations.Nullable;
 /// contribution, not a portable component.
 public final class Footnote implements FluentBuilder<Footnote> {
 
-  private final Element body;
+  private final DocumentContent body;
   private @Nullable String id;
   private @Nullable Element preview;
 
-  private Footnote(Element body) {
+  private Footnote(DocumentContent body) {
     this.body = body;
   }
 
@@ -42,8 +42,8 @@ public final class Footnote implements FluentBuilder<Footnote> {
 
   /// A note whose body is `body`. The body is placed only in the endnote. There is no preview until
   /// [#preview(String)] or [#preview(IntoElement)].
-  public static Footnote of(IntoElement body) {
-    return new Footnote(body.intoElement());
+  public static Footnote of(DocumentContent body) {
+    return new Footnote(body);
   }
 
   @Override
@@ -81,7 +81,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
     return id;
   }
 
-  Element body() {
+  DocumentContent body() {
     return body;
   }
 

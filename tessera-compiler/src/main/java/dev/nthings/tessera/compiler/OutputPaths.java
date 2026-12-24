@@ -16,20 +16,12 @@ import org.jspecify.annotations.Nullable;
 /// path collide, and a written file must not sit where another written file needs a directory.
 final class OutputPaths {
 
-  /// What answers a claimed path.
-  enum Kind {
-    /// A page, at its route path, its document URL and its output file.
-    PAGE,
-    /// A file written to the output, registered now or generated later.
-    FILE,
-    /// A path the host application serves.
-    ENDPOINT,
-    /// A path the host redirects.
-    REDIRECT
-  }
+  /// What takes a path: a page, a file `written` to the output, or a handler of the host.
+  private record Claim(String label, @Nullable SiteRoute route, boolean written) {
+    boolean host() {
+      return !written && route == null;
+    }
 
-  private record Claim(
-      Kind kind, String label, @Nullable Asset file, @Nullable SiteRoute route, boolean written) {
     Location location() {
       return route == null
           ? Location.ROOT
@@ -38,7 +30,6 @@ final class OutputPaths {
   }
 
   private final Map<String, Claim> claims = new LinkedHashMap<>();
-  private final Set<String> writtenFiles = new HashSet<>();
   private final Set<String> directories = new HashSet<>();
   private final SequencedMap<String, Asset> files = new LinkedHashMap<>();
   private final List<Diagnostic> diagnostics;
@@ -51,8 +42,8 @@ final class OutputPaths {
   /// Claims the route path, the document URL and the output file of `route`.
   void page(SiteRoute route) {
     var path = route.path().value();
-    var output = SiteRoute.outputUrlPathFor(path);
-    var claim = new Claim(Kind.PAGE, "Route \"" + path + "\"", null, route, output.equals(path));
+    var output = SiteRoute.outputPathFor(path);
+    var claim = new Claim("Route \"" + path + "\"", route, output.equals(path));
     if (!claim(path, claim)) {
       return;
     }
@@ -61,43 +52,38 @@ final class OutputPaths {
       claim(document, claim);
     }
     if (!claim.written()) {
-      claim(
-          output,
-          new Claim(Kind.PAGE, "Route \"" + path + "\" output " + output, null, route, true));
+      claim(output, new Claim("Route \"" + path + "\" output " + output, route, true));
     }
   }
 
   /// Claims `file`, described as `kind` such as "File".
   void file(Asset file, String kind) {
     var path = file.path().value();
-    if (claim(path, new Claim(Kind.FILE, kind + " \"" + path + "\"", file, null, true))) {
-      files.put(path, file);
-    }
+    files.putIfAbsent(path, file);
+    reserve(path, kind);
   }
 
   /// Claims a generated resource, which pages may share: the same file again is published once.
   void generated(Asset file) {
-    var existing = claims.get(file.path().value());
-    if (existing == null || !file.equals(existing.file())) {
+    if (!file.equals(files.get(file.path().value()))) {
       file(file, "Generated file");
     }
   }
 
   /// Claims `path` for a file the compilation writes later.
   void reserve(String path, String kind) {
-    claim(path, new Claim(Kind.FILE, kind + " \"" + path + "\"", null, null, true));
+    claim(path, new Claim(kind + " \"" + path + "\"", null, true));
   }
 
-  /// Claims `path` for the host: an application endpoint or a redirect source.
-  void host(OutputPath path, Kind kind) {
-    var label = (kind == Kind.ENDPOINT ? "Dynamic route" : "Redirect") + " \"" + path + "\"";
-    claim(path.value(), new Claim(kind, label, null, null, false));
+  /// Claims `path` for a `kind` of host handler, such as "Redirect".
+  void host(String path, String kind) {
+    claim(path, new Claim(kind + " \"" + path + "\"", null, false));
   }
 
-  /// What answers `path` exactly, or null.
-  @Nullable Kind kind(String path) {
+  /// The route whose page answers `path` exactly, or null.
+  @Nullable SiteRoute route(String path) {
     var claim = claims.get(path);
-    return claim == null ? null : claim.kind();
+    return claim == null ? null : claim.route();
   }
 
   /// Every claimed path.
@@ -105,7 +91,7 @@ final class OutputPaths {
     return Collections.unmodifiableSet(claims.keySet());
   }
 
-  /// The claimed files with content, in claim order.
+  /// The claimed files with content, in claim order. The compilation adds the files it reserved.
   SequencedMap<String, Asset> files() {
     return files;
   }
@@ -124,14 +110,15 @@ final class OutputPaths {
       report(claim, claim.label() + " is written where other outputs need the directory " + path);
       return false;
     }
-    for (var parent : OutputPath.of(path).parents()) {
-      if (writtenFiles.contains(parent.value())) {
+    var parents = OutputPath.of(path).parents();
+    for (var parent : parents) {
+      var holder = claims.get(parent.value());
+      if (holder != null && holder.written()) {
         report(claim, claim.label() + " needs the directory " + parent + ", which is a file");
         return false;
       }
     }
-    writtenFiles.add(path);
-    OutputPath.of(path).parents().forEach(parent -> directories.add(parent.value()));
+    parents.forEach(parent -> directories.add(parent.value()));
     return true;
   }
 
@@ -147,14 +134,9 @@ final class OutputPaths {
               claim.location()));
       return;
     }
-    var host =
-        claim.kind() == Kind.ENDPOINT
-            || claim.kind() == Kind.REDIRECT
-            || existing.kind() == Kind.ENDPOINT
-            || existing.kind() == Kind.REDIRECT;
     diagnostics.add(
         new Diagnostic(
-            host ? "host-route-conflict" : "file-path-collision",
+            claim.host() || existing.host() ? "host-route-conflict" : "file-path-collision",
             claim.label() + " takes " + path + " from " + existing.label(),
             "Give each page, file, endpoint and redirect its own path.",
             route != null ? claim.location() : existing.location()));

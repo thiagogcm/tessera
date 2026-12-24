@@ -55,7 +55,6 @@ Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call 
 - `withAssets(List<Asset>)`: Static files published alongside pages.
 - `withFonts(List<FontFace>)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
 - `withBaseUrl(URI.create("https://example.com"))`: Takes a site origin (no path). Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both.
-- `withNotFoundPage(PageDocument)`: Publishes `/404.html` (see [Host integration](#host-integration)).
 - `withHeaders(SequencedMap<String, String>)`: Response headers for every page and file; defaults to `SiteDefinition.DEFAULT_HEADERS`.
 - `withLinkSpeculation(LinkSpeculation)`: Defaults to `PRERENDER`. Pages with a browser-bundle deployment policy publish rules via a `Speculation-Rules` response header; other pages embed them in `<head>`.
 
@@ -108,7 +107,7 @@ erDiagram
 | Result type | Accessors |
 | --- | --- |
 | `CompiledPage` | `html()`, `css()`, `assets()`, `headers()` |
-| `CompiledSite` | `pages()` (in route order), `notFoundPage()`, `css()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
+| `CompiledSite` | `pages()` (in route order), `css()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
 
 ## Register assets and images
 
@@ -287,13 +286,13 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 - Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
 - Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL.
 
-Register a not-found page to replace the host's generic error page:
+Add a not-found route to replace the host's generic error page:
 
 ```java
-site.withNotFoundPage(PageDocument.of("Not found", layout(h1("Page not found"), a("/").text("Home"))));
+SiteRoute.notFound(PageDocument.of("Not found", layout(h1("Page not found"), a("/").text("Home"))));
 ```
 
-It is compiled with the site's stylesheet and scripts and written as `/404.html`, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, and stays out of `sitemap.xml` and `search-index.json`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. A route or asset at `/404.html` or `/_headers` reports `file-path-collision`.
+It is an ordinary route at `/404.html`, hidden from navigation and search, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, so it stays out of `sitemap.xml`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. An asset at `/_headers` reports `file-path-collision`.
 
 ## Publish and preview
 

@@ -3,27 +3,28 @@ package dev.nthings.tessera.compiler;
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// A route and the [PageDocument] published there. The path is normalized by
-/// [OutputPath#route(String)], so `guide/` and `/guide` name the same route. A blank or invalid
-/// path throws IllegalArgumentException.
+/// A route and the [PageDocument] published there. The path is normalized as [PageAddress]
+/// describes, so `guide/` and `/guide` name the same route. A blank or invalid path throws
+/// IllegalArgumentException.
 ///
 /// Navigation and search independently default to the document title.
 public final class SiteRoute {
+  private final PageAddress address;
   private final OutputPath path;
   private final PageDocument document;
   private final NavigationMetadata navigation;
   private final SearchMetadata search;
 
   private SiteRoute(
-      OutputPath path,
+      PageAddress address,
       PageDocument document,
       NavigationMetadata navigation,
       SearchMetadata search) {
-    this.path = Objects.requireNonNull(path);
+    this.address = address;
+    this.path = OutputPath.of(address.routePath());
     this.document = Objects.requireNonNull(document);
     this.navigation = Objects.requireNonNull(navigation);
     this.search = Objects.requireNonNull(search);
@@ -32,22 +33,33 @@ public final class SiteRoute {
   /// Creates a route publishing `document` at `path`.
   public static SiteRoute of(String path, PageDocument document) {
     return new SiteRoute(
-        OutputPath.route(path),
+        PageAddress.of(path),
         document,
         NavigationMetadata.of(document.title()),
         SearchMetadata.of(document.title()));
   }
 
+  /// Creates the route at `/404.html`, the file Cloudflare Pages, Netlify and most static hosts
+  /// serve, with status 404, for a URL that matches nothing. It is hidden from navigation and
+  /// search, and has no canonical URL unless its document sets one, so it stays out of
+  /// `sitemap.xml`. The host serves it at any depth, so its links must be root-relative (`/`) or
+  /// absolute; a relative link reports `not-found-relative-link`.
+  public static SiteRoute notFound(PageDocument document) {
+    return of(SiteArtifacts.NOT_FOUND_PATH, document)
+        .withNavigation(NavigationMetadata.of(document.title()).hidden())
+        .withSearch(SearchMetadata.of(document.title()).excluded());
+  }
+
   /// Replaces the navigation settings without changing search or page metadata.
   @CheckReturnValue
   public SiteRoute withNavigation(NavigationMetadata navigation) {
-    return new SiteRoute(path, document, navigation, search);
+    return new SiteRoute(address, document, navigation, search);
   }
 
   /// Replaces search settings for the page and its sections.
   @CheckReturnValue
   public SiteRoute withSearch(SearchMetadata search) {
-    return new SiteRoute(path, document, navigation, search);
+    return new SiteRoute(address, document, navigation, search);
   }
 
   /// Search uses the page description unless explicitly overridden.
@@ -59,29 +71,20 @@ public final class SiteRoute {
   /// The browser URL of the published page. Directory routes end in `/`; routes ending in `.html`
   /// keep their path.
   public URI documentUri() {
-    return documentUriFor(path.value());
-  }
-
-  static URI documentUriFor(String routePath) {
-    return PageAddress.of(routePath).documentUri();
-  }
-
-  /// The output file of a normalized route, relative to the output directory, such as
-  /// `guide/index.html`.
-  static Path outputPathFor(String routePath) {
-    if ("/".equals(routePath)) {
-      return Path.of("index.html");
-    }
-    var stripped = routePath.substring(1);
-    if (stripped.endsWith(".html")) {
-      return Path.of(stripped);
-    }
-    return Path.of(stripped, "index.html");
+    return address.documentUri();
   }
 
   /// The URL path of the output file of a normalized route, such as `/guide/index.html`.
-  static String outputUrlPathFor(String routePath) {
-    return "/" + outputPathFor(routePath).toString().replace('\\', '/');
+  static String outputPathFor(String routePath) {
+    if (routePath.endsWith(".html")) {
+      return routePath;
+    }
+    return routePath.equals("/") ? "/index.html" : routePath + "/index.html";
+  }
+
+  /// Where the page is published, without a base URL.
+  PageAddress address() {
+    return address;
   }
 
   public OutputPath path() {
@@ -98,20 +101,5 @@ public final class SiteRoute {
 
   public SearchMetadata search() {
     return search;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof SiteRoute that
-            && Objects.equals(path, that.path)
-            && Objects.equals(document, that.document)
-            && navigation.equals(that.navigation)
-            && search.equals(that.search));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(path, document, navigation, search);
   }
 }

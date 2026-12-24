@@ -12,7 +12,6 @@ import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.compiler.SourceTracking;
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
@@ -20,6 +19,7 @@ import dev.nthings.tessera.document.Documents;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
@@ -163,6 +163,14 @@ class MarkdownTest {
       assertThat(front.values()).containsKey("empty").doesNotContainKey("nested");
       assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse("tags: [oops"));
       assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse("a: 1\na: 2"));
+    }
+
+    @Test
+    @DisplayName("keeps blank lines inside a block scalar")
+    void keepsBlankLines() {
+      var front = MARKDOWN.parse("---\nsummary: |\n  One\n\n  Two\n---\n").frontMatter();
+
+      assertThat(front.value("summary")).hasValue("One\n\nTwo\n");
     }
 
     @Test
@@ -365,8 +373,52 @@ class MarkdownTest {
       assertThat(dom.select("main a[role=doc-noteref]").eachText())
           .containsExactly("[1]", "[2]", "[1]");
       assertThat(dom.select("[role=doc-footnote]")).hasSize(2);
-      assertThat(dom.select("[role=doc-footnote] > span").eachText())
-          .containsExactly("The note.", "inline note");
+      assertThat(dom.select("[role=doc-footnote]").eachText())
+          .containsExactly("The note. ↩ ↩", "inline note ↩");
+      assertThat(dom.select("[role=doc-footnote] p")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("keep the blocks and raw HTML of a longer note, and resolve its URLs once")
+    void keepsNoteMarkup() {
+      var urls = new ArrayList<String>();
+      var markdown =
+          MARKDOWN.withUrlResolver(url -> {
+            urls.add(url);
+            return url;
+          });
+
+      var dom = render(markdown, "One[^a].\n\n[^a]: Press <kbd>K</kbd> [now](/x).\n\n    More.\n");
+
+      assertThat(dom.select("[role=doc-footnote] > p")).hasSize(2);
+      assertThat(first(dom, "[role=doc-footnote] kbd").text()).isEqualTo("K");
+      assertThat(urls).containsExactly("/x");
+    }
+
+    @Test
+    @DisplayName("may refer to each other, and are defined at any depth")
+    void linksNotesToEachOther() {
+      var dom = render("> See[^a].\n>\n> [^a]: First[^b].\n\n[^b]: Second[^a].\n");
+
+      assertThat(dom.select("[role=doc-footnote]")).hasSize(2);
+      assertThat(dom.select("[role=doc-footnote] a[role=doc-noteref]").eachText())
+          .containsExactly("[2]", "[1]");
+      for (var reference : dom.select("a[role=doc-noteref]")) {
+        assertThat(dom.getElementById(reference.attr("href").substring(1))).isNotNull();
+      }
+    }
+
+    @Test
+    @DisplayName("of two bodies on one page do not clash")
+    void combinesBodies() {
+      var dom =
+          render(
+              Documents.fragment(
+                  MARKDOWN.parse("One[^1].\n\n[^1]: First.").body(),
+                  MARKDOWN.parse("Two[^1].\n\n[^1]: Second.").body()));
+
+      assertThat(dom.select("[role=doc-footnote]").eachText())
+          .containsExactly("First. ↩", "Second. ↩");
     }
 
     @Test
@@ -397,21 +449,32 @@ class MarkdownTest {
     }
 
     @Test
-    @DisplayName("reports raw HTML inside a heading, which holds portable content only")
-    void reportsHtmlInHeadings() {
-      var body = MARKDOWN.parse("Intro\n\n# Title <small>beta</small>\n").body();
+    @DisplayName("places raw HTML, footnotes and rendered fences inside headings and alerts")
+    void placesDocumentContentInComponents() {
+      var markdown = MARKDOWN.withFence("raw", fence -> Documents.rawHtml(fence.code()));
 
-      var page = PageDocument.of("Test", inMain(body));
+      var dom =
+          render(
+              markdown,
+              """
+              # API <small>beta</small>[^a]
 
-      List<Diagnostic> diagnostics =
-          assertThatExceptionOfType(CompilationException.class)
-              .isThrownBy(() -> Compiler.forPage().compile(page))
-              .actual()
-              .diagnostics();
-      assertThat(diagnostics).extracting(Diagnostic::rule).contains("markdown-unplaceable-content");
-      assertThat(diagnostics)
-          .extracting(d -> d.location().source())
-          .contains(SourceLocation.diagnostic("<markdown>", 3, 9));
+              > [!note]
+              > Press <kbd>K</kbd>[^a].
+              >
+              > ```raw
+              > <hr class="rendered">
+              > ```
+
+              [^a]: The note.
+              """);
+
+      assertThat(first(dom, "h1 > small").text()).isEqualTo("beta");
+      assertThat(first(dom, "h1").id()).isEqualTo("api-beta");
+      assertThat(first(dom, "aside.callout kbd").text()).isEqualTo("K");
+      assertThat(dom.select("aside.callout hr.rendered")).hasSize(1);
+      assertThat(dom.select("h1 a[role=doc-noteref], aside.callout a[role=doc-noteref]"))
+          .hasSize(2);
     }
   }
 
@@ -457,6 +520,16 @@ class MarkdownTest {
 
       assertThat(first(dom, "h2").text()).isEqualTo("Don\u2019t panic");
       assertThat(first(dom, "h2").id()).isEqualTo("dont-panic");
+    }
+
+    @Test
+    @DisplayName("smart heading labels keep code spans as written")
+    void keepsCodeInHeadingLabels() {
+      var markdown = MARKDOWN.withSmartPunctuation().withHeadingPermalinks();
+
+      var dom = render(markdown, "## Don't run `--all`\n");
+
+      assertThat(first(dom, "h2 a").attr("aria-label")).isEqualTo("Link to Don\u2019t run --all");
     }
   }
 }

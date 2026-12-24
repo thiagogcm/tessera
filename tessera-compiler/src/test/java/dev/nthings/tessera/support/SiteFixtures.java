@@ -16,6 +16,7 @@ import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
+import java.util.ArrayList;
 import java.util.List;
 
 /// Route sets built fresh per call, so tests cannot affect each other.
@@ -50,8 +51,8 @@ public final class SiteFixtures {
   }
 
   /// A small documentation site: a home page showing [#logo()], a directory route, a nested route
-  /// and an `.html` route, all linked from home.
-  public static SiteDefinition docsSite() {
+  /// and an `.html` route, all linked from home, followed by the routes `more`.
+  public static SiteDefinition docsSite(SiteRoute... more) {
     var home =
         main()
             .children(
@@ -59,12 +60,13 @@ public final class SiteFixtures {
                 a("/guide").text("Guide"),
                 a("guide/install/").text("Install"),
                 a("/notes.html").text("Notes"));
-    return SiteDefinition.of(
-            SiteRoute.of("/", PageDocument.of("Home", home)),
-            SiteRoute.of("/guide", PageDocument.of("Guide", main().text("Guide"))),
-            SiteRoute.of("/guide/install", PageDocument.of("Install", main().text("Install"))),
-            SiteRoute.of("/notes.html", PageDocument.of("Notes", main().text("Notes"))))
-        .withAssets(List.of(logo()));
+    var routes = new ArrayList<SiteRoute>();
+    routes.add(SiteRoute.of("/", PageDocument.of("Home", home)));
+    routes.add(SiteRoute.of("/guide", PageDocument.of("Guide", main().text("Guide"))));
+    routes.add(SiteRoute.of("/guide/install", PageDocument.of("Install", main().text("Install"))));
+    routes.add(SiteRoute.of("/notes.html", PageDocument.of("Notes", main().text("Notes"))));
+    routes.addAll(List.of(more));
+    return SiteDefinition.of(routes).withAssets(List.of(logo()));
   }
 
   /// Three documentation routes; the untitled FAQ falls back to its document title.

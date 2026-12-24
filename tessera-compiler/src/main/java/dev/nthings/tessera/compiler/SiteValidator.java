@@ -3,13 +3,13 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
-import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /// Cross-route contracts over prepared page metadata.
 final class SiteValidator {
@@ -18,17 +18,15 @@ final class SiteValidator {
 
   private SiteValidator() {}
 
-  static void validateViewTransitions(
-      Map<String, PreparedPage> preparedByRoute, List<Diagnostic> diagnostics) {
+  static void validateViewTransitions(List<SitePage> pages, List<Diagnostic> diagnostics) {
     var locationsByKey = new LinkedHashMap<TransitionKey, List<Location>>();
-    for (var entry : preparedByRoute.entrySet()) {
-      entry
-          .getValue()
+    for (var page : pages) {
+      page.prepared()
           .transitionLocations()
           .forEach((key, location) ->
               locationsByKey
                   .computeIfAbsent(key, _ -> new ArrayList<>())
-                  .add(entry.getValue().locate(location)));
+                  .add(page.prepared().locate(location)));
     }
     for (var entry : locationsByKey.entrySet()) {
       var key = entry.getKey();
@@ -49,34 +47,12 @@ final class SiteValidator {
     }
   }
 
-  /// Reports each relative link of `page`, the not-found page: the host serves it at any unknown
-  /// URL, so a link relative to `/404.html` breaks at every other depth.
-  static void validateNotFoundLinks(PreparedPage page, List<Diagnostic> diagnostics) {
-    for (var link : page.outgoingLinks().entrySet()) {
-      var href = link.getKey();
-      var reference = URI.create(href);
-      var path = reference.getRawPath();
-      if (!reference.isAbsolute()
-          && reference.getRawAuthority() == null
-          && path != null
-          && !path.isEmpty()
-          && !path.startsWith("/")) {
-        diagnostics.add(
-            new Diagnostic(
-                "not-found-relative-link",
-                "The not-found page links to \"" + href + "\" relative to its own URL",
-                "Start the link with / so it resolves from any URL the host serves the page at.",
-                page.locate(link.getValue())));
-      }
-    }
-  }
-
   /// Reports each redirect whose target no page, file or endpoint answers.
   static void validateRedirectTargets(
       SiteDefinition site, OutputPaths paths, List<Diagnostic> diagnostics) {
     site.redirects()
         .forEach((from, to) -> {
-          if (paths.kind(to.value()) == null) {
+          if (!paths.claimed().contains(to)) {
             diagnostics.add(
                 new Diagnostic(
                     "invalid-redirect",
@@ -87,75 +63,76 @@ final class SiteValidator {
         });
   }
 
-  static void validateSiteLinks(
-      SiteDefinition site,
-      Map<String, PreparedPage> preparedByRoute,
-      OutputPaths paths,
-      List<Diagnostic> diagnostics) {
-    var publishedPages = new LinkedHashMap<String, PreparedPage>();
-    preparedByRoute.forEach((route, page) -> {
-      publishedPages.put(route, page);
-      publishedPages.put(SiteRoute.outputUrlPathFor(route), page);
-    });
-    var redirects = new HashMap<String, String>();
-    site.redirects().forEach((from, to) -> redirects.put(from.value(), to.value()));
-    for (var entry : preparedByRoute.entrySet()) {
-      var sourceRoute = entry.getKey();
-      var sourcePage = entry.getValue();
-      var base = PageAddress.of(sourceRoute);
-      var origin = site.baseUrl();
-      if (origin != null) {
-        base = base.withBaseUrl(origin);
-      }
-
-      for (var link : sourcePage.outgoingLinks().entrySet()) {
+  /// Reports each local link that no page, file or endpoint answers, or whose fragment is missing
+  /// from the page it leads to. The host serves the not-found page at any unknown URL, so a link
+  /// relative to `/404.html` breaks at every other depth and is reported too.
+  static void validateLinks(
+      SiteDefinition site, List<SitePage> pages, OutputPaths paths, List<Diagnostic> diagnostics) {
+    var idsByRoute = new HashMap<SiteRoute, Set<String>>();
+    pages.forEach(page -> idsByRoute.put(page.route(), page.prepared().registeredDomIds()));
+    for (var page : pages) {
+      var source = page.path();
+      for (var link : page.prepared().outgoingLinks().entrySet()) {
         var href = link.getKey();
-        var location = sourcePage.locate(link.getValue());
+        var location = page.prepared().locate(link.getValue());
         var reference = URI.create(href);
-        var local = base.resolvePath(reference);
-        if (local.isPresent()) {
-          var path = local.orElseThrow();
-          var rawPath = redirects.getOrDefault(path, path);
-          var fragment = reference.getFragment();
-          var kind = paths.kind(rawPath);
-          if (kind == OutputPaths.Kind.FILE || kind == OutputPaths.Kind.ENDPOINT) {
-            continue;
-          }
-          var targetRoute = OutputPath.normalizeRoute(rawPath);
-
-          var targetPage = publishedPages.get(targetRoute);
-          if (targetPage == null) {
-            diagnostics.add(
-                new Diagnostic(
-                    "missing-route-or-asset",
-                    "Route \""
-                        + sourceRoute
-                        + "\" references unregistered internal route or asset \""
-                        + href
-                        + "\"",
-                    "Register the destination route or asset, or correct the URL relative to this page's published URL.",
-                    location));
-            continue;
-          }
-          if (fragment != null
-              && !fragment.isEmpty()
-              && !fragment.equalsIgnoreCase(TOP_FRAGMENT)
-              && !targetPage.registeredDomIds().contains(fragment)) {
-            diagnostics.add(
-                new Diagnostic(
-                    "missing-route-fragment",
-                    "Route \""
-                        + sourceRoute
-                        + "\" links to missing target anchor #"
-                        + fragment
-                        + " on route \""
-                        + targetRoute
-                        + "\"",
-                    "Correct the fragment or add the matching ID to the destination page.",
-                    location));
-          }
+        if (source.equals(SiteArtifacts.NOT_FOUND_PATH) && hasRelativePath(reference)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "not-found-relative-link",
+                  "The not-found page links to \"" + href + "\" relative to its own URL",
+                  "Start the link with / so it resolves from any URL the host serves the page at.",
+                  location));
+          continue;
+        }
+        var local = page.address().resolvePath(reference).orElse(null);
+        if (local == null) {
+          continue;
+        }
+        var path = site.redirects().getOrDefault(local, local);
+        if (!paths.claimed().contains(path)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "missing-route-or-asset",
+                  "Route \""
+                      + source
+                      + "\" references unregistered internal route or asset \""
+                      + href
+                      + "\"",
+                  "Register the destination route or asset, or correct the URL relative to this page's published URL.",
+                  location));
+          continue;
+        }
+        var target = paths.route(path);
+        var fragment = reference.getFragment();
+        if (target != null
+            && fragment != null
+            && !fragment.isEmpty()
+            && !fragment.equalsIgnoreCase(TOP_FRAGMENT)
+            && !Objects.requireNonNull(idsByRoute.get(target)).contains(fragment)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "missing-route-fragment",
+                  "Route \""
+                      + source
+                      + "\" links to missing target anchor #"
+                      + fragment
+                      + " on route \""
+                      + target.path()
+                      + "\"",
+                  "Correct the fragment or add the matching ID to the destination page.",
+                  location));
         }
       }
     }
+  }
+
+  private static boolean hasRelativePath(URI reference) {
+    var path = reference.getRawPath();
+    return !reference.isAbsolute()
+        && reference.getRawAuthority() == null
+        && path != null
+        && !path.isEmpty()
+        && !path.startsWith("/");
   }
 }

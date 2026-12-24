@@ -31,9 +31,9 @@ import org.jspecify.annotations.Nullable;
 /// contributions are evaluated; the only backend-specific leaf payload is trusted HTML.
 final class DocumentExpansion extends ViewExpansion<String> {
 
-  private static final Map<BundledBehavior, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
+  private static final Map<String, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
 
-  /// Restores the scheme `color-scheme.js` saved, before the body paints. A module script runs only
+  /// Restores the scheme `tessera-color-scheme.js` saved, before the body paints. A module script runs only
   /// after parsing, too late to avoid a flash of the system scheme.
   private static final String RESTORE_COLOR_SCHEME =
       "try{var s=localStorage.getItem(\"tessera-color-scheme\");"
@@ -177,7 +177,7 @@ final class DocumentExpansion extends ViewExpansion<String> {
     var node = super.tag(host, forcedId, extra, payload, context);
     var behavior = AuthoringAccess.tag(host).behavior;
     if (behavior != null) {
-      assembly.contributeScript(bundledScript(behavior), context.location());
+      assembly.contributeScript(bundledScript(behavior.element().tagName()), context.location());
       if (behavior == BundledBehavior.COLOR_SCHEME && !colorSchemeRestored) {
         colorSchemeRestored = true;
         assembly.contributeHead(
@@ -186,23 +186,14 @@ final class DocumentExpansion extends ViewExpansion<String> {
       }
     }
     if (node.companion() != null) {
-      assembly.contributeScript(TooltipScript.INSTANCE, context.location());
+      assembly.contributeScript(bundledScript("tessera-tooltip"), context.location());
     }
     return node;
   }
 
-  private static PageScript bundledScript(BundledBehavior behavior) {
+  /// The script bundled as `<name>.js`, which registers as `name`.
+  private static PageScript bundledScript(String name) {
     return BUNDLED_SCRIPTS.computeIfAbsent(
-        behavior,
-        b -> PageScript.fromResource(b.element().tagName(), DocumentExpansion.class, resource(b)));
-  }
-
-  private static String resource(BundledBehavior behavior) {
-    return switch (behavior) {
-      case TABS -> "tessera-tabs.js";
-      case MENU -> "tessera-menu.js";
-      case SEARCH -> "search-palette.js";
-      case COLOR_SCHEME -> "color-scheme.js";
-    };
+        name, id -> PageScript.fromResource(id, DocumentExpansion.class, id + ".js"));
   }
 }

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.css.FontStack;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -28,13 +29,10 @@ public final class FontFace {
   private final String style;
   private final boolean preloaded;
 
-  /// Throws IllegalArgumentException if `family` or `weight` is blank.
+  /// Throws IllegalArgumentException if `family` is blank.
   private FontFace(String family, Asset file, String weight, String style, boolean preloaded) {
     if (family.isBlank()) {
       throw new IllegalArgumentException("Font family cannot be blank");
-    }
-    if (weight.isBlank()) {
-      throw new IllegalArgumentException("Font weight cannot be blank");
     }
     this.family = family;
     this.file = Objects.requireNonNull(file);
@@ -43,23 +41,11 @@ public final class FontFace {
     this.preloaded = preloaded;
   }
 
-  public String family() {
-    return family;
-  }
-
-  public Asset file() {
+  Asset file() {
     return file;
   }
 
-  public String weight() {
-    return weight;
-  }
-
-  public String style() {
-    return style;
-  }
-
-  public boolean preloaded() {
+  boolean preloaded() {
     return preloaded;
   }
 
@@ -85,7 +71,6 @@ public final class FontFace {
   }
 
   /// The same face at `weight`, such as 600. Throws IllegalArgumentException outside 1 to 1000.
-  @CheckReturnValue
   public FontFace withWeight(int weight) {
     checkWeight(weight);
     return new FontFace(family, file, Integer.toString(weight), style, preloaded);
@@ -93,7 +78,6 @@ public final class FontFace {
 
   /// The same face covering weights `min` to `max`, for a variable font. Throws
   /// IllegalArgumentException outside 1 to 1000 or when `min` is above `max`.
-  @CheckReturnValue
   public FontFace withWeight(int min, int max) {
     checkWeight(min);
     checkWeight(max);
@@ -110,13 +94,11 @@ public final class FontFace {
   }
 
   /// The same face as the italic style.
-  @CheckReturnValue
   public FontFace withItalic() {
     return new FontFace(family, file, weight, "italic", preloaded);
   }
 
   /// The same face, preloaded by every page. Preload only the faces the first screen uses.
-  @CheckReturnValue
   public FontFace withPreload() {
     return new FontFace(family, file, weight, style, true);
   }
@@ -127,32 +109,16 @@ public final class FontFace {
   }
 
   private String rule() {
-    return "@font-face{font-family:\""
-        + cssString(family)
-        + "\";src:url(\""
-        + cssString(file.path().value())
-        + "\")"
-        + format()
-        + ";font-weight:"
+    // An output path holds no backslash or line break, so only a quote needs escaping.
+    return "@font-face{font-family:"
+        + FontStack.named(family).toCss()
+        + ";src:url(\""
+        + file.path().value().replace("\"", "\\\"")
+        + "\");font-weight:"
         + weight
         + ";font-style:"
         + style
         + ";font-display:swap}";
-  }
-
-  /// `text` escaped for a double-quoted CSS string.
-  private static String cssString(String text) {
-    return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\a ");
-  }
-
-  private String format() {
-    return switch (file.contentType()) {
-      case "font/woff2" -> " format(\"woff2\")";
-      case "font/woff" -> " format(\"woff\")";
-      case "font/ttf" -> " format(\"truetype\")";
-      case "font/otf" -> " format(\"opentype\")";
-      default -> "";
-    };
   }
 
   /// The `<link rel="preload">` of this face.

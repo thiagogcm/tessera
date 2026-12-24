@@ -113,7 +113,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
           node,
           "toggle",
           event -> {
-            if (Dom.eventString(event, "newState").equals("open")) {
+            if (Dom.string(event, "newState").equals("open")) {
               filter(null);
             }
           });
@@ -217,7 +217,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
       if (!fromInput && index < 0) {
         return;
       }
-      var key = Dom.eventString(event, "key");
+      var key = Dom.string(event, "key");
       switch (key) {
         case "Escape" -> {
           Dom.preventDefault(event);

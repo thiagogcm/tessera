@@ -179,7 +179,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
     }
 
     private void beforeToggle(JSObject event) {
-      if (Dom.eventString(event, "newState").equals("closed")) {
+      if (Dom.string(event, "newState").equals("closed")) {
         closing.addLast(new Closure(session, changing, opener));
         opener = null;
         return;
@@ -196,7 +196,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
 
     private void command(JSObject event) {
       if (Dom.flag(event, "defaultPrevented")
-          || !Dom.eventString(event, "command").equals("show-modal")
+          || !Dom.string(event, "command").equals("show-modal")
           || Dom.flag(node, "open")) {
         return;
       }

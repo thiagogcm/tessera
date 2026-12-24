@@ -52,7 +52,7 @@ public final class LiveTooltip extends BuiltinLiveComponent {
           node,
           "pointerenter",
           event -> {
-            if (!Dom.eventString(event, "pointerType").equals("touch")) {
+            if (!Dom.string(event, "pointerType").equals("touch")) {
               overTrigger = true;
               refresh();
             }
@@ -140,7 +140,7 @@ public final class LiveTooltip extends BuiltinLiveComponent {
       if (target != null
           && Dom.popoverOpen(target)
           && !WidgetDom.skipKey(event)
-          && Dom.eventString(event, "key").equals("Escape")) {
+          && Dom.string(event, "key").equals("Escape")) {
         Dom.preventDefault(event);
         dismissed = true;
         overPopup = false;

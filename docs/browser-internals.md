@@ -96,11 +96,11 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 ## Event dispatch and form property synchronization
 
-- **Native events**: The package-private `NativeEvent` classes implement the sealed public event interfaces and read the dispatched JavaScript event only when an accessor is called. `KeyboardEvent.composing()` reads the native `isComposing` flag, which the built-in widget adapters also check before acting on a key.
+- **Native events**: The package-private `NativeEvent` record implements every sealed public event interface and reads the dispatched JavaScript event only when an accessor is called; the `EventType` of the handler selects the interface it receives. A property the event lacks reads as its default. `KeyboardEvent.composing()` reads the native `isComposing` flag, which the built-in widget adapters also check before acting on a key.
 - **Listeners**: Listener identity is `(type, capture)`. Re-rendering with unchanged `EventOption` flags swaps the Java callback behind the single native listener without re-registering; changed flags re-register, and omitted listeners detach immediately. A spent `ONCE` listener stays spent until a render omits it.
 - **Portable defaults**: Shared `ControlLowerer` lowers `initialValue`, `initialChecked`, and `initialSelectedValues` identically for both backends and tags each default declaration in `ViewSnapshot`. On insertion, `DomReconciler` establishes the native reset baseline; on updates to retained controls, user edits survive. Newly added `<option>` elements still apply their declared default on arrival.
 - **Live control bindings**: `ControlProperties` applies bound values, checked flags, and multi-select lists after DOM children are patched so native radio-group updates settle first. Before patching, the reconciler snapshots current native state on bound controls so removing a binding hands control back to the browser seamlessly. Only actual property differences are written.
-- **IME composition**: Inputs and textareas track composition state per native node. Controlled value writes defer until `compositionend`, which also dispatches the bubble-phase `input` handler once more with committed text and `composing() == false` before requesting reconciliation.
+- **IME composition**: Inputs and textareas track composition state per native node. Controlled value writes defer until `compositionend`, when the reconciler dispatches one more `input` event with the committed text and `composing() == false`. Like any edit, it requests reconciliation.
 
 ## Lifetimes, effects, and host services
 

@@ -182,7 +182,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
         return;
       }
       var from = eventTab(event);
-      var move = from == null ? null : move(Dom.eventString(event, "key"));
+      var move = from == null ? null : move(Dom.string(event, "key"));
       if (from == null || move == null) {
         return;
       }

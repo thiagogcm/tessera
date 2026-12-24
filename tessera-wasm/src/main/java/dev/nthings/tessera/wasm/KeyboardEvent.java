@@ -1,7 +1,7 @@
 package dev.nthings.tessera.wasm;
 
 /// A keyboard browser event such as `keydown` or `keyup`.
-public sealed interface KeyboardEvent extends BrowserEvent permits NativeEvent.Keyboard {
+public sealed interface KeyboardEvent extends BrowserEvent permits NativeEvent {
 
   /// The produced key value, such as `Enter`, `Escape`, or `a`.
   String key();

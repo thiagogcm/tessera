@@ -43,14 +43,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return new LiveElement(host.toTagElement());
   }
 
-  /// Wraps `host` and runs `configure` on the resulting live element, allowing mixed portable and
-  /// live children and bindings to be attached in one block.
-  public static LiveElement of(TagHost host, Consumer<LiveElement> configure) {
-    var element = of(host);
-    configure.accept(element);
-    return element;
-  }
-
   @Override
   public LiveElement self() {
     return this;
@@ -61,12 +53,12 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   /// A handler for the same type and phase replaces the previous one. Re-rendering rebinds the
   /// current handler, so it may capture the state of the render that created it.
   ///
-  /// On an input or textarea, the [Events#INPUT] handler also runs when an IME composition ends,
-  /// with the event type `compositionend` and the committed text: browsers dispatch the
-  /// composition's last `input` event while [ControlState#composing()] is still true.
+  /// On an input or textarea, one more [Events#INPUT] event follows the end of an IME composition,
+  /// carrying the committed text: browsers dispatch the composition's own last `input` event while
+  /// [ControlState#composing()] is still true.
   public <E extends BrowserEvent> LiveElement on(
       EventType<E> event, Consumer<E> handler, EventOption... options) {
-    return listen(EventListener.of(event, options, handler, null));
+    return listen(EventListener.of(event, handler, null, options));
   }
 
   private LiveElement listen(EventListener listener) {
@@ -111,7 +103,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.INPUT,
-            new EventOption[0],
             event -> handler.accept(event.control().value()),
             ControlProperties.Kind.VALUE));
   }
@@ -121,7 +112,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.CHANGE,
-            new EventOption[0],
             event -> handler.accept(event.control().checked()),
             ControlProperties.Kind.CHECKED));
   }
@@ -131,7 +121,6 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
     return listen(
         EventListener.of(
             Events.INPUT,
-            new EventOption[0],
             event -> handler.accept(event.control().selectedValues()),
             ControlProperties.Kind.SELECTION));
   }

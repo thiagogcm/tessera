@@ -14,11 +14,9 @@ class ControlCodecTest {
   void controlStateKeepsValuesContainingSeparatorsAndDigitsIntact() {
     var encoded = "10" + ControlCodec.values(List.of("a:1", "", "2:b", "é😀"));
 
-    assertThat(ControlCodec.state(encoded, false))
+    assertThat(ControlCodec.state(encoded))
         .isEqualTo(new ControlState("a:1", true, List.of("", "2:b", "é😀"), false));
-    assertThat(ControlCodec.state("01" + ControlCodec.values(List.of("")), false))
+    assertThat(ControlCodec.state("01" + ControlCodec.values(List.of(""))))
         .isEqualTo(new ControlState("", false, List.of(), true));
-    assertThat(ControlCodec.state("00" + ControlCodec.values(List.of("x")), true).composing())
-        .isTrue();
   }
 }

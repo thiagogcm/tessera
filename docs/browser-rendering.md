@@ -200,7 +200,7 @@ stateDiagram-v2
 ```
 
 - **Controlled reconciliation**: User edits on a bound control always trigger a render. If application state does not accept the edit, the render writes the bound value back to the DOM.
-- **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the element's bubble-phase `input` handler and `onValueChange` run once more with the committed text and `composing()` set to `false`.
+- **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
 
 ## Place live content in portable components

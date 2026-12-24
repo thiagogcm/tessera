@@ -9,6 +9,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -645,45 +646,37 @@ final class DomReconciler {
   /// Listens for what the user changes on a form control. After an edit, a control with a bound
   /// property requests a render: the application may have accepted the edit, and a bound property
   /// it left unchanged reverts the control. Text controls also track IME composition, so a bound
-  /// value waits for it to end.
+  /// value waits for it to end. Browsers dispatch a composition's last `input` event while it is
+  /// still composing, so an application that waits for the end would never see the committed text:
+  /// one more `input` event follows the end.
   private void formListeners(Mounted instance, LinkedNode.Tag<LiveBehavior> tag) {
     var text = tag.tag() == HtmlTag.INPUT || tag.tag() == HtmlTag.TEXTAREA;
     if (!text && tag.tag() != HtmlTag.SELECT) {
       return;
     }
-    Consumer<JSObject> edited =
-        _ -> {
-          if (bindings(instance).isControlled()) {
-            invalidate.run();
-          }
-        };
-    var listeners = new ArrayList<JSObject>(4);
-    listeners.add(Dom.listen(instance.first, "input", edited));
-    listeners.add(Dom.listen(instance.first, "change", edited));
+    var node = instance.first;
+    var listeners = new ArrayList<JSObject>(3);
+    listeners.add(
+        Dom.listen(
+            node,
+            "input",
+            _ -> {
+              if (bindings(instance).isControlled()) {
+                invalidate.run();
+              }
+            }));
     if (text) {
-      listeners.add(Dom.listen(instance.first, "compositionstart", _ -> instance.composing = true));
+      listeners.add(Dom.listen(node, "compositionstart", _ -> instance.composing = true));
       listeners.add(
-          Dom.listen(instance.first, "compositionend", event -> compositionEnded(instance, event)));
+          Dom.listen(
+              node,
+              "compositionend",
+              _ -> {
+                instance.composing = false;
+                Dom.dispatchInput(node);
+              }));
     }
     instance.formListeners = List.copyOf(listeners);
-  }
-
-  /// Browsers dispatch a composition's last `input` event while it is still composing, so an
-  /// application that waits for the composition to end would never see the committed text. The
-  /// element's `input` handler therefore runs once more with it, and a bound value is reconciled.
-  private void compositionEnded(Mounted instance, JSObject event) {
-    instance.composing = false;
-    if (!open.getAsBoolean()) {
-      return;
-    }
-    var input = instance.events.get(new EventListener.Key("input", false));
-    if (input != null) {
-      input.dispatch(event, instance, "input", hostId);
-    }
-    // Only a controlled value skipped writes during composition.
-    if (bindings(instance).value() != null) {
-      invalidate.run();
-    }
   }
 
   private static ControlProperties bindings(Mounted instance) {
@@ -772,7 +765,7 @@ final class DomReconciler {
     while (iterator.hasNext()) {
       var event = iterator.next();
       var listener = next.get(event.getKey());
-      if (listener == null || !listener.flags().equals(event.getValue().flags)) {
+      if (listener == null || !listener.options().equals(event.getValue().options)) {
         Dom.release(event.getValue().cleanup);
         iterator.remove();
       }
@@ -840,40 +833,31 @@ final class DomReconciler {
   }
 
   private static final class Binding {
-    private Consumer<EventType.Source> handler;
-    private final EventListener.Flags flags;
+    private Consumer<NativeEvent> handler;
+    private final Set<EventOption> options;
     private final JSObject cleanup;
 
     private Binding(Mounted target, EventListener listener, String hostId, BooleanSupplier open) {
       this.handler = listener.handler();
-      this.flags = listener.flags();
+      this.options = listener.options();
       var type = listener.type();
+      var tag = ((LinkedNode.Tag<LiveBehavior>) target.view).tag();
       this.cleanup =
           Dom.listen(
               target.first,
               type,
-              flags.capture(),
-              flags.passive(),
-              flags.once(),
+              options.contains(EventOption.CAPTURE),
+              options.contains(EventOption.PASSIVE),
+              options.contains(EventOption.ONCE),
               event -> {
+                // An application handler failure is reported and leaves the root and its tree alone.
                 if (open.getAsBoolean()) {
-                  dispatch(event, target, type, hostId);
+                  Failures.run(
+                      "Java '" + type + "' handler",
+                      hostId,
+                      () -> handler.accept(new NativeEvent(event, target.first, tag)));
                 }
               });
-    }
-
-    /// An application handler failure is reported and does not affect the root or its tree.
-    private void dispatch(JSObject event, Mounted target, String type, String hostId) {
-      try {
-        handler.accept(
-            new NativeEvent.Source(
-                event,
-                target.first,
-                ((LinkedNode.Tag<LiveBehavior>) target.view).tag(),
-                target.composing));
-      } catch (RuntimeException failure) {
-        Failures.report("Java '" + type + "' handler", hostId, failure);
-      }
     }
   }
 }

@@ -348,9 +348,9 @@ final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"event", "name"},
-      value = "return String(event[name] ?? '');")
-  static native String eventString(JSObject event, String name);
+      args = {"object", "name"},
+      value = "return String(object[name] ?? '');")
+  static native String string(JSObject object, String name);
 
   @JS.Coerce
   @JS(
@@ -364,17 +364,11 @@ final class Dom {
       value = "return Number(object[name] ?? 0);")
   static native double number(JSObject object, String name);
 
-  @JS.Coerce
+  /// Dispatches an `input` event on `node`, as the browser does after an edit.
   @JS(
-      args = {"event"},
-      value = "return event instanceof KeyboardEvent;")
-  static native boolean isKeyboardEvent(JSObject event);
-
-  @JS.Coerce
-  @JS(
-      args = {"event"},
-      value = "return event instanceof MouseEvent;")
-  static native boolean isMouseEvent(JSObject event);
+      args = {"node"},
+      value = "node.dispatchEvent(new InputEvent('input', {bubbles: true}));")
+  static native void dispatchInput(JSObject node);
 
   /// Closes open dialogs and hides open popovers beneath `host`, before it is emptied.
   @JS(

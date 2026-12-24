@@ -41,11 +41,6 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   private DocLayout() {}
 
-  /// Creates an empty layout.
-  public static DocLayout of() {
-    return new DocLayout();
-  }
-
   /// Creates a layout around `sections`.
   public static DocLayout of(DocumentContent... sections) {
     return new DocLayout().children(List.of(sections));
@@ -96,13 +91,9 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
     return new LayoutScope(id, List.copyOf(sections), tocTitle);
   }
 
-  private record LayoutScope(@Nullable String id, List<DocumentContent> sections, String tocTitle)
+  private record LayoutScope(
+      @Nullable String scopeId, List<DocumentContent> sections, String tocTitle)
       implements DocumentScope {
-
-    @Override
-    public @Nullable String scopeId() {
-      return id;
-    }
 
     @Override
     public String scopeName() {
@@ -112,7 +103,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s -> s.flex().flexCol().gap(Tokens.SPACE_8).container(LAYOUT))
+          .root(s -> s.container(LAYOUT))
           .select(
               ":scope > .doc-grid",
               s -> s.grid().gridColumns(TrackList.of(GridTrack.flexible())).gap(Tokens.SPACE_6))
@@ -157,17 +148,11 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                                   .gap(Tokens.SPACE_10))
                       .select(
                           ":scope > .doc-grid > .doc-prose-col",
-                          s ->
-                              s.gridColumn(GridPlacement.at(1))
-                                  .gridRow(GridPlacement.at(1))
-                                  .inlineSize(CssLength.pct(100))
-                                  .minInlineSize(CssLength.px(0))
-                                  .maxInlineSize(CssLength.ch(75)))
+                          s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.at(1)))
                       .select(
                           ":scope > .doc-grid > aside",
                           s ->
                               s.gridColumn(GridPlacement.at(2))
-                                  .gridRow(GridPlacement.at(1))
                                   .sticky()
                                   .insetBlockStart(CssLength.rem(6.75))
                                   .bg(CssColor.transparent())
@@ -177,13 +162,8 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
     @Override
     public DocumentElement expand(DocumentContext context) {
-      var proseCol =
-          DocumentElement.of(
-                  div().attr("class", "doc-prose-col").flex().flexCol().gap(Tokens.SPACE_10))
-              .children(sections);
-      var sidebar =
-          DocumentElement.of(aside().attr("class", "doc-toc-rail"))
-              .child(TableOfContents.of(tocTitle));
+      var proseCol = DocumentElement.of(div().attr("class", "doc-prose-col")).children(sections);
+      var sidebar = DocumentElement.of(aside()).child(TableOfContents.of(tocTitle));
       return DocumentElement.of(div())
           .child(DocumentElement.of(div().attr("class", "doc-grid")).children(proseCol, sidebar));
     }

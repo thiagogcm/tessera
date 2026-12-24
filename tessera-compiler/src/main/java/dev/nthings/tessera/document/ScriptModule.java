@@ -64,9 +64,9 @@ public final class ScriptModule {
         throw new IllegalArgumentException("Module file also used as a directory: " + path);
       }
     }
-    this.name = Objects.requireNonNull(name);
-    this.entry = Objects.requireNonNull(entry);
-    this.files = Objects.requireNonNull(files);
+    this.name = name;
+    this.entry = entry;
+    this.files = files;
     this.hash = Objects.hash(name, entry, files);
   }
 

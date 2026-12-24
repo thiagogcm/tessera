@@ -18,7 +18,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,42 +30,13 @@ import java.util.Map;
 /// note and reports `duplicate-id`.
 public final class Footnotes extends BuiltinDocumentComponent implements FluentBuilder<Footnotes> {
 
-  /// One definition on the page, numbered by its first reference, with every later occurrence.
-  static final class Entry {
-    private final int number;
-    private final ElementRef note;
-    private final Element body;
-    private final List<ElementRef> markers = new ArrayList<>();
+  /// One definition on the page, numbered by its first reference, with a marker for each
+  /// occurrence.
+  record Entry(int number, ElementRef note, Element body, List<ElementRef> markers) {}
 
-    private Entry(int number, String key, Element body) {
-      this.number = number;
-      this.note = ElementRef.scoped("fn-" + key);
-      this.body = body;
-    }
-
-    int number() {
-      return number;
-    }
-
-    ElementRef note() {
-      return note;
-    }
-
-    Element body() {
-      return body;
-    }
-
-    List<ElementRef> markers() {
-      return markers;
-    }
-  }
-
-  /// The occurrence just placed, with an identity independent of the note's author-supplied id.
-  record Placed(Entry entry, ElementRef marker) {}
-
+  /// The page's definitions, in the order of their first references.
   private static final class Registry {
-    private final Map<Footnote, Entry> byDefinition = new IdentityHashMap<>();
-    private final List<Entry> entries = new ArrayList<>();
+    private final Map<Footnote, Entry> entries = new LinkedHashMap<>();
     private boolean sectionPlaced;
   }
 
@@ -92,25 +63,23 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     return this;
   }
 
-  /// Records one reference to `note`. The first reference assigns the note's number and endnote id.
-  /// Each reference gets its own marker. Without an explicit list, endnotes are appended after all
+  /// Records one reference to `note`, whose marker is the entry's last. The first reference assigns
+  /// the note's number and endnote id. Without an explicit list, endnotes are appended after all
   /// content.
-  static Placed reference(DocumentContext context, Footnote note) {
+  static Entry reference(DocumentContext context, Footnote note) {
     var registry = context.state(REGISTRY);
-    var entry = registry.byDefinition.get(note);
+    var entry = registry.entries.get(note);
     if (entry == null) {
       var number = registry.entries.size() + 1;
       var id = note.id();
-      var key = id != null ? id : Integer.toString(number);
-      entry = new Entry(number, key, note.body());
-      registry.byDefinition.put(note, entry);
-      registry.entries.add(entry);
+      var target = ElementRef.scoped("fn-" + (id != null ? id : Integer.toString(number)));
+      entry = new Entry(number, target, note.body(), new ArrayList<>());
+      registry.entries.put(note, entry);
     }
-    var marker = ElementRef.anonymous();
-    entry.markers().add(marker);
+    entry.markers().add(ElementRef.anonymous());
     context.atDocumentEnd(
         REGISTRY, _ -> registry.sectionPlaced ? Elements.empty() : new Footnotes());
-    return new Placed(entry, marker);
+    return entry;
   }
 
   @Override
@@ -121,19 +90,11 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     return Documents.late(_ ->
         registry.entries.isEmpty()
             ? Elements.empty()
-            : new EndnotesView(heading, List.copyOf(registry.entries)));
+            : new EndnotesView(heading, List.copyOf(registry.entries.values())));
   }
 
   /// The endnotes list, a scope for its scoped styles.
-  private static final class EndnotesView implements Scope {
-
-    private final String title;
-    private final List<Entry> entries;
-
-    EndnotesView(String title, List<Entry> entries) {
-      this.title = title;
-      this.entries = entries;
-    }
+  private record EndnotesView(String title, List<Entry> entries) implements Scope {
 
     @Override
     public String scopeId() {

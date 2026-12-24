@@ -15,7 +15,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
@@ -92,41 +91,21 @@ public final class TableOfContents extends BuiltinDocumentComponent
 
   @Override
   DocumentContent expand(DocumentContext context) {
-    var min = minLevel;
-    var max = maxLevel;
     var fixed = headings;
-    if (fixed != null) {
-      return new Links(title, id, filterLevels(fixed, min, max));
-    }
-    var instance = id;
-    return Documents.late(
-        late -> new Links(title, instance, filterLevels(late.headings(), min, max)));
+    return fixed != null ? links(fixed) : Documents.late(late -> links(late.headings()));
   }
 
-  private static List<OutlineHeading> filterLevels(
-      List<OutlineHeading> headings, int min, int max) {
-    return headings.stream()
-        .filter(heading -> heading.level() >= min && heading.level() <= max)
-        .toList();
+  private Links links(List<OutlineHeading> headings) {
+    var listed =
+        headings.stream()
+            .filter(heading -> heading.level() >= minLevel && heading.level() <= maxLevel)
+            .toList();
+    return new Links(title, id, listed);
   }
 
   /// The rendered list, a scope for its scoped styles.
-  private static final class Links implements Scope {
-
-    private final String title;
-    private final @Nullable String id;
-    private final List<OutlineHeading> items;
-
-    Links(String title, @Nullable String id, List<OutlineHeading> items) {
-      this.title = title;
-      this.id = id;
-      this.items = items;
-    }
-
-    @Override
-    public @Nullable String scopeId() {
-      return id;
-    }
+  private record Links(String title, @Nullable String scopeId, List<OutlineHeading> items)
+      implements Scope {
 
     @Override
     public String scopeName() {
@@ -136,13 +115,6 @@ public final class TableOfContents extends BuiltinDocumentComponent
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s ->
-              s.flex()
-                  .flexCol()
-                  .gap(Tokens.SPACE_2)
-                  .p(CssLength.px(0))
-                  .bg(CssColor.transparent())
-                  .border(Border.none()))
           .select(
               ":scope .toc-summary",
               s ->
@@ -183,9 +155,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
                   s.scrollTargetGroupAuto()
                       .borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE))
                       .ps(Tokens.SPACE_1))
-          .select(
-              ":scope ol",
-              s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_0_5).p(CssLength.px(0)))
+          .select(":scope ol", s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_0_5))
           .select(
               ":scope a",
               s ->
@@ -235,7 +205,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
       var summaryEl =
           summary()
               .attr("class", "toc-summary")
-              .child(span().attr("class", "toc-title").text(title))
+              .child(span().text(title))
               .child(Icons.chevronRight(14).attr("class", "toc-chevron"));
 
       var detailsEl =
@@ -245,7 +215,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
               .child(summaryEl)
               .child(list);
 
-      return nav().attr("class", "toc-container").ariaLabel(title).child(detailsEl);
+      return nav().ariaLabel(title).child(detailsEl);
     }
   }
 }

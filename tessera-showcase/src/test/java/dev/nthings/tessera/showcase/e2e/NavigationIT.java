@@ -33,7 +33,8 @@ class NavigationIT {
     Session.link(nav(session, "On this page"), "Switch").click();
     assertThat(page).hasURL(session.url("/forms/#switches"));
     var heading = session.role(AriaRole.HEADING, "Switch");
-    heading.waitForFunction(
+    Session.waitUntil(
+        heading,
         "el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }");
     assertThat(Session.unobscured(heading)).as("heading clear of the sticky header").isTrue();
   }

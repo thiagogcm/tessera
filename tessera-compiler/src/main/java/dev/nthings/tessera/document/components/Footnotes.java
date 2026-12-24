@@ -92,8 +92,8 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
             : new EndnotesView(heading, registry.entries.values()));
   }
 
-  /// The endnotes list, a scope for its scoped styles.
-  /// `entries` grows while it expands, because a note body may refer to further notes.
+  /// The endnotes list, a scope for its scoped styles. `entries` grows while it expands, because a
+  /// note body may refer to further notes.
   private record EndnotesView(String title, Collection<Entry> entries) implements DocumentScope {
 
     @Override

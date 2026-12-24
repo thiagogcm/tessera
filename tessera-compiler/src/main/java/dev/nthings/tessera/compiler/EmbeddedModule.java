@@ -90,8 +90,7 @@ final class EmbeddedModule {
       }
       var replacement =
           reference.kind() == ModuleReferences.Kind.IMPORT ? specifier(target) : standalone(target);
-      out.append(source, copied, reference.start())
-          .append(SiteArtifacts.json(replacement));
+      out.append(source, copied, reference.start()).append(SiteArtifacts.json(replacement));
       copied = reference.end();
     }
     out.append(source, copied, source.length());

@@ -93,7 +93,7 @@ class MotionIT {
 
     for (var element : tiles(session)) {
       element.evaluate("el => el.scrollIntoView({ block: 'center' })");
-      element.waitForFunction("el => parseFloat(getComputedStyle(el).opacity) > 0.99");
+      Session.waitUntil(element, "el => parseFloat(getComputedStyle(el).opacity) > 0.99");
       assertThat(element).isInViewport();
     }
   }
@@ -124,7 +124,7 @@ class MotionIT {
     assertThat(timing.get("property")).isEqualTo("translate");
     assertThat(String.valueOf(timing.get("easing"))).startsWith("linear(0");
     assertThat(Session.number(timing.get("duration"))).isEqualTo(697);
-    tile.waitForFunction("el => el.getAnimations().length === 0");
+    Session.waitUntil(tile, "el => el.getAnimations().length === 0");
     assertThat(translate(tile)).isEqualTo("0px -12px");
   }
 

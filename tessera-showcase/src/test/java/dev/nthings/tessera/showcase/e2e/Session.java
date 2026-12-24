@@ -166,13 +166,25 @@ final class Session {
     return box;
   }
 
+  /// Waits until `predicate`, a JavaScript function of the element, holds.
+  static void waitUntil(Locator element, String predicate) {
+    waitUntil(element, predicate, new Page.WaitForFunctionOptions());
+  }
+
+  // `Locator.waitForFunction` crashes Firefox pages when its first check fails.
+  private static void waitUntil(
+      Locator element, String predicate, Page.WaitForFunctionOptions options) {
+    element.page().waitForFunction(predicate, element.elementHandle(), options);
+  }
+
   /// Whether a pointer at the centre of `element` would reach it, rather than a sticky header or
   /// another layer painted on top.
   ///
   /// Waits up to two seconds for scrolling to settle before answering no.
   static boolean unobscured(Locator element) {
     try {
-      element.waitForFunction(
+      waitUntil(
+          element,
           """
           el => {
             const r = el.getBoundingClientRect();
@@ -182,8 +194,7 @@ final class Session {
             return hit !== null && (el === hit || el.contains(hit));
           }
           """,
-          null,
-          new Locator.WaitForFunctionOptions().setTimeout(2000));
+          new Page.WaitForFunctionOptions().setTimeout(2000));
       return true;
     } catch (TimeoutError e) {
       return false;

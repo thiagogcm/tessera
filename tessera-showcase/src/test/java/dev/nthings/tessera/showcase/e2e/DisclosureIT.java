@@ -75,8 +75,8 @@ class DisclosureIT {
     java.scrollIntoViewIfNeeded();
     assertUnderlined(page, java, html);
     html.click();
-    html.waitForFunction(
-        "el => el.closest('[role=tablist]').getAnimations({ subtree: true }).length === 0");
+    Session.waitUntil(
+        html, "el => el.closest('[role=tablist]').getAnimations({ subtree: true }).length === 0");
     assertUnderlined(page, html, java);
   }
 
@@ -130,7 +130,7 @@ class DisclosureIT {
     track.focus();
     page.keyboard().press("ArrowRight");
 
-    track.waitForFunction("el => el.scrollLeft > 0");
+    Session.waitUntil(track, "el => el.scrollLeft > 0");
     assertThat(second).isInViewport();
   }
 
@@ -146,11 +146,11 @@ class DisclosureIT {
       var next = scrollButton(track, "inline-end");
       assertThat(inside(next, Session.box(track))).as("next button on its track").isTrue();
       page.mouse().click(next[0], next[1]);
-      track.waitForFunction("el => el.scrollLeft > 0");
+      Session.waitUntil(track, "el => el.scrollLeft > 0");
     }
     var previous = scrollButton(specials, "inline-start");
     page.mouse().click(previous[0], previous[1]);
-    specials.waitForFunction("el => el.scrollLeft === 0");
+    Session.waitUntil(specials, "el => el.scrollLeft === 0");
     assertThat(Session.number(platform.evaluate("el => el.scrollLeft")))
         .as("the other track")
         .isPositive();
@@ -170,7 +170,7 @@ class DisclosureIT {
     assertThat(inside(next, box)).as("next button on the track").isTrue();
     assertThat(next[0]).as("next button on the left in right-to-left").isLessThan(previous[0]);
     page.mouse().click(next[0], next[1]);
-    track.waitForFunction("el => el.scrollLeft < 0");
+    Session.waitUntil(track, "el => el.scrollLeft < 0");
     assertThat(track.getByRole(AriaRole.HEADING, new Locator.GetByRoleOptions().setName("Slide 2")))
         .isInViewport();
   }

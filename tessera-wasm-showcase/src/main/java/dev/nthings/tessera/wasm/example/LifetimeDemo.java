@@ -59,9 +59,7 @@ final class LifetimeDemo {
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Live.fragment(),
-            preview
-                ? Live.effect("preview", this::loadPreview)
-                : Live.fragment(),
+            preview ? Live.effect("preview", this::loadPreview) : Live.fragment(),
             Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
             Ui.button("Restart auto-refresh", root.update(() -> generation++)),
             Ui.button("Stop auto-refresh", root.update(() -> refreshing = false)),

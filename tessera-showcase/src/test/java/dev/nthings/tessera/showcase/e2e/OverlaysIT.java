@@ -121,7 +121,7 @@ class OverlaysIT {
       trigger.focus();
       page.keyboard().press("Enter");
       assertThat(drawer).isVisible();
-      drawer.waitForFunction("el => el.getAnimations().every(a => a.playState === 'finished')");
+      Session.waitUntil(drawer, "el => el.getAnimations().every(a => a.playState === 'finished')");
       var box = Session.box(drawer);
       var edge = drawerCase.startEdge() ? box.x : box.x + box.width;
       assertThat(edge)
@@ -156,7 +156,7 @@ class OverlaysIT {
                   return [x, moves.length];
                 }
                 """);
-    drawer.waitForFunction("el => el.getAnimations().length === 0");
+    Session.waitUntil(drawer, "el => el.getAnimations().length === 0");
     var docked = Session.box(drawer);
 
     assertThat(docked.x + docked.width)

@@ -40,7 +40,7 @@ final class Ui {
             .attr("name", name)
             .onlyIf(multiple, element -> element.boolAttr("multiple"));
     for (var value : List.of("a", "b", "c")) {
-      select.child(Elements.option(value, value).key(value));
+      select.child(Elements.option(value, value));
     }
     return select;
   }

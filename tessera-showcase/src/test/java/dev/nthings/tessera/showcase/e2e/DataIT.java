@@ -63,7 +63,7 @@ class DataIT {
 
     entry.scrollIntoViewIfNeeded();
 
-    text.waitForFunction("el => el.checkVisibility({ contentVisibilityAuto: true })");
+    Session.waitUntil(text, "el => el.checkVisibility({ contentVisibilityAuto: true })");
     assertThat(text).isVisible();
   }
 
@@ -81,7 +81,7 @@ class DataIT {
     region.focus();
     page.keyboard().press("ArrowRight");
 
-    region.waitForFunction("el => el.scrollLeft > 0");
+    Session.waitUntil(region, "el => el.scrollLeft > 0");
     assertThat(session.fitsViewport()).isTrue();
   }
 
@@ -95,7 +95,7 @@ class DataIT {
     code.focus();
     page.keyboard().press("ArrowRight");
 
-    code.waitForFunction("el => el.scrollLeft > 0");
+    Session.waitUntil(code, "el => el.scrollLeft > 0");
     assertThat(session.fitsViewport()).isTrue();
   }
 

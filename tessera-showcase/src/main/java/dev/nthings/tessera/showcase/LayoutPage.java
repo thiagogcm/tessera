@@ -11,7 +11,6 @@ import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.core.Elements.u;
 
 import dev.nthings.tessera.components.Badge;
-import dev.nthings.tessera.components.BulletList;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Card;
@@ -20,7 +19,7 @@ import dev.nthings.tessera.components.DescriptionList;
 import dev.nthings.tessera.components.Formatting;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.NumberedList;
+import dev.nthings.tessera.components.Lists;
 import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
@@ -43,8 +42,8 @@ final class LayoutPage {
         "/layout",
         "Layout",
         "Layout & content",
-        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
-            + "callouts, badges, and inline formatting.",
+        "Responsive grids and cards that adapt to their container, editorial prose, semantic lists,"
+            + " callouts, badges, and inline formatting.",
         grid(),
         cards(),
         prose(),
@@ -127,7 +126,8 @@ final class LayoutPage {
                 .media(Image.of(Art.MEDIA_BANNER, "Media card banner").dimensions(600, 240))
                 .description("Container-adaptive")
                 .bodyText(
-                    "This card switches to media-beside-content once its container is wide enough."))
+                    "This card switches to media-beside-content once its container is wide"
+                        + " enough."))
         .code(
             "Card.of(\"Stretched link\").stretchedLink(\"/data\").actions(Button.of(\"Save\"));",
             "Card.of(\"Team plan\").radio(\"plan\", \"team\").checked();",
@@ -152,8 +152,9 @@ final class LayoutPage {
                     .children(
                         h3().text("No hydration"),
                         p().text(
-                                "Because nothing hydrates, pages are interactive as soon as they "
-                                    + "render, and the markup is exactly what the compiler validated.")),
+                                "Because nothing hydrates, pages are interactive as soon as they"
+                                    + " render, and the markup is exactly what the compiler"
+                                    + " validated.")),
                 Card.of("Changelog")
                     .description("Card with actions")
                     .bodyText("Components placed in prose keep their own styles.")))
@@ -171,8 +172,8 @@ final class LayoutPage {
         .example(
             Grid.autoFit(
                     CssLength.rem(14),
-                    BulletList.of("Zero JavaScript", "Scoped styles", "Shared stylesheet"),
-                    NumberedList.of("Describe", "Compile", "Deploy"),
+                    Lists.bullets("Zero JavaScript", "Scoped styles", "Shared stylesheet"),
+                    Lists.numbered("Describe", "Compile", "Deploy"),
                     DescriptionList.of()
                         .term("Runtime", "Latest Chromium + Firefox")
                         .term("Language", "Java 25"))
@@ -180,7 +181,7 @@ final class LayoutPage {
             StepList.of("Write components", "Compile the site", "Serve static files")
                 .scopeId("release-steps"))
         .code(
-            "BulletList.of(\"Zero JavaScript\", \"Scoped styles\");",
+            "Lists.bullets(\"Zero JavaScript\", \"Scoped styles\");",
             "StepList.of(\"Write\", \"Compile\", \"Serve\");");
   }
 

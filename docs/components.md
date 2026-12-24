@@ -95,7 +95,7 @@ Built-in portable components are final classes with static factories for require
 | Forms and search | `Forms`, `Field`, `Select`, `SearchPalette` |
 | Actions | `Button`, `ColorSchemeToggle` |
 | Data and cards | `DataTable`, `TableGrid`, `Card`, `CardGrid` |
-| Layout and disclosure | `Grid`, `Image`, `BulletList`, `NumberedList`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
+| Layout and disclosure | `Grid`, `Image`, `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
 Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 

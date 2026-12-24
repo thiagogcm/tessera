@@ -100,8 +100,9 @@ public final class Accordion extends BuiltinScope<Accordion> {
                 .bg(Tokens.SURFACE_CARD)
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .overflow(Overflow.CLIP))
-        .select(":scope > details", s -> s.borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
-        .select(":scope > details:last-child", s -> s.border(Border.none()))
+        .select(
+            ":scope > details + details",
+            s -> s.borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope > details > summary",
             s ->
@@ -122,7 +123,7 @@ public final class Accordion extends BuiltinScope<Accordion> {
             s -> s.transform(Transform.rotate(180)).textColor(Tokens.ACCENT_PRIMARY))
         .select(
             ":scope > details > .accordion-body",
-            s -> s.px(Tokens.SPACE_5).py(Tokens.SPACE_4).pt(Tokens.SPACE_1))
+            s -> s.px(Tokens.SPACE_5).pt(Tokens.SPACE_1).pb(Tokens.SPACE_4))
         .on(
             Media.MOTION_SAFE,
             m ->

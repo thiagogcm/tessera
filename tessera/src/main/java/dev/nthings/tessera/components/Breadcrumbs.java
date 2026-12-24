@@ -9,7 +9,6 @@ import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssContent;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
@@ -52,7 +51,6 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
   @Override
   void configureScope(ScopeStyle scope) {
     scope
-        .root(s -> s.block())
         .select(
             ":scope ol",
             s ->
@@ -61,8 +59,6 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
                     .flexWrap()
                     .itemsCenter()
                     .gap(Tokens.SPACE_2)
-                    .p(CssLength.px(0))
-                    .m(CssLength.px(0))
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(":scope li", s -> s.inlineFlex().itemsCenter().gap(Tokens.SPACE_2))
         .select(

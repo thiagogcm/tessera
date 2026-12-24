@@ -20,7 +20,6 @@ import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.internal.css.Tint;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// Admonition rendered as an `<aside role="note">` with a colored icon, a title, and a tinted
@@ -33,64 +32,37 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
 
   /// Admonition kind, each with its own icon, [Tone] and default title.
   public enum Kind {
-    NOTE(
-        "Note",
-        Tone.INFO,
-        () ->
-            Icon.stroked(
-                16,
-                16,
-                1.75,
-                Icon.circle(8, 8, 7),
-                Icon.line(8, 8, 8, 12),
-                Icon.line(8, 4.5, 8, 5))),
+    NOTE("Note", Tone.INFO, Icon.circle(8, 8, 7), Icon.line(8, 8, 8, 12), Icon.line(8, 4.5, 8, 5)),
+
     TIP(
         "Tip",
         Tone.SUCCESS,
-        () ->
-            Icon.stroked(
-                16,
-                16,
-                1.75,
-                Icon.path(
-                    "M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 1.8 1.1 3.4 2.5 4.1v1.9h4v-1.9c1.4-.7 2.5-2.3"
-                        + " 2.5-4.1A4.5 4.5 0 0 0 8 1.5z"),
-                Icon.line(6, 14.5, 10, 14.5))),
-    IMPORTANT(
-        "Important",
-        Tone.ACCENT,
-        () -> Icon.stroked(16, 16, 1.75, Icon.path("M3 2h10l-2 5 2 5H3z"), Icon.line(3, 2, 3, 15))),
+        Icon.path(
+            "M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 1.8 1.1 3.4 2.5 4.1v1.9h4v-1.9c1.4-.7 2.5-2.3"
+                + " 2.5-4.1A4.5 4.5 0 0 0 8 1.5z"),
+        Icon.line(6, 14.5, 10, 14.5)),
+    IMPORTANT("Important", Tone.ACCENT, Icon.path("M3 2h10l-2 5 2 5H3z"), Icon.line(3, 2, 3, 15)),
     WARNING(
         "Warning",
         Tone.WARNING,
-        () ->
-            Icon.stroked(
-                16,
-                16,
-                1.75,
-                Icon.path("M8 1.5l6.5 12H1.5L8 1.5z"),
-                Icon.line(8, 6, 8, 9.5),
-                Icon.line(8, 11.5, 8, 12))),
+        Icon.path("M8 1.5l6.5 12H1.5L8 1.5z"),
+        Icon.line(8, 6, 8, 9.5),
+        Icon.line(8, 11.5, 8, 12)),
     CAUTION(
         "Caution",
         Tone.DANGER,
-        () ->
-            Icon.stroked(
-                16,
-                16,
-                1.75,
-                Icon.polygon("5 1.5 11 1.5 14.5 5 14.5 11 11 14.5 5 14.5 1.5 11 1.5 5 5 1.5"),
-                Icon.line(8, 5, 8, 9),
-                Icon.line(8, 11, 8, 11.5)));
+        Icon.polygon("5 1.5 11 1.5 14.5 5 14.5 11 11 14.5 5 14.5 1.5 11 1.5 5 5 1.5"),
+        Icon.line(8, 5, 8, 9),
+        Icon.line(8, 11, 8, 11.5));
 
     private final String defaultTitle;
     private final Tone tone;
-    private final Supplier<TagElement> icon;
+    private final TagElement[] shapes;
 
-    Kind(String defaultTitle, Tone tone, Supplier<TagElement> icon) {
+    Kind(String defaultTitle, Tone tone, TagElement... shapes) {
       this.defaultTitle = defaultTitle;
       this.tone = tone;
-      this.icon = icon;
+      this.shapes = shapes;
     }
   }
 
@@ -174,7 +146,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                 span()
                     .attr("class", "callout-icon")
                     .textColor(kind.tone.color())
-                    .child(kind.icon.get()),
+                    .child(Icon.stroked(16, 16, 1.75, kind.shapes)),
                 span().attr("class", "callout-title").text(displayTitle));
 
     var content = div().attr("class", "callout-content").children(children);

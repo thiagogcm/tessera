@@ -100,7 +100,6 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory |
 | `not-found-relative-link` | The `withNotFoundPage` page links relative to its own URL instead of from `/` |
 | `missing-route-or-asset`, `missing-route-fragment` | A local site link targets a missing route, asset, or target-page fragment |
-| `markdown-unplaceable-content` | A Markdown heading, alert, or footnote holds raw HTML, a footnote reference, or fence-renderer output, which it cannot contain |
 | `duplicate-transition-key`, `unshared-transition-key` | A `TransitionKey` appears twice on one page or on fewer than two site routes |
 
 ### Theme contrast
@@ -174,7 +173,7 @@ Use [typed roles and states](components.md#declare-roles-and-accessibility-state
 
 ## Trace Markdown diagnostics
 
-`diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links, images and placement errors use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.
+`diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links and images use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.
 
 Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and never generate `data-src`.
 

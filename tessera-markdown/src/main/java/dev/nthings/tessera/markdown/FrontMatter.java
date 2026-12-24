@@ -1,14 +1,20 @@
 package dev.nthings.tessera.markdown;
 
+import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.SourceLocation;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
+import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
+import org.commonmark.ext.front.matter.YamlFrontMatterRawContent;
+import org.commonmark.node.Node;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
+import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 import org.snakeyaml.engine.v2.schema.FailsafeSchema;
 
@@ -56,11 +62,41 @@ public final class FrontMatter {
   }
 
   private FrontMatter(String yaml, Map<String, List<String>> values) {
-    var copy = new LinkedHashMap<String, List<String>>();
-    values.forEach((key, list) -> copy.put(key, List.copyOf(list)));
-    values = Collections.unmodifiableMap(copy);
-    this.yaml = Objects.requireNonNull(yaml);
-    this.values = Objects.requireNonNull(values);
+    this.yaml = yaml;
+    this.values = Collections.unmodifiableMap(values);
+  }
+
+  /// The front matter of `document`, reporting invalid YAML at its position in the source `name`.
+  static FrontMatter of(Node document, String name) {
+    var block = document.getFirstChild();
+    if (!(block instanceof YamlFrontMatterBlock)) {
+      return NONE;
+    }
+    var yaml =
+        block.getFirstChild() instanceof YamlFrontMatterRawContent raw ? raw.getContent() : "";
+    try {
+      return parse(yaml);
+    } catch (IllegalArgumentException error) {
+      // The line after the opening separator, in one-based numbers.
+      var line = block.getSourceSpans().getFirst().getLineIndex() + 2;
+      var column = 1;
+      var message = error.getMessage();
+      if (error.getCause() instanceof MarkedYamlEngineException marked) {
+        message = marked.getProblem();
+        var mark = marked.getProblemMark().orElse(null);
+        if (mark != null) {
+          line += mark.getLine();
+          column += mark.getColumn();
+        }
+      }
+      throw new MarkdownParseException(
+          new Diagnostic(
+              "markdown-front-matter",
+              Objects.requireNonNullElse(message, "Invalid YAML front matter"),
+              "Use a YAML mapping with unique keys between the separators.",
+              new Location(List.of(), "", null, SourceLocation.diagnostic(name, line, column))),
+          error);
+    }
   }
 
   /// The first value of `key`, or empty when the key is absent or has no value.
@@ -80,18 +116,5 @@ public final class FrontMatter {
 
   public Map<String, List<String>> values() {
     return values;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof FrontMatter that
-            && Objects.equals(yaml, that.yaml)
-            && Objects.equals(values, that.values));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(yaml, values);
   }
 }

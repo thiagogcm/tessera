@@ -2,6 +2,7 @@ package dev.nthings.tessera.compiler;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.nthings.tessera.document.PageAddress;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -12,7 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardWatchEventKinds;
 import java.nio.file.WatchService;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -24,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /// without its trailing slash gets a 308 redirect to its directory URL, keeping the query string,
 /// and `index.html` aliases are accepted. Every response carries the site's
 /// [CompiledSite#siteHeaders()], and each page its route's [CompiledSite#headers()]. Other paths
-/// return 404 with the site's not-found page when it has one.
+/// return 404 with the site's [SiteRoute#notFound(PageDocument)] page when it has one.
 ///
 /// [#start(CompiledSite, int)] serves a fixed snapshot. [#watch(int, Supplier, Path...)] rebuilds
 /// the site when files under the watched paths change and reloads open pages.
@@ -44,7 +47,18 @@ public final class SitePreviewServer implements AutoCloseable {
       }, 700);
       """;
 
-  private record Snapshot(CompiledSite site, long version) {}
+  /// A build being served, with the route of each URL that reaches a page: the route path, the
+  /// document URL and the output file.
+  private record Snapshot(CompiledSite site, long version, Map<String, String> routes) {
+    Snapshot(CompiledSite site, long version) {
+      this(site, version, new HashMap<>());
+      for (var route : site.pages().keySet()) {
+        routes.put(route, route);
+        routes.put(Objects.requireNonNull(PageAddress.of(route).documentUri().getPath()), route);
+        routes.put(SiteRoute.outputPathFor(route), route);
+      }
+    }
+  }
 
   private final HttpServer server;
   private final @Nullable WatchService watcher;
@@ -192,10 +206,7 @@ public final class SitePreviewServer implements AutoCloseable {
     site.siteHeaders().forEach(exchange.getResponseHeaders()::set);
     var redirect = site.redirects().get(requestPath);
     if (redirect != null) {
-      var query = exchange.getRequestURI().getRawQuery();
-      exchange.getResponseHeaders().set("Location", redirect + (query == null ? "" : "?" + query));
-      exchange.sendResponseHeaders(301, -1);
-      exchange.close();
+      sendRedirect(exchange, 301, redirect);
       return;
     }
     var file = site.assets().get(requestPath);
@@ -203,49 +214,40 @@ public final class SitePreviewServer implements AutoCloseable {
       sendBytes(exchange, 200, file.contentType(), file.contentView());
       return;
     }
-
-    var withoutIndex =
-        requestPath.endsWith("/index.html")
-            ? requestPath.substring(0, requestPath.length() - "/index.html".length())
-            : requestPath;
-    var normalized = OutputPath.normalizeRoute(withoutIndex.isEmpty() ? "/" : withoutIndex);
-
-    var page = site.pages().get(normalized);
-    if (page != null) {
-      if (!requestPath.endsWith("/") && !requestPath.endsWith(".html")) {
-        var query = exchange.getRequestURI().getRawQuery();
-        exchange
-            .getResponseHeaders()
-            .set(
-                "Location",
-                SiteRoute.documentUriFor(normalized).toASCIIString()
-                    + (query == null ? "" : "?" + query));
-        exchange.sendResponseHeaders(308, -1);
-        exchange.close();
-        return;
+    var route = snapshot.routes().get(requestPath);
+    if (route != null) {
+      var url = PageAddress.of(route).documentUri();
+      if (requestPath.equals(route) && !requestPath.equals(url.getPath())) {
+        sendRedirect(exchange, 308, url.toASCIIString());
+      } else {
+        sendPage(exchange, snapshot, live, 200, route);
       }
-      var headers = exchange.getResponseHeaders();
-      site.headers().getOrDefault(normalized, Map.of()).forEach(headers::set);
-      sendResponse(
-          exchange,
-          200,
-          "text/html; charset=utf-8",
-          live ? withLiveScript(page, snapshot.version()) : page);
-      return;
+    } else if (site.pages().containsKey(SiteArtifacts.NOT_FOUND_PATH)) {
+      sendPage(exchange, snapshot, live, 404, SiteArtifacts.NOT_FOUND_PATH);
+    } else {
+      sendResponse(exchange, 404, "text/plain; charset=utf-8", "404 Not Found: " + requestPath);
     }
+  }
 
-    var notFound = site.notFoundPage();
-    if (notFound != null) {
-      var headers = exchange.getResponseHeaders();
-      site.headers().getOrDefault(SiteArtifacts.NOT_FOUND_PATH, Map.of()).forEach(headers::set);
-      sendResponse(
-          exchange,
-          404,
-          "text/html; charset=utf-8",
-          live ? withLiveScript(notFound, snapshot.version()) : notFound);
-      return;
-    }
-    sendResponse(exchange, 404, "text/plain; charset=utf-8", "404 Not Found: " + requestPath);
+  /// Redirects to `target` with the query string of the request.
+  private static void sendRedirect(HttpExchange exchange, int status, String target)
+      throws IOException {
+    var query = exchange.getRequestURI().getRawQuery();
+    exchange.getResponseHeaders().set("Location", target + (query == null ? "" : "?" + query));
+    exchange.sendResponseHeaders(status, -1);
+    exchange.close();
+  }
+
+  private static void sendPage(
+      HttpExchange exchange, Snapshot snapshot, boolean live, int status, String route)
+      throws IOException {
+    var page = snapshot.site().page(route);
+    page.headers().forEach(exchange.getResponseHeaders()::set);
+    sendResponse(
+        exchange,
+        status,
+        "text/html; charset=utf-8",
+        live ? withLiveScript(page.html(), snapshot.version()) : page.html());
   }
 
   private static String withLiveScript(String page, long version) {

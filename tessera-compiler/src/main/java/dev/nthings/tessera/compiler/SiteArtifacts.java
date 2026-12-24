@@ -1,11 +1,15 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.PageAddress;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.StringJoiner;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.owasp.encoder.Encode;
 
 /// Serializes sitemap and search metadata.
@@ -20,10 +24,10 @@ final class SiteArtifacts {
   static final String IMMUTABLE = "public, max-age=31536000, immutable";
 
   /// The `_headers` rules: `siteHeaders` for `/*`, a year-long immutable cache for each of
-  /// `hashedFiles`, and each page's own `pageHeaders`, keyed by URL path. A directory holding only
-  /// hashed files gets one `dir/*` rule, keeping the file under host rule limits; a hashed file
-  /// beside other published files gets its own rule. `publishedFiles` lists every published URL
-  /// path, pages included.
+  /// `hashedFiles`, and each page's own `pageHeaders`, keyed by route path. A directory holding
+  /// only hashed files gets one `dir/*` rule, keeping the file under host rule limits; a hashed
+  /// file beside other published files gets its own rule. `publishedFiles` lists every published
+  /// URL path, pages included.
   static String generateHeadersFile(
       Map<String, String> siteHeaders,
       Set<String> hashedFiles,
@@ -33,36 +37,27 @@ final class SiteArtifacts {
     if (!siteHeaders.isEmpty()) {
       rule(sb, "/*", siteHeaders);
     }
-    var cache = Map.of("Cache-Control", IMMUTABLE);
     // One wildcard per highest directory that publishes nothing but hashed files, however deep
     // the hashed tree below it is, keeps the rule count within host limits.
-    var onlyHashed = new HashMap<String, Boolean>();
-    var directories = new LinkedHashSet<String>();
-    for (var file : hashedFiles) {
-      var highest = "";
-      var directory = file.substring(0, file.lastIndexOf('/'));
-      while (!directory.isEmpty()
-          && onlyHashed.computeIfAbsent(
-              directory, dir -> onlyHashedUnder(dir, hashedFiles, publishedFiles))) {
-        highest = directory;
-        directory = directory.substring(0, directory.lastIndexOf('/'));
-      }
-      if (highest.isEmpty()) {
-        rule(sb, file, cache);
-      } else if (directories.add(highest)) {
-        rule(sb, highest + "/*", cache);
+    var mixed = new HashSet<OutputPath>();
+    for (var path : publishedFiles) {
+      if (!hashedFiles.contains(path)) {
+        mixed.addAll(OutputPath.of(path).parents());
       }
     }
-    pageHeaders.forEach((path, headers) -> rule(sb, path, headers));
+    var cached = new LinkedHashSet<String>();
+    for (var file : hashedFiles) {
+      cached.add(
+          OutputPath.of(file).parents().stream()
+              .filter(directory -> !mixed.contains(directory))
+              .findFirst()
+              .map(directory -> directory + "/*")
+              .orElse(file));
+    }
+    cached.forEach(path -> rule(sb, path, Map.of("Cache-Control", IMMUTABLE)));
+    pageHeaders.forEach((route, headers) ->
+        rule(sb, Objects.requireNonNull(PageAddress.of(route).documentUri().getPath()), headers));
     return sb.toString();
-  }
-
-  private static boolean onlyHashedUnder(
-      String directory, Set<String> hashedFiles, Set<String> publishedFiles) {
-    var prefix = directory + "/";
-    return publishedFiles.stream()
-        .filter(path -> path.startsWith(prefix))
-        .allMatch(hashedFiles::contains);
   }
 
   private static void rule(StringBuilder sb, String path, Map<String, String> headers) {
@@ -72,20 +67,18 @@ final class SiteArtifacts {
   }
 
   /// Lists each page whose canonical URL is its own absolute URL.
-  static String generateSitemapXml(List<PreparedPage> pages, List<PageAddress> addresses) {
+  static String generateSitemapXml(List<SitePage> pages) {
     var sb = new StringBuilder(1024);
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     sb.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-    for (var i = 0; i < pages.size(); i++) {
-      var page = pages.get(i);
-      var seo = page.document().seo();
-      var url = addresses.get(i).absoluteUrl().orElseThrow();
-      if (!seo.includeInSitemap() || !url.equals(page.canonicalUrl())) {
+    for (var page : pages) {
+      var seo = page.route().document().seo();
+      var url = page.address().absoluteUrl().orElseThrow();
+      if (!seo.includeInSitemap() || !url.equals(page.prepared().canonicalUrl())) {
         continue;
       }
-      var loc = url.toASCIIString();
       sb.append("  <url>\n");
-      sb.append("    <loc>").append(Encode.forXmlContent(loc)).append("</loc>\n");
+      sb.append("    <loc>").append(Encode.forXmlContent(url.toASCIIString())).append("</loc>\n");
       if (seo.lastModified() != null) {
         sb.append("    <lastmod>").append(seo.lastModified()).append("</lastmod>\n");
       }
@@ -95,70 +88,46 @@ final class SiteArtifacts {
     return sb.toString();
   }
 
-  static String generateSearchIndexJson(List<SiteRoute> routes, List<PreparedPage> preparedPages) {
-    var sb = new StringBuilder(2048);
-    sb.append("[");
-    var first = true;
-    for (var i = 0; i < routes.size(); i++) {
-      var route = routes.get(i);
-      var search = route.search();
-      if (!search.included()) {
-        continue;
-      }
-      sb.append(first ? "\n" : ",\n");
-      first = false;
-      var title = search.title();
-      sb.append("  {\n");
-      sb.append("    \"path\": \"").append(escapeJson(route.path().value())).append("\",\n");
-      sb.append("    \"title\": \"").append(escapeJson(title)).append("\"");
-      var text = new SearchText(preparedPages.get(i));
-      sb.append(",\n    \"url\": \"")
-          .append(escapeJson(route.documentUri().toASCIIString()))
-          .append('"');
-      sb.append(",\n    \"text\": \"").append(escapeJson(text.introduction())).append('"');
-      sb.append(",\n    \"keywords\": [");
-      for (var j = 0; j < search.keywords().size(); j++) {
-        if (j > 0) {
-          sb.append(", ");
-        }
-        sb.append('"').append(escapeJson(search.keywords().get(j))).append('"');
-      }
-      sb.append(']');
-      var category = search.category();
-      if (category != null) {
-        sb.append(",\n    \"category\": \"").append(escapeJson(category)).append("\"");
-      }
-      var routeDesc = route.searchDescription();
-      if (routeDesc != null) {
-        sb.append(",\n    \"description\": \"").append(escapeJson(routeDesc)).append("\"");
-      }
-      sb.append(",\n    \"headings\": [");
-      var headings = preparedPages.get(i).headings();
-      for (var j = 0; j < headings.size(); j++) {
-        var heading = headings.get(j);
-        if (j > 0) {
-          sb.append(", ");
-        }
-        sb.append("{\"id\": \"")
-            .append(escapeJson(heading.domId()))
-            .append("\", \"title\": \"")
-            .append(escapeJson(heading.title()))
-            .append("\", \"level\": ")
-            .append(heading.level())
-            .append(", \"text\": \"")
-            .append(escapeJson(text.section(heading)))
-            .append('"')
-            .append("}");
-      }
-      sb.append("]\n");
-      sb.append("  }");
+  /// The `search-index.json` object of one page.
+  static String searchEntry(SitePage page) {
+    var route = page.route();
+    var search = route.search();
+    var text = new SearchText(page.prepared());
+    var entry = new StringJoiner(",\n    ", "  {\n    ", "\n  }");
+    entry.add("\"path\": " + json(page.path()));
+    entry.add("\"title\": " + json(search.title()));
+    entry.add("\"url\": " + json(route.documentUri().toASCIIString()));
+    entry.add("\"text\": " + json(text.introduction()));
+    entry.add("\"keywords\": " + array(search.keywords(), SiteArtifacts::json));
+    var category = search.category();
+    if (category != null) {
+      entry.add("\"category\": " + json(category));
     }
-    sb.append("\n]\n");
-    return sb.toString();
+    var description = route.searchDescription();
+    if (description != null) {
+      entry.add("\"description\": " + json(description));
+    }
+    entry.add(
+        "\"headings\": "
+            + array(
+                page.prepared().headings(),
+                heading ->
+                    "{\"id\": %s, \"title\": %s, \"level\": %d, \"text\": %s}"
+                        .formatted(
+                            json(heading.domId()),
+                            json(heading.title()),
+                            heading.level(),
+                            json(text.section(heading)))));
+    return entry.toString();
   }
 
-  static String escapeJson(String s) {
-    var out = new StringBuilder(s.length() + 8);
+  private static <T> String array(List<T> items, Function<T, String> json) {
+    return items.stream().map(json).collect(Collectors.joining(", ", "[", "]"));
+  }
+
+  /// `s` as a quoted JSON string.
+  static String json(String s) {
+    var out = new StringBuilder(s.length() + 8).append('"');
     for (var i = 0; i < s.length(); i++) {
       var c = s.charAt(i);
       switch (c) {
@@ -176,6 +145,6 @@ final class SiteArtifacts {
         }
       }
     }
-    return out.toString();
+    return out.append('"').toString();
   }
 }

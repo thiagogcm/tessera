@@ -14,8 +14,6 @@ import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
-import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -85,11 +83,12 @@ class SocialMetaTest {
     var compiled =
         Compiler.forSite()
             .compile(
-                site(meta)
-                    .withNotFoundPage(
-                        PageDocument.of("Not found", Documents.fragment(main().text("Gone"), meta)))
+                SiteDefinition.of(
+                        SiteRoute.notFound(
+                            PageDocument.of(
+                                "Not found", Documents.fragment(main().text("Gone"), meta))))
                     .withBaseUrl(URI.create("https://nthings.dev")));
-    var page = Jsoup.parse(Objects.requireNonNull(compiled.notFoundPage()));
+    var page = RenderedPage.of(compiled, "/404.html").dom();
 
     assertThat(page.select("link[rel=canonical]")).isEmpty();
     assertThat(page.select("meta[property=og:url]")).isEmpty();

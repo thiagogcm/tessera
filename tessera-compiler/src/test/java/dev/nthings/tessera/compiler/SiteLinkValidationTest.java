@@ -29,7 +29,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("Site link validation")
 class SiteLinkValidationTest {
 
-  private static final String[] PATHS = {"/", "/setup", "/guide", "/guides/start", "/guides/café"};
+  private static final String[] PATHS = {
+    "/", "/setup", "/guide", "/guides/start", "/guides/café", "/about.html"
+  };
 
   @Test
   void validatesSameOriginUrlsAndRedirectFragments() {
@@ -175,6 +177,12 @@ class SiteLinkValidationTest {
             "a path relative to the page's directory URL",
             "/guides/start",
             a("setup").text("Read"),
+            "missing-route-or-asset",
+            "a"),
+        argumentSet(
+            "an .html page written as a directory",
+            "/",
+            a("/about.html/").text("Read"),
             "missing-route-or-asset",
             "a"),
         argumentSet(

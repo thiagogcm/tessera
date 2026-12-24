@@ -91,10 +91,6 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
     return content;
   }
 
-  Path relativeOutputPath() {
-    return Path.of(path.value().substring(1));
-  }
-
   static String contentTypeFor(String path) {
     var name = path.toLowerCase(Locale.ROOT);
     var dot = name.lastIndexOf('.');

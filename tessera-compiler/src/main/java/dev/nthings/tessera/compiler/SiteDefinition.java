@@ -31,20 +31,10 @@ import org.jspecify.annotations.Nullable;
 /// - `assets`: files published beside the pages. A file that shares its path with a route or
 ///   another file is reported as `file-path-collision` when the site is compiled.
 /// - `fonts`: the self-hosted font faces, whose files are published beside the assets
-/// - `notFoundPage`: the page published as `/404.html`, which static hosts serve for unknown URLs,
-///   or `null` for none
 /// - `headers`: the response headers every page and file gets, written to `/_headers` and applied
 ///   by [SitePreviewServer]
 public final class SiteDefinition {
-  private final List<SiteRoute> routes;
-  private final @Nullable URI baseUrl;
-  private final LinkSpeculation linkSpeculation;
-  private final List<Asset> assets;
-  private final List<FontFace> fonts;
-  private final @Nullable PageDocument notFoundPage;
-  private final SequencedMap<String, String> headers;
-  private final Set<OutputPath> dynamicRoutes;
-  private final Map<OutputPath, OutputPath> redirects;
+  private final Settings settings;
 
   /// The headers a site sends by default: `X-Content-Type-Options: nosniff` and `Referrer-Policy:
   /// strict-origin-when-cross-origin`.
@@ -54,52 +44,36 @@ public final class SiteDefinition {
 
   private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 
-  /// The settings of a site under construction, so each `with` method changes one of them.
-  private static final class Builder {
-    private List<SiteRoute> routes;
+  /// The settings of one site, assigned only before the site that holds them exists.
+  private static final class Settings {
+    private final List<SiteRoute> routes;
     private @Nullable URI baseUrl;
     private LinkSpeculation linkSpeculation = LinkSpeculation.PRERENDER;
     private List<Asset> assets = List.of();
     private List<FontFace> fonts = List.of();
-    private @Nullable PageDocument notFoundPage;
     private SequencedMap<String, String> headers = DEFAULT_HEADERS;
-    private Set<OutputPath> dynamicRoutes = Set.of();
-    private Map<OutputPath, OutputPath> redirects = Map.of();
+    private Set<String> dynamicRoutes = Set.of();
+    private Map<String, String> redirects = Map.of();
 
-    private Builder(List<SiteRoute> routes) {
+    private Settings(List<SiteRoute> routes) {
       this.routes = routes;
     }
 
-    private Builder(SiteDefinition site) {
-      this.routes = site.routes;
-      this.baseUrl = site.baseUrl;
-      this.linkSpeculation = site.linkSpeculation;
-      this.assets = site.assets;
-      this.fonts = site.fonts;
-      this.notFoundPage = site.notFoundPage;
-      this.headers = site.headers;
-      this.dynamicRoutes = site.dynamicRoutes;
-      this.redirects = site.redirects;
+    private Settings(Settings other) {
+      this.routes = other.routes;
+      this.baseUrl = other.baseUrl;
+      this.linkSpeculation = other.linkSpeculation;
+      this.assets = other.assets;
+      this.fonts = other.fonts;
+      this.headers = other.headers;
+      this.dynamicRoutes = other.dynamicRoutes;
+      this.redirects = other.redirects;
     }
   }
 
-  /// Throws IllegalArgumentException if there are no routes, a header name is not an HTTP token or
-  /// a value holds a line break, a path is both a dynamic route and a redirect, or a redirect ends
-  /// at another redirect.
-  private SiteDefinition(Builder settings) {
-    if (settings.routes.isEmpty()) {
-      throw new IllegalArgumentException("SiteDefinition must contain at least one route");
-    }
-    var checked = new LinkedHashMap<String, String>();
-    settings.headers.forEach((name, value) -> {
-      if (!HEADER_NAME.matcher(name).matches()) {
-        throw new IllegalArgumentException("Invalid response header name: " + name);
-      }
-      if (value.contains("\n") || value.contains("\r")) {
-        throw new IllegalArgumentException("Response header " + name + " holds a line break");
-      }
-      checked.put(name, value.strip());
-    });
+  /// Throws IllegalArgumentException if a path is both a dynamic route and a redirect, or a
+  /// redirect ends at another redirect.
+  private SiteDefinition(Settings settings) {
     settings.redirects.forEach((from, to) -> {
       if (settings.dynamicRoutes.contains(from)) {
         throw new IllegalArgumentException("Path is both a dynamic route and a redirect: " + from);
@@ -109,22 +83,14 @@ public final class SiteDefinition {
             "Redirect " + from + " -> " + to + " ends at another redirect; target its destination");
       }
     });
-    this.routes = List.copyOf(settings.routes);
-    this.baseUrl = settings.baseUrl == null ? null : normalizeBaseUrl(settings.baseUrl);
-    this.linkSpeculation = Objects.requireNonNull(settings.linkSpeculation);
-    this.assets = List.copyOf(settings.assets);
-    this.fonts = List.copyOf(settings.fonts);
-    this.notFoundPage = settings.notFoundPage;
-    this.headers = Collections.unmodifiableSequencedMap(checked);
-    this.dynamicRoutes = Collections.unmodifiableSet(new LinkedHashSet<>(settings.dynamicRoutes));
-    this.redirects = Collections.unmodifiableMap(new LinkedHashMap<>(settings.redirects));
+    this.settings = settings;
   }
 
   /// A copy with `change` applied to its settings.
-  private SiteDefinition with(Consumer<Builder> change) {
-    var settings = new Builder(this);
-    change.accept(settings);
-    return new SiteDefinition(settings);
+  private SiteDefinition with(Consumer<Settings> change) {
+    var copy = new Settings(settings);
+    change.accept(copy);
+    return new SiteDefinition(copy);
   }
 
   private static SequencedMap<String, String> defaultHeaders() {
@@ -143,19 +109,24 @@ public final class SiteDefinition {
   /// The route published at `path`, normalized like a route path (so `guide/` finds `/guide`), or
   /// empty when no route has that path. Throws IllegalArgumentException if `path` is blank.
   public Optional<SiteRoute> route(String path) {
-    var normalized = OutputPath.normalizeRoute(path);
-    return routes.stream().filter(route -> route.path().value().equals(normalized)).findFirst();
+    var normalized = PageAddress.of(path).routePath();
+    return settings.routes.stream()
+        .filter(route -> route.path().value().equals(normalized))
+        .findFirst();
   }
 
   /// Returns a site with `routes` and default settings: no base URL, [LinkSpeculation#PRERENDER],
-  /// no assets, no fonts, no 404 page and the [#DEFAULT_HEADERS].
+  /// no assets, no fonts and the [#DEFAULT_HEADERS].
   public static SiteDefinition of(SiteRoute... routes) {
     return of(List.of(routes));
   }
 
   /// Returns a site with `routes`, in iteration order, and default settings.
   public static SiteDefinition of(Collection<SiteRoute> routes) {
-    return new SiteDefinition(new Builder(List.copyOf(routes)));
+    if (routes.isEmpty()) {
+      throw new IllegalArgumentException("SiteDefinition must contain at least one route");
+    }
+    return new SiteDefinition(new Settings(List.copyOf(routes)));
   }
 
   /// Returns a copy with `baseUrl`, which is prepended to each page's published URL in
@@ -165,19 +136,19 @@ public final class SiteDefinition {
   /// no user info, path, query, or fragment.
   @CheckReturnValue
   public SiteDefinition withBaseUrl(URI baseUrl) {
-    return with(settings -> settings.baseUrl = baseUrl);
+    return with(settings -> settings.baseUrl = normalizeBaseUrl(baseUrl));
   }
 
   /// Returns a copy with the same-site speculation rules added to each page's `<head>`.
   @CheckReturnValue
   public SiteDefinition withLinkSpeculation(LinkSpeculation linkSpeculation) {
-    return with(settings -> settings.linkSpeculation = linkSpeculation);
+    return with(settings -> settings.linkSpeculation = Objects.requireNonNull(linkSpeculation));
   }
 
   /// Returns a copy that publishes `assets` beside the pages, replacing any earlier assets.
   @CheckReturnValue
   public SiteDefinition withAssets(List<Asset> assets) {
-    return with(settings -> settings.assets = assets);
+    return with(settings -> settings.assets = List.copyOf(assets));
   }
 
   /// Returns a copy with the self-hosted `fonts`, replacing any earlier fonts. Each file is
@@ -185,36 +156,37 @@ public final class SiteDefinition {
   /// ([FontFace#withPreload()]) is preloaded by every page.
   @CheckReturnValue
   public SiteDefinition withFonts(List<FontFace> fonts) {
-    return with(settings -> settings.fonts = fonts);
-  }
-
-  /// Returns a copy that publishes `page` as `/404.html`, the file Cloudflare Pages, Netlify and
-  /// most static hosts serve, with status 404, for a URL that matches nothing. Build it with the
-  /// site's own layout. The host serves it at any depth, so its links must be root-relative (`/`)
-  /// or absolute; a relative link reports `not-found-relative-link`. It stays out of `sitemap.xml`
-  /// and `search-index.json`.
-  @CheckReturnValue
-  public SiteDefinition withNotFoundPage(PageDocument page) {
-    return with(settings -> settings.notFoundPage = page);
+    return with(settings -> settings.fonts = List.copyOf(fonts));
   }
 
   /// Returns a copy that sends `headers` with every page and file, replacing the earlier ones (by
   /// default [#DEFAULT_HEADERS]), such as a `Content-Security-Policy` or `Permissions-Policy`. Pass
-  /// an empty map to send none.
+  /// an empty map to send none. Throws IllegalArgumentException if a name is not an HTTP token or a
+  /// value holds a line break.
   @CheckReturnValue
   public SiteDefinition withHeaders(SequencedMap<String, String> headers) {
-    return with(settings -> settings.headers = headers);
+    var checked = new LinkedHashMap<String, String>();
+    headers.forEach((name, value) -> {
+      if (!HEADER_NAME.matcher(name).matches()) {
+        throw new IllegalArgumentException("Invalid response header name: " + name);
+      }
+      if (value.contains("\n") || value.contains("\r")) {
+        throw new IllegalArgumentException("Response header " + name + " holds a line break");
+      }
+      checked.put(name, value.strip());
+    });
+    return with(settings -> settings.headers = Collections.unmodifiableSequencedMap(checked));
   }
 
   /// Replaces the exact paths served by the host application. No files are generated for them.
   /// Throws IllegalArgumentException if a path is also a redirect source.
   @CheckReturnValue
   public SiteDefinition withDynamicRoutes(String... paths) {
-    var endpoints = new LinkedHashSet<OutputPath>();
+    var endpoints = new LinkedHashSet<String>();
     for (var path : paths) {
       endpoints.add(hostPath(path));
     }
-    return with(settings -> settings.dynamicRoutes = endpoints);
+    return with(settings -> settings.dynamicRoutes = Collections.unmodifiableSet(endpoints));
   }
 
   /// Adds a permanent redirect between exact, root-relative paths. The destination must be a
@@ -223,84 +195,51 @@ public final class SiteDefinition {
   /// route, or if the redirect would chain with another one.
   @CheckReturnValue
   public SiteDefinition withRedirect(String from, String to) {
-    var redirects = new LinkedHashMap<>(this.redirects);
+    var redirects = new LinkedHashMap<>(settings.redirects);
     if (redirects.putIfAbsent(hostPath(from), hostPath(to)) != null) {
       throw new IllegalArgumentException("Duplicate redirect: " + from);
     }
-    return with(settings -> settings.redirects = redirects);
+    return with(settings -> settings.redirects = Collections.unmodifiableMap(redirects));
   }
 
-  /// `path` as an [OutputPath] that host rule files can hold verbatim: unreserved URL characters
-  /// only.
-  private static OutputPath hostPath(String path) {
+  /// `path`, checked as an [OutputPath] that host rule files can hold verbatim: unreserved URL
+  /// characters only.
+  private static String hostPath(String path) {
     if (!HOST_PATH.matcher(path).matches()) {
       throw new IllegalArgumentException("Host paths use only letters, digits and _~.-/: " + path);
     }
-    return OutputPath.of(path);
+    return OutputPath.of(path).value();
   }
 
   public List<SiteRoute> routes() {
-    return routes;
+    return settings.routes;
   }
 
   public @Nullable URI baseUrl() {
-    return baseUrl;
+    return settings.baseUrl;
   }
 
   public LinkSpeculation linkSpeculation() {
-    return linkSpeculation;
+    return settings.linkSpeculation;
   }
 
   public List<Asset> assets() {
-    return assets;
+    return settings.assets;
   }
 
   public List<FontFace> fonts() {
-    return fonts;
-  }
-
-  public @Nullable PageDocument notFoundPage() {
-    return notFoundPage;
+    return settings.fonts;
   }
 
   public SequencedMap<String, String> headers() {
-    return headers;
+    return settings.headers;
   }
 
-  public Set<OutputPath> dynamicRoutes() {
-    return dynamicRoutes;
+  public Set<String> dynamicRoutes() {
+    return settings.dynamicRoutes;
   }
 
-  public Map<OutputPath, OutputPath> redirects() {
-    return redirects;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof SiteDefinition that
-            && Objects.equals(routes, that.routes)
-            && Objects.equals(baseUrl, that.baseUrl)
-            && Objects.equals(linkSpeculation, that.linkSpeculation)
-            && Objects.equals(assets, that.assets)
-            && Objects.equals(fonts, that.fonts)
-            && Objects.equals(notFoundPage, that.notFoundPage)
-            && Objects.equals(headers, that.headers)
-            && Objects.equals(dynamicRoutes, that.dynamicRoutes)
-            && Objects.equals(redirects, that.redirects));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(
-        routes,
-        baseUrl,
-        linkSpeculation,
-        assets,
-        fonts,
-        notFoundPage,
-        headers,
-        dynamicRoutes,
-        redirects);
+  public Map<String, String> redirects() {
+    return settings.redirects;
   }
 }

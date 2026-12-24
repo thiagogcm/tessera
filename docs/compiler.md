@@ -87,7 +87,7 @@ stateDiagram-v2
 
 - **Theme contrast**: The `Compiler` constructor rejects a theme whose `Theme.contrastDiagnostics()` is not empty, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. The theme computes its diagnostics once, resolving each token once per color scheme; the pairs come from `ThemeContrast`'s token pairs and the `internal.css.Tint` recipes the components paint with. See [Theme contrast](diagnostics.md#theme-contrast).
 - **Concurrency and determinism**: Route preparation and page emission run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), preserving route declaration order for diagnostics, CSS merging, search entries, sitemap entries, and returned `pages()`.
-- **Cross-route validation**: `SiteValidator` resolves local URLs against each route's `documentUri()`, decodes percent-encoding, ignores queries, accepts `index.html` aliases, validates fragments against target page IDs, and verifies that every `TransitionKey` spans at least two routes.
+- **Cross-route validation**: `SiteValidator` resolves local URLs against each route's `documentUri()`, decodes percent-encoding, ignores queries, follows declared redirects, looks each path up in the path registry (which holds the `index.html` aliases), validates fragments against target page IDs, and verifies that every `TransitionKey` spans at least two routes.
 - **Path registry**: `OutputPaths` claims every URL a compilation publishes or serves: route paths with their document URLs and output files, registered and generated files, endpoints and redirect sources. A second claim on a path, or a written file where another written file needs a directory, is reported as it is claimed. Declared paths are claimed before any page renders; the content-hashed resources pages link are claimed after preparation, and identical ones are published once.
 
 ## Emit resources
@@ -96,7 +96,7 @@ stateDiagram-v2
 
 Inline output publishes none of these files. `EmbeddedModule` turns each file of a vendored module into a `data:` URL. Such a URL cannot be the base of a relative path, so `EmbeddedModule` gives each file a name in the import map and rewrites the references that `ModuleReferences` finds by reading the module's tokens. `HtmlWriter` writes each bundle resource at the end of `<body>` as gzip in base64, in a `<script type="application/gzip">` element that the browser does not run. The bootstrap finds the element by the resource's URL, decompresses it into a `blob:` URL, and then loads it as it would load the published file, with the same integrity check.
 
-`SiteArtifacts` generates `search-index.json` (from routes, keywords, outlined headings and linked body text), optional `sitemap.xml` (when `baseUrl` is configured), and `_headers` (site headers, immutable caching for the content-hashed files the compilation generated, and per-route deployment headers). A `withNotFoundPage` document is prepared, validated and painted as one more page after the routes, then returned as `notFoundPage()` instead of a route.
+`SiteArtifacts` generates `search-index.json` (from routes, keywords, outlined headings and linked body text), optional `sitemap.xml` (when `baseUrl` is configured), and `_headers` (site headers, immutable caching for the content-hashed files the compilation generated, and per-route deployment headers).
 
 ## Preserve diagnostic and source provenance
 

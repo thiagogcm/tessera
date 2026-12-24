@@ -55,7 +55,6 @@ class SiteArtifactsTest {
             "https://tessera.dev/guide/",
             "https://tessera.dev/guides/caf%C3%A9/",
             "https://tessera.dev/notes.html");
-    assertThat(site.assets().get("/sitemap.xml").textContent()).isEqualTo(site.sitemapXml());
   }
 
   @Test
@@ -93,7 +92,7 @@ class SiteArtifactsTest {
     var site =
         Compiler.forSite()
             .compile(SiteDefinition.of(route).withBaseUrl(URI.create("https://copy.example")));
-    var html = Jsoup.parse(site.pages().get("/copy"));
+    var html = RenderedPage.of(site, "/copy").dom();
     assertThat(html.select("meta[property=og:url]").attr("content"))
         .isEqualTo("https://original.example/post/");
     assertThat(html.select("meta[property=og:image]").attr("content"))
@@ -138,7 +137,7 @@ class SiteArtifactsTest {
     assertThat(entry.get("category").string()).isEqualTo("Docs");
     assertThat(entry.get("description").string()).isEqualTo("Search summary");
     assertThat(entry.get("text").string()).contains("Components");
-    var html = Jsoup.parse(site.pages().get("/guide"));
+    var html = RenderedPage.of(site, "/guide").dom();
     assertThat(html.title()).isEqualTo("Architecture");
     assertThat(html.select("meta[name=description]").attr("content")).isEqualTo("Page summary");
     assertThat(html.select("meta[name=robots]").attr("content")).isEqualTo("noindex, nofollow");
@@ -153,29 +152,11 @@ class SiteArtifactsTest {
   void omitsCanonicalUrlsWithoutBaseUrl() {
     var site = Compiler.forSite().compile(SiteDefinition.of(page("/"), page("/guide")));
 
-    assertThat(Jsoup.parse(site.pages().get("/guide")).select("link[rel=canonical]")).isEmpty();
-  }
-
-  @Test
-  @DisplayName("the document description feeds the meta tag and the search index")
-  void sharesTheDocumentDescription() {
-    var routes =
-        List.of(
-            SiteRoute.of(
-                "/", PageDocument.of("Home", main().text("x")).withDescription("Start here")));
-    var site = Compiler.forSite().compile(SiteDefinition.of(routes));
-
-    assertThat(
-            Jsoup.parse(site.pages().get("/"))
-                .selectFirst("head > meta[name=description]")
-                .attr("content"))
-        .isEqualTo("Start here");
-    assertThat(Json.parse(site.searchIndexJson()).list().getFirst().get("description").string())
-        .isEqualTo("Start here");
+    assertThat(RenderedPage.of(site, "/guide").elements("link[rel=canonical]")).isEmpty();
   }
 
   private static String canonicalHref(CompiledSite site, String route) {
-    return Jsoup.parse(site.pages().get(route)).selectFirst("link[rel=canonical]").attr("href");
+    return RenderedPage.of(site, route).element("link[rel=canonical]").attr("href");
   }
 
   @Test

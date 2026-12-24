@@ -81,7 +81,8 @@ final class EmbeddedModule {
           if (literal.startsWith("./") || literal.startsWith("../") || literal.startsWith("/")) {
             var path = resolve(file, literal);
             if (files.containsKey(path)) {
-              out.append(source, copied, reference.start()).append(quoted(specifier(path)));
+              out.append(source, copied, reference.start())
+                  .append(SiteArtifacts.json(specifier(path)));
               copied = reference.end();
             } else {
               reportMissing(file, literal);
@@ -92,7 +93,8 @@ final class EmbeddedModule {
           if (!ABSOLUTE.matcher(literal).matches()) {
             var path = resolve(file, literal);
             if (files.containsKey(path)) {
-              out.append(source, copied, reference.start()).append(quoted(standalone(file(path))));
+              out.append(source, copied, reference.start())
+                  .append(SiteArtifacts.json(standalone(file(path))));
               copied = reference.end();
             } else {
               reportMissing(file, literal);
@@ -140,10 +142,6 @@ final class EmbeddedModule {
       }
     }
     return "/" + String.join("/", segments);
-  }
-
-  private static String quoted(String value) {
-    return '"' + SiteArtifacts.escapeJson(value) + '"';
   }
 
   private static String dataUrl(String contentType, byte[] content) {

@@ -51,17 +51,6 @@ class SiteWriterTest {
   }
 
   @Test
-  @DisplayName("writing over an earlier build replaces its files")
-  void overwritesAnEarlierBuild() throws IOException {
-    var site = Compiler.forSite().compile(docsSite());
-    Files.writeString(out.resolve("index.html"), "stale");
-
-    SiteWriter.writeToDirectory(site, out);
-
-    assertThat(out.resolve("index.html")).hasContent(site.pages().get("/"));
-  }
-
-  @Test
   @DisplayName("a relative output directory with dot segments resolves cleanly")
   void writesToARelativeDirectory() {
     var site = Compiler.forSite().compile(docsSite());
@@ -75,11 +64,12 @@ class SiteWriterTest {
 
   @Test
   @DisplayName(
-      "files and directories left by an earlier build are deleted, top-level dot entries kept")
+      "files and directories left by an earlier build are replaced, top-level dot entries kept")
   void deletesStaleOutput() throws IOException {
     Files.createDirectories(out.resolve("old/nested"));
     Files.writeString(out.resolve("old/nested/page.html"), "stale");
     Files.writeString(out.resolve("removed.html"), "stale");
+    Files.writeString(out.resolve("index.html"), "stale");
     Files.createDirectories(out.resolve(".git"));
     Files.writeString(out.resolve(".git/HEAD"), "ref");
     var site = Compiler.forSite().compile(docsSite());
@@ -167,11 +157,11 @@ class SiteWriterTest {
     var site =
         Compiler.forSite()
             .compile(
-                docsSite().withNotFoundPage(PageDocument.of("Not found", main().text("Gone"))));
+                docsSite(SiteRoute.notFound(PageDocument.of("Not found", main().text("Gone")))));
 
     SiteWriter.writeToDirectory(site, out);
 
-    assertThat(out.resolve("404.html")).hasContent(site.notFoundPage());
+    assertThat(out.resolve("404.html")).hasContent(site.pages().get("/404.html"));
   }
 
   @Test

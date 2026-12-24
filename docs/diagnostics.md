@@ -98,7 +98,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `invalid-redirect` | A redirect targets a path no page, file or endpoint answers |
 | `duplicate-route` | Two `SiteRoute` entries declare the same normalized path |
 | `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory |
-| `not-found-relative-link` | The `withNotFoundPage` page links relative to its own URL instead of from `/` |
+| `not-found-relative-link` | The page at `/404.html` links relative to its own URL instead of from `/` |
 | `missing-route-or-asset`, `missing-route-fragment` | A local site link targets a missing route, asset, or target-page fragment |
 | `duplicate-transition-key`, `unshared-transition-key` | A `TransitionKey` appears twice on one page or on fewer than two site routes |
 

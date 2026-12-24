@@ -374,8 +374,8 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return self();
   }
 
-  /// `container: none`: this element stops being a size or scroll-state container, so
-  /// descendants' queries look past it. Use it to undo a container a component declares.
+  /// `container: none`: this element stops being a size or scroll-state container, so descendants'
+  /// queries look past it. Use it to undo a container a component declares.
   default SELF containerNone() {
     StyleTarget.declarations(this).put(CssProperty.CONTAINER, "none");
     return self();

@@ -31,9 +31,9 @@ class FlexLayoutTest {
                         .child(span().text("A")),
                     nav().id(ElementRef.scoped("shared")).layout(links).child(span().text("B"))));
 
-    assertThat(page.ruleOf(page.elementById("tuned"), "u-"))
+    assertThat(page.ruleOf(page.elementById("tuned")))
         .contains("gap:2rem")
         .doesNotContain("var(--space-4)");
-    assertThat(page.ruleOf(page.elementById("shared"), "u-")).contains("gap:var(--space-4)");
+    assertThat(page.ruleOf(page.elementById("shared"))).contains("gap:var(--space-4)");
   }
 }

@@ -130,13 +130,13 @@ class SpringTest {
                     Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE, Animatable.OPACITY))
                 .text("Panel"));
 
-    var element = page.element("main > div");
-    assertThat(page.ruleOf(element, "u-"))
-        .contains("transition-property:opacity", "transition-duration:150ms")
-        .doesNotContain("linear(");
-    var interactive = page.ruleOf(element, "i-");
-    assertThat(interactive).startsWith(MOTION_OK);
-    assertThat(CssBlocks.block(interactive, MOTION_OK))
+    var rule = page.ruleOf(page.element("main > div"));
+    assertThat(rule)
+        .startsWith(
+            "transition-property:opacity;transition-duration:150ms;"
+                + "transition-timing-function:ease;"
+                + MOTION_OK);
+    assertThat(CssBlocks.block(rule, MOTION_OK))
         .isEqualTo(
             "transition-property:translate, opacity;transition-duration:697ms;"
                 + "transition-timing-function:"
@@ -156,11 +156,11 @@ class SpringTest {
                 .text("Guarded"),
             p().on(Media.MOTION_SAFE, m -> m.mergeFrom(shared)).text("Merged"));
 
-    var guarded = page.ruleOf(page.element("main > div"), "i-");
+    var guarded = page.ruleOf(page.element("main > div"));
     assertThat(guarded).containsOnlyOnce("@media");
     assertThat(CssBlocks.block(guarded, MOTION_OK))
         .contains("opacity:0.5", "transition-property:translate", "animation:tessera-fade-in");
-    assertThat(page.ruleOf(page.element("main > p"), "i-")).containsOnlyOnce("@media");
+    assertThat(page.ruleOf(page.element("main > p"))).containsOnlyOnce("@media");
   }
 
   @Test

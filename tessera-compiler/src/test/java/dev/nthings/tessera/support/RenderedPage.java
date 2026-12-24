@@ -119,8 +119,8 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
             + "\"]) to (:scope [data-scope] > *){");
   }
 
-  /// The rule body of `element`'s generated class with the given `prefix` (`u-`, `i-`, `cq-`).
-  public String ruleOf(Element element, String prefix) {
-    return CssBlocks.classRule(css(), CssBlocks.generatedClass(element.className(), prefix));
+  /// The body of `element`'s generated rule, with its conditional rules nested in it.
+  public String ruleOf(Element element) {
+    return CssBlocks.classRule(css(), CssBlocks.generatedClass(element.className()));
   }
 }

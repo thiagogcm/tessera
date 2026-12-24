@@ -66,14 +66,12 @@ public final class Keyframes {
     return new Keyframes(CssIdent.of(name), new TreeMap<>());
   }
 
-  /// The same keyframes with a start step (0%, emitted as `from`) written by `styles`, replacing
-  /// any 0% step.
+  /// The same keyframes with a start step (0%) written by `styles`, replacing any 0% step.
   public Keyframes start(StyleBlock styles) {
     return at(0, styles);
   }
 
-  /// The same keyframes with an end step (100%, emitted as `to`) written by `styles`, replacing any
-  /// 100% step.
+  /// The same keyframes with an end step (100%) written by `styles`, replacing any 100% step.
   public Keyframes end(StyleBlock styles) {
     return at(100, styles);
   }
@@ -109,30 +107,18 @@ public final class Keyframes {
   private static String rule(CssIdent ident, SortedMap<Double, String> steps) {
     var sb = new StringBuilder("@keyframes ").append(ident.toCss()).append('{');
     steps.forEach(
-        (offset, body) -> sb.append(selector(offset)).append('{').append(body).append('}'));
+        (offset, body) -> sb.append(Decimals.format(offset)).append("%{").append(body).append('}'));
     return sb.append('}').toString();
-  }
-
-  private static String selector(double offset) {
-    if (offset == 0) {
-      return "from";
-    }
-    if (offset == 100) {
-      return "to";
-    }
-    return Decimals.format(offset) + "%";
   }
 
   @Override
   public boolean equals(@Nullable Object other) {
-    return other instanceof Keyframes keyframes
-        && keyframes.ident.equals(ident)
-        && keyframes.steps.equals(steps);
+    return other instanceof Keyframes keyframes && keyframes.rule.equals(rule);
   }
 
   @Override
   public int hashCode() {
-    return 31 * ident.hashCode() + steps.hashCode();
+    return rule.hashCode();
   }
 
   @Override

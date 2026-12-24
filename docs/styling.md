@@ -130,20 +130,22 @@ Tessera orders generated rules into explicit CSS cascade layers so overrides sta
 ```mermaid
 flowchart LR
     accTitle: CSS cascade layer order
-    accDescr: Cascade layers apply from lowest precedence on the left to highest precedence on the right: reset, base, theme, components, utilities, container, interactive.
-    reset --> base --> theme --> components --> utilities --> container --> interactive
+    accDescr: Cascade layers apply from lowest precedence on the left to highest precedence on the right: reset, base, theme, components, utilities.
+    reset --> base --> theme --> components --> utilities
 ```
+
+An element's style compiles to one rule in `utilities`, so it overrides every `ScopeStyle` rule in `components`. Conditional styles nest inside the rule they are written on.
 
 Call `on(condition, styles)` to apply declarations while a `Condition` holds. Conditions can nest, and a condition that already holds adds nothing when nested again: `on(State.HOVER, s -> s.on(State.HOVER, ...))` writes into the one hover rule, and `ScopeStyle.on(query, ...)` inside a block for an equal query joins that block. A conditional rule that ends up empty is not emitted.
 
-| Condition | Layer and behavior |
+| Condition, in emission order | Matches |
 | --- | --- |
-| `State` | `interactive` layer. Pseudo-classes emit in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
-| `GroupState` | `interactive` layer, after the element's own states, in the same state order. Matches while an enclosing element marked with the `Group` is in that state. |
-| `Media.MOTION_SAFE` | `interactive` layer. Matches `prefers-reduced-motion: no-preference`. |
-| Container query | `container` layer. Matches size, stuck-edge, or snapped-axis conditions on a `Container` handle. |
+| Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
+| `State` | A pseudo-class, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
+| `GroupState` | An enclosing element marked with the `Group` in that state, in the same state order. |
+| `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
-Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. Because `interactive` comes after `container`, state styles remain active across container breakpoints. Inside a `ScopeStyle` rule, conditions nest inside that selector; `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
+Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 
 Mark an element with a `Group` to style its descendants by its state. A group state adds no specificity, so a descendant's own states still override its group states:
 

@@ -34,7 +34,7 @@ public final class Group {
   }
 
   /// The class that marks an element as part of this group, such as `g-row`.
-  String className() {
+  public String className() {
     return "g-" + ident.toCss();
   }
 

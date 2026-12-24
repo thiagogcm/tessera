@@ -13,12 +13,12 @@ public final class CssBlocks {
     return block(css, "." + className + "{");
   }
 
-  /// The generated class of `prefix` (`u-`, `i-`, `cq-`) in an element's `class` attribute.
-  public static String generatedClass(String classAttr, String prefix) {
+  /// The generated `u-` class in an element's `class` attribute.
+  public static String generatedClass(String classAttr) {
     return Arrays.stream(classAttr.split(" "))
-        .filter(c -> c.startsWith(prefix))
+        .filter(c -> c.startsWith("u-"))
         .findFirst()
-        .orElseThrow(() -> new AssertionError("No " + prefix + "* class in: " + classAttr));
+        .orElseThrow(() -> new AssertionError("No u-* class in: " + classAttr));
   }
 
   /// Brace-balanced body after the first `opening` (which ends with `{`).

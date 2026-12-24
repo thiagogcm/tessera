@@ -208,9 +208,9 @@ class ElementIdentityTest {
                     PositionTry.flip(PositionTry.Flip.BLOCK))
                 .text("Floating"));
 
-    var anchor = match(ANCHOR, page.ruleOf(page.elementById(name), "u-"));
+    var anchor = match(ANCHOR, page.ruleOf(page.elementById(name)));
     assertThat(anchor).matches("--[A-Za-z0-9_-]+");
-    assertThat(match(POSITION, page.ruleOf(page.elementById("floating"), "u-"))).isEqualTo(anchor);
+    assertThat(match(POSITION, page.ruleOf(page.elementById("floating")))).isEqualTo(anchor);
   }
 
   @Test
@@ -224,7 +224,7 @@ class ElementIdentityTest {
 
     assertThat(
             Stream.of("a.b", "a:b", "a-b")
-                .map(id -> match(ANCHOR, page.ruleOf(page.elementById(id), "u-"))))
+                .map(id -> match(ANCHOR, page.ruleOf(page.elementById(id)))))
         .doesNotHaveDuplicates();
   }
 

@@ -11,9 +11,9 @@ import org.jspecify.annotations.Nullable;
 /// descendants with its queries, such as `on(cards.atLeast(CssLength.rem(36)), ...)`.
 ///
 /// A [#named] container is matched by name, so its queries skip nearer containers. An [#unnamed]
-/// container only has types, and its queries match the nearest ancestor container of
-/// the right type. Size queries ([#atLeast], [#below]) need a [Type#INLINE_SIZE] or [Type#SIZE]
-/// container; scroll-state queries ([#stuck], [#snapped]) need [Type#SCROLL_STATE].
+/// container only has types, and its queries match the nearest ancestor container of the right
+/// type. Size queries ([#atLeast], [#below]) need a [Type#INLINE_SIZE] or [Type#SIZE] container;
+/// scroll-state queries ([#stuck], [#snapped]) need [Type#SCROLL_STATE].
 @CheckReturnValue
 public final class Container {
 

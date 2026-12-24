@@ -57,9 +57,7 @@ record Shell(Page page) implements DocumentComponent {
             .description("What every page compiles to")
             .body(
                 DescriptionList.of()
-                    .term(
-                        "Cascade",
-                        "@layer reset, base, theme, components, utilities, container, interactive")
+                    .term("Cascade", "@layer reset, base, theme, components, utilities")
                     .term("Isolation", "@scope ([data-scope]) to (:scope [data-scope] > *)")
                     .term("Top layer", "<dialog>, [popover], @starting-style")
                     .term(

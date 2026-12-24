@@ -58,11 +58,12 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// [ContainerQuery] from a [Container]. Calling again with an equal condition extends the same
   /// rules, and `styles` may call `on` again to nest conditions.
   ///
-  /// On an element, container queries sit in the `container` cascade layer and state and media
-  /// rules in the later `interactive` layer, so both override the element's base style and states
-  /// override container queries. Inside a [ScopeStyle] rule they nest in that rule. States are
-  /// emitted in [State] order whatever the call order, so `ACTIVE` beats `HOVER`, and group states
-  /// follow them in the same order.
+  /// Conditional rules nest in the rule of the style they are written on, after its plain
+  /// declarations, in a fixed order whatever the call order: container queries, states in [State]
+  /// order, group states in the same order, media features, then the starting style. So `ACTIVE`
+  /// beats `HOVER`, and a state, which adds the specificity of its pseudo-class, beats every
+  /// container query, group state and media feature. Two container queries that hold at once apply
+  /// in the order they were written.
   default SELF on(Condition condition, StyleBlock styles) {
     styles.configure(StyleTarget.declarations(this).nested(condition));
     return self();

@@ -4,7 +4,7 @@ import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
+import java.util.function.Consumer;
 
 /// Receives the rules of a style in emission order: declarations, and nested rules opened with
 /// their prelude and closed after their body. [Declarations] and [ScopeStyle] describe their rules
@@ -22,16 +22,14 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
 
   private boolean written;
 
-  /// Writes `property: value`.
-  final void declaration(CssProperty property, String value) {
-    flush();
-    writeDeclaration(property, value);
-  }
-
-  /// Writes the custom property `name: value`.
-  final void customProperty(String name, String value) {
-    flush();
-    writeCustomProperty(name, value);
+  /// Writes `name: value`, a property or a custom property.
+  final void declaration(String name, String value) {
+    written = true;
+    for (var prelude : pending) {
+      writeOpen(prelude);
+    }
+    pending.clear();
+    writeDeclaration(name, value);
   }
 
   /// Opens a nested rule with `prelude`, such as `&:hover` or `@starting-style`.
@@ -48,25 +46,15 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     }
   }
 
-  /// Receives the keyframes a written style uses, whether or not its rule emits anything.
-  void uses(Set<Keyframes> keyframes) {}
+  /// Receives the `@keyframes` rules a written style uses, whether or not its rule emits anything.
+  void uses(Set<String> keyframes) {}
 
   /// Whether nothing has been written.
   final boolean isEmpty() {
     return !written;
   }
 
-  private void flush() {
-    written = true;
-    for (var prelude : pending) {
-      writeOpen(prelude);
-    }
-    pending.clear();
-  }
-
-  abstract void writeDeclaration(CssProperty property, String value);
-
-  abstract void writeCustomProperty(String name, String value);
+  abstract void writeDeclaration(String name, String value);
 
   abstract void writeOpen(String prelude);
 
@@ -80,13 +68,7 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     private boolean afterDeclaration;
 
     @Override
-    void writeDeclaration(CssProperty property, String value) {
-      separate().append(property.cssName()).append(':').append(value);
-      afterDeclaration = true;
-    }
-
-    @Override
-    void writeCustomProperty(String name, String value) {
+    void writeDeclaration(String name, String value) {
       separate().append(name).append(':').append(value);
       afterDeclaration = true;
     }
@@ -117,35 +99,25 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
   /// its length, so different rules never fold the same sequence.
   static final class Hash extends CssSink {
     private static final int DECLARATION = 1;
-    private static final int CUSTOM_PROPERTY = 2;
-    private static final int OPEN = 3;
-    private static final int CLOSE = 4;
+    private static final int OPEN = 2;
+    private static final int CLOSE = 3;
 
-    private final @Nullable Set<Keyframes> keyframes;
+    private final Consumer<String> keyframes;
     private long hash = Fnv1a64.OFFSET_BASIS;
 
-    /// A hash that adds the keyframes the hashed styles use to `keyframes`, or ignores them when it
-    /// is null.
-    Hash(@Nullable Set<Keyframes> keyframes) {
+    /// A hash that passes the `@keyframes` rules the hashed styles use to `keyframes`.
+    Hash(Consumer<String> keyframes) {
       this.keyframes = keyframes;
     }
 
     @Override
-    void uses(Set<Keyframes> used) {
-      if (keyframes != null) {
-        keyframes.addAll(used);
-      }
+    void uses(Set<String> used) {
+      used.forEach(keyframes);
     }
 
     @Override
-    void writeDeclaration(CssProperty property, String value) {
-      hash = Fnv1a64.updateInt(Fnv1a64.updateByte(hash, DECLARATION), property.ordinal());
-      hash = Fnv1a64.updateText(hash, value);
-    }
-
-    @Override
-    void writeCustomProperty(String name, String value) {
-      hash = Fnv1a64.updateText(Fnv1a64.updateByte(hash, CUSTOM_PROPERTY), name);
+    void writeDeclaration(String name, String value) {
+      hash = Fnv1a64.updateText(Fnv1a64.updateByte(hash, DECLARATION), name);
       hash = Fnv1a64.updateText(hash, value);
     }
 

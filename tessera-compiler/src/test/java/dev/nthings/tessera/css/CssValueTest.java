@@ -110,7 +110,7 @@ class CssValueTest {
   void contentVisibilityAutoReservesSize() {
     var page = renderMain(div().contentVisibilityAuto(CssLength.rem(20)).text("Section"));
 
-    assertThat(page.ruleOf(page.element("main > div"), "u-"))
+    assertThat(page.ruleOf(page.element("main > div")))
         .isEqualTo("content-visibility:auto;contain-intrinsic-block-size:auto 20rem");
   }
 

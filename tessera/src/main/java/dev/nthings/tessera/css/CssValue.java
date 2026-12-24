@@ -15,7 +15,6 @@ public sealed interface CssValue
         Background,
         TrackList,
         GridPlacement,
-        AspectRatio,
         Transform,
         Translation,
         CssFilter,
@@ -27,7 +26,6 @@ public sealed interface CssValue
         DesignToken,
         PositionArea,
         PositionTry,
-        ScrollSnap,
         GridTrack,
         CssKeyword {
 

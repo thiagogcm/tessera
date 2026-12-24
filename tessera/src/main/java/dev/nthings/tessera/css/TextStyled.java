@@ -1,5 +1,8 @@
 package dev.nthings.tessera.css;
 
+import static dev.nthings.tessera.css.StyleTarget.declarations;
+import static dev.nthings.tessera.css.StyleTarget.put;
+
 import dev.nthings.tessera.internal.css.Tint;
 
 /// Typography, text color, alignment, wrapping, and decoration. Part of [Styled].
@@ -9,44 +12,38 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
   /// Applies the font family, size, weight, line height, and tracking of `typography`.
   default SELF typography(Typography typography) {
-    typography.writeTo(StyleTarget.declarations(this));
+    typography.writeTo(declarations(this));
     return self();
   }
 
   /// `color`, the text color. Use [CssColor#contrast()] for text on a filled background.
   default SELF textColor(CssColor color) {
-    StyleTarget.declarations(this).put(CssProperty.COLOR, color);
-    return self();
+    return put(this, CssProperty.COLOR, color);
   }
 
   /// `font-size`.
   default SELF fontSize(CssLength size) {
-    StyleTarget.declarations(this).put(CssProperty.FONT_SIZE, size);
-    return self();
+    return put(this, CssProperty.FONT_SIZE, size);
   }
 
   /// `font-family`, a stack of families or a font family token.
   default SELF fontFamily(FontStack family) {
-    StyleTarget.declarations(this).put(CssProperty.FONT_FAMILY, family);
-    return self();
+    return put(this, CssProperty.FONT_FAMILY, family);
   }
 
   /// Takes the parent's font family.
   default SELF fontFamilyInherit() {
-    StyleTarget.declarations(this).put(CssProperty.FONT_FAMILY, "inherit");
-    return self();
+    return put(this, CssProperty.FONT_FAMILY, "inherit");
   }
 
   /// `font-weight`, such as 400 or 600.
   default SELF fontWeight(int weight) {
-    StyleTarget.declarations(this).put(CssProperty.FONT_WEIGHT, Integer.toString(weight));
-    return self();
+    return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
   }
 
   /// `font-variant-numeric: tabular-nums`: equal-width digits, so columns of numbers line up.
   default SELF tabularNums() {
-    StyleTarget.declarations(this).put(CssProperty.FONT_VARIANT_NUMERIC, "tabular-nums");
-    return self();
+    return put(this, CssProperty.FONT_VARIANT_NUMERIC, "tabular-nums");
   }
 
   /// A unitless line height, a multiple of the font size.
@@ -56,37 +53,32 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
   /// A unitless line height from a number or number token.
   default SELF lineHeight(CssNumber multiple) {
-    StyleTarget.declarations(this).put(CssProperty.LINE_HEIGHT, multiple);
-    return self();
+    return put(this, CssProperty.LINE_HEIGHT, multiple);
   }
 
   /// `text-align`.
   default SELF textAlign(TextAlign alignment) {
-    StyleTarget.declarations(this).put(CssProperty.TEXT_ALIGN, alignment);
-    return self();
+    return put(this, CssProperty.TEXT_ALIGN, alignment);
   }
 
   /// `text-wrap`: [TextWrap#BALANCE] for headings, [TextWrap#PRETTY] for body text.
   default SELF textWrap(TextWrap wrap) {
-    StyleTarget.declarations(this).put(CssProperty.TEXT_WRAP, wrap);
-    return self();
+    return put(this, CssProperty.TEXT_WRAP, wrap);
   }
 
   /// `white-space`.
   default SELF whiteSpace(WhiteSpace mode) {
-    StyleTarget.declarations(this).put(CssProperty.WHITE_SPACE, mode);
-    return self();
+    return put(this, CssProperty.WHITE_SPACE, mode);
   }
 
   /// `text-decoration-line: none`, such as for links styled as buttons.
   default SELF textDecorationNone() {
-    StyleTarget.declarations(this).put(CssProperty.TEXT_DECORATION_LINE, "none");
-    return self();
+    return put(this, CssProperty.TEXT_DECORATION_LINE, "none");
   }
 
   /// Underlines at `offset` from the baseline; color and thickness come from the cascade.
   default SELF textDecorationUnderline(CssLength offset) {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.TEXT_DECORATION_LINE, "underline")
         .put(CssProperty.TEXT_UNDERLINE_OFFSET, offset);
     return self();
@@ -97,7 +89,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   /// The text takes `TEXT_PRIMARY`, the color the theme contrast check measures on the tint, so a
   /// highlighted `<mark>` does not keep the browser's fixed mark color.
   default SELF highlight(Tone tone) {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.BACKGROUND, Tint.HIGHLIGHT.fill(tone))
         .put(CssProperty.COLOR, Tokens.TEXT_PRIMARY)
         .put(CssProperty.PADDING_INLINE, Tokens.SPACE_1)
@@ -114,7 +106,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   /// `text-decoration-skip-ink: auto`. [#textDecorationUnderline(CssLength)] sets only the offset,
   /// keeping the cascade's color and thickness.
   default SELF underline(UnderlineStyle lineStyle, CssColor color) {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.TEXT_DECORATION_LINE, "underline")
         .put(CssProperty.TEXT_DECORATION_STYLE, lineStyle)
         .put(CssProperty.TEXT_DECORATION_COLOR, color)
@@ -131,7 +123,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
   /// A solid strikethrough in `color`, `0.09em` thick.
   default SELF strikethrough(CssColor color) {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.TEXT_DECORATION_LINE, "line-through")
         .put(CssProperty.TEXT_DECORATION_STYLE, UnderlineStyle.SOLID)
         .put(CssProperty.TEXT_DECORATION_COLOR, color)

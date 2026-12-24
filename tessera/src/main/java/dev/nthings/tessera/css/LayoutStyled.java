@@ -1,249 +1,206 @@
 package dev.nthings.tessera.css;
 
+import static dev.nthings.tessera.css.StyleTarget.declarations;
+import static dev.nthings.tessera.css.StyleTarget.put;
+
 /// Display, positioning, flex and grid layout, sizing, overflow, and containers. Part of [Styled].
 ///
 /// @param <SELF> concrete element or style builder type
 interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF> {
 
-  /// Sets `display`, `flex-direction`, `flex-wrap`, `align-items` and `gap` from `layout`. A later
-  /// call that sets one of those (e.g. [#gap(CssLength)]) replaces only that declaration.
-  default SELF layout(FlexLayout layout) {
-    layout.writeTo(StyleTarget.declarations(this));
-    return self();
-  }
-
   /// `display: flex`.
   default SELF flex() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, FlexLayout.Display.FLEX);
-    return self();
+    return put(this, CssProperty.DISPLAY, "flex");
   }
 
   /// `display: inline-flex`.
   default SELF inlineFlex() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, FlexLayout.Display.INLINE_FLEX);
-    return self();
+    return put(this, CssProperty.DISPLAY, "inline-flex");
   }
 
   /// `display: grid`.
   default SELF grid() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, "grid");
-    return self();
+    return put(this, CssProperty.DISPLAY, "grid");
   }
 
   /// `display: block`.
   default SELF block() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, "block");
-    return self();
+    return put(this, CssProperty.DISPLAY, "block");
   }
 
   /// `display: inline-block`.
   default SELF inlineBlock() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, "inline-block");
-    return self();
+    return put(this, CssProperty.DISPLAY, "inline-block");
   }
 
   /// Sets `display: none`, removing the element from layout and the accessibility tree.
   default SELF hidden() {
-    StyleTarget.declarations(this).put(CssProperty.DISPLAY, "none");
-    return self();
+    return put(this, CssProperty.DISPLAY, "none");
   }
 
   /// `position: relative`.
   default SELF relative() {
-    StyleTarget.declarations(this).put(CssProperty.POSITION, "relative");
-    return self();
+    return put(this, CssProperty.POSITION, "relative");
   }
 
   /// `position: absolute`.
   default SELF absolute() {
-    StyleTarget.declarations(this).put(CssProperty.POSITION, "absolute");
-    return self();
+    return put(this, CssProperty.POSITION, "absolute");
   }
 
   /// `position: fixed`.
   default SELF fixed() {
-    StyleTarget.declarations(this).put(CssProperty.POSITION, "fixed");
-    return self();
+    return put(this, CssProperty.POSITION, "fixed");
   }
 
   /// `position: sticky`.
   default SELF sticky() {
-    StyleTarget.declarations(this).put(CssProperty.POSITION, "sticky");
-    return self();
+    return put(this, CssProperty.POSITION, "sticky");
   }
 
   /// `inset`: all four insets. Removes the per-side insets.
   default SELF inset(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INSET, length);
-    return self();
+    return put(this, CssProperty.INSET, length);
   }
 
   /// `inset-block-start`.
   default SELF insetBlockStart(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INSET_BLOCK_START, length);
-    return self();
+    return put(this, CssProperty.INSET_BLOCK_START, length);
   }
 
   /// `inset-block-end`.
   default SELF insetBlockEnd(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INSET_BLOCK_END, length);
-    return self();
+    return put(this, CssProperty.INSET_BLOCK_END, length);
   }
 
   /// `inset-inline-start`.
   default SELF insetInlineStart(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INSET_INLINE_START, length);
-    return self();
+    return put(this, CssProperty.INSET_INLINE_START, length);
   }
 
   /// `inset-inline-end`.
   default SELF insetInlineEnd(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INSET_INLINE_END, length);
-    return self();
+    return put(this, CssProperty.INSET_INLINE_END, length);
   }
 
   /// `z-index`.
   default SELF zIndex(int level) {
-    StyleTarget.declarations(this).put(CssProperty.Z_INDEX, Integer.toString(level));
-    return self();
+    return put(this, CssProperty.Z_INDEX, Integer.toString(level));
   }
 
   /// `overflow` on both axes. Removes [#overflowX(Overflow)] and [#overflowY(Overflow)].
   default SELF overflow(Overflow overflow) {
-    StyleTarget.declarations(this).put(CssProperty.OVERFLOW, overflow);
-    return self();
+    return put(this, CssProperty.OVERFLOW, overflow);
   }
 
   /// `overflow-x`.
   default SELF overflowX(Overflow overflow) {
-    StyleTarget.declarations(this).put(CssProperty.OVERFLOW_X, overflow);
-    return self();
+    return put(this, CssProperty.OVERFLOW_X, overflow);
   }
 
   /// `overflow-y`.
   default SELF overflowY(Overflow overflow) {
-    StyleTarget.declarations(this).put(CssProperty.OVERFLOW_Y, overflow);
-    return self();
+    return put(this, CssProperty.OVERFLOW_Y, overflow);
   }
 
   /// `list-style: none`, removing list markers.
   default SELF listStyleNone() {
-    StyleTarget.declarations(this).put(CssProperty.LIST_STYLE, "none");
-    return self();
+    return put(this, CssProperty.LIST_STYLE, "none");
   }
 
   /// `counter-reset: <counter>`, starting the counter at 0 on this element.
   default SELF counterReset(Counter counter) {
-    StyleTarget.declarations(this).put(CssProperty.COUNTER_RESET, counter);
-    return self();
+    return put(this, CssProperty.COUNTER_RESET, counter);
   }
 
   /// `counter-increment: <counter>`, adding 1 to the counter on this element.
   default SELF counterIncrement(Counter counter) {
-    StyleTarget.declarations(this).put(CssProperty.COUNTER_INCREMENT, counter);
-    return self();
+    return put(this, CssProperty.COUNTER_INCREMENT, counter);
   }
 
   /// Generated content of a `::before`, `::after` or `::scroll-button()` pseudo-element.
   default SELF content(CssContent content) {
-    StyleTarget.declarations(this).put(CssProperty.CONTENT, content);
-    return self();
+    return put(this, CssProperty.CONTENT, content);
   }
 
   /// `flex-direction: row`.
   default SELF flexRow() {
-    StyleTarget.declarations(this).put(CssProperty.FLEX_DIRECTION, FlexLayout.Direction.ROW);
-    return self();
+    return put(this, CssProperty.FLEX_DIRECTION, "row");
   }
 
   /// `flex-direction: column`.
   default SELF flexCol() {
-    StyleTarget.declarations(this).put(CssProperty.FLEX_DIRECTION, FlexLayout.Direction.COLUMN);
-    return self();
+    return put(this, CssProperty.FLEX_DIRECTION, "column");
   }
 
   /// `flex-wrap: wrap`.
   default SELF flexWrap() {
-    StyleTarget.declarations(this).put(CssProperty.FLEX_WRAP, FlexLayout.Wrap.WRAP);
-    return self();
+    return put(this, CssProperty.FLEX_WRAP, "wrap");
   }
 
   /// `align-items: flex-start`.
   default SELF itemsStart() {
-    StyleTarget.declarations(this).put(CssProperty.ALIGN_ITEMS, FlexLayout.Align.START);
-    return self();
+    return put(this, CssProperty.ALIGN_ITEMS, "flex-start");
   }
 
   /// `align-items: center`.
   default SELF itemsCenter() {
-    StyleTarget.declarations(this).put(CssProperty.ALIGN_ITEMS, FlexLayout.Align.CENTER);
-    return self();
+    return put(this, CssProperty.ALIGN_ITEMS, "center");
   }
 
   /// `align-items: flex-end`.
   default SELF itemsEnd() {
-    StyleTarget.declarations(this).put(CssProperty.ALIGN_ITEMS, FlexLayout.Align.END);
-    return self();
+    return put(this, CssProperty.ALIGN_ITEMS, "flex-end");
   }
 
   /// `align-items: stretch`.
   default SELF itemsStretch() {
-    StyleTarget.declarations(this).put(CssProperty.ALIGN_ITEMS, FlexLayout.Align.STRETCH);
-    return self();
+    return put(this, CssProperty.ALIGN_ITEMS, "stretch");
   }
 
   /// `align-items: baseline`.
   default SELF itemsBaseline() {
-    StyleTarget.declarations(this).put(CssProperty.ALIGN_ITEMS, FlexLayout.Align.BASELINE);
-    return self();
+    return put(this, CssProperty.ALIGN_ITEMS, "baseline");
   }
 
   /// `justify-content: flex-start`.
   default SELF justifyStart() {
-    StyleTarget.declarations(this).put(CssProperty.JUSTIFY_CONTENT, "flex-start");
-    return self();
+    return put(this, CssProperty.JUSTIFY_CONTENT, "flex-start");
   }
 
   /// `justify-content: center`.
   default SELF justifyCenter() {
-    StyleTarget.declarations(this).put(CssProperty.JUSTIFY_CONTENT, "center");
-    return self();
+    return put(this, CssProperty.JUSTIFY_CONTENT, "center");
   }
 
   /// `justify-content: flex-end`.
   default SELF justifyEnd() {
-    StyleTarget.declarations(this).put(CssProperty.JUSTIFY_CONTENT, "flex-end");
-    return self();
+    return put(this, CssProperty.JUSTIFY_CONTENT, "flex-end");
   }
 
   /// `justify-content: space-between`.
   default SELF justifyBetween() {
-    StyleTarget.declarations(this).put(CssProperty.JUSTIFY_CONTENT, "space-between");
-    return self();
+    return put(this, CssProperty.JUSTIFY_CONTENT, "space-between");
   }
 
   /// `flex-grow`.
   default SELF flexGrow(int factor) {
-    StyleTarget.declarations(this).put(CssProperty.FLEX_GROW, Integer.toString(factor));
-    return self();
+    return put(this, CssProperty.FLEX_GROW, Integer.toString(factor));
   }
 
   /// `flex-shrink`.
   default SELF flexShrink(int factor) {
-    StyleTarget.declarations(this).put(CssProperty.FLEX_SHRINK, Integer.toString(factor));
-    return self();
+    return put(this, CssProperty.FLEX_SHRINK, Integer.toString(factor));
   }
 
   /// `grid-template-columns`.
   default SELF gridColumns(TrackList tracks) {
-    StyleTarget.declarations(this).put(CssProperty.GRID_TEMPLATE_COLUMNS, tracks);
-    return self();
+    return put(this, CssProperty.GRID_TEMPLATE_COLUMNS, tracks);
   }
 
   /// `grid-template-rows`.
   default SELF gridRows(TrackList tracks) {
-    StyleTarget.declarations(this).put(CssProperty.GRID_TEMPLATE_ROWS, tracks);
-    return self();
+    return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);
   }
 
   /// Sets `display: grid` with rows inherited from the parent grid (`subgrid`), spanning
@@ -254,14 +211,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
 
   /// `grid-column`: where this item sits among its grid's columns.
   default SELF gridColumn(GridPlacement placement) {
-    StyleTarget.declarations(this).put(CssProperty.GRID_COLUMN, placement);
-    return self();
+    return put(this, CssProperty.GRID_COLUMN, placement);
   }
 
   /// `grid-row`: where this item sits among its grid's rows.
   default SELF gridRow(GridPlacement placement) {
-    StyleTarget.declarations(this).put(CssProperty.GRID_ROW, placement);
-    return self();
+    return put(this, CssProperty.GRID_ROW, placement);
   }
 
   /// Spans `columns` grid columns. Throws IllegalArgumentException if `columns` is below 1.
@@ -281,63 +236,57 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
 
   /// `gap` between rows and columns. Removes [#rowGap(CssLength)] and [#colGap(CssLength)].
   default SELF gap(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.GAP, length);
-    return self();
+    return put(this, CssProperty.GAP, length);
   }
 
   /// `row-gap`.
   default SELF rowGap(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.ROW_GAP, length);
-    return self();
+    return put(this, CssProperty.ROW_GAP, length);
   }
 
   /// `column-gap`.
   default SELF colGap(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.COLUMN_GAP, length);
-    return self();
+    return put(this, CssProperty.COLUMN_GAP, length);
   }
 
   /// `inline-size`, the logical width.
   default SELF inlineSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.INLINE_SIZE, length);
-    return self();
+    return put(this, CssProperty.INLINE_SIZE, length);
   }
 
   /// `block-size`, the logical height.
   default SELF blockSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.BLOCK_SIZE, length);
-    return self();
+    return put(this, CssProperty.BLOCK_SIZE, length);
   }
 
   /// `min-inline-size`.
   default SELF minInlineSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MIN_INLINE_SIZE, length);
-    return self();
+    return put(this, CssProperty.MIN_INLINE_SIZE, length);
   }
 
   /// `max-inline-size`.
   default SELF maxInlineSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MAX_INLINE_SIZE, length);
-    return self();
+    return put(this, CssProperty.MAX_INLINE_SIZE, length);
   }
 
   /// `min-block-size`.
   default SELF minBlockSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MIN_BLOCK_SIZE, length);
-    return self();
+    return put(this, CssProperty.MIN_BLOCK_SIZE, length);
   }
 
   /// `max-block-size`.
   default SELF maxBlockSize(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MAX_BLOCK_SIZE, length);
-    return self();
+    return put(this, CssProperty.MAX_BLOCK_SIZE, length);
   }
 
-  /// `aspect-ratio`. On an `<img>`, it also satisfies the `image-dimensions` check in place of
-  /// `width` and `height` attributes.
-  default SELF aspectRatio(AspectRatio ratio) {
-    StyleTarget.declarations(this).put(CssProperty.ASPECT_RATIO, ratio);
-    return self();
+  /// `aspect-ratio: <width> / <height>`, such as `16 / 9`. On an `<img>`, it also satisfies the
+  /// `image-dimensions` check in place of `width` and `height` attributes. Throws
+  /// IllegalArgumentException unless both terms are positive.
+  default SELF aspectRatio(int width, int height) {
+    if (width < 1 || height < 1) {
+      throw new IllegalArgumentException("Aspect ratio terms must be positive");
+    }
+    return put(this, CssProperty.ASPECT_RATIO, width + " / " + height);
   }
 
   /// Lets the browser skip laying out and painting this element's contents while they are far from
@@ -352,7 +301,7 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// positioned descendants. Its inline size comes from its container, so use it on block-level
   /// sections stacked in the block direction rather than on shrink-to-fit items.
   default SELF contentVisibilityAuto(CssLength intrinsicBlockSize) {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.CONTENT_VISIBILITY, "auto")
         .put(CssProperty.CONTAIN_INTRINSIC_BLOCK_SIZE, "auto " + intrinsicBlockSize.toCss());
     return self();
@@ -360,8 +309,7 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
 
   /// `object-fit`, for images and other replaced content.
   default SELF objectFit(ObjectFit fit) {
-    StyleTarget.declarations(this).put(CssProperty.OBJECT_FIT, fit);
-    return self();
+    return put(this, CssProperty.OBJECT_FIT, fit);
   }
 
   /// Makes this element `container`: sets the `container` shorthand to its name, if any, and its
@@ -370,14 +318,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// (an inline-size container does not size to its content), so declare it only where queries need
   /// it.
   default SELF container(Container container) {
-    StyleTarget.declarations(this).put(CssProperty.CONTAINER, container.toCss());
-    return self();
+    return put(this, CssProperty.CONTAINER, container.toCss());
   }
 
   /// `container: none`: this element stops being a size or scroll-state container, so descendants'
   /// queries look past it. Use it to undo a container a component declares.
   default SELF containerNone() {
-    StyleTarget.declarations(this).put(CssProperty.CONTAINER, "none");
-    return self();
+    return put(this, CssProperty.CONTAINER, "none");
   }
 }

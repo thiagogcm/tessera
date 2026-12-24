@@ -18,7 +18,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.FlexLayout;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.document.DocumentElement;
@@ -233,9 +232,10 @@ public final class Catalog {
             .closeLabel("Got it");
     return DocumentElement.of(
             div()
-                .layout(
-                    FlexLayout.row(
-                        CssLength.rem(0.75), FlexLayout.Align.CENTER, FlexLayout.Wrap.WRAP))
+                .flex()
+                .flexWrap()
+                .itemsCenter()
+                .gap(CssLength.rem(0.75))
                 .child(
                     Button.of("Open modal").command(modal.dialogRef(), BuiltinCommand.SHOW_MODAL)))
         .child(Documents.deferred(modal, 10));
@@ -256,9 +256,9 @@ public final class Catalog {
   private static IntoElement togglePopover() {
     var panel = ElementRef.scoped("panel");
     return div()
-        .layout(
-            FlexLayout.column(
-                CssLength.rem(0.75), FlexLayout.Align.STRETCH, FlexLayout.Wrap.NOWRAP))
+        .flex()
+        .flexCol()
+        .gap(CssLength.rem(0.75))
         .children(
             Button.of("Toggle popover").command(panel, BuiltinCommand.TOGGLE_POPOVER),
             Demo.surface(
@@ -285,9 +285,9 @@ public final class Catalog {
         .inlineSize(CssLength.pct(100))
         .child(
             div()
-                .layout(
-                    FlexLayout.row(
-                        CssLength.rem(0.75), FlexLayout.Align.CENTER, FlexLayout.Wrap.NOWRAP))
+                .flex()
+                .itemsCenter()
+                .gap(CssLength.rem(0.75))
                 .minInlineSize(CssLength.rem(48))
                 .children(
                     Button.of("Save"),

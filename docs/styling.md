@@ -92,7 +92,7 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
-## Share rules and flex layouts
+## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:
 
@@ -103,23 +103,17 @@ Elements.div().styles(card).on(State.HOVER, s -> s.bg(Tokens.SURFACE_SUBTLE));
 scope.select(":scope > article", card);
 ```
 
-Configure flex containers with `FlexLayout` while keeping semantic HTML tags:
+A `StyleBlock` also names a flex layout to reuse, and later calls on the element still refine it:
 
 ```java
-var links = FlexLayout.row(Tokens.SPACE_4, FlexLayout.Align.CENTER, FlexLayout.Wrap.WRAP);
-var stack = FlexLayout.column(Tokens.SPACE_4, FlexLayout.Align.STRETCH, FlexLayout.Wrap.NOWRAP);
+StyleBlock row = s -> s.flex().flexWrap().itemsCenter().gap(Tokens.SPACE_4);
 
-Elements.section()
-    .layout(stack)
-    .children(
-        Elements.nav()
-            .layout(links)
-            .ariaLabel("Site navigation")
-            .children(Elements.a("/").text("Home"), Elements.a("/guide/").text("Guide")),
-        Elements.p().text("Introduction"));
+Elements.nav()
+    .styles(row)
+    .gap(Tokens.SPACE_2)
+    .ariaLabel("Site navigation")
+    .children(Elements.a("/").text("Home"), Elements.a("/guide/").text("Guide"));
 ```
-
-Use `inlineRow` and `inlineColumn` for `inline-flex`. A subsequent property call such as `gap(...)` overrides that property on the element without mutating the shared `FlexLayout`.
 
 For a scrolling panel inside a fixed-height column, give the column a block size and configure the inner panel with `flexGrow(1)`, `flexShrink(1)`, `minBlockSize(CssLength.zero())`, and `overflowY(Overflow.AUTO)`.
 
@@ -142,7 +136,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | --- | --- |
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
 | `State` | A pseudo-class, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
-| `GroupState` | An enclosing element marked with the `Group` in that state, in the same state order. |
+| `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
 Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.

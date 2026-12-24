@@ -11,7 +11,6 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.css.AspectRatio;
 import dev.nthings.tessera.document.components.HeroImage;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.stream.Stream;
@@ -33,7 +32,7 @@ class ImageTest {
             HeroImage.of(
                 Image.of("/assets/hero-banner.webp", "Hero Banner")
                     .dimensions(1280, 720)
-                    .element(img -> img.aspectRatio(AspectRatio.of(16, 9)))),
+                    .element(img -> img.aspectRatio(16, 9))),
             Image.of("/assets/thumbnail.webp", "Thumbnail").dimensions(400, 300));
 
     var hero = page.element("img[alt=\"Hero Banner\"]");

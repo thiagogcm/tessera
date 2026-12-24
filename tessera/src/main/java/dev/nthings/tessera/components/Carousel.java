@@ -26,8 +26,8 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Overscroll;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.ScrollAxis;
 import dev.nthings.tessera.css.ScrollMarkerGroup;
-import dev.nthings.tessera.css.ScrollSnap;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.SnapAlign;
 import dev.nthings.tessera.css.TextWrap;
@@ -147,7 +147,7 @@ public final class Carousel extends BuiltinComponent implements FluentBuilder<Ca
                 .flex()
                 .gap(Tokens.SPACE_4)
                 .overflowX(Overflow.AUTO)
-                .scrollSnapType(ScrollSnap.mandatory(ScrollSnap.Axis.X))
+                .scrollSnapMandatory(ScrollAxis.X)
                 .scrollMarkerGroup(ScrollMarkerGroup.AFTER)
                 .overscrollBehaviorX(Overscroll.CONTAIN)
                 .scrollbarWidthNone()
@@ -249,7 +249,7 @@ public final class Carousel extends BuiltinComponent implements FluentBuilder<Ca
                                     Animatable.INLINE_SIZE,
                                     Animatable.BACKGROUND_COLOR)))
                     .on(
-                        ITEM.snapped(Container.Axis.X),
+                        ITEM.snapped(ScrollAxis.X),
                         c ->
                             c.select(
                                 ":scope > .carousel-item > .carousel-card",

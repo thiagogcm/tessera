@@ -38,15 +38,6 @@ public final class Container {
     INLINE_END
   }
 
-  /// A scroll axis a snap target can be snapped on, for [#snapped(Axis)].
-  public enum Axis implements CssKeyword {
-    X,
-    Y,
-    BLOCK,
-    INLINE,
-    BOTH
-  }
-
   private final @Nullable String name;
   private final Set<Type> types;
 
@@ -95,7 +86,7 @@ public final class Container {
   }
 
   /// Matches while the container is a snap target snapped on `axis`: `scroll-state(snapped: axis)`.
-  public Condition.Query snapped(Axis axis) {
+  public Condition.Query snapped(ScrollAxis axis) {
     return query("scroll-state(snapped: " + axis.toCss() + ")");
   }
 

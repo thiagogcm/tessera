@@ -78,13 +78,6 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return put(property, CssText.joined(", ", values));
   }
 
-  Declarations put(CssProperty property, CssValue first, CssValue... rest) {
-    var values = new ArrayList<CssValue>(rest.length + 1);
-    values.add(first);
-    values.addAll(List.of(rest));
-    return put(property, values);
-  }
-
   /// Defines `property` on the elements this style applies to, as `--name: value`.
   public Declarations customProperty(CustomProperty property, CssValue value) {
     customProperties.put(property.toCss(), value.toCss());

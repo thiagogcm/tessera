@@ -235,7 +235,7 @@ class ThemeContrastTest {
           .contains(
               "--text-muted (#979fab) on --surface-subtle (#ebeff5) has a contrast ratio of 2.30:1"
                   + " in the light scheme, below the WCAG AA minimum of 4.5:1 for text in table"
-                  + " headers, code captions and neutral badges");
+                  + " headers and code captions");
       assertThat(theme.contrastDiagnostics())
           .allSatisfy(diagnostic -> {
             assertThat(diagnostic.rule()).isEqualTo("theme-contrast");

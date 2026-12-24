@@ -46,7 +46,7 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
         div()
             .inlineFlex()
             .child(
-                IconButton.of("Color scheme: system", icons)
+                Button.icon("Color scheme: system", icons)
                     .toTagElement()
                     .attr("data-color-scheme-toggle", ""));
     AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;

@@ -318,7 +318,7 @@ class MarkdownTest {
 
       var blocks = dom.select(".code-block-wrapper");
       assertThat(blocks).hasSize(2);
-      assertThat(blocks.get(0).select(".badge-label").text()).isEqualTo("java");
+      assertThat(blocks.get(0).select(".code-header").text()).isEqualTo("java");
       assertThat(blocks.get(0).select(".code-line").eachText()).containsExactly("class A {}");
       assertThat(blocks.get(1).select(".code-line").eachText()).containsExactly("plain");
     }

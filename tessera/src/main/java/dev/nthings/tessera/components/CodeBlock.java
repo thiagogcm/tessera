@@ -212,7 +212,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         header.child(span());
       }
       if (language != null) {
-        header.child(Badge.of(language).pill().size(Size.SM));
+        header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
       }
       wrapper.child(header);
     }

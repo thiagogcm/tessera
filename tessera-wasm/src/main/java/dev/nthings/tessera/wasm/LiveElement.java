@@ -38,7 +38,7 @@ public final class LiveElement implements LiveTree, FluentBuilder<LiveElement> {
   }
 
   /// Wraps `host`, whose attributes, styles and children are read on each render. Accepts
-  /// [TagElement] and tag-backed components such as `Button`, `IconButton`, and `Image`.
+  /// [TagElement] and tag-backed components such as `Button` and `Image`.
   public static LiveElement of(TagHost host) {
     return new LiveElement(host.toTagElement());
   }

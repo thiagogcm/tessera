@@ -9,7 +9,6 @@ import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Forms;
-import dev.nthings.tessera.components.IconButton;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -123,7 +122,7 @@ public final class Catalog {
             "Button.of(\"Delete\").tone(Tone.DANGER).disabled();",
             "Button.of(\"Publishing\").busy();",
             "Button.of(\"Edit\").size(Size.SM);",
-            "IconButton.of(\"Refresh\", span().text(\"↻\"));"),
+            "Button.icon(\"Refresh\", span().text(\"↻\"));"),
         List.of(
             variant("primary", "Primary", true, Catalog::primary),
             variant("disabled", "Disabled", true, Catalog::disabled),
@@ -172,7 +171,8 @@ public final class Catalog {
         List.of("role=\"switch\"", "appearance: none", ":checked"),
         List.of(
             "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\"));",
-            "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\").initialChecked(true));"),
+            "Forms.switchField(\"Weekly digest\","
+                + " Forms.switchInput(\"notify_digest\").initialChecked(true));"),
         List.of(
             variant("off", "Off", true, Catalog::digestOff),
             variant("on", "On", false, Catalog::digestOn)));
@@ -220,7 +220,7 @@ public final class Catalog {
   }
 
   private static IntoElement icon() {
-    return IconButton.of("Refresh", span().text("↻"));
+    return Button.icon("Refresh", span().text("↻"));
   }
 
   private static DocumentContent closedModal() {

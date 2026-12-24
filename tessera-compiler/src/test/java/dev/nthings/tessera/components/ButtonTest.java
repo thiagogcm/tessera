@@ -75,7 +75,7 @@ class ButtonTest {
   @Test
   @DisplayName("an icon button is named by its label and hides its glyph")
   void iconButtonKeepsName() {
-    var page = renderMain(IconButton.of("Dismiss", span().text("×")));
+    var page = renderMain(Button.icon("Dismiss", span().text("×")));
 
     var dismiss = button(page, "Dismiss");
     assertThat(dismiss).hasAttribute("type", "button");
@@ -91,7 +91,7 @@ class ButtonTest {
             Button.of("Save")
                 .id(ElementRef.scoped("save"))
                 .command(panel, BuiltinCommand.TOGGLE_POPOVER),
-            IconButton.of("Refresh", span().text("↻")).id(ElementRef.scoped("refresh")),
+            Button.icon("Refresh", span().text("↻")).id(ElementRef.scoped("refresh")),
             div().id(panel).popover(PopoverMode.AUTO).text("Saved"));
   }
 
@@ -115,7 +115,7 @@ class ButtonTest {
         renderMain(
             Button.of("Save").busy().disabled(),
             Button.of("Publish draft", span().text("Publish")).busy(),
-            IconButton.of("Refresh", span().text("↻")).busy().disabled());
+            Button.icon("Refresh", span().text("↻")).busy().disabled());
 
     assertThat(page.elements("button[aria-busy=true]"))
         .extracting(button -> AccessibleText.name(button) + " " + button.hasAttr("disabled"))

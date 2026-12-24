@@ -114,7 +114,7 @@ A backend checks a `Theme` once, where it accepts it, before anything renders:
 
 ```text
 [theme-contrast] the solid accent label color (#ffffff) on --accent-primary (#008c2f) has a contrast ratio of 4.36:1 in the light scheme, below the WCAG AA minimum of 4.5:1 for text in accent solid buttons and badges
-  Fix: Darken --accent-primary in the light scheme until the solid accent label color on it reaches 4.5:1. Use CssColor.lightDark(light, dark) to give a token separate light and dark values.
+  Fix: To reach 4.5:1 in the light scheme, darken --accent-primary. Use CssColor.lightDark(light, dark) to give a token separate light and dark values.
 ```
 
 | Rule | Reported when |

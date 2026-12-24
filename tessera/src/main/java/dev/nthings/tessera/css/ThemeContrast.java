@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /// The text and surface color pairs built-in components draw from theme tokens, and the WCAG AA
@@ -50,13 +49,13 @@ final class ThemeContrast {
     }
   }
 
-  /// A text color. `token` is the one an author overrides to fix it, or null when the color is a
-  /// component constant such as a solid fill's label color.
-  private record Ink(CssColor color, DesignToken.@Nullable Color token, String label) {}
+  /// A text color. An author fixes a token by overriding it; any other color is a component
+  /// constant, such as a solid fill's label color.
+  private record Ink(CssColor color, String label) {}
 
-  /// The layers beneath the text, painted upward from the page canvas. `token` is the one an author
-  /// overrides to fix it, or null for a tint whose fix is the text color.
-  private record Surface(List<CssColor> layers, DesignToken.@Nullable Color token, String label) {}
+  /// The layers beneath the text, painted upward from the page canvas. An author fixes a surface
+  /// whose top layer is a token by overriding it; the fix of a tint is its text color.
+  private record Surface(List<CssColor> layers, String label) {}
 
   private record Pair(Ink ink, Surface surface, String use) {}
 
@@ -90,9 +89,6 @@ final class ThemeContrast {
     private final Theme theme;
     private final Scheme scheme;
     private final Map<String, ColorMath.@Nullable Lab> tokens = new HashMap<>();
-
-    /// The tokens being resolved, so a cycle resolves to null as CSS makes it invalid.
-    private final Set<String> visiting = new HashSet<>();
 
     Colors(Theme theme, Scheme scheme) {
       this.theme = theme;
@@ -155,42 +151,34 @@ final class ThemeContrast {
       };
     }
 
-    /// A token's color, resolved once. A token on an alias cycle is null, as is every token that
-    /// depends on one, so a null cached while the cycle is still being resolved is exact.
+    /// A token's color, resolved once. A token on an alias cycle is null, as CSS makes it invalid,
+    /// and so is every token that depends on one: a token reads as null while it resolves.
     private ColorMath.@Nullable Lab token(String name) {
-      if (tokens.containsKey(name)) {
-        return tokens.get(name);
+      if (!tokens.containsKey(name)) {
+        tokens.put(name, null);
+        tokens.put(name, theme.value(name) instanceof CssColor value ? resolve(value) : null);
       }
-      if (!visiting.add(name)) {
-        return null;
-      }
-      var resolved = theme.value(name) instanceof CssColor value ? resolve(value) : null;
-      visiting.remove(name);
-      tokens.put(name, resolved);
-      return resolved;
+      return tokens.get(name);
     }
   }
 
   /// A `color-mix()` weight as a share in `[0, 1]`, or null unless it is a plain percentage.
   private static @Nullable Double share(CssLength weight) {
-    return weight instanceof CssPercentage(var value) && value >= 0 && value <= 100
-        ? value / 100
+    return weight instanceof CssPercentage percentage
+            && percentage.value() >= 0
+            && percentage.value() <= 100
+        ? percentage.value() / 100
         : null;
   }
 
   private static Diagnostic diagnostic(
       Theme theme, Scheme scheme, Pair pair, Measurement measured) {
-    var inkToken = pair.ink().token();
-    var surfaceToken = pair.surface().token();
-    var inkLabel = inkToken == null ? pair.ink().label() : describe(inkToken, theme);
-    var surfaceLabel =
-        surfaceToken == null ? pair.surface().label() : describe(surfaceToken, theme);
     var message =
-        inkLabel
+        describe(pair.ink().color(), pair.ink().label(), theme)
             + " ("
             + hex(measured.text())
             + ") on "
-            + surfaceLabel
+            + describe(pair.surface().layers().getLast(), pair.surface().label(), theme)
             + " ("
             + hex(measured.surface())
             + ") has a contrast ratio of "
@@ -207,63 +195,39 @@ final class ThemeContrast {
   private static String fix(Theme theme, Scheme scheme, Pair pair, Measurement measured) {
     var textLighter =
         ColorMath.luminance(measured.text()) >= ColorMath.luminance(measured.surface());
-    var inkToken = pair.ink().token();
-    var surfaceToken = pair.surface().token();
-    var minimum = Decimals.format(TEXT_MINIMUM) + ":1";
-    var where = " in the " + scheme.label() + " scheme";
-    String advice;
-    if (inkToken != null && surfaceToken != null) {
-      advice =
-          (textLighter ? "Lighten " : "Darken ")
-              + name(inkToken)
-              + " or "
-              + (textLighter ? "darken " : "lighten ")
-              + name(surfaceToken)
-              + where
-              + " until the pair reaches "
-              + minimum
-              + ".";
-    } else if (inkToken != null) {
-      advice =
-          (textLighter ? "Lighten " : "Darken ")
-              + name(inkToken)
-              + where
-              + " until it reaches "
-              + minimum
-              + " on "
-              + pair.surface().label()
-              + ".";
-    } else {
-      var token = surfaceToken == null ? "the surface" : name(surfaceToken);
-      advice =
-          (textLighter ? "Darken " : "Lighten ")
-              + token
-              + where
-              + " until "
-              + pair.ink().label()
-              + " on it reaches "
-              + minimum
-              + ".";
+    var changes = new ArrayList<String>();
+    var flat = false;
+    if (pair.ink().color() instanceof DesignToken.Color ink) {
+      changes.add((textLighter ? "lighten " : "darken ") + name(ink));
+      flat = !(theme.value(ink.name()) instanceof CssColors.LightDark);
     }
-    var flat =
-        (inkToken != null && !(theme.value(inkToken.name()) instanceof CssColors.LightDark))
-            || (surfaceToken != null
-                && !(theme.value(surfaceToken.name()) instanceof CssColors.LightDark));
+    if (pair.surface().layers().getLast() instanceof DesignToken.Color surface) {
+      changes.add((textLighter ? "darken " : "lighten ") + name(surface));
+      flat |= !(theme.value(surface.name()) instanceof CssColors.LightDark);
+    }
+    var advice =
+        "To reach "
+            + Decimals.format(TEXT_MINIMUM)
+            + ":1 in the "
+            + scheme.label()
+            + " scheme, "
+            + String.join(" or ", changes)
+            + ".";
     return flat
         ? advice
             + " Use CssColor.lightDark(light, dark) to give a token separate light and dark values."
         : advice;
   }
 
-  /// `--name`, followed by the token it aliases in `theme`, if any.
-  private static String describe(DesignToken.Color token, Theme theme) {
-    var described = new StringBuilder(name(token));
-    var seen = new HashSet<String>();
-    seen.add(token.name());
-    var value = theme.value(token.name());
-    while (value instanceof DesignToken.Color alias && seen.add(alias.name())) {
+  /// `label`, followed by the tokens `color` aliases in `theme`, if it is a token.
+  private static String describe(CssColor color, String label, Theme theme) {
+    var described = new StringBuilder(label);
+    var seen = new HashSet<CssColor>();
+    while (color instanceof DesignToken.Color token
+        && seen.add(token)
+        && theme.value(token.name()) instanceof DesignToken.Color alias) {
       described.append(" = ").append(name(alias));
-      value = theme.value(alias.name());
+      color = alias;
     }
     return described.toString();
   }
@@ -301,8 +265,8 @@ final class ThemeContrast {
     add(pairs, ink(Tokens.ACCENT_PRIMARY), canvas, "active navigation tabs and section eyebrows");
     add(pairs, ink(Tokens.ACCENT_PRIMARY), card, "active content tabs and pager links");
     add(pairs, ink(Tokens.ACCENT_PRIMARY), subtle, "hovered pager links");
-    for (var syntax : Tokens.SYNTAX) {
-      add(pairs, ink(syntax), card, "highlighted code");
+    for (var text : Tint.CODE_HIGHLIGHT.texts(Tone.ACCENT)) {
+      add(pairs, ink(text), card, "highlighted code");
     }
 
     // Solid neutral buttons fill with primary text; solid neutral badges with muted text.
@@ -319,7 +283,7 @@ final class ThemeContrast {
       add(pairs, text, card, name + " outline badges, buttons and messages inside cards");
       add(
           pairs,
-          new Ink(tone.onSolid(), null, "the solid " + name + " label color"),
+          new Ink(tone.onSolid(), "the solid " + name + " label color"),
           on(tone.color()),
           name + " solid buttons and badges");
     }
@@ -345,7 +309,7 @@ final class ThemeContrast {
   }
 
   private static Ink ink(DesignToken.Color token) {
-    return new Ink(token, token, name(token));
+    return new Ink(token, name(token));
   }
 
   /// An opaque surface token over the page canvas.
@@ -354,11 +318,10 @@ final class ThemeContrast {
         token.equals(Tokens.SURFACE_CANVAS)
             ? List.<CssColor>of(token)
             : List.<CssColor>of(Tokens.SURFACE_CANVAS, token);
-    return new Surface(layers, token, name(token));
+    return new Surface(layers, name(token));
   }
 
-  /// `tint` in `tone` over each surface it can sit on, at each percentage it paints. Its fix is the
-  /// text color, so the surface names no token.
+  /// `tint` in `tone` over each surface it can sit on, at each percentage it paints.
   private static List<Surface> surfaces(Tint tint, Tone tone) {
     var surfaces = new ArrayList<Surface>();
     var source = name(tone.color()) + " ";
@@ -374,7 +337,7 @@ final class ThemeContrast {
           label = source + "mixed " + sample.percent() + "% into " + name(base);
         }
         layers.add(sample.fill());
-        surfaces.add(new Surface(List.copyOf(layers), null, label));
+        surfaces.add(new Surface(List.copyOf(layers), label));
       }
     }
     return surfaces;

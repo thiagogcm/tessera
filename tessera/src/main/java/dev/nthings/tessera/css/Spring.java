@@ -40,18 +40,18 @@ public final class Spring {
   /// The largest gap between the compiled curve and the exact spring position.
   private static final double TOLERANCE = 0.002;
 
-  /// Samples taken over the settling time: at least this many, and at least [#SAMPLES_PER_PERIOD]
-  /// per oscillation.
-  private static final int MIN_SAMPLES = 2000;
-
-  private static final int SAMPLES_PER_PERIOD = 128;
+  /// Samples taken over the settling time, hundreds for each oscillation of the bounciest spring.
+  private static final int SAMPLES = 2000;
 
   /// The bounce range: the least and the greatest bounce a spring accepts.
   private static final double MIN_BOUNCE = -0.5;
 
   private static final double MAX_BOUNCE = 0.7;
 
-  /// Steps of the scan that finds the settling time below its analytic upper bound.
+  /// Perceptual durations every spring in the bounce range settles within.
+  private static final int SETTLE_BOUND = 5;
+
+  /// Steps of the scan that finds the settling time below that bound.
   private static final int SETTLE_SCAN = 4096;
 
   private static final double TAU = 2 * Math.PI;
@@ -178,10 +178,9 @@ public final class Spring {
 
     /// The time after which the position stays within [#SETTLED] of the end value.
     double settlingTime() {
-      var bound = settlingBound();
       // The last scanned time still outside the band, found scanning back from the bound, then
       // the band crossing just after it.
-      var step = bound / SETTLE_SCAN;
+      var step = SETTLE_BOUND * TAU / omega / SETTLE_SCAN;
       var last = SETTLE_SCAN;
       while (last > 0 && settledAt(step * last)) {
         last--;
@@ -199,20 +198,6 @@ public final class Spring {
       return inside;
     }
 
-    /// An upper bound of the settling time: the decay envelope of an underdamped spring, or a
-    /// doubling search over the monotonic approach of the others.
-    private double settlingBound() {
-      if (zeta < 1) {
-        var amplitude = 1 / StrictMath.sqrt(1 - zeta * zeta);
-        return StrictMath.log(amplitude / SETTLED) / (zeta * omega);
-      }
-      var bound = 1 / omega;
-      while (!settledAt(bound)) {
-        bound *= 2;
-      }
-      return bound;
-    }
-
     private boolean settledAt(double seconds) {
       return Math.abs(1 - position(seconds)) < SETTLED;
     }
@@ -221,28 +206,26 @@ public final class Spring {
     /// within [#TOLERANCE] of the exact position. Stops are rounded before they are checked, so the
     /// rounding stays inside the tolerance too.
     Easing compile(double seconds) {
-      var periods = zeta < 1 ? seconds * omega * StrictMath.sqrt(1 - zeta * zeta) / TAU : 0;
-      var samples = (int) Math.max(MIN_SAMPLES, Math.ceil(periods * SAMPLES_PER_PERIOD));
-      var exact = new double[samples + 1];
-      var rounded = new double[samples + 1];
-      for (var i = 0; i <= samples; i++) {
-        exact[i] = position(seconds * i / samples);
+      var exact = new double[SAMPLES + 1];
+      var rounded = new double[SAMPLES + 1];
+      for (var i = 0; i <= SAMPLES; i++) {
+        exact[i] = position(seconds * i / SAMPLES);
         // The nearest thousandth, which Decimals.format then writes exactly.
         rounded[i] = Math.rint(exact[i] * 1000) / 1000;
       }
       rounded[0] = 0;
-      rounded[samples] = 1;
+      rounded[SAMPLES] = 1;
 
       var css = new StringBuilder("linear(0");
       var from = 0;
-      while (from < samples) {
+      while (from < SAMPLES) {
         // Extends the line from `from` while its slope to the next rounded stop stays within the
         // window of slopes that keep every sample between them within TOLERANCE.
         var start = rounded[from];
         var low = Double.NEGATIVE_INFINITY;
         var high = Double.POSITIVE_INFINITY;
         var to = from + 1;
-        while (to < samples) {
+        while (to < SAMPLES) {
           var span = to - from;
           low = Math.max(low, (exact[to] - TOLERANCE - start) / span);
           high = Math.min(high, (exact[to] + TOLERANCE - start) / span);
@@ -252,11 +235,11 @@ public final class Spring {
           }
           to++;
         }
-        if (to < samples) {
+        if (to < SAMPLES) {
           css.append(", ")
               .append(Decimals.format(rounded[to]))
               .append(' ')
-              .append(Decimals.format(100.0 * to / samples))
+              .append(Decimals.format(100.0 * to / SAMPLES))
               .append('%');
         }
         from = to;

@@ -32,9 +32,6 @@ jobs:
         with:
           just-version: '1.59.0'
 
-      - name: Verify zero @SuppressWarnings
-        run: just no-suppress-warnings
-
       - name: Install Playwright Browsers and System Dependencies
         run: just browsers --with-deps
 

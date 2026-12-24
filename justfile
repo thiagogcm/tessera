@@ -76,7 +76,7 @@ browsers options="":
 
 # Canonical gate: unit tests, browser E2E, strict compilation, coverage, and quality checks.
 [group('test')]
-verify:
+verify: no-suppress-warnings
     {{mvn}} clean verify
 
 # --- Quality ------------------------------------------------------------------
@@ -96,11 +96,12 @@ format-check:
 no-suppress-warnings:
     #!/usr/bin/env bash
     set -euo pipefail
-    if rg -n '@SuppressWarnings' tessera/src tessera-compiler/src tessera-markdown/src tessera-showcase/src tessera-wasm/src tessera-wasm-showcase/src; then
+    found="$(git grep --untracked -n '@SuppressWarnings' -- '*/src/*' || [ $? -eq 1 ])"
+    if [ -n "$found" ]; then
+        echo "$found" >&2
         echo "ERROR: @SuppressWarnings is forbidden in tessera." >&2
         exit 1
     fi
-    echo "OK: Zero @SuppressWarnings found."
 
 # Report the versions of the tools used by the build.
 [group('quality')]
@@ -125,7 +126,7 @@ set-version version:
 
 # Verify the JVM reactor and stage the two published modules locally.
 [group('release')]
-stage:
+stage: no-suppress-warnings
     {{mvn}} -Ppublication clean deploy
 
 [group('release')]

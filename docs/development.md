@@ -43,7 +43,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | Print local tool versions | `just doctor` |
 | Remove Maven build outputs | `just clean` |
 
-`just verify` executes `./mvnw -B -ntp clean verify`:
+`just verify` checks for forbidden `@SuppressWarnings` annotations, then executes `./mvnw -B -ntp clean verify`:
 
 1. Surefire runs unit tests on the classpath during `test`, while module-boundary tests invoke `javac` on the module path to verify consumer access.
 2. Failsafe runs Playwright browser integration tests (`*IT`) during `integration-test` and checks outcomes at `verify`.

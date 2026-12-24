@@ -3,7 +3,6 @@ package dev.nthings.tessera.compiler;
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.Theme;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
 /// (default theme, inline CSS and scripts) or [#forSite()] (default theme, external assets under
@@ -89,26 +88,5 @@ public final class Compiler {
             document.seo().canonicalUrl(),
             new BundlePublication(OutputMode.inline()));
     return PageTree.of(page.headNodes(), page.bodyNodes());
-  }
-
-  public Theme theme() {
-    return theme;
-  }
-
-  public OutputMode outputMode() {
-    return outputMode;
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return this == other
-        || (other instanceof Compiler that
-            && Objects.equals(theme, that.theme)
-            && Objects.equals(outputMode, that.outputMode));
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(theme, outputMode);
   }
 }

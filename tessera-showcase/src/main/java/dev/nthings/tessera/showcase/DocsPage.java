@@ -11,6 +11,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.components.DocLayout;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.HeroImage;
@@ -33,7 +34,7 @@ final class DocsPage {
         "Everything a documentation page needs: an LCP-optimized hero, a table of contents that "
             + "tracks the visible section, numbered footnotes with hover previews, and steps.",
         demos,
-        () -> content(demos));
+        content(demos));
   }
 
   private static DocumentContent content(List<Demo> demos) {
@@ -49,7 +50,7 @@ final class DocsPage {
     var sections = new ArrayList<DocumentContent>(demos);
     sections.add(Footnotes.of().title("Notes"));
     return DocumentElement.of(div().flex().flexCol().gap(CssLength.rem(2)))
-        .children(hero, Page.docLayout(sections));
+        .children(hero, DocLayout.of().children(sections));
   }
 
   private static Demo heroImage() {

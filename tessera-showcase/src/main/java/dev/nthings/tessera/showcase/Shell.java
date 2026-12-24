@@ -42,7 +42,7 @@ import java.util.List;
 
 /// Chrome shared by every route: header, search, quick actions, inspector, heading, pager and
 /// footer.
-record Shell(Page page) implements DocumentComponent {
+record Shell(List<Page> pages, Page page) implements DocumentComponent {
 
   static final CssLength MAX_WIDTH = CssLength.rem(76);
   static final CssLength PAD_X =
@@ -50,7 +50,6 @@ record Shell(Page page) implements DocumentComponent {
 
   @Override
   public DocumentContent expand(DocumentContext context) {
-    var pages = ShowcaseSite.pages();
     var inspector =
         Drawer.of("Compiler & Cascade Inspector")
             .scopeId("inspector")
@@ -106,9 +105,7 @@ record Shell(Page page) implements DocumentComponent {
                 "Open inspector"));
 
     var nav =
-        NavTabs.of(
-                "Primary navigation",
-                pages.stream().map(p -> new Link(p.path(), p.navLabel())).toList())
+        NavTabs.of("Primary navigation", pages.stream().map(Shell::link).toList())
             .scopeId("primary-nav")
             .active(page.path());
 
@@ -167,11 +164,7 @@ record Shell(Page page) implements DocumentComponent {
             .gap(CssLength.rem(0.5))
             .onlyIf(
                 index > 0,
-                s ->
-                    s.child(
-                        Breadcrumbs.of(
-                            List.of(
-                                new Link("/", "Tessera"), new Link(page.path(), page.navLabel())))))
+                s -> s.child(Breadcrumbs.of(List.of(new Link("/", "Tessera"), link(page)))))
             .children(
                 h1().fontSize(
                         CssLength.fluid(CssLength.rem(1.75), CssLength.cqi(4), CssLength.rem(2.6)))
@@ -194,7 +187,7 @@ record Shell(Page page) implements DocumentComponent {
                     .flexCol()
                     .gap(CssLength.rem(2.5))
                     .child(heading))
-            .child(page.content())
+            .child(page.body())
             .child(pager);
     return DocumentElement.of(div().overflowAnchorNone().children(ScrollProgressBar.of(), header))
         .child(main)

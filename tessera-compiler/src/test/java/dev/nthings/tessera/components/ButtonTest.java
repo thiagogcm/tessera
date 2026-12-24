@@ -63,11 +63,11 @@ class ButtonTest {
   }
 
   @Test
-  @DisplayName("an interest tooltip is a tooltip the button points at")
-  void interestTooltipAnchorsAHint() {
-    var page = renderMain(Button.of("Hover me").interestTooltip(tip -> tip.text("Saved")));
+  @DisplayName("a tooltip describes its button")
+  void tooltipDescribesItsButton() {
+    var page = renderMain(Button.of("Hover me").tooltip(tip -> tip.text("Saved")));
 
-    assertThat(page.target(button(page, "Hover me"), "interestfor"))
+    assertThat(page.target(button(page, "Hover me"), "aria-describedby"))
         .hasAttribute("role", "tooltip")
         .hasText("Saved");
   }

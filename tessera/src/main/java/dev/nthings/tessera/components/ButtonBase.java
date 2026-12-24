@@ -93,9 +93,9 @@ abstract class ButtonBase<B extends ButtonBase<B>> extends BuiltinComponent
     return self();
   }
 
-  /// Adds a hint popover shown while the button is hovered or focused (`interestfor`); `tooltip`
-  /// fills and styles the popover element, as [TagElement#interestTooltip(ElementBlock)] does.
-  public B interestTooltip(ElementBlock tooltip) {
+  /// Adds a hint popover shown while the button is hovered or focused; `tooltip` fills and styles
+  /// the popover element, as [TagElement#tooltip(ElementBlock)] does.
+  public B tooltip(ElementBlock tooltip) {
     this.tooltip = tooltip;
     return self();
   }

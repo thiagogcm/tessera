@@ -36,7 +36,7 @@ public final class TagData {
   public InitialControl initial = InitialControl.NONE;
   public @Nullable Declarations live;
   public @Nullable BundledBehavior behavior;
-  public @Nullable TagElement interestTooltip;
+  public @Nullable TagElement tooltip;
   public boolean anchorSelf;
   public @Nullable ElementRef anchorTarget;
   public @Nullable TransitionKey transitionKey;

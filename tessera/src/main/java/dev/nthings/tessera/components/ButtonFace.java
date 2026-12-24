@@ -46,7 +46,7 @@ final class ButtonFace {
     }
     var tooltip = model.tooltip;
     if (tooltip != null) {
-      el.interestTooltip(tooltip);
+      el.tooltip(tooltip);
     }
     return el;
   }

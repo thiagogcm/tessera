@@ -115,7 +115,7 @@ final class OverviewPage {
                         data("<dialog closedby>, invoker commands"),
                         data("Modal, Drawer, Search palette")),
                     row(
-                        data("popover, interestfor, anchor positioning"),
+                        data("popover, anchor positioning"),
                         data("Dropdown, tooltips, form hints")),
                     row(data("::scroll-marker, ::scroll-button()"), data("Carousel")),
                     row(data("scroll-target-group, :target-current"), data("Table of contents")),

@@ -16,15 +16,16 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 | `:target-current` | Table of contents remains navigable without active-section highlighting |
 | Cross-document view transitions | Navigation succeeds without cross-fade or morph animation |
 | Scroll-triggered animations (`animation-trigger`) | Reveal-once tiles render immediately without entry motion |
-| Interest-invoker tooltips | Bundled tooltip script shows and anchors tooltips on hover and focus |
 
-At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the first six features above, and both Chromium and Firefox lack native interest invokers. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), and `content-visibility: auto` work in both engines.
+At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), and `content-visibility: auto` work in both engines.
 
 Verify pages that rely on progressive enhancements in both Chromium and Firefox using the [browser verification suite](development.md#browser-verification).
 
 ## Component scripts
 
 Static pages load JavaScript only when a page includes a component that requires a script. Built-in portable widgets declare their bundled ES modules automatically during static compilation; custom components can register additional scripts via [`DocumentContext.contributeScript`](documents.md#contribute-a-page-script).
+
+A bundled script adds behavior that HTML does not define. It never imitates a browser API that an engine lacks.
 
 Modules are deduplicated once per page and packaged according to the page's [output mode](sites.md#choose-an-output-mode). Browser roots do not load static component modules; use [adaptive widget adapters](browser-rendering.md#adapt-portable-widgets) inside live views instead.
 
@@ -34,7 +35,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | `SearchPalette` | `search-palette.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
 | `ColorSchemeToggle` | `color-scheme.js` (`<tessera-color-scheme>`) | Cycle the root's `data-color-scheme` through system, light, and dark; save the choice in `localStorage` and follow other tabs |
 | `Dropdown` with command items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
-| Elements with `interestTooltip` | `interest-tooltip.js` | Show and anchor tooltips on hover and focus where native interest invokers are absent |
+| Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 
 Host-bound modules (tabs, menu, search, and color scheme) attach their listeners with an `AbortSignal` and clean up when their host disconnects. The tooltip module listens on the document for the page's lifetime. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
 

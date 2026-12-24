@@ -92,7 +92,7 @@ final class DocsPage {
             "Notes are numbered by their first reference and previewed on hover. Repeated references "
                 + "share one endnote with separate backlinks. The list is placed where the page asks for it — "
                 + "or appended automatically.")
-        .features("interestfor", "role=\"doc-noteref\"", "role=\"doc-endnotes\"", ":target")
+        .features("popover=\"hint\"", "role=\"doc-noteref\"", "role=\"doc-endnotes\"", ":target")
         .example(footnoteExample())
         .code(
             "var engine = Footnote.of(\"latest Chromium and Firefox.\").id(\"engine\");",

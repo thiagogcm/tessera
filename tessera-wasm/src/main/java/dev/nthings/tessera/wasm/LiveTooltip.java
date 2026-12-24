@@ -6,7 +6,7 @@ import dev.nthings.tessera.internal.components.WidgetBridge;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
-/// A live interest tooltip associated with its portable trigger.
+/// A live tooltip associated with its portable trigger.
 public final class LiveTooltip extends BuiltinLiveComponent {
   private static final int POINTER_LEAVE_DELAY = 120;
 
@@ -16,7 +16,7 @@ public final class LiveTooltip extends BuiltinLiveComponent {
     this.source = source;
   }
 
-  /// Adapts a trigger configured with `TagElement.interestTooltip`.
+  /// Adapts a trigger configured with `TagElement.tooltip`.
   public static LiveTooltip of(TagElement trigger) {
     return new LiveTooltip(trigger);
   }

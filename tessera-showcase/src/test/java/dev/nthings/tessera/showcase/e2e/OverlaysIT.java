@@ -240,7 +240,7 @@ class OverlaysIT {
 
   @BrowserTest
   @DisplayName("a tooltip appears next to its button on hover and focus, and Escape hides it")
-  void tooltipFollowsInterest(Session session) {
+  void tooltipFollowsHoverAndFocus(Session session) {
     var page = session.open("/overlays/");
     var trigger = session.button("Hover me");
     var tooltip =

@@ -14,7 +14,7 @@ class TooltipIT {
   @BothEngines
   @DisplayName(
       "hover and focus show the tooltip beside its trigger, Escape hides it, removal ends it")
-  void tooltipFollowsInterest(Session session) {
+  void tooltipFollowsHoverAndFocus(Session session) {
     var page = session.page();
     page.clock().install();
     session.open("/search/");

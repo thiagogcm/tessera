@@ -32,9 +32,9 @@ import org.jspecify.annotations.Nullable;
 ///   requirements.
 ///
 /// Give the element an id with [#id(ElementRef)]. Features that need the element's own id
-/// ([#ref()], [#interestTooltip], [#anchor()]) bind an anonymous ref when none is bound; a named
-/// ref bound before or after them gives the element its id, and every ref names the same element.
-/// Two named refs asking for different ids report `conflicting-element-id`.
+/// ([#ref()], [#tooltip], [#anchor()]) bind an anonymous ref when none is bound; a named ref bound
+/// before or after them gives the element its id, and every ref names the same element. Two named
+/// refs asking for different ids report `conflicting-element-id`.
 ///
 /// An element is portable: it holds nothing that only one backend executes. Continuously changing
 /// styles ([#live(StyleBlock)]) compile to ordinary declarations in a document and to one stable
@@ -80,7 +80,7 @@ public final class TagElement
     if (liveStyle != null) {
       copy.data.live = new Declarations().mergeFrom(liveStyle);
     }
-    copy.data.interestTooltip = data.interestTooltip == null ? null : data.interestTooltip.copy();
+    copy.data.tooltip = data.tooltip == null ? null : data.tooltip.copy();
     copy.data.anchorSelf = data.anchorSelf;
     copy.data.anchorTarget = data.anchorTarget;
     copy.data.transitionKey = data.transitionKey;
@@ -399,12 +399,14 @@ public final class TagElement
     return data.refs.getFirst();
   }
 
-  /// Adds a hint tooltip that this element's `interestfor` points at, shown on hover or focus. The
-  /// tooltip is emitted right after this element and positioned above it, with flip fallbacks.
+  /// Adds a tooltip that describes this element, shown while it is hovered or focused; Escape hides
+  /// it. HTML has no such behavior, so a static document loads the `tessera-tooltip` page script,
+  /// and a browser root needs its live tooltip adapter. The tooltip is emitted right after this
+  /// element, which `aria-describedby` links to it, and positioned above it, with flip fallbacks.
   /// `tooltip` configures the tooltip element, a `<span>` with `popover="hint"` and
   /// `role="tooltip"`: its text, children and styles. Its DOM id is this element's id followed by
   /// `--tooltip`. Binds an anonymous ref when this element has none.
-  public TagElement interestTooltip(ElementBlock tooltip) {
+  public TagElement tooltip(ElementBlock tooltip) {
     ref();
     var base =
         Elements.span()
@@ -415,7 +417,7 @@ public final class TagElement
                 PositionTry.flip(PositionTry.Flip.BLOCK), PositionTry.flip(PositionTry.Flip.INLINE))
             .m(CssLength.rem(0.25));
     tooltip.configure(base);
-    data.interestTooltip = base;
+    data.tooltip = base;
     return this;
   }
 

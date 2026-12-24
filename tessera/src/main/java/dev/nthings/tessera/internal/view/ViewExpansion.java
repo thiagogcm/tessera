@@ -350,10 +350,10 @@ public abstract class ViewExpansion<M> {
     }
 
     ViewNode.Tag<M> companion = null;
-    var tooltip = element.interestTooltip;
+    var tooltip = element.tooltip;
     if (tooltip != null) {
       var tooltipId = domId + "--tooltip";
-      attrs.put("interestfor", tooltipId);
+      attrs.put("data-tessera-tooltip", tooltipId);
       state.registerId(tooltipId, location);
       companion = tag(tooltip, tooltipId, _ -> List.of(), null, context);
     }

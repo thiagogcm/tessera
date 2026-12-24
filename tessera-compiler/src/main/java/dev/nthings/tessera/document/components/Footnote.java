@@ -129,7 +129,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
               .text(label);
       var preview = note.preview();
       if (preview != null) {
-        link.interestTooltip(tip ->
+        link.tooltip(tip ->
             tip.p(Tokens.SPACE_3)
                 .maxInlineSize(CssLength.rem(22))
                 .bg(Tokens.SURFACE_CARD)

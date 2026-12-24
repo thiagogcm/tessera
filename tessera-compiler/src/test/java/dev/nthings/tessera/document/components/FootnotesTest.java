@@ -76,7 +76,7 @@ class FootnotesTest {
 
       assertThat(destination(page, first)).hasAttribute("role", "doc-footnote");
       assertThat(destination(page, first).text()).startsWith("First footnote.");
-      assertThat(page.target(first, "interestfor"))
+      assertThat(page.target(first, "aria-describedby"))
           .hasAttribute("role", "tooltip")
           .hasText("First footnote.");
     }
@@ -172,7 +172,7 @@ class FootnotesTest {
         .containsExactlyElementsOf(refs);
     assertThat(page.elements("#cited")).hasSize(1);
     assertThat(refs)
-        .extracting(ref -> page.target(ref, "interestfor"))
+        .extracting(ref -> page.target(ref, "aria-describedby"))
         .allSatisfy(tip -> assertThat(tip).hasText("Short form"))
         .doesNotHaveDuplicates();
   }

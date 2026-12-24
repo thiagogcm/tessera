@@ -212,7 +212,7 @@ Browser roots do not load static component ES modules. Wrap built-in portable wi
 | `LiveField.of(field, bindControl)` | Wraps the field's control through `bindControl` and toggles `validation(invalid, message)` without resetting the control. |
 | `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening and `focusFallback(ref)` when the opener may vanish or cannot take focus. |
 | `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. |
-| `LiveTooltip.of(trigger)` | Adapts a tag configured with `interestTooltip` for hover/focus reveal and Escape dismissal. |
+| `LiveTooltip.of(trigger)` | Adapts a tag configured with `tooltip` for hover/focus reveal and Escape dismissal. |
 
 ```java
 var dialog =

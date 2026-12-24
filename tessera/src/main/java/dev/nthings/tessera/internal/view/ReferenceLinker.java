@@ -125,6 +125,11 @@ final class ReferenceLinker<M> {
       attrs = linked;
       unresolved = missing;
     }
+    var tooltip = attrs.get("data-tessera-tooltip");
+    if (tooltip != null && !unresolved.contains("aria-describedby")) {
+      attrs = new LinkedHashMap<>(attrs);
+      attrs.merge("aria-describedby", tooltip, (described, id) -> described + " " + id);
+    }
     var core = tag.core();
     var linked =
         new LinkedNode.Tag<>(

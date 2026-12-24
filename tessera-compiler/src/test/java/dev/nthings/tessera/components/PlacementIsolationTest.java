@@ -39,7 +39,7 @@ class PlacementIsolationTest {
           "aria-describedby",
           "aria-errormessage",
           "commandfor",
-          "interestfor",
+          "data-tessera-tooltip",
           "headers");
 
   /// A reusable author scope that hosts one region of a page.
@@ -98,8 +98,7 @@ class PlacementIsolationTest {
         placed("modal and its trigger", _ -> modalWithTrigger()),
         placed(
             "button with a tooltip",
-            _ ->
-                Button.of("Save").interestTooltip(tip -> tip.child(span().text("Saves a draft")))));
+            _ -> Button.of("Save").tooltip(tip -> tip.child(span().text("Saves a draft")))));
   }
 
   @ParameterizedTest

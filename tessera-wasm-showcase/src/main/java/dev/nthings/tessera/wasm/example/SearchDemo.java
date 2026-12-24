@@ -49,7 +49,7 @@ final class SearchDemo {
           LiveTooltip.of(
               Elements.button()
                   .id(ElementRef.page("search.tip"))
-                  .interestTooltip(hint -> hint.text("More search details"))
+                  .tooltip(hint -> hint.text("More search details"))
                   .text("Search tip")));
     }
     return section;

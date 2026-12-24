@@ -157,7 +157,7 @@ var close =
 | `IconButton.of(label, icon)` | Sets the button's accessible name and hides the decorative icon from assistive technology |
 | `Button.of(label, content...)` | Preserves an accessible name when visible button content differs |
 | `disabled()`, `busy()` | Set independent disabled and busy states |
-| `interestTooltip(...)` | Attaches a hover and focus tooltip; see [Browser support](browser-support.md#component-scripts) |
+| `tooltip(...)` | Attaches a hover and focus tooltip; see [Browser support](browser-support.md#component-scripts) |
 | `Modal.opened()` | Emits a non-modal initially open dialog |
 | `closedBy(ClosedBy.ANY)` | Enables light dismissal; `CLOSE_REQUEST` and `NONE` restrict dismissal |
 

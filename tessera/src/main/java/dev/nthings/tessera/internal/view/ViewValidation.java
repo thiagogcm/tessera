@@ -238,7 +238,6 @@ public final class ViewValidation {
 
   private static void validateTagAccessibility(Tag<?> tag, ViewValidation state) {
     var attrs = tag.attributes();
-    var registeredDomIds = state.registeredDomIds;
 
     if ((tag.tag() == HtmlTag.BUTTON || tag.tag() == HtmlTag.A)
         && !declaresRole(tag)
@@ -287,17 +286,6 @@ public final class ViewValidation {
       } else if (!state.ambiguousDomIds.contains(commandFor)) {
         validateCommandTarget(tag, target, state);
       }
-    }
-
-    var interestFor = attrs.get("interestfor");
-    if (interestFor != null && !registeredDomIds.contains(interestFor)) {
-      state.report(
-          tag.location(),
-          "missing-interest-target",
-          "Interest invoker attribute interestfor=\""
-              + interestFor
-              + "\" references a non-existent target ID in the document",
-          "Point interestfor at an existing element, or use .interestTooltip(...) to create a linked tooltip.");
     }
   }
 

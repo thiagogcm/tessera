@@ -207,7 +207,7 @@ class PageOutputTest {
                   .children(
                       button()
                           .command(confirm.ref(), BuiltinCommand.SHOW_MODAL)
-                          .interestTooltip(tip -> tip.text("Open the confirmation"))
+                          .tooltip(tip -> tip.text("Open the confirmation"))
                           .text("Archive"),
                       button()
                           .command(
@@ -231,7 +231,7 @@ class PageOutputTest {
     assertThat(page.target(open, "commandfor").parent()).isEqualTo(page.dom().body());
     assertThat(page.target(custom, "commandfor")).hasAttribute("popover", "auto");
     assertThat(custom).hasAttribute("data-project-id", "core");
-    var tooltip = page.target(open, "interestfor");
+    var tooltip = page.target(open, "aria-describedby");
     assertThat(tooltip).isEqualTo(open.nextElementSibling());
     assertThat(tooltip).hasAttribute("role", "tooltip").hasText("Open the confirmation");
   }

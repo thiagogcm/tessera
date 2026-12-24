@@ -13,7 +13,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.document.Documents;
 
-/// Modal dialogs, drawers, popovers, interest tooltips, and the search palette.
+/// Modal dialogs, drawers, popovers, tooltips, and the search palette.
 final class OverlaysPage {
 
   private OverlaysPage() {}
@@ -65,17 +65,17 @@ final class OverlaysPage {
   }
 
   private static Demo tooltip() {
-    return Demo.of("tooltip", "Interest tooltip")
+    return Demo.of("tooltip", "Tooltip")
         .summary(
-            "Hover or focus the button: interestfor shows a hint popover after a short delay, "
+            "Hover or focus the button: a hint popover describes it, "
                 + "anchored above the button and flipped when space runs out.")
-        .features("interestfor", "popover=\"hint\"", "position-try-fallbacks")
+        .features("aria-describedby", "popover=\"hint\"", "position-try-fallbacks")
         .example(
             Button.of("Hover me")
-                .interestTooltip(tip ->
+                .tooltip(tip ->
                     Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
                         .text("Saved 2 minutes ago")))
-        .code("Button.of(\"Hover me\").interestTooltip(tip -> tip.text(\"Saved 2 minutes ago\"));");
+        .code("Button.of(\"Hover me\").tooltip(tip -> tip.text(\"Saved 2 minutes ago\"));");
   }
 
   private static Demo searchPalette() {

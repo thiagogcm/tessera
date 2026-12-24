@@ -148,15 +148,15 @@ public final class WidgetBridge {
     return SECTIONS.get().apply(section);
   }
 
-  /// Splits a trigger configured with `interestTooltip` into a copy of the trigger, anchored and
-  /// described by the popup, and the popup anchored to it.
+  /// Splits a trigger configured with `tooltip` into a copy of the trigger, anchored and described
+  /// by the popup, and the popup anchored to it.
   public static TooltipParts tooltip(TagElement source) {
     var trigger = source.copy().anchor();
     var data = AuthoringAccess.tag(trigger);
     var popup =
         Objects.requireNonNull(
-            data.interestTooltip, "Configure the trigger with interestTooltip before adapting it");
-    data.interestTooltip = null;
+            data.tooltip, "Configure the trigger with tooltip before adapting it");
+    data.tooltip = null;
     var popupRef = popup.ref();
     AuthoringAccess.tag(popup).anchorTarget = trigger.ref();
     var description = data.idReferences.get("aria-describedby");

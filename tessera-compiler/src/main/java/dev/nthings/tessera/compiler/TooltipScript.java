@@ -2,12 +2,11 @@ package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.PageScript;
 
-/// Document-level fallback for interest invokers when the browser has no native `interestfor`.
+/// The page script that shows the tooltips of a document's elements.
 final class TooltipScript {
 
   static final PageScript INSTANCE =
-      PageScript.fromResource(
-          "tessera-interest-tooltip", TooltipScript.class, "interest-tooltip.js");
+      PageScript.fromResource("tessera-tooltip", TooltipScript.class, "tessera-tooltip.js");
 
   private TooltipScript() {}
 }

@@ -14,11 +14,9 @@ const show = (scheme) => {
 };
 
 class TesseraColorScheme extends HTMLElement {
-  #controller;
-
-  connectedCallback() {
-    this.#controller = new AbortController();
-    this.#button().addEventListener("click", () => {
+  constructor() {
+    super();
+    this.addEventListener("click", () => {
       const next = ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length];
       try {
         if (next === "system") localStorage.removeItem(KEY);
@@ -27,20 +25,15 @@ class TesseraColorScheme extends HTMLElement {
         // Storage can be unavailable; the choice then lasts for this page only.
       }
       show(next);
-    }, { signal: this.#controller.signal });
+    });
+  }
+
+  connectedCallback() {
     this.sync();
   }
 
-  disconnectedCallback() {
-    this.#controller.abort();
-  }
-
   sync() {
-    this.#button().setAttribute("aria-label", `Color scheme: ${current()}`);
-  }
-
-  #button() {
-    return this.querySelector("button[data-color-scheme-toggle]");
+    this.querySelector("button").ariaLabel = `Color scheme: ${current()}`;
   }
 }
 

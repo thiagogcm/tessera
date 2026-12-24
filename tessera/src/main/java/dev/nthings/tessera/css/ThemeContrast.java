@@ -259,7 +259,7 @@ final class ThemeContrast {
     add(pairs, ink(Tokens.TEXT_PRIMARY), subtle, "hovered menu items and search results");
     add(pairs, ink(Tokens.TEXT_MUTED), canvas, "secondary text, hints and breadcrumbs");
     add(pairs, ink(Tokens.TEXT_MUTED), card, "card and dialog descriptions");
-    add(pairs, ink(Tokens.TEXT_MUTED), subtle, "table headers, code captions and neutral badges");
+    add(pairs, ink(Tokens.TEXT_MUTED), subtle, "table headers and code captions");
     add(pairs, ink(Tokens.CONTROL_FG), canvas, "field and switch labels");
     add(pairs, ink(Tokens.CONTROL_FG), card, "field labels inside cards");
     add(pairs, ink(Tokens.ACCENT_PRIMARY), canvas, "active navigation tabs and section eyebrows");
@@ -269,9 +269,11 @@ final class ThemeContrast {
       add(pairs, ink(text), card, "highlighted code");
     }
 
-    // Solid neutral buttons fill with primary text; solid neutral badges with muted text.
-    add(pairs, ink(Tokens.SURFACE_CARD), on(Tokens.TEXT_PRIMARY), "solid neutral buttons");
-    add(pairs, ink(Tokens.SURFACE_CARD), on(Tokens.TEXT_MUTED), "solid neutral badges");
+    add(
+        pairs,
+        ink(Tokens.SURFACE_CARD),
+        on(Tokens.TEXT_PRIMARY),
+        "solid neutral buttons and badges");
 
     for (var tone : Tone.values()) {
       if (tone == Tone.NEUTRAL) {

@@ -4,10 +4,10 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.text;
 
-import dev.nthings.tessera.components.BulletList;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Formatting;
+import dev.nthings.tessera.components.Lists;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
@@ -66,7 +66,7 @@ final class OverlaysPage {
             .scopeId("demo-drawer-start")
             .side(Drawer.Side.INLINE_START)
             .description("Slides in from the start edge")
-            .body(BulletList.of("Status", "Owner", "Region"));
+            .body(Lists.bullets("Status", "Owner", "Region"));
     var end =
         Drawer.of("Details")
             .scopeId("demo-drawer-end")

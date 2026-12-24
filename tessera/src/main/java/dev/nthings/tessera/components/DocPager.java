@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /// sit side by side when the nearest ancestor container, such as the one `DocLayout` sets, is 36rem
 /// or wider. Otherwise they stack.
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `tessera-doc-pager-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `doc-pager-<n>`.
 public final class DocPager extends BuiltinScope<DocPager> {
 
   private @Nullable Link previous;
@@ -64,11 +64,6 @@ public final class DocPager extends BuiltinScope<DocPager> {
   }
 
   @Override
-  String scopeName() {
-    return "tessera-doc-pager";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
@@ -81,8 +76,7 @@ public final class DocPager extends BuiltinScope<DocPager> {
             Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(36)),
             c ->
                 c.root(s -> s.gridColumns(TrackList.equal(2)))
-                    .select(
-                        ":scope > .pager-card.pager-next", s -> s.gridColumn(GridPlacement.at(2))))
+                    .select(":scope > .pager-next", s -> s.gridColumn(GridPlacement.at(2))))
         .select(
             ":scope > .pager-card",
             s ->
@@ -101,10 +95,8 @@ public final class DocPager extends BuiltinScope<DocPager> {
                             .properties(Animatable.BORDER_COLOR, Animatable.BACKGROUND))
                     .on(
                         State.HOVER,
-                        h ->
-                            h.border(Border.hairline(Tokens.ACCENT_PRIMARY))
-                                .bg(Tokens.SURFACE_SUBTLE)))
-        .select(":scope > .pager-card.pager-next", s -> s.textAlign(TextAlign.END))
+                        h -> h.borderColor(Tokens.ACCENT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
+        .select(":scope > .pager-next", s -> s.textAlign(TextAlign.END))
         .select(
             ":scope > .pager-card > .pager-hint",
             s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(500).textColor(Tokens.TEXT_MUTED))
@@ -115,20 +107,20 @@ public final class DocPager extends BuiltinScope<DocPager> {
 
   @Override
   TagElement expand(ViewContext context) {
-    var navEl = nav().ariaLabel(label).attr("class", "doc-pager");
+    var navEl = nav().ariaLabel(label);
     if (previous != null) {
-      navEl.child(card(previous, "pager-prev", "← Previous"));
+      navEl.child(card(previous, "pager-card", "← Previous"));
     }
     if (next != null) {
-      navEl.child(card(next, "pager-next", "Next →"));
+      navEl.child(card(next, "pager-card pager-next", "Next →"));
     }
     return navEl;
   }
 
-  /// The card linking to `link`, marked with the `side` class and labelled by `hint`.
-  private static TagElement card(Link link, String side, String hint) {
+  /// The card linking to `link`, labelled by `hint`.
+  private static TagElement card(Link link, String classes, String hint) {
     return a(link.href())
-        .attr("class", "pager-card " + side)
+        .attr("class", classes)
         .children(
             span().attr("class", "pager-hint").text(hint),
             span().attr("class", "pager-title").text(link.label()));

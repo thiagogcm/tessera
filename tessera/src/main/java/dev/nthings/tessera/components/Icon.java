@@ -42,16 +42,13 @@ public final class Icon {
 
   /// A `size`-pixel icon drawn on a `box`-unit square grid with a stroke `strokeWidth` units wide.
   public static TagElement stroked(int size, int box, double strokeWidth, TagElement... shapes) {
-    return el(SvgTag.SVG)
-        .attr("width", Integer.toString(size))
-        .attr("height", Integer.toString(size))
-        .attr("viewBox", "0 0 " + box + " " + box)
+    return svg(box, box)
+        .dimensions(size, size)
         .attr("fill", "none")
         .attr("stroke", "currentColor")
         .attr("stroke-width", Decimals.format(strokeWidth))
         .attr("stroke-linecap", "round")
         .attr("stroke-linejoin", "round")
-        .ariaHidden(true)
         .children(shapes);
   }
 

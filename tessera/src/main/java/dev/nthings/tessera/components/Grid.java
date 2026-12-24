@@ -10,6 +10,7 @@ import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.foundation.FluentBuilder;
@@ -27,27 +28,28 @@ public final class Grid extends BuiltinComponent
       Container.named("tessera-grid", Container.Type.INLINE_SIZE);
   private static final Condition.Query MULTI_COLUMN = GRID_CONTAINER.atLeast(CssLength.rem(36));
 
-  private final TrackList columns;
-  private final boolean collapseOnNarrow;
+  private final StyleBlock columns;
   private CssLength gap = Tokens.SPACE_4;
   private final List<Element> items = new ArrayList<>();
 
-  private Grid(TrackList columns, boolean collapseOnNarrow) {
+  private Grid(StyleBlock columns) {
     this.columns = columns;
-    this.collapseOnNarrow = collapseOnNarrow;
   }
 
   /// Creates a grid with as many columns as fit, each at least `minColumnWidth` wide, holding
   /// `items`. A grid narrower than `minColumnWidth` gets one full-width column.
   public static Grid autoFit(CssLength minColumnWidth, IntoElement... items) {
-    return new Grid(TrackList.autoFit(minColumnWidth), false).children(items);
+    return new Grid(s -> s.gridColumns(TrackList.autoFit(minColumnWidth))).children(items);
   }
 
   /// Creates a grid of `count` equal columns holding `items`, which stacks into one column while
   /// the grid is narrower than 36rem. Throws IllegalArgumentException if `count` is less than 1.
   public static Grid columns(int count, IntoElement... items) {
-    var template = TrackList.of(GridTrack.repeat(count, GridTrack.flexible()));
-    return new Grid(template, count > 1).children(items);
+    var columns = TrackList.of(GridTrack.repeat(count, GridTrack.flexible()));
+    return new Grid(s ->
+        s.gridColumns(TrackList.of(GridTrack.flexible()))
+            .on(MULTI_COLUMN, wide -> wide.gridColumns(columns)))
+        .children(items);
   }
 
   /// Wraps `content` in a cell spanning `colSpan` columns and `rowSpan` rows. Spans apply only when
@@ -75,14 +77,8 @@ public final class Grid extends BuiltinComponent
 
   @Override
   IntoElement expand(ViewContext context) {
-    var grid = Elements.div().grid();
-    if (collapseOnNarrow) {
-      grid.gridColumns(TrackList.of(GridTrack.flexible()))
-          .gap(gap)
-          .on(MULTI_COLUMN, s -> s.gridColumns(columns));
-    } else {
-      grid.gridColumns(columns).gap(gap);
-    }
-    return Elements.div().container(GRID_CONTAINER).child(grid.children(items));
+    return Elements.div()
+        .container(GRID_CONTAINER)
+        .child(Elements.div().grid().styles(columns).gap(gap).children(items));
   }
 }

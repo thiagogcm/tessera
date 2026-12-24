@@ -9,8 +9,6 @@ import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.components.WidgetBridge.ImageParts;
 
 /// Image with an accessible description and reserved layout space. Create one with [#of(String,
 /// String)]; it decodes asynchronously and loads lazily (`loading="lazy"`). For a page's hero image
@@ -24,18 +22,12 @@ import dev.nthings.tessera.internal.components.WidgetBridge.ImageParts;
 ///   `role="presentation"` or `aria-hidden="true"`, or the compiler reports `decorative-image`.
 public final class Image extends BuiltinComponent implements TagHost, FluentBuilder<Image> {
 
-  static {
-    WidgetBridge.registerImage(image -> new ImageParts(image.src, image.render(true)));
-  }
-
-  private final String src;
   private final TagElement img;
 
   private Image(String src, String alt) {
     if (src.isBlank()) {
       throw new IllegalArgumentException("Image src cannot be blank");
     }
-    this.src = src;
     this.img = Elements.el(HtmlTag.IMG).attr("src", src).attr("alt", alt);
   }
 
@@ -69,38 +61,25 @@ public final class Image extends BuiltinComponent implements TagHost, FluentBuil
   }
 
   /// Runs `block` on the `<img>` now, to set its styles, ARIA states, attributes, refs or
-  /// transition key. The image sets `loading`, `decoding` and `fetchpriority` when it renders, so a
-  /// value `block` gives one of them wins.
+  /// transition key. The image sets `loading` and `decoding` when it renders, unless `block` gave
+  /// them a value.
   public Image element(ElementBlock block) {
     block.configure(img);
     return this;
   }
 
+  /// A copy of the configured `<img>` with its loading attributes.
   @Override
   public TagElement toTagElement() {
-    return render(false);
+    var element = img.copy();
+    var attributes = AuthoringAccess.tag(element).attributes;
+    attributes.putIfAbsent("loading", "lazy");
+    attributes.putIfAbsent("decoding", "async");
+    return element;
   }
 
   @Override
   IntoElement expand(ViewContext context) {
     return toTagElement();
-  }
-
-  /// A copy of the configured `<img>` with its loading attributes.
-  private TagElement render(boolean hero) {
-    var element = img.copy();
-    if (hero) {
-      defaultAttr(element, "fetchpriority", "high");
-    } else {
-      defaultAttr(element, "loading", "lazy");
-    }
-    defaultAttr(element, "decoding", "async");
-    return element;
-  }
-
-  private static void defaultAttr(TagElement element, String name, String value) {
-    if (!AuthoringAccess.tag(element).attributes.containsKey(name)) {
-      element.attr(name, value);
-    }
   }
 }

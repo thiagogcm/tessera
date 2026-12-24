@@ -103,7 +103,7 @@ classDiagram
 
 ## Built-in components and widgets
 
-Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `Button`, `IconButton`, and `Image` implement `TagHost` so `DocumentElement.of(...)` and `LiveElement.of(...)` wrap them directly.
+Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `Button` and `Image` implement `TagHost` so `DocumentElement.of(...)` and `LiveElement.of(...)` wrap them directly.
 
 Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `wasm`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module, while `tessera-wasm` adapters read the widget's parts through `internal.components.WidgetBridge` and attach Java controllers to the same markup.
 

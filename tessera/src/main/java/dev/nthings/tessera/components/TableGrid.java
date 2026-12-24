@@ -73,25 +73,23 @@ public final class TableGrid {
 
   /// One resolved cell, with zero-based global row and column coordinates. Continuation slots have
   /// no anchor of their own.
-  public record Anchor(Cell cell, int row, int column, int rowSpan, int columnSpan, int group) {}
+  record Anchor(Cell cell, int row, int column, int rowSpan, int columnSpan, int group) {}
 
   /// Resolved rows contain only anchors starting in that row, in column order. A row entirely
   /// covered by cells from above has an empty anchor list.
-  public record Group(SectionKind kind, List<List<Anchor>> rows) {
-    public Group {
+  record Group(SectionKind kind, List<List<Anchor>> rows) {
+    Group {
       rows = rows.stream().map(List::copyOf).toList();
     }
   }
 
-  private final int columns;
   private final List<Group> groups;
   private final List<Anchor> cells;
   private final Map<ColumnKey, List<Anchor>> columnHeaders = new HashMap<>();
   private final Map<Integer, List<Anchor>> rowHeaders = new HashMap<>();
   private final Map<Integer, List<Anchor>> sectionHeaders = new HashMap<>();
 
-  private TableGrid(int columns, List<Group> groups) {
-    this.columns = columns;
+  private TableGrid(List<Group> groups) {
     this.groups = List.copyOf(groups);
     cells = groups.stream().flatMap(g -> g.rows().stream()).flatMap(List::stream).toList();
     for (var anchor : cells) {
@@ -201,25 +199,21 @@ public final class TableGrid {
     if (groups.isEmpty()) {
       throw new IllegalArgumentException("A table grid must contain a row group");
     }
-    return new TableGrid(columns, groups);
+    return new TableGrid(groups);
   }
 
-  public int columns() {
-    return columns;
-  }
-
-  public List<Group> groups() {
+  List<Group> groups() {
     return groups;
   }
 
-  public List<Anchor> cells() {
+  List<Anchor> cells() {
     return cells;
   }
 
   /// Headers associated with `target`, in reading order. Column headers label overlapping columns
   /// below them, row headers label overlapping rows to their right, and section headers label their
   /// body group. Column headers in a head group apply to subsequent groups.
-  public List<Anchor> headers(Anchor target) {
+  List<Anchor> headers(Anchor target) {
     var candidates = new HashSet<Anchor>();
     for (var c = target.column(); c < target.column() + target.columnSpan(); c++) {
       candidates.addAll(columnHeaders.getOrDefault(new ColumnKey(target.group(), c), List.of()));
@@ -253,7 +247,7 @@ public final class TableGrid {
   }
 
   /// Whether rows can become independent cards with one plain-text label per data column.
-  public boolean supportsCards() {
+  boolean supportsCards() {
     if (groups.getFirst().kind() != SectionKind.HEAD || groups.getFirst().rows().size() != 1) {
       return false;
     }
@@ -326,31 +320,19 @@ public final class TableGrid {
 
   private static int mergeOwner(
       Merge merge, int[][] owners, List<Extent> cells, int r, int c, int offset) {
-    return switch (merge) {
-      case LEFT -> {
-        if (c == 0 || cells.get(owners[r][c - 1]).row != r) {
-          throw invalidMerge(Merge.LEFT, offset + r, c);
-        }
-        yield owners[r][c - 1];
-      }
-      case UP -> {
-        if (r == 0 || cells.get(owners[r - 1][c]).column != c) {
-          throw invalidMerge(Merge.UP, offset + r, c);
-        }
-        yield owners[r - 1][c];
-      }
-      case BOTH -> {
-        if (r == 0 || c == 0 || owners[r][c - 1] != owners[r - 1][c]) {
-          throw invalidMerge(Merge.BOTH, offset + r, c);
-        }
-        var owner = owners[r][c - 1];
-        var extent = cells.get(owner);
-        if (extent.row == r || extent.column == c) {
-          throw invalidMerge(Merge.BOTH, offset + r, c);
-        }
-        yield owner;
-      }
-    };
+    var left = c == 0 ? -1 : owners[r][c - 1];
+    var up = r == 0 ? -1 : owners[r - 1][c];
+    var valid =
+        switch (merge) {
+          case LEFT -> left >= 0 && cells.get(left).row == r;
+          case UP -> up >= 0 && cells.get(up).column == c;
+          case BOTH -> left >= 0 && left == up;
+        };
+    if (!valid) {
+      throw new IllegalArgumentException(
+          "Invalid " + merge + " merge at row " + (offset + r) + ", column " + c);
+    }
+    return merge == Merge.UP ? up : left;
   }
 
   private static final class Extent {
@@ -367,10 +349,5 @@ public final class TableGrid {
       lastRow = row;
       lastColumn = column;
     }
-  }
-
-  private static IllegalArgumentException invalidMerge(Merge merge, int row, int column) {
-    return new IllegalArgumentException(
-        "Invalid " + merge + " merge at row " + row + ", column " + column);
   }
 }

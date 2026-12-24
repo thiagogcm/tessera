@@ -7,25 +7,20 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Animatable;
-import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.WhiteSpace;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.foundation.FluentBuilder;
 import org.jspecify.annotations.Nullable;
 
 /// Compact label such as a status or a count. Create one with [#of(String)]; it is a neutral,
 /// tinted, medium badge until [#tone(Tone)], [#variant(Variant)] or [#size(Size)] change it. It
 /// renders a `<span>`, or an `<a>` when given an [#href(String)].
-///
-/// Without a [#scopeId(String)], the compiler numbers instances `tessera-badge-<n>`.
-public final class Badge extends BuiltinScope<Badge> {
+public final class Badge extends BuiltinComponent implements FluentBuilder<Badge> {
 
   private final String text;
   private Tone tone = Tone.NEUTRAL;
@@ -93,115 +88,41 @@ public final class Badge extends BuiltinScope<Badge> {
   }
 
   @Override
-  String scopeName() {
-    return "tessera-badge";
-  }
-
-  @Override
-  void configureScope(ScopeStyle scope) {
-    scope
-        .root(s ->
-            s.inlineFlex()
-                .itemsCenter()
-                .justifyCenter()
-                .gap(CssLength.rem(0.35))
-                .fontFamilyInherit()
-                .fontWeight(500)
-                .lineHeight(1)
-                .whiteSpace(WhiteSpace.NOWRAP)
-                .rounded(Tokens.RADIUS_MD)
-                .textDecorationNone()
-                .transition(
-                    Transition.controlFeedback()
-                        .properties(
-                            Animatable.BACKGROUND_COLOR,
-                            Animatable.COLOR,
-                            Animatable.BORDER_COLOR,
-                            Animatable.OPACITY)))
-        .select(":scope.is-pill", s -> s.rounded(Tokens.RADIUS_FULL))
-        .select(
-            ":scope.badge--sm",
-            s -> s.fontSize(Tokens.FONT_SIZE_XS).px(CssLength.rem(0.4)).py(CssLength.rem(0.15)))
-        .select(
-            ":scope.badge--md",
-            s -> s.fontSize(Tokens.FONT_SIZE_XS).px(CssLength.rem(0.55)).py(CssLength.rem(0.225)))
-        .select(
-            ":scope.badge--lg",
-            s -> s.fontSize(Tokens.FONT_SIZE_SM).px(Tokens.SPACE_3).py(CssLength.rem(0.3)))
-        .select(
-            ":scope > .badge-dot",
-            s ->
-                s.inlineBlock()
-                    .inlineSize(CssLength.rem(0.45))
-                    .blockSize(CssLength.rem(0.45))
-                    .rounded(Tokens.RADIUS_FULL)
-                    .bg(CssColor.currentColor())
-                    .flexShrink(0))
-        .select(
-            ":scope.badge--sm > .badge-dot",
-            s -> s.inlineSize(CssLength.rem(0.375)).blockSize(CssLength.rem(0.375)))
-        .select(
-            ":scope.badge--lg > .badge-dot",
-            s -> s.inlineSize(CssLength.rem(0.5)).blockSize(CssLength.rem(0.5)))
-        .select(":scope > .badge-icon", s -> s.inlineFlex().itemsCenter().flexShrink(0));
-
-    for (var tone : Tone.values()) {
-      var token = tone.color();
-      var neutral = tone == Tone.NEUTRAL;
-      CssColor tintFill = neutral ? Tokens.SURFACE_SUBTLE : Tint.BADGE.fill(tone);
-      CssColor tintEdge = neutral ? Tokens.BORDER_SUBTLE : token.mixTransparent(28);
-      var tintText = neutral ? tone.textColor() : Tint.BADGE.text(tone);
-      var outlineEdge = neutral ? Tokens.BORDER_SUBTLE : token;
-      var selector = ":scope.badge--" + CssNames.of(tone) + ".badge--";
-      scope
-          .select(
-              selector + CssNames.of(Variant.TINTED),
-              s -> s.bg(tintFill).textColor(tintText).border(Border.hairline(tintEdge)))
-          .select(
-              selector + CssNames.of(Variant.OUTLINE),
-              s ->
-                  s.bg(CssColor.transparent())
-                      .textColor(tone.textColor())
-                      .border(Border.hairline(outlineEdge)))
-          .select(
-              selector + CssNames.of(Variant.SOLID),
-              s ->
-                  s.bg(token)
-                      .textColor(tone.onSolid())
-                      .border(Border.hairline(CssColor.transparent())))
-          .select(
-              selector + CssNames.of(Variant.GHOST),
-              s ->
-                  s.bg(CssColor.transparent())
-                      .textColor(tone.textColor())
-                      .border(Border.hairline(CssColor.transparent())));
-    }
-
-    scope.select("a:scope", s -> s.on(State.HOVER, h -> h.opacity(0.85)));
-  }
-
-  @Override
   TagElement expand(ViewContext context) {
-    var cls =
-        "badge badge--"
-            + CssNames.of(tone)
-            + " badge--"
-            + CssNames.of(variant)
-            + " badge--"
-            + CssNames.of(size)
-            + (pill ? " is-pill" : "");
-
-    var el = (href != null ? a(href) : span()).attr("class", cls);
-
+    var badge =
+        (href == null ? span() : a(href).on(State.HOVER, h -> h.opacity(0.85)))
+            .inlineFlex()
+            .itemsCenter()
+            .gap(CssLength.rem(0.35))
+            .fontWeight(500)
+            .lineHeight(1)
+            .whiteSpace(WhiteSpace.NOWRAP)
+            .rounded(pill ? Tokens.RADIUS_FULL : Tokens.RADIUS_MD)
+            .textDecorationNone()
+            .styles(this::box)
+            .styles(s -> variant.paint(s, tone));
     if (dot) {
-      el.child(span().attr("class", "badge-dot").ariaHidden(true));
+      badge.child(
+          span()
+              .ariaHidden(true)
+              .inlineSize(CssLength.em(0.6))
+              .blockSize(CssLength.em(0.6))
+              .rounded(Tokens.RADIUS_FULL)
+              .bg(CssColor.currentColor())
+              .flexShrink(0));
     }
-
     if (icon != null) {
-      el.child(span().attr("class", "badge-icon").ariaHidden(true).child(icon));
+      badge.child(span().ariaHidden(true).inlineFlex().flexShrink(0).child(icon));
     }
+    return badge.child(span().text(text));
+  }
 
-    el.child(span().attr("class", "badge-label").text(text));
-    return el;
+  private void box(Declarations style) {
+    switch (size) {
+      case SM -> style.fontSize(Tokens.FONT_SIZE_XS).px(CssLength.rem(0.4)).py(CssLength.rem(0.15));
+      case MD ->
+          style.fontSize(Tokens.FONT_SIZE_XS).px(CssLength.rem(0.55)).py(CssLength.rem(0.225));
+      case LG -> style.fontSize(Tokens.FONT_SIZE_SM).px(Tokens.SPACE_3).py(CssLength.rem(0.3));
+    }
   }
 }

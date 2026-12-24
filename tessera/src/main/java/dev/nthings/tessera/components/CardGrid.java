@@ -51,11 +51,6 @@ public final class CardGrid extends BuiltinScope<CardGrid> implements ParentElem
   }
 
   @Override
-  String scopeName() {
-    return "card-grid";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.gridAutoFit(minCardWidth).colGap(gap).rowGap(gap))

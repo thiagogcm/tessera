@@ -30,8 +30,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private static final String CELLS =
       ":scope > table > :is(thead, tbody, tfoot) > tr > :is(th, td)";
   private static final String BODY_ROWS = ":scope > table > tbody > tr";
-  private static final String STICKY_COLUMN =
-      ":scope[data-sticky-column] > table > :is(tbody, tfoot) > tr > [data-row-header][data-column=\"0\"]";
+  private static final String STICKY_CELLS = CELLS + "[data-sticky]";
 
   private final String caption;
   private final TableGrid grid;
@@ -80,11 +79,6 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   @Override
-  String scopeName() {
-    return "data-table";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
@@ -124,7 +118,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
             ":scope[data-sticky-head] > table > thead",
             s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(2))
         .select(
-            STICKY_COLUMN,
+            STICKY_CELLS,
             s -> s.sticky().insetInlineStart(CssLength.px(0)).zIndex(1).bg(Tokens.SURFACE_CARD));
 
     var breakpoint = stackBelow;
@@ -143,8 +137,10 @@ public final class DataTable extends BuiltinScope<DataTable> {
                           s.m(Tokens.SPACE_3)
                               .border(Border.hairline(Tokens.BORDER_SUBTLE))
                               .rounded(Tokens.RADIUS_LG))
-                  .select(CELLS + "[data-align]", s -> s.block().textAlign(TextAlign.START))
-                  .select(STICKY_COLUMN, s -> s.relative())
+                  .select(
+                      CELLS + ", " + CELLS + "[data-align]",
+                      s -> s.block().textAlign(TextAlign.START))
+                  .select(STICKY_CELLS, s -> s.relative())
                   .select(
                       CELLS + " > .table-cell-label",
                       s -> s.inlineBlock().fontWeight(600).textColor(Tokens.TEXT_MUTED)));
@@ -177,22 +173,15 @@ public final class DataTable extends BuiltinScope<DataTable> {
         .role(Role.REGION)
         .ariaLabelledBy(captionRef)
         .onlyIf(stickyHead, el -> el.boolAttr("data-sticky-head"))
-        .onlyIf(stickyFirstColumn, el -> el.boolAttr("data-sticky-column"))
         .child(table);
   }
 
   private TagElement renderCell(Anchor anchor, Map<Anchor, ElementRef> references) {
     var cell = anchor.cell();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
-    tag.attr("data-column", Integer.toString(anchor.column()));
-    tag.attr(
-        "data-align",
-        switch (cell.align()) {
-          case START -> "start";
-          case CENTER -> "center";
-          case END -> "end";
-          case NUMERIC -> "numeric";
-        });
+    if (cell.align() != TableGrid.Align.START) {
+      tag.attr("data-align", CssNames.of(cell.align()));
+    }
     if (anchor.rowSpan() > 1) {
       tag.attr("rowspan", Integer.toString(anchor.rowSpan()));
     }
@@ -209,7 +198,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
         }
       }
       case ROW_HEADER -> {
-        tag.boolAttr("data-row-header");
+        if (stickyFirstColumn && anchor.column() == 0) {
+          tag.boolAttr("data-sticky");
+        }
         if (anchor.rowSpan() == 1) {
           tag.attr("scope", "row");
         }

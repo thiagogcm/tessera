@@ -54,26 +54,12 @@ public final class NavTabs extends BuiltinScope<NavTabs> {
   }
 
   @Override
-  String scopeName() {
-    return "nav-tabs";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.inlineFlex().maxInlineSize(CssLength.pct(100)))
         .select(
             ":scope ul",
-            s ->
-                s.listStyleNone()
-                    .flex()
-                    .flexWrap()
-                    .itemsCenter()
-                    .gap(Tokens.SPACE_1)
-                    .relative()
-                    .p(CssLength.px(0))
-                    .m(CssLength.px(0)))
-        .select(":scope li.active", s -> s.anchorName(ACTIVE));
+            s -> s.listStyleNone().flex().flexWrap().itemsCenter().gap(Tokens.SPACE_1).relative());
     TabUnderline.apply(scope, ":scope ul::before", ACTIVE)
         .select(
             ":scope a",
@@ -90,20 +76,20 @@ public final class NavTabs extends BuiltinScope<NavTabs> {
                     .on(
                         State.HOVER,
                         h -> h.textColor(Tokens.TEXT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
-        .select(":scope li.active > a", s -> s.textColor(Tokens.ACCENT_PRIMARY).fontWeight(600));
+        .select(
+            ":scope a[aria-current=\"page\"]",
+            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600));
   }
 
   @Override
   TagElement expand(ViewContext context) {
     var list = ul();
     for (var item : links) {
-      var isActive = item.href().equals(active);
-      var link =
-          a(item.href())
-              .onlyIf(isActive, el -> el.ariaCurrent(AriaCurrent.PAGE))
-              .text(item.label());
-      var liEl = li().onlyIf(isActive, el -> el.attr("class", "active")).child(link);
-      list.child(liEl);
+      list.child(
+          li().child(
+                  a(item.href())
+                      .onlyIf(item.href().equals(active), el -> el.ariaCurrent(AriaCurrent.PAGE))
+                      .text(item.label())));
     }
     return nav().ariaLabel(label).child(list);
   }

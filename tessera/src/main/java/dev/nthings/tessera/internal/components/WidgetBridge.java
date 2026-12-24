@@ -1,11 +1,7 @@
 package dev.nthings.tessera.internal.components;
 
 import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
-import dev.nthings.tessera.components.Field.Validation;
-import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
@@ -17,7 +13,6 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -28,14 +23,10 @@ import org.jspecify.annotations.Nullable;
 /// attributes or child order.
 public final class WidgetBridge {
   private static final Registration<TabsRenderer> TABS = new Registration<>("Tabs widget accessor");
-  private static final Registration<BiFunction<Field, @Nullable Validation, FieldParts>> FIELDS =
+  private static final Registration<Function<Field, FieldParts>> FIELDS =
       new Registration<>("Field widget accessor");
-  private static final Registration<BiFunction<SearchPalette, ViewContext, SearchParts>> SEARCH =
+  private static final Registration<Function<SearchPalette, SearchParts>> SEARCH =
       new Registration<>("SearchPalette widget accessor");
-  private static final Registration<BiFunction<IntoElement, ViewContext, DialogParts>> DIALOGS =
-      new Registration<>("Dialog widget accessor");
-  private static final Registration<Function<Image, ImageParts>> IMAGES =
-      new Registration<>("Image accessor");
   private static final Registration<Function<Section, SectionParts>> SECTIONS =
       new Registration<>("Section accessor");
 
@@ -47,12 +38,13 @@ public final class WidgetBridge {
         ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection);
   }
 
+  /// A field's host, holding its label and hint, the wired control with the scope of a `Select`,
+  /// and the error message, which follows the control.
   public record FieldParts(
       TagElement host,
-      List<TagElement> before,
       TagElement control,
       @Nullable Scope controlScope,
-      List<TagElement> after) {}
+      @Nullable TagElement error) {}
 
   /// Keyed tabs: the host, each tab in order, the selection the host renders, or `null` when no tab
   /// is enabled, and whether arrow keys only move focus.
@@ -70,17 +62,7 @@ public final class WidgetBridge {
   public record SearchResult(ElementRef ref, SearchLink link) {}
 
   /// What a result shows, compared by value: a result that changes position keeps its identity.
-  public record SearchLink(
-      String group,
-      String title,
-      String href,
-      @Nullable String description,
-      @Nullable String badge) {}
-
-  /// A dialog's host without `open`, and whether the portable dialog was authored open.
-  public record DialogParts(TagElement host, boolean opened) {}
-
-  public record ImageParts(String src, TagElement eagerElement) {}
+  public record SearchLink(String group, SearchPalette.Item item) {}
 
   public record SectionParts(TagElement section, TagElement body) {}
 
@@ -93,12 +75,12 @@ public final class WidgetBridge {
     return TABS.get().render(source, context, controlled, selection);
   }
 
-  public static void registerField(BiFunction<Field, @Nullable Validation, FieldParts> renderer) {
+  public static void registerField(Function<Field, FieldParts> renderer) {
     FIELDS.register(renderer);
   }
 
-  public static FieldParts field(Field source, @Nullable Validation validation) {
-    return FIELDS.get().apply(source, validation);
+  public static FieldParts field(Field source) {
+    return FIELDS.get().apply(source);
   }
 
   /// The scope of a portable built-in scope such as a dialog, field, tabs or search palette.
@@ -106,33 +88,12 @@ public final class WidgetBridge {
     return ((PortableNode.ScopePlacement) AuthoringAccess.portable(source.intoElement())).scope();
   }
 
-  /// Registers the renderer shared by [Modal] and [Drawer]; it receives only those types.
-  public static void registerDialog(BiFunction<IntoElement, ViewContext, DialogParts> renderer) {
-    DIALOGS.register(renderer);
-  }
-
-  public static DialogParts dialog(Modal source, ViewContext context) {
-    return DIALOGS.get().apply(source, context);
-  }
-
-  public static DialogParts dialog(Drawer source, ViewContext context) {
-    return DIALOGS.get().apply(source, context);
-  }
-
-  public static void registerSearch(BiFunction<SearchPalette, ViewContext, SearchParts> renderer) {
+  public static void registerSearch(Function<SearchPalette, SearchParts> renderer) {
     SEARCH.register(renderer);
   }
 
-  public static SearchParts search(SearchPalette palette, ViewContext context) {
-    return SEARCH.get().apply(palette, context);
-  }
-
-  public static void registerImage(Function<Image, ImageParts> renderer) {
-    IMAGES.register(renderer);
-  }
-
-  public static ImageParts image(Image image) {
-    return IMAGES.get().apply(image);
+  public static SearchParts search(SearchPalette palette) {
+    return SEARCH.get().apply(palette);
   }
 
   public static void registerSection(Function<Section, SectionParts> renderer) {

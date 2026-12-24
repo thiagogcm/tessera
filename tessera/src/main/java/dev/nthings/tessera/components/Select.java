@@ -9,12 +9,8 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Appearance;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import java.util.List;
@@ -23,25 +19,11 @@ import java.util.List;
 /// button and open list; other browsers show their native list. Create one with [#of(String)], add
 /// options, and wrap it with [Field#of(String, Select)] to label it.
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `custom-select-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `select-<n>`.
 public final class Select extends BuiltinScope<Select> {
 
-  /// An option's submitted value and visible label for [Select#optgroup(String, List)].
-  public static final class Option {
-
-    private final String value;
-    private final String label;
-
-    private Option(String value, String label) {
-      this.value = value;
-      this.label = label;
-    }
-
-    /// An option submitting `value` and showing `label`.
-    public static Option of(String value, String label) {
-      return new Option(value, label);
-    }
-  }
+  /// An option's submitted `value` and visible `label`, for [Select#optgroup(String, List)].
+  public record Option(String value, String label) {}
 
   private final TagElement select;
 
@@ -53,10 +35,8 @@ public final class Select extends BuiltinScope<Select> {
     this(
         Elements.select()
             .attr("name", name)
-            .attr("class", "base-select-control")
             .child(
                 button()
-                    .attr("class", "select-trigger")
                     .child(span().visuallyHidden().text("Select " + name))
                     .child(selectedcontent())));
   }
@@ -82,7 +62,7 @@ public final class Select extends BuiltinScope<Select> {
   /// Adds an `<optgroup>` labelled `label` holding `options`.
   public Select optgroup(String label, List<Option> options) {
     var group = Elements.optgroup(label);
-    options.forEach(option -> group.child(Elements.option(option.value, option.label)));
+    options.forEach(option -> group.child(Elements.option(option.value(), option.label())));
     select.child(group);
     return this;
   }
@@ -105,11 +85,6 @@ public final class Select extends BuiltinScope<Select> {
   }
 
   @Override
-  String scopeName() {
-    return "custom-select";
-  }
-
-  @Override
   TagElement expand(ViewContext context) {
     return select;
   }
@@ -117,25 +92,14 @@ public final class Select extends BuiltinScope<Select> {
   @Override
   void configureScope(ScopeStyle scope) {
     scope
-        .root(s ->
-            Forms.controlChrome(s.appearance(Appearance.BASE_SELECT))
-                .cursor(Cursor.POINTER)
-                .on(State.FOCUS_VISIBLE, Forms::controlFocusRing))
+        .root(s -> Forms.controlChrome(s.appearance(Appearance.BASE_SELECT)).cursor(Cursor.POINTER))
         .select(
             ":scope::picker(select)",
             s ->
-                s.appearance(Appearance.BASE_SELECT)
-                    .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
+                s.styles(Overlays.PANEL)
+                    .appearance(Appearance.BASE_SELECT)
                     .rounded(Tokens.RADIUS_LG)
-                    .p(Tokens.SPACE_1_5)
-                    .shadow(
-                        Shadow.drop(
-                            CssLength.px(12),
-                            CssLength.px(28),
-                            CssLength.px(-6),
-                            CssColor.oklch(0, 0, 0, 0.25))))
+                    .p(Tokens.SPACE_1_5))
         .select(
             ":scope option",
             s ->

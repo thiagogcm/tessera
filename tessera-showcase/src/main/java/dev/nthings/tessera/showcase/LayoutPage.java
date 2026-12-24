@@ -11,7 +11,6 @@ import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.core.Elements.u;
 
 import dev.nthings.tessera.components.Badge;
-import dev.nthings.tessera.components.BulletList;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Card;
@@ -20,7 +19,7 @@ import dev.nthings.tessera.components.DescriptionList;
 import dev.nthings.tessera.components.Formatting;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.NumberedList;
+import dev.nthings.tessera.components.Lists;
 import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.components.StepList;
@@ -171,8 +170,8 @@ final class LayoutPage {
         .example(
             Grid.autoFit(
                     CssLength.rem(14),
-                    BulletList.of("Zero JavaScript", "Scoped styles", "Shared stylesheet"),
-                    NumberedList.of("Describe", "Compile", "Deploy"),
+                    Lists.bullets("Zero JavaScript", "Scoped styles", "Shared stylesheet"),
+                    Lists.numbered("Describe", "Compile", "Deploy"),
                     DescriptionList.of()
                         .term("Runtime", "Latest Chromium + Firefox")
                         .term("Language", "Java 25"))
@@ -180,7 +179,7 @@ final class LayoutPage {
             StepList.of("Write components", "Compile the site", "Serve static files")
                 .scopeId("release-steps"))
         .code(
-            "BulletList.of(\"Zero JavaScript\", \"Scoped styles\");",
+            "Lists.bullets(\"Zero JavaScript\", \"Scoped styles\");",
             "StepList.of(\"Write\", \"Compile\", \"Serve\");");
   }
 

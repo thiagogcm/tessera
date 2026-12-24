@@ -43,8 +43,8 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   LiveContent expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(palette),
-        scope -> {
-          var parts = WidgetBridge.search(palette, scope);
+        _ -> {
+          var parts = WidgetBridge.search(palette);
           return LiveElement.of(parts.host()).widget(new Binding(parts));
         });
   }
@@ -63,7 +63,11 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
           link,
           node,
           normalize(
-              Stream.of(link.group(), link.title(), link.description(), link.badge())
+              Stream.of(
+                      link.group(),
+                      link.item().title(),
+                      link.item().description(),
+                      link.item().badge())
                   .filter(Objects::nonNull)
                   .collect(Collectors.joining(" "))));
     }

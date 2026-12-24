@@ -12,7 +12,6 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
@@ -110,11 +109,6 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
   }
 
   @Override
-  String scopeName() {
-    return "content-tabs";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
@@ -141,13 +135,11 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
             s ->
                 s.inlineFlex()
                     .itemsCenter()
-                    .m(CssLength.zero())
                     .px(Tokens.SPACE_3_5)
                     .py(Tokens.SPACE_2_5)
                     .bg(CssColor.transparent())
                     .border(Border.none())
                     .textColor(Tokens.TEXT_MUTED)
-                    .fontFamilyInherit()
                     .fontSize(Tokens.FONT_SIZE_SM)
                     .fontWeight(500)
                     .whiteSpace(WhiteSpace.NOWRAP)
@@ -183,13 +175,10 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
   /// enabled tab.
   private TabsParts parts(ViewContext context, boolean controlled, @Nullable String selection) {
     var enabled = enabledKeys();
-    if (!controlled) {
-      return render(context, enabled.contains(selected) ? selected : null, true);
-    }
-    if (selection != null ? !enabled.contains(selection) : !enabled.isEmpty()) {
+    if (controlled && (selection != null ? !enabled.contains(selection) : !enabled.isEmpty())) {
       reportSelection(context);
     }
-    return render(context, selection, true);
+    return render(context, controlled ? selection : selected, true);
   }
 
   private List<String> enabledKeys() {
@@ -203,14 +192,14 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
         "Supply an enabled tab key, or an empty selection when every tab is disabled or absent.");
   }
 
-  /// Lays out the tabs with `initial` selected, or the first enabled tab when it is `null`. `live`
-  /// is set for a live adapter. Keyed content is id-scoped by its key, so only a live root, which
-  /// needs tabs and panels to keep their DOM across edits, keys them: documents keep the
+  /// Lays out the tabs with `initial` selected, or the first enabled tab when it does not name one.
+  /// `live` is set for a live adapter. Keyed content is id-scoped by its key, so only a live root,
+  /// which needs tabs and panels to keep their DOM across edits, keys them: documents keep the
   /// `<id>--tab-<key>` ids.
   private TabsParts render(ViewContext context, @Nullable String initial, boolean live) {
     var enabled = enabledKeys();
-    var active = initial != null ? initial : enabled.isEmpty() ? null : enabled.getFirst();
-    var selection = enabled.contains(active) ? active : null;
+    var selection =
+        enabled.contains(initial) ? initial : enabled.isEmpty() ? null : enabled.getFirst();
     var manual = activation == Activation.MANUAL;
     var root = div().onlyIf(manual, el -> el.attr("data-activation", "manual"));
     if (!live) {
@@ -246,7 +235,7 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
               .ariaSelected(isSelected)
               .ariaControls(panelRef)
               .tabIndex(isSelected ? 0 : -1)
-              .onlyIf(panel.disabled(), el -> el.boolAttr("disabled").ariaDisabled(true))
+              .onlyIf(panel.disabled(), el -> el.boolAttr("disabled"))
               .text(panel.label());
       var contents =
           div()

@@ -146,12 +146,7 @@ public final class Card extends BuiltinScope<Card> {
     return this;
   }
 
-  @Override
-  String scopeName() {
-    return "card";
-  }
-
-  private static final String MEDIA_CARD = ":scope:has(> img, > picture, > .media)";
+  private static final String MEDIA_CARD = ":scope:has(> img, > .media)";
 
   /// Container name for the card's width. [CardGrid] resets it, since layout containment makes
   /// `subgrid` compute to `none`.
@@ -172,30 +167,26 @@ public final class Card extends BuiltinScope<Card> {
                 .border(Border.solid(CssLength.px(2), Tokens.BORDER_SUBTLE))
                 .relative())
         .select(
-            ":scope a.card-link",
+            ":scope .card-link",
             s ->
                 s.textDecorationNone()
                     .on(State.HOVER, h -> h.textDecorationUnderline(CssLength.em(0.2))))
         .select(
-            ":scope:has(a.card-link) a.card-link::after",
+            ":scope .card-link::after",
             s -> s.content(CssContent.empty()).absolute().inset(CssLength.zero()))
-        .select(":scope:has(a.card-link) a.card-link:focus-visible", s -> s.outline(Border.none()))
-        .select(":scope:has(a.card-link:focus-visible)", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
-        .select(":scope:has(a.card-link:hover)", s -> s.bg(Tokens.SURFACE_SUBTLE))
+        .select(":scope .card-link:focus-visible", s -> s.outline(Border.none()))
+        .select(":scope:has(.card-link:focus-visible)", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
+        .select(":scope:has(.card-link:hover)", s -> s.bg(Tokens.SURFACE_SUBTLE))
         .select(
-            ":scope:has(a.card-link) :is(a:not(.card-link),button,input,select,textarea)",
+            ":scope:has(.card-link) :is(a:not(.card-link),button,input,select,textarea)",
             s -> s.relative().zIndex(1))
         .select(
             ":scope:has(> input:checked)",
-            s ->
-                s.border(Border.solid(CssLength.px(2), Tokens.ACCENT_PRIMARY))
-                    .bg(Tokens.SURFACE_SUBTLE))
+            s -> s.borderColor(Tokens.ACCENT_PRIMARY).bg(Tokens.SURFACE_SUBTLE))
         // Fixed rows so siblings align under a CardGrid subgrid; ignored in flex-column layout.
-        .select(":scope > :is(img, picture, .media, input)", s -> s.gridRow(GridPlacement.at(1)))
-        .select(":scope > :is(h2, h3, h4, h5, h6, hgroup)", s -> s.gridRow(GridPlacement.at(2)))
-        .select(
-            ":scope > :not(img, picture, .media, input, h2, h3, h4, h5, h6, hgroup, footer)",
-            s -> s.gridRow(GridPlacement.at(3)))
+        .select(":scope > *", s -> s.gridRow(GridPlacement.at(3)))
+        .select(":scope > :is(img, .media, input)", s -> s.gridRow(GridPlacement.at(1)))
+        .select(":scope > .card-header", s -> s.gridRow(GridPlacement.at(2)))
         .select(":scope > footer", s -> s.gridRow(GridPlacement.at(4)))
         // Media cards: children span both columns until the 28rem container query places them.
         // The card cannot query its own size, so the base template is unconditional.
@@ -215,18 +206,12 @@ public final class Card extends BuiltinScope<Card> {
             CONTAINER.atLeast(CssLength.rem(28)),
             c ->
                 c.select(
-                        MEDIA_CARD + " > :is(img, picture, .media)",
+                        MEDIA_CARD + " > *",
+                        s -> s.gridColumn(GridPlacement.at(2)).gridRow(GridPlacement.at(2)))
+                    .select(
+                        MEDIA_CARD + " > :is(img, .media)",
                         s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.from(1, 3)))
-                    .select(
-                        MEDIA_CARD + " > :not(img, picture, .media)",
-                        s -> s.gridColumn(GridPlacement.at(2)))
-                    .select(
-                        MEDIA_CARD + " > :is(h2, h3, h4, h5, h6, hgroup)",
-                        s -> s.gridRow(GridPlacement.at(1)))
-                    .select(
-                        MEDIA_CARD
-                            + " > :not(img, picture, .media, h2, h3, h4, h5, h6, hgroup, footer)",
-                        s -> s.gridRow(GridPlacement.at(2)))
+                    .select(MEDIA_CARD + " > .card-header", s -> s.gridRow(GridPlacement.at(1)))
                     .select(MEDIA_CARD + " > footer", s -> s.gridRow(GridPlacement.at(3))));
   }
 
@@ -244,7 +229,7 @@ public final class Card extends BuiltinScope<Card> {
                         .initialChecked(checked))
             : Elements.article();
 
-    // Region 1: media, never wrapped for img/picture.
+    // Region 1: media. An image is a direct child.
     if (media != null) {
       root.child(media);
     }
@@ -261,18 +246,17 @@ public final class Card extends BuiltinScope<Card> {
                           .textColor(Tokens.TEXT_PRIMARY)
                           .text(title)
                       : Elements.text(title));
-      if (description != null) {
-        root.child(
-            Elements.hgroup()
-                .children(
-                    heading,
-                    Elements.p()
-                        .textColor(Tokens.TEXT_MUTED)
-                        .fontSize(Tokens.FONT_SIZE_SM)
-                        .text(description)));
-      } else {
-        root.child(heading);
-      }
+      var header =
+          description == null
+              ? heading
+              : Elements.hgroup()
+                  .children(
+                      heading,
+                      Elements.p()
+                          .textColor(Tokens.TEXT_MUTED)
+                          .fontSize(Tokens.FONT_SIZE_SM)
+                          .text(description));
+      root.child(header.attr("class", "card-header"));
     }
 
     // Region 3: body. Several items share one wrapper div so they occupy one grid row.

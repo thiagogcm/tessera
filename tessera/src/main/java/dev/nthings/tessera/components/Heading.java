@@ -7,17 +7,16 @@ import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ParentElement;
-import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.Icons;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /// Native HTML heading, `h1` through `h6`, with phrasing content and an optional document-outline
@@ -39,7 +38,7 @@ public final class Heading extends BuiltinComponent
   private final List<Element> children = new ArrayList<>();
   private @Nullable ElementRef anchor;
   private @Nullable ElementRef outlineTarget;
-  private @Nullable UnaryOperator<TagElement> presentation;
+  private @Nullable StyleBlock presentation;
   private boolean permalink;
 
   private static final Group PERMALINK = Group.named("heading-permalink");
@@ -81,9 +80,8 @@ public final class Heading extends BuiltinComponent
     return this;
   }
 
-  /// Applies presentation to the heading element. `presentation` receives the heading and returns
-  /// it. Section typography uses this; the heading itself has no surface styles.
-  Heading present(UnaryOperator<TagElement> presentation) {
+  /// Styles the heading element, which has no surface styles of its own.
+  Heading present(StyleBlock presentation) {
     this.presentation = presentation;
     return this;
   }
@@ -108,8 +106,10 @@ public final class Heading extends BuiltinComponent
     if (outlineTarget != null) {
       AuthoringAccess.tag(tag).navigationHeading = new OutlineHeading(outlineTarget, label, level);
     }
-    var styled = presentation == null ? tag : presentation.apply(tag);
-    styled.children(children);
+    if (presentation != null) {
+      tag.styles(presentation);
+    }
+    tag.children(children);
     if (permalink) {
       if (anchor == null) {
         context.report(
@@ -117,8 +117,7 @@ public final class Heading extends BuiltinComponent
             "Heading '" + label + "' has a permalink but no anchor",
             "Bind the heading with id(ElementRef) so the permalink has a target.");
       } else {
-        styled
-            .group(PERMALINK)
+        tag.group(PERMALINK)
             .child(
                 Elements.a(anchor, Icons.link(16))
                     .ariaLabel("Link to " + label)
@@ -131,6 +130,6 @@ public final class Heading extends BuiltinComponent
                     .on(State.HOVER, s -> s.textColor(Tokens.ACCENT_PRIMARY)));
       }
     }
-    return styled;
+    return tag;
   }
 }

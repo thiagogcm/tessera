@@ -15,22 +15,17 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.Easing;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.Transition;
+import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Translation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
@@ -154,33 +149,14 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
   }
 
   @Override
-  String scopeName() {
-    return "dropdown";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
-        .root(s -> s.inlineFlex().relative())
-        .select(
-            ":scope > .dropdown-trigger",
-            s ->
-                s.inlineFlex()
-                    .itemsCenter()
-                    .gap(Tokens.SPACE_2)
-                    .px(Tokens.SPACE_3_5)
-                    .py(Tokens.SPACE_2)
-                    .rounded(Tokens.RADIUS_LG)
-                    .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .fontWeight(600)
-                    .cursor(Cursor.POINTER)
-                    .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
+        .root(s -> s.inlineFlex())
         .select(
             ":scope > [popover]",
             s ->
-                s.positionArea(
+                s.styles(Overlays.PANEL)
+                    .positionArea(
                         PositionArea.of(
                             PositionArea.Part.BLOCK_END, PositionArea.Part.SPAN_INLINE_END))
                     .inset(CssLength.auto())
@@ -191,17 +167,8 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
                     .mt(Tokens.SPACE_1_5)
                     .minInlineSize(CssLength.rem(14))
                     .p(Tokens.SPACE_1_5)
-                    .rounded(Tokens.RADIUS_XL)
-                    .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .shadow(
-                        Shadow.drop(
-                            CssLength.px(12),
-                            CssLength.px(32),
-                            CssLength.px(-4),
-                            CssColor.oklch(0, 0, 0, 0.18))))
-        .select(":scope .dropdown-panel-items", s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
+                    .rounded(Tokens.RADIUS_XL))
+        .select(":scope > [popover]:popover-open", s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
         .select(
             ":scope .dropdown-item",
             s ->
@@ -223,33 +190,13 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
         .select(
             ":scope .dropdown-hint",
-            s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_XS).ms(CssLength.auto()))
-        .on(
-            Media.MOTION_SAFE,
-            m ->
-                m.select(
-                        ":scope > [popover]",
-                        s ->
-                            s.opacity(0)
-                                .translate(Translation.y(CssLength.rem(-0.25)))
-                                .transition(
-                                    Transition.of(
-                                            CssDuration.ms(150),
-                                            Easing.easeOut(),
-                                            Animatable.OPACITY,
-                                            Animatable.TRANSLATE,
-                                            Animatable.DISPLAY,
-                                            Animatable.OVERLAY)
-                                        .allowingDiscrete()))
-                    .select(
-                        ":scope > [popover]:popover-open",
-                        s ->
-                            s.opacity(1)
-                                .translate(Translation.none())
-                                .startingStyle(start ->
-                                    start
-                                        .opacity(0)
-                                        .translate(Translation.y(CssLength.rem(-0.25))))));
+            s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_XS).ms(CssLength.auto()));
+    Overlays.motion(
+        scope,
+        ":scope > [popover]",
+        ":popover-open",
+        "",
+        s -> s.opacity(0).translate(Translation.y(CssLength.rem(-0.25))));
   }
 
   /// Returns the ref bound to the popover panel, for use as a command target outside the menu.
@@ -266,22 +213,19 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
 
   @Override
   TagElement expand(ViewContext context) {
-    var trigger =
-        button()
-            .id(ElementRef.scoped("trigger"))
-            .attr("class", "dropdown-trigger")
-            .command(panel, BuiltinCommand.TOGGLE_POPOVER)
-            .children(
-                span().text(label), span().ariaHidden(true).textColor(Tokens.TEXT_MUTED).text("▾"));
-
-    var itemsWrapper = div().attr("class", "dropdown-panel-items");
-    itemsWrapper.children(items);
-
     var root = div();
     if (hasCommands) {
       // The bundled behavior emits the host as `<tessera-menu>`.
       AuthoringAccess.tag(root).behavior = BundledBehavior.MENU;
     }
-    return root.children(trigger, div().id(panel).popover(PopoverMode.AUTO).child(itemsWrapper));
+    return root.children(
+        Button.of(label)
+            .tone(Tone.NEUTRAL)
+            .variant(Variant.OUTLINE)
+            .id(ElementRef.scoped("trigger"))
+            .command(panel, BuiltinCommand.TOGGLE_POPOVER)
+            .toTagElement()
+            .child(span().ariaHidden(true).textColor(Tokens.TEXT_MUTED).text("▾")),
+        div().id(panel).popover(PopoverMode.AUTO).children(items));
   }
 }

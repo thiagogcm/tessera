@@ -20,7 +20,7 @@ import java.util.List;
 /// their own styling. Heading rules cover native levels 1 through 6, including headings inside a
 /// nested `<section>`. They stop at nested component scopes.
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `prose-container-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `prose-<n>`.
 public final class Prose extends BuiltinScope<Prose> implements ParentElement<Prose> {
 
   private final List<Element> children = new ArrayList<>();
@@ -51,84 +51,23 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   @Override
-  String scopeName() {
-    return "prose-container";
-  }
-
-  @Override
   TagElement expand(ViewContext context) {
-    var container = div().attr("class", "prose-canvas").flex().flexCol().gap(Tokens.SPACE_10);
-    container.children(children);
-    return container;
+    return div().flex().flexCol().gap(Tokens.SPACE_10).children(children);
   }
 
   @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s ->
-            s.block()
-                .inlineSize(CssLength.pct(100))
+            s.inlineSize(CssLength.pct(100))
                 .maxInlineSize(maxMeasure)
                 .textColor(Tokens.TEXT_PRIMARY)
                 .lineHeight(1.75))
         .select(
-            ":scope p:not([class])",
-            s ->
-                s.mb(CssLength.rem(1.125))
-                    .fontSize(Tokens.FONT_SIZE_MD)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .lineHeight(1.75))
-        .select(
-            ":scope h1",
-            s ->
-                s.fontSize(CssLength.rem(2))
-                    .fontWeight(700)
-                    .mt(CssLength.rem(2.5))
-                    .mb(Tokens.SPACE_4)
-                    .lineHeight(1.2))
-        .select(
-            ":scope h2",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_2XL)
-                    .fontWeight(700)
-                    .mt(CssLength.rem(2.25))
-                    .mb(Tokens.SPACE_3)
-                    .lineHeight(1.3))
-        .select(
-            ":scope h3",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_XL)
-                    .fontWeight(600)
-                    .mt(CssLength.rem(1.75))
-                    .mb(Tokens.SPACE_2)
-                    .lineHeight(1.4))
-        .select(
-            ":scope h4",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_LG)
-                    .fontWeight(600)
-                    .mt(CssLength.rem(1.5))
-                    .mb(Tokens.SPACE_2)
-                    .lineHeight(1.4))
-        .select(
-            ":scope h5",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_MD)
-                    .fontWeight(600)
-                    .mt(Tokens.SPACE_5)
-                    .mb(Tokens.SPACE_2)
-                    .lineHeight(1.45))
-        .select(
-            ":scope h6",
-            s ->
-                s.fontSize(Tokens.FONT_SIZE_SM)
-                    .fontWeight(700)
-                    .mt(Tokens.SPACE_4)
-                    .mb(Tokens.SPACE_1)
-                    .lineHeight(1.5))
+            ":scope p:not([class])", s -> s.mb(CssLength.rem(1.125)).fontSize(Tokens.FONT_SIZE_MD))
         .select(
             ":scope > ul, :scope > ol, :scope section :is(ul, ol)",
-            s -> s.ps(Tokens.SPACE_6).mb(Tokens.SPACE_5).lineHeight(1.75))
+            s -> s.ps(Tokens.SPACE_6).mb(Tokens.SPACE_5))
         .select(
             ":scope > blockquote, :scope section blockquote",
             s ->
@@ -143,5 +82,24 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
                 s.border(Border.none())
                     .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .my(CssLength.rem(2.25)));
+    heading(scope, 1, CssLength.rem(2), 700, CssLength.rem(2.5), Tokens.SPACE_4, 1.2);
+    heading(scope, 2, Tokens.FONT_SIZE_2XL, 700, CssLength.rem(2.25), Tokens.SPACE_3, 1.3);
+    heading(scope, 3, Tokens.FONT_SIZE_XL, 600, CssLength.rem(1.75), Tokens.SPACE_2, 1.4);
+    heading(scope, 4, Tokens.FONT_SIZE_LG, 600, CssLength.rem(1.5), Tokens.SPACE_2, 1.4);
+    heading(scope, 5, Tokens.FONT_SIZE_MD, 600, Tokens.SPACE_5, Tokens.SPACE_2, 1.45);
+    heading(scope, 6, Tokens.FONT_SIZE_SM, 700, Tokens.SPACE_4, Tokens.SPACE_1, 1.5);
+  }
+
+  private static void heading(
+      ScopeStyle scope,
+      int level,
+      CssLength size,
+      int weight,
+      CssLength above,
+      CssLength below,
+      double lineHeight) {
+    scope.select(
+        ":scope h" + level,
+        s -> s.fontSize(size).fontWeight(weight).mt(above).mb(below).lineHeight(lineHeight));
   }
 }

@@ -13,7 +13,6 @@ import dev.nthings.tessera.css.Counter;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
@@ -21,6 +20,8 @@ import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
 import dev.nthings.tessera.internal.css.Tint;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 /// text. Create one with [#of(String)] for a source string or [#ofLines(String...)] for lines you
 /// already have.
 ///
-/// Without a [#scopeId(String)], the compiler numbers instances `tessera-code-block-<n>`.
+/// Without a [#scopeId(String)], the compiler numbers instances `code-block-<n>`.
 public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   private static final Counter LINE_COUNTER = Counter.named("code-line");
@@ -86,25 +87,19 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   /// Highlights the given 1-based line numbers; numbers past the last line have no effect. A line
   /// that is also added or deleted shows that state, with added before deleted before highlighted.
   public CodeBlock highlightLines(int... lineNumbers) {
-    for (var line : lineNumbers) {
-      this.highlightedLines.add(line);
-    }
+    Arrays.stream(lineNumbers).forEach(highlightedLines::add);
     return this;
   }
 
   /// Marks the given 1-based line numbers as added.
   public CodeBlock addedLines(int... lineNumbers) {
-    for (var line : lineNumbers) {
-      this.addedLines.add(line);
-    }
+    Arrays.stream(lineNumbers).forEach(addedLines::add);
     return this;
   }
 
   /// Marks the given 1-based line numbers as deleted.
   public CodeBlock deletedLines(int... lineNumbers) {
-    for (var line : lineNumbers) {
-      this.deletedLines.add(line);
-    }
+    Arrays.stream(lineNumbers).forEach(deletedLines::add);
     return this;
   }
 
@@ -113,11 +108,6 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   public CodeBlock diffAutoDetect() {
     this.diffAutoDetect = true;
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "tessera-code-block";
   }
 
   @Override
@@ -133,7 +123,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
             ":scope > .code-header",
             s ->
                 s.flex()
-                    .justifyBetween()
+                    .justifyEnd()
                     .itemsCenter()
                     .px(Tokens.SPACE_4)
                     .py(CssLength.rem(0.45))
@@ -143,25 +133,20 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                     .textColor(Tokens.TEXT_MUTED))
         .select(
             ":scope > .code-header > .code-filename",
-            s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY))
+            s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY).me(CssLength.auto()))
         .select(
             ":scope > .code-pre",
-            s ->
-                s.m(CssLength.px(0))
-                    .py(Tokens.SPACE_3)
-                    .bg(Tokens.SURFACE_CARD)
-                    .fontSize(Tokens.FONT_SIZE_SM)
-                    .lineHeight(1.6))
-        .select(":scope > .code-pre > .code-lines", s -> s.block())
+            s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
+        .select(":scope .code-lines", s -> s.block())
         .select(
-            ":scope > .code-pre > .code-lines > .code-line",
+            ":scope .code-line",
             s ->
                 s.block()
                     .counterIncrement(LINE_COUNTER)
                     .whiteSpace(WhiteSpace.PRE)
                     .px(Tokens.SPACE_4))
         .select(
-            ":scope > .code-pre > .code-lines > .code-line::before",
+            ":scope .code-line::before",
             s ->
                 s.content(CssContent.counter(LINE_COUNTER))
                     .inlineFlex()
@@ -171,39 +156,24 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                     .textColor(Tokens.TEXT_MUTED)
                     .opacity(0.6))
         .select(
-            ":scope > .code-pre > .code-lines > .code-line.is-highlighted",
-            s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
+            ":scope .code-line.is-highlighted", s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
-            ":scope > .code-pre > .code-lines > .code-line.is-add",
+            ":scope .code-line.is-add",
             s ->
                 s.bg(Tint.CODE_CHANGE.fill(Tone.SUCCESS))
                     .textColor(Tint.CODE_CHANGE.text(Tone.SUCCESS)))
         .select(
-            ":scope > .code-pre > .code-lines > .code-line.is-del",
+            ":scope .code-line.is-del",
             s ->
                 s.bg(Tint.CODE_CHANGE.fill(Tone.DANGER))
                     .textColor(Tint.CODE_CHANGE.text(Tone.DANGER)));
     for (var kind : Syntax.Kind.values()) {
-      scope.select(":scope ." + kind.cssClass(), s -> s.textColor(syntaxColor(kind)));
+      scope.select(":scope ." + kind.cssClass(), s -> s.textColor(kind.color()));
     }
     // Changed lines read in their own color, as a diff does.
     scope.select(
-        ":scope > .code-pre > .code-lines > .code-line:is(.is-add, .is-del) [class^=\"tok-\"]",
+        ":scope .code-line:is(.is-add, .is-del) [class^=\"tok-\"]",
         s -> s.textColor(CssColor.currentColor()));
-  }
-
-  private static DesignToken.Color syntaxColor(Syntax.Kind kind) {
-    return switch (kind) {
-      case COMMENT -> Tokens.SYNTAX_COMMENT;
-      case KEYWORD -> Tokens.SYNTAX_KEYWORD;
-      case STRING -> Tokens.SYNTAX_STRING;
-      case CONSTANT -> Tokens.SYNTAX_CONSTANT;
-      case TYPE -> Tokens.SYNTAX_TYPE;
-      case FUNCTION -> Tokens.SYNTAX_FUNCTION;
-      case PROPERTY -> Tokens.SYNTAX_PROPERTY;
-      case TAG -> Tokens.SYNTAX_TAG;
-      case META -> Tokens.SYNTAX_META;
-    };
   }
 
   @Override
@@ -213,85 +183,73 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
       var header = div().attr("class", "code-header");
       if (filename != null) {
         header.child(span().attr("class", "code-filename").text(filename));
-      } else {
-        header.child(span());
       }
       if (language != null) {
-        header.child(Badge.of(language).pill().size(Size.SM));
+        header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
       }
       wrapper.child(header);
     }
 
-    var codeEl = code().attr("class", "code-lines");
-    var spans =
-        language == null
-            ? List.<Syntax.Span>of()
-            : Syntax.highlight(language, String.join("\n", lines)).orElse(List.of());
-    var lineStart = 0;
-    var next = 0;
-
-    for (var i = 0; i < lines.size(); i++) {
-      var lineNum = i + 1;
-      var rawLine = lines.get(i);
-      var content = rawLine.isEmpty() ? " " : rawLine;
-
-      var isAdd = addedLines.contains(lineNum);
-      var isDel = deletedLines.contains(lineNum);
-      if (diffAutoDetect) {
-        if (rawLine.startsWith("+")) {
-          isAdd = true;
-        } else if (rawLine.startsWith("-")) {
-          isDel = true;
-        }
-      }
-      var isHighlight = highlightedLines.contains(lineNum);
-
-      var lineClass =
-          isAdd
-              ? "code-line is-add"
-              : isDel ? "code-line is-del" : isHighlight ? "code-line is-highlighted" : "code-line";
-      var line = span().attr("class", lineClass);
-      var lineEnd = lineStart + rawLine.length();
-      if (rawLine.isEmpty()) {
-        line.text(content);
-      } else {
-        // Spans that cross a line break are split into one piece per line.
-        var at = lineStart;
-        while (next < spans.size() && spans.get(next).start() < lineEnd) {
-          var token = spans.get(next);
-          var from = Math.max(token.start(), lineStart);
-          var to = Math.min(token.end(), lineEnd);
-          if (from > at) {
-            line.child(text(rawLine.substring(at - lineStart, from - lineStart)));
-          }
-          if (to > from) {
-            line.child(
-                span()
-                    .attr("class", token.kind().cssClass())
-                    .text(rawLine.substring(from - lineStart, to - lineStart)));
-          }
-          at = Math.max(at, to);
-          if (token.end() > lineEnd) {
-            break;
-          }
-          next++;
-        }
-        if (at < lineEnd) {
-          line.child(text(rawLine.substring(at - lineStart)));
-        }
-      }
-      codeEl.child(line);
-      lineStart = lineEnd + 1;
-    }
-
-    var preEl =
+    return wrapper.child(
         pre()
             .attr("class", "code-pre")
             .tabIndex(0)
-            .styles(s ->
-                s.fontFamily(Tokens.FONT_MONO).overflowX(Overflow.AUTO).counterReset(LINE_COUNTER))
-            .child(codeEl);
+            .fontFamily(Tokens.FONT_MONO)
+            .overflowX(Overflow.AUTO)
+            .counterReset(LINE_COUNTER)
+            .child(code().attr("class", "code-lines").children(lineElements())));
+  }
 
-    return wrapper.child(preEl);
+  private List<TagElement> lineElements() {
+    var tokens =
+        language == null
+            ? List.<Syntax.Span>of()
+            : Syntax.highlight(language, String.join("\n", lines));
+    var elements = new ArrayList<TagElement>();
+    var next = 0;
+    var start = 0;
+    for (var line : lines) {
+      var element = span().attr("class", lineClass(elements.size() + 1, line));
+      var end = start + line.length();
+      var at = start;
+      while (next < tokens.size() && tokens.get(next).start() < end) {
+        var token = tokens.get(next);
+        var from = Math.max(token.start(), start);
+        var to = Math.min(token.end(), end);
+        if (from > at) {
+          element.child(text(line.substring(at - start, from - start)));
+        }
+        if (to > from) {
+          element.child(
+              span()
+                  .attr("class", token.kind().cssClass())
+                  .text(line.substring(from - start, to - start)));
+          at = to;
+        }
+        if (token.end() > end) {
+          // The token crosses the line break and continues on the next line.
+          break;
+        }
+        next++;
+      }
+      if (at < end) {
+        element.child(text(line.substring(at - start)));
+      } else if (line.isEmpty()) {
+        element.text(" ");
+      }
+      elements.add(element);
+      start = end + 1;
+    }
+    return elements;
+  }
+
+  private String lineClass(int number, String line) {
+    if (addedLines.contains(number) || (diffAutoDetect && line.startsWith("+"))) {
+      return "code-line is-add";
+    }
+    if (deletedLines.contains(number) || (diffAutoDetect && line.startsWith("-"))) {
+      return "code-line is-del";
+    }
+    return highlightedLines.contains(number) ? "code-line is-highlighted" : "code-line";
   }
 }

@@ -93,9 +93,9 @@ Built-in portable components are final classes with static factories for require
 | Navigation | `Breadcrumbs`, `NavTabs`, `DocPager`, `StickyHeader` |
 | Dialogs and popovers | `Modal`, `Drawer`, `Dropdown` |
 | Forms and search | `Forms`, `Field`, `Select`, `SearchPalette` |
-| Actions | `Button`, `IconButton`, `ColorSchemeToggle` |
+| Actions | `Button`, `ColorSchemeToggle` |
 | Data and cards | `DataTable`, `TableGrid`, `Card`, `CardGrid` |
-| Layout and disclosure | `Grid`, `Image`, `BulletList`, `NumberedList`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
+| Layout and disclosure | `Grid`, `Image`, `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
 Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 
@@ -139,14 +139,14 @@ In a browser root, retained controls keep user edits across re-renders. Change a
 
 ## Add buttons, commands, and disclosure controls
 
-`Button` and `IconButton` emit native `<button>` elements with `type="button"` by default. Call `submit()` for form submission, and use anchors (`Elements.a(...)`) for navigation.
+`Button` emits a native `<button>` element with `type="button"` by default. Call `submit()` for form submission, and use anchors (`Elements.a(...)`) for navigation.
 
 ```java
 var confirm = Modal.of("Confirm");
 var open = Button.of("Review").command(confirm.dialogRef(), BuiltinCommand.SHOW_MODAL);
 var save = Button.of("Save").submit().variant(Variant.OUTLINE);
 var close =
-    IconButton.of("Close", Elements.span().text("x"))
+    Button.icon("Close", Elements.span().text("x"))
         .command(confirm.dialogRef(), BuiltinCommand.CLOSE);
 ```
 
@@ -154,7 +154,7 @@ var close =
 
 | Option | Effect |
 | --- | --- |
-| `IconButton.of(label, icon)` | Sets the button's accessible name and hides the decorative icon from assistive technology |
+| `Button.icon(label, icon)` | Shows only the icon, sets the button's accessible name, and hides the decorative icon from assistive technology |
 | `Button.of(label, content...)` | Preserves an accessible name when visible button content differs |
 | `disabled()`, `busy()` | Set independent disabled and busy states |
 | `tooltip(...)` | Attaches a hover and focus tooltip; see [Browser support](browser-support.md#component-scripts) |
@@ -163,7 +163,7 @@ var close =
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
 
-Buttons are portable and carry no Java event handlers. Because `Button`, `IconButton`, and `Image` implement `TagHost`, you can wrap them directly in `LiveElement.of(button)` or `DocumentElement.of(button)`.
+Buttons are portable and carry no Java event handlers. Because `Button` and `Image` implement `TagHost`, you can wrap them directly in `LiveElement.of(button)` or `DocumentElement.of(button)`.
 
 ## Link elements with identity references
 

@@ -13,7 +13,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Resize;
@@ -37,27 +36,17 @@ public final class Forms {
   /// Styled `<input>` of `type` submitted as `name`, such as `input("email", InputType.EMAIL)`.
   /// Wrap it with [Field#of(String, TagElement)] to label it.
   public static TagElement input(String name, InputType type) {
-    return controlChrome(Elements.input(type).attr("name", name))
-        .on(State.FOCUS_VISIBLE, Forms::controlFocusRing)
-        .on(
-            State.USER_INVALID,
-            s ->
-                // A tint of the field's own surface, so the text stays legible in dark mode.
-                s.borderColor(Tokens.STATUS_DANGER).bg(Tint.INVALID_FIELD.fill(Tone.DANGER)))
-        .on(State.USER_VALID, s -> s.borderColor(Tokens.STATUS_SUCCESS));
+    return textControl(Elements.input(type).attr("name", name));
   }
 
   /// Styled `<textarea>` submitted as `name` with a minimum height of `minRows` lines plus 1rem. It
   /// grows with its content where the browser supports that. Wrap it with [Field#of(String,
   /// TagElement)] to label it.
   public static TagElement textarea(String name, int minRows) {
-    return controlChrome(Elements.textarea().attr("name", name))
+    return textControl(Elements.textarea().attr("name", name))
         .fieldSizingContent()
         .minBlockSize(CssLength.lh(minRows).plus(CssLength.rem(1)))
-        .resize(Resize.VERTICAL)
-        .on(State.FOCUS_VISIBLE, Forms::controlFocusRing)
-        .on(State.USER_INVALID, s -> s.borderColor(Tokens.STATUS_DANGER))
-        .on(State.USER_VALID, s -> s.borderColor(Tokens.STATUS_SUCCESS));
+        .resize(Resize.VERTICAL);
   }
 
   /// On/off switch submitted as `name`: a checkbox with `role="switch"`, drawn as a track and a
@@ -122,7 +111,17 @@ public final class Forms {
         .child(switchInput);
   }
 
-  /// Shared padding, border, surface and type styling for text-like form controls.
+  private static TagElement textControl(TagElement control) {
+    return controlChrome(control)
+        .on(
+            State.USER_INVALID,
+            s ->
+                // A tint of the field's own surface, so the text stays legible in dark mode.
+                s.borderColor(Tokens.STATUS_DANGER).bg(Tint.INVALID_FIELD.fill(Tone.DANGER)))
+        .on(State.USER_VALID, s -> s.borderColor(Tokens.STATUS_SUCCESS));
+  }
+
+  /// Shared padding, border, surface, type and focus styling for text-like form controls.
   static <S extends Styled<S>> S controlChrome(S control) {
     return control
         .px(Tokens.CONTROL_PADDING_INLINE)
@@ -131,11 +130,7 @@ public final class Forms {
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .bg(Tokens.SURFACE_CARD)
         .textColor(Tokens.TEXT_PRIMARY)
-        .fontSize(Tokens.FONT_SIZE_SM);
-  }
-
-  static Declarations controlFocusRing(Declarations s) {
-    return s.outline(Border.solid(CssLength.px(2), Tokens.ACCENT_PRIMARY))
-        .outlineOffset(CssLength.px(1));
+        .fontSize(Tokens.FONT_SIZE_SM)
+        .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY));
   }
 }

@@ -1,12 +1,13 @@
 package dev.nthings.tessera.internal.components;
 
+import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -16,27 +17,38 @@ import org.jspecify.annotations.Nullable;
 /// one source at a time, so block comments and multi-line strings span lines.
 public final class Syntax {
 
-  /// What a highlighted span of source is. Each kind has a `--syntax-<kind>` color token.
+  /// What a highlighted span of source is, with its color.
   public enum Kind {
-    COMMENT,
-    KEYWORD,
-    STRING,
+    COMMENT(Tokens.SYNTAX_COMMENT),
+    KEYWORD(Tokens.SYNTAX_KEYWORD),
+    STRING(Tokens.SYNTAX_STRING),
     /// Numbers, booleans, null, and shell variables.
-    CONSTANT,
+    CONSTANT(Tokens.SYNTAX_CONSTANT),
     /// Capitalized names in languages where they name types.
-    TYPE,
+    TYPE(Tokens.SYNTAX_TYPE),
     /// A name followed by `(`.
-    FUNCTION,
+    FUNCTION(Tokens.SYNTAX_FUNCTION),
     /// Object keys, attributes, and CSS properties.
-    PROPERTY,
+    PROPERTY(Tokens.SYNTAX_PROPERTY),
     /// Markup tags.
-    TAG,
+    TAG(Tokens.SYNTAX_TAG),
     /// Annotations, decorators, doctypes, and directives.
-    META;
+    META(Tokens.SYNTAX_META);
+
+    private final DesignToken.Color color;
+    private final String cssClass = "tok-" + name().toLowerCase(Locale.ROOT);
+
+    Kind(DesignToken.Color color) {
+      this.color = color;
+    }
+
+    public DesignToken.Color color() {
+      return color;
+    }
 
     /// The class of a span of this kind, as in `tok-keyword`.
     public String cssClass() {
-      return "tok-" + name().toLowerCase(Locale.ROOT);
+      return cssClass;
     }
   }
 
@@ -47,13 +59,11 @@ public final class Syntax {
 
   private Syntax() {}
 
-  /// The highlighted spans of `source` in `language`, ordered and disjoint, or empty when the
-  /// language is not one of the built-in grammars. The language is matched ignoring case.
-  public static Optional<List<Span>> highlight(String language, String source) {
+  /// The highlighted spans of `source` in `language`, ordered and disjoint; none when the language
+  /// is not one of the built-in grammars. The language is matched ignoring case.
+  public static List<Span> highlight(String language, String source) {
     var grammar = GRAMMARS.get(language.strip().toLowerCase(Locale.ROOT));
-    return grammar == null
-        ? Optional.empty()
-        : Optional.of(grammar.spans(source, 0, source.length()));
+    return grammar == null ? List.of() : grammar.spans(source, 0, source.length());
   }
 
   /// One lexing rule: `pattern` at the current position is `kind`, or is lexed again by `inner`.
@@ -111,18 +121,6 @@ public final class Syntax {
     Grammar calls() {
       calls = true;
       return this;
-    }
-
-    Grammar copy() {
-      var copy = new Grammar();
-      copy.rules.addAll(rules);
-      copy.name = name;
-      copy.keywords = keywords;
-      copy.constants = constants;
-      copy.ignoreCase = ignoreCase;
-      copy.types = types;
-      copy.calls = calls;
-      return copy;
     }
 
     List<Span> spans(String source, int from, int to) {
@@ -189,11 +187,13 @@ public final class Syntax {
     }
   }
 
+  // Alternatives repeat possessively: a backtracking repeat recurses per character, so one long
+  // literal would overflow the stack.
   private static final String LINE_COMMENT = "//[^\\n]*";
   private static final String BLOCK_COMMENT = "/\\*[\\s\\S]*?(?:\\*/|\\z)";
   private static final String HASH_COMMENT = "(?<![^\\s;|&(])#[^\\n]*";
-  private static final String DOUBLE_QUOTED = "\"(?:[^\"\\\\\\n]|\\\\.)*\"";
-  private static final String SINGLE_QUOTED = "'(?:[^'\\\\\\n]|\\\\.)*'";
+  private static final String DOUBLE_QUOTED = "\"(?:[^\"\\\\\\n]|\\\\.)*+\"";
+  private static final String SINGLE_QUOTED = "'(?:[^'\\\\\\n]|\\\\.)*+'";
   private static final String NUMBER =
       "(?<![\\w$.])(?:0[xX][\\da-fA-F_]+|0[bB][01_]+|\\d[\\d_]*(?:\\.\\d[\\d_]*)?"
           + "(?:[eE][+-]?\\d+)?)[a-zA-Z]*";
@@ -219,33 +219,13 @@ public final class Syntax {
             .types()
             .calls();
 
-    var javascript =
-        new Grammar()
-            .rule(LINE_COMMENT, Kind.COMMENT)
-            .rule(BLOCK_COMMENT, Kind.COMMENT)
-            .rule("`(?:[^`\\\\]|\\\\[\\s\\S])*(?:`|\\z)", Kind.STRING)
-            .rule(DOUBLE_QUOTED, Kind.STRING)
-            .rule(SINGLE_QUOTED, Kind.STRING)
-            .rule(NUMBER, Kind.CONSTANT)
-            .keywords(
-                "as async await break case catch class const continue debugger default delete"
-                    + " do else export extends finally for from function if import in"
-                    + " instanceof let new of return static super switch this throw try typeof"
-                    + " var void while with yield")
-            .constants("true false null undefined NaN Infinity")
-            .types()
-            .calls();
+    var javascript = ecmascript("");
     var typescript =
-        javascript
-            .copy()
-            .rule("@[A-Za-z_][\\w.]*", Kind.META)
-            .keywords(
-                "abstract any as async await bigint boolean break case catch class const"
-                    + " continue debugger declare default delete do else enum export extends"
-                    + " finally for from function if implements import in infer instanceof"
-                    + " interface is keyof let namespace never new number object of private"
-                    + " protected public readonly return satisfies static string super switch"
-                    + " symbol this throw try type typeof unknown var void while with yield");
+        ecmascript(
+                " abstract any bigint boolean declare enum implements infer interface is keyof"
+                    + " namespace never number object private protected public readonly satisfies"
+                    + " string symbol type unknown")
+            .rule("@[A-Za-z_][\\w.]*", Kind.META);
 
     var json =
         new Grammar()
@@ -279,7 +259,7 @@ public final class Syntax {
             .rule("<!--[\\s\\S]*?(?:-->|\\z)", Kind.COMMENT)
             .rule("<![^>]*>|<\\?[\\s\\S]*?(?:\\?>|\\z)", Kind.META)
             .rule("<\\[CDATA\\[[\\s\\S]*?(?:]]>|\\z)", Kind.STRING)
-            .rule("</?[A-Za-z][\\w:.-]*(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>", tag)
+            .rule("</?[A-Za-z][\\w:.-]*(?:[^<>\"']|\"[^\"]*\"|'[^']*')*+>", tag)
             .rule("&[#\\w]+;", Kind.CONSTANT)
             .name("[^<&]+");
 
@@ -287,7 +267,7 @@ public final class Syntax {
         new Grammar()
             .rule(HASH_COMMENT, Kind.COMMENT)
             .rule("'[^']*'", Kind.STRING)
-            .rule("\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"", Kind.STRING)
+            .rule("\"(?:[^\"\\\\]|\\\\[\\s\\S])*+\"", Kind.STRING)
             .rule("\\$(?:\\{[^}\\n]*}|[A-Za-z_]\\w*|[\\d@#?$!*-])", Kind.CONSTANT)
             .name("[A-Za-z_][\\w-]*")
             .keywords(
@@ -304,7 +284,7 @@ public final class Syntax {
                     + "|[^\\s#'\"\\-?:,\\[\\]{}&*!|>][^\\n:#]*?)(?=[ \\t]*:(?:\\s|$))",
                 Kind.PROPERTY)
             .rule(DOUBLE_QUOTED, Kind.STRING)
-            .rule("'(?:[^']|'')*'", Kind.STRING)
+            .rule("'(?:[^']|'')*+'", Kind.STRING)
             .rule("[&*][\\w-]+|!!?[\\w-]*", Kind.META)
             .rule("(?<![\\w.-])-?\\d+(?:\\.\\d+)?(?![\\w.-])", Kind.CONSTANT)
             .rule("(?<![\\w-])~(?![\\w-])", Kind.CONSTANT)
@@ -333,7 +313,7 @@ public final class Syntax {
         new Grammar()
             .rule("--[^\\n]*", Kind.COMMENT)
             .rule(BLOCK_COMMENT, Kind.COMMENT)
-            .rule("'(?:[^']|'')*'", Kind.STRING)
+            .rule("'(?:[^']|'')*+'", Kind.STRING)
             .rule("\"[^\"\\n]*\"|`[^`\\n]*`", Kind.PROPERTY)
             .rule(NUMBER, Kind.CONSTANT)
             .name("[A-Za-z_]\\w*")
@@ -360,6 +340,24 @@ public final class Syntax {
     register(grammars, python, "python", "py");
     register(grammars, sql, "sql");
     return Map.copyOf(grammars);
+  }
+
+  private static Grammar ecmascript(String moreKeywords) {
+    return new Grammar()
+        .rule(LINE_COMMENT, Kind.COMMENT)
+        .rule(BLOCK_COMMENT, Kind.COMMENT)
+        .rule("`(?:[^`\\\\]|\\\\[\\s\\S])*+(?:`|\\z)", Kind.STRING)
+        .rule(DOUBLE_QUOTED, Kind.STRING)
+        .rule(SINGLE_QUOTED, Kind.STRING)
+        .rule(NUMBER, Kind.CONSTANT)
+        .keywords(
+            "as async await break case catch class const continue debugger default delete do else"
+                + " export extends finally for from function if import in instanceof let new of"
+                + " return static super switch this throw try typeof var void while with yield"
+                + moreKeywords)
+        .constants("true false null undefined NaN Infinity")
+        .types()
+        .calls();
   }
 
   private static void register(Map<String, Grammar> grammars, Grammar grammar, String... names) {

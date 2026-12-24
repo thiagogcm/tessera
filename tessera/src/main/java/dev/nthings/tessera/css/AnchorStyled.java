@@ -17,6 +17,13 @@ interface AnchorStyled<SELF extends AnchorStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.POSITION_ANCHOR, anchor);
   }
 
+  /// Places this element against its implicit anchor, emitting `position-anchor: auto`: the element
+  /// that opened a popover, or the element a pseudo-element belongs to.
+  default SELF positionAnchorAuto() {
+    StyleTarget.declarations(this).put(CssProperty.POSITION_ANCHOR, "auto");
+    return self();
+  }
+
   /// Sets the region around the position anchor where the element is placed, emitting
   /// `position-area`.
   default SELF positionArea(PositionArea area) {

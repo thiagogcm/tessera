@@ -1,6 +1,5 @@
 package dev.nthings.tessera.components;
 
-import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
@@ -27,30 +26,25 @@ public final class StepList extends BuiltinScope<StepList> {
   private static final CustomProperty STEP_INDEX = CustomProperty.named("step-index");
   private static final CustomProperty STEP_TOTAL = CustomProperty.named("step-total");
 
-  private final List<Element> steps;
+  private final List<TagElement> steps;
 
-  private StepList(List<Element> steps) {
+  private StepList(List<TagElement> steps) {
     this.steps = steps;
   }
 
   /// Creates a step list of plain text `steps`.
   public static StepList of(String... steps) {
-    return new StepList(ListItems.texts(steps));
+    return new StepList(Lists.items(steps));
   }
 
   /// Creates a step list of `steps`, each of which may contain markup.
   public static StepList of(IntoElement... steps) {
-    return new StepList(ListItems.elements(steps));
+    return new StepList(Lists.items(steps));
   }
 
   @Override
   public StepList self() {
     return this;
-  }
-
-  @Override
-  String scopeName() {
-    return "step-list";
   }
 
   @Override
@@ -88,6 +82,6 @@ public final class StepList extends BuiltinScope<StepList> {
 
   @Override
   TagElement expand(ViewContext context) {
-    return Elements.ol().children(ListItems.wrap(steps));
+    return Elements.ol().children(steps);
   }
 }

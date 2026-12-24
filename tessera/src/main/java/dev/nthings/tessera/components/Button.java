@@ -1,28 +1,83 @@
 package dev.nthings.tessera.components;
 
+import static dev.nthings.tessera.core.Elements.span;
+
+import dev.nthings.tessera.core.Command;
+import dev.nthings.tessera.core.ElementBlock;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.TagHost;
+import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import java.util.List;
+import dev.nthings.tessera.css.Transition;
+import dev.nthings.tessera.css.Typography;
+import dev.nthings.tessera.css.WhiteSpace;
+import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.css.Tint;
+import org.jspecify.annotations.Nullable;
 
-/// Native `<button>`, `type="button"` unless [#submit()] is called. Create one with [#of(String,
-/// IntoElement...)]; it is an accent, solid, medium button by default. Use a link for navigation.
-public final class Button extends ButtonBase<Button> {
+/// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, IntoElement...)]
+/// creates a text button, accent and solid by default; [#icon(String, IntoElement)] an icon-only
+/// one, neutral and ghost by default. Use a link for navigation.
+///
+/// A button opens no id scope of its own, so the refs it binds and targets resolve in the enclosing
+/// scope. Each setter returns the same button, for chaining.
+public final class Button extends BuiltinComponent implements TagHost, FluentBuilder<Button> {
 
-  private final String label;
-  private final List<IntoElement> content;
+  private final TagElement button = Elements.button().attr("type", "button").cursor(Cursor.POINTER);
+  private final boolean icon;
+  private Tone tone;
+  private Variant variant;
+  private Size size = Size.MD;
+  private @Nullable ElementRef commandTarget;
+  private @Nullable Command command;
+  private @Nullable ElementBlock tooltip;
 
-  private Button(String label, List<IntoElement> content) {
-    super(Tone.ACCENT, Variant.SOLID);
-    this.label = label;
-    this.content = content;
+  private Button(boolean icon, Tone tone, Variant variant) {
+    this.icon = icon;
+    this.tone = tone;
+    this.variant = variant;
   }
 
   /// Creates a button named `label`. Without `content`, `label` is its visible text. With
   /// `content`, the button shows the content and `label` becomes its `aria-label`, which assistive
   /// technology announces instead of the content text, so keep it matching the visible words.
   public static Button of(String label, IntoElement... content) {
-    return new Button(label, List.of(content));
+    var button = new Button(false, Tone.ACCENT, Variant.SOLID);
+    if (content.length == 0) {
+      button.button.text(label);
+    } else {
+      button.button.ariaLabel(label).children(content);
+    }
+    return button;
+  }
+
+  /// Creates a square button that shows only `icon`. The icon is decorative and hidden from
+  /// assistive technology, so `label` is the button's only accessible name.
+  public static Button icon(String label, IntoElement icon) {
+    var button = new Button(true, Tone.NEUTRAL, Variant.GHOST);
+    button
+        .button
+        .ariaLabel(label)
+        .child(
+            span()
+                .ariaHidden(true)
+                .inlineFlex()
+                .itemsCenter()
+                .justifyCenter()
+                .inlineSize(CssLength.em(1.25))
+                .blockSize(CssLength.em(1.25))
+                .flexShrink(0)
+                .child(icon));
+    return button;
   }
 
   @Override
@@ -30,15 +85,133 @@ public final class Button extends ButtonBase<Button> {
     return this;
   }
 
+  /// Sets the semantic color. It does not change the surface or behavior.
+  public Button tone(Tone tone) {
+    this.tone = tone;
+    return this;
+  }
+
+  /// Sets the surface.
+  public Button variant(Variant variant) {
+    this.variant = variant;
+    return this;
+  }
+
+  /// Sets the control size. The default is `MD`.
+  public Button size(Size size) {
+    this.size = size;
+    return this;
+  }
+
+  /// Makes the button `type="submit"`, so it submits its enclosing form. Buttons default to
+  /// `type="button"`.
+  public Button submit() {
+    button.attr("type", "submit");
+    return this;
+  }
+
+  /// Runs `command` on the element bound to `target`, replacing any earlier command. Dialog
+  /// commands need a `<dialog>` target and popover commands need an element with a `popover`
+  /// attribute, or the page fails with `incompatible-command-target`; custom commands accept any
+  /// target. A target that is never bound fails with `unbound-reference`.
+  public Button command(ElementRef target, Command command) {
+    this.commandTarget = target;
+    this.command = command;
+    return this;
+  }
+
+  /// Binds `ref` to the `<button>` element, so other elements can reference it. The ref binds in
+  /// the enclosing id scope, so `ElementRef.scoped("save")` inside an id scope with id `toolbar`
+  /// emits `toolbar--save`. Binding several refs aliases them, as [TagElement#id(ElementRef)] does.
+  public Button id(ElementRef ref) {
+    button.id(ref);
+    return this;
+  }
+
+  /// Sets the native `disabled` attribute, so the button cannot be activated or focused. Use
+  /// `onlyIf(condition, Button::disabled)` to disable it conditionally.
+  public Button disabled() {
+    button.boolAttr("disabled");
+    return this;
+  }
+
+  /// Sets `aria-busy="true"` and a progress cursor. The button stays enabled and clickable, so the
+  /// application must guard the action itself.
+  public Button busy() {
+    button.ariaBusy(true).cursor(Cursor.PROGRESS);
+    return this;
+  }
+
+  /// Adds a hint popover shown while the button is hovered or focused; `tooltip` fills and styles
+  /// the popover element, as [TagElement#tooltip(ElementBlock)] does.
+  public Button tooltip(ElementBlock tooltip) {
+    this.tooltip = tooltip;
+    return this;
+  }
+
+  /// The `<button>` element this configuration renders, built now. Wrapping this button directly in
+  /// `DocumentElement.of(...)` or `LiveElement.of(...)` calls this method automatically through
+  /// [TagHost]. Later setters do not change the returned element.
   @Override
   public TagElement toTagElement() {
-    var el = ButtonFace.element(this, false);
-    if (content.isEmpty()) {
-      el.text(label);
-    } else {
-      el.ariaLabel(label);
-      content.forEach(el::child);
+    var element = button.copy();
+    element
+        .inlineFlex()
+        .itemsCenter()
+        .justifyCenter()
+        .gap(Tokens.SPACE_2)
+        .typography(Typography.LABEL)
+        .rounded(Tokens.RADIUS_MD)
+        .textDecorationNone()
+        .whiteSpace(WhiteSpace.NOWRAP)
+        .styles(icon ? this::iconBox : this::paddedBox)
+        .styles(s -> variant.paint(s, tone))
+        .on(State.HOVER, this::hover)
+        .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY))
+        .on(State.DISABLED, s -> s.opacity(0.55).cursor(Cursor.NOT_ALLOWED))
+        .on(Media.MOTION_SAFE, s -> s.transition(Transition.controlFeedback()));
+    if (commandTarget != null && command != null) {
+      element.command(commandTarget, command);
     }
-    return el;
+    if (tooltip != null) {
+      // Built for each placement, because the hint binds a ref of its own.
+      element.tooltip(tooltip);
+    }
+    return element;
+  }
+
+  @Override
+  IntoElement expand(ViewContext context) {
+    return toTagElement();
+  }
+
+  private void iconBox(Declarations style) {
+    var box =
+        switch (size) {
+          case SM -> Tokens.SPACE_8;
+          case MD -> Tokens.SPACE_10;
+          case LG -> Tokens.SPACE_12;
+        };
+    style.inlineSize(box).blockSize(box);
+  }
+
+  private void paddedBox(Declarations style) {
+    switch (size) {
+      case SM -> style.fontSize(Tokens.FONT_SIZE_XS).px(Tokens.SPACE_3).py(Tokens.SPACE_1);
+      case MD ->
+          style
+              .fontSize(Tokens.CONTROL_FONT_SIZE)
+              .px(Tokens.CONTROL_PADDING_INLINE)
+              .py(Tokens.SPACE_2);
+      case LG -> style.fontSize(Tokens.FONT_SIZE_MD).px(Tokens.SPACE_5).py(Tokens.SPACE_3);
+    }
+  }
+
+  private void hover(Declarations style) {
+    switch (variant) {
+      case SOLID, TINTED -> style.opacity(0.92);
+      case OUTLINE, GHOST ->
+          style.bg(tone == Tone.NEUTRAL ? Tokens.SURFACE_SUBTLE : Tint.BUTTON_HOVER.fill(tone));
+    }
   }
 }

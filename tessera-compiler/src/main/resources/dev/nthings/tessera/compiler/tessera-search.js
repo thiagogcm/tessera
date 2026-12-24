@@ -74,77 +74,58 @@ function resultLink(entry, terms) {
   summary.textContent = snippet(entry, terms);
   main.append(title, summary);
   link.append(main);
-  return { link };
+  return link;
 }
 
 class TesseraSearch extends HTMLDialogElement {
-  #controller;
-  #input;
-  #entries;
-  #empty;
-  #fallback;
+  // Each authored link with its searchable text.
+  #authored;
   #index;
   #loading = false;
-  #results;
-  #weights;
+  #results = document.createElement("div");
 
-  connectedCallback() {
-    this.#controller = new AbortController();
-    const { signal } = this.#controller;
-    this.#input = this.querySelector("input[type=search]");
-    this.#empty = this.querySelector(".palette-empty");
-    this.#results = document.createElement("div");
-    this.#empty.before(this.#results);
-    this.#weights = this.dataset.searchWeights?.split(" ").map(Number);
-    this.#fallback = Array.from(this.querySelectorAll(".palette-item"), (link) => ({
-      link,
-      text: normalize(`${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
-    }));
-
-    this.#input.addEventListener("input", () => this.#filter(), { signal });
-    this.addEventListener("keydown", (event) => this.#navigate(event), { signal });
+  constructor() {
+    super();
+    this.addEventListener("input", () => this.#filter());
+    this.addEventListener("keydown", (event) => this.#navigate(event));
     this.addEventListener("click", (event) => {
       if (
         !event.defaultPrevented && event.button === 0 &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
         event.target.closest(".palette-item")
       ) this.requestClose();
-    }, { signal });
+    });
     this.addEventListener("toggle", (event) => {
       if (event.newState === "open") this.#filter();
-    }, { signal });
-    this.#filter();
+    });
   }
 
-  disconnectedCallback() {
-    this.#controller.abort();
-    this.#results.remove();
-    this.#input.removeAttribute("aria-busy");
-    this.#loading = false;
+  get #input() {
+    return this.querySelector("input[type=search]");
   }
 
-  #visibleEntries() {
-    return this.#entries.filter(({ link }) => !link.hidden);
+  get #empty() {
+    return this.querySelector(".palette-empty");
+  }
+
+  get #visible() {
+    return Array.from(this.querySelectorAll(".palette-item:not([hidden])"));
   }
 
   async #load(url) {
     this.#loading = true;
-    const { signal } = this.#controller;
-    this.#input.setAttribute("aria-busy", "true");
+    this.#input.ariaBusy = "true";
     try {
-      const response = await fetch(url, { signal });
+      const response = await fetch(url);
       if (!response.ok) return;
-      const pages = await response.json();
-      if (signal.aborted) return;
-      this.#index = pages.flatMap(indexPage);
+      this.#index = (await response.json()).flatMap(indexPage);
+      this.#empty.before(this.#results);
     } catch {
       // Offline and invalid indexes leave the authored links searchable.
     } finally {
-      if (!signal.aborted) {
-        this.#input.removeAttribute("aria-busy");
-        this.#loading = false;
-        if (this.#index) this.#filter();
-      }
+      this.#input.ariaBusy = null;
+      this.#loading = false;
+      if (this.#index) this.#filter();
     }
   }
 
@@ -152,23 +133,26 @@ class TesseraSearch extends HTMLDialogElement {
     const terms = normalize(this.#input.value).trim().split(/\s+/).filter(Boolean);
     const url = this.dataset.searchIndex;
     if (terms.length && url && !this.#index && !this.#loading) void this.#load(url);
-    const indexed = terms.length && this.#index;
-    for (const { link, text } of this.#fallback) {
-      link.hidden = Boolean(indexed) || !terms.every((term) => text.includes(term));
+    const indexed = terms.length > 0 && this.#index !== undefined;
+    this.#authored ??= this.#visible.map((link) => ({
+      link,
+      text: normalize(`${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
+    }));
+    for (const { link, text } of this.#authored) {
+      link.hidden = indexed || !terms.every((term) => text.includes(term));
     }
-    this.#results.replaceChildren();
-    if (indexed) {
-      this.#entries = this.#index
-        .map(entry => ({ entry, score: score(entry, terms, this.#weights) }))
-        .filter(result => result.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, MAX_RESULTS)
-        .map(({ entry }) => resultLink(entry, terms));
-      for (const { link } of this.#entries) this.#results.append(link);
-    } else {
-      this.#entries = this.#fallback;
-    }
-    this.#empty.hidden = this.#visibleEntries().length !== 0;
+    this.#results.replaceChildren(...(indexed ? this.#search(terms) : []));
+    this.#empty.hidden = this.#visible.length > 0;
+  }
+
+  #search(terms) {
+    const weights = this.dataset.searchWeights.split(" ").map(Number);
+    return this.#index
+      .map((entry) => ({ entry, score: score(entry, terms, weights) }))
+      .filter((result) => result.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_RESULTS)
+      .map(({ entry }) => resultLink(entry, terms));
   }
 
   #navigate(event) {
@@ -181,19 +165,19 @@ class TesseraSearch extends HTMLDialogElement {
       return;
     }
 
-    const visible = this.#visibleEntries();
+    const visible = this.#visible;
     if (event.key === "Enter" && event.target === this.#input) {
       event.preventDefault();
-      visible.at(0)?.link.click();
+      visible.at(0)?.click();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (visible.length === 0) return;
       event.preventDefault();
       const forward = event.key === "ArrowDown";
-      const current = visible.findIndex(({ link }) => link === document.activeElement);
+      const current = visible.indexOf(document.activeElement);
       const next = current < 0
         ? (forward ? 0 : -1)
         : (current + (forward ? 1 : -1) + visible.length) % visible.length;
-      visible.at(next).link.focus();
+      visible.at(next).focus();
     }
   }
 }

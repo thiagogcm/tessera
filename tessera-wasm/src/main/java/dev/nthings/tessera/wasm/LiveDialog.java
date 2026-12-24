@@ -5,10 +5,9 @@ import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.components.WidgetBridge.DialogParts;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +22,6 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
   }
 
   private final IntoElement dialog;
-  private final Function<ViewContext, DialogParts> parts;
   private final Function<String, Button> trigger;
   private @Nullable Mode mode;
   private @Nullable Boolean open;
@@ -31,24 +29,19 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
   private Runnable opening = () -> {};
   private Runnable dismissal = () -> {};
 
-  private LiveDialog(
-      IntoElement dialog,
-      Function<ViewContext, DialogParts> parts,
-      Function<String, Button> trigger) {
+  private LiveDialog(IntoElement dialog, Function<String, Button> trigger) {
     this.dialog = dialog;
-    this.parts = parts;
     this.trigger = trigger;
   }
 
   /// Adapts the portable modal. An authored `opened()` initializes non-modal state.
   public static LiveDialog of(Modal modal) {
-    return new LiveDialog(modal, scope -> WidgetBridge.dialog(modal, scope), modal::triggerButton);
+    return new LiveDialog(modal, modal::triggerButton);
   }
 
   /// Adapts the portable drawer.
   public static LiveDialog of(Drawer drawer) {
-    return new LiveDialog(
-        drawer, scope -> WidgetBridge.dialog(drawer, scope), drawer::triggerButton);
+    return new LiveDialog(drawer, drawer::triggerButton);
   }
 
   @Override
@@ -96,16 +89,16 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
 
   @Override
   LiveContent expand(LiveContext context) {
+    var portable = WidgetBridge.scope(dialog);
     return new WidgetScope(
-        WidgetBridge.scope(dialog),
+        portable,
         scope -> {
-          var dialogParts = parts.apply(scope);
-          var openingMode =
-              mode != null ? mode : dialogParts.opened() ? Mode.NON_MODAL : Mode.MODAL;
-          return LiveElement.of(dialogParts.host())
-              .widget(
-                  new Binding(
-                      openingMode, open, dialogParts.opened(), fallback, opening, dismissal));
+          var host = portable.expand(scope);
+          // The controller opens a dialog authored open, so the host never carries the attribute.
+          var opened = AuthoringAccess.tag(host).attributes.remove("open") != null;
+          var openingMode = mode != null ? mode : opened ? Mode.NON_MODAL : Mode.MODAL;
+          return LiveElement.of(host)
+              .widget(new Binding(openingMode, open, opened, fallback, opening, dismissal));
         });
   }
 

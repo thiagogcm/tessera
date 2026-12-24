@@ -11,10 +11,8 @@ import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
@@ -49,11 +47,6 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
   }
 
   @Override
-  String scopeName() {
-    return "sticky-header";
-  }
-
-  @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(30).container(STUCK))
@@ -63,11 +56,8 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
                 s.bg(Tokens.SURFACE_CARD)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .transition(
-                        Transition.of(
-                            CssDuration.ms(200),
-                            Easing.ease(),
-                            Animatable.BACKGROUND_COLOR,
-                            Animatable.BOX_SHADOW)))
+                        Transition.controlFeedback()
+                            .properties(Animatable.BACKGROUND_COLOR, Animatable.BOX_SHADOW)))
         .on(
             STUCK.stuck(Container.Edge.TOP),
             c ->

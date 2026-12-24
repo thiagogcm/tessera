@@ -6,12 +6,12 @@ See [Architecture](architecture.md) for package boundaries and [Sites](sites.md)
 
 ## Prepare a page
 
-`PageCompiler` orchestrates document expansion, reference linking, validation (including the `wasm-mount-placement` check), and metadata snapshotting:
+`PageCompiler` orchestrates document expansion, reference linking, and validation (including the `wasm-mount-placement` check):
 
 ```mermaid
 sequenceDiagram
     accTitle: Static page preparation pipeline
-    accDescr: PageCompiler delegates layout to DocumentPass, which invokes shared ViewExpansion and ReferenceLinker, then runs ViewValidation before snapshotting a PreparedPage.
+    accDescr: PageCompiler delegates layout to DocumentPass, which invokes shared ViewExpansion and ReferenceLinker, then runs ViewValidation before creating a PreparedPage.
     participant Page as PageCompiler
     participant Doc as DocumentPass
     participant Expand as ViewExpansion
@@ -27,23 +27,22 @@ sequenceDiagram
     Link-->>Expand: LinkedNode tree
     Expand-->>Doc: Linked document
     Doc->>Expand: Resolve collected OutlineHeading refs
-    Doc-->>Page: Linked trees, headings, scripts, and state
+    Doc-->>Page: Linked trees, headings, scripts, and bundles
     Page->>Validate: Index IDs and run semantic and accessibility rules
     Validate-->>Page: Outgoing URLs, metadata, and diagnostics
     Page->>Page: Throw CompilationException if diagnostics exist
-    Page->>Prepared: Snapshot linked tree, styles, IDs, headings, and URLs
+    Page->>Prepared: Keep linked trees, styles, IDs, headings, and URLs
 ```
 
 | Collaborator | Responsibility |
 | --- | --- |
-| `DocumentPass` | Orders deferred priorities, resolves late callbacks, expands document-end sections and head contributions, and resolves outline heading refs |
+| `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
 | `DocumentExpansion` | Lowers `DocumentNode` placements, registers `BundlePublication` entries, and contributes bundled widget scripts |
 | `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles and outline headings, and preserves origins |
 | `ViewState` | Tracks reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |
-| `CompilationState` | Holds read-only identity/transition snapshots, collected outgoing URLs, and accumulated diagnostics |
 | `ViewValidation` / `AccessibilityRules` | Runs markup, security, image, command, URL, and ARIA checks |
-| `PreparedPage` | Retains linked trees, page `StyleSheet`, and immutable snapshots of IDs, headings, URLs, transition keys, scripts, and bundle assets |
+| `PreparedPage` | Record of the linked trees, page `StyleSheet`, IDs, headings, URLs, transition keys, scripts, and bundle assets |
 
 ### Placement, linking, and defensive copying
 
@@ -53,11 +52,11 @@ Deferred nodes expand in their lexical `ViewScope` and emit at the end of `<body
 
 Linked tags own copies of their attribute maps and child lists. `TagElement.copy` copies descendant tags while preserving `ElementRef` identities and nested component/scope instances. Built-in wrappers such as `Field` and `Image` copy elements when adding labels, hints, errors, or anchors so repeated compilations never mutate a caller's retained builder.
 
-### Validation and preparation snapshots
+### Validation and prepared pages
 
 Image checks run during expansion while authored CSS dimensions are available. Linked-tree validation then checks interactive labels, fragment targets, invoker commands, URLs (in both `<head>` and `<body>`), and body accessibility rules. Ambiguous ID bindings and unresolved references are flagged so dependent checks do not emit secondary errors.
 
-`PreparedPage` retains its own `StyleSheet` (`contributeStylesTo` merges it into a site stylesheet) and keeps only the first location for each outgoing URL and `TransitionKey`. Emission reads `PreparedPage` without ever calling application callbacks a second time.
+`PreparedPage` retains its own `StyleSheet`, which `SiteCompiler` merges into the site stylesheet, and keeps only the first location for each outgoing URL and `TransitionKey`. Diagnostics gain the page's route and title when they are reported. Emission reads `PreparedPage` without ever calling application callbacks a second time.
 
 ## Coordinate a site
 

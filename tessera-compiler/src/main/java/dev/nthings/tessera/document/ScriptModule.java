@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
 /// file the module names in a way the compiler cannot resolve is reported as `unembeddable-module`.
 ///
 /// A vendored module that imports another vendored module by name works when the page script
-/// declares both. Two different modules with one name in one compilation are reported as
+/// declares both. Two different modules with one name on one page are reported as
 /// `script-module-conflict`.
 ///
 /// - `name`: the bare import specifier, such as `chart` or `@scope/lib`: letters, digits, `.`, `_`,

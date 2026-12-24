@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
+import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
@@ -18,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -202,29 +204,43 @@ class ScriptModuleTest {
         .string();
   }
 
+  private static PageScript otherChart() {
+    return PageScript.of("other-chart", "import \"chart\";")
+        .withImports(ScriptModule.of("chart", "export {};"));
+  }
+
   @Test
-  @DisplayName("two sources under one module name are reported")
+  @DisplayName("two sources under one module name on a page are reported where the second is used")
   void reportsConflictingModules() {
-    var other =
-        PageScript.of("other-chart", "import \"chart\";")
-            .withImports(ScriptModule.of("chart", "export {};"));
     DocumentComponent both =
         context -> {
           context.contributeScript(chartScript());
-          context.contributeScript(other);
+          context.contributeScript(otherChart());
           return main(p("x"));
         };
 
-    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Home", both))))
-        .containsExactly("script-module-conflict");
-    assertThat(
-            Diagnostics.rules(() ->
-                Compiler.forSite()
-                    .compile(
-                        SiteDefinition.of(
-                            SiteRoute.of("/", PageDocument.of("A", widget(chartScript()))),
-                            SiteRoute.of("/b", PageDocument.of("B", widget(other)))))))
-        .containsExactly("script-module-conflict");
+    assertThat(Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Home", both))))
+        .extracting(Diagnostics.Found::rule, Diagnostics.Found::components)
+        .containsExactly(tuple("script-module-conflict", List.of("Component")));
+  }
+
+  @Test
+  @DisplayName("pages of a site may use different sources under one module name")
+  void pagesUseTheirOwnModules() {
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(
+                    SiteRoute.of("/", PageDocument.of("A", widget(chartScript()))),
+                    SiteRoute.of("/b", PageDocument.of("B", widget(otherChart())))));
+
+    assertThat(chartSource(site, "/")).isEqualTo(CHART.files().getFirst().textContent());
+    assertThat(chartSource(site, "/b")).isEqualTo("export {};");
+  }
+
+  private static String chartSource(CompiledSite site, String route) {
+    var map = RenderedPage.of(site, route).element("script[type=importmap]").data();
+    return site.assets().get(Json.parse(map).get("imports").get("chart").string()).textContent();
   }
 
   @ParameterizedTest

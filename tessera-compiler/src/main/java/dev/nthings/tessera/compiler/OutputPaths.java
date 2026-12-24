@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
 
 /// Every URL path one compilation publishes or serves, checked as it is claimed. Two claims on one
 /// path collide, and a written file must not sit where another written file needs a directory.
-/// Standalone pages and whole sites share it.
 final class OutputPaths {
 
   /// What answers a claimed path.
@@ -34,7 +33,7 @@ final class OutputPaths {
     Location location() {
       return route == null
           ? Location.ROOT
-          : CompilationState.siteLocation(route.path().value(), route.document().title());
+          : new Location(route.path().value(), route.document().title(), List.of(), "", null, null);
     }
   }
 

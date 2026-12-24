@@ -1,6 +1,6 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.DocumentState.Contribution;
+import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Location;
@@ -9,6 +9,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -16,107 +17,85 @@ import dev.nthings.tessera.internal.view.ViewNode;
 import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// The document backend of the shared [ViewExpansion]: orders one page's expansion (body, late
-/// elements, end sections, head), links it, flattens its groups, and checks the document-only
-/// element contracts.
+/// elements, end sections, head), links it, and collects what its content contributes to the page:
+/// scripts, bundles, head content and end-of-body sections.
 final class DocumentPass {
-  private final String pageTitle;
+  private final PageDocument document;
+  final @Nullable PageAddress address;
   final @Nullable URI canonicalUrl;
-  private final @Nullable PageAddress address;
-  private final DocumentState contributions = new DocumentState();
-  private final DocumentExpansion expansion;
   private final BundlePublication bundles;
-  private final ArrayDeque<Runnable> pending = new ArrayDeque<>();
-  private final PriorityQueue<Deferred> deferred = new PriorityQueue<>();
-  private long sequence;
+  final StyleSheet styles = new StyleSheet();
+  final DocumentExpansion expansion = new DocumentExpansion(this, styles);
 
-  private DocumentPass(
+  private final ArrayDeque<Runnable> late = new ArrayDeque<>();
+  private final List<Deferred> deferred = new ArrayList<>();
+  private final ArrayDeque<Contribution<DocumentNode>> heads = new ArrayDeque<>();
+  private final ArrayDeque<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
+      endSections = new ArrayDeque<>();
+  private final Set<ViewKey<?>> endSectionOwners = new HashSet<>();
+  private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
+  private final Map<String, ScriptModule> modules = new HashMap<>();
+  private final Map<OutputPath, Asset> bundleAssets = new LinkedHashMap<>();
+  private @Nullable File bootstrap;
+
+  DocumentPass(
       PageDocument document,
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
-      StyleSheet styles,
       BundlePublication bundles) {
-    this.pageTitle = document.title();
-    this.canonicalUrl = canonicalUrl;
+    this.document = document;
     this.address = address;
+    this.canonicalUrl = canonicalUrl;
     this.bundles = bundles;
-    this.expansion = new DocumentExpansion(this, styles);
   }
 
-  private record Deferred(int priority, long sequence, ViewNode<String> node)
-      implements Comparable<Deferred> {
-    @Override
-    public int compareTo(Deferred other) {
-      var order = Integer.compare(priority, other.priority);
-      return order != 0 ? order : Long.compare(sequence, other.sequence);
-    }
-  }
+  private record Deferred(int priority, ViewNode<String> node) {}
+
+  /// Content placed at a page-level position, with the component context that placed it.
+  private record Contribution<T>(T content, Location placedBy) {}
 
   /// `headings` are the collected headings whose targets are bound, with their DOM ids.
-  record Result(
+  record Layout(
       List<LinkedNode<String>> bodyNodes,
       List<LinkedNode<String>> headNodes,
-      List<PageHeading> headings,
-      DocumentState contributions,
-      CompilationState compilation) {}
+      List<PageHeading> headings) {}
 
-  static Result layout(
-      PageDocument document,
-      @Nullable PageAddress address,
-      @Nullable URI canonicalUrl,
-      StyleSheet styles,
-      BundlePublication bundles) {
-    return new DocumentPass(document, address, canonicalUrl, styles, bundles).document(document);
-  }
-
-  /// Where the page is published, or null for a standalone page.
-  @Nullable PageAddress address() {
-    return address;
-  }
-
-  private Result document(PageDocument document) {
+  Layout layout() {
     var social = document.seo().social();
     var root =
         social == null ? document.bodyRoot() : Documents.fragment(social, document.bodyRoot());
-    var body = expansion.expandDocument(Location.ROOT, DocumentNode.capture(root));
+    var bodyNodes = new ArrayList<ViewNode<String>>();
+    bodyNodes.add(expansion.expandDocument(Location.ROOT, DocumentNode.capture(root)));
     resolveLate();
-    // Sections and head content may register further sections and head content in either
-    // direction, so both lists are read by index until neither grows.
-    var sections = contributions.documentEndSections();
-    var headElements = contributions.headElements();
-    var heads = new ArrayList<ViewNode<String>>();
-    var sectionCount = 0;
-    var headCount = 0;
-    while (sectionCount < sections.size() || headCount < headElements.size()) {
-      for (; sectionCount < sections.size(); sectionCount++) {
-        var section = sections.get(sectionCount);
+    var headNodes = new ArrayList<ViewNode<String>>();
+    // Sections and head content may register further sections and head content in either direction.
+    while (!endSections.isEmpty() || !heads.isEmpty()) {
+      for (Contribution<Function<DocumentContext, ? extends DocumentContent>> next;
+          (next = endSections.poll()) != null; ) {
+        var section = next;
         defer(() -> expandSection(section), Integer.MAX_VALUE);
       }
-      for (; headCount < headElements.size(); headCount++) {
-        var head = headElements.get(headCount);
-        heads.add(expansion.expandDocument(head.placedBy(), head.content()));
+      for (Contribution<DocumentNode> head; (head = heads.poll()) != null; ) {
+        headNodes.add(expansion.expandDocument(head.placedBy(), head.content()));
         resolveLate();
       }
     }
 
-    var bodies = new ArrayList<ViewNode<String>>();
-    bodies.add(body);
-    for (Deferred next; (next = deferred.poll()) != null; ) {
-      bodies.add(next.node());
-    }
-    var bodyNodes = link(bodies);
-    var headNodes = link(heads);
-    var headings = resolveHeadings();
-    var state = new CompilationState(pageTitle, expansion);
-    return new Result(bodyNodes, headNodes, headings, contributions, state);
+    deferred.sort(Comparator.comparingInt(Deferred::priority));
+    deferred.forEach(content -> bodyNodes.add(content.node()));
+    return new Layout(link(bodyNodes), link(headNodes), resolveHeadings());
   }
 
   /// Links each document forest in one sibling namespace, including deferred body content and
@@ -149,42 +128,84 @@ final class DocumentPass {
   }
 
   private void resolveLate() {
-    for (Runnable next; (next = pending.poll()) != null; ) {
+    for (Runnable next; (next = late.poll()) != null; ) {
       next.run();
     }
   }
 
   RuntimeException failureContext(Diagnostic diagnostic) {
-    return new CompilationException(List.of(CompilationState.atPage(diagnostic, pageTitle)));
+    return new CompilationException(List.of(PageCompiler.locate(diagnostic, document, address)));
   }
 
   ViewNode<String> defer(Supplier<ViewNode<String>> content, int priority) {
     // Expanded first, so deferred elements nested in it are queued before it.
     var node = content.get();
-    deferred.add(new Deferred(priority, sequence++, node));
+    deferred.add(new Deferred(priority, node));
     return new ViewNode.Empty<>();
   }
 
   ViewNode<String> late(Supplier<ViewNode<String>> content) {
     var slot = new ViewNode.Slot<String>();
-    pending.add(() -> slot.fill(content.get()));
+    late.add(() -> slot.fill(content.get()));
     return slot;
   }
 
   void contributeHead(DocumentNode content, Location placedBy) {
-    contributions.contributeHead(content, placedBy);
+    heads.add(new Contribution<>(content, placedBy));
   }
 
+  /// Keeps the first section per `owner`.
   void atDocumentEnd(
       ViewKey<?> owner,
       Function<DocumentContext, ? extends DocumentContent> section,
       Location placedBy) {
-    contributions.atDocumentEnd(owner, section, placedBy);
+    if (endSectionOwners.add(owner)) {
+      endSections.add(new Contribution<>(section, placedBy));
+    }
+  }
+
+  void contributeScript(PageScript script, Location placedBy) {
+    var first = scripts.putIfAbsent(script.id(), new Contribution<>(script, placedBy));
+    if (first != null) {
+      if (!first.content().equals(script)) {
+        var origin = first.placedBy().describe();
+        expansion
+            .reporter()
+            .report(
+                placedBy,
+                "page-script-conflict",
+                "Page script \""
+                    + script.id()
+                    + "\" differs from its first registration at "
+                    + (origin.isBlank() ? "the document root" : origin),
+                "Use identical source and imports for this ID, or choose a different ID.");
+      }
+      return;
+    }
+    for (var module : script.imports()) {
+      var known = modules.putIfAbsent(module.name(), module);
+      if (known != null && !known.equals(module)) {
+        expansion
+            .reporter()
+            .report(
+                placedBy,
+                "script-module-conflict",
+                "Page script \""
+                    + script.id()
+                    + "\" imports script module \""
+                    + module.name()
+                    + "\" with another source than an earlier import on the page",
+                "Import one source under each module name, or give the other module its own name.");
+      }
+    }
   }
 
   Map<String, String> mountAttributes(DocumentNode.Mount mount) {
     var entry = bundles.entry(mount.bundle());
-    contributions.contributeBundle(bundles.bootstrap(), entry);
+    var shared = bundles.bootstrap();
+    bootstrap = shared;
+    bundleAssets.putIfAbsent(shared.asset().path(), shared.asset());
+    entry.assets().forEach(asset -> bundleAssets.putIfAbsent(asset.path(), asset));
     var attributes = new LinkedHashMap<String, String>();
     attributes.put(BundlePublication.MOUNT_ATTRIBUTE, "");
     attributes.put("data-tessera-entry", entry.launcher().asset().path().value());
@@ -195,7 +216,15 @@ final class DocumentPass {
     return attributes;
   }
 
-  void contributeScript(PageScript script, Location placedBy) {
-    contributions.contributeScript(script, placedBy);
+  List<PageScript> scripts() {
+    return scripts.values().stream().map(Contribution::content).toList();
+  }
+
+  List<Asset> bundleAssets() {
+    return List.copyOf(bundleAssets.values());
+  }
+
+  @Nullable File bootstrap() {
+    return bootstrap;
   }
 }

@@ -2,20 +2,22 @@ package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.internal.view.ViewValidation;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/// The page phases: [#prepare] lays out and validates, [#emit] writes HTML. [Compiler] runs both
-/// for one page; [SiteCompiler] validates every page before emitting any.
+/// The page phases: [#prepare] lays out and validates, [HtmlWriter#emit] writes HTML. [#compile]
+/// runs both for one page; [SiteCompiler] validates every page before emitting any.
 final class PageCompiler {
   // Children of these elements cannot be active div mounts in the parsed document.
   private static final Set<TagName> MOUNT_UNAVAILABLE =
@@ -32,38 +34,36 @@ final class PageCompiler {
   private PageCompiler() {}
 
   static CompiledPage compile(PageDocument document, Theme theme, OutputMode outputMode) {
-    var prepared =
+    var page =
         prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
-    var moduleConflicts = ScriptModules.conflicts(prepared.scripts());
-    if (!moduleConflicts.isEmpty()) {
-      throw new CompilationException(moduleConflicts);
-    }
-    var css = prepared.stylesheet(theme);
+    var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();
-    var resources =
-        switch (outputMode) {
-          case OutputMode.External external ->
-              HtmlWriter.Resources.external(css, external, prepared.scripts());
-          case OutputMode.Inline() ->
+    var assets = List.<Asset>of();
+    HtmlWriter.Resources resources;
+    switch (outputMode) {
+      case OutputMode.External external -> {
+        resources = HtmlWriter.Resources.external(css, external, page.scripts());
+        assets =
+            Stream.concat(resources.assets().stream(), page.bundleAssets().stream())
+                .distinct()
+                .toList();
+      }
+      case OutputMode.Inline() ->
+          resources =
               HtmlWriter.Resources.inline(
                   css,
-                  prepared.scripts(),
+                  page.scripts(),
                   (location, rule, message, fix) ->
                       diagnostics.add(new Diagnostic(rule, message, fix, location)));
-        };
-    var paths = new OutputPaths(diagnostics);
-    resources.assets().forEach(asset -> paths.generated(asset));
-    if (outputMode instanceof OutputMode.External) {
-      prepared.bundleAssets().forEach(asset -> paths.generated(asset));
     }
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
     }
     return new CompiledPage(
-        emit(prepared, resources, List.of(), null),
+        HtmlWriter.emit(page, resources, List.of(), null),
         css,
-        List.copyOf(paths.files().values()),
-        prepared.responseHeaders(outputMode, resources));
+        assets,
+        page.responseHeaders(outputMode, resources));
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with
@@ -74,84 +74,82 @@ final class PageCompiler {
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
       BundlePublication bundles) {
-    var styles = new StyleSheet();
-    var layout = DocumentPass.layout(document, address, canonicalUrl, styles, bundles);
-    var state = layout.compilation();
-    layout
-        .contributions()
-        .conflicts()
-        .forEach(diagnostic ->
-            state.diagnostics.add(CompilationState.atPage(diagnostic, document.title())));
-    var bodyNodes = layout.bodyNodes();
-    var headNodes = layout.headNodes();
-
+    var pass = new DocumentPass(document, address, canonicalUrl, bundles);
+    var layout = pass.layout();
+    var body = layout.bodyNodes();
+    var head = layout.headNodes();
+    var expansion = pass.expansion;
     var links =
         ViewValidation.check(
-                bodyNodes, headNodes, state.registeredDomIds, state.ambiguousDomIds, state::report)
-            .checkDocument(bodyNodes, headNodes);
-    links.forEach((url, location) -> state.outgoingLinks.put(url, state.location(location)));
-    if (layout.contributions().bootstrap() != null) {
-      validateMounts(bodyNodes, state, false);
-      validateMounts(headNodes, state, true);
+                body, head, expansion.ids(), expansion.ambiguousIds(), expansion.reporter())
+            .checkDocument(body, head);
+    if (pass.bootstrap() != null) {
+      validateMounts(body, expansion.reporter(), false);
+      validateMounts(head, expansion.reporter(), true);
     }
-    if (!state.diagnostics.isEmpty()) {
-      throw new CompilationException(state.diagnostics);
+    var diagnostics = expansion.diagnostics();
+    if (!diagnostics.isEmpty()) {
+      throw new CompilationException(
+          diagnostics.stream().map(diagnostic -> locate(diagnostic, document, address)).toList());
     }
-
     return new PreparedPage(
         document,
-        styles,
-        bodyNodes,
-        state.registeredDomIds,
-        state.outgoingLinks,
-        state.transitionLocations,
-        headNodes,
+        address,
+        canonicalUrl,
+        pass.styles,
+        body,
+        head,
+        expansion.ids(),
+        links,
+        expansion.transitions(),
         layout.headings(),
-        layout.contributions().scripts(),
-        layout.contributions().bundleAssets(),
-        layout.contributions().bootstrap(),
-        canonicalUrl);
+        pass.scripts(),
+        pass.bundleAssets(),
+        pass.bootstrap());
+  }
+
+  /// `location` within `document`, naming its route when it has an `address`, and its title.
+  static Location locate(Location location, PageDocument document, @Nullable PageAddress address) {
+    return new Location(
+        address == null ? null : address.routePath(),
+        document.title(),
+        location.components(),
+        location.tag(),
+        location.domId(),
+        location.source());
+  }
+
+  static Diagnostic locate(
+      Diagnostic diagnostic, PageDocument document, @Nullable PageAddress address) {
+    return new Diagnostic(
+        diagnostic.rule(),
+        diagnostic.message(),
+        diagnostic.fix(),
+        locate(diagnostic.location(), document, address));
   }
 
   private static void validateMounts(
-      List<LinkedNode<String>> nodes, CompilationState state, boolean forbidden) {
+      List<LinkedNode<String>> nodes, DiagnosticSink reporter, boolean forbidden) {
     for (var node : nodes) {
       switch (node) {
         case LinkedNode.Tag<String> tag -> {
           var mount = tag.attributes().containsKey(BundlePublication.MOUNT_ATTRIBUTE);
           if (mount && forbidden) {
-            state.report(
+            reporter.report(
                 tag.location(),
                 "wasm-mount-placement",
                 "Wasm mounts must be independent hosts in the body",
                 "Place the mount outside the head, other mounts, and elements that cannot contain an active host.");
           }
           validateMounts(
-              tag.children(), state, forbidden || mount || MOUNT_UNAVAILABLE.contains(tag.tag()));
+              tag.children(),
+              reporter,
+              forbidden || mount || MOUNT_UNAVAILABLE.contains(tag.tag()));
         }
-        case LinkedNode.Group<String> group -> validateMounts(group.children(), state, forbidden);
+        case LinkedNode.Group<String> group ->
+            validateMounts(group.children(), reporter, forbidden);
         default -> {}
       }
     }
-  }
-
-  /// Emits `prepared` with `resources`, the stylesheet and modules the page links or inlines: its
-  /// own for a standalone page, or the shared ones of a site.
-  static String emit(
-      PreparedPage prepared,
-      HtmlWriter.Resources resources,
-      List<FontFace> preloads,
-      @Nullable String speculationRules) {
-    return HtmlWriter.emit(
-        prepared.document(),
-        prepared.bodyNodes(),
-        prepared.headNodes(),
-        resources,
-        preloads,
-        prepared.scripts(),
-        prepared.bundleBootstrap(),
-        prepared.bundleAssets(),
-        speculationRules,
-        prepared.canonicalUrl());
   }
 }

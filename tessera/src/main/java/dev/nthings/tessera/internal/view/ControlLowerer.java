@@ -39,10 +39,6 @@ final class ControlLowerer {
     var selected = initial.selectedValues();
     var attributes = new LinkedHashMap<>(tag.attributes());
     var children = tag.children();
-    var inputValue = false;
-    var checkedDefault = false;
-    var textarea = false;
-    var selection = false;
     if (checked != null) {
       if (!ControlSemantics.isCheckable(tag.tag(), attributes)) {
         reporter.report(
@@ -50,16 +46,12 @@ final class ControlLowerer {
             "initial-checked",
             "Initial checked state requires a checkbox or radio input",
             "Move initialChecked to an input with type checkbox or radio.");
-      } else if (!conflict(tag, attributes, "checked", reporter)) {
-        checkedDefault = true;
-        if (checked) {
-          attributes.put("checked", "");
-        }
+      } else if (!conflict(tag, attributes, "checked", reporter) && checked) {
+        attributes.put("checked", "");
       }
     }
     if (value != null && !conflict(tag, attributes, "value", reporter)) {
       if (tag.tag() == HtmlTag.INPUT && !"file".equals(ControlSemantics.inputType(attributes))) {
-        inputValue = true;
         attributes.put("value", htmlText(value));
       } else if (tag.tag() == HtmlTag.TEXTAREA) {
         if (hasContent(children)) {
@@ -69,11 +61,9 @@ final class ControlLowerer {
               "A textarea with initialValue also has authored children",
               "Supply the textarea's default through initialValue and remove its children.");
         } else {
-          textarea = true;
           children = List.of(new Text<>(htmlText(value).replace("\r\n", "\n").replace('\r', '\n')));
         }
       } else if (tag.tag() == HtmlTag.SELECT && !attributes.containsKey("multiple")) {
-        selection = true;
         children =
             new Options<M>(tag, Set.of(htmlText(value)), false, reporter).lower(children, false);
       } else {
@@ -92,14 +82,19 @@ final class ControlLowerer {
             "Initial selected values require a multiple select",
             "Enable multiple selection or use initialValue on a single select.");
       } else if (value == null && !conflict(tag, attributes, "value", reporter)) {
-        selection = true;
         var values = new HashSet<String>();
         selected.forEach(valueToSelect -> values.add(htmlText(valueToSelect)));
         children = new Options<M>(tag, values, true, reporter).lower(children, false);
       }
     }
-    return tag.withControlMarkup(
-        attributes, children, new Defaults(inputValue, checkedDefault, textarea, selection));
+    // A declaration that does not fit the control was reported, which rejects the whole tree.
+    var defaults =
+        new Defaults(
+            value != null && tag.tag() == HtmlTag.INPUT,
+            checked != null,
+            value != null && tag.tag() == HtmlTag.TEXTAREA,
+            tag.tag() == HtmlTag.SELECT);
+    return tag.withControlMarkup(attributes, children, defaults);
   }
 
   private static boolean conflict(

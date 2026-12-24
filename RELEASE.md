@@ -25,7 +25,7 @@ Set these GitHub Actions repository secrets for both the dry run and the live re
 | `JRELEASER_MAVENCENTRAL_USERNAME` | Central Portal token username authorized for `dev.nthings` |
 | `JRELEASER_MAVENCENTRAL_PASSWORD` | Central Portal token password |
 
-Use the same valid publishing identity as adf4j if it still has access to `dev.nthings`. Make sure the signing key is available from a public keyserver.
+Make sure the signing key is available from a public keyserver.
 
 ## Cut 1.0.0
 

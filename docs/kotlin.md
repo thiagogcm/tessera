@@ -1,6 +1,6 @@
 # Kotlin
 
-Call Tessera's Java API directly from Kotlin. Follow [Getting started](getting-started.md#install-the-library-locally) to install the local dependency. Use **Kotlin 2.3.20 or newer** so Kotlin reads Tessera's package-level JSpecify nullability annotations accurately (see [KT-83467](https://youtrack.jetbrains.com/issue/KT-83467)).
+Call Tessera's Java API directly from Kotlin. Follow [Getting started](getting-started.md#add-tessera-to-a-maven-project) to add the dependency. Use **Kotlin 2.3.20 or newer** so Kotlin reads Tessera's package-level JSpecify nullability annotations accurately (see [KT-83467](https://youtrack.jetbrains.com/issue/KT-83467)).
 
 ## Compose a page
 

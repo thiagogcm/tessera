@@ -25,7 +25,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 @DisplayName("TableOfContents")
 class TableOfContentsTest {
 
-  /// Each outline link as `level text -> destination text`.
   private static DocumentContent outlined(int level, String title) {
     return outlined(new OutlineHeading(ElementRef.page("h" + level), title, level));
   }
@@ -35,6 +34,7 @@ class TableOfContentsTest {
     return Heading.of(heading.level(), heading.title()).id(ref).outline(ref);
   }
 
+  /// Each outline link as `level text -> destination text`.
   private static List<String> outline(RenderedPage page, Element nav) {
     return nav.select("a").stream()
         .map(link ->

@@ -1,6 +1,5 @@
 package dev.nthings.tessera.support;
 
-import java.util.Arrays;
 import java.util.Objects;
 import org.assertj.core.api.AbstractAssert;
 import org.jsoup.nodes.Element;
@@ -19,14 +18,6 @@ public final class ElementAssert extends AbstractAssert<ElementAssert, Element> 
       failWithMessage(
           "%nExpecting %s to be a <%s> element but was <%s>",
           describe(), tagName, actual.tagName());
-    }
-    return this;
-  }
-
-  public ElementAssert hasId(String id) {
-    isNotNull();
-    if (!actual.id().equals(id)) {
-      failWithMessage("%nExpecting %s to have id <%s> but was <%s>", describe(), id, actual.id());
     }
     return this;
   }
@@ -62,24 +53,6 @@ public final class ElementAssert extends AbstractAssert<ElementAssert, Element> 
     isNotNull();
     if (actual.hasAttr(name)) {
       failWithMessage("%nExpecting %s not to have attribute <%s>", describe(), name);
-    }
-    return this;
-  }
-
-  public ElementAssert hasClasses(String... classNames) {
-    isNotNull();
-    var missing = Arrays.stream(classNames).filter(c -> !actual.hasClass(c)).toList();
-    if (!missing.isEmpty()) {
-      failWithMessage("%nExpecting %s to have classes %s", describe(), missing);
-    }
-    return this;
-  }
-
-  public ElementAssert doesNotHaveClasses(String... classNames) {
-    isNotNull();
-    var present = Arrays.stream(classNames).filter(actual::hasClass).toList();
-    if (!present.isEmpty()) {
-      failWithMessage("%nExpecting %s not to have classes %s", describe(), present);
     }
     return this;
   }

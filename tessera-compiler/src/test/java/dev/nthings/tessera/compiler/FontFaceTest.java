@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
@@ -69,13 +70,8 @@ class FontFaceTest {
             .withAssets(List.of(INTER))
             .withFonts(List.of(FontFace.of("Inter", INTER)));
 
-    assertThatThrownBy(() -> Compiler.forSite().compile(site))
-        .isInstanceOfSatisfying(
-            CompilationException.class,
-            failure ->
-                assertThat(failure.diagnostics())
-                    .extracting(diagnostic -> diagnostic.rule())
-                    .contains("file-path-collision"));
+    assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(site)))
+        .contains("file-path-collision");
   }
 
   @Test

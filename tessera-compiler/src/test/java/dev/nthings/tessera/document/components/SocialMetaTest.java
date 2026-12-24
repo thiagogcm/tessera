@@ -2,14 +2,13 @@ package dev.nthings.tessera.document.components;
 
 import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import dev.nthings.tessera.compiler.CompilationException;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -102,12 +101,7 @@ class SocialMetaTest {
   void relativeImageNeedsBaseUrl() {
     var site = site(SocialMeta.of("Hello").image("/og.png"));
 
-    assertThatThrownBy(() -> Compiler.forSite().compile(site))
-        .isInstanceOfSatisfying(
-            CompilationException.class,
-            failure ->
-                assertThat(failure.diagnostics())
-                    .extracting(diagnostic -> diagnostic.rule())
-                    .containsExactly("social-meta-url"));
+    assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(site)))
+        .containsExactly("social-meta-url");
   }
 }

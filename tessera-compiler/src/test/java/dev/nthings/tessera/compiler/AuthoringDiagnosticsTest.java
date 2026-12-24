@@ -23,7 +23,6 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.AriaChecked;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
@@ -37,6 +36,7 @@ import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
+import dev.nthings.tessera.support.Region;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.List;
 import java.util.stream.Stream;
@@ -267,23 +267,6 @@ class AuthoringDiagnosticsTest {
         .isThrownBy(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
   }
 
-  record Panel(String id, DocumentContent content) implements DocumentScope {
-    @Override
-    public String scopeId() {
-      return id;
-    }
-
-    @Override
-    public String scopeName() {
-      return "panel";
-    }
-
-    @Override
-    public DocumentElement expand(DocumentContext context) {
-      return DocumentElement.of(div()).child(content);
-    }
-  }
-
   @Test
   @DisplayName("independent errors carry their lexical component paths")
   void reportsErrorsWithComponentPaths() {
@@ -291,12 +274,12 @@ class AuthoringDiagnosticsTest {
     var document =
         PageDocument.of(
             "Settings",
-            new Panel(
+            new Region(
                 "settings",
                 DocumentElement.of(div())
                     .children(
-                        new Panel("profile", img("/avatar.png", "Profile photo")),
-                        new Panel(
+                        new Region("profile", img("/avatar.png", "Profile photo")),
+                        new Region(
                             "actions",
                             DocumentElement.of(div())
                                 .children(
@@ -311,8 +294,8 @@ class AuthoringDiagnosticsTest {
                                     Documents.deferred(
                                         button().id(ElementRef.scoped("cancel")), 10))))));
 
-    var profile = List.of("panel[settings]", "panel[settings--profile]");
-    var actions = List.of("panel[settings]", "panel[settings--actions]");
+    var profile = List.of("region[settings]", "region[settings--profile]");
+    var actions = List.of("region[settings]", "region[settings--actions]");
     assertThat(Diagnostics.of(() -> Compiler.forPage().compile(document)))
         .extracting(Found::rule, Found::components, Found::tag, Found::domId)
         .containsExactlyInAnyOrder(
@@ -343,9 +326,9 @@ class AuthoringDiagnosticsTest {
   @Test
   @DisplayName("head and end-of-document errors identify the component that registered the content")
   void reportsContributionOrigins() {
-    var document = PageDocument.of("Settings", new Panel("settings", new DocumentExtras()));
+    var document = PageDocument.of("Settings", new Region("settings", new DocumentExtras()));
 
-    var origin = List.of("panel[settings]", "document-extras[settings--extras]");
+    var origin = List.of("region[settings]", "document-extras[settings--extras]");
     assertThat(Diagnostics.of(() -> Compiler.forPage().compile(document)))
         .extracting(Found::rule, Found::components, Found::tag)
         .containsExactlyInAnyOrder(

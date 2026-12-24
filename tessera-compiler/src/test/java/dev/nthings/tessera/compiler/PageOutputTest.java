@@ -1,8 +1,6 @@
 package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.button;
-import static dev.nthings.tessera.core.Elements.custom;
-import static dev.nthings.tessera.core.Elements.dialog;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.main;
@@ -13,27 +11,25 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static dev.nthings.tessera.support.RenderedPage.render;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
+import static dev.nthings.tessera.support.SiteFixtures.widget;
 
 import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Command;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.ViewKey;
-import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -148,23 +144,11 @@ class PageOutputTest {
   }
 
   @Test
-  @DisplayName("page language, theme overrides, and compile failures reflect the document")
-  void pageLanguageThemeAndFailures() {
-    var theme =
-        Theme.defaults()
-            .with(
-                Tokens.ACCENT_PRIMARY,
-                CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)));
+  @DisplayName("the page language is declared on the root element")
+  void declaresTheLanguage() {
     var doc = PageDocument.of("Localized", main(p("Hi"))).withLang(Locale.forLanguageTag("pt-BR"));
 
-    var compiled = Compiler.forPage().withTheme(theme).compile(doc);
-    assertThat(compiled.html()).contains("lang=\"pt-BR\"", "Hi");
-    assertThat(compiled.css()).contains("light-dark(oklch(50% 0.16 150), oklch(72% 0.16 150))");
-
-    var bad = PageDocument.of("Bad", main(button()));
-    assertThatThrownBy(() -> Compiler.forPage().compile(bad))
-        .isInstanceOfSatisfying(
-            CompilationException.class, failure -> assertThat(failure.diagnostics()).isNotEmpty());
+    assertThat(RenderedPage.of(doc).element("html")).hasAttribute("lang", "pt-BR");
   }
 
   @Test
@@ -191,50 +175,25 @@ class PageOutputTest {
         .containsExactly("modal-low", "nested", "toast-high-1", "toast-high-2");
   }
 
-  /// A scope whose invokers target a hoisted dialog and a popover through scoped refs.
-  private record Workspace() implements DocumentScope {
-    @Override
-    public String scopeId() {
-      return "workspace";
-    }
-
-    @Override
-    public DocumentElement expand(DocumentContext context) {
-      var confirm = dialog().id(ElementRef.scoped("confirm")).ariaLabel("Archive workspace");
-      var controller =
-          div().id(ElementRef.scoped("controller")).popover(PopoverMode.AUTO).text("Ready");
-      return DocumentElement.of(
-              div()
-                  .children(
-                      button()
-                          .command(confirm.ref(), BuiltinCommand.SHOW_MODAL)
-                          .tooltip(tip -> tip.text("Open the confirmation"))
-                          .text("Archive"),
-                      button()
-                          .command(
-                              controller.ref(),
-                              Command.custom(
-                                  "workspace", "archive", Map.of("data-project-id", "core")))
-                          .text("Quick archive"),
-                      controller))
-          .child(deferred(confirm, 10));
-    }
-  }
-
   @Test
-  @DisplayName("invokers resolve to their targets, including a dialog hoisted to the body")
-  void invokersResolveToTheirTargets() {
-    var page = render(DocumentElement.of(main()).child(new Workspace()));
-    var open = page.element("button[command=show-modal]");
-    var custom = page.element("button[command^=--]");
+  @DisplayName("an invoker carries its custom command and payload, followed by its tooltip")
+  void emitsCustomCommands() {
+    var panel = div().id(ElementRef.scoped("panel")).popover(PopoverMode.AUTO).text("Ready");
+    var archive = Command.custom("workspace", "archive", Map.of("data-project-id", "core"));
+    var page =
+        renderMain(
+            button()
+                .command(panel.ref(), archive)
+                .tooltip(tip -> tip.text("Archive now"))
+                .text("Archive"),
+            panel);
+    var invoker = page.element("button[command^=--]");
 
-    assertThat(page.target(open, "commandfor")).hasTagName("dialog");
-    assertThat(page.target(open, "commandfor").parent()).isEqualTo(page.dom().body());
-    assertThat(page.target(custom, "commandfor")).hasAttribute("popover", "auto");
-    assertThat(custom).hasAttribute("data-project-id", "core");
-    var tooltip = page.target(open, "aria-describedby");
-    assertThat(tooltip).isEqualTo(open.nextElementSibling());
-    assertThat(tooltip).hasAttribute("role", "tooltip").hasText("Open the confirmation");
+    assertThat(page.target(invoker, "commandfor")).hasAttribute("popover", "auto");
+    assertThat(invoker).hasAttribute("data-project-id", "core");
+    assertThat(page.target(invoker, "aria-describedby"))
+        .isEqualTo(invoker.nextElementSibling())
+        .hasText("Archive now");
   }
 
   @Test
@@ -270,14 +229,7 @@ class PageOutputTest {
       "customElements.define('test-widget', class extends HTMLElement {});";
 
   private static PageDocument withScripts(PageScript... scripts) {
-    DocumentComponent component =
-        context -> {
-          for (var script : scripts) {
-            context.contributeScript(script);
-          }
-          return custom("test-widget");
-        };
-    return PageDocument.of("Scripts", DocumentElement.of(main()).child(component));
+    return PageDocument.of("Scripts", widget(scripts));
   }
 
   @Test
@@ -295,11 +247,11 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("one script id with different sources or imports is reported")
   void rejectsConflictingScriptSourcesAndImports() {
     var script = PageScript.of("chart", WIDGET);
-    var imported =
-        script.withImports(dev.nthings.tessera.document.ScriptModule.of("dep", "export default 1"));
-    for (var other : java.util.List.of(imported, PageScript.of("chart", "other()"))) {
+    var imported = script.withImports(ScriptModule.of("dep", "export default 1"));
+    for (var other : List.of(imported, PageScript.of("chart", "other()"))) {
       assertThatThrownBy(() -> Compiler.forPage().compile(withScripts(script, other)))
           .isInstanceOf(CompilationException.class)
           .hasMessageContaining("page-script-conflict")

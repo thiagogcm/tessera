@@ -1,76 +1,58 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.HtmlTag;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 import org.graalvm.webimage.api.JSValue;
 
-/// Browser services for one mounted root, bound to a [Lifetime].
+/// Browser services bound to one owner: a mounted root, from [BrowserRoot#host()], or one of its
+/// effects, from [Effect#start(Host)].
 ///
 /// Element operations take an [ElementRef] bound in the root's committed tree and resolve it at
 /// call time within the root's host, so application code never holds a native object and cannot
 /// reach an element of another root. Resolving a reference that the committed tree does not bind,
-/// or using a closed root, fails with an `IllegalStateException`.
+/// or using a closed root, fails with an `IllegalStateException`; the browser reports an operation
+/// the element does not support, such as showing a `<div>` without `popover` as a popover.
 ///
-/// Scheduled callbacks and request completions run only while the lifetime and the root are active,
-/// then invalidate the root, like [BrowserRoot#update(Runnable)]; [#afterRender(Runnable)] tasks do
-/// not invalidate it again. Disposing the lifetime cancels every pending callback and aborts every
-/// request it started; closing the root disposes the root lifetime and every effect lifetime. Use
-/// [#within(Lifetime)] to scope work to an effect.
+/// Scheduled callbacks and request completions run only while the owner is active, then invalidate
+/// the root, like [BrowserRoot#update(Runnable)]; [#afterRender(Runnable)] tasks do not invalidate
+/// it again. Disposing the owner, by closing the root or removing the effect, runs its
+/// [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its requests.
 public final class Host {
   private final BrowserRoot root;
-  private final Lifetime lifetime;
+  private final List<Runnable> cleanups = new ArrayList<>();
 
-  /// The root host tracks every pending task; scoped hosts also track their own subset.
-  private final Host owner;
-
+  /// The pending callbacks and requests.
   private final Set<Task> active = new LinkedHashSet<>();
 
-  /// On the root host: the scoped host of each lifetime, until that lifetime is disposed.
-  private final Map<Lifetime, Host> scoped = new IdentityHashMap<>();
+  private boolean disposed;
 
-  /// On the root host: whether its lifetime cancels every pending task.
-  private boolean registered;
-
-  Host(BrowserRoot root, Lifetime lifetime) {
+  Host(BrowserRoot root) {
     this.root = root;
-    this.lifetime = lifetime;
-    this.owner = this;
   }
 
-  private Host(Host parent, Lifetime lifetime) {
-    this.root = parent.root;
-    this.lifetime = lifetime;
-    this.owner = parent.owner;
+  /// Registers `cleanup` to run once when the owner is disposed, newest first. After disposal it
+  /// runs immediately instead.
+  public void onDispose(Runnable cleanup) {
+    if (disposed) {
+      cleanup.run();
+    } else {
+      cleanups.add(cleanup);
+    }
   }
 
-  /// Services whose scheduled work and requests are also cancelled when `scope` is disposed. Every
-  /// call for one `scope` returns the same services, so repeated calls register nothing more with
-  /// it.
-  public Host within(Lifetime scope) {
-    var hosts = owner.scoped;
-    var cached = hosts.get(scope);
-    if (cached != null) {
-      return cached;
-    }
-    var host = new Host(this, scope);
-    if (!scope.disposed()) {
-      hosts.put(scope, host);
-      scope.onDispose(() -> {
-        hosts.remove(scope);
-        host.cancelAll();
-      });
-    }
-    return host;
+  /// Runs every cleanup, even when an earlier one fails, then cancels the pending work.
+  void dispose(List<RuntimeException> failures) {
+    disposed = true;
+    cleanups.reversed().forEach(cleanup -> Failures.attempt(failures, cleanup));
+    cleanups.clear();
+    List.copyOf(active).forEach(Task::cancel);
   }
 
   // --- Scheduling ---------------------------------------------------------------------------
@@ -78,27 +60,30 @@ public final class Host {
   /// Runs `task` once after `delay`.
   public Cancellable timeout(Duration delay, Runnable task) {
     var millis = millis(delay);
-    return start(handle -> releasing(Dom.timeout(millis, () -> handle.complete(task))));
+    var update = root.update(task);
+    return start(handle -> releasing(Dom.timeout(millis, () -> handle.complete(update))));
   }
 
   /// Runs `task` every `period` until cancelled or disposed.
   public Cancellable interval(Duration period, Runnable task) {
     var millis = millis(period);
-    return start(handle -> releasing(Dom.interval(millis, () -> handle.run(task))));
+    var update = root.update(task);
+    return start(handle -> releasing(Dom.interval(millis, () -> handle.run(update))));
   }
 
   /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one
   /// batch, and the render they request commits before that frame paints, so a value advanced per
   /// frame is never shown a frame late.
   public Cancellable frame(Runnable task) {
-    return start(handle -> root.frame(() -> handle.complete(task)));
+    var update = root.update(task);
+    return start(handle -> root.frame(() -> handle.complete(update)));
   }
 
   /// Runs `task` once after the next committed render, when the committed tree contains the
   /// elements that render placed, for example to focus an element it created. Requests that render;
   /// does not invalidate the root again afterwards.
   public Cancellable afterRender(Runnable task) {
-    return start(handle -> root.afterRender(() -> handle.complete(task, false)));
+    return start(handle -> root.afterRender(() -> handle.complete(task)));
   }
 
   private static int millis(Duration duration) {
@@ -112,24 +97,25 @@ public final class Host {
 
   /// Fetches `url` as text with `GET` and delivers one [FetchResult] while the request is active:
   /// [FetchResult.Ok] on a 2xx status, [FetchResult.HttpError] on a non-2xx HTTP response, or
-  /// [FetchResult.NetworkError] when no response was received. Cancelling, disposing the lifetime,
-  /// or closing the root aborts the request without invoking `onResult`.
+  /// [FetchResult.NetworkError] when no response was received. Cancelling the request or disposing
+  /// its owner aborts it without invoking `onResult`.
   public Cancellable fetchText(String url, Consumer<FetchResult> onResult) {
-    return start(handle ->
-        releasing(
-            Dom.fetchText(
-                url,
-                body -> handle.complete(() -> onResult.accept(new FetchResult.Ok(text(body)))),
-                (status, message) ->
-                    handle.complete(() -> {
-                      var code = JSValue.checkedCoerce(status, Integer.class);
-                      var detail = text(message);
-                      FetchResult result =
-                          code > 0
-                              ? new FetchResult.HttpError(code, detail)
-                              : new FetchResult.NetworkError(detail);
-                      onResult.accept(result);
-                    }))));
+    return start(handle -> {
+      Consumer<FetchResult> deliver =
+          result -> handle.complete(root.update(() -> onResult.accept(result)));
+      return releasing(
+          Dom.fetchText(
+              url,
+              body -> deliver.accept(new FetchResult.Ok(text(body))),
+              (status, message) -> {
+                var code = JSValue.checkedCoerce(status, Integer.class);
+                var detail = text(message);
+                deliver.accept(
+                    code > 0
+                        ? new FetchResult.HttpError(code, detail)
+                        : new FetchResult.NetworkError(detail));
+              }));
+    });
   }
 
   private static String text(Object value) {
@@ -143,19 +129,15 @@ public final class Host {
   }
 
   public boolean focused(ElementRef element) {
-    return Dom.isActiveElement(root.resolve(element));
-  }
-
-  /// Remembers the focused element, wherever it is, for [FocusReturn#restore()].
-  public FocusReturn rememberFocus() {
-    root.requireOpen();
-    return new FocusReturn(this, Dom.activeElement());
+    return Dom.same(root.resolve(element), Dom.activeElement());
   }
 
   public TextSelection selection(ElementRef control) {
     var node = textControl(control);
     return new TextSelection(
-        Dom.selectionStart(node), Dom.selectionEnd(node), Dom.selectionDirection(node));
+        (int) Dom.number(node, "selectionStart"),
+        (int) Dom.number(node, "selectionEnd"),
+        Dom.string(node, "selectionDirection"));
   }
 
   /// Selects characters `start` (inclusive) to `end` (exclusive) of a text input or textarea.
@@ -178,36 +160,20 @@ public final class Host {
   // --- Dialogs and popovers -----------------------------------------------------------------
 
   /// Opens a `<dialog>` modally; a no-op when it already is. Call it from a user event handler so
-  /// that focus moves into the dialog within the user's activation.
+  /// that focus moves into the dialog within the user's activation. Closing the dialog returns
+  /// focus to the element that had it.
   public void showModal(ElementRef dialog) {
-    var node = kind(dialog, "a <dialog>", HtmlTag.DIALOG);
-    if (Dom.isModal(node)) {
-      return;
-    }
-    if (Dom.flag(node, "open")) {
-      throw new IllegalStateException(dialog + " is open without being modal; close it first");
-    }
-    Dom.showModal(node);
+    Dom.showModal(root.resolve(dialog));
   }
 
-  /// Opens a `<dialog>` without making the rest of the page inert.
+  /// Opens a `<dialog>` without making the rest of the page inert; a no-op when it already is.
   public void show(ElementRef dialog) {
-    var node = kind(dialog, "a <dialog>", HtmlTag.DIALOG);
-    if (!Dom.flag(node, "open")) {
-      Dom.show(node);
-    }
+    Dom.show(root.resolve(dialog));
   }
 
   /// Closes a `<dialog>`; a no-op when it is closed. The browser fires its `close` event.
   public void close(ElementRef dialog) {
-    close(dialog, "");
-  }
-
-  public void close(ElementRef dialog, String returnValue) {
-    var node = kind(dialog, "a <dialog>", HtmlTag.DIALOG);
-    if (Dom.flag(node, "open")) {
-      Dom.closeDialog(node, returnValue);
-    }
+    Dom.closeDialog(root.resolve(dialog));
   }
 
   public boolean open(ElementRef dialogOrPopover) {
@@ -215,31 +181,19 @@ public final class Host {
     return Dom.flag(node, "open") || Dom.popoverOpen(node);
   }
 
+  /// Shows the popover bound to `popover`; a no-op when it is open.
   public void showPopover(ElementRef popover) {
-    var node = popover(popover);
-    if (!Dom.popoverOpen(node)) {
-      Dom.showPopover(node);
-    }
+    Dom.showPopover(root.resolve(popover), null);
   }
 
+  /// Hides the popover bound to `popover`; a no-op when it is hidden.
   public void hidePopover(ElementRef popover) {
-    var node = popover(popover);
-    if (Dom.popoverOpen(node)) {
-      Dom.hidePopover(node);
-    }
+    Dom.hidePopover(root.resolve(popover));
   }
 
   /// Toggles the popover bound to `popover` and returns whether it is open afterwards.
   public boolean togglePopover(ElementRef popover) {
-    return Dom.togglePopover(popover(popover));
-  }
-
-  private JSObject popover(ElementRef popover) {
-    var node = root.resolve(popover);
-    if (!Dom.hasPopover(node)) {
-      throw new IllegalArgumentException(popover + " has no popover attribute");
-    }
-    return node;
+    return Dom.togglePopover(root.resolve(popover));
   }
 
   // --- Media --------------------------------------------------------------------------------
@@ -251,8 +205,8 @@ public final class Host {
     start(handle -> {
       Dom.play(
           node,
-          () -> handle.complete(playing),
-          reason -> handle.complete(() -> failed.accept(text(reason))));
+          () -> handle.complete(root.update(playing)),
+          reason -> handle.complete(root.update(() -> failed.accept(text(reason)))));
       // A play request cannot be withdrawn; cancelling only drops its callbacks.
       return () -> {};
     });
@@ -282,90 +236,55 @@ public final class Host {
   }
 
   private JSObject mediaElement(ElementRef media) {
-    return kind(media, "an <audio> or <video>", HtmlTag.AUDIO, HtmlTag.VIDEO);
-  }
-
-  /// The committed element bound to `ref`, which must have one of `tags`.
-  private JSObject kind(ElementRef ref, String description, HtmlTag... tags) {
-    var node = root.resolve(ref);
-    var tagName = Dom.tagName(node);
-    if (Arrays.stream(tags).noneMatch(tag -> tag.tagName().equalsIgnoreCase(tagName))) {
-      throw new IllegalArgumentException(ref + " is not " + description);
+    var node = root.resolve(media);
+    if (!Dom.isMedia(node)) {
+      throw new IllegalArgumentException(media + " is not an <audio> or <video>");
     }
     return node;
   }
 
   // --- Ownership ----------------------------------------------------------------------------
 
-  /// Starts work only while this host is alive; `work` begins the native operation and returns its
-  /// cancellation. The first started work registers cancellation with the lifetime.
+  /// Starts work only while the owner is active; `work` begins the native operation and returns its
+  /// cancellation.
   private Cancellable start(Function<Task, Runnable> work) {
     var task = new Task();
-    if (!alive()) {
-      return task;
+    if (!disposed && !root.closed()) {
+      task.cleanup = work.apply(task);
+      active.add(task);
     }
-    // A scoped host registered with its lifetime when it was created.
-    owner.register();
-    task.cleanup = work.apply(task);
-    active.add(task);
-    owner.active.add(task);
     return task;
-  }
-
-  private void register() {
-    if (!registered) {
-      registered = true;
-      lifetime.onDispose(this::cancelAll);
-    }
   }
 
   private static Runnable releasing(JSObject cleanup) {
     return () -> Dom.release(cleanup);
   }
 
-  private void cancelAll() {
-    for (var task : new ArrayList<>(active)) {
-      task.cancel();
-    }
-  }
-
-  boolean alive() {
-    return !lifetime.disposed() && !root.closed();
-  }
-
   private static final Runnable NO_CLEANUP = () -> {};
 
-  /// One scheduled callback or request. It is pending while this host holds it.
+  /// One scheduled callback or request, pending while this host holds it.
   private final class Task implements Cancellable {
     // Dropped once the task ends, so a retained handle does not keep the native work alive.
     private Runnable cleanup = NO_CLEANUP;
 
     /// Runs a repeating callback.
     void run(Runnable callback) {
-      if (active.contains(this) && alive()) {
-        root.runScheduled(callback, true);
+      if (active.contains(this)) {
+        root.run("Scheduled task", callback);
       }
     }
 
-    /// Runs the final callback of one-shot work, then re-renders the root.
+    /// Runs the final callback of one-shot work.
     void complete(Runnable callback) {
-      complete(callback, true);
-    }
-
-    void complete(Runnable callback, boolean invalidate) {
       if (active.remove(this)) {
-        owner.active.remove(this);
         cleanup = NO_CLEANUP;
-        if (alive()) {
-          root.runScheduled(callback, invalidate);
-        }
+        root.run("Scheduled task", callback);
       }
     }
 
     @Override
     public void cancel() {
       if (active.remove(this)) {
-        owner.active.remove(this);
         var ending = cleanup;
         cleanup = NO_CLEANUP;
         ending.run();

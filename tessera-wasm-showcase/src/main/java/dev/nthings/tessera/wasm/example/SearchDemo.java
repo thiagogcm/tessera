@@ -36,11 +36,7 @@ final class SearchDemo {
         LiveElement.of(Elements.section().ariaLabel("Search"))
             .child(
                 Live.effect(
-                    "sync",
-                    lifetime ->
-                        root.host()
-                            .within(lifetime)
-                            .timeout(Duration.ofMinutes(1), () -> synced = true)))
+                    "sync", host -> host.timeout(Duration.ofMinutes(1), () -> synced = true)))
             .child(search.triggerButton())
             .child(search);
     if (!synced) {

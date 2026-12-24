@@ -10,8 +10,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The values of the design tokens, emitted as custom properties on `:root` in `@layer theme`.
 /// Immutable: start from [#defaults()] and override tokens with [#with(DesignToken, CssValue)],
-/// which returns a new theme, then pass it to `Compiler.withTheme` or `MountOptions.withTheme`.
-/// Both reject a theme whose text colors fall below WCAG AA contrast on their surfaces; see
+/// which returns a new theme, then pass it to `Compiler.withTheme` or `BrowserRoot.mount`. Both
+/// reject a theme whose text colors fall below WCAG AA contrast on their surfaces; see
 /// [#contrastDiagnostics()].
 ///
 /// ```java
@@ -74,8 +74,7 @@ public final class Theme {
   /// `light-dark()`, `sameHue`, `color-mix()` and `contrast-color()` resolve statically; a pair is
   /// skipped when a color depends on the page, such as `currentColor`, a token this theme does not
   /// define, or a cycle of token aliases. Each backend rejects a theme with diagnostics where it
-  /// accepts the theme: `Compiler.withTheme` and `MountOptions.withTheme`. The theme computes them
-  /// once.
+  /// accepts the theme: `Compiler.withTheme` and `BrowserRoot.mount`. The theme computes them once.
   public List<Diagnostic> contrastDiagnostics() {
     var computed = contrast;
     if (computed == null) {

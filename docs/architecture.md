@@ -138,4 +138,4 @@ Both static documents and mounted browser roots emit from the same `StyleSheet` 
 ## Backend ownership boundaries
 
 - **Static compiler (`tessera-compiler`)**: `PageCompiler` and `SiteCompiler` separate preparation (`PreparedPage`) from emission (`HtmlWriter`), keeping compilation pure and side-effect-free. `SiteWriter` and `SitePreviewServer` handle disk and HTTP publication. See [Compiler internals](compiler.md).
-- **Browser runtime (`tessera-wasm`)**: `BrowserRoot` owns the view callback, committed tree, reference map, ID set, scheduling, root lifetime, and `StyleSink` handle. `DomReconciler` manages native DOM patching, listeners, control properties, and effect lifetimes; `Dom` encapsulates GraalVM Web Image interop. See [Browser runtime internals](browser-internals.md).
+- **Browser runtime (`tessera-wasm`)**: `BrowserRoot` owns the view callback, committed tree, reference map, ID set, scheduling, root `Host`, and stylesheet (`StyleSink`). `DomReconciler` manages native DOM patching, listeners, control properties, widget controllers, and effects; `Dom` encapsulates GraalVM Web Image interop. See [Browser runtime internals](browser-internals.md).

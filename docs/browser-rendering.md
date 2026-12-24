@@ -4,7 +4,7 @@ Build the experimental `tessera-wasm` module from source with the opt-in `wasm` 
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `MountOptions`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `Lifetime`, `Host`, and live widget adapters) from `dev.nthings.tessera.wasm`. Modular Java applications require `dev.nthings.tessera.wasm`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `Host`, and live widget adapters) from `dev.nthings.tessera.wasm`. Modular Java applications require `dev.nthings.tessera.wasm`, which exports `dev.nthings.tessera` transitively.
 
 ## Build and verify the showcase
 
@@ -107,9 +107,10 @@ public final class Editor {
 
 - `LiveElement.of(tag)` wraps a portable `TagElement` without mutating it, so portable subtrees remain safe for static compilation.
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
+- Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
 - Multiple entries can share a page; each launcher executes once regardless of how many hosts it mounts.
-- The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again.
+- The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.
 
@@ -121,20 +122,7 @@ Call `root.invalidate()` after mutating application state. Multiple invalidation
 
 State that `host.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 
-Configure per-root theme or scheduling limits with `MountOptions`. `withTheme` applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content:
-
-```java
-var root =
-    BrowserRoot.mount(
-        "app",
-        state::view,
-        MountOptions.DEFAULT.withScheduling(new BrowserRoot.Scheduling(8, 32)));
-```
-
-| Limit | Default | Behavior |
-| --- | --- | --- |
-| `workBudget` | `8` | Maximum render turns per browser task before yielding to an animation frame for paint |
-| `runawayLimit` | `32` | Maximum consecutive self-invalidating turns before reporting an error and halting until an external invalidation |
+A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.
 
 ## Handle events
 
@@ -268,34 +256,33 @@ for (var item : items) {
 
 Keyed children retain their DOM nodes, focus, and form state across insertions, removals, and reorders; changing the tag or component type replaces the node. Unkeyed children match the earliest unmatched prior sibling of the same kind (tag, text, or component type), so optional siblings such as a field hint or error message do not reset an adjacent input. Scope ID and duplicate-key rules follow [Key list items that move](components.md#key-list-items-that-move).
 
-## Bind work to a lifetime
+## Run effects
 
-Place side effects inside the view tree with `Live.effect(key, effect)` and register teardown on the supplied `Lifetime`:
+Place side effects inside the view tree with `Live.effect(key, effect)` and start work through the `Host` the effect receives:
 
 ```java
 var ticker =
     Live.effect(
         "ticker-" + intervalMillis,
-        lifetime -> {
-          var timer = startTimer(intervalMillis, lifetime.guard(root.update(() -> ticks++)));
-          lifetime.onDispose(timer::cancel);
+        host -> {
+          host.interval(Duration.ofMillis(intervalMillis), () -> ticks++);
+          host.onDispose(() -> log("ticker stopped"));
         });
 ```
 
 - An effect starts after its render commits and stays alive as long as subsequent renders place the same key in the same parent. Encode effect dependencies in its key.
 - Effect keys share the sibling key namespace with keyed children, so collisions report `duplicate-key`.
-- Removing the effect, changing its key, or closing the root disposes its `Lifetime` (newest cleanup first); on a key change, the old lifetime disposes before the new effect starts.
-- Use `root.lifetime()` for root-wide cleanup.
+- Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `Host`; on a key change, the old effect is disposed before the new one starts.
+- Use `root.host()` for work and cleanups that last until the root closes. It offers the same services as an effect's `Host`.
 
 ## Use browser host services
 
-Access browser APIs through `root.host()` without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
+Access browser APIs through `root.host()`, or the `Host` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
 
 ```java
 final class Discard {
   final ElementRef confirm = ElementRef.scoped("confirm");
   final ElementRef draft = ElementRef.scoped("draft");
-  FocusReturn returnFocus;
   String saved = "";
   String error = "";
 
@@ -306,12 +293,7 @@ final class Discard {
                 Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
                 Modal.of("Discard changes?").bindDialog(confirm)))
         .children(
-            LiveElement.of(Button.of("Discard"))
-                .onClick(
-                    () -> {
-                      returnFocus = host.rememberFocus();
-                      host.showModal(confirm);
-                    }),
+            LiveElement.of(Button.of("Discard")).onClick(() -> host.showModal(confirm)),
             LiveElement.of(Button.of("Select draft")).onClick(() -> host.selectAll(draft)),
             LiveElement.of(Button.of("Autosave"))
                 .onClick(
@@ -334,11 +316,10 @@ final class Discard {
 
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed.
-- **Focus and selection**: `focus`, `focused`, `rememberFocus`, `selection`, `select`, and `selectAll`.
-- **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`.
+- **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
+- **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
+- **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
 - **Media**: `play`, `pause`, `seek`, `muted`, and `media`.
-
-Call `host.within(lifetime)` inside an effect so all timers and requests started through that handle cancel automatically when the effect disposes.
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
 
@@ -354,4 +335,4 @@ Elements.div()
 
 In a browser root, `live(...)` keeps one stable CSS rule and updates an element-local custom property through CSSOM, staying compatible with `style-src 'self'`. Static pages compile `live(...)` like ordinary declarations.
 
-See [Browser runtime internals](browser-internals.md) for commit ownership, reconciliation matching, failure containment, and stylesheet ledgers.
+See [Browser runtime internals](browser-internals.md) for commit phases, reconciliation matching, failure containment, and embedded styles.

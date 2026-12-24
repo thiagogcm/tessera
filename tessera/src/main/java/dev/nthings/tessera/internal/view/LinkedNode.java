@@ -23,7 +23,8 @@ public sealed interface LinkedNode<M>
     }
   }
 
-  /// The parts of a native control's markup supplied by typed initial declarations.
+  /// The parts of a native control's markup supplied by typed initial declarations. `selection`
+  /// marks both the select and each option its declaration selects.
   record Defaults(boolean value, boolean checked, boolean text, boolean selection) {
     public static final Defaults NONE = new Defaults(false, false, false, false);
   }

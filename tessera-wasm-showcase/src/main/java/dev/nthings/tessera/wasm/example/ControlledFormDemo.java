@@ -63,11 +63,7 @@ final class ControlledFormDemo {
                     Elements.p().text("Autosaved " + autosaves + " times")))
         .children(
             Live.effect(
-                "autosave",
-                lifetime ->
-                    root.host()
-                        .within(lifetime)
-                        .interval(Duration.ofMinutes(1), () -> autosaves++)),
+                "autosave", host -> host.interval(Duration.ofMinutes(1), () -> autosaves++)),
             toggle("Lock form", locked, root, value -> locked = value),
             toggle(
                 "Let the browser own the fields", !controlled, root, value -> controlled = !value),

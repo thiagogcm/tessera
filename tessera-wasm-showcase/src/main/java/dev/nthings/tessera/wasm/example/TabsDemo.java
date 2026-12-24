@@ -58,15 +58,13 @@ public final class TabsDemo {
         .child(
             Live.effect(
                 "sync",
-                lifetime ->
-                    root.host()
-                        .within(lifetime)
-                        .timeout(
-                            Duration.ofMinutes(1),
-                            () -> {
-                              mailboxes.remove("Inbox");
-                              mailboxes.add("Spam");
-                            })))
+                host ->
+                    host.timeout(
+                        Duration.ofMinutes(1),
+                        () -> {
+                          mailboxes.remove("Inbox");
+                          mailboxes.add("Spam");
+                        })))
         .child(
             LiveElement.of(Elements.div())
                 .on(

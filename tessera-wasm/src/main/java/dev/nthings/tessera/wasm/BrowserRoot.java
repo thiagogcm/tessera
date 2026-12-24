@@ -34,31 +34,19 @@ import org.jspecify.annotations.Nullable;
 /// the first successful render and empties it on [#close()]. The committed tree takes over from
 /// fallback elements with the same ids: controls keep what the user changed in properties their
 /// bindings leave to the browser, focus moves to the committed element, and a window scrolled past
-/// the host's top keeps the first fallback element with an id in view at the same offset. Style
-/// rules are shared with other roots through one document stylesheet and released when no committed
-/// tree uses them.
+/// the host's top keeps the first fallback element with an id in view at the same offset. Its
+/// styles live in a document stylesheet of its own.
 public final class BrowserRoot implements AutoCloseable {
 
-  /// Scheduling limits for one mounted root: `workBudget` render turns run in one browser task
-  /// before yielding to paint, and after `runawayLimit` consecutive turns that each request another
-  /// render, the root stops and reports a runaway. Both must be positive, or the constructor throws
-  /// IllegalArgumentException.
-  public record Scheduling(int workBudget, int runawayLimit) {
-    /// Eight turns per task, runaway after 32 self-requested turns.
-    public static final Scheduling DEFAULT = new Scheduling(8, 32);
+  /// Render turns one browser task runs before it yields to paint.
+  private static final int WORK_BUDGET = 8;
 
-    public Scheduling {
-      if (workBudget < 1) {
-        throw new IllegalArgumentException("workBudget must be positive");
-      }
-      if (runawayLimit < 1) {
-        throw new IllegalArgumentException("runawayLimit must be positive");
-      }
-    }
-  }
+  /// Consecutive turns that each request another render before the root stops and reports a
+  /// runaway.
+  private static final int RUNAWAY_LIMIT = 32;
 
   /// The root's lifecycle. A render turn moves an open root to rendering and back; [#close()] moves
-  /// either to closed, and a turn it interrupts settles at its next phase boundary.
+  /// either to closed, and a turn it interrupts releases the root when it ends.
   private enum Phase {
     /// Showing the committed tree, or the fallback content, and scheduling a flush on invalidation.
     OPEN,
@@ -71,17 +59,17 @@ public final class BrowserRoot implements AutoCloseable {
   private final DomReconciler renderer;
   private final JSObject hostElement;
   private @Nullable LiveComponent view;
-  private final LifetimeScope lifetime = new LifetimeScope();
-  private final Host services;
+  private final Host services = new Host(this);
   private Map<ElementRef, String> committedReferences = Map.of();
 
   /// The DOM ids of the committed tree, which the root owns; only other ids are checked.
   private Set<String> committedIds = Set.of();
 
-  private final List<Runnable> afterRender = new ArrayList<>();
-  private final StyleSink.Root styles;
+  /// Tasks for after the next committed render.
+  private List<Runnable> afterRender = new ArrayList<>();
+
+  private final StyleSink styles;
   private final String hostId;
-  private final Scheduling scheduling;
   private Phase phase = Phase.OPEN;
 
   /// Whether an invalidation awaits a render turn.
@@ -98,36 +86,44 @@ public final class BrowserRoot implements AutoCloseable {
   /// Callbacks for the next animation frame, which run in one batch that renders before painting.
   private List<Runnable> frameTasks = new ArrayList<>();
 
-  /// The batch [#runFrame] is running, swapped with [#frameTasks] so batches allocate nothing.
-  private List<Runnable> runningFrameTasks = new ArrayList<>();
-
   private @Nullable JSObject frameRequest;
 
-  private BrowserRoot(String hostId, Theme theme, Scheduling scheduling, LiveComponent view) {
+  private BrowserRoot(String hostId, JSObject hostElement, LiveComponent view, Theme theme) {
     this.hostId = hostId;
-    this.styles = StyleSink.shared().root(theme);
-    this.scheduling = scheduling;
-    this.hostElement = Dom.host(hostId);
-    this.renderer = new DomReconciler(hostElement, hostId, this::invalidate, () -> !closed());
+    this.hostElement = hostElement;
     this.view = view;
-    this.services = new Host(this, lifetime);
+    this.styles = new StyleSink(theme);
+    this.renderer = new DomReconciler(hostElement, this);
+    Dom.attribute(hostElement, StyleSheet.ROOT_ATTRIBUTE, "");
+    Dom.attribute(hostElement, StyleSheet.THEME_ATTRIBUTE, StyleSheet.themeKey(theme));
   }
 
-  /// Mounts with [MountOptions#DEFAULT].
+  /// Mounts with [Theme#defaults()].
   ///
   /// The view receives a [LiveContext] whose [LiveContext#root()] is this root.
   public static BrowserRoot mount(String hostId, LiveComponent view) {
-    return mount(hostId, view, MountOptions.DEFAULT);
+    return mount(hostId, view, Theme.defaults());
   }
 
-  /// Mounts with `options`. The view receives a [LiveContext] whose [LiveContext#root()] is this
-  /// root, and returns live content; wrap portable content with [LiveContent#of].
+  /// Mounts with the token values of `theme`. The view receives a [LiveContext] whose
+  /// [LiveContext#root()] is this root, and returns live content; wrap portable content with
+  /// [LiveContent#of].
   ///
   /// The first render runs synchronously. A rejected candidate keeps the host's fallback content,
   /// and a later invalidation retries. Other roots mount independently.
-  public static BrowserRoot mount(String hostId, LiveComponent view, MountOptions options) {
-    var root = new BrowserRoot(hostId, options.theme(), options.scheduling(), view);
-    var conflict = Dom.mountConflict(root.hostElement, StyleSheet.ROOT_ATTRIBUTE);
+  ///
+  /// Throws IllegalArgumentException, listing the `theme-contrast` diagnostics, if `theme` fails
+  /// [Theme#contrastDiagnostics()], the check the static compiler applies. Inside a [BrowserEntry]
+  /// mount, the failure is reported and the host keeps its fallback content.
+  public static BrowserRoot mount(String hostId, LiveComponent view, Theme theme) {
+    var failures = theme.contrastDiagnostics();
+    if (!failures.isEmpty()) {
+      var report = new StringBuilder("Theme fails WCAG AA text contrast:");
+      failures.forEach(failure -> report.append('\n').append(failure.format()));
+      throw new IllegalArgumentException(report.toString());
+    }
+    var host = Dom.host(hostId);
+    var conflict = Dom.mountConflict(host, StyleSheet.ROOT_ATTRIBUTE);
     if (conflict != null) {
       throw new IllegalStateException(
           "Cannot mount a browser root on '"
@@ -136,10 +132,7 @@ public final class BrowserRoot implements AutoCloseable {
               + conflict
               + ". Close that root first, or mount on a separate host outside every root.");
     }
-    Dom.attribute(root.hostElement, StyleSheet.ROOT_ATTRIBUTE, "");
-    Dom.attribute(
-        root.hostElement, StyleSheet.THEME_ATTRIBUTE, StyleSheet.themeKey(options.theme()));
-    root.styles.mount();
+    var root = new BrowserRoot(hostId, host, view, theme);
     root.turn();
     if (root.dirty && root.phase == Phase.OPEN) {
       root.pending = Dom.defer(root::flush);
@@ -165,14 +158,14 @@ public final class BrowserRoot implements AutoCloseable {
     };
   }
 
-  /// Cleanups registered here run when the root closes, after its effects are disposed.
-  public Lifetime lifetime() {
-    return lifetime;
-  }
-
-  /// Browser services bound to this root's lifetime.
+  /// Browser services bound to this root. Their cleanups run when the root closes, after its
+  /// effects are disposed.
   public Host host() {
     return services;
+  }
+
+  String hostId() {
+    return hostId;
   }
 
   /// Whether [#close()] has started: the root renders, schedules and dispatches nothing more.
@@ -180,15 +173,11 @@ public final class BrowserRoot implements AutoCloseable {
     return phase == Phase.CLOSED;
   }
 
-  void requireOpen() {
+  /// The committed element bound to `ref`, found within this root's host.
+  JSObject resolve(ElementRef ref) {
     if (closed()) {
       throw new IllegalStateException("Browser root '" + hostId + "' is closed");
     }
-  }
-
-  /// The committed element bound to `ref`, found within this root's host.
-  JSObject resolve(ElementRef ref) {
-    requireOpen();
     var node = findReference(ref);
     if (node == null) {
       throw new IllegalStateException(
@@ -216,14 +205,6 @@ public final class BrowserRoot implements AutoCloseable {
     return () -> afterRender.remove(task);
   }
 
-  /// Runs a scheduled task outside a render, reporting its failure, then optionally invalidates.
-  void runScheduled(Runnable work, boolean invalidate) {
-    Failures.run("Scheduled task", hostId, work);
-    if (invalidate) {
-      invalidate();
-    }
-  }
-
   /// Runs application `work` that `what` names unless the root is closed, reporting its failure.
   void run(String what, Runnable work) {
     if (!closed()) {
@@ -240,7 +221,7 @@ public final class BrowserRoot implements AutoCloseable {
     }
     return () -> {
       if (frameTasks.remove(task) && frameTasks.isEmpty()) {
-        frameRequest = cancel(frameRequest);
+        frameRequest = Dom.cancel(frameRequest);
       }
     };
   }
@@ -250,18 +231,11 @@ public final class BrowserRoot implements AutoCloseable {
   private void runFrame() {
     frameRequest = null;
     var tasks = frameTasks;
-    frameTasks = runningFrameTasks;
-    runningFrameTasks = tasks;
-    try {
-      for (var index = 0; index < tasks.size() && !closed(); index++) {
-        tasks.get(index).run();
-      }
-    } finally {
-      tasks.clear();
-    }
+    frameTasks = new ArrayList<>();
+    tasks.forEach(Runnable::run);
     // A task's invalidation scheduled a flush; this one renders before the frame paints instead.
     if (dirty && phase == Phase.OPEN) {
-      pending = cancel(pending);
+      pending = Dom.cancel(pending);
       flush();
     }
   }
@@ -285,14 +259,14 @@ public final class BrowserRoot implements AutoCloseable {
   private void flush() {
     pending = null;
     var turns = 0;
-    while (dirty && phase == Phase.OPEN && turns < scheduling.workBudget()) {
+    while (dirty && phase == Phase.OPEN && turns < WORK_BUDGET) {
       dirty = false;
       turns++;
       turn();
       // Only the turn itself can set `dirty` while it renders.
       if (dirty) {
         selfInvalidations++;
-        if (selfInvalidations >= scheduling.runawayLimit()) {
+        if (selfInvalidations >= RUNAWAY_LIMIT) {
           dirty = false;
           Dom.reportError(runawayMessage());
         }
@@ -301,18 +275,18 @@ public final class BrowserRoot implements AutoCloseable {
       }
     }
     if (dirty && phase == Phase.OPEN) {
-      pending = Dom.paint(this::flush);
+      // Continue in a task after the next frame, so the browser paints in between.
+      pending = Dom.frame(() -> pending = Dom.defer(this::flush));
     }
   }
 
-  /// Expands a candidate, then applies, publishes, retires and activates it in phases.
+  /// Expands a candidate, then commits it, retires what it replaced and activates what it placed.
   ///
   /// A rejected candidate or failed render callback leaves the committed tree unchanged and permits
-  /// another invalidation. The candidate publishes at one boundary: its tree, references and IDs
-  /// install together, obsolete resources release with their cleanups, and new effects start only
-  /// while the root remains open. Closure requested at any boundary settles there: nothing
-  /// publishes or starts afterwards. An unexpected native failure closes the root and is reported;
-  /// a failure before the first publication leaves the fallback content in the host.
+  /// another invalidation. The tree, its references and its ids commit together, before any
+  /// application cleanup or effect runs. A root that closes meanwhile starts nothing more and is
+  /// released when the turn ends. An unexpected native failure is reported and closes the root; a
+  /// failure of the first commit leaves the fallback content in the host.
   private void turn() {
     var content = view;
     if (content == null) {
@@ -337,68 +311,59 @@ public final class BrowserRoot implements AutoCloseable {
         return;
       }
       renderedStyles = snapshot.styles();
-      // Closing during expansion discards the result: nothing publishes afterwards.
+      // Closing during expansion discards the result.
       if (closed()) {
         return;
       }
-      var foreign = foreignId(snapshot.ids());
-      if (foreign != null) {
-        var owner = foreign.split("\n", 2);
+      var conflict = foreignId(snapshot.ids());
+      if (conflict != null) {
         reject(
             new Diagnostic(
                     "cross-root-id",
-                    "DOM id '" + owner[0] + "' is already used by " + owner[1],
+                    conflict,
                     "Give the element an id that is unique in the page, or bind a scoped"
                         + " ElementRef so the id is prefixed with this root's host id.",
                     Location.ROOT)
                 .format());
         return;
       }
-      try {
-        styles.update(
-            snapshot.styleRules(),
-            () -> {
-              var commit = renderer.apply(snapshot);
-              renderer.publish(commit);
-              committedReferences = snapshot.references();
-              committedIds = snapshot.ids();
-            });
-        renderer.retire();
-        renderer.updateWidgets(this);
-        renderer.handOff();
-        renderer.activate();
-        runAfterRender();
-      } catch (ClosedRoot _) {
-        return;
-      } catch (RuntimeException hostFailure) {
-        close();
-        Failures.report("DOM commit", hostId, hostFailure);
-        return;
-      }
+      commit(snapshot);
+    } catch (RuntimeException hostFailure) {
+      phase = Phase.CLOSED;
+      Failures.report("DOM commit", hostId, hostFailure);
     } finally {
-      if (!closed()) {
+      if (closed()) {
+        release();
+      } else {
         phase = Phase.OPEN;
       }
     }
   }
 
-  /// Runs queued after-render work while the root stays open. A task that closes the root stops the
-  /// rest of the batch, and a failing task is reported without affecting the root.
-  private void runAfterRender() {
-    while (!closed() && !afterRender.isEmpty()) {
-      var task = afterRender.remove(0);
-      Failures.run("After-render task", hostId, task);
-    }
+  private void commit(ViewSnapshot<LiveBehavior> snapshot) {
+    var rules = snapshot.styleRules();
+    styles.add(rules);
+    renderer.commit(snapshot);
+    committedReferences = snapshot.references();
+    committedIds = snapshot.ids();
+    styles.trim(rules);
+    renderer.retire();
+    renderer.updateWidgets();
+    renderer.handOff();
+    renderer.activate();
+    // A task queued by one of these waits for the render it requests.
+    var tasks = afterRender;
+    afterRender = new ArrayList<>();
+    tasks.forEach(Runnable::run);
   }
 
-  /// The first of `ids` an element outside the root's committed tree already uses, followed by a
-  /// newline and that element's owner, or `null`. The host's own id is reserved, so a child
-  /// claiming it is foreign. Committed ids are the root's own, so markup the host page adds later
-  /// with one of them does not block renders; an id the root removed and renders again is checked
-  /// again.
+  /// Names an id among `ids` that an element outside the root's committed tree already uses, and
+  /// that element's owner, or returns `null`. The host's own id is reserved, so a child claiming it
+  /// is foreign. Committed ids are the root's own, so markup the host page adds later with one of
+  /// them does not block renders; an id the root removed and renders again is checked again.
   private @Nullable String foreignId(Set<String> ids) {
     if (ids.contains(hostId)) {
-      return hostId + "\n" + "the host element of this root";
+      return "DOM id '" + hostId + "' is already used by the host element of this root";
     }
     var introduced = new StringJoiner("\n");
     for (var id : ids) {
@@ -420,14 +385,6 @@ public final class BrowserRoot implements AutoCloseable {
             + details);
   }
 
-  /// Cancels a scheduled flush or frame request, if any; returns `null` to clear its field.
-  private static @Nullable JSObject cancel(@Nullable JSObject scheduled) {
-    if (scheduled != null) {
-      Dom.release(scheduled);
-    }
-    return null;
-  }
-
   private String runawayMessage() {
     return Failures.inRoot("Runaway invalidation", hostId)
         + ": "
@@ -435,30 +392,37 @@ public final class BrowserRoot implements AutoCloseable {
         + " consecutive render turns requested another render";
   }
 
-  /// Disposes the root. Idempotent; safe to call from the root's own handlers and effects.
+  /// Disposes the root. Idempotent; safe to call from the root's own handlers and effects. A call
+  /// during a render turn, as from an effect or a cleanup, stops the turn from starting anything
+  /// more and releases the root when the turn ends; any other call releases it before returning.
   ///
   /// In order: cancels scheduled work, releases listeners, disposes effects (innermost first),
-  /// closes dialogs and popovers, empties the host, and disposes the root [#lifetime()]. Disposal
-  /// cancels tasks and requests and releases styles. The view callback is dropped. Application
-  /// cleanup failures are collected and reported together once.
+  /// closes dialogs and popovers, empties the host, runs the cleanups of the root's [#host()] and
+  /// removes its styles. Application cleanup failures are collected and reported together once.
   @Override
   public void close() {
     if (closed()) {
       return;
     }
+    var rendering = phase == Phase.RENDERING;
     phase = Phase.CLOSED;
+    if (!rendering) {
+      release();
+    }
+  }
+
+  /// Releases everything a closed root owns, so a reference to the root retains nothing else.
+  private void release() {
     dirty = false;
     view = null;
-    var failures = new ArrayList<RuntimeException>();
-    pending = cancel(pending);
-    frameRequest = cancel(frameRequest);
-    frameTasks.clear();
+    pending = Dom.cancel(pending);
     committedReferences = Map.of();
     committedIds = Set.of();
     renderedStyles = new StyleSheet();
-    afterRender.clear();
+    var failures = new ArrayList<RuntimeException>();
     renderer.close(failures);
-    lifetime.dispose(failures);
+    // Cancels every task still queued for a frame or a render.
+    services.dispose(failures);
     styles.close();
     Dom.removeAttribute(hostElement, StyleSheet.ROOT_ATTRIBUTE);
     Dom.removeAttribute(hostElement, StyleSheet.THEME_ATTRIBUTE);

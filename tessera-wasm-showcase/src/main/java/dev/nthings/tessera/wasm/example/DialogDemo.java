@@ -88,8 +88,7 @@ final class DialogDemo {
             .child(
                 Live.effect(
                     "session",
-                    lifetime -> {
-                      var host = root.host().within(lifetime);
+                    host -> {
                       host.timeout(Duration.ofHours(1), () -> warning = true);
                       host.interval(Duration.ofMinutes(1), () -> minutes++);
                     }))

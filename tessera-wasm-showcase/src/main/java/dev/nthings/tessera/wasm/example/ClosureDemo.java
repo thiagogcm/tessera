@@ -24,7 +24,7 @@ final class ClosureDemo {
 
   BrowserRoot mount(String host) {
     var mounted = BrowserRoot.mount(host, this::view);
-    mounted.lifetime().onDispose(() -> activity.record("session closed"));
+    mounted.host().onDispose(() -> activity.record("session closed"));
     return mounted;
   }
 
@@ -37,8 +37,8 @@ final class ClosureDemo {
       children.add(
           Live.effect(
               "guard",
-              lifetime ->
-                  lifetime.onDispose(() -> {
+              host ->
+                  host.onDispose(() -> {
                     activity.record("guard cleaned up");
                     root.close();
                   })));
@@ -47,9 +47,9 @@ final class ClosureDemo {
       children.add(
           Live.effect(
               "closing",
-              lifetime -> {
+              host -> {
                 activity.record("closing effect started");
-                lifetime.onDispose(() -> activity.record("closing effect cleaned up"));
+                host.onDispose(() -> activity.record("closing effect cleaned up"));
                 root.close();
               }));
       children.add(Live.effect("later", _ -> activity.record("later effect started")));
@@ -58,8 +58,8 @@ final class ClosureDemo {
       children.add(
           Live.effect(
               "failing",
-              lifetime -> {
-                lifetime.onDispose(() -> activity.record("failing effect cleaned up"));
+              host -> {
+                host.onDispose(() -> activity.record("failing effect cleaned up"));
                 throw new IllegalStateException("Simulated effect start failure");
               }));
     }
@@ -67,15 +67,14 @@ final class ClosureDemo {
       children.add(
           Live.effect(
               "victim",
-              lifetime ->
-                  lifetime.onDispose(() -> {
+              host ->
+                  host.onDispose(() -> {
                     activity.record("victim cleaned up");
                     throw new IllegalStateException("Simulated cleanup failure");
                   })));
       children.add(
           Live.effect(
-              "survivor",
-              lifetime -> lifetime.onDispose(() -> activity.record("survivor cleaned up"))));
+              "survivor", host -> host.onDispose(() -> activity.record("survivor cleaned up"))));
     }
     children.add(Ui.button("Close from cleanup", root.update(() -> guard = false)));
     children.add(Ui.button("Close from effect start", root.update(() -> closeOnStart = true)));

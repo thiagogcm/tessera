@@ -5,7 +5,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.FetchResult;
-import dev.nthings.tessera.wasm.Lifetime;
+import dev.nthings.tessera.wasm.Host;
 import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
@@ -32,7 +32,7 @@ final class LifetimeDemo {
   /// Mounts the panel; the toolbar also uses it to reopen the panel after it closes.
   BrowserRoot mount(String host) {
     var mounted = BrowserRoot.mount(host, this::view);
-    mounted.lifetime().onDispose(() -> activity.record("panel closed"));
+    mounted.host().onDispose(() -> activity.record("panel closed"));
     this.host = host;
     panel.set(mounted);
     return mounted;
@@ -60,7 +60,7 @@ final class LifetimeDemo {
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
         .children(
             refreshing
-                ? Live.effect("refresh-" + current, lifetime -> refresh(lifetime, current))
+                ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Live.fragment(),
             preview ? Live.effect("preview", this::loadPreview) : Live.fragment(),
             Ui.button("Start auto-refresh", root.update(() -> refreshing = true)),
@@ -79,28 +79,24 @@ final class LifetimeDemo {
             Ui.button("Close", root::close));
   }
 
-  private void refresh(Lifetime lifetime, int current) {
+  private void refresh(Host effect, int current) {
     activity.record("auto-refresh " + current + " started");
-    panel.get().host().within(lifetime).interval(Duration.ofSeconds(1), () -> ticks++);
-    lifetime.onDispose(() -> activity.record("auto-refresh " + current + " stopped"));
+    effect.interval(Duration.ofSeconds(1), () -> ticks++);
+    effect.onDispose(() -> activity.record("auto-refresh " + current + " stopped"));
   }
 
   /// The preview request belongs to its effect: removing the effect aborts it.
-  private void loadPreview(Lifetime lifetime) {
-    panel
-        .get()
-        .host()
-        .within(lifetime)
-        .fetchText(
-            "/slow",
-            result -> {
-              switch (result) {
-                case FetchResult.Ok _ -> activity.record("preview loaded");
-                case FetchResult.HttpError(var status, _) ->
-                    activity.record("preview failed " + status);
-                case FetchResult.NetworkError _ -> activity.record("preview failed 0");
-              }
-            });
+  private void loadPreview(Host effect) {
+    effect.fetchText(
+        "/slow",
+        result -> {
+          switch (result) {
+            case FetchResult.Ok _ -> activity.record("preview loaded");
+            case FetchResult.HttpError(var status, _) ->
+                activity.record("preview failed " + status);
+            case FetchResult.NetworkError _ -> activity.record("preview failed 0");
+          }
+        });
   }
 
   /// The report request belongs to the panel: closing the panel aborts it.

@@ -116,78 +116,69 @@ final class Dom {
       value = "host.replaceChildren();")
   static native void clear(JSObject host);
 
+  /// Moves the children of `from` into `host`, replacing its content.
   @JS(
-      args = {"host"},
-      value = "return [...host.childNodes];")
-  static native JSObject snapshotChildren(JSObject host);
+      args = {"host", "from"},
+      value = "host.replaceChildren(...from.childNodes);")
+  static native void replaceChildren(JSObject host, JSObject from);
 
-  @JS(
-      args = {"host", "children"},
-      value = "host.replaceChildren(...children);")
-  static native void restoreChildren(JSObject host, JSObject children);
-
-  /// The element inside `host` that has focus, or `null`.
+  /// The fallback content of `host` and where the reader is in it, for [#restoreFallback] or
+  /// [#handOff]: its real nodes, including dirty native controls, the element in it that has focus,
+  /// and, when the top of the viewport lies within `host`, the id of the first element with one
+  /// that reaches below that edge, with its offset from it.
   @JS(
       args = {"host"},
       value =
           """
           const active = document.activeElement;
-          return active !== host && host.contains(active) ? active : null;
-          """)
-  static native @Nullable JSObject focusedWithin(JSObject host);
-
-  /// Where a reader scrolled into `host` is reading: when the top of the viewport lies within
-  /// `host`, the first element in it with an id that reaches below that edge; otherwise `null`.
-  @JS(
-      args = {"host"},
-      value =
-          """
+          const fallback = {nodes: [...host.childNodes],
+                            focused: active !== host && host.contains(active) ? active : null,
+                            anchor: '', offset: 0};
           const box = host.getBoundingClientRect();
-          if (box.top >= 0 || box.bottom <= 0) return null;
-          for (const element of host.querySelectorAll('[id]:not([id=""])')) {
-            if (element.getBoundingClientRect().bottom > 0) return element;
+          if (box.top < 0 && box.bottom > 0) {
+            for (const element of host.querySelectorAll('[id]:not([id=""])')) {
+              const edges = element.getBoundingClientRect();
+              if (edges.bottom > 0) {
+                fallback.anchor = element.id;
+                fallback.offset = edges.top;
+                break;
+              }
+            }
           }
-          return null;
+          return fallback;
           """)
-  static native @Nullable JSObject readingAnchor(JSObject host);
+  static native JSObject takeFallback(JSObject host);
 
-  /// The distance in CSS pixels from the top of the viewport to the top of `node`.
-  @JS.Coerce
+  /// Puts the content [#takeFallback] returned back into `host`, with its focus.
   @JS(
-      args = {"node"},
-      value = "return node.getBoundingClientRect().top;")
-  static native double top(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.id;")
-  static native String id(JSObject node);
-
-  /// Scrolls the window down by `delta` CSS pixels at once, ignoring `scroll-behavior`.
-  @JS.Coerce
-  @JS(
-      args = {"delta"},
-      value = "window.scrollBy({top: delta, behavior: 'instant'});")
-  static native void scrollWindow(double delta);
-
-  /// Whether focus fell back to the document: no element, or only the body, has it.
-  @JS.Coerce
-  @JS(
-      """
-      const active = document.activeElement;
-      return active === null || active === document.body || active === document.documentElement;
-      """)
-  static native boolean focusLost();
-
-  /// Focuses `node` without scrolling, unless it already has focus or is detached.
-  @JS(
-      args = {"node"},
+      args = {"host", "fallback"},
       value =
           """
-          if (node.isConnected && document.activeElement !== node) node.focus({preventScroll: true});
+          host.replaceChildren(...fallback.nodes);
+          fallback.focused?.focus({preventScroll: true});
           """)
-  static native void refocus(JSObject node);
+  static native void restoreFallback(JSObject host, JSObject fallback);
+
+  /// Keeps the reader's place after `host` replaced the content [#takeFallback] returned: scrolls
+  /// the window so the element with the anchor's id keeps its offset, ignoring `scroll-behavior`,
+  /// then focuses the element with the focused element's id if focus fell back to the document. A
+  /// missing counterpart changes nothing.
+  @JS(
+      args = {"host", "fallback"},
+      value =
+          """
+          const find = id => id ? host.querySelector('#' + CSS.escape(id)) : null;
+          const anchor = find(fallback.anchor);
+          if (anchor) {
+            const delta = anchor.getBoundingClientRect().top - fallback.offset;
+            if (Math.abs(delta) >= 1) window.scrollBy({top: delta, behavior: 'instant'});
+          }
+          const active = document.activeElement;
+          if (active === null || active === document.body || active === document.documentElement) {
+            find(fallback.focused?.id)?.focus({preventScroll: true});
+          }
+          """)
+  static native void handOff(JSObject host, JSObject fallback);
 
   /// What the user changed on the fallback control `from`, as a [#captureControl] state of the
   /// newly created control `to` for [#restoreControl], or `null` when the two are different kinds
@@ -235,6 +226,15 @@ final class Dom {
       return sheet;
       """)
   static native JSObject adoptStyleSheet();
+
+  /// Removes a sheet [#adoptStyleSheet] returned from the document.
+  @JS(
+      args = {"sheet"},
+      value =
+          """
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(other => other !== sheet);
+          """)
+  static native void dropStyleSheet(JSObject sheet);
 
   /// Appends `rule` and returns the inserted `CSSRule`. A rule the browser cannot parse is dropped,
   /// as in a parsed stylesheet, and yields `null`.
@@ -297,8 +297,7 @@ final class Dom {
     return listen(node, type, false, false, false, handler);
   }
 
-  /// Runs a cleanup returned by [#listen], [#timeout], [#interval], [#frame], [#paint] or
-  /// [#fetchText].
+  /// Runs a cleanup returned by [#listen], [#timeout], [#interval], [#frame] or [#fetchText].
   @JS(
       args = {"cleanup"},
       value = "cleanup();")
@@ -316,22 +315,6 @@ final class Dom {
   static JSObject defer(Runnable work) {
     return timeout(0, work);
   }
-
-  @JS.Coerce
-  @JS(
-      args = {"work"},
-      value =
-          """
-          let timer = -1;
-          const frame = requestAnimationFrame(() => {
-            timer = setTimeout(() => work(), 0);
-          });
-          return () => {
-            cancelAnimationFrame(frame);
-            if (timer !== -1) clearTimeout(timer);
-          };
-          """)
-  static native JSObject paint(Runnable work);
 
   @JS.Coerce
   @JS(
@@ -394,22 +377,18 @@ final class Dom {
           """)
   static native void closeTransient(JSObject host);
 
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.value;")
-  static native String value(JSObject node);
-
+  /// Sets the value of a form control unless it already has it.
   @JS.Coerce
   @JS(
       args = {"node", "value"},
-      value = "node.value = value;")
+      value = "if (node.value !== value) node.value = value;")
   static native void value(JSObject node, String value);
 
+  /// Sets the checked state of a checkbox or radio unless it already has it.
   @JS.Coerce
   @JS(
       args = {"node", "checked"},
-      value = "node.checked = checked;")
+      value = "if (node.checked !== checked) node.checked = checked;")
   static native void checked(JSObject node, boolean checked);
 
   /// The form state of `node` while `event` is dispatched, read in one call and decoded by
@@ -501,18 +480,6 @@ final class Dom {
   static native void restoreControl(
       JSObject node, JSObject state, boolean keepValue, boolean keepChecked);
 
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.defaultValue;")
-  static native String defaultText(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"node", "value"},
-      value = "node.defaultValue = value;")
-  static native void defaultText(JSObject node, String value);
-
   // --- Host services ------------------------------------------------------------------------
 
   /// The element with `id` beneath `host`, or `null`; never an element of another root. Ids are
@@ -529,31 +496,19 @@ final class Dom {
           """)
   static native @Nullable JSObject find(JSObject host, String id);
 
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.tagName;")
-  static native String tagName(JSObject node);
-
   @JS(
       args = {"node"},
       value = "node.focus();")
   static native void focus(JSObject node);
-
-  @JS("return document.activeElement;")
-  static native @Nullable JSObject activeElement();
-
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return document.activeElement === node;")
-  static native boolean isActiveElement(JSObject node);
 
   /// Focuses `node` without scrolling, as closing a dialog returns focus.
   @JS(
       args = {"node"},
       value = "node.focus({preventScroll: true});")
   static native void returnFocus(JSObject node);
+
+  @JS("return document.activeElement;")
+  static native @Nullable JSObject activeElement();
 
   /// Whether `node` is no element with focus: `null`, or the document itself.
   @JS.Coerce
@@ -567,17 +522,6 @@ final class Dom {
       args = {"a", "b"},
       value = "return a === b;")
   static native boolean same(@Nullable JSObject a, @Nullable JSObject b);
-
-  /// Shows a popover; `source`, if any, becomes its implicit anchor.
-  @JS(
-      args = {"node", "source"},
-      value = "node.showPopover(source ? {source} : {});")
-  static native void showPopover(JSObject node, @Nullable JSObject source);
-
-  @JS(
-      args = {"node"},
-      value = "node.close();")
-  static native void closeDialog(JSObject node);
 
   /// Whether `node` supports `setSelectionRange`, which throws for inputs such as checkboxes.
   @JS.Coerce
@@ -593,24 +537,6 @@ final class Dom {
 
   @JS.Coerce
   @JS(
-      args = {"node"},
-      value = "return node.selectionStart;")
-  static native int selectionStart(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.selectionEnd;")
-  static native int selectionEnd(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.selectionDirection ?? 'none';")
-  static native String selectionDirection(JSObject node);
-
-  @JS.Coerce
-  @JS(
       args = {"node", "start", "end"},
       value = "node.setSelectionRange(start, end);")
   static native void setSelection(JSObject node, int start, int end);
@@ -619,12 +545,6 @@ final class Dom {
       args = {"node"},
       value = "node.select();")
   static native void selectAll(JSObject node);
-
-  @JS.Coerce
-  @JS(
-      args = {"node"},
-      value = "return node.matches(':modal');")
-  static native boolean isModal(JSObject node);
 
   @JS(
       args = {"node"},
@@ -636,28 +556,22 @@ final class Dom {
       value = "node.show();")
   static native void show(JSObject node);
 
-  @JS.Coerce
-  @JS(
-      args = {"node", "returnValue"},
-      value = "node.close(returnValue);")
-  static native void closeDialog(JSObject node, String returnValue);
-
-  @JS.Coerce
   @JS(
       args = {"node"},
-      value = "return node.hasAttribute('popover');")
-  static native boolean hasPopover(JSObject node);
+      value = "node.close();")
+  static native void closeDialog(JSObject node);
+
+  /// Shows a popover; `source`, if any, becomes its implicit anchor.
+  @JS(
+      args = {"node", "source"},
+      value = "node.showPopover(source ? {source} : {});")
+  static native void showPopover(JSObject node, @Nullable JSObject source);
 
   @JS.Coerce
   @JS(
       args = {"node"},
       value = "return node.matches(':popover-open');")
   static native boolean popoverOpen(JSObject node);
-
-  @JS(
-      args = {"node"},
-      value = "node.showPopover();")
-  static native void showPopover(JSObject node);
 
   @JS(
       args = {"node"},
@@ -669,6 +583,12 @@ final class Dom {
       args = {"node"},
       value = "return node.togglePopover();")
   static native boolean togglePopover(JSObject node);
+
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value = "return node instanceof HTMLMediaElement;")
+  static native boolean isMedia(JSObject node);
 
   @JS.Coerce
   @JS(
@@ -726,8 +646,8 @@ final class Dom {
           """)
   static native JSObject frame(Runnable task);
 
-  /// Fetches text with a per-request controller; returns the abort cleanup owned by its lifetime.
-  /// An abort reports nothing, since only cancellation or disposal aborts.
+  /// Fetches text with a per-request controller; returns the abort cleanup for [#release]. An abort
+  /// reports nothing, since only cancellation or disposal aborts.
   @JS.Coerce
   @JS(
       args = {"url", "completed", "failed"},
@@ -766,10 +686,10 @@ final class Dom {
           """)
   static native @Nullable String mountConflict(JSObject host, String attribute);
 
-  /// An id among the newline-separated `ids` that an element outside `host` already uses, followed
-  /// by a newline and that element's owner, or `null`. The document lookup returns only the first
-  /// element with an id; ids whose first element is inside `host`, such as fallback content, are
-  /// then checked together in one pass over every element with an id.
+  /// Names an id among the newline-separated `ids` that an element outside `host` already uses, and
+  /// that element's owner, or returns `null`. The document lookup returns only the first element
+  /// with an id; ids whose first element is inside `host`, such as fallback content, are then
+  /// checked together in one pass over every element with an id.
   @JS.Coerce
   @JS(
       args = {"host", "ids", "attribute"},
@@ -777,7 +697,8 @@ final class Dom {
           """
           const owner = (id, element) => {
             const root = element.closest('[' + attribute + ']');
-            return id + '\\n' + (root ? "browser root '" + root.id + "'" : 'the host page');
+            return "DOM id '" + id + "' is already used by "
+                + (root ? "browser root '" + root.id + "'" : 'the host page');
           };
           const shadowed = new Set();
           for (const id of ids.split('\\n')) {

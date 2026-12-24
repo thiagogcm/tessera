@@ -6,14 +6,11 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.wasm.BrowserRoot;
-import dev.nthings.tessera.wasm.Events;
 import dev.nthings.tessera.wasm.FetchResult;
-import dev.nthings.tessera.wasm.FocusReturn;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
 import java.time.Duration;
-import org.jspecify.annotations.Nullable;
 
 /// Browser services through element references: focus return, text selection, dialogs, popovers,
 /// media, timers and text requests, each surviving updates and released when the root closes.
@@ -27,7 +24,6 @@ final class ServicesDemo {
   private int renders;
   private int generation;
   private String status = "idle";
-  private @Nullable FocusReturn focus;
 
   private ServicesDemo() {}
 
@@ -71,12 +67,7 @@ final class ServicesDemo {
                         .id(opener)
                         .attr("data-generation", Integer.toString(generation))
                         .text("Open services dialog"))
-                .on(
-                    Events.CLICK,
-                    _ -> {
-                      focus = host.rememberFocus();
-                      host.showModal(dialog);
-                    })
+                .onClick(() -> host.showModal(dialog))
                 .key("opener-" + generation),
             LiveElement.of(
                     Elements.dialog()
@@ -85,19 +76,14 @@ final class ServicesDemo {
                         .child(Elements.p().text("Renders: " + renders)))
                 .children(
                     Ui.button("Re-render inside dialog", root.update(() -> {})),
-                    Ui.button(
-                        "Close services dialog",
-                        () -> {
-                          host.close(dialog);
-                          restoreFocus();
-                        }),
+                    Ui.button("Close services dialog", () -> host.close(dialog)),
                     Ui.button(
                         "Close and replace opener",
                         () -> {
                           generation++;
                           host.close(dialog);
                           // The new opener exists only after the next commit.
-                          host.afterRender(this::restoreFocus);
+                          host.afterRender(() -> host.focus(opener));
                         })),
             Ui.button("Toggle menu", () -> host.togglePopover(menu)))
         .child(Elements.div().id(menu).attr("popover", "manual").text("Menu"))
@@ -147,13 +133,5 @@ final class ServicesDemo {
       case FetchResult.HttpError error -> "Failed with HTTP " + error.status();
       case FetchResult.NetworkError error -> "Failed: " + error.message();
     };
-  }
-
-  private void restoreFocus() {
-    var saved = focus;
-    focus = null;
-    if (saved != null) {
-      saved.restore(opener);
-    }
   }
 }

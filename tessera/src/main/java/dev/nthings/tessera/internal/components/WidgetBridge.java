@@ -14,7 +14,6 @@ import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.IdReference;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.ArrayList;
@@ -162,12 +161,12 @@ public final class WidgetBridge {
     var description = data.idReferences.get("aria-describedby");
     var targets = new ArrayList<ElementRef>();
     if (description != null) {
-      targets.addAll(description.targets());
+      targets.addAll(description);
     }
     if (!targets.contains(popupRef)) {
       targets.add(popupRef);
     }
-    data.idReferences.put("aria-describedby", new IdReference("", targets));
+    data.idReferences.put("aria-describedby", List.copyOf(targets));
     return new TooltipParts(trigger, popup, popupRef);
   }
 }

@@ -85,11 +85,8 @@ final class PageCompiler {
     var bodyNodes = layout.bodyNodes();
     var headNodes = layout.headNodes();
 
-    var links =
-        ViewValidation.check(
-                bodyNodes, headNodes, state.registeredDomIds, state.ambiguousDomIds, state::report)
-            .checkDocument(bodyNodes, headNodes);
-    links.forEach((url, location) -> state.outgoingLinks.put(url, state.location(location)));
+    ViewValidation.checkDocument(bodyNodes, headNodes, state::report)
+        .forEach((url, location) -> state.outgoingLinks.put(url, state.location(location)));
     if (layout.contributions().bootstrap() != null) {
       validateMounts(bodyNodes, state, false);
       validateMounts(headNodes, state, true);

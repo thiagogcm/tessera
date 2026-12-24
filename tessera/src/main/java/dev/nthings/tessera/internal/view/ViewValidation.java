@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -29,76 +30,105 @@ public final class ViewValidation {
       Stream.of(BuiltinCommand.values())
           .collect(Collectors.toUnmodifiableMap(BuiltinCommand::wireValue, Function.identity()));
 
-  final Set<String> registeredDomIds;
-  final Set<String> ambiguousDomIds;
+  /// The attributes whose URL must parse and, in a document, name a published target.
+  private static final Set<String> LINK_ATTRIBUTES = Set.of("href", "src", "poster");
+
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
+  private final Map<String, Location> links = new LinkedHashMap<>();
+  private final boolean document;
   private final DiagnosticSink reporter;
 
-  private ViewValidation(Set<String> ids, Set<String> ambiguousIds, DiagnosticSink reporter) {
-    this.registeredDomIds = ids;
-    this.ambiguousDomIds = ambiguousIds;
+  private ViewValidation(boolean document, DiagnosticSink reporter) {
+    this.document = document;
     this.reporter = reporter;
   }
 
-  /// Checks linked content, document or mounted, with the shared element, reference and
-  /// accessibility rules. The result runs [#checkDocument] on the same content.
-  public static ViewValidation check(
+  /// Checks a mounted root with the shared element, reference and accessibility rules.
+  public static void check(List<? extends LinkedNode<?>> root, DiagnosticSink reporter) {
+    new ViewValidation(false, reporter).check(root, List.of());
+  }
+
+  /// Checks a whole document: the shared rules, and those a mounted root, which shares its page
+  /// with host content, does not have: literal fragment targets, landmark names and heading order.
+  /// Returns the first location of each outgoing URL.
+  public static Map<String, Location> checkDocument(
       List<? extends LinkedNode<?>> body,
       List<? extends LinkedNode<?>> head,
-      Set<String> ids,
-      Set<String> ambiguousIds,
       DiagnosticSink reporter) {
-    var state = new ViewValidation(ids, ambiguousIds, reporter);
-    index(body, state);
-    index(head, state);
-    body.forEach(node -> validateNodeTree(node, state));
-    head.forEach(node -> validateNodeTree(node, state));
-    AccessibilityRules.check(body, state);
-    return state;
+    var validation = new ViewValidation(true, reporter);
+    validation.check(body, head);
+    return Collections.unmodifiableMap(validation.links);
   }
 
-  /// Checks the whole-document rules a mounted root, which shares its page with host content, does
-  /// not have: literal fragment targets, landmark names and heading order. Returns the first
-  /// location of each outgoing URL.
-  public Map<String, Location> checkDocument(
-      List<? extends LinkedNode<?>> body, List<? extends LinkedNode<?>> head) {
-    var links = new LinkedHashMap<String, Location>();
-    checkLinks(body, links);
-    checkLinks(head, links);
-    AccessibilityRules.checkDocument(body, this);
-    return Collections.unmodifiableMap(links);
+  private void check(List<? extends LinkedNode<?>> body, List<? extends LinkedNode<?>> head) {
+    // Labels, commands and fragments may point ahead, so every element is indexed first.
+    forEachTag(body, this::index);
+    forEachTag(head, this::index);
+    forEachTag(body, this::checkTag);
+    forEachTag(head, this::checkTag);
+    AccessibilityRules.check(body, this, document);
   }
 
-  private void checkLinks(List<? extends LinkedNode<?>> nodes, Map<String, Location> links) {
+  /// Runs `action` on each element of `nodes` in document order.
+  private static void forEachTag(List<? extends LinkedNode<?>> nodes, Consumer<Tag<?>> action) {
     for (var node : nodes) {
-      if (node instanceof LinkedNode.Group<?> group) {
-        checkLinks(group.children(), links);
-      } else if (node instanceof Tag<?> tag) {
-        for (var urlAttribute : URL_ATTRIBUTES) {
-          var url = tag.attributes().get(urlAttribute);
-          if (url != null && !url.isBlank()) {
-            checkLink(tag, urlAttribute, url, links);
-          }
+      switch (node) {
+        case Text<?> _, LinkedNode.Special<?> _ -> {}
+        case LinkedNode.Group<?> group -> forEachTag(group.children(), action);
+        case Tag<?> tag -> {
+          action.accept(tag);
+          forEachTag(tag.children(), action);
         }
-        checkLinks(tag.children(), links);
       }
     }
   }
 
-  private void checkLink(Tag<?> tag, String urlAttribute, String url, Map<String, Location> links) {
+  private void index(Tag<?> tag) {
+    var id = tag.attributes().get("id");
+    if (id != null) {
+      elementsById.putIfAbsent(id, tag);
+    }
+    var labelled = tag.attributes().get("for");
+    if (tag.tag() == HtmlTag.LABEL && labelled != null) {
+      labelledControlIds.add(labelled);
+    }
+  }
+
+  private void checkTag(Tag<?> tag) {
+    tag.attributes()
+        .forEach((name, value) -> {
+          if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
+            checkScheme(tag, name, value);
+            if (LINK_ATTRIBUTES.contains(name)) {
+              checkLink(tag, name, value);
+            }
+          }
+        });
+    var commandFor = tag.attributes().get("commandfor");
+    if (commandFor != null) {
+      checkCommand(tag, commandFor);
+    }
+  }
+
+  private void checkLink(Tag<?> tag, String attribute, String url) {
     URI reference;
     try {
       reference = new URI(url);
     } catch (URISyntaxException invalid) {
-      return; // check reported it as invalid-url
+      report(
+          tag.location(),
+          "invalid-url",
+          "Attribute " + attribute + "=\"" + url + "\" is not a valid URI: " + invalid.getReason(),
+          "Correct the URL syntax and percent-encode spaces and literal percent signs.");
+      return;
     }
     links.putIfAbsent(url, tag.location());
-    if (tag.tag() == HtmlTag.A
-        && urlAttribute.equals("href")
+    if (document
+        && tag.tag() == HtmlTag.A
         && url.length() > 1
         && url.startsWith("#")
-        && !registeredDomIds.contains(reference.getFragment())
+        && !elementsById.containsKey(reference.getFragment())
         && !"top".equalsIgnoreCase(reference.getFragment())) {
       report(
           tag.location(),
@@ -112,35 +142,21 @@ public final class ViewValidation {
     reporter.report(location, rule, message, fix);
   }
 
-  private static final List<String> URL_ATTRIBUTES = List.of("href", "src", "poster");
-
-  /// Element contracts checked while the expanded element still carries authored declarations.
-  static void checkElement(
-      ViewNode.Tag<?> tag, Declarations style, boolean unknownDimensions, DiagnosticSink reporter) {
-    var location = tag.location();
-    if (tag.tag() == HtmlTag.IMG) {
-      validateImage(tag.attributes(), style, unknownDimensions, reporter, location);
-    }
-    for (var attribute : tag.attributes().entrySet()) {
-      var name = attribute.getKey();
-      if (!TagData.URL_ATTRIBUTES.contains(name)) {
-        continue;
-      }
-      var scheme = scheme(attribute.getValue());
-      if (scheme.equals("javascript")) {
-        reporter.report(
-            location,
-            "script-url",
-            "Attribute " + name + " holds a javascript: URL, which runs script from markup",
-            "Bind a Java handler with the browser module's LiveElement, or contribute a page script"
-                + " from document content.");
-      } else if (tag.tag() == HtmlTag.IFRAME && name.equals("src") && scheme.equals("data")) {
-        reporter.report(
-            location,
-            "script-url",
-            "An iframe src holds a data: URL, an inline document that can run script",
-            "Load the frame from a published URL instead of embedding its document.");
-      }
+  private void checkScheme(Tag<?> tag, String attribute, String url) {
+    var scheme = scheme(url);
+    if (scheme.equals("javascript")) {
+      report(
+          tag.location(),
+          "script-url",
+          "Attribute " + attribute + " holds a javascript: URL, which runs script from markup",
+          "Bind a Java handler with the browser module's LiveElement, or contribute a page script"
+              + " from document content.");
+    } else if (tag.tag() == HtmlTag.IFRAME && attribute.equals("src") && scheme.equals("data")) {
+      report(
+          tag.location(),
+          "script-url",
+          "An iframe src holds a data: URL, an inline document that can run script",
+          "Load the frame from a published URL instead of embedding its document.");
     }
   }
 
@@ -168,12 +184,14 @@ public final class ViewValidation {
     return "";
   }
 
-  private static void validateImage(
-      Map<String, String> attrs,
+  /// Checks an `<img>` while its authored declarations are at hand.
+  static void checkImage(
+      ViewNode.Tag<?> image,
       Declarations style,
       boolean unknownDimensions,
-      DiagnosticSink reporter,
-      Location location) {
+      DiagnosticSink reporter) {
+    var attrs = image.attributes();
+    var location = image.location();
     var alt = attrs.get("alt");
     if (alt == null) {
       reporter.report(
@@ -204,92 +222,18 @@ public final class ViewValidation {
     }
   }
 
-  static void index(List<? extends LinkedNode<?>> nodes, ViewValidation state) {
-    for (var node : nodes) {
-      if (node instanceof LinkedNode.Group<?> group) {
-        index(group.children(), state);
-      } else if (node instanceof Tag<?> tag) {
-        var id = tag.attributes().get("id");
-        if (id != null) {
-          state.elementsById.putIfAbsent(id, tag);
-        }
-        var labelled = tag.attributes().get("for");
-        if (tag.tag() == HtmlTag.LABEL && labelled != null) {
-          state.labelledControlIds.add(labelled);
-        }
-        index(tag.children(), state);
-      }
+  private void checkCommand(Tag<?> source, String targetId) {
+    var target = elementsById.get(targetId);
+    if (target == null) {
+      report(
+          source.location(),
+          "missing-command-target",
+          "Invoker attribute commandfor=\""
+              + targetId
+              + "\" references a non-existent target ID in the document",
+          "Bind an ElementRef on the target and pass that reference to .command(...).");
+      return;
     }
-  }
-
-  static void validateNodeTree(LinkedNode<?> node, ViewValidation state) {
-    switch (node) {
-      case Text<?> _, LinkedNode.Special<?> _ -> {}
-      case LinkedNode.Group<?> group ->
-          group.children().forEach(child -> validateNodeTree(child, state));
-      case Tag<?> tag -> {
-        validateTagAccessibility(tag, state);
-        for (var child : tag.children()) {
-          validateNodeTree(child, state);
-        }
-      }
-    }
-  }
-
-  private static void validateTagAccessibility(Tag<?> tag, ViewValidation state) {
-    var attrs = tag.attributes();
-
-    if ((tag.tag() == HtmlTag.BUTTON || tag.tag() == HtmlTag.A)
-        && !declaresRole(tag)
-        && !hasAccessibleLabel(tag)) {
-      state.report(
-          tag.location(),
-          "interactive-label",
-          "Interactive <"
-              + tag.tag().tagName()
-              + "> element must have text content or an aria-label / aria-labelledby / title attribute",
-          "Add visible label text, .ariaLabel(...), or .ariaLabelledBy(...) referencing a label.");
-    }
-
-    for (var urlAttribute : URL_ATTRIBUTES) {
-      var url = attrs.get(urlAttribute);
-      if (url == null || url.isBlank()) {
-        continue;
-      }
-      try {
-        new URI(url);
-      } catch (URISyntaxException invalid) {
-        state.report(
-            tag.location(),
-            "invalid-url",
-            "Attribute "
-                + urlAttribute
-                + "=\""
-                + url
-                + "\" is not a valid URI: "
-                + invalid.getReason(),
-            "Correct the URL syntax and percent-encode spaces and literal percent signs.");
-      }
-    }
-
-    var commandFor = attrs.get("commandfor");
-    if (commandFor != null) {
-      var target = state.elementsById.get(commandFor);
-      if (target == null) {
-        state.report(
-            tag.location(),
-            "missing-command-target",
-            "Invoker attribute commandfor=\""
-                + commandFor
-                + "\" references a non-existent target ID in the document",
-            "Bind an ElementRef on the target and pass that reference to .command(...).");
-      } else if (!state.ambiguousDomIds.contains(commandFor)) {
-        validateCommandTarget(tag, target, state);
-      }
-    }
-  }
-
-  private static void validateCommandTarget(Tag<?> source, Tag<?> target, ViewValidation state) {
     var command = source.attributes().get("command");
     if (command == null) {
       return;
@@ -308,32 +252,21 @@ public final class ViewValidation {
                   : "an element with a popover attribute";
         };
     if (requirement != null) {
-      state.report(
+      report(
           source.location(),
           "incompatible-command-target",
           "Command \""
               + command
-              + "\" targets "
-              + "<"
+              + "\" targets <"
               + target.tag().tagName()
               + "> with ID \""
-              + target.attributes().get("id")
-              + "\""
-              + " but requires "
+              + targetId
+              + "\" but requires "
               + requirement,
           "Point this command at "
               + requirement
               + ", or choose a command compatible with the target.");
     }
-  }
-
-  static boolean declaresRole(Tag<?> tag) {
-    var role = tag.attributes().get("role");
-    return role != null && AccessibilityRules.roleFromWireValue(role) != null;
-  }
-
-  private static boolean hasAccessibleLabel(Tag<?> tag) {
-    return hasAuthorName(tag) || containsReadableText(tag.children());
   }
 
   static boolean hasAuthorName(Tag<?> tag) {

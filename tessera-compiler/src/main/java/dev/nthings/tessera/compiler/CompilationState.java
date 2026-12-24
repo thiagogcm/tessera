@@ -3,7 +3,7 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
-import dev.nthings.tessera.internal.view.ViewExpansion;
+import dev.nthings.tessera.internal.view.ViewState;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -16,17 +16,15 @@ import org.jspecify.annotations.Nullable;
 /// transitions, outgoing links and diagnostics.
 final class CompilationState {
   final Set<String> registeredDomIds;
-  final Set<String> ambiguousDomIds;
   final Map<TransitionKey, Location> transitionLocations;
   final Map<String, Location> outgoingLinks = new LinkedHashMap<>();
   final List<Diagnostic> diagnostics = new ArrayList<>();
   private final String pageTitle;
 
   /// Starts from a linked expansion: its identities, transitions and diagnostics.
-  CompilationState(String pageTitle, ViewExpansion<?> expansion) {
+  CompilationState(String pageTitle, ViewState expansion) {
     this.pageTitle = pageTitle;
-    this.registeredDomIds = Collections.unmodifiableSet(expansion.ids());
-    this.ambiguousDomIds = Collections.unmodifiableSet(expansion.ambiguousIds());
+    this.registeredDomIds = expansion.ids();
     var transitions = new LinkedHashMap<TransitionKey, Location>();
     expansion.transitions().forEach((key, location) -> transitions.put(key, location(location)));
     this.transitionLocations = Collections.unmodifiableMap(transitions);

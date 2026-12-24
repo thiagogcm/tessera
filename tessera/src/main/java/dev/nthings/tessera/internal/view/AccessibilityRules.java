@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -104,10 +103,12 @@ final class AccessibilityRules {
   private final ViewValidation state;
   private final Map<Role, List<Landmark>> landmarks = new EnumMap<>(Role.class);
   private final List<Heading> headings = new ArrayList<>();
+  private final boolean document;
   private int mainLandmarks;
 
-  private AccessibilityRules(ViewValidation state) {
+  private AccessibilityRules(ViewValidation state, boolean document) {
     this.state = state;
+    this.document = document;
   }
 
   private record Landmark(Tag<?> tag, @Nullable String name) {}
@@ -115,95 +116,126 @@ final class AccessibilityRules {
   private record Heading(Tag<?> tag, int level) {}
 
   /// Checks the body of a document or mounted root; `<head>` content has no accessibility tree.
-  static void check(List<? extends LinkedNode<?>> body, ViewValidation state) {
-    var rules = new AccessibilityRules(state);
-    visit(body, Context.ROOT, rules::checkTag);
+  /// Only a whole `document` has a landmark and heading structure to check.
+  static void check(List<? extends LinkedNode<?>> body, ViewValidation state, boolean document) {
+    var rules = new AccessibilityRules(state, document);
+    rules.visit(body, Context.ROOT);
+    if (document) {
+      rules.checkLandmarks();
+      rules.checkHeadings();
+    }
   }
 
-  /// Checks the landmark and heading structure of a whole document's body.
-  static void checkDocument(List<? extends LinkedNode<?>> body, ViewValidation state) {
-    var rules = new AccessibilityRules(state);
-    visit(
-        body,
-        Context.ROOT,
-        (tag, context) -> {
-          var role = context.unexposed() ? null : effectiveRole(tag);
-          if (role != null) {
-            rules.recordStructure(tag, role);
-          }
-        });
-    rules.checkLandmarks();
-    rules.checkHeadings();
+  /// What the surrounding elements imply for a node: `labelled` inside a `<label>`; `hidden` inside
+  /// an `aria-hidden` subtree, which has no accessibility tree; `detached` inside a dialog or
+  /// popover too, whose landmarks and headings are no part of the page's outline.
+  private record Context(boolean labelled, boolean hidden, boolean detached) {
+    static final Context ROOT = new Context(false, false, false);
+
+    Context within(Tag<?> tag) {
+      var ariaHidden = hidden || isAriaHidden(tag);
+      return new Context(
+          labelled || tag.tag() == HtmlTag.LABEL,
+          ariaHidden,
+          detached
+              || ariaHidden
+              || tag.tag() == HtmlTag.DIALOG
+              || tag.attributes().containsKey("popover"));
+    }
   }
 
-  /// What the surrounding elements imply for a node: `labelled` inside a `<label>`; `unexposed`
-  /// inside a closed dialog, popover, or `aria-hidden` subtree, which has no accessibility tree.
-  private record Context(boolean labelled, boolean unexposed) {
-    static final Context ROOT = new Context(false, false);
+  private static boolean isAriaHidden(Tag<?> tag) {
+    return "true".equals(tag.attributes().get("aria-hidden"));
   }
 
-  /// Runs `check` on each element of `nodes`, in document order, with its context.
-  private static void visit(
-      List<? extends LinkedNode<?>> nodes, Context context, BiConsumer<Tag<?>, Context> check) {
+  private void visit(List<? extends LinkedNode<?>> nodes, Context context) {
     for (var node : nodes) {
       switch (node) {
         case Text<?> _, LinkedNode.Special<?> _ -> {}
-        case LinkedNode.Group<?> group -> visit(group.children(), context, check);
+        case LinkedNode.Group<?> group -> visit(group.children(), context);
         case Tag<?> tag -> {
-          check.accept(tag, context);
-          var inner =
-              new Context(
-                  context.labelled() || tag.tag() == HtmlTag.LABEL,
-                  context.unexposed() || isUnexposed(tag));
-          visit(tag.children(), inner, check);
+          checkTag(tag, context);
+          visit(tag.children(), context.within(tag));
         }
       }
     }
   }
 
-  private static boolean isUnexposed(Tag<?> tag) {
-    var attrs = tag.attributes();
-    return tag.tag() == HtmlTag.DIALOG
-        || attrs.containsKey("popover")
-        || "true".equals(attrs.get("aria-hidden"));
-  }
-
   private void checkTag(Tag<?> tag, Context context) {
-    var attrs = tag.attributes();
     checkTabIndex(tag);
     if (tag.tag() == HtmlTag.LABEL) {
       checkLabelTarget(tag);
     }
-    if ("true".equals(attrs.get("aria-hidden"))) {
+    if (isAriaHidden(tag)) {
       checkHiddenFocus(tag);
     }
 
     var explicit = explicitRole(tag);
     if (explicit != null) {
-      checkDeclaredRole(tag, explicit, context);
-    } else if (tag.tag() == HtmlTag.DIALOG
-        && !context.unexposed()
-        && !hasName(tag, null, context)) {
-      reportMissingName(tag, Role.DIALOG);
+      checkDeclaredRole(tag, explicit);
     }
+    var role = explicit != null ? explicit : implicitRole(tag);
+    if (role == null) {
+      return;
+    }
+    if (!context.detached()
+        && NAME_REQUIRED.contains(role)
+        && (explicit != null || tag.tag() == HtmlTag.DIALOG)
+        && !hasName(tag, role, context)) {
+      state.report(
+          tag.location(),
+          "role-name-required",
+          describe(tag) + " has no accessible name",
+          "Add .ariaLabel(...) or .ariaLabelledBy(...)"
+              + (NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
+              + ".");
+    }
+    if (explicit == null) {
+      checkNativeName(tag, context);
+    }
+    if (document && !context.detached()) {
+      recordStructure(tag, role);
+    }
+  }
 
-    if (!context.unexposed() && tag.tag().headingLevel() > 0) {
-      checkHeadingText(tag);
+  private void checkNativeName(Tag<?> tag, Context context) {
+    var readable = ViewValidation.containsReadableText(tag.children());
+    if ((tag.tag() == HtmlTag.BUTTON || tag.tag() == HtmlTag.A)
+        && !readable
+        && !ViewValidation.hasAuthorName(tag)) {
+      state.report(
+          tag.location(),
+          "interactive-label",
+          "Interactive <"
+              + tag.tag().tagName()
+              + "> element must have text content or an aria-label / aria-labelledby / title attribute",
+          "Add visible label text, .ariaLabel(...), or .ariaLabelledBy(...) referencing a label.");
+    }
+    if (!context.detached()
+        && tag.tag().headingLevel() > 0
+        && !readable
+        && !ViewValidation.hasAriaName(tag)) {
+      state.report(
+          tag.location(),
+          "empty-heading",
+          "<" + tag.tag().tagName() + "> heading has no readable text",
+          "Give the heading text or an aria-label, or use an element that is not a heading.");
     }
   }
 
   // --- Declared roles ---
 
-  private void checkDeclaredRole(Tag<?> tag, Role role, Context context) {
+  private void checkDeclaredRole(Tag<?> tag, Role role) {
     var attrs = tag.attributes();
 
-    var specific = specificAria(role);
     for (var name : attrs.keySet()) {
-      if (name.startsWith("aria-") && !GLOBAL_ARIA.contains(name) && !specific.contains(name)) {
+      if (name.startsWith("aria-")
+          && !GLOBAL_ARIA.contains(name)
+          && !specificAria(role).contains(name)) {
         state.report(
             tag.location(),
             "aria-attribute-not-allowed",
-            describe(tag, role) + " does not support " + name,
+            describe(tag) + " does not support " + name,
             "Remove " + name + ", or use a role that supports it.");
       }
     }
@@ -216,7 +248,7 @@ final class AccessibilityRules {
         state.report(
             tag.location(),
             "role-required-attribute",
-            describe(tag, role) + " must declare " + required,
+            describe(tag) + " must declare " + required,
             "Declare "
                 + required
                 + " with its typed aria method, or use a native element that exposes it.");
@@ -224,37 +256,27 @@ final class AccessibilityRules {
     }
 
     var children = requiredChildren(role);
-    if (!children.isEmpty() && !ownsAny(tag, children)) {
+    if (!children.isEmpty() && !ownsAny(tag.children(), children)) {
       state.report(
           tag.location(),
           "role-required-children",
-          describe(tag, role)
+          describe(tag)
               + " must contain at least one element with role "
               + children.stream().map(Role::wireValue).sorted().toList(),
           "Add the required child elements, or choose a role that does not require them.");
     }
-
-    if (NAME_REQUIRED.contains(role) && !context.unexposed() && !hasName(tag, role, context)) {
-      reportMissingName(tag, role);
-    }
   }
 
-  private static String describe(Tag<?> tag, Role role) {
-    return "<" + tag.tag().tagName() + "> with role=\"" + role.wireValue() + "\"";
-  }
-
-  private void reportMissingName(Tag<?> tag, Role role) {
-    state.report(
-        tag.location(),
-        "role-name-required",
-        describe(tag, role) + " has no accessible name",
-        "Add .ariaLabel(...) or .ariaLabelledBy(...)"
-            + (NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
-            + ".");
+  private static String describe(Tag<?> tag) {
+    var declared = tag.attributes().get("role");
+    return "<"
+        + tag.tag().tagName()
+        + ">"
+        + (declared == null ? "" : " with role=\"" + declared + "\"");
   }
 
   /// Whether `tag` has an accessible name from an author label, native label, or content.
-  private boolean hasName(Tag<?> tag, @Nullable Role role, Context context) {
+  private boolean hasName(Tag<?> tag, Role role, Context context) {
     if (ViewValidation.hasAuthorName(tag)) {
       return true;
     }
@@ -268,9 +290,7 @@ final class AccessibilityRules {
             || (tag.tag() == HtmlTag.INPUT && isButtonInput(attrs) && attrs.containsKey("value"));
       }
       default ->
-          role != null
-              && NAMED_FROM_CONTENT.contains(role)
-              && ViewValidation.containsReadableText(tag.children());
+          NAMED_FROM_CONTENT.contains(role) && ViewValidation.containsReadableText(tag.children());
     };
   }
 
@@ -279,32 +299,28 @@ final class AccessibilityRules {
     return type.equals("button") || type.equals("submit") || type.equals("reset");
   }
 
-  private static boolean ownsAny(Tag<?> tag, Set<Role> roles) {
-    return ownsAny(tag.children(), roles);
-  }
-
   private static boolean ownsAny(List<? extends LinkedNode<?>> children, Set<Role> roles) {
     for (var child : children) {
-      if (child instanceof LinkedNode.Group<?> group && ownsAny(group.children(), roles)) {
-        return true;
-      }
-      if (child instanceof Tag<?> nested && hasOrOwnsAny(nested, roles)) {
+      var owns =
+          switch (child) {
+            case Text<?> _, LinkedNode.Special<?> _ -> false;
+            case LinkedNode.Group<?> group -> ownsAny(group.children(), roles);
+            case Tag<?> tag -> {
+              var role = explicitRole(tag);
+              if (role == null) {
+                role = implicitRole(tag);
+              }
+              yield (role != null && roles.contains(role)) || ownsAny(tag.children(), roles);
+            }
+          };
+      if (owns) {
         return true;
       }
     }
     return false;
   }
 
-  private static boolean hasOrOwnsAny(Tag<?> tag, Set<Role> roles) {
-    var role = effectiveRole(tag);
-    return (role != null && roles.contains(role)) || ownsAny(tag, roles);
-  }
-
   // --- Roles, explicit and implicit ---
-
-  static @Nullable Role roleFromWireValue(String value) {
-    return ROLES_BY_WIRE.get(value);
-  }
 
   private static Set<Role> requiredChildren(Role role) {
     return switch (role) {
@@ -415,12 +431,7 @@ final class AccessibilityRules {
 
   private static @Nullable Role explicitRole(Tag<?> tag) {
     var declared = tag.attributes().get("role");
-    return declared == null ? null : roleFromWireValue(declared);
-  }
-
-  private static @Nullable Role effectiveRole(Tag<?> tag) {
-    var explicit = explicitRole(tag);
-    return explicit != null ? explicit : implicitRole(tag);
+    return declared == null ? null : ROLES_BY_WIRE.get(declared);
   }
 
   /// Implicit role of a native element, for elements whose semantics are unconditional.
@@ -583,21 +594,6 @@ final class AccessibilityRules {
       }
       previous = heading;
     }
-  }
-
-  private void checkHeadingText(Tag<?> tag) {
-    // A declared heading role is named under role-name-required instead.
-    if (!ViewValidation.declaresRole(tag) && !hasHeadingText(tag)) {
-      state.report(
-          tag.location(),
-          "empty-heading",
-          "<" + tag.tag().tagName() + "> heading has no readable text",
-          "Give the heading text or an aria-label, or use an element that is not a heading.");
-    }
-  }
-
-  private static boolean hasHeadingText(Tag<?> tag) {
-    return ViewValidation.hasAriaName(tag) || ViewValidation.containsReadableText(tag.children());
   }
 
   // --- Focus and labels ---

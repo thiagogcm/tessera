@@ -9,7 +9,6 @@ import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.IdReference;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.foundation.Decimals;
@@ -107,10 +106,7 @@ public final class TagElement
   /// script or markup, inline event handlers (`on*`) and `srcdoc`: a portable element runs no
   /// script of its own, and expansion reports a `javascript:` URL as `script-url`.
   public TagElement attr(String name, String value) {
-    name = Attributes.generic(data.tag, name);
-    data.attributes.put(name, value);
-    data.idReferences.remove(name);
-    return this;
+    return set(Attributes.generic(data.tag, name), value);
   }
 
   /// Sets the initial value and native form-reset default of an input other than file, a textarea,
@@ -141,10 +137,7 @@ public final class TagElement
   /// `onlyIf(condition, el -> el.boolAttr(name))` to set it conditionally. Refuses `id`, `role` and
   /// `aria-*` as [#attr(String, String)] does.
   public TagElement boolAttr(String name) {
-    name = Attributes.generic(data.tag, name);
-    data.attributes.put(name, "");
-    data.idReferences.remove(name);
-    return this;
+    return attr(name, "");
   }
 
   /// Removes the attribute `name`, including one set through [#idRef], so it is not emitted. Does
@@ -161,22 +154,22 @@ public final class TagElement
   /// for a URL-valued attribute such as `href` or `src`; link to an element with
   /// [#href(ElementRef)].
   public TagElement idRef(String attribute, ElementRef... targets) {
-    return reference(Attributes.idList(data.tag, attribute), new IdReference("", List.of(targets)));
+    return reference(Attributes.idList(data.tag, attribute), targets);
   }
 
   /// Sets `for` to the DOM id of `control`, on a `<label>`.
   public TagElement labelFor(ElementRef control) {
-    return idRef("for", control);
+    return reference("for", control);
   }
 
   /// Sets `list` to the DOM id of a `<datalist>` that offers suggestions for this input.
   public TagElement list(ElementRef datalist) {
-    return idRef("list", datalist);
+    return reference("list", datalist);
   }
 
   /// Same-page fragment link: `href="#<target dom id>"`.
   public TagElement href(ElementRef target) {
-    return reference("href", new IdReference("#", List.of(target)));
+    return reference("href", target);
   }
 
   /// Sets `commandfor` and `command`, so activating this element runs `command` on the element
@@ -186,24 +179,24 @@ public final class TagElement
   /// `incompatible-command-target`. Custom commands accept any target. Use `element.ref()` to
   /// target an element you hold.
   public TagElement command(ElementRef target, Command command) {
-    idRef("commandfor", target).attr("command", command.wireValue());
+    reference("commandfor", target).set("command", command.wireValue());
     command.payload().forEach(this::attr);
     return this;
   }
 
   /// Sets the `popover` attribute to `mode`.
   public TagElement popover(PopoverMode mode) {
-    return attr("popover", WireToken.of(mode));
+    return set("popover", WireToken.of(mode));
   }
 
   /// Sets `closedby` on a `<dialog>`, choosing which user actions close it. See [ClosedBy].
   public TagElement closedBy(ClosedBy closedBy) {
-    return attr("closedby", closedBy.wireValue());
+    return set("closedby", closedBy.wireValue());
   }
 
   /// Sets the `width` and `height` attributes, in CSS pixels.
   public TagElement dimensions(int width, int height) {
-    return attr("width", Integer.toString(width)).attr("height", Integer.toString(height));
+    return set("width", Integer.toString(width)).set("height", Integer.toString(height));
   }
 
   /// Opts an `<img>` out of the `image-dimensions` check when its intrinsic dimensions are unknown
@@ -220,98 +213,98 @@ public final class TagElement
   }
 
   public TagElement title(String title) {
-    return attr("title", title);
+    return set("title", title);
   }
 
   /// Sets `tabindex`. A positive value is reported as `tabindex-positive`; use `0` or `-1`.
   public TagElement tabIndex(int index) {
-    return attr("tabindex", Integer.toString(index));
+    return set("tabindex", Integer.toString(index));
   }
 
   // --- Accessibility ----------------------------------------------------------------------------
 
   /// Sets `role`. The compiler checks the required name, children and attributes of the role.
   public TagElement role(Role role) {
-    return aria("role", role.wireValue());
+    return set("role", role.wireValue());
   }
 
   /// Sets `aria-label`, the accessible name as text.
   public TagElement ariaLabel(String label) {
-    return aria("aria-label", label);
+    return set("aria-label", label);
   }
 
   /// Sets `aria-labelledby` to the bound `labels`, which name the element. Throws
   /// IllegalArgumentException with no targets.
   public TagElement ariaLabelledBy(ElementRef... labels) {
-    return reference("aria-labelledby", new IdReference("", List.of(labels)));
+    return reference("aria-labelledby", labels);
   }
 
   /// Sets `aria-describedby` to the bound `descriptions`. Throws IllegalArgumentException with no
   /// targets.
   public TagElement ariaDescribedBy(ElementRef... descriptions) {
-    return reference("aria-describedby", new IdReference("", List.of(descriptions)));
+    return reference("aria-describedby", descriptions);
   }
 
   public TagElement ariaErrorMessage(ElementRef message) {
-    return reference("aria-errormessage", new IdReference("", List.of(message)));
+    return reference("aria-errormessage", message);
   }
 
   /// Sets `aria-controls` to the bound `controlled` elements, e.g. a tab's panel. Throws
   /// IllegalArgumentException with no targets.
   public TagElement ariaControls(ElementRef... controlled) {
-    return reference("aria-controls", new IdReference("", List.of(controlled)));
+    return reference("aria-controls", controlled);
   }
 
   public TagElement ariaHidden(boolean hidden) {
-    return aria("aria-hidden", Boolean.toString(hidden));
+    return set("aria-hidden", Boolean.toString(hidden));
   }
 
   public TagElement ariaCurrent(AriaCurrent current) {
-    return aria("aria-current", WireToken.of(current));
+    return set("aria-current", WireToken.of(current));
   }
 
   public TagElement ariaExpanded(boolean expanded) {
-    return aria("aria-expanded", Boolean.toString(expanded));
+    return set("aria-expanded", Boolean.toString(expanded));
   }
 
   public TagElement ariaChecked(AriaChecked checked) {
-    return aria("aria-checked", WireToken.of(checked));
+    return set("aria-checked", WireToken.of(checked));
   }
 
   public TagElement ariaSelected(boolean selected) {
-    return aria("aria-selected", Boolean.toString(selected));
+    return set("aria-selected", Boolean.toString(selected));
   }
 
   public TagElement ariaPressed(boolean pressed) {
-    return aria("aria-pressed", Boolean.toString(pressed));
+    return set("aria-pressed", Boolean.toString(pressed));
   }
 
   public TagElement ariaBusy(boolean busy) {
-    return aria("aria-busy", Boolean.toString(busy));
+    return set("aria-busy", Boolean.toString(busy));
   }
 
   public TagElement ariaDisabled(boolean disabled) {
-    return aria("aria-disabled", Boolean.toString(disabled));
+    return set("aria-disabled", Boolean.toString(disabled));
   }
 
   public TagElement ariaInvalid(boolean invalid) {
-    return aria("aria-invalid", Boolean.toString(invalid));
+    return set("aria-invalid", Boolean.toString(invalid));
   }
 
   public TagElement ariaRequired(boolean required) {
-    return aria("aria-required", Boolean.toString(required));
+    return set("aria-required", Boolean.toString(required));
   }
 
   public TagElement ariaModal(boolean modal) {
-    return aria("aria-modal", Boolean.toString(modal));
+    return set("aria-modal", Boolean.toString(modal));
   }
 
   public TagElement ariaLive(AriaLive live) {
-    return aria("aria-live", WireToken.of(live));
+    return set("aria-live", WireToken.of(live));
   }
 
   public TagElement ariaHasPopup(AriaPopup popup) {
-    return aria("aria-haspopup", WireToken.of(popup));
+    return set("aria-haspopup", WireToken.of(popup));
   }
 
   /// Sets `aria-level`, the level of a `role="heading"`. Throws IllegalArgumentException outside 1
@@ -320,35 +313,40 @@ public final class TagElement
     if (level < 1 || level > 6) {
       throw new IllegalArgumentException("aria-level must be 1 to 6: " + level);
     }
-    return aria("aria-level", Integer.toString(level));
+    return set("aria-level", Integer.toString(level));
   }
 
   /// Sets `aria-keyshortcuts`, the keys that activate the element, e.g. `Alt+K`.
   public TagElement ariaKeyShortcuts(String shortcuts) {
-    return aria("aria-keyshortcuts", shortcuts);
+    return set("aria-keyshortcuts", shortcuts);
   }
 
   public TagElement ariaValueNow(double value) {
-    return aria("aria-valuenow", Decimals.format(value));
+    return set("aria-valuenow", Decimals.format(value));
   }
 
   public TagElement ariaValueMin(double value) {
-    return aria("aria-valuemin", Decimals.format(value));
+    return set("aria-valuemin", Decimals.format(value));
   }
 
   public TagElement ariaValueMax(double value) {
-    return aria("aria-valuemax", Decimals.format(value));
+    return set("aria-valuemax", Decimals.format(value));
   }
 
-  private TagElement aria(String attribute, String value) {
-    data.attributes.put(attribute, value);
+  /// Sets an attribute whose name the library chose, so it needs no check.
+  TagElement set(String name, String value) {
+    data.attributes.put(name, value);
+    data.idReferences.remove(name);
     return this;
   }
 
-  private TagElement reference(String attribute, IdReference reference) {
+  private TagElement reference(String attribute, ElementRef... targets) {
+    if (targets.length == 0) {
+      throw new IllegalArgumentException(attribute + " requires at least one target");
+    }
     // Reserve the slot so resolved ids keep declaration order.
     data.attributes.putIfAbsent(attribute, "");
-    data.idReferences.put(attribute, reference);
+    data.idReferences.put(attribute, List.of(targets));
     return this;
   }
 
@@ -389,19 +387,21 @@ public final class TagElement
   /// and a browser root needs its live tooltip adapter. The tooltip is emitted right after this
   /// element, which `aria-describedby` links to it, and positioned above it, with flip fallbacks.
   /// `tooltip` configures the tooltip element, a `<span>` with `popover="hint"` and
-  /// `role="tooltip"`: its text, children and styles. Its DOM id is this element's id followed by
-  /// `--tooltip`. Binds an anonymous ref when this element has none.
+  /// `role="tooltip"`: its text, children and styles. Both elements get a DOM id: an anonymous ref
+  /// is bound to either one that has none.
   public TagElement tooltip(ElementBlock tooltip) {
+    // A live adapter needs an id on the trigger, so static fallback content takes the same one.
     ref();
     var base =
         Elements.span()
-            .attr("popover", "hint")
+            .set("popover", "hint")
             .role(Role.TOOLTIP)
             .positionArea(PositionArea.of(PositionArea.Part.BLOCK_START))
             .positionTryFallbacks(
                 PositionTry.flip(PositionTry.Flip.BLOCK), PositionTry.flip(PositionTry.Flip.INLINE))
             .m(CssLength.rem(0.25));
     tooltip.configure(base);
+    base.ref();
     data.tooltip = base;
     return this;
   }
@@ -427,7 +427,9 @@ public final class TagElement
   /// `on(group.state(State.HOVER), ...)`. Adds the class `g-<name>`; marking again with an equal
   /// group changes nothing. See [Group].
   public TagElement group(Group group) {
-    data.groups.add(group);
+    if (!data.groups.contains(group)) {
+      data.groups.add(group);
+    }
     return this;
   }
 

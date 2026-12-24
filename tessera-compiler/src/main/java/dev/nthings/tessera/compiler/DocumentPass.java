@@ -4,6 +4,7 @@ import dev.nthings.tessera.compiler.DocumentState.Contribution;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
@@ -115,24 +116,25 @@ final class DocumentPass {
     var bodyNodes = link(bodies);
     var headNodes = link(heads);
     var headings = resolveHeadings();
-    var state = new CompilationState(pageTitle, expansion);
+    var state = new CompilationState(pageTitle, expansion.state());
     return new Result(bodyNodes, headNodes, headings, contributions, state);
   }
 
   /// Links each document forest in one sibling namespace, including deferred body content and
   /// separately contributed head elements. Writers emit each group's children in its place.
   private List<LinkedNode<String>> link(List<ViewNode<String>> nodes) {
-    return expansion.link(new ViewNode.Fragment<>(null, Location.ROOT, nodes));
+    return expansion.link(ViewNode.fragment(Location.ROOT, nodes));
   }
 
   /// Resolves each collected heading's target; an unbound target is reported.
   private List<PageHeading> resolveHeadings() {
     var headings = new ArrayList<PageHeading>();
-    for (var placed : expansion.registry().placedHeadings()) {
-      var heading = placed.heading();
+    for (var placed : contributions.headings()) {
+      var heading = placed.content();
       var domId =
-          expansion.boundId(
-              heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
+          expansion
+              .state()
+              .boundId(heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
       if (domId != null) {
         headings.add(new PageHeading(domId, heading.title(), heading.level()));
       }
@@ -169,6 +171,15 @@ final class DocumentPass {
     var slot = new ViewNode.Slot<String>();
     pending.add(() -> slot.fill(content.get()));
     return slot;
+  }
+
+  void registerHeading(OutlineHeading heading, Location placedBy) {
+    contributions.registerHeading(heading, placedBy);
+  }
+
+  /// The headings expanded so far, at most one per target.
+  List<OutlineHeading> headings() {
+    return contributions.headings().stream().map(Contribution::content).toList();
   }
 
   void contributeHead(DocumentNode content, Location placedBy) {

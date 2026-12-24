@@ -49,14 +49,14 @@ final class DocumentExpansion extends ViewExpansion<String> {
   }
 
   ViewNode<String> expandDocument(Location placedBy, DocumentNode content) {
-    return expandDocument(content, root().withPlacement(placedBy));
+    return expandDocument(content, root.withPlacement(placedBy));
   }
 
   ViewNode<String> expandDocument(
       Location placedBy,
       String phase,
       Function<DocumentContext, ? extends DocumentContent> content) {
-    return callback(root().withPlacement(placedBy), phase, content);
+    return callback(root.withPlacement(placedBy), phase, content);
   }
 
   private ViewNode<String> callback(
@@ -89,7 +89,6 @@ final class DocumentExpansion extends ViewExpansion<String> {
         var fallbackScope = ViewScope.host(mount.id());
         yield tag(
             host,
-            null,
             child -> List.of(expandDocument(mount.fallback(), child.withRootScope(fallbackScope))),
             null,
             context);
@@ -97,16 +96,11 @@ final class DocumentExpansion extends ViewExpansion<String> {
       case DocumentNode.Composed(var composition) ->
           compose(composition, context, this::expandDocument);
       case DocumentNode.Fragment(var children) ->
-          new ViewNode.Fragment<>(
-              null, context.location(), children(children, context, this::expandDocument));
+          ViewNode.fragment(context.location(), children(children, context, this::expandDocument));
       case DocumentNode.Keyed(var key, var child) ->
-          keyed(
-              key,
-              definition(child),
-              placement(child),
-              context,
-              inner -> expandDocument(child, inner));
-      case DocumentNode.ComponentPlacement placement -> component(placement(placement), context);
+          keyed(key, context, inner -> expandDocument(child, inner));
+      case DocumentNode.ComponentPlacement(var type, var source, var expand) ->
+          component(type, source, context, child -> callback(child, "Expand", expand));
       case DocumentNode.ScopePlacement(var scope, var source) ->
           scope(
               scope,
@@ -126,33 +120,9 @@ final class DocumentExpansion extends ViewExpansion<String> {
   private ViewNode.Tag<String> documentHost(DocumentNode.Host host, ExpansionContext context) {
     return tag(
         host.host(),
-        null,
         child -> children(host.children(), child, this::expandDocument),
         null,
         context);
-  }
-
-  private static Class<?> definition(DocumentNode child) {
-    return switch (child) {
-      case DocumentNode.Portable(var element) -> element.getClass();
-      case DocumentNode.Host _ -> TagElement.class;
-      default -> child.getClass();
-    };
-  }
-
-  private @Nullable Placement<String> placement(DocumentNode child) {
-    return switch (child) {
-      case DocumentNode.Portable(var element) -> portablePlacement(element);
-      case DocumentNode.ComponentPlacement component -> placement(component);
-      default -> null;
-    };
-  }
-
-  private Placement<String> placement(DocumentNode.ComponentPlacement component) {
-    return new Placement<>(
-        component.type(),
-        component.source(),
-        child -> callback(child, "Expand", component.expand()));
   }
 
   @Override
@@ -169,12 +139,16 @@ final class DocumentExpansion extends ViewExpansion<String> {
   @Override
   protected ViewNode.Tag<String> tag(
       TagElement host,
-      @Nullable String forcedId,
       Function<ExpansionContext, List<ViewNode<String>>> extra,
       @Nullable String payload,
       ExpansionContext context) {
-    var node = super.tag(host, forcedId, extra, payload, context);
-    var behavior = AuthoringAccess.tag(host).behavior;
+    var node = super.tag(host, extra, payload, context);
+    var element = AuthoringAccess.tag(host);
+    var heading = element.navigationHeading;
+    if (heading != null) {
+      assembly.registerHeading(heading, node.location());
+    }
+    var behavior = element.behavior;
     if (behavior != null) {
       assembly.contributeScript(bundledScript(behavior), context.location());
       if (behavior == BundledBehavior.COLOR_SCHEME && !colorSchemeRestored) {

@@ -3,12 +3,15 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -18,11 +21,12 @@ import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-/// The document side of one page compilation: head contributions, client behaviors and end-of-body
-/// sections, as the [DocumentPass] backend receives them. Expansion state and headings live in the
-/// expansion's `ExpansionRegistry`, as in every backend.
+/// The document side of one page compilation: outline headings, head contributions, client
+/// behaviors and end-of-body sections, as the [DocumentPass] backend receives them.
 final class DocumentState {
 
+  // ElementRef keeps identity equality, so targets are told apart by handle.
+  private final Map<ElementRef, Contribution<OutlineHeading>> headings = new LinkedHashMap<>();
   private final List<Contribution<DocumentNode>> headElements = new ArrayList<>();
   private final Map<String, Contribution<PageScript>> behaviors = new LinkedHashMap<>();
   private final List<Diagnostic> conflicts = new ArrayList<>();
@@ -34,6 +38,14 @@ final class DocumentState {
 
   /// Content placed at a page-level position, with the component context that placed it.
   record Contribution<T>(T content, Location placedBy) {}
+
+  void registerHeading(OutlineHeading heading, Location placedBy) {
+    headings.putIfAbsent(heading.target(), new Contribution<>(heading, placedBy));
+  }
+
+  Collection<Contribution<OutlineHeading>> headings() {
+    return Collections.unmodifiableCollection(headings.values());
+  }
 
   void contributeHead(DocumentNode content, Location placedBy) {
     headElements.add(new Contribution<>(content, placedBy));

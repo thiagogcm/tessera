@@ -77,7 +77,7 @@ Failures are surfaced as readable browser `Error` reports naming the host root r
 
 ## Native identity and DOM reconciliation
 
-Linking preserves components, scopes, fragments, and keyed items as `LinkedNode.Group` nodes carrying an optional sibling key and a stable definition (`scopeName()` for scopes, `FragmentElement` for fragments, or the authoring type for components and keyed elements). `DomReconciler` brackets each group between two anchor comment nodes and manages the entire range between them.
+Linking preserves components, scopes, fragments, and keyed items as `LinkedNode.Group` nodes carrying an optional sibling key and a stable definition (`scopeName()` for scopes, `FragmentElement` for fragments, the authoring type for components, or one shared definition for other keyed content). `DomReconciler` brackets each group between two anchor comment nodes and manages the entire range between them.
 
 For each parent, the pure `SiblingPlan` decides which previous sibling each candidate child retains, which retained siblings move, and which anchor each child is placed before (the previous sibling its nearest later retained sibling retains, or the end of the range), without touching the DOM. `DomReconciler` then applies the plan: it moves the out-of-order ranges walking backwards, so every anchor already sits in its final place, and creates new children before their anchors in document order. Seeded randomized JVM tests (`SiblingPlanTest`) check the plan against independent oracles: occurrence-order matching, a quadratic longest-increasing-subsequence search for minimal movement, and a model of the reconciler's DOM operations that must yield the candidate order without moving the children the plan keeps in place.
 

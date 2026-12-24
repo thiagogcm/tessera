@@ -5,6 +5,7 @@ import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -15,9 +16,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /// Resolves one compilation's bundle resources to immutable URLs. External output publishes each
 /// one at its URL; inline output embeds it in the document under that name.
 final class BundlePublication {
-  static final String CSP =
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'";
-
   /// The policy of an inline page that runs code: every script, style and bundle resource comes
   /// from the document itself, as inline text or as the `data:` and `blob:` URLs made from it.
   static final String INLINE_CSP =
@@ -50,6 +48,20 @@ final class BundlePublication {
           case OutputMode.Inline() -> "";
         };
     bootstrap = file(BOOTSTRAP, Integrity.of("SHA-384", BOOTSTRAP), ".js");
+  }
+
+  /// The policy of an external page with a bundle, which allows each of `inlineScripts` by hash.
+  static String policy(Collection<String> inlineScripts) {
+    var allowed = new StringBuilder();
+    for (var script : inlineScripts) {
+      allowed
+          .append(" '")
+          .append(Integrity.of("SHA-256", script.getBytes(StandardCharsets.UTF_8)))
+          .append('\'');
+    }
+    return "default-src 'self'; script-src 'self'"
+        + allowed
+        + " 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'";
   }
 
   /// The bootstrap module every page with a mount shares.

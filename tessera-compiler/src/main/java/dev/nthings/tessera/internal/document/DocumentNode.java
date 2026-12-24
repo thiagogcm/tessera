@@ -15,7 +15,9 @@ import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import java.util.List;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.owasp.encoder.Encode;
 
 /// Document-only content, and the form a document builder captures any content in when it is added.
 public sealed interface DocumentNode extends DocumentContent {
@@ -32,7 +34,21 @@ public sealed interface DocumentNode extends DocumentContent {
     }
   }
 
-  record Raw(String html) implements DocumentNode {}
+  record Raw(String html) implements DocumentNode {
+    private static final Pattern SCRIPT_CLOSE =
+        Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
+
+    /// A `<script>` element of `type` with the trusted `source`, whose literal end tags are escaped
+    /// so they cannot close the element.
+    public static Raw script(String type, String source) {
+      return new Raw(
+          "<script type=\""
+              + Encode.forHtmlAttribute(type)
+              + "\">"
+              + SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script")
+              + "</script>");
+    }
+  }
 
   record Deferred(DocumentNode child, int priority) implements DocumentNode {}
 

@@ -2,9 +2,7 @@ package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.internal.document.Integrity;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
-import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -64,10 +62,5 @@ final class ScriptModules {
                       + '"'));
     }
     return imports.toString();
-  }
-
-  /// The CSP source allowing the inline script whose text is `script`.
-  static String cspHash(String script) {
-    return "'" + Integrity.of("SHA-256", script.getBytes(StandardCharsets.UTF_8)) + "'";
   }
 }

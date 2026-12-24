@@ -3,6 +3,7 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -18,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
@@ -27,7 +27,6 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 final class HtmlWriter {
 
-  private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
   private static final Pattern STYLE_CLOSE = Pattern.compile("</style", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
@@ -148,17 +147,9 @@ final class HtmlWriter {
           .append("\">\n");
     }
     if (speculationRules != null) {
-      out.append("<script type=\"speculationrules\">")
-          .append(inlineModule(speculationRules))
-          .append("</script>\n");
+      writeScript(speculationRules, "speculationrules", out);
     }
-    // Precedes every module script, as an import map must.
-    var importMap = resources.importMap(behaviors);
-    if (importMap != null) {
-      out.append("<script type=\"importmap\">")
-          .append(inlineModule(importMap))
-          .append("</script>\n");
-    }
+    page.inlineScripts(resources).forEach((source, type) -> writeScript(source, type, out));
     for (var head : page.headNodes()) {
       writeNode(head, out);
       out.append('\n');
@@ -173,10 +164,10 @@ final class HtmlWriter {
       out.append(resources.css);
       out.append("</style>\n");
       for (var behavior : behaviors) {
-        writeInlineModule(behavior.module(), out);
+        writeScript(behavior.module(), "module", out);
       }
       if (bootstrap != null) {
-        writeInlineModule(bootstrap.asset().textContent(), out);
+        writeScript(bootstrap.asset().textContent(), "module", out);
       }
     } else {
       out.append("<link rel=\"stylesheet\" href=\"");
@@ -211,8 +202,8 @@ final class HtmlWriter {
     return out.toString();
   }
 
-  private static void writeInlineModule(String module, StringBuilder out) {
-    out.append("<script type=\"module\">\n").append(inlineModule(module)).append("\n</script>\n");
+  private static void writeScript(String source, String type, StringBuilder out) {
+    out.append(DocumentNode.Raw.script(type, source).html()).append('\n');
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
@@ -249,11 +240,6 @@ final class HtmlWriter {
   static String hashedPath(String dir, String name, String content, String extension) {
     var hash = Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, content);
     return dir + "/" + name + "-" + Fnv1a64.toBase36Hash(hash) + extension;
-  }
-
-  /// Keeps a module containing a literal end tag from closing the script element.
-  private static String inlineModule(String module) {
-    return SCRIPT_CLOSE.matcher(module).replaceAll(Matcher.quoteReplacement("<\\/script"));
   }
 
   private static void writeNode(LinkedNode<String> node, StringBuilder out) {

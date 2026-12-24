@@ -9,15 +9,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.owasp.encoder.Encode;
 
 /// Static factories for content that only a static document places. Build markup with `Elements`
 /// and wrap it in [DocumentElement] when it holds document children.
 public final class Documents {
-
-  private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
 
   private Documents() {}
 
@@ -38,12 +34,7 @@ public final class Documents {
     if (type.isBlank()) {
       throw new IllegalArgumentException("A script type must not be blank");
     }
-    return rawHtml(
-        "<script type=\""
-            + Encode.forHtmlAttribute(type)
-            + "\">"
-            + SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script")
-            + "</script>");
+    return DocumentNode.Raw.script(type, source);
   }
 
   /// Moves `child` to the end of `<body>` at priority 0, for content that cannot sit in its

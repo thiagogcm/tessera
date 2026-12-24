@@ -10,6 +10,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.DocumentContent;
@@ -30,6 +31,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -101,28 +103,33 @@ class WasmPublicationTest {
   }
 
   @Test
-  @DisplayName("a mount page's policy allows its import map by hash")
-  void policyAllowsImportMapByHash() throws NoSuchAlgorithmException {
+  @DisplayName("a mount page's policy allows its import map and saved color scheme by hash")
+  void policyAllowsInlineScriptsByHash() throws NoSuchAlgorithmException {
     var script =
         PageScript.of("chart-view", "import \"chart\";")
             .withImports(ScriptModule.of("chart", "export {};"));
     DocumentComponent page =
         context -> {
           context.contributeScript(script);
-          return DocumentElement.of(main()).child(wasmMount("one", "a", bundle(), p("Fallback")));
+          return DocumentElement.of(main().child(ColorSchemeToggle.of()))
+              .child(wasmMount("one", "a", bundle(), p("Fallback")));
         };
     var compiled =
         Compiler.forPage()
             .withOutputMode(OutputMode.external("/assets"))
             .compile(PageDocument.of("Mount", page));
 
-    var map = RenderedPage.of(compiled).element("script[type=importmap]").data();
-    var hash =
-        Base64.getEncoder()
-            .encodeToString(
-                MessageDigest.getInstance("SHA-256").digest(map.getBytes(StandardCharsets.UTF_8)));
+    var inline = RenderedPage.of(compiled).elements("script:not([src])");
+    assertThat(inline.eachAttr("type")).containsExactly("importmap", "text/javascript");
+    var hashes = new StringJoiner(" ");
+    for (var element : inline) {
+      var digest =
+          MessageDigest.getInstance("SHA-256")
+              .digest(element.data().getBytes(StandardCharsets.UTF_8));
+      hashes.add("'sha256-" + Base64.getEncoder().encodeToString(digest) + "'");
+    }
     assertThat(compiled.headers().get("Content-Security-Policy"))
-        .contains("script-src 'self' 'sha256-" + hash + "'");
+        .contains("script-src 'self' " + hashes + " 'wasm-unsafe-eval'");
   }
 
   @Test

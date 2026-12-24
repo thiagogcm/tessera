@@ -1,8 +1,6 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
 /// Plays [Keyframes] on an element, applied with [Styled#animation(Animation)]. Every animation
 /// applies only under `prefers-reduced-motion: no-preference` ([Media#MOTION_SAFE]), and using one
@@ -29,16 +27,17 @@ public final class Animation {
 
   private final Keyframes keyframes;
   private final Timeline timeline;
-  private final @Nullable CssDuration duration;
-  private final @Nullable Easing easing;
+
+  /// The duration, easing and fill mode, as the `animation` shorthand takes them.
+  private final String timing;
+
   private final TimelineAxis axis;
   private final int staggerMilliseconds;
 
   private Animation(
       Keyframes keyframes,
       Timeline timeline,
-      @Nullable CssDuration duration,
-      @Nullable Easing easing,
+      String timing,
       TimelineAxis axis,
       int staggerMilliseconds) {
     if (keyframes.isEmpty()) {
@@ -46,20 +45,19 @@ public final class Animation {
     }
     this.keyframes = keyframes;
     this.timeline = timeline;
-    this.duration = duration;
-    this.easing = easing;
+    this.timing = timing;
     this.axis = axis;
     this.staggerMilliseconds = staggerMilliseconds;
   }
 
-  private static Animation on(Keyframes keyframes, Timeline timeline) {
-    return new Animation(keyframes, timeline, null, null, TimelineAxis.BLOCK, -1);
+  private static Animation on(Keyframes keyframes, Timeline timeline, String timing) {
+    return new Animation(keyframes, timeline, timing, TimelineAxis.BLOCK, 0);
   }
 
   /// Plays `keyframes` once over `duration` with `easing`, starting when the style applies. Throws
   /// IllegalArgumentException if `keyframes` has no steps.
   public static Animation of(Keyframes keyframes, CssDuration duration, Easing easing) {
-    return new Animation(keyframes, Timeline.TIME, duration, easing, TimelineAxis.BLOCK, -1);
+    return on(keyframes, Timeline.TIME, duration.toCss() + " " + easing.toCss());
   }
 
   /// Drives `keyframes` by the element's progress into the viewport along the block axis
@@ -67,14 +65,14 @@ public final class Animation {
   /// keyframe, and scrolling back reverses the animation. Throws IllegalArgumentException if
   /// `keyframes` has no steps.
   public static Animation enterViewport(Keyframes keyframes) {
-    return on(keyframes, Timeline.VIEW_ENTRY);
+    return on(keyframes, Timeline.VIEW_ENTRY, "auto linear backwards");
   }
 
   /// Drives `keyframes` by the element's progress out of the viewport along the block axis (exit
   /// range), holding the last keyframe after it leaves. Throws IllegalArgumentException if
   /// `keyframes` has no steps.
   public static Animation leaveViewport(Keyframes keyframes) {
-    return on(keyframes, Timeline.VIEW_EXIT);
+    return on(keyframes, Timeline.VIEW_EXIT, "auto linear forwards");
   }
 
   /// Plays `keyframes` once, over 0.5s with `ease-out`, the first time any part of the element
@@ -82,14 +80,14 @@ public final class Animation {
   /// time-based, so it does not follow or reverse with the scroll position. Throws
   /// IllegalArgumentException if `keyframes` has no steps.
   public static Animation revealOnce(Keyframes keyframes) {
-    return on(keyframes, Timeline.ONCE_IN_VIEW);
+    return on(keyframes, Timeline.ONCE_IN_VIEW, "0.5s ease-out both");
   }
 
   /// Drives `keyframes` by the scroll position of the page along the block axis
   /// (`animation-timeline: scroll(root)`), from the top to the bottom. Throws
   /// IllegalArgumentException if `keyframes` has no steps.
   public static Animation scrollProgress(Keyframes keyframes) {
-    return on(keyframes, Timeline.ROOT_SCROLL);
+    return on(keyframes, Timeline.ROOT_SCROLL, "auto linear");
   }
 
   /// The same animation tracking `timelineAxis` instead of the block axis. Throws
@@ -98,7 +96,7 @@ public final class Animation {
     if (timeline == Timeline.TIME) {
       throw new IllegalStateException("A time-based animation has no scroll axis");
     }
-    return new Animation(keyframes, timeline, duration, easing, timelineAxis, staggerMilliseconds);
+    return new Animation(keyframes, timeline, timing, timelineAxis, staggerMilliseconds);
   }
 
   /// The same animation delayed by `stepMilliseconds` times the element's position among its
@@ -108,7 +106,7 @@ public final class Animation {
     if (stepMilliseconds < 0) {
       throw new IllegalArgumentException("stepMilliseconds must be >= 0");
     }
-    return new Animation(keyframes, timeline, duration, easing, axis, stepMilliseconds);
+    return new Animation(keyframes, timeline, timing, axis, stepMilliseconds);
   }
 
   Keyframes keyframes() {
@@ -117,38 +115,29 @@ public final class Animation {
 
   /// Writes the animation declarations to `style`, without the reduced-motion guard.
   void writeTo(Declarations style) {
-    var name = keyframes.name();
+    style.put(CssProperty.ANIMATION, keyframes.name() + " " + timing);
     switch (timeline) {
-      case TIME -> {
-        var time = Objects.requireNonNull(duration).toCss();
-        style.put(
-            CssProperty.ANIMATION,
-            name + " " + time + " " + Objects.requireNonNull(easing).toCss());
-      }
-      case VIEW_ENTRY -> viewRange(style, name + " auto linear backwards", "entry");
-      case VIEW_EXIT -> viewRange(style, name + " auto linear forwards", "exit");
+      case TIME -> {}
+      case VIEW_ENTRY -> viewRange(style, "entry");
+      case VIEW_EXIT -> viewRange(style, "exit");
       case ONCE_IN_VIEW -> {
         var view = axis == TimelineAxis.BLOCK ? "view()" : "view(" + axis.toCss() + ")";
         style
-            .put(CssProperty.ANIMATION, name + " 0.5s ease-out both")
             .put(CssProperty.TIMELINE_TRIGGER, "--tessera-reveal " + view + " cover 0% cover 100%")
             .put(CssProperty.ANIMATION_TRIGGER, "--tessera-reveal play-once");
       }
       case ROOT_SCROLL ->
-          style
-              .put(CssProperty.ANIMATION, name + " auto linear")
-              .put(CssProperty.ANIMATION_TIMELINE, "scroll(root " + axis.toCss() + ")");
+          style.put(CssProperty.ANIMATION_TIMELINE, "scroll(root " + axis.toCss() + ")");
     }
-    if (staggerMilliseconds >= 0) {
+    if (staggerMilliseconds > 0) {
       style.put(
           CssProperty.ANIMATION_DELAY,
           "calc((sibling-index() - 1) * " + staggerMilliseconds + "ms)");
     }
   }
 
-  private void viewRange(Declarations style, String shorthand, String phase) {
+  private void viewRange(Declarations style, String phase) {
     style
-        .put(CssProperty.ANIMATION, shorthand)
         .put(CssProperty.ANIMATION_TIMELINE, "view(" + axis.toCss() + ")")
         .put(CssProperty.ANIMATION_RANGE, phase + " 0% " + phase + " 100%");
   }

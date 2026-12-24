@@ -73,10 +73,10 @@ class CascadeTest {
             div().styles(shorthand).styles(longhand).text("longhand last"),
             p().styles(longhand).styles(shorthand).text("shorthand last"));
 
-    var longhandLast = properties(page.ruleOf(page.element("main > div"), "u-"));
+    var longhandLast = properties(page.ruleOf(page.element("main > div")));
     assertThat(longhandLast).endsWith(name);
     assertThat(longhandLast.size()).isGreaterThan(1);
-    assertThat(properties(page.ruleOf(page.element("main > p"), "u-"))).doesNotContain(name);
+    assertThat(properties(page.ruleOf(page.element("main > p")))).doesNotContain(name);
   }
 
   @Test
@@ -89,9 +89,31 @@ class CascadeTest {
                 .styles(s ->
                     s.mt(CssLength.rem(2)).textColor(Tokens.TEXT_PRIMARY).mergeFrom(override)));
 
-    assertThat(properties(page.ruleOf(page.element("main > div"), "u-")))
+    assertThat(properties(page.ruleOf(page.element("main > div"))))
         .contains("margin-block", "color")
         .doesNotContain("margin-block-start");
+  }
+
+  @Test
+  @DisplayName("a later transition, animation or container replaces the whole earlier one")
+  void laterCompoundValueReplacesTheWholeEarlierOne() {
+    var page =
+        renderMain(
+            div()
+                .transition(Transition.overlayEntry())
+                .transition(Transition.controlFeedback())
+                .container(Container.named("old", Container.Type.SIZE))
+                .container(Container.unnamed(Container.Type.INLINE_SIZE))
+                .animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60))
+                .animation(Animation.of(Keyframes.FADE_IN, CssDuration.ms(200), Easing.ease())));
+
+    var element = page.element("main > div");
+    var rule = page.ruleOf(element);
+    assertThat(rule)
+        .contains("transition-duration:var(--control-feedback-duration)")
+        .contains("container:none / inline-size")
+        .doesNotContain("transition-behavior");
+    assertThat(CssBlocks.block(rule, MOTION_OK)).isEqualTo("animation:tessera-fade-in 200ms ease");
   }
 
   @Test
@@ -102,8 +124,8 @@ class CascadeTest {
             div().styles(s -> s.customProperty(CustomProperty.named("col-1"), CssNumber.of(23))),
             p().styles(s -> s.customProperty(CustomProperty.named("col-12"), CssNumber.of(3))));
 
-    assertThat(page.ruleOf(page.element("main > div"), "u-")).isEqualTo("--col-1:23");
-    assertThat(page.ruleOf(page.element("main > p"), "u-")).isEqualTo("--col-12:3");
+    assertThat(page.ruleOf(page.element("main > div"))).isEqualTo("--col-1:23");
+    assertThat(page.ruleOf(page.element("main > p"))).isEqualTo("--col-12:3");
   }
 
   @Test
@@ -120,7 +142,7 @@ class CascadeTest {
                 .on(State.HOVER, s -> s.cursor(Cursor.POINTER))
                 .text("Save"));
 
-    var rule = page.ruleOf(page.element("button"), "i-");
+    var rule = page.ruleOf(page.element("button"));
     assertThat(rule).containsSubsequence("&:hover", "&:active", "&:disabled", MOTION_OK);
     assertThat(rule).containsOnlyOnce("&:hover");
     assertThat(CssBlocks.block(rule, "&:hover:not(:where(:disabled)){"))
@@ -150,7 +172,7 @@ class CascadeTest {
             new GroupHover(row));
 
     assertThat(page.element("main > div").className()).isEqualTo("g-row");
-    var rule = page.ruleOf(page.element("main > div > button"), "i-");
+    var rule = page.ruleOf(page.element("main > div > button"));
     assertThat(rule)
         .containsSubsequence(
             "&:disabled{",
@@ -178,19 +200,18 @@ class CascadeTest {
                 .text("Save"),
             new Wide(wide));
 
-    var button = page.element("button");
-    assertThat(page.ruleOf(button, "i-"))
-        .isEqualTo("&:hover:not(:where(:disabled)){opacity:0.9;cursor:pointer}");
-    assertThat(page.ruleOf(button, "cq-")).contains("gap:1rem").doesNotContain("@container");
-    assertThat(CssBlocks.block(page.css(), "@layer container{")).containsOnlyOnce("@container");
+    assertThat(page.ruleOf(page.element("button")))
+        .isEqualTo(
+            "@container (inline-size >= 30rem){flex-direction:row;gap:1rem}"
+                + "&:hover:not(:where(:disabled)){opacity:0.9;cursor:pointer}");
     assertThat(page.scopeBody(page.element("section")))
         .containsOnlyOnce("@container")
         .contains(":scope p{opacity:0.5}", ":scope a{opacity:0.8}");
   }
 
   @Test
-  @DisplayName("plain, state and container rules sit in their layers, with states over containers")
-  void elementRulesSplitByLayer() {
+  @DisplayName("an element's conditions nest in its one rule, with states after container queries")
+  void elementConditionsNestInItsRule() {
     var cards = Container.named("cards", Container.Type.INLINE_SIZE);
     var page =
         renderMain(
@@ -198,25 +219,39 @@ class CascadeTest {
                 .container(cards)
                 .child(
                     button()
-                        .bg(Tokens.SURFACE_CARD)
-                        .on(cards.atLeast(CssLength.rem(30)), s -> s.bg(Tokens.SURFACE_SUBTLE))
+                        .styles(s -> s.startingStyle(start -> start.opacity(0)))
                         .on(State.DISABLED, s -> s.bg(Tokens.BORDER_SUBTLE))
+                        .on(cards.atLeast(CssLength.rem(30)), s -> s.bg(Tokens.SURFACE_SUBTLE))
+                        .bg(Tokens.SURFACE_CARD)
                         .text("Save")));
 
-    var classes = page.element("button").className();
-    var css = page.css();
-    assertThat(CssBlocks.block(css, "@layer utilities{"))
-        .contains("." + CssBlocks.generatedClass(classes, "u-") + "{");
-    assertThat(CssBlocks.block(css, "@layer interactive{"))
-        .contains("." + CssBlocks.generatedClass(classes, "i-") + "{");
-    assertThat(CssBlocks.block(css, "@layer container{"))
-        .contains("@container cards (inline-size >= 30rem){")
-        .contains("." + CssBlocks.generatedClass(classes, "cq-") + "{");
-    assertThat(layerOrder(css)).containsSubsequence("utilities", "container", "interactive");
+    var button = page.element("button");
+    assertThat(page.ruleOf(button))
+        .isEqualTo(
+            "background:var(--surface-card)"
+                + ";@container cards (inline-size >= 30rem){background:var(--surface-subtle)}"
+                + "&:disabled{background:var(--border-subtle)}"
+                + "@starting-style{opacity:0}");
+    assertThat(CssBlocks.block(page.css(), "@layer utilities{"))
+        .contains("." + button.className() + "{");
+    assertThat(page.css()).startsWith("@layer reset, base, theme, components, utilities;");
   }
 
   @Test
-  @DisplayName("container queries render in the container layer, and SIZE excludes INLINE_SIZE")
+  @DisplayName("overlapping container queries apply in the order each element writes them")
+  void containerQueriesKeepTheirOrderPerElement() {
+    var cards = Container.unnamed(Container.Type.INLINE_SIZE);
+    StyleBlock wide = s -> s.on(cards.atLeast(CssLength.rem(60)), c -> c.gap(CssLength.rem(2)));
+    StyleBlock medium = s -> s.on(cards.atLeast(CssLength.rem(30)), c -> c.gap(CssLength.rem(1)));
+    var page =
+        renderMain(div().styles(wide).text("Wide"), p().styles(medium).styles(wide).text("Both"));
+
+    assertThat(page.ruleOf(page.element("main > p")))
+        .containsSubsequence("(inline-size >= 30rem)", "(inline-size >= 60rem)");
+  }
+
+  @Test
+  @DisplayName("scroll-state and size queries share a container, and SIZE excludes INLINE_SIZE")
   void containerQueries() {
     var bar = Container.named("bar", Container.Type.SCROLL_STATE, Container.Type.INLINE_SIZE);
     var page =
@@ -228,9 +263,9 @@ class CascadeTest {
                         .on(bar.below(CssLength.rem(36)), s -> s.flexRow())
                         .text("Bar")));
 
-    assertThat(page.ruleOf(page.element("main > div"), "u-"))
-        .contains("container-type:inline-size scroll-state");
-    assertThat(CssBlocks.block(page.css(), "@layer container{"))
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("container:bar / inline-size scroll-state");
+    assertThat(page.ruleOf(page.element("main > div > p")))
         .contains(
             "@container bar scroll-state(stuck: top){", "@container bar (inline-size < 36rem){");
     assertThatIllegalArgumentException()
@@ -264,16 +299,10 @@ class CascadeTest {
             new Pulsing(Keyframes.FADE_IN),
             new Pulsing(Keyframes.FADE_IN));
 
-    var buttons = page.elements("button");
-    var interactive = CssBlocks.generatedClass(buttons.get(0).className(), "i-");
-    var container = CssBlocks.generatedClass(buttons.get(0).className(), "cq-");
-    assertThat(buttons.get(1).className()).isEqualTo(buttons.get(0).className());
-    assertThat(CssBlocks.generatedClass(buttons.get(2).className(), "i-"))
-        .isNotEqualTo(interactive);
-    assertThat(CssBlocks.generatedClass(buttons.get(2).className(), "cq-")).isEqualTo(container);
-    assertThat(page.css())
-        .containsOnlyOnce("." + interactive + "{")
-        .containsOnlyOnce("." + container + "{");
+    var buttons = page.elements("button").eachAttr("class");
+    assertThat(buttons.get(1)).isEqualTo(buttons.get(0));
+    assertThat(buttons.get(2)).isNotEqualTo(buttons.get(0));
+    assertThat(page.css()).containsOnlyOnce("." + buttons.get(0) + "{");
     var scopes = page.elements("[data-scope]").eachAttr("data-scope");
     assertThat(scopes).hasSize(2).containsOnly(scopes.getFirst());
     assertThat(page.css()).containsOnlyOnce("[data-scope=\"" + scopes.getFirst() + "\"]");
@@ -300,8 +329,8 @@ class CascadeTest {
             section().animation(reveal).child(p().text("One")),
             section().animation(reveal).child(p().text("Two")));
 
-    var rule = page.ruleOf(page.element("section"), "i-");
-    assertThat(rule).startsWith(MOTION_OK).endsWith("}");
+    var rule = page.ruleOf(page.element("section"));
+    assertThat(rule).startsWith(MOTION_OK);
     var animated = properties(CssBlocks.block(rule, MOTION_OK));
     assertThat(animated.getFirst()).isEqualTo("animation");
     assertThat(animated).containsAll(longhands);
@@ -358,13 +387,6 @@ class CascadeTest {
         .toList();
   }
 
-  /// The layer names of the stylesheet's `@layer` order statement.
-  private static List<String> layerOrder(String css) {
-    var start = css.indexOf("@layer ");
-    var statement = css.substring(start + "@layer ".length(), css.indexOf(';', start));
-    return Arrays.stream(statement.split(",")).map(String::strip).toList();
-  }
-
   private record Linked() implements Scope {
     @Override
     public void configureScope(ScopeStyle scope) {
@@ -399,7 +421,7 @@ class CascadeTest {
     }
   }
 
-  private record Wide(ContainerQuery wide) implements Scope {
+  private record Wide(Condition.Query wide) implements Scope {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope.on(

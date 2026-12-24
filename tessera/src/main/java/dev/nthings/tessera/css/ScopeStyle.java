@@ -2,6 +2,7 @@ package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.foundation.FluentBuilder;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /// The styles of one id scope: the `@scope` block around a [dev.nthings.tessera.core.Scope]'s root,
@@ -18,14 +19,14 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
   private final Map<String, Declarations> selectorRules = new LinkedHashMap<>();
   private final Map<Condition.Query, ScopeStyle> queryBlocks = new LinkedHashMap<>();
 
-  /// The conditions an enclosing block already requires.
-  private final Enclosing enclosing;
+  /// The conditions the enclosing blocks already require.
+  private final List<Condition> enclosing;
 
   ScopeStyle() {
-    this(Enclosing.NONE);
+    this(List.of());
   }
 
-  private ScopeStyle(Enclosing enclosing) {
+  private ScopeStyle(List<Condition> enclosing) {
     this.enclosing = enclosing;
   }
 
@@ -53,10 +54,10 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
   /// in first-use order. Inside a block for an equal query, the rules join the enclosing block.
   public ScopeStyle on(Condition.Query query, ScopeBlock rules) {
     rules.configure(
-        enclosing.enter(
-            query,
-            this,
-            inside -> queryBlocks.computeIfAbsent(query, _ -> new ScopeStyle(inside))));
+        enclosing.contains(query)
+            ? this
+            : queryBlocks.computeIfAbsent(
+                query, _ -> new ScopeStyle(Declarations.inside(enclosing, query))));
     return this;
   }
 

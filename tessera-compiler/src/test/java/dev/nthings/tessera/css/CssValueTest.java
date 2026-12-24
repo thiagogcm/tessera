@@ -33,12 +33,12 @@ class CssValueTest {
         argumentSet(
             "drop shadow with spread",
             Shadow.drop(CssLength.px(24), CssLength.px(48), CssLength.px(-12), scrim),
-            "0 24px 48px -12px oklch(0% 0 0 / 0.28)"),
+            "0px 24px 48px -12px oklch(0% 0 0 / 0.28)"),
         argumentSet(
             "inset shadow with spread and horizontal offset",
             Shadow.inset(CssLength.zero(), CssLength.px(6), CssLength.px(-2), scrim)
                 .offsetX(CssLength.px(3)),
-            "inset 3px 0 6px -2px oklch(0% 0 0 / 0.28)"),
+            "inset 3px 0px 6px -2px oklch(0% 0 0 / 0.28)"),
         argumentSet(
             "auto-fit tracks",
             TrackList.autoFit(CssLength.rem(16)),
@@ -50,7 +50,7 @@ class CssValueTest {
                 FontStack.named("SFMono-Regular"),
                 FontStack.named("Fira Code"),
                 FontStack.Generic.MONOSPACE),
-            "ui-monospace,SFMono-Regular,\"Fira Code\",monospace"),
+            "ui-monospace,\"SFMono-Regular\",\"Fira Code\",monospace"),
         argumentSet("quoted content", CssContent.text("a\"b"), "\"a\\22 b\""),
         argumentSet(
             "content with backslash and newline", CssContent.text("a\\b\nc"), "\"a\\5c b\\a c\""),
@@ -110,7 +110,7 @@ class CssValueTest {
   void contentVisibilityAutoReservesSize() {
     var page = renderMain(div().contentVisibilityAuto(CssLength.rem(20)).text("Section"));
 
-    assertThat(page.ruleOf(page.element("main > div"), "u-"))
+    assertThat(page.ruleOf(page.element("main > div")))
         .isEqualTo("content-visibility:auto;contain-intrinsic-block-size:auto 20rem");
   }
 

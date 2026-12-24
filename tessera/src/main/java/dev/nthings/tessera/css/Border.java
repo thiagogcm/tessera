@@ -3,7 +3,7 @@ package dev.nthings.tessera.css;
 /// A border or outline: a line, or `none`. Set it with [Styled#border(Border)], one of its
 /// side-specific border methods, or [Styled#outline(Border)]. Build values with the static
 /// factories.
-public sealed interface Border extends CssValue permits Borders.Line, Borders.None {
+public sealed interface Border extends CssValue permits CssText {
 
   /// Line style of a border, such as `solid`.
   enum LineStyle implements CssKeyword {
@@ -15,12 +15,12 @@ public sealed interface Border extends CssValue permits Borders.Line, Borders.No
 
   /// `none`: no border or outline.
   static Border none() {
-    return Borders.None.INSTANCE;
+    return new CssText("none");
   }
 
   /// `<width> <style> <color>`.
   static Border of(CssLength width, LineStyle style, CssColor color) {
-    return new Borders.Line(width, style, color);
+    return new CssText(width.toCss() + " " + style.toCss() + " " + color.toCss());
   }
 
   /// `<width> solid <color>`.

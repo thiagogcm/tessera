@@ -1,7 +1,6 @@
 package dev.nthings.tessera.css;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 /// The tracks of `grid-template-columns` or `grid-template-rows`. Applied with
 /// [Styled#gridColumns(TrackList)] or [Styled#gridRows(TrackList)].
@@ -28,23 +27,17 @@ public record TrackList(List<GridTrack> tracks) implements CssValue {
   /// `repeat(auto-fit, minmax(min(100%, <minWidth>), 1fr))`: as many tracks as fit, each at least
   /// `minWidth` and never wider than the container.
   public static TrackList autoFit(CssLength minWidth) {
-    var floor = CssLength.min(CssLength.pct(100), minWidth);
-    return of(
-        new GridTracks.AutoFit(
-            List.of(GridTrack.minmax(GridTrack.length(floor), GridTrack.fr(1)))));
+    var track = GridTrack.minmax(CssLength.min(CssLength.pct(100), minWidth), GridTrack.fr(1));
+    return of(new CssText("repeat(auto-fit, " + track.toCss() + ")"));
   }
 
   /// `subgrid`: inherits the tracks of the parent grid.
   public static TrackList subgrid() {
-    return new TrackList(List.of(GridTracks.Keyword.SUBGRID));
+    return of(new CssText("subgrid"));
   }
 
   @Override
   public String toCss() {
-    return joined(tracks);
-  }
-
-  static String joined(List<GridTrack> tracks) {
-    return tracks.stream().map(GridTrack::toCss).collect(Collectors.joining(" "));
+    return CssText.joined(" ", tracks);
   }
 }

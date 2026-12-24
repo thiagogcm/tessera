@@ -103,10 +103,9 @@ class BackendParityTest {
     var page = Compiler.forPage().compile(PageDocument.of("Springs", content));
 
     assertThat(live)
-        .filteredOn(rule ->
-            Stream.of("interactive", "container", "components")
-                .anyMatch(layer -> rule.startsWith("@layer " + layer + "{")))
-        .hasSize(3)
+        .filteredOn(
+            rule -> rule.startsWith("@layer utilities{") || rule.startsWith("@layer components{"))
+        .hasSize(2)
         .allSatisfy(rule ->
             assertThat(page.css())
                 .contains(rule.substring(rule.indexOf('{') + 1, rule.length() - 1)));

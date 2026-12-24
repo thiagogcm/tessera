@@ -329,9 +329,7 @@ class ThemeContrastTest {
                 .startsWith("the solid success label color (#ffffff) on --status-success (")
                 .contains("in the light scheme, below the WCAG AA minimum of 4.5:1");
             assertThat(diagnostic.fix())
-                .isEqualTo(
-                    "Darken --status-success in the light scheme until the solid success label"
-                        + " color on it reaches 4.5:1.");
+                .isEqualTo("To reach 4.5:1 in the light scheme, darken --status-success.");
           });
     }
 

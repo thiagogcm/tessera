@@ -1,5 +1,8 @@
 package dev.nthings.tessera.css;
 
+import static dev.nthings.tessera.css.StyleTarget.declarations;
+import static dev.nthings.tessera.css.StyleTarget.put;
+
 import dev.nthings.tessera.internal.foundation.Decimals;
 
 /// Spacing, background, borders, shadows, outlines, and form-control presentation. Part of
@@ -15,38 +18,32 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `padding-inline`. Removes [#ps(CssLength)] and [#pe(CssLength)].
   default SELF px(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_INLINE, length);
-    return self();
+    return put(this, CssProperty.PADDING_INLINE, length);
   }
 
   /// `padding-block`. Removes [#pt(CssLength)] and [#pb(CssLength)].
   default SELF py(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_BLOCK, length);
-    return self();
+    return put(this, CssProperty.PADDING_BLOCK, length);
   }
 
   /// `padding-block-start`.
   default SELF pt(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_BLOCK_START, length);
-    return self();
+    return put(this, CssProperty.PADDING_BLOCK_START, length);
   }
 
   /// `padding-block-end`.
   default SELF pb(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_BLOCK_END, length);
-    return self();
+    return put(this, CssProperty.PADDING_BLOCK_END, length);
   }
 
   /// `padding-inline-start`.
   default SELF ps(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_INLINE_START, length);
-    return self();
+    return put(this, CssProperty.PADDING_INLINE_START, length);
   }
 
   /// `padding-inline-end`.
   default SELF pe(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.PADDING_INLINE_END, length);
-    return self();
+    return put(this, CssProperty.PADDING_INLINE_END, length);
   }
 
   /// Margin on all sides: [#mx(CssLength)] and [#my(CssLength)].
@@ -56,92 +53,78 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `margin-inline`. Removes [#ms(CssLength)] and [#me(CssLength)].
   default SELF mx(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_INLINE, length);
-    return self();
+    return put(this, CssProperty.MARGIN_INLINE, length);
   }
 
   /// `margin-block`. Removes [#mt(CssLength)] and [#mb(CssLength)].
   default SELF my(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_BLOCK, length);
-    return self();
+    return put(this, CssProperty.MARGIN_BLOCK, length);
   }
 
   /// `margin-block-start`.
   default SELF mt(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_BLOCK_START, length);
-    return self();
+    return put(this, CssProperty.MARGIN_BLOCK_START, length);
   }
 
   /// `margin-block-end`.
   default SELF mb(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_BLOCK_END, length);
-    return self();
+    return put(this, CssProperty.MARGIN_BLOCK_END, length);
   }
 
   /// `margin-inline-start`.
   default SELF ms(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_INLINE_START, length);
-    return self();
+    return put(this, CssProperty.MARGIN_INLINE_START, length);
   }
 
   /// `margin-inline-end`.
   default SELF me(CssLength length) {
-    StyleTarget.declarations(this).put(CssProperty.MARGIN_INLINE_END, length);
-    return self();
+    return put(this, CssProperty.MARGIN_INLINE_END, length);
   }
 
   /// `background` set to a single color.
   default SELF bg(CssColor color) {
-    StyleTarget.declarations(this).put(CssProperty.BACKGROUND, color);
-    return self();
+    return put(this, CssProperty.BACKGROUND, color);
   }
 
   /// Sets the background to a single soft-edged dot over a fill color.
   default SELF background(Background background) {
-    StyleTarget.declarations(this).put(CssProperty.BACKGROUND, background);
-    return self();
+    return put(this, CssProperty.BACKGROUND, background);
   }
 
   /// Sets the border on all four sides; [Border#none()] removes it and [Border#hairline(CssColor)]
   /// is the usual 1px divider. Removes [#borderColor(CssColor)] and the side borders.
   default SELF border(Border border) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER, border);
-    return self();
+    return put(this, CssProperty.BORDER, border);
   }
 
   /// `border-block-start`.
   default SELF borderBlockStart(Border border) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_BLOCK_START, border);
-    return self();
+    return put(this, CssProperty.BORDER_BLOCK_START, border);
   }
 
   /// `border-block-end`.
   default SELF borderBlockEnd(Border border) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_BLOCK_END, border);
-    return self();
+    return put(this, CssProperty.BORDER_BLOCK_END, border);
   }
 
   /// `border-inline-start`.
   default SELF borderInlineStart(Border border) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_INLINE_START, border);
-    return self();
+    return put(this, CssProperty.BORDER_INLINE_START, border);
   }
 
   /// `border-inline-end`.
   default SELF borderInlineEnd(Border border) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_INLINE_END, border);
-    return self();
+    return put(this, CssProperty.BORDER_INLINE_END, border);
   }
 
   /// `border-color` on all four sides. A side border keeps its own color whatever the call order.
   default SELF borderColor(CssColor color) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_COLOR, color);
-    return self();
+    return put(this, CssProperty.BORDER_COLOR, color);
   }
 
   /// Sets `border-collapse: separate` with zero `border-spacing`, for gapless table borders.
   default SELF borderSeparateZero() {
-    StyleTarget.declarations(this)
+    declarations(this)
         .put(CssProperty.BORDER_COLLAPSE, "separate")
         .put(CssProperty.BORDER_SPACING, CssLength.zero());
     return self();
@@ -149,26 +132,22 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `border-radius` on all corners.
   default SELF rounded(CssLength radius) {
-    StyleTarget.declarations(this).put(CssProperty.BORDER_RADIUS, radius);
-    return self();
+    return put(this, CssProperty.BORDER_RADIUS, radius);
   }
 
   /// Box shadow layers, first on top.
   default SELF shadow(Shadow first, Shadow... rest) {
-    StyleTarget.declarations(this).put(CssProperty.BOX_SHADOW, first, rest);
-    return self();
+    return put(this, CssProperty.BOX_SHADOW, first, rest);
   }
 
   /// `outline`; [Border#none()] removes it.
   default SELF outline(Border outline) {
-    StyleTarget.declarations(this).put(CssProperty.OUTLINE, outline);
-    return self();
+    return put(this, CssProperty.OUTLINE, outline);
   }
 
   /// `outline-offset`, the gap between the border edge and the outline.
   default SELF outlineOffset(CssLength offset) {
-    StyleTarget.declarations(this).put(CssProperty.OUTLINE_OFFSET, offset);
-    return self();
+    return put(this, CssProperty.OUTLINE_OFFSET, offset);
   }
 
   /// A 2px outline in `accent`, offset 2px from the border edge.
@@ -178,32 +157,27 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `opacity`, from 0 (transparent) to 1 (opaque).
   default SELF opacity(double value) {
-    StyleTarget.declarations(this).put(CssProperty.OPACITY, Decimals.format(value));
-    return self();
+    return put(this, CssProperty.OPACITY, Decimals.format(value));
   }
 
   /// `accent-color`, the tint of checkboxes, radios, range inputs and progress bars.
   default SELF accentColor(CssColor color) {
-    StyleTarget.declarations(this).put(CssProperty.ACCENT_COLOR, color);
-    return self();
+    return put(this, CssProperty.ACCENT_COLOR, color);
   }
 
   /// `appearance`: [Appearance#NONE] drops native control rendering, and [Appearance#BASE_SELECT]
   /// opts a `<select>` into the stylable base rendering.
   default SELF appearance(Appearance appearance) {
-    StyleTarget.declarations(this).put(CssProperty.APPEARANCE, appearance);
-    return self();
+    return put(this, CssProperty.APPEARANCE, appearance);
   }
 
   /// `resize`: which axes the user can drag to resize the element, such as a `<textarea>`.
   default SELF resize(Resize axes) {
-    StyleTarget.declarations(this).put(CssProperty.RESIZE, axes);
-    return self();
+    return put(this, CssProperty.RESIZE, axes);
   }
 
   /// Emits `field-sizing: content`: form controls grow with their content.
   default SELF fieldSizingContent() {
-    StyleTarget.declarations(this).put(CssProperty.FIELD_SIZING, "content");
-    return self();
+    return put(this, CssProperty.FIELD_SIZING, "content");
   }
 }

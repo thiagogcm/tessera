@@ -60,7 +60,7 @@ class SiteCompilationTest {
           .singleElement()
           .satisfies(link -> assertThat(link).hasAttribute("href", stylesheetPath(site)));
       assertThat(page.elements("style")).isEmpty();
-      var generated = CssBlocks.generatedClass(page.element("main").className(), "u-");
+      var generated = CssBlocks.generatedClass(page.element("main").className());
       assertThat(CssBlocks.classRule(stylesheet, generated)).isNotBlank();
     }
   }
@@ -282,7 +282,7 @@ class SiteCompilationTest {
 
     for (var route : List.of("/", "/about")) {
       var page = RenderedPage.of(site, route);
-      assertThat(page.ruleOf(page.element("h1"), "u-"))
+      assertThat(page.ruleOf(page.element("h1")))
           .contains("view-transition-name:page-title")
           .contains("view-transition-class:morph");
     }

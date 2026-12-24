@@ -6,8 +6,8 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ParentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.Container;
-import dev.nthings.tessera.css.ContainerQuery;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Tokens;
@@ -25,7 +25,7 @@ public final class Grid extends BuiltinComponent
 
   private static final Container GRID_CONTAINER =
       Container.named("tessera-grid", Container.Type.INLINE_SIZE);
-  private static final ContainerQuery MULTI_COLUMN = GRID_CONTAINER.atLeast(CssLength.rem(36));
+  private static final Condition.Query MULTI_COLUMN = GRID_CONTAINER.atLeast(CssLength.rem(36));
 
   private final TrackList columns;
   private final boolean collapseOnNarrow;

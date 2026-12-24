@@ -25,7 +25,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
-import dev.nthings.tessera.css.FlexLayout;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
@@ -91,22 +90,17 @@ public final class GuideSite {
                 .p(Tokens.SPACE_8)
                 .children(
                     nav()
-                        .layout(
-                            FlexLayout.row(
-                                Tokens.SPACE_4, FlexLayout.Align.CENTER, FlexLayout.Wrap.WRAP))
+                        .flex()
+                        .flexWrap()
+                        .itemsCenter()
+                        .gap(Tokens.SPACE_4)
                         .ariaLabel("Site navigation")
                         .children(
                             a("/").text("Home"),
                             a("/guide/").text("Guide"),
                             search.triggerButton()),
                     h1().text(title)))
-        .child(
-            DocumentElement.of(
-                    div()
-                        .layout(
-                            FlexLayout.column(
-                                Tokens.SPACE_4, FlexLayout.Align.STRETCH, FlexLayout.Wrap.NOWRAP)))
-                .children(body))
+        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4)).children(body))
         .child(Documents.deferred(search, 10));
   }
 

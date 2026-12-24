@@ -1,7 +1,6 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// One `box-shadow` layer, applied with [Styled#shadow]. Build it with [#drop] for a shadow cast
@@ -14,29 +13,14 @@ import org.jspecify.annotations.Nullable;
 ///     Shadow.inset(CssLength.px(1), CssLength.zero(), Tokens.SURFACE_SUBTLE));
 /// ```
 @CheckReturnValue
-public final class Shadow implements CssValue {
-
-  private final boolean inset;
-  private final CssLength offsetX;
-  private final CssLength offsetY;
-  private final CssLength blur;
-  private final @Nullable CssLength spread;
-  private final CssColor color;
-
-  private Shadow(
-      boolean inset,
-      CssLength offsetX,
-      CssLength offsetY,
-      CssLength blur,
-      @Nullable CssLength spread,
-      CssColor color) {
-    this.inset = inset;
-    this.offsetX = offsetX;
-    this.offsetY = offsetY;
-    this.blur = blur;
-    this.spread = spread;
-    this.color = color;
-  }
+public record Shadow(
+    boolean inset,
+    CssLength offsetX,
+    CssLength offsetY,
+    CssLength blur,
+    @Nullable CssLength spread,
+    CssColor color)
+    implements CssValue {
 
   /// A drop shadow without spread, as `0 <offsetY> <blur> <color>`.
   public static Shadow drop(CssLength offsetY, CssLength blur, CssColor color) {
@@ -81,26 +65,5 @@ public final class Shadow implements CssValue {
       css.append(' ').append(spread.toCss());
     }
     return css.append(' ').append(color.toCss()).toString();
-  }
-
-  @Override
-  public boolean equals(@Nullable Object other) {
-    return other instanceof Shadow shadow
-        && inset == shadow.inset
-        && offsetX.equals(shadow.offsetX)
-        && offsetY.equals(shadow.offsetY)
-        && blur.equals(shadow.blur)
-        && Objects.equals(spread, shadow.spread)
-        && color.equals(shadow.color);
-  }
-
-  @Override
-  public int hashCode() {
-    return Objects.hash(inset, offsetX, offsetY, blur, spread, color);
-  }
-
-  @Override
-  public String toString() {
-    return "Shadow(" + toCss() + ")";
   }
 }

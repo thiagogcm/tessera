@@ -14,7 +14,6 @@ import dev.nthings.tessera.internal.view.ViewExpansion;
 import dev.nthings.tessera.internal.view.ViewNode;
 import dev.nthings.tessera.internal.view.ViewScope;
 import dev.nthings.tessera.internal.view.ViewValidation;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -151,9 +150,7 @@ public final class ViewRenderer {
 
     @Override
     protected Map<String, String> liveDeclarations(Declarations live, Declarations into) {
-      var values = new LinkedHashMap<String, String>();
-      styles.registerLive(live, values, into);
-      return values;
+      return styles.registerLive(live, into);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.css;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /// The built-in design tokens. Components and authoring code reference them as values (each is
@@ -8,17 +9,23 @@ import java.util.List;
 /// body tokens until a theme overrides them.
 public final class Tokens {
 
+  /// Every built-in token, in declaration order, which is the order [Theme#defaults()] emits them.
+  static final List<DesignToken<?>> ALL = new ArrayList<>();
+
   public static final DesignToken.FontFamily FONT_BODY =
-      new DesignToken.FontFamily(
-          "font-body", FontStack.of(FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF));
+      token(
+          new DesignToken.FontFamily(
+              "font-body",
+              FontStack.of(FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF)));
   public static final DesignToken.FontFamily FONT_MONO =
-      new DesignToken.FontFamily(
-          "font-mono",
-          FontStack.of(
-              FontStack.Generic.UI_MONOSPACE,
-              FontStack.named("SFMono-Regular"),
-              FontStack.named("Consolas"),
-              FontStack.Generic.MONOSPACE));
+      token(
+          new DesignToken.FontFamily(
+              "font-mono",
+              FontStack.of(
+                  FontStack.Generic.UI_MONOSPACE,
+                  FontStack.named("SFMono-Regular"),
+                  FontStack.named("Consolas"),
+                  FontStack.Generic.MONOSPACE)));
   public static final DesignToken.Length FONT_SIZE_XS = length("font-size-xs", 0.75);
   public static final DesignToken.Length FONT_SIZE_SM = length("font-size-sm", 0.875);
   public static final DesignToken.Length FONT_SIZE_MD = length("font-size-md", 1);
@@ -27,7 +34,7 @@ public final class Tokens {
   public static final DesignToken.Length FONT_SIZE_2XL = length("font-size-2xl", 1.5);
   public static final DesignToken.Number LINE_HEIGHT_BODY = number("line-height-body", 1.5);
   public static final DesignToken.Length TRACKING_NORMAL =
-      new DesignToken.Length("tracking-normal", CssLength.zero());
+      token(new DesignToken.Length("tracking-normal", CssLength.zero()));
   public static final DesignToken.Number DENSITY = number("density", 1);
   public static final DesignToken.Length CONTROL_PADDING_INLINE =
       space("control-padding-inline", 0.875);
@@ -49,22 +56,22 @@ public final class Tokens {
   public static final DesignToken.Length RADIUS_LG = length("radius-lg", 0.5);
   public static final DesignToken.Length RADIUS_XL = length("radius-xl", 0.75);
   public static final DesignToken.Length RADIUS_FULL =
-      new DesignToken.Length("radius-full", CssLength.px(9999));
+      token(new DesignToken.Length("radius-full", CssLength.px(9999)));
 
   public static final DesignToken.FontFamily CONTROL_FAMILY =
-      new DesignToken.FontFamily("control-family", FontStack.of(FONT_BODY));
+      token(new DesignToken.FontFamily("control-family", FONT_BODY));
   public static final DesignToken.Length CONTROL_FONT_SIZE =
-      new DesignToken.Length("control-font-size", FONT_SIZE_SM);
+      token(new DesignToken.Length("control-font-size", FONT_SIZE_SM));
   public static final DesignToken.Number CONTROL_LINE_HEIGHT =
-      new DesignToken.Number("control-line-height", LINE_HEIGHT_BODY);
+      token(new DesignToken.Number("control-line-height", LINE_HEIGHT_BODY));
   public static final DesignToken.Length CONTROL_TRACKING =
-      new DesignToken.Length("control-tracking", TRACKING_NORMAL);
+      token(new DesignToken.Length("control-tracking", TRACKING_NORMAL));
   public static final DesignToken.Duration CONTROL_FEEDBACK_DURATION =
-      new DesignToken.Duration("control-feedback-duration", CssDuration.ms(150));
+      token(new DesignToken.Duration("control-feedback-duration", CssDuration.ms(150)));
   public static final DesignToken.Duration OVERLAY_DURATION =
-      new DesignToken.Duration("overlay-duration", CssDuration.ms(200));
+      token(new DesignToken.Duration("overlay-duration", CssDuration.ms(200)));
   public static final DesignToken.Duration DISCLOSURE_DURATION =
-      new DesignToken.Duration("disclosure-duration", CssDuration.ms(250));
+      token(new DesignToken.Duration("disclosure-duration", CssDuration.ms(250)));
 
   public static final DesignToken.Color SURFACE_CANVAS =
       adaptive("surface-canvas", 99, 0.005, 260, 14, 0.015, 260);
@@ -105,7 +112,7 @@ public final class Tokens {
   public static final DesignToken.Color STATUS_INFO_TEXT =
       tintText("status-info-text", STATUS_INFO, 38, 0.14, 84, 0.12);
   public static final DesignToken.Color CONTROL_FG =
-      new DesignToken.Color("control-fg", TEXT_PRIMARY);
+      token(new DesignToken.Color("control-fg", TEXT_PRIMARY));
 
   /// Syntax colors of highlighted `CodeBlock` source, each readable on cards and highlighted lines.
   public static final DesignToken.Color SYNTAX_COMMENT =
@@ -128,99 +135,25 @@ public final class Tokens {
   public static final DesignToken.Color SYNTAX_META =
       adaptive("syntax-meta", 48, 0.15, 345, 78, 0.12, 345);
 
-  /// Every built-in token, in the order [Theme#defaults()] emits them.
-  static final List<DesignToken<?>> ALL =
-      List.of(
-          FONT_BODY,
-          FONT_MONO,
-          FONT_SIZE_XS,
-          FONT_SIZE_SM,
-          FONT_SIZE_MD,
-          FONT_SIZE_LG,
-          FONT_SIZE_XL,
-          FONT_SIZE_2XL,
-          LINE_HEIGHT_BODY,
-          TRACKING_NORMAL,
-          DENSITY,
-          CONTROL_PADDING_INLINE,
-          SPACE_0_5,
-          SPACE_1_5,
-          SPACE_2_5,
-          SPACE_3_5,
-          SPACE_1,
-          SPACE_2,
-          SPACE_3,
-          SPACE_4,
-          SPACE_5,
-          SPACE_6,
-          SPACE_8,
-          SPACE_10,
-          SPACE_12,
-          RADIUS_SM,
-          RADIUS_MD,
-          RADIUS_LG,
-          RADIUS_XL,
-          RADIUS_FULL,
-          CONTROL_FAMILY,
-          CONTROL_FONT_SIZE,
-          CONTROL_LINE_HEIGHT,
-          CONTROL_TRACKING,
-          CONTROL_FEEDBACK_DURATION,
-          OVERLAY_DURATION,
-          DISCLOSURE_DURATION,
-          SURFACE_CANVAS,
-          SURFACE_CARD,
-          SURFACE_SUBTLE,
-          TEXT_PRIMARY,
-          TEXT_MUTED,
-          ACCENT_PRIMARY,
-          ACCENT_TEXT,
-          BORDER_SUBTLE,
-          STATUS_SUCCESS,
-          STATUS_SUCCESS_TEXT,
-          STATUS_WARNING,
-          STATUS_WARNING_TEXT,
-          STATUS_DANGER,
-          STATUS_DANGER_TEXT,
-          STATUS_INFO,
-          STATUS_INFO_TEXT,
-          CONTROL_FG,
-          SYNTAX_COMMENT,
-          SYNTAX_KEYWORD,
-          SYNTAX_STRING,
-          SYNTAX_CONSTANT,
-          SYNTAX_TYPE,
-          SYNTAX_FUNCTION,
-          SYNTAX_PROPERTY,
-          SYNTAX_TAG,
-          SYNTAX_META);
-
-  /// The syntax colors of highlighted code.
-  static final List<DesignToken.Color> SYNTAX =
-      List.of(
-          SYNTAX_COMMENT,
-          SYNTAX_KEYWORD,
-          SYNTAX_STRING,
-          SYNTAX_CONSTANT,
-          SYNTAX_TYPE,
-          SYNTAX_FUNCTION,
-          SYNTAX_PROPERTY,
-          SYNTAX_TAG,
-          SYNTAX_META);
-
   private Tokens() {}
 
+  /// Lists `token` in [#ALL].
+  private static <T extends DesignToken<?>> T token(T token) {
+    ALL.add(token);
+    return token;
+  }
+
   private static DesignToken.Number number(String name, double value) {
-    return new DesignToken.Number(name, CssNumber.of(value));
+    return token(new DesignToken.Number(name, CssNumber.of(value)));
   }
 
   private static DesignToken.Length length(String name, double rem) {
-    return new DesignToken.Length(name, CssLength.rem(rem));
+    return token(new DesignToken.Length(name, CssLength.rem(rem)));
   }
 
   /// A spacing length that scales with [#DENSITY].
   private static DesignToken.Length space(String name, double rem) {
-    return new DesignToken.Length(name, CssLength.rem(rem).times(DENSITY));
+    return token(new DesignToken.Length(name, CssLength.rem(rem).times(DENSITY)));
   }
 
   /// A scheme-aware text color derived from `source` at readable light/dark lightness and chroma.
@@ -231,11 +164,12 @@ public final class Tokens {
       double lightChroma,
       double darkLightness,
       double darkChroma) {
-    return new DesignToken.Color(
-        name,
-        CssColor.lightDark(
-            CssColor.sameHue(source, lightLightness, lightChroma),
-            CssColor.sameHue(source, darkLightness, darkChroma)));
+    return token(
+        new DesignToken.Color(
+            name,
+            CssColor.lightDark(
+                CssColor.sameHue(source, lightLightness, lightChroma),
+                CssColor.sameHue(source, darkLightness, darkChroma))));
   }
 
   private static DesignToken.Color adaptive(
@@ -246,10 +180,11 @@ public final class Tokens {
       double darkLightness,
       double darkChroma,
       double darkHue) {
-    return new DesignToken.Color(
-        name,
-        CssColor.lightDark(
-            CssColor.oklch(lightLightness, lightChroma, lightHue),
-            CssColor.oklch(darkLightness, darkChroma, darkHue)));
+    return token(
+        new DesignToken.Color(
+            name,
+            CssColor.lightDark(
+                CssColor.oklch(lightLightness, lightChroma, lightHue),
+                CssColor.oklch(darkLightness, darkChroma, darkHue))));
   }
 }

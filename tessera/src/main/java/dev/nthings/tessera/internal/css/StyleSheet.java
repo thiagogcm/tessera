@@ -1,25 +1,19 @@
 package dev.nthings.tessera.internal.css;
 
 import dev.nthings.tessera.css.Declarations;
-import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// Compiler-facing: the stylesheet of one page, site or live render. The compiler registers each
-/// element's typed styles and each id scope, receiving the class names or scope keys to emit, and
+/// element's typed styles and each id scope, receiving the class name or scope key to emit, and
 /// identical rules are deduplicated. [#render(Theme)] writes a document stylesheet with the layers
-/// in the order `reset, base, theme, components, utilities, container, interactive`.
+/// in the order of [#LAYER_ORDER].
 ///
 /// A live backend that mounts views inside a host page uses the embedded output instead: it
 /// declares [#LAYER_ORDER] once, inserts [#embeddedBaseRules(Theme)] once per mounted root and each
@@ -39,124 +33,60 @@ public final class StyleSheet {
 
   /// Backend-facing: the cascade layer order statement. An embedder keeps it ahead of every layered
   /// rule it inserts.
-  public static final String LAYER_ORDER =
-      "@layer reset, base, theme, components, utilities, container, interactive;";
+  public static final String LAYER_ORDER = "@layer reset, base, theme, components, utilities;";
 
-  /// Backend-facing: one self-contained rule of this stylesheet. Its `key` is short and identifies
-  /// the rule's text (a class name for element rules, and a selector, property name or the rule
-  /// itself for the others), so an embedder can keep the text it built for a key, compare renders
-  /// by key and build [#css()] only for rules it does not hold. The rule is `prefix + body +
-  /// suffix`, joined only when its text is needed.
-  public record Rule(
-      String key, @Nullable String layer, String prefix, String body, String suffix) {
-    public Rule(String key, @Nullable String layer, String rule) {
-      this(key, layer, "", rule, "");
-    }
-
-    /// The rule wrapped in its cascade layer; built on each call.
-    public String css() {
-      var rule = prefix + body + suffix;
-      return layer == null ? rule : "@layer " + layer + "{" + rule + "}";
-    }
-
-    void appendRule(StringBuilder into) {
-      into.append(prefix).append(body).append(suffix);
-    }
-  }
+  private static final String BASE = "base";
+  private static final String COMPONENTS = "components";
+  private static final String UTILITIES = "utilities";
 
   private static final String MOTION_SAFE = "@media (prefers-reduced-motion: no-preference){";
 
-  /// The cascade layers of registered rules, in the order [#embeddedRules()] lists them.
-  private enum Layer {
-    COMPONENTS("components"),
-    UTILITIES("utilities"),
-    INTERACTIVE("interactive"),
-    CONTAINER("container");
+  /// Backend-facing: one self-contained rule of this stylesheet, in `layer` or outside every layer
+  /// when it is null. Its `key` is short and identifies `text` (a class name for element rules, and
+  /// a selector, property name or the rule itself for the others), so an embedder can compare
+  /// renders by key and read [#css()] only for rules it does not hold.
+  public record Rule(String key, @Nullable String layer, String text) {
 
-    private final String cssName;
-
-    Layer(String cssName) {
-      this.cssName = cssName;
+    /// The rule wrapped in its cascade layer; built on each call.
+    public String css() {
+      return layer == null ? text : "@layer " + layer + "{" + text + "}";
     }
   }
 
-  /// The text of each registered rule by layer and key: a whole rule, or the body of a scope's
-  /// `@scope` block.
-  private final Map<Layer, Map<String, String>> rules = new EnumMap<>(Layer.class);
+  /// The registered rules by key, in first-registration order.
+  private final Map<String, Rule> rules = new LinkedHashMap<>();
 
-  private final Set<Keyframes> keyframes = new LinkedHashSet<>();
-  private final Set<String> transitionClasses = new LinkedHashSet<>();
-  private final Set<String> liveProperties = new LinkedHashSet<>();
-
-  /// The rule text of an earlier stylesheet, by layer and key, reused instead of serializing again.
-  private final Map<Layer, Map<String, String>> reused;
+  /// The rules of an earlier stylesheet, reused instead of serializing again.
+  private final Map<String, Rule> reused;
 
   /// Creates an empty stylesheet.
   public StyleSheet() {
-    this(Map.of());
+    this.reused = Map.of();
   }
 
   /// Backend-facing: creates an empty stylesheet for the render after `previous`'s, which reuses
-  /// the text `previous` built for every rule registered again. Keys are structural hashes of the
-  /// styles a rule serializes, so an equal key means equal text. Only `previous`'s own rules are
-  /// referenced, not those it reused from its predecessor, so a chain of renders keeps one render's
-  /// rules alive.
+  /// every rule of `previous` that is registered again. Element and scope keys are structural
+  /// hashes of the styles a rule serializes, so an equal key means equal text. Only `previous`'s
+  /// own rules are referenced, not those it reused from its predecessor, so a chain of renders
+  /// keeps one render's rules alive.
   public StyleSheet(StyleSheet previous) {
-    this(previous.rules);
+    this.reused = previous.rules;
   }
 
-  private StyleSheet(Map<Layer, Map<String, String>> reused) {
-    this.reused = reused;
-    for (var layer : Layer.values()) {
-      rules.put(layer, new LinkedHashMap<>());
+  /// Compiler-facing: registers an element's style and returns the `u-` class that references its
+  /// rule, or null for an unstyled element. The rule holds the style's plain declarations and nests
+  /// its conditional ones, so their order inside it settles the cascade. The class is named by a
+  /// structural hash of the style, and the rule is serialized only the first time this stylesheet
+  /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
+  /// too.
+  public @Nullable String registerElement(Declarations style) {
+    var body = CssAccess.get().element(style, this::registerKeyframes);
+    if (body == null) {
+      return null;
     }
-  }
-
-  /// Compiler-facing: registers an element's style and returns the class names that reference its
-  /// rules, in emission order (empty for an unstyled element): a `u-` class for the plain
-  /// declarations (`utilities` layer), an `i-` class for state, media and starting-style rules
-  /// (`interactive` layer), and one `cq-` class per container query (`container` layer). Each class
-  /// is named by a structural hash of its styles, and a rule is serialized only the first time this
-  /// stylesheet sees its class, unless the stylesheet it reuses built it. The keyframes the style
-  /// uses are registered too.
-  public List<String> registerElement(Declarations style) {
-    var css = CssAccess.get();
-    var utility = css.utility(style);
-    var conditional = css.collectConditional(style);
-    keyframes.addAll(conditional.keyframes());
-    var interactive = conditional.interactive();
-    if (interactive == null && conditional.containers().isEmpty()) {
-      return utility == null ? List.of() : List.of(register(Layer.UTILITIES, utility));
-    }
-    var classes = new ArrayList<String>(2 + conditional.containers().size());
-    if (utility != null) {
-      classes.add(register(Layer.UTILITIES, utility));
-    }
-    if (interactive != null) {
-      classes.add(register(Layer.INTERACTIVE, interactive));
-    }
-    for (var container : conditional.containers()) {
-      classes.add(register(Layer.CONTAINER, container));
-    }
-    return classes;
-  }
-
-  /// Registers `rule` in `layer` under `key`, serializing it unless this stylesheet or the one it
-  /// reuses already holds that key, and returns the key.
-  private String register(Layer layer, String key, CssAccess.Rule rule) {
-    Objects.requireNonNull(rules.get(layer))
-        .computeIfAbsent(
-            key,
-            k -> {
-              var previous = reused.get(layer);
-              var text = previous == null ? null : previous.get(k);
-              return text != null ? text : rule.css().get();
-            });
-    return key;
-  }
-
-  private String register(Layer layer, CssAccess.Rule rule) {
-    return register(layer, rule.key(), rule);
+    var className = "u-" + body.hash();
+    register(className, UTILITIES, () -> "." + className + "{" + body.css().get() + "}");
+    return className;
   }
 
   /// Compiler-facing: registers the styles of a scope named `scopeName`, which `configure` writes
@@ -167,74 +97,105 @@ public final class StyleSheet {
   /// IllegalArgumentException if `scopeName` is empty.
   public String registerScope(String scopeName, ScopeBlock configure) {
     var safeType = Fnv1a64.sanitizeIdentifier(scopeName);
-    var scope = CssAccess.get().collectScope(configure);
-    keyframes.addAll(scope.keyframes());
-    var rule = scope.rule();
-    return rule == null ? safeType : register(Layer.COMPONENTS, safeType + "-" + rule.key(), rule);
+    var body = CssAccess.get().scope(configure, this::registerKeyframes);
+    if (body == null) {
+      return safeType;
+    }
+    var scopeKey = safeType + "-" + body.hash();
+    var selector = "[data-scope=\"" + scopeKey + "\"]";
+    register(
+        selector,
+        COMPONENTS,
+        () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
+    return scopeKey;
+  }
+
+  private void registerKeyframes(String rule) {
+    register(rule, BASE, () -> rule);
   }
 
   /// Compiler-facing: records a view transition class whose group uses the shared 0.35s timing. The
   /// compiler passes the class of a `TransitionKey`, which the key has already validated, so it is
   /// emitted as given.
   public void registerTransitionClass(String transitionClass) {
-    transitionClasses.add(transitionClass);
+    var selector = "::view-transition-group(*." + transitionClass + ")";
+    register(
+        selector,
+        BASE,
+        () ->
+            MOTION_SAFE
+                + selector
+                + "{animation-duration:0.35s;"
+                + "animation-timing-function:cubic-bezier(0.2,0,0,1)}}");
   }
 
   /// Backend-facing: writes into `into` the declarations a live backend registers for an element's
   /// `live` styles. Each plain declaration of `live` reads its value from a `--tl-<property>`
   /// custom property, so the written declarations, and the rule registered for them, stay the same
-  /// however the values change. `values` receives every custom property the backend sets on the
-  /// element, with its current value: the generated ones and `live`'s own custom properties.
-  /// Embedded output declares the generated properties non-inheriting, so changing one restyles
-  /// only its element.
-  public void registerLive(Declarations live, Map<String, String> values, Declarations into) {
-    CssAccess.get().writeLiveShape(live, into, values, liveProperties::add);
+  /// however the values change. Returns every custom property the backend sets on the element, with
+  /// its current value: the generated ones and `live`'s own custom properties. Embedded output
+  /// declares the generated properties non-inheriting, so changing one restyles only its element.
+  public Map<String, String> registerLive(Declarations live, Declarations into) {
+    var values = new LinkedHashMap<String, String>();
+    CssAccess.get().writeLiveShape(live, into, values, this::registerLiveProperty);
+    return values;
+  }
+
+  private void registerLiveProperty(String name) {
+    register(name, null, () -> "@property " + name + "{syntax:\"*\";inherits:false}");
+  }
+
+  /// Registers the rule `text` writes in `layer` under `key`, unless this stylesheet already holds
+  /// that key, reusing the earlier stylesheet's rule when it has one.
+  private void register(String key, @Nullable String layer, Supplier<String> text) {
+    rules.computeIfAbsent(
+        key,
+        _ -> {
+          var previous = reused.get(key);
+          return previous != null ? previous : new Rule(key, layer, text.get());
+        });
   }
 
   /// Compiler-facing: merges another stylesheet's rules into this one, keeping first-registration
   /// order.
   public void mergeFrom(StyleSheet other) {
-    other.rules.forEach(
-        (layer, texts) -> texts.forEach(Objects.requireNonNull(rules.get(layer))::putIfAbsent));
-    keyframes.addAll(other.keyframes);
-    transitionClasses.addAll(other.transitionClasses);
-    liveProperties.addAll(other.liveProperties);
+    other.rules.forEach(rules::putIfAbsent);
   }
 
   /// Compiler-facing: renders the complete stylesheet, with `theme`'s tokens as the `:root` custom
   /// properties in `@layer theme`.
   public String render(Theme theme) {
-    // The base layer opens with fixed rules; the others are emitted only when they have rules.
-    var base = new StringBuilder();
-    var layers = new LinkedHashMap<String, StringBuilder>();
-    for (var layer :
-        List.of(Layer.COMPONENTS, Layer.UTILITIES, Layer.CONTAINER, Layer.INTERACTIVE)) {
-      layers.put(layer.cssName, new StringBuilder());
-    }
-    // A document declares no live properties, so it has no unlayered rules.
-    registeredRules(rule -> {
-      var layer = rule.layer();
-      if (layer != null) {
-        rule.appendRule(layer.equals("base") ? base : Objects.requireNonNull(layers.get(layer)));
-      }
-    });
-
-    var sb = new StringBuilder(2048);
-    sb.append(LAYER_ORDER).append('\n');
-    sb.append("@layer reset{").append(resetRules(null)).append("}\n");
-    sb.append("@layer base{")
+    var css = new StringBuilder(2048);
+    css.append(LAYER_ORDER)
+        .append("\n@layer reset{")
+        .append(resetRules(null))
+        .append("}\n@layer base{")
         .append(MOTION_SAFE)
         .append("@view-transition{navigation:auto}")
-        .append("::view-transition-old(root),::view-transition-new(root){animation-duration:0.2s}");
-    transitionClasses.forEach(cls -> sb.append(transitionGroupRule(cls)));
-    sb.append('}').append(baseRules(null)).append(base).append("}\n");
-    sb.append("@layer theme{:root{").append(tokenDeclarations(theme)).append("}}\n");
-    layers.forEach((layer, rules) -> {
-      if (!rules.isEmpty()) {
-        sb.append("@layer ").append(layer).append('{').append(rules).append("}\n");
+        .append("::view-transition-old(root),::view-transition-new(root){animation-duration:0.2s}}")
+        .append(baseRules(null))
+        .append(rulesIn(BASE))
+        .append("}\n@layer theme{:root{")
+        .append(tokenDeclarations(theme))
+        .append("}}\n");
+    for (var layer : List.of(COMPONENTS, UTILITIES)) {
+      var registered = rulesIn(layer);
+      if (!registered.isEmpty()) {
+        css.append("@layer ").append(layer).append('{').append(registered).append("}\n");
       }
-    });
-    return sb.toString();
+    }
+    return css.toString();
+  }
+
+  /// The text of the rules registered in `layer`, in first-registration order.
+  private String rulesIn(String layer) {
+    var text = new StringBuilder();
+    for (var rule : rules.values()) {
+      if (layer.equals(rule.layer())) {
+        text.append(rule.text());
+      }
+    }
+    return text.toString();
   }
 
   /// Backend-facing: the reset, base and theme rules of a root embedded in a host page rather than
@@ -263,46 +224,7 @@ public final class StyleSheet {
   /// Cross-document navigation transitions are omitted; live property registrations come as
   /// `@property` rules.
   public List<Rule> embeddedRules() {
-    var rules = new ArrayList<Rule>();
-    for (var cls : transitionClasses) {
-      rules.add(
-          new Rule(
-              "::view-transition-group(*." + cls + ")",
-              "base",
-              MOTION_SAFE,
-              transitionGroupRule(cls),
-              "}"));
-    }
-    registeredRules(rules::add);
-    return rules;
-  }
-
-  /// Every rule registered here except transition timings, which each output places itself, in
-  /// emission order: keyframes, live property registrations (unlayered), then the component,
-  /// utility, interactive and container rules.
-  private void registeredRules(Consumer<Rule> sink) {
-    var css = CssAccess.get();
-    keyframes.forEach(keyframesRule -> {
-      var rule = css.keyframesRule(keyframesRule);
-      sink.accept(new Rule(rule, "base", rule));
-    });
-    liveProperties.forEach(name ->
-        sink.accept(new Rule(name, null, "@property ", name, "{syntax:\"*\";inherits:false}")));
-    rules.forEach((layer, texts) ->
-        texts.forEach((key, text) -> {
-          if (layer == Layer.COMPONENTS) {
-            var selector = "[data-scope=\"" + key + "\"]";
-            sink.accept(
-                new Rule(
-                    selector,
-                    layer.cssName,
-                    "@scope (" + selector + ") to (:scope [data-scope] > *){",
-                    text,
-                    "}"));
-          } else {
-            sink.accept(new Rule(key, layer.cssName, text));
-          }
-        }));
+    return List.copyOf(rules.values());
   }
 
   /// The reset rules beneath `host`, an embedded root's selector, or of the whole document when
@@ -324,9 +246,7 @@ public final class StyleSheet {
             + within(host, "*::after")
             + "{box-sizing:border-box;margin:0;padding:0}";
     var media = within(host, "img,svg,video") + "{max-inline-size:100%;block-size:auto}";
-    // The rules set disjoint properties, so their order, kept from each output's history, does not
-    // affect the cascade.
-    return host == null ? boxes + root + media : root + boxes + media;
+    return root + boxes + media;
   }
 
   /// The base rules beneath `host`, an embedded root's selector, or of the whole document when
@@ -348,12 +268,6 @@ public final class StyleSheet {
       return selectors;
     }
     return host + " " + (selectors.indexOf(',') < 0 ? selectors : ":is(" + selectors + ")");
-  }
-
-  private static String transitionGroupRule(String transitionClass) {
-    return "::view-transition-group(*."
-        + transitionClass
-        + "){animation-duration:0.35s;animation-timing-function:cubic-bezier(0.2,0,0,1)}";
   }
 
   /// Backend-facing: a content-addressed key of `theme`'s values, the [#THEME_ATTRIBUTE] value of

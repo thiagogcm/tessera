@@ -140,10 +140,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
                   c.select(
                           ":scope > .doc-grid",
                           s ->
-                              s.gridColumns(
-                                      TrackList.of(
-                                          GridTrack.flexible(),
-                                          GridTrack.length(CssLength.rem(15))))
+                              s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(15)))
                                   .itemsStart()
                                   .gap(Tokens.SPACE_10))
                       .select(

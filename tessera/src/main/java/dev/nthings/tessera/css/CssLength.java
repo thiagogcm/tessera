@@ -2,38 +2,31 @@ package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 
-/// A CSS length: a dimension (`px`, `rem`, ...), `0`, `auto`, `clamp()` from [#fluid], `min()` or
+/// A CSS length: a dimension (`px`, `rem`, ...), `auto`, `clamp()` from [#fluid], `min()` or
 /// `max()`, `calc()` from [#plus], [#minus], [#times], and [#dividedBy], `anchor()` from [#anchor],
 /// or a length token ([DesignToken.Length]). Build values with the static factories.
 @CheckReturnValue
-public sealed interface CssLength extends CssValue
-    permits CssLengths.Dimension,
-        CssLengths.Keyword,
-        CssLengths.Fluid,
-        CssLengths.Sum,
-        CssLengths.Scaled,
-        CssLengths.Extremum,
-        CssLengths.Anchor,
-        DesignToken.Length {
+public sealed interface CssLength extends CssValue, GridTrack
+    permits CssText, CssPercentage, DesignToken.Length {
 
   /// `calc(this + other)`.
   default CssLength plus(CssLength other) {
-    return new CssLengths.Sum(this, other, false);
+    return calc(this, " + ", operand(other));
   }
 
   /// `calc(this - other)`.
   default CssLength minus(CssLength other) {
-    return new CssLengths.Sum(this, other, true);
+    return calc(this, " - ", operand(other));
   }
 
   /// `calc(this * factor)`.
   default CssLength times(CssNumber factor) {
-    return new CssLengths.Scaled(this, factor, false);
+    return calc(this, " * ", factor.toCss());
   }
 
   /// `calc(this / divisor)`.
   default CssLength dividedBy(CssNumber divisor) {
-    return new CssLengths.Scaled(this, divisor, true);
+    return calc(this, " / ", divisor.toCss());
   }
 
   /// Edge of the position anchor that `anchor()` resolves to.
@@ -50,77 +43,88 @@ public sealed interface CssLength extends CssValue
 
   /// A length in pixels, such as `12px`.
   static CssLength px(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.PX);
+    return CssText.of(value, "px");
   }
 
   /// A length in root font sizes, such as `1rem`.
   static CssLength rem(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.REM);
+    return CssText.of(value, "rem");
   }
 
   /// A length in the element's font size, such as `1em`.
   static CssLength em(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.EM);
+    return CssText.of(value, "em");
   }
 
   /// A length in the width of the `0` glyph, such as `2ch`.
   static CssLength ch(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.CH);
+    return CssText.of(value, "ch");
   }
 
   /// A multiple of the element's computed line height, such as `1.5lh`.
   static CssLength lh(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.LH);
+    return CssText.of(value, "lh");
   }
 
   /// A percentage, such as `50%`.
   static CssLength pct(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.PERCENT);
+    return new CssPercentage(value);
   }
 
   /// A percentage of the nearest query container's inline size, such as `50cqi`.
   static CssLength cqi(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.CQI);
+    return CssText.of(value, "cqi");
   }
 
   /// A percentage of the dynamic viewport height, such as `100dvh`.
   static CssLength dvh(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.DVH);
+    return CssText.of(value, "dvh");
   }
 
   /// A percentage of the dynamic viewport width, such as `100dvw`.
   static CssLength dvw(double value) {
-    return new CssLengths.Dimension(value, CssLengths.Unit.DVW);
+    return CssText.of(value, "dvw");
   }
 
-  /// `0`, valid wherever a length is.
+  /// `0px`, valid wherever a length is, including inside `calc()`.
   static CssLength zero() {
-    return CssLengths.Keyword.ZERO;
+    return px(0);
   }
 
   /// `auto`. Not valid for padding or gap; the methods that take those do not reject it.
   static CssLength auto() {
-    return CssLengths.Keyword.AUTO;
+    return new CssText("auto");
   }
 
   /// `clamp(min, preferred, max)`: `preferred`, kept between `min` and `max`.
   static CssLength fluid(CssLength min, CssLength preferred, CssLength max) {
-    return new CssLengths.Fluid(min, preferred, max);
+    return CssText.function("clamp", min, preferred, max);
   }
 
   /// `min(first, second)`.
   static CssLength min(CssLength first, CssLength second) {
-    return new CssLengths.Extremum(first, second, false);
+    return CssText.function("min", first, second);
   }
 
   /// `max(first, second)`.
   static CssLength max(CssLength first, CssLength second) {
-    return new CssLengths.Extremum(first, second, true);
+    return CssText.function("max", first, second);
   }
 
   /// `anchor(side)`: an edge of the position anchor, for inset properties such as
   /// [Styled#insetBlockStart(CssLength)].
   static CssLength anchor(AnchorSide side) {
-    return new CssLengths.Anchor(side);
+    return CssText.function("anchor", side);
+  }
+
+  private static CssLength calc(CssLength left, String operator, String right) {
+    return new CssText("calc(" + operand(left) + operator + right + ")");
+  }
+
+  /// The form of `length` as an operand inside `calc()`. A nested calculation keeps its
+  /// parentheses, so nesting keeps evaluation order.
+  private static String operand(CssLength length) {
+    var css = length.toCss();
+    return css.startsWith("calc(") ? css.substring("calc".length()) : css;
   }
 }

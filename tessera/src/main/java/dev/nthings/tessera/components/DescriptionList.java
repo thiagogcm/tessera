@@ -51,8 +51,7 @@ public final class DescriptionList extends BuiltinComponent
             .grid()
             .gridColumns(
                 TrackList.of(
-                    GridTrack.minmax(GridTrack.length(CssLength.rem(8)), GridTrack.maxContent()),
-                    GridTrack.fr(1)))
+                    GridTrack.minmax(CssLength.rem(8), GridTrack.maxContent()), GridTrack.fr(1)))
             .gap(Tokens.SPACE_3);
     for (var entry : terms) {
       dl.children(

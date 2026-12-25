@@ -5,7 +5,7 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 | Directory | Holds |
 | --- | --- |
 | `lab` | The design tokens and the benches of adf4j and otlp4j. It is compiled twice: for the JVM, which writes the benches into their pages, and to WebAssembly, one file for each bench, which runs them there |
-| `site` | The pages, the diagrams and the content |
+| `site` | The pages, the diagrams, the model for the post about verification and the content |
 | `worker` | The Cloudflare Worker that serves the files and fetches public Confluence pages for the bench |
 
 ## Build
@@ -55,6 +55,10 @@ The table rows of `public-api.md` that name types and link to one page say which
 `/projects/<project>/types/` lists what a project offers: the public types in the packages that its modules export to everyone, with their declarations, members and sealed families. Each type leads to its line in the repository, to the page that explains it and to the pages with an example that uses it. The compiler reads all of this from the documented commit while the site is built. A project whose code has no modules has no such page.
 
 A type or member that has no documentation in the code has none on the page either. Types that only the build of the project generates are missing.
+
+## The loop in the post about verification
+
+Below "Code Is Cheap. Verification Is Not", a small model of the ecosystem in the post has a server with a defect that the reader picks. The build of the site runs `dev.nthings.site.ecosystem` once for each defect and publishes the calls, the checks and the claims that it recorded, so the page needs neither a script nor a download for them. The tests hold the model to what the page says: the server passes its own checks with every defect, and the complete flow finds each defect. The model is not Atacama, and the text of the post is unchanged.
 
 ## Content
 

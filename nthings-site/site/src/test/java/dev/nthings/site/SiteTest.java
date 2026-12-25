@@ -46,6 +46,10 @@ class SiteTest {
         content,
         "blog/first.md",
         "---\ntitle: First\ndescription: A post.\npubDate: 2026-01-02\ntags: [Java]\n---\nHello.\n");
+    write(
+        content,
+        "blog/code-is-cheap-verification-is-not.md",
+        "---\ntitle: Verification\ndescription: A post.\npubDate: 2026-01-03\ntags: [Java]\n---\nHi.\n");
     commit(content);
 
     var upstream = directory.resolve("upstream/adf4j");
@@ -252,6 +256,19 @@ class SiteTest {
     assertThat(gate.select("li").eachText())
         .containsExactly("void open() Opens it.", "static <T> Gate<T> of(T value)");
     assertThat(page("/projects/otlp4j/start")).contains("href=\"/projects/otlp4j/types/\"");
+  }
+
+  @Test
+  @DisplayName("the post about verification shows one recorded run for each defect")
+  void showsRuns() {
+    var post = Jsoup.parse(page("/blog/code-is-cheap-verification-is-not"));
+
+    assertThat(post.select("input[name=defect]")).hasSize(5);
+    assertThat(post.select("input[name=defect][checked]")).hasSize(1);
+    assertThat(post.select(".run h3 .broken").eachText())
+        .containsExactly("3 of 4 hold", "3 of 4 hold", "3 of 4 hold", "3 of 4 hold");
+    assertThat(post.select(".run .contradicts")).hasSize(4);
+    assertThat(page("/blog/first")).doesNotContain("name=\"defect\"");
   }
 
   private static Element card(Document page, Element name) {

@@ -30,7 +30,11 @@ public record Section(IntoElement heading, IntoElement about) implements Scope {
         .select(
             ":scope > div", s -> s.maxInlineSize(Look.PAGE).mx(CssLength.auto()).grid().gap(rem(1)))
         .select(
-            ":scope h2", s -> s.fontSize(CssLength.fluid(rem(1.75), CssLength.dvw(3), rem(2.375))))
+            ":scope h2",
+            s ->
+                s.fontSize(CssLength.fluid(rem(1.75), CssLength.dvw(3), rem(2.375)))
+                    // The text beside it starts higher.
+                    .scrollMarginBlockStart(rem(5)))
         .select(
             ":scope p",
             s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY).maxInlineSize(rem(42)))

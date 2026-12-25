@@ -8,6 +8,7 @@ import dev.nthings.site.content.Post;
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.diagram.Diagram;
+import dev.nthings.site.ecosystem.Rehearsal;
 import dev.nthings.site.examples.Card;
 import dev.nthings.site.examples.Mark;
 import dev.nthings.site.ui.Actions;
@@ -16,6 +17,7 @@ import dev.nthings.site.ui.Board;
 import dev.nthings.site.ui.Code;
 import dev.nthings.site.ui.Facts;
 import dev.nthings.site.ui.Listing;
+import dev.nthings.site.ui.Loop;
 import dev.nthings.site.ui.Pulse;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Section;
@@ -25,6 +27,7 @@ import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.DocPager;
+import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
@@ -75,6 +78,16 @@ final class Pages {
       "A Confluence page is a tree of nodes. For the one you pick, the bench shows the Markdown"
           + " adf4j writes, the Java that builds it and its JSON. The library itself runs in the"
           + " page, compiled from Java to WebAssembly.";
+
+  /// The post that a small ecosystem goes with.
+  private static final String VERIFICATION = "code-is-cheap-verification-is-not";
+
+  private static final ElementRef LOOP = ElementRef.page("try-the-loop");
+  private static final String REHEARSAL =
+      "This is not Atacama or the server of the post, but a small model made for this page: a"
+          + " server, two apps, a bank, a customer and a directory. Put a defect in the server. Its"
+          + " own checks still pass, and only the complete flow shows what is wrong. Every case ran"
+          + " when this site was built, and the page shows what it recorded.";
 
   private final Library library;
   private final Shell shell;
@@ -486,8 +499,15 @@ final class Pages {
                 UnaryOperator.identity(),
                 code -> new Code(code.language(), code.code(), null)),
             null);
+    var body =
+        post.slug().equals(VERIFICATION)
+            ? Documents.fragment(
+                reading,
+                new Section(Heading.of(2, "Try the loop").id(LOOP).outline(LOOP), text(REHEARSAL)),
+                new Loop(Rehearsal.all()))
+            : reading;
     return SiteRoute.of(
-            post.path(), shell.page(post.path(), post.title(), post.description(), reading))
+            post.path(), shell.page(post.path(), post.title(), post.description(), body))
         .withSearch(search(post.title(), "Blog", post.description()));
   }
 

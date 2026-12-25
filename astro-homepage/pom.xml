@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>dev.nthings</groupId>
+        <artifactId>tessera-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>astro-homepage</artifactId>
+    <name>Astro homepage rebuild</name>
+    <description>Tessera reimplementation of the astro.build marketing homepage.</description>
+
+    <properties>
+        <exec.skip>false</exec.skip>
+        <exec.mainClass>dev.nthings.tessera.astrohomepage.AstroHomepageSite</exec.mainClass>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-compiler</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+</project>

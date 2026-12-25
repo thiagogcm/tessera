@@ -4,8 +4,6 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
-import dev.nthings.tessera.core.Elements;
-
 import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.FontFace;
@@ -15,10 +13,12 @@ import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.document.DocumentComponent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -39,12 +39,14 @@ public final class MealieSite {
                     .withDescription(
                         "Self-hosted recipe management and meal planning documentation."))
             .withSearch(SearchMetadata.of("Home").category("Home"));
+    DocumentComponent introduction =
+        context -> MealieDocs.introduction(context.address().orElseThrow());
     var intro =
         SiteRoute.of(
                 "/documentation/getting-started/introduction",
                 PageDocument.of(
                         "Introduction - Mealie",
-                        new MealieChrome(true, MealieDocs.introduction()))
+                        new MealieChrome(true, introduction))
                     .withDescription("About the Mealie project, features, and contributing."))
             .withNavigation(NavigationMetadata.of("Introduction").group("docs"))
             .withSearch(SearchMetadata.of("Introduction").category("Docs"));
@@ -74,8 +76,15 @@ public final class MealieSite {
                 document ->
                     document
                         .root(s -> s.scrollPaddingBlockStart(CssLength.px(120)))
-                        .select("body", s -> s.bg(MealieTheme.CANVAS_LIGHT))
-                        .select("a", s -> s.textColor(MealieTheme.ORANGE_DARK))
+                        .select("body", s -> s.bg(MealieUi.canvas()))
+                        .select("a", s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT))
+                        .select(".introduction h1", s -> s.fontSize(CssLength.px(28))
+                            .lineHeight(1.25).mb(CssLength.px(34)))
+                        .select(".introduction h2", s -> s.fontSize(CssLength.px(22))
+                            .lineHeight(1.35).mt(CssLength.px(38)).mb(CssLength.px(14)))
+                        .select(".introduction p", s -> s.mb(CssLength.px(12)))
+                        .select(".introduction ul, .introduction ol", s -> s.ps(CssLength.px(28)))
+                        .select(".introduction li", s -> s.mb(CssLength.px(7)))
                         .select(
                             "header button",
                             s ->

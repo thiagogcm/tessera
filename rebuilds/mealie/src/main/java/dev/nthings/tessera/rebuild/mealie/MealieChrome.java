@@ -35,6 +35,7 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.PageAddress;
 import java.util.List;
 
 /// Shared Mealie chrome: announcement bar, orange header, tabs, search, theme toggle, and footer.
@@ -45,7 +46,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
 
   @Override
   public DocumentContent expand(DocumentContext context) {
-    var route = context.address().map(address -> address.routePath()).orElse("/");
+    var route = context.address().orElseThrow();
     var search =
         SearchPalette.of()
             .scopeId("mealie-search")
@@ -69,7 +70,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                     .textColor(Tokens.TEXT_PRIMARY)
                     .child(skipLink())
                     .child(banner())
-                    .child(topBar(route, search, navDialog))
+                    .child(topBar(search, navDialog))
                     .child(tabs(route)))
             .child(body)
             .child(docsPage ? docsFooter() : homeFooter());
@@ -93,7 +94,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                 .maxInlineSize(MealieTheme.GRID)
                 .mx(CssLength.auto())
                 .px(CssLength.px(16))
-                .py(CssLength.px(12))
+                .py(CssLength.px(14))
                 .flex()
                 .justifyCenter()
                 .child(
@@ -108,7 +109,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE).underline())));
   }
 
-  private TagElement topBar(String route, SearchPalette search, ElementRef navDialog) {
+  private static TagElement topBar(SearchPalette search, ElementRef navDialog) {
     var menu =
         Button.icon("Navigation", MealieUi.menuIcon())
             .command(navDialog, BuiltinCommand.SHOW_MODAL);
@@ -141,7 +142,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                             div()
                                 .on(CHROME.below(CssLength.px(960)), s -> s.hidden())
                                 .child(MealieUi.logo()),
-                            span().fontSize(CssLength.px(18)).fontWeight(400).text("Mealie")),
+                            span().fontSize(CssLength.px(18)).fontWeight(700).text("Mealie")),
                     div().flexGrow(1),
                     ColorSchemeToggle.of(),
                     div()
@@ -157,8 +158,9 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .child(
                             search
                                 .triggerButton()
-                                .bg(CssColor.transparent())
-                                .textColor(MealieTheme.WHITE)
+                                .inlineSize(CssLength.px(172))
+                                .bg(CssColor.srgb(0x000000, 0.08))
+                                .textColor(CssColor.srgb(0x221509))
                                 .border(Border.none())
                                 .fontWeight(400)),
                     sourceChip()));
@@ -169,7 +171,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
         .attr("title", "Go to repository")
         .textColor(MealieTheme.WHITE)
         .textDecorationNone()
-        .ms(CssLength.px(12))
+        .ms(CssLength.px(44))
+        .me(CssLength.px(44))
         .flex()
         .itemsCenter()
         .gap(CssLength.px(8))
@@ -203,23 +206,22 @@ record MealieChrome(boolean docsPage, DocumentContent body)
     return span().flex().itemsCenter().gap(CssLength.px(3)).children(icon, span().text(text));
   }
 
-  private static TagElement tabs(String route) {
+  private static TagElement tabs(PageAddress route) {
     var list = div().flex().gap(CssLength.px(24)).itemsCenter();
     for (var tab : MealieNav.tabs()) {
-      var current =
-          tab.label().equals("Home") && (route.equals("/") || route.isEmpty())
-              || tab.label().equals("Getting Started") && route.contains("/documentation/");
+      var current = route.isCurrent(tab.href());
       var link =
           a(tab.href(), tab.label())
               .textColor(MealieTheme.WHITE)
               .fontSize(CssLength.px(14))
               .fontWeight(500)
               .textDecorationNone()
-              .py(CssLength.px(14))
+              .py(CssLength.px(12))
               .opacity(current ? 1 : 0.7)
               .on(State.HOVER, s -> s.opacity(1));
       if (current) {
-        link.ariaCurrent(AriaCurrent.PAGE);
+        link.ariaCurrent(AriaCurrent.PAGE)
+            .borderBlockEnd(Border.solid(CssLength.px(2), MealieTheme.ORANGE_DARK));
       }
       list.child(link);
     }
@@ -230,11 +232,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
         .child(div().maxInlineSize(MealieTheme.GRID).mx(CssLength.auto()).px(CssLength.px(16)).child(list));
   }
 
-  static TagElement sidebar(String route, boolean inDrawer) {
+  static TagElement sidebar(PageAddress route) {
     var nav = nav().ariaLabel("Navigation").flex().flexCol().gap(CssLength.px(2));
-    if (!inDrawer) {
-      nav.child(navLink(new MealieNav.Item(MealieNav.HOME, "Home"), route));
-    }
     for (var item : MealieNav.gettingStarted()) {
       nav.child(navLink(item, route));
     }
@@ -247,13 +246,13 @@ record MealieChrome(boolean docsPage, DocumentContent body)
               .py(CssLength.px(8))
               .text(group.title()));
       for (var item : group.items()) {
-        nav.child(navLink(item, route).ps(CssLength.px(28)));
+        nav.child(navLink(item, route));
       }
     }
     return nav;
   }
 
-  private static TagElement mobileDrawer(String route, ElementRef navDialog) {
+  private static TagElement mobileDrawer(PageAddress route, ElementRef navDialog) {
     var ink = CssColor.lightDark(CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xe2e4e9, 0.82));
     var glass =
         CssColor.lightDark(CssColor.srgb(0xffffff, 0.7), CssColor.srgb(0x0b0c0f, 0.54));
@@ -358,7 +357,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
   }
 
   private static TagElement mobileGroup(
-      String title, java.util.List<MealieNav.Item> items, String route, boolean open) {
+      String title, List<MealieNav.Item> items, PageAddress route, boolean open) {
     var body = div().flex().flexCol();
     for (var item : items) {
       body.child(navLink(item, route).ps(CssLength.px(28)));
@@ -371,7 +370,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                 .itemsCenter()
                 .justifyBetween()
                 .px(CssLength.px(16))
-                .py(CssLength.px(7))
+                .py(CssLength.px(5))
                 .minBlockSize(CssLength.px(32))
                 .rounded(CssLength.px(8))
                 .fontSize(CssLength.px(14))
@@ -381,14 +380,14 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             body);
   }
 
-  private static TagElement navLink(MealieNav.Item item, String route) {
-    var current = MealieNav.current(item.href(), route);
+  private static TagElement navLink(MealieNav.Item item, PageAddress route) {
+    var current = route.isCurrent(item.href());
     var link =
         a(item.href(), item.label())
             .fontSize(CssLength.px(14))
             .textDecorationNone()
             .px(CssLength.px(16))
-            .py(CssLength.px(7))
+            .py(CssLength.px(5))
             .minBlockSize(CssLength.px(32))
             .rounded(CssLength.px(8))
             .textColor(

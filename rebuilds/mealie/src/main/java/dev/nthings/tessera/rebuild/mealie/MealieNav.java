@@ -85,14 +85,4 @@ final class MealieNav {
   static Item live(String path, String label) {
     return new Item(LIVE + path, label);
   }
-
-  static boolean current(String href, String route) {
-    if (href.equals(HOME)) {
-      return route.equals("/") || route.equals(HOME);
-    }
-    var normalizedHref = href.endsWith("/") && href.length() > 1 ? href.substring(0, href.length() - 1) : href;
-    var normalizedRoute =
-        route.endsWith("/") && route.length() > 1 ? route.substring(0, route.length() - 1) : route;
-    return normalizedHref.equals(normalizedRoute);
-  }
 }

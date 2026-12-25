@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
+import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.span;
@@ -31,7 +32,7 @@ final class MealieHome {
   private MealieHome() {}
 
   static DocumentContent content() {
-    return DocumentElement.of(div().id(ElementRef.page("content")).container(PAGE))
+    return DocumentElement.of(main().id(ElementRef.page("content")).container(PAGE))
         .child(hero())
         .child(installation())
         .child(highlights())
@@ -58,6 +59,7 @@ final class MealieHome {
             .children(
                 h1()
                     .fontSize(CssLength.px(48))
+                    .on(PAGE.below(CssLength.px(380)), s -> s.fontSize(CssLength.px(38)))
                     .fontWeight(700)
                     .lineHeight(1)
                     .mb(CssLength.px(15))
@@ -73,7 +75,7 @@ final class MealieHome {
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(CssLength.px(16))
                     .lineHeight(1.75)
-                    .maxInlineSize(CssLength.px(480))
+                    .maxInlineSize(CssLength.px(510))
                     .mb(CssLength.px(32))
                     .text(
                         "Find instructions for installing, configuring, and using Mealie, along"
@@ -95,7 +97,7 @@ final class MealieHome {
                         .mx(CssLength.auto())
                         .px(CssLength.px(24))
                         .grid()
-                        .gap(CssLength.px(40))
+                        .gap(CssLength.px(50))
                         .itemsCenter()
                         .on(
                             PAGE.atLeast(CssLength.px(960)),
@@ -103,7 +105,7 @@ final class MealieHome {
                                 s.gridColumns(
                                     dev.nthings.tessera.css.TrackList.of(
                                         dev.nthings.tessera.css.GridTrack.flexible(),
-                                        CssLength.pct(53))))
+                                        CssLength.pct(51))))
                         .child(copy))
                 .child(HeroImage.of(shot)));
   }
@@ -113,7 +115,7 @@ final class MealieHome {
         .inlineFlex()
         .itemsCenter()
         .px(CssLength.px(22))
-        .py(CssLength.px(10))
+        .py(CssLength.px(8))
         .rounded(CssLength.px(4))
         .fontWeight(700)
         .fontSize(CssLength.px(15))

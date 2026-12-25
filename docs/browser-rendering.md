@@ -67,7 +67,7 @@ sequenceDiagram
 Follow these deployment rules when publishing pages with mounts:
 
 - Publish every asset in `page.assets()` (or `site.assets()`) at its path with matching media types (`.wasm` as `application/wasm`).
-- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'`.
+- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='; object-src 'none'`. The hash allows the [page transition rule](sites.md#allow-the-page-transition-rule) in the page's head.
 - To get the whole application in one HTML document, compile the page with `OutputMode.inline()`. The page holds each launcher and image once, as compressed text, `page.assets()` is empty, and the bootstrap checks the same SHA-384 integrity after decompressing. This mode needs a [more permissive policy](sites.md#hold-everything-in-one-document).
 - See [Sites](sites.md#publish-and-preview) for `SiteWriter` and `SitePreviewServer`, which apply compiled headers automatically.
 

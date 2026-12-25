@@ -132,7 +132,24 @@ class PageOutputTest {
           assertThat(asset.contentType()).startsWith("text/css");
           assertThat(asset.textContent()).isEqualTo(compiled.css());
         });
-    assertThat(page.elements("style")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a page that links its stylesheet declares page transitions itself, before the link")
+  void externalOutputDeclaresPageTransitionsInTheHead() {
+    var page =
+        RenderedPage.of(
+            Compiler.forPage()
+                .withOutputMode(OutputMode.external("/assets"))
+                .compile(PageDocument.of("External", main())));
+
+    var style = page.element("style");
+    assertThat(page.elements("style")).hasSize(1);
+    assertThat(style.data())
+        .isEqualTo(
+            "@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}");
+    assertThat(page.css()).contains(style.data());
+    assertThat(page.elements("head > style ~ link[rel=stylesheet]")).hasSize(1);
   }
 
   @ParameterizedTest

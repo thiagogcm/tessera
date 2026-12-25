@@ -57,4 +57,16 @@ class ColorSchemeToggleTest {
 
     assertThat(plain.html()).doesNotContain("tessera-color-scheme");
   }
+
+  @Test
+  @DisplayName("only an animated toggle asks for a view transition")
+  void marksAnimatedToggles() {
+    var toggles =
+        renderMain(ColorSchemeToggle.of().animated(), ColorSchemeToggle.of())
+            .elements("main > tessera-color-scheme");
+
+    assertThat(toggles)
+        .extracting(toggle -> toggle.hasAttr("data-animated"))
+        .containsExactly(true, false);
+  }
 }

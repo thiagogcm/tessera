@@ -22,6 +22,8 @@ import dev.nthings.tessera.internal.components.Icons;
 /// in `Color scheme: dark`.
 public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
 
+  private boolean animated;
+
   private ColorSchemeToggle() {}
 
   /// Creates a toggle.
@@ -34,6 +36,16 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
     return this;
   }
 
+  /// Changes the scheme in a view transition of type `color-scheme`, unless the visitor prefers
+  /// reduced motion. The whole page takes part as one picture, without the elements a
+  /// [dev.nthings.tessera.core.TransitionKey] pairs between pages, and fades by default. A site can
+  /// style `:active-view-transition-type(color-scheme)::view-transition-new(root)` in its document
+  /// styles for another effect.
+  public ColorSchemeToggle animated() {
+    this.animated = true;
+    return this;
+  }
+
   @Override
   TagElement expand(ViewContext context) {
     var icons =
@@ -42,6 +54,9 @@ public final class ColorSchemeToggle extends BuiltinScope<ColorSchemeToggle> {
             Icons.sun().attr("class", "scheme-icon scheme-light"),
             Icons.moon().attr("class", "scheme-icon scheme-dark"));
     var root = div().inlineFlex().child(Button.icon("Color scheme: system", icons));
+    if (animated) {
+      root.attr("data-animated", "");
+    }
     AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }

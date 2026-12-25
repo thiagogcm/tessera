@@ -54,6 +54,28 @@ class CodeBlockTest {
   }
 
   @Test
+  @DisplayName("a plain block keeps its filename and colors without line numbers or language")
+  void plainBlockHasNoNumbers() {
+    var page = renderMain(CodeBlock.of("int a = 1;").filename("A.java").language("java").plain());
+
+    assertThat(page.element(".code-header").text()).isEqualTo("A.java");
+    assertThat(page.element("pre").className()).contains("is-plain");
+    assertThat(page.elements("pre [class^=tok-]")).isNotEmpty();
+    assertThat(page.css()).contains(".code-pre:not(.is-plain) .code-line::before");
+    assertThat(renderMain(CodeBlock.of("a").language("java").plain()).elements(".code-header"))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("a wrapped block breaks long lines, and another scrolls them")
+  void wrappedBlockBreaksLines() {
+    assertThat(renderMain(CodeBlock.of("a").wrapped()).element("pre").className())
+        .contains("is-wrapped");
+    assertThat(renderMain(CodeBlock.of("a")).element("pre").className())
+        .doesNotContain("is-wrapped");
+  }
+
+  @Test
   @DisplayName("source markup is shown as text, never parsed")
   void escapesSourceMarkup() {
     var page = renderMain(CodeBlock.ofLines("<script>alert('x')</script>", "a & b"));

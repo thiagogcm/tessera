@@ -142,7 +142,7 @@ record Shell(List<Page> pages, Page page) implements DocumentComponent {
                                         search.triggerButton(),
                                         quickActions,
                                         inspector.triggerButton("Inspector"),
-                                        ColorSchemeToggle.of())),
+                                        ColorSchemeToggle.of().animated())),
                         div().overflowX(Overflow.AUTO).child(nav)))
             .scopeId("site-header");
 

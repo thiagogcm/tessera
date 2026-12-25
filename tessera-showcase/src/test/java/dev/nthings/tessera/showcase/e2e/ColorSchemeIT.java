@@ -7,6 +7,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
+import com.microsoft.playwright.options.ReducedMotion;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -40,6 +41,35 @@ class ColorSchemeIT {
     assertThat(toggle(page)).hasAccessibleName("Color scheme: system");
     assertThat(page.locator("html")).not().hasAttribute("data-color-scheme", "dark");
     assertThat(scheme(page)).isEqualTo("light");
+  }
+
+  @BrowserTest
+  @DisplayName("the change is one view transition of the whole page, and none with reduced motion")
+  void changesInAViewTransition(Session session) {
+    var page = session.page();
+    page.addInitScript(
+        """
+        globalThis.changes = [];
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = options => {
+          const transition = start(options);
+          transition.ready.then(() => changes.push(
+            options.types.join() + " " + document.getAnimations()
+              .map(animation => animation.effect.pseudoElement)
+              .filter(name => name?.startsWith("::view-transition-group")).join()));
+          return transition;
+        };
+        """);
+    session.colorScheme(ColorScheme.LIGHT).open("/");
+    toggle(page).click();
+    page.waitForCondition(() -> page.evaluate("changes.length").equals(1));
+    assertThat(page.evaluate("changes[0]")).isEqualTo("color-scheme ::view-transition-group(root)");
+    page.waitForCondition(() -> page.evaluate("document.adoptedStyleSheets.length").equals(0));
+
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    toggle(page).click();
+    assertThat(toggle(page)).hasAccessibleName("Color scheme: dark");
+    assertThat(page.evaluate("changes.length")).isEqualTo(1);
   }
 
   private static Locator toggle(Page page) {

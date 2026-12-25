@@ -178,6 +178,14 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
     return this;
   }
 
+  /// A search icon that opens the palette, named by the trigger label, for a bar too narrow for
+  /// [#triggerButton()].
+  public TagElement triggerIcon() {
+    return Button.icon(triggerLabel, Icons.search())
+        .command(dialog, BuiltinCommand.SHOW_MODAL)
+        .toTagElement();
+  }
+
   /// Creates a button that opens the palette with `command="show-modal"`, showing the trigger label
   /// and a hint for the first of its [#shortcuts(Shortcut...)]. The button's `aria-keyshortcuts`
   /// lists every shortcut, and in a static document the palette's script opens the first palette

@@ -243,6 +243,8 @@ DocumentElement.of(Elements.main().child(search.triggerButton()))
     .child(Documents.deferred(search, 10));
 ```
 
+In a bar too narrow for the button, place `triggerIcon()` instead: a search icon named by the trigger label.
+
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java

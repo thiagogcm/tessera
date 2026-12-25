@@ -33,7 +33,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | --- | --- | --- |
 | `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; manage Arrow Left, Arrow Right, Home, and End focus |
 | `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
-| `ColorSchemeToggle` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Cycle the root's `data-color-scheme` through system, light, and dark; save the choice in `localStorage` and follow other tabs |
+| `ColorSchemeToggle` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Cycle the root's `data-color-scheme` through system, light, and dark; save the choice in `localStorage` and follow other tabs; change the scheme in a view transition when `animated()` |
 | `Dropdown` with command items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 

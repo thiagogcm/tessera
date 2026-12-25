@@ -45,6 +45,8 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   private @Nullable String filename;
   private @Nullable String language;
   private boolean diffAutoDetect = false;
+  private boolean plain = false;
+  private boolean wrapped = false;
 
   private CodeBlock(List<String> lines) {
     this.lines = lines;
@@ -81,6 +83,19 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   /// matching `Tokens.SYNTAX_*` color; added and deleted lines keep their own text color.
   public CodeBlock language(String language) {
     this.language = language;
+    return this;
+  }
+
+  /// Leaves out the line numbers and the language pill, for a short sample that needs neither. The
+  /// syntax colors and a [#filename(String)] stay.
+  public CodeBlock plain() {
+    this.plain = true;
+    return this;
+  }
+
+  /// Breaks lines longer than the block instead of scrolling them, for prose such as Markdown.
+  public CodeBlock wrapped() {
+    this.wrapped = true;
     return this;
   }
 
@@ -146,7 +161,10 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                     .whiteSpace(WhiteSpace.PRE)
                     .px(Tokens.SPACE_4))
         .select(
-            ":scope .code-line::before",
+            ":scope .is-wrapped .code-line",
+            s -> s.whiteSpace(WhiteSpace.PRE_WRAP).overflowWrapAnywhere())
+        .select(
+            ":scope .code-pre:not(.is-plain) .code-line::before",
             s ->
                 s.content(CssContent.counter(LINE_COUNTER))
                     .inlineFlex()
@@ -179,12 +197,12 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   @Override
   TagElement expand(ViewContext context) {
     var wrapper = div().attr("class", "code-block-wrapper");
-    if (filename != null || language != null) {
+    if (filename != null || (language != null && !plain)) {
       var header = div().attr("class", "code-header");
       if (filename != null) {
         header.child(span().attr("class", "code-filename").text(filename));
       }
-      if (language != null) {
+      if (language != null && !plain) {
         header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
       }
       wrapper.child(header);
@@ -192,7 +210,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
     return wrapper.child(
         pre()
-            .attr("class", "code-pre")
+            .attr("class", "code-pre" + (plain ? " is-plain" : "") + (wrapped ? " is-wrapped" : ""))
             .tabIndex(0)
             .fontFamily(Tokens.FONT_MONO)
             .overflowX(Overflow.AUTO)

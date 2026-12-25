@@ -108,4 +108,16 @@ class SearchPaletteTest {
     assertThat(trigger.hasAttr("accesskey")).isFalse();
     assertThat(trigger.select("kbd")).isEmpty();
   }
+
+  @Test
+  @DisplayName("the icon trigger opens the same dialog and takes the trigger label as its name")
+  void iconTrigger() {
+    var palette = SearchPalette.of().triggerLabel("Find a page");
+    var trigger =
+        renderDocumentMain(palette.triggerIcon(), deferred(palette, 50)).element("main > button");
+
+    assertThat(trigger).hasAttribute("command", "show-modal");
+    assertThat(AccessibleText.name(trigger)).isEqualTo("Find a page");
+    assertThat(trigger.select("svg")).hasSize(1);
+  }
 }

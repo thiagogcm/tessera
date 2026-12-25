@@ -13,6 +13,24 @@ const show = (scheme) => {
   for (const toggle of document.querySelectorAll("tessera-color-scheme")) toggle.sync();
 };
 
+// Changes the scheme with the page as one picture: elements paired between pages stay in it.
+const whole = new CSSStyleSheet();
+whole.replaceSync(
+  ":root{view-transition-name:root!important}:root *{view-transition-name:none!important}",
+);
+
+const animate = (scheme) => {
+  document.adoptedStyleSheets.push(whole);
+  document
+    .startViewTransition({ update: () => show(scheme), types: ["color-scheme"] })
+    .finished.finally(() => {
+      const at = document.adoptedStyleSheets.lastIndexOf(whole);
+      if (at >= 0) document.adoptedStyleSheets.splice(at, 1);
+    });
+};
+
+const moves = matchMedia("(prefers-reduced-motion: no-preference)");
+
 class TesseraColorScheme extends HTMLElement {
   constructor() {
     super();
@@ -24,7 +42,8 @@ class TesseraColorScheme extends HTMLElement {
       } catch {
         // Storage can be unavailable; the choice then lasts for this page only.
       }
-      show(next);
+      if ("animated" in this.dataset && moves.matches) animate(next);
+      else show(next);
     });
   }
 

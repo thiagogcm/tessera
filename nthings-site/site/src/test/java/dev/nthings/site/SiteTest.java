@@ -14,6 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -71,6 +74,32 @@ class SiteTest {
     git(clones, "clone", "--quiet", upstream.toString());
     var gateway = directory.resolve("upstream/otlp4j");
     write(gateway, "docs/project.md", front("otlp4j") + "Receives telemetry.\n");
+    write(gateway, "docs/public-api.md", "# API\n\n| `Gate<T>` | [Gates](gates.md#open) |\n");
+    write(gateway, "docs/gates.md", "# Gates\n\n## Open\n\n```java\ngate.open();\n```\n");
+    write(
+        gateway,
+        "docs/start.md",
+        "---\ntitle: Start\n---\n\n```java\nGate.of(1).open();\ngate.open();\n```\n");
+    write(
+        gateway,
+        "core/src/main/java/org/gate/Gate.java",
+        """
+        package org.gate;
+
+        /// Lets telemetry in.
+        public interface Gate<T> {
+          /// Opens it.
+          void open();
+
+          static <T> Gate<T> of(T value) {
+            return () -> {};
+          }
+        }
+        """);
+    write(
+        content,
+        "examples/otlp4j.java",
+        "class Surroundings {\n  org.gate.Gate<String> gate;\n}\n");
     commit(gateway);
     git(clones, "clone", "--quiet", gateway.toString());
     revision = git(upstream, "log", "-1", "--format=%h").strip();
@@ -163,6 +192,35 @@ class SiteTest {
         .contains("<svg", "ADF JSON")
         .containsPattern("role=\"img\"[^>]*aria-label=\"[^\"]*Markdown")
         .doesNotContain("flowchart LR");
+  }
+
+  @Test
+  @DisplayName("a name in an example shows its card and leads to its guide, or to its source there")
+  void describesExamples() {
+    var start = Jsoup.parse(page("/projects/otlp4j/start"));
+    var gates = Jsoup.parse(page("/projects/otlp4j/gates"));
+    var names = start.select("pre [data-name]");
+
+    assertThat(names)
+        .extracting(Element::text)
+        .containsExactly("Gate", "of", "open", "gate", "open");
+    assertThat(names)
+        .extracting(name -> name.attr("tabindex"))
+        .containsExactly("", "", "", "", "-1");
+    assertThat(names.getFirst().attr("href")).isEqualTo("/projects/otlp4j/gates/#open");
+    assertThat(names.get(2).attr("href"))
+        .matches("https://example.com/otlp4j/blob/\\w+/core/src/main/java/org/gate/Gate.java#L6");
+    assertThat(card(start, names.getFirst()).text())
+        .isEqualTo("interface org.gate interface Gate<T> Lets telemetry in. Explained in Gates");
+    assertThat(card(gates, gates.select("pre [data-name]").getFirst()).text())
+        .isEqualTo(
+            "variable outside this example Gate<String> gate Gate: Lets telemetry in."
+                + " Gate.java, line 4");
+    assertThat(page("/projects/adf4j/guide")).doesNotContain("Compiled with");
+  }
+
+  private static Element card(Document page, Element name) {
+    return Objects.requireNonNull(page.getElementById(name.attr("aria-describedby")));
   }
 
   @ParameterizedTest

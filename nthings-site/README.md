@@ -38,6 +38,16 @@ just test     # run every test
 
 On the JVM, the same gateway runs in the tests and writes the first state of the page.
 
+## The examples in the documentation
+
+The site compiles the Java examples of a documentation and stops when one does not compile, with the file and line of each error. Every name in them then shows its type, its declaration and the first sentence of its documentation, and leads to the page that explains it or to the line that declares it. All of this happens while the site is built.
+
+The examples compile against the code of the same commit as the documentation, not against the installed version. The class path only adds what that code depends on, and what its build generates.
+
+An example can be a file, statements, members of a class or one expression, and it can use what the examples before it on the page import and declare. What it takes for granted besides that, such as a running `gateway`, is declared in `site/content/examples/<project>.java`. A project without that file keeps its examples uncompiled. For now only otlp4j has one.
+
+The table rows of `public-api.md` that name types and link to one page say which page explains a type. The descriptions of Java itself come from the sources of the JDK that builds the site, `lib/src.zip`.
+
 ## Content
 
 Each project keeps its documentation in its own `docs/` directory; `site/content/sources.yaml` names the projects. The site reads them from Git and shows the commit it read. Posts and the pages of projects without a repository are in `site/content`.

@@ -1,7 +1,11 @@
 package dev.nthings.site.content;
 
+import dev.nthings.site.examples.Example;
+import dev.nthings.site.examples.Examples;
 import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.FrontMatter;
+import dev.nthings.tessera.markdown.Markdown;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.FileSystems;
@@ -10,10 +14,12 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
@@ -26,15 +32,17 @@ public record Library(
 
   private static final Pattern FRONT_MATTER =
       Pattern.compile("\\A---\\R(.*?)\\R---\\R*", Pattern.DOTALL);
+  private static final Pattern GUIDE = Pattern.compile("\\]\\(([^):]+\\.md(?:#[^)]*)?)\\)");
+  private static final Pattern TYPE = Pattern.compile("`([A-Z]\\w*(?:\\.[A-Z]\\w*)*)(?:<[^`]*>)?`");
   private static final Pattern TITLE = Pattern.compile("(?m)\\A#\\s+(.+?)\\s*#*\\s*$\\R*");
 
   /// Metadata and text of one Markdown file.
-  private record Source(String name, FrontMatter meta, String body) {
+  private record Source(String name, FrontMatter meta, String text, String body) {
     static Source of(String name, String text) {
       var found = FRONT_MATTER.matcher(text);
       return found.find()
-          ? new Source(name, FrontMatter.parse(found.group(1)), text.substring(found.end()))
-          : new Source(name, FrontMatter.NONE, text);
+          ? new Source(name, FrontMatter.parse(found.group(1)), text, text.substring(found.end()))
+          : new Source(name, FrontMatter.NONE, text, text);
     }
 
     String required(String key) {
@@ -55,8 +63,12 @@ public record Library(
               heading.find() ? Optional.of(heading.group(1).replace("`", "")) : Optional.empty());
     }
 
-    String withoutTitle() {
-      return TITLE.matcher(body).replaceFirst("");
+    /// This file as a page called `title`, without its front matter and leading heading.
+    Project.Doc page(String file, String title) {
+      var rest = TITLE.matcher(body).replaceFirst("");
+      var above = text.substring(0, text.length() - rest.length());
+      return new Project.Doc(
+          file, title, rest, 1 + (int) above.chars().filter(c -> c == '\n').count());
     }
   }
 
@@ -71,7 +83,7 @@ public record Library(
     for (var tree :
         new Sources(cache, local)
             .read(strings(settings, "sources"), (String) settings.get("branch"), docs)) {
-      project(tree, projects, posts, assets);
+      project(tree, content, projects, posts, assets);
     }
     try (var files = Files.list(content.resolve("projects"))) {
       for (var file : files.sorted().toList()) {
@@ -85,9 +97,10 @@ public record Library(
                 source.link("repository"),
                 source.link("website"),
                 null,
-                source.body(),
+                source.page("project", source.required("title")),
                 List.of(),
-                List.of()));
+                List.of(),
+                Examples.NONE));
       }
     }
     try (var files = Files.list(content.resolve("blog"))) {
@@ -105,7 +118,8 @@ public record Library(
   }
 
   private static void project(
-      Sources.Tree tree, List<Project> projects, List<Post> posts, List<Asset> assets) {
+      Sources.Tree tree, Path content, List<Project> projects, List<Post> posts, List<Asset> assets)
+      throws IOException {
     var repository = tree.repository().substring(tree.repository().lastIndexOf('/') + 1);
     var meta =
         tree.files().containsKey("nthings.meta.yaml")
@@ -144,7 +158,7 @@ public record Library(
           source
               .title()
               .orElseThrow(() -> new IllegalStateException(source.name() + " has no title"));
-      docs.add(new Project.Doc(stem(file), shorten(title, slug), source.withoutTitle()));
+      docs.add(source.page(stem(file), shorten(title, slug)));
     }
     // Pages the project does not order follow the ordered ones by title.
     docs.sort(
@@ -155,6 +169,7 @@ public record Library(
             .thenComparing(Project.Doc::title));
 
     var page = Source.of(repository + "/project.md", tree.text("project.md"));
+    var overview = page.page("project", page.required("title"));
     projects.add(
         new Project(
             slug,
@@ -164,9 +179,54 @@ public record Library(
             URI.create(tree.repository()),
             page.link("website"),
             tree.revision(),
-            page.withoutTitle(),
+            overview,
             List.copyOf(docs),
-            tree.commits()));
+            tree.commits(),
+            examples(tree, content.resolve("examples/" + slug + ".java"), overview, docs)));
+  }
+
+  /// The compiled examples of a documentation, which needs the names in `surroundings` for it.
+  private static Examples examples(
+      Sources.Tree tree, Path surroundings, Project.Doc overview, List<Project.Doc> docs)
+      throws IOException {
+    if (!Files.exists(surroundings)) {
+      return Examples.NONE;
+    }
+    var examples = new ArrayList<Example>();
+    for (var doc : Stream.concat(Stream.of(overview), docs.stream()).toList()) {
+      Markdown.of()
+          .withCode(code -> {
+            if (code.info().equals("java")) {
+              examples.add(new Example(doc.file(), doc.line() - 1 + code.line(), code.code()));
+            }
+            return Documents.fragment();
+          })
+          .parse(doc.file(), doc.body());
+    }
+    return Examples.compile(
+        tree.repository().substring(tree.repository().lastIndexOf('/') + 1) + "/docs",
+        examples,
+        tree.code(),
+        new Examples.Surroundings(surroundings, Files.readString(surroundings)),
+        tree.files().containsKey("public-api.md") ? guides(tree.text("public-api.md")) : Map.of(),
+        tree.repository() + "/blob/" + tree.revision().commit() + "/");
+  }
+
+  /// The page that explains each type, from the tables of an API map: a row names types in code and
+  /// links to one page.
+  private static Map<String, String> guides(String map) {
+    var guides = new HashMap<String, String>();
+    map.lines()
+        .filter(line -> line.startsWith("|"))
+        .forEach(row -> {
+          var pages = GUIDE.matcher(row).results().map(link -> link.group(1)).distinct().toList();
+          if (pages.size() == 1) {
+            TYPE.matcher(row)
+                .results()
+                .forEach(type -> guides.putIfAbsent(type.group(1), pages.getFirst()));
+          }
+        });
+    return guides;
   }
 
   private static Post post(String slug, Source source) {

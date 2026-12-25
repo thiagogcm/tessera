@@ -184,6 +184,10 @@ public final class Look {
                 s.mixBlendMode(BlendMode.NORMAL)
                     .animation(Animation.of(COVER, CHANGE, Easing.easeInOut())))
         .select("::selection", s -> s.bg(SIGNAL).textColor(SIGNAL_INK))
+        // The uses of a name in an example, which a script finds.
+        .select(
+            "::highlight(name)",
+            s -> s.bg(lightDark(oklch(88.5, 0.155, 122, 0.55), oklch(88.5, 0.155, 122, 0.26))))
         .select(":where(a)", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(
             ":where(a,button,summary,input,textarea,[tabindex])",

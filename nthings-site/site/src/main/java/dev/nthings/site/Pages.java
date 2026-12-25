@@ -8,6 +8,8 @@ import dev.nthings.site.content.Post;
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.diagram.Diagram;
+import dev.nthings.site.examples.Card;
+import dev.nthings.site.examples.Mark;
 import dev.nthings.site.ui.Actions;
 import dev.nthings.site.ui.Article;
 import dev.nthings.site.ui.Board;
@@ -18,6 +20,7 @@ import dev.nthings.site.ui.Pulse;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Section;
 import dev.nthings.site.ui.Shell;
+import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteRoute;
@@ -32,14 +35,18 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.markdown.Fence;
 import dev.nthings.tessera.markdown.Markdown;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -99,15 +106,70 @@ final class Pages {
     return routes;
   }
 
-  /// The Markdown of a page. `resolver` maps the destinations of its links.
+  /// The Markdown of a page of `project`, with the names in its compiled examples.
+  private static DocumentContent markdown(Project project, Project.Doc doc) {
+    var symbols = new LinkedHashMap<Card, Symbols.Symbol>();
+    var text =
+        markdown(
+            project.slug() + "/" + doc.file(),
+            doc.body(),
+            within(project),
+            code -> {
+              var marks = project.examples().marks(doc.file(), doc.line() - 1 + code.line());
+              return new Code(
+                  code.language(),
+                  code.code(),
+                  marks == null ? null : compiled(project, doc, marks, symbols));
+            });
+    return symbols.isEmpty()
+        ? text
+        : Documents.fragment(text, new Symbols(List.copyOf(symbols.values())));
+  }
+
+  /// Adds to `symbols` what `marks` stand for.
+  private static Code.Compiled compiled(
+      Project project, Project.Doc doc, List<Mark> marks, Map<Card, Symbols.Symbol> symbols) {
+    var names = new ArrayList<Code.Name>();
+    for (var mark : marks) {
+      var known = symbols.get(mark.card());
+      var symbol = known == null ? symbol(project, doc, mark.card(), symbols.size() + 1) : known;
+      symbols.put(mark.card(), symbol);
+      names.add(new Code.Name(mark.start(), mark.end(), symbol, known == null));
+    }
+    var commit = Objects.requireNonNull(project.revision()).commit();
+    return new Code.Compiled(names, commit, project.repository() + "/commit/" + commit);
+  }
+
+  /// A name leads to the page that explains it, unless the reader is there, or to its declaration.
+  private static Symbols.Symbol symbol(Project project, Project.Doc doc, Card card, int number) {
+    var ref = ElementRef.page("name-" + number);
+    for (var guide : project.docs()) {
+      if (card.guide() != null
+          && !guide.equals(doc)
+          && card.guide().startsWith(guide.file() + ".md")) {
+        return new Symbols.Symbol(
+            ref, card, within(project).apply(card.guide()), "Explained in " + guide.title());
+      }
+    }
+    var reference = card.reference();
+    return reference == null
+        ? new Symbols.Symbol(ref, card, null, null)
+        : new Symbols.Symbol(ref, card, reference.url(), reference.label());
+  }
+
+  /// The Markdown of a page. `resolver` maps the destinations of its links, and `code` renders its
+  /// code samples.
   private static DocumentContent markdown(
-      String name, String text, UnaryOperator<String> resolver) {
+      String name,
+      String text,
+      UnaryOperator<String> resolver,
+      Function<Fence, ? extends DocumentContent> code) {
     return new Article(
         Markdown.of()
             .withHeadingPermalinks()
             .withSmartPunctuation()
             .withUrlResolver(resolver)
-            .withCode(fence -> new Code(fence.language(), fence.code()))
+            .withCode(code)
             .withFence("mermaid", fence -> Diagram.of(name, fence.code()))
             .parse(name, text)
             .body());
@@ -288,7 +350,7 @@ final class Pages {
         new Reading(
             title,
             index(project, project.path()),
-            markdown(project.slug(), project.body(), within(project)),
+            markdown(project, project.overview()),
             pager(project, 0));
     return SiteRoute.of(
             project.path(),
@@ -329,7 +391,7 @@ final class Pages {
         new Reading(
             opening(doc.title(), null),
             index(project, path),
-            markdown(project.slug() + "/" + doc.file(), doc.body(), within(project)),
+            markdown(project, doc),
             pager(project, project.docs().indexOf(doc) + 1));
     return SiteRoute.of(
             path,
@@ -397,7 +459,11 @@ final class Pages {
                 new Reading(
                     title,
                     null,
-                    markdown("blog/" + post.slug(), post.body(), UnaryOperator.identity()),
+                    markdown(
+                        "blog/" + post.slug(),
+                        post.body(),
+                        UnaryOperator.identity(),
+                        code -> new Code(code.language(), code.code(), null)),
                     null)))
         .withSearch(search(post.title(), "Blog", post.description()));
   }

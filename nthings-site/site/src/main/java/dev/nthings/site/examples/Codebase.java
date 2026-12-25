@@ -3,6 +3,7 @@ package dev.nthings.site.examples;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -16,21 +17,28 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.StandardLocation;
 import org.jspecify.annotations.Nullable;
 
-/// The Java files of a project, as the source path of a compilation. Every module is read as if it
-/// had no `module-info.java`, so that one compilation sees them all.
+/// The Java files of a project and of its tests, as the source path of a compilation. Every module
+/// is read as if it had no `module-info.java`, so that one compilation sees them all.
 public final class Codebase {
-  private static final Pattern PATH = Pattern.compile("(?:.*/)?src/main/java/(.+)\\.java");
+  private static final Pattern PATH = Pattern.compile("(?:.*/)?src/(main|test)/java/(.+)\\.java");
+  private static final Pattern NESTED = Pattern.compile("\\b([A-Z]\\w*)\\.");
+  private static final Pattern MODULE = Pattern.compile("(?m)^\\s*(?:open )?module ([\\w.]+)");
 
   /// One file, by its path in the repository.
   static final class File extends SimpleJavaFileObject {
     final String path;
     final String type;
+
+    /// Whether this is a part of the tests.
+    final boolean isTest;
+
     private final String text;
 
-    private File(String path, String type, String text) {
+    private File(String path, String type, boolean isTest, String text) {
       super(URI.create("project:///" + path), Kind.SOURCE);
       this.path = path;
       this.type = type;
+      this.isTest = isTest;
       this.text = text;
     }
 
@@ -43,22 +51,36 @@ public final class Codebase {
   private final Map<String, File> files = new HashMap<>();
   private final Map<String, List<File>> packages = new HashMap<>();
   private final Map<String, List<String>> imports = new HashMap<>();
+  private final Map<String, File> modules = new HashMap<>();
+  private final Set<String> tests = new HashSet<>();
 
-  /// `files` holds texts by path in the repository. Only files under a `src/main/java` count.
+  /// `files` holds texts by path in the repository. Only files under a `src/main/java` or a
+  /// `src/test/java` count.
   public Codebase(Map<String, String> files) {
     files.forEach((path, text) -> {
       var match = PATH.matcher(path);
-      if (!match.matches() || path.endsWith("-info.java")) {
+      if (!match.matches() || path.endsWith("package-info.java")) {
         return;
       }
-      var type = match.group(1).replace("/", ".");
-      var file = new File(path, type, text);
+      var isTest = match.group(1).equals("test");
+      var type = match.group(2).replace("/", ".");
+      if (type.equals("module-info")) {
+        var module = MODULE.matcher(text);
+        if (module.find()) {
+          modules.put(module.group(1), new File(path, module.group(1), isTest, text));
+        }
+        return;
+      }
+      var file = new File(path, type, isTest, text);
       var name = type.substring(type.lastIndexOf(".") + 1);
       this.files.put(type, file);
+      if (isTest) {
+        tests.add(name);
+      }
       packages
           .computeIfAbsent(type.substring(0, type.length() - name.length()), _ -> new ArrayList<>())
           .add(file);
-      if (Pattern.compile("(?m)^public [^(=]*\\b" + name + "\\b").matcher(text).find()) {
+      if (!isTest && Pattern.compile("(?m)^public [^(=]*\\b" + name + "\\b").matcher(text).find()) {
         imports.computeIfAbsent(name, _ -> new ArrayList<>()).add(type);
       }
     });
@@ -69,10 +91,23 @@ public final class Codebase {
     return files.get(name);
   }
 
-  /// The qualified name of the only public type called `name`.
+  /// The file that declares the module `name`.
+  @Nullable File module(String name) {
+    return modules.get(name);
+  }
+
+  /// The qualified name of the only public type called `name`, apart from tests.
   @Nullable String only(String name) {
     var found = imports.getOrDefault(name, List.of());
     return found.size() == 1 ? found.getFirst() : null;
+  }
+
+  /// `signature` with the types that a class of the tests declares inside it by their own names. An
+  /// example takes such a type for granted, and its reader has never heard of the class.
+  String withoutTests(String signature) {
+    return NESTED
+        .matcher(signature)
+        .replaceAll(match -> tests.contains(match.group(1)) ? "" : match.group());
   }
 
   /// `files` with this code on the source path.

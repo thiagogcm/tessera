@@ -79,7 +79,7 @@ class SiteTest {
     write(
         gateway,
         "docs/start.md",
-        "---\ntitle: Start\n---\n\n```java\nGate.of(1).open();\ngate.open();\n```\n");
+        "---\ntitle: Start\n---\n\n```java\nGate.of(1).open();\ngate.open();\n```\n\n```java does-not-compile\ngate.open(1);\n```\n");
     write(
         gateway,
         "core/src/main/java/org/gate/Gate.java",
@@ -203,10 +203,10 @@ class SiteTest {
 
     assertThat(names)
         .extracting(Element::text)
-        .containsExactly("Gate", "of", "open", "gate", "open");
+        .containsExactly("Gate", "of", "open", "gate", "open", "gate", "open");
     assertThat(names)
         .extracting(name -> name.attr("tabindex"))
-        .containsExactly("", "", "", "", "-1");
+        .containsExactly("", "", "", "", "-1", "-1", "0");
     assertThat(names.getFirst().attr("href")).isEqualTo("/projects/otlp4j/gates/#open");
     assertThat(names.get(2).attr("href"))
         .matches("https://example.com/otlp4j/blob/\\w+/core/src/main/java/org/gate/Gate.java#L6");
@@ -216,6 +216,12 @@ class SiteTest {
         .isEqualTo(
             "variable outside this example Gate<String> gate Gate: Lets telemetry in."
                 + " Gate.java, line 4");
+    assertThat(card(start, names.getLast()).text())
+        .startsWith("compiler error method open in interface Gate<T> cannot be applied");
+    assertThat(start.select(".compiled").eachText())
+        .satisfiesExactly(
+            compiled -> assertThat(compiled).startsWith("Compiled with "),
+            rejected -> assertThat(rejected).startsWith("Rejected by the compiler with "));
     assertThat(page("/projects/adf4j/guide")).doesNotContain("Compiled with");
   }
 

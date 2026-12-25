@@ -29,8 +29,16 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
       ElementRef ref, Card card, @Nullable String href, @Nullable String destination) {
 
     /// The element around one use of the name. Only the first use on a page is a tab stop and
-    /// always underlined. The others come forward when the reader turns to the example.
+    /// always underlined. The others come forward when the reader turns to the example. A mistake
+    /// is always underlined, as in an editor.
     TagElement name(boolean first) {
+      if (card.isMistake()) {
+        return span()
+            .ariaDescribedBy(ref)
+            .attr("data-name", "")
+            .underline(UnderlineStyle.WAVY, Tokens.STATUS_DANGER)
+            .tabIndex(first ? 0 : -1);
+      }
       StyleBlock marked = s -> s.underline(UnderlineStyle.DOTTED, Look.TRACE);
       var name = href == null ? span() : a(href);
       name.ariaDescribedBy(ref)
@@ -90,6 +98,9 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
                     .textColor(Tokens.TEXT_MUTED))
         .select(":scope .head > :first-child", s -> s.fontWeight(680).whiteSpace(WhiteSpace.NOWRAP))
         .select(":scope .head > :last-child", s -> s.overflowWrapAnywhere())
+        .select(
+            ":scope > .mistake", s -> s.borderBlockStart(Border.solid(px(3), Tokens.STATUS_DANGER)))
+        .select(":scope .mistake .head", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
         .select(":scope code", s -> s.fontFamily(Tokens.FONT_MONO).fontStretch(80))
         .select(":scope .about code", s -> s.fontSize(CssLength.em(0.875)))
         .select(
@@ -170,7 +181,8 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
                 p(signature(card.signature())).attr("class", "signature"))
             .id(symbol.ref())
             .popover(PopoverMode.MANUAL)
-            .role(Role.TOOLTIP);
+            .role(Role.TOOLTIP)
+            .onlyIf(card.isMistake(), e -> e.attr("class", "mistake"));
     if (!card.about().isEmpty()) {
       var about = p().attr("class", "about");
       for (var piece : card.about()) {

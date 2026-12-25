@@ -26,12 +26,15 @@ final class Unit extends SimpleJavaFileObject {
   private static final Pattern IMPORT = Pattern.compile("(?m)^import\\s+([^;]+?)\\s*;");
   private static final Pattern NAME = Pattern.compile("(?<![\\w.@])[A-Z]\\w*");
 
+  /// The method around statements, whose name no example uses.
+  static final String METHOD = "example$";
+
   /// What an example holds, and what has to surround it.
   private enum Shape {
     TYPES("", ""),
-    STATEMENTS("void run() throws Exception {", "}"),
+    STATEMENTS("void " + METHOD + "() throws Exception {", "}"),
     MEMBERS("", ""),
-    EXPRESSION("Object run() throws Exception { return ", ";}");
+    EXPRESSION("Object " + METHOD + "() throws Exception { return ", ";}");
 
     private final String open;
     private final String close;
@@ -52,9 +55,14 @@ final class Unit extends SimpleJavaFileObject {
     private final Set<String> types = new HashSet<>();
     private int edition = 0;
 
-    /// `name` is the name of a package that no other page has.
-    Page(String name) {
+    /// `name` is the name of a package that no other page has. The examples can use the imports of
+    /// `surroundings` without showing them.
+    Page(String name, String surroundings) {
       this.name = name;
+      IMPORT
+          .matcher(surroundings)
+          .results()
+          .forEach(line -> imports.put(key(line.group(1)), line.group()));
     }
 
     /// The package of the next example, which declares `types`. Two versions of the same type are

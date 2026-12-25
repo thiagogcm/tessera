@@ -34,6 +34,10 @@ public record Library(
       Pattern.compile("\\A---\\R(.*?)\\R---\\R*", Pattern.DOTALL);
   private static final Pattern GUIDE = Pattern.compile("\\]\\(([^):]+\\.md(?:#[^)]*)?)\\)");
   private static final Pattern TYPE = Pattern.compile("`([A-Z]\\w*(?:\\.[A-Z]\\w*)*)(?:<[^`]*>)?`");
+
+  /// The info string of an example that shows what Java rejects.
+  private static final String MISTAKES = "java does-not-compile";
+
   private static final Pattern TITLE = Pattern.compile("(?m)\\A#\\s+(.+?)\\s*#*\\s*$\\R*");
 
   /// Metadata and text of one Markdown file.
@@ -196,8 +200,10 @@ public record Library(
     for (var doc : Stream.concat(Stream.of(overview), docs.stream()).toList()) {
       Markdown.of()
           .withCode(code -> {
-            if (code.info().equals("java")) {
-              examples.add(new Example(doc.file(), doc.line() - 1 + code.line(), code.code()));
+            if (code.info().equals("java") || code.info().equals(MISTAKES)) {
+              var line = doc.line() - 1 + code.line();
+              var compiles = !code.info().equals(MISTAKES);
+              examples.add(new Example(doc.file(), line, code.code(), compiles));
             }
             return Documents.fragment();
           })

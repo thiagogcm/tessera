@@ -5,12 +5,14 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import java.io.File;
 import java.io.IOException;
@@ -45,16 +47,18 @@ import org.jspecify.annotations.Nullable;
 /// The Java examples of one documentation, compiled against the code they are about. The code comes
 /// from the commit that is documented, and only what it depends on from the class path.
 ///
-/// An example can be a file, statements, members of a class or one expression. It can use the
-/// imports and types of the examples before it on the page, and any public type of the project.
-/// Other names it takes for granted are declared in the [Surroundings].
+/// An example can be a file, statements, members of a class, one expression or directives of a
+/// module. It can use the imports and types of the examples before it on the page, and any public
+/// type of the project. Other names it takes for granted are declared in the [Surroundings]. In a
+/// list of mistakes, Java has to reject every statement.
 public final class Examples {
   /// A project without examples to compile.
   public static final Examples NONE = new Examples(Map.of());
 
   /// Java that declares what examples use without declaring it, as members of a class
-  /// `Surroundings`. A page that means something else by a name has a class of its own, which is
-  /// called `SdkIntegration` for `sdk-integration.md`.
+  /// `Surroundings`, which can extend a class from the tests of the project, and as imports. A page
+  /// that means something else by a name has a class of its own, which is called `SdkIntegration`
+  /// for `sdk-integration.md`.
   public record Surroundings(Path file, String text) {
     private static final String NAME = "Surroundings";
 
@@ -100,11 +104,23 @@ public final class Examples {
         Objects.requireNonNull(
             ToolProvider.getSystemJavaCompiler(), "Compiling the examples needs a JDK");
     var errors = new TreeSet<String>();
+    var marks = new HashMap<Place, List<Mark>>();
     var units = new ArrayList<Unit>();
+    var directives = new Directives(compiler, codebase, files);
     var pages = new HashMap<String, Unit.Page>();
     for (var example : examples) {
+      var modules =
+          directives.marks(
+              example,
+              (line, error) ->
+                  errors.add("%s/%s.md:%d: %s".formatted(docs, example.page(), line, error)));
+      if (modules != null) {
+        marks.put(new Place(example.page(), example.line()), modules);
+        continue;
+      }
       var name = "in_" + example.page().replaceAll("\\W", "_");
-      var page = pages.computeIfAbsent(example.page(), _ -> new Unit.Page(name));
+      var page =
+          pages.computeIfAbsent(example.page(), _ -> new Unit.Page(name, surroundings.text()));
       var type = surroundings.type(example.page());
       var unit = Unit.of(compiler, example, units.size() + 1, page, codebase, type);
       if (unit == null) {
@@ -112,6 +128,10 @@ public final class Examples {
       } else {
         units.add(unit);
       }
+    }
+    if (units.isEmpty()) {
+      report(errors);
+      return new Examples(marks);
     }
     var homes = units.stream().map(unit -> unit.home).collect(Collectors.toSet());
     var sources = new ArrayList<JavaFileObject>(units);
@@ -128,23 +148,39 @@ public final class Examples {
       var trees = new ArrayList<CompilationUnitTree>();
       task.parse().forEach(trees::add);
       task.analyze();
+      var mistakes = new HashMap<Unit, List<Diagnostic<? extends JavaFileObject>>>();
       for (var problem : problems.getDiagnostics()) {
         // The project has a build of its own, which knows more than this class path.
-        if (problem.getKind() == Diagnostic.Kind.ERROR
-            && !(problem.getSource() instanceof Codebase.File)) {
+        if (problem.getKind() != Diagnostic.Kind.ERROR
+            || problem.getSource() instanceof Codebase.File) {
+          continue;
+        }
+        // A name that does not exist is a mistake that nobody meant to show.
+        if (problem.getSource() instanceof Unit unit
+            && !unit.example.compiles()
+            && !problem.getCode().startsWith("compiler.err.cant.resolve")) {
+          mistakes.computeIfAbsent(unit, _ -> new ArrayList<>()).add(problem);
+        } else {
           errors.add(message(docs, problem, surroundings));
         }
       }
-      if (!errors.isEmpty()) {
-        throw new IllegalStateException(
-            "These examples do not compile:\n" + String.join("\n", errors));
+      for (var i = 0; i < units.size(); i++) {
+        var unit = units.get(i);
+        if (!unit.example.compiles()) {
+          accepted(unit, trees.get(i), Trees.instance(task), mistakes.getOrDefault(unit, List.of()))
+              .forEach(line ->
+                  errors.add(
+                      "%s/%s.md:%d: this compiles, but is shown as a mistake"
+                          .formatted(docs, unit.example.page(), line)));
+        }
       }
+      report(errors);
       var describer = new Describer(task, codebase, jdk, guides, files, homes);
-      var marks = new HashMap<Place, List<Mark>>();
       for (var i = 0; i < units.size(); i++) {
         var unit = units.get(i);
         var names = new Names(unit, trees.get(i), Trees.instance(task), describer);
         names.scan(new TreePath(trees.get(i)), null);
+        mistakes.getOrDefault(unit, List.of()).forEach(names::mistake);
         marks.put(
             new Place(unit.example.page(), unit.example.line()), List.copyOf(names.found.values()));
       }
@@ -152,6 +188,43 @@ public final class Examples {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static void report(Set<String> errors) {
+    if (!errors.isEmpty()) {
+      throw new IllegalStateException(
+          "These examples do not compile:\n" + String.join("\n", errors));
+    }
+  }
+
+  /// The lines of the statements in a list of mistakes for which there is no problem.
+  private static List<Integer> accepted(
+      Unit unit,
+      CompilationUnitTree root,
+      Trees trees,
+      List<Diagnostic<? extends JavaFileObject>> problems) {
+    var positions = trees.getSourcePositions();
+    var lines = new ArrayList<Integer>();
+    new TreeScanner<@Nullable Void, @Nullable Void>() {
+      @Override
+      public @Nullable Void visitMethod(MethodTree method, @Nullable Void nothing) {
+        // The compiler adds a constructor, which has a statement too.
+        var statements =
+            method.getName().contentEquals(Unit.METHOD)
+                ? method.getBody().getStatements()
+                : List.<StatementTree>of();
+        for (var statement : statements) {
+          var start = positions.getStartPosition(root, statement);
+          var end = positions.getEndPosition(root, statement);
+          if (problems.stream()
+              .noneMatch(at -> at.getPosition() >= start && at.getPosition() < end)) {
+            lines.add(unit.line(start));
+          }
+        }
+        return null;
+      }
+    }.scan(root, null);
+    return lines;
   }
 
   private static final class Around extends SimpleJavaFileObject {
@@ -265,6 +338,34 @@ public final class Examples {
       return super.visitMethod(tree, nothing);
     }
 
+    /// Marks the name that `problem` is about, in place of what the name stands for.
+    void mistake(Diagnostic<? extends JavaFileObject> problem) {
+      var at = (int) problem.getPosition();
+      // A call is found at its parenthesis or at the dot before its name.
+      var start = text.charAt(at) == '.' ? at + 1 : at;
+      while (text.charAt(at) == '(' && Character.isJavaIdentifierPart(text.charAt(start - 1))) {
+        start--;
+      }
+      var end = start;
+      while (Character.isJavaIdentifierPart(text.charAt(end))) {
+        end++;
+      }
+      if (end == start) {
+        // Not a name, such as a text. A mark stays on one line.
+        end = (int) problem.getEndPosition();
+        var line = text.toString().indexOf('\n', start);
+        end = line < 0 ? end : Math.min(end, line);
+      }
+      var from = unit.inExample(start);
+      var to = from + end - start;
+      if (from >= 0 && to > from) {
+        var message =
+            problem.getMessage(Locale.ENGLISH).replaceAll("\\b(?:[a-z]\\w*\\.)+(?=[A-Z])", "");
+        found.subMap(from, to).clear();
+        found.put(from, new Mark(from, to, Card.mistake(message)));
+      }
+    }
+
     private long find(String pattern, long from) {
       var matcher = Pattern.compile("\\b" + pattern).matcher(text);
       return from >= 0 && matcher.find((int) from) ? matcher.start() : -1;
@@ -272,7 +373,7 @@ public final class Examples {
 
     private void add(long at, CharSequence name, @Nullable TypeMirror receiver) {
       var element = trees.getElement(getCurrentPath());
-      if (element != null && !Set.of("this", "super").contains(name.toString())) {
+      if (element != null && !Set.of("this", "super", "class").contains(name.toString())) {
         var card = describer.describe(element, receiver);
         if (card != null) {
           mark(at, name, card);

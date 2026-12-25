@@ -18,7 +18,12 @@ public record Code(String language, String code, @Nullable Compiled compiled)
     implements DocumentScope {
 
   /// The names in an example, which was compiled with the code of `commit`.
-  public record Compiled(List<Name> names, String commit, String url) {}
+  public record Compiled(List<Name> names, String commit, String url) {
+    /// Whether the example shows what the compiler rejects.
+    private boolean isRejected() {
+      return names.stream().anyMatch(name -> name.symbol().card().isMistake());
+    }
+  }
 
   /// A use of `symbol` from `start` to `end` in the code. The `first` one on the page is a tab
   /// stop.
@@ -57,6 +62,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                     .blockSize(rem(0.4375))
                     .bg(Look.SIGNAL_LINE)
                     .rounded(CssLength.pct(50)))
+        .select(":scope .rejected::before", s -> s.bg(Tokens.STATUS_DANGER))
         .select(
             ":scope > button",
             s ->
@@ -89,8 +95,13 @@ public record Code(String language, String code, @Nullable Compiled compiled)
       element
           .group(Symbols.EXAMPLE)
           .child(
-              p(span(text("Compiled with "), a(compiled.url(), compiled.commit())))
-                  .attr("class", "compiled"));
+              p(span(
+                      text(
+                          compiled.isRejected()
+                              ? "Rejected by the compiler with "
+                              : "Compiled with "),
+                      a(compiled.url(), compiled.commit())))
+                  .attr("class", compiled.isRejected() ? "compiled rejected" : "compiled"));
     }
     return DocumentElement.of(element);
   }

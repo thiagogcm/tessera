@@ -2,6 +2,7 @@ package dev.nthings.site.examples;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -63,12 +64,29 @@ class ExamplesTest {
               public record Cup(int size, String owner) {}
               """,
               "kettle/src/main/java/module-info.java",
-              "module org.tea {}"));
+              "/// Everything for tea.\nmodule org.tea {}",
+              "kettle/src/test/java/org/tea/docs/Kitchen.java",
+              """
+              package org.tea.docs;
+
+              public abstract class Kitchen {
+                public final Guest guest = new Guest("Ana");
+
+                public abstract void run();
+
+                public record Guest(String name) {
+                  public org.tea.Cup cup() {
+                    return new org.tea.Cup(1, name);
+                  }
+                }
+              }
+              """));
 
   private static final Examples.Surroundings SURROUNDINGS =
       new Examples.Surroundings(
           Path.of("tea.java"),
           """
+          import java.time.Duration;
           import org.tea.*;
           class Surroundings {
             Kettle<Cup> kettle;
@@ -231,6 +249,81 @@ class ExamplesTest {
         .containsExactly("variable", "outside this example", "Kettle<Cup> kettle");
     assertThat(Objects.requireNonNull(examples.marks("hot-water", 1)).getFirst().card().signature())
         .isEqualTo("Cup kettle");
+  }
+
+  @Test
+  @DisplayName("an example can use the imports of its surroundings without showing them")
+  void sharesImportsOfSurroundings() {
+    assertThat(card("Duration.ZERO.toDays();", "Duration").home()).isEqualTo("java.time");
+  }
+
+  @Test
+  @DisplayName("the tests of the project can declare what its examples take for granted")
+  void readsTests() {
+    var kitchen =
+        new Examples.Surroundings(
+            Path.of("tea.java"),
+            "class Surroundings extends org.tea.docs.Kitchen { public void run() {} }");
+    var code = "var guests = java.util.List.of(guest);\nguests.getFirst().cup();";
+    var marks =
+        Examples.compile(
+                "tea/docs", List.of(new Example("page", 1, code)), CODEBASE, kitchen, Map.of(), "")
+            .marks("page", 1);
+
+    assertThat(Objects.requireNonNull(marks))
+        .extracting(Mark::card)
+        .filteredOn(card -> !card.home().startsWith("java") && !card.home().equals("List"))
+        .extracting(Card::home, Card::signature, ExamplesTest::text)
+        .containsExactly(
+            tuple("outside this example", "Guest guest", ""),
+            tuple("outside this example", "Cup cup()", "`Cup`: Holds tea."));
+  }
+
+  @Test
+  @DisplayName("a module that an example requires is one of the project or of Java")
+  void readsDirectives() {
+    var code = "requires java.sql;\nrequires transitive org.tea;";
+    var mark = marks(code).getFirst();
+
+    assertThat(marks(code)).hasSize(1);
+    assertThat(code.substring(mark.start(), mark.end())).isEqualTo("org.tea");
+    assertThat(mark.card())
+        .extracting(Card::kind, Card::signature, ExamplesTest::text)
+        .containsExactly("module", "module org.tea", "Everything for tea.");
+    assertThat(Objects.requireNonNull(mark.card().reference()).url())
+        .isEqualTo("https://example.com/blob/abc/kettle/src/main/java/module-info.java#L2");
+    assertThatIllegalStateException()
+        .isThrownBy(() -> compile(new Example("a", 4, "requires org.tea;\nrequires org.coffee;")))
+        .withMessageContaining("tea/docs/a.md:5: module not found: org.coffee");
+  }
+
+  @Test
+  @DisplayName("a mistake shows what the compiler says about it")
+  void describesMistakes() {
+    var code = "kettle.heat(); // no\nCup cup = Kettle.open();\nint size = \"a b\";";
+    var examples = compile(new Example("page", 1, code, false));
+
+    assertThat(Objects.requireNonNull(examples.marks("page", 1)))
+        .filteredOn(mark -> mark.card().isMistake())
+        .extracting(
+            mark -> code.substring(mark.start(), mark.end()),
+            mark -> mark.card().signature().lines().findFirst().orElseThrow())
+        .containsExactly(
+            tuple("heat", "method heat in class Kettle<T> cannot be applied to given types;"),
+            tuple("open", "incompatible types: Kettle<Cup> cannot be converted to Cup"),
+            tuple("\"a b\"", "incompatible types: String cannot be converted to int"));
+  }
+
+  @Test
+  @DisplayName("a mistake that compiles or has a wrong name stops the build")
+  void rejectsWrongMistakes() {
+    assertThatIllegalStateException()
+        .isThrownBy(() ->
+            compile(
+                new Example("one", 4, "kettle.heat(true);\nkettle.heat(1);", false),
+                new Example("two", 7, "kettle.boil();", false)))
+        .withMessageContaining("tea/docs/one.md:5: this compiles, but is shown as a mistake")
+        .withMessageContaining("tea/docs/two.md:7: cannot find symbol");
   }
 
   @Test

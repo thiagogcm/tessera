@@ -94,13 +94,19 @@ final class Describer {
     var type = (ExecutableType) (isStatic ? method.asType() : member(method, receiver));
     var owner = (TypeElement) method.getEnclosingElement();
     var own = isOfExample(method);
+    var about = about(method);
+    if (about.isEmpty()
+        && declared(method.getReturnType()) instanceof TypeElement returned
+        && file(returned) != null) {
+      about = introduce(returned);
+    }
     return new Card(
         method.getKind() == ElementKind.CONSTRUCTOR
             ? "constructor"
             : isStatic ? "static method" : "method",
         own ? "outside this example" : Signatures.name(owner),
-        Signatures.of(method, type, parameters(method)),
-        about(method),
+        codebase.withoutTests(Signatures.of(method, type, parameters(method))),
+        about,
         null,
         own ? null : reference(method));
   }
@@ -123,19 +129,26 @@ final class Describer {
     var type = variable.asType();
     var declared = declared(type);
     var known = declared != null && !isOfExample(declared) ? type(declared) : null;
-    var about = new ArrayList<Card.Text>();
-    if (known != null && !known.about().isEmpty()) {
-      about.add(new Card.Text(Signatures.name(declared), true));
-      about.add(new Card.Text(": ", false));
-      about.addAll(known.about());
-    }
     return new Card(
         variable.getKind() == ElementKind.PARAMETER ? "parameter" : "variable",
         variable.getKind().isField() ? "outside this example" : known == null ? "" : known.home(),
-        Signatures.of(variable, type),
-        List.copyOf(about),
+        codebase.withoutTests(Signatures.of(variable, type)),
+        declared == null ? List.of() : introduce(declared),
         known == null ? null : known.guide(),
         known == null ? null : known.reference());
+  }
+
+  /// The description of `type`, for something that has this type.
+  private List<Card.Text> introduce(TypeElement type) {
+    var about = isOfExample(type) ? List.<Card.Text>of() : about(type);
+    if (about.isEmpty()) {
+      return about;
+    }
+    var named = new ArrayList<Card.Text>();
+    named.add(new Card.Text(Signatures.name(type), true));
+    named.add(new Card.Text(": ", false));
+    named.addAll(about);
+    return List.copyOf(named);
   }
 
   private TypeMirror member(Element element, @Nullable TypeMirror receiver) {
@@ -159,8 +172,13 @@ final class Describer {
     };
   }
 
+  /// Whether an example declares `element` or takes it for granted. The tests of the project can
+  /// declare what the examples take for granted.
   boolean isOfExample(Element element) {
-    return examples.contains(elements.getPackageOf(element).getQualifiedName().toString());
+    var file = file(element);
+    return file == null
+        ? examples.contains(elements.getPackageOf(element).getQualifiedName().toString())
+        : file.isTest;
   }
 
   private static TypeElement top(Element element) {

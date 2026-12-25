@@ -19,6 +19,17 @@ public record Card(
     @Nullable String guide,
     @Nullable Reference reference) {
 
+  private static final String MISTAKE = "compiler error";
+
+  /// What the compiler says about a mistake.
+  static Card mistake(String message) {
+    return new Card(MISTAKE, "", message, List.of(), null, null);
+  }
+
+  public boolean isMistake() {
+    return kind.equals(MISTAKE);
+  }
+
   /// A piece of text, or of code in a text.
   public record Text(String content, boolean code) {}
 

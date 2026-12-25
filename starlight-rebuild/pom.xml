@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>dev.nthings</groupId>
+    <artifactId>starlight-rebuild</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>Starlight rebuild with Tessera</name>
+    <description>English Starlight splash homepage and getting-started docs, compiled with Tessera.</description>
+
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <tessera.version>1.0.0-SNAPSHOT</tessera.version>
+        <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-compiler</artifactId>
+            <version>${tessera.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-markdown</artifactId>
+            <version>${tessera.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <configuration>
+                    <mainClass>dev.nthings.tessera.starlight.StarlightSite</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

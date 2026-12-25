@@ -40,7 +40,7 @@ final class Backend implements ExporterFactory {
   interface Listener {
     void refused(Signal<?> signal);
 
-    void received(Signal<?> signal, SignalData data, int bytes);
+    void received(SignalData data);
   }
 
   private final Listener listener;
@@ -80,8 +80,7 @@ final class Backend implements ExporterFactory {
       listener.refused(signal);
       return DeliveryResult.retryable("connection refused");
     }
-    var received = ExportRequests.decode(signal, request, WireEncoding.PROTOBUF).data();
-    listener.received(signal, received, request.length);
+    listener.received(ExportRequests.decode(signal, request, WireEncoding.PROTOBUF).data());
     return DeliveryResult.accepted();
   }
 }

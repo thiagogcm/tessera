@@ -1,5 +1,6 @@
 package dev.nthings.site.lab.otlp;
 
+import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
 import java.time.Duration;
@@ -87,16 +88,19 @@ record Journey(
     return root().status().code() == Span.Status.Code.ERROR;
   }
 
+  /// What recorded `span`, whose attributes count for all of its spans.
+  static Resource resource(TracesData trace, Span span) {
+    return trace.resourceSpans().stream()
+        .filter(
+            group -> group.scopeSpans().stream().anyMatch(scope -> scope.spans().contains(span)))
+        .findFirst()
+        .map(TracesData.ResourceSpans::resource)
+        .orElse(Resource.EMPTY);
+  }
+
   /// The service that recorded `span`.
   static String service(TracesData trace, Span span) {
-    for (var resource : trace.resourceSpans()) {
-      for (var scope : resource.scopeSpans()) {
-        if (scope.spans().contains(span)) {
-          var name = resource.resource().attributes().getString("service.name");
-          return name == null ? "" : name;
-        }
-      }
-    }
-    return "";
+    var name = resource(trace, span).attributes().getString("service.name");
+    return name == null ? "" : name;
   }
 }

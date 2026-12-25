@@ -56,6 +56,6 @@ public final class Samples {
           expand("Why the first alert did not fire", "It averaged over five minutes."));
 
   public static String json(AdfDocument document) {
-    return JsonText.format(AdfJson.write(document)).text();
+    return JsonText.format(AdfJson.write(document));
   }
 }

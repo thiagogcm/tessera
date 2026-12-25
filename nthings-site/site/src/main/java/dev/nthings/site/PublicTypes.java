@@ -10,23 +10,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /// The page with the public types of a project.
 final class PublicTypes {
   private final Project project;
-  private final UnaryOperator<String> resolver;
 
   /// The types by qualified name, and the names that a link to one can use.
   private final Map<String, Surface.Type> types = new HashMap<>();
 
   private final Map<String, String> anchors = new HashMap<>();
 
-  /// `resolver` maps links between the files of the documentation.
-  PublicTypes(Project project, UnaryOperator<String> resolver) {
+  PublicTypes(Project project) {
     this.project = project;
-    this.resolver = resolver;
     var taken = new HashMap<String, String>();
     for (var group : project.surface().packages()) {
       for (var type : group.types()) {
@@ -105,30 +101,23 @@ final class PublicTypes {
   }
 
   private List<Link> guides(Surface.Type type) {
-    var guide = type.card().guide();
-    return guide == null
-        ? List.of()
-        : project.docs().stream()
-            .filter(doc -> guide.startsWith(doc.file() + ".md"))
-            .map(doc -> new Link(resolver.apply(guide), doc.title()))
-            .toList();
+    var card = type.card();
+    return project.guide(card).stream()
+        .map(doc -> new Link(project.href(Objects.requireNonNull(card.guide())), doc.title()))
+        .toList();
   }
 
   /// The pages with a compiled example that uses `type` or one of its members.
   private List<Link> examples(Surface.Type type) {
-    var pages =
+    var files =
         Stream.concat(Stream.of(type.card()), type.members().stream())
             .flatMap(card -> Stream.ofNullable(card.reference()))
             .flatMap(reference -> project.examples().pages(reference.url()).stream())
             .distinct()
             .toList();
-    var links = new ArrayList<Link>();
-    if (pages.contains(project.overview().file())) {
-      links.add(new Link(project.path(), "Overview"));
-    }
-    project.docs().stream()
-        .filter(doc -> pages.contains(doc.file()))
-        .forEach(doc -> links.add(new Link(project.path(doc), doc.title())));
-    return links;
+    return project.pages().stream()
+        .filter(page -> files.contains(page.file()))
+        .map(project::link)
+        .toList();
   }
 }

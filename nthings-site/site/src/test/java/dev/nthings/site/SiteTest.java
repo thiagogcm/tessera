@@ -39,8 +39,9 @@ class SiteTest {
     write(
         content,
         "sources.yaml",
-        "branch: main\ndocs: docs\nsources:\n"
+        "branch: main\nsources:\n"
             + "  - https://example.com/adf4j\n  - https://example.com/otlp4j\n");
+    write(content, "about.md", "Writes software.\n");
     write(content, "projects/website.md", front("This site") + "Written in Java.\n");
     write(
         content,

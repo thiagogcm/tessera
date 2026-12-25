@@ -37,8 +37,8 @@ public record Loop(List<Rehearsal> runs) implements Scope {
   @Override
   public void configureScope(ScopeStyle scope) {
     scope
-        .root(s -> s.container(FRAME).px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3))))
-        .select(":scope > div", s -> s.maxInlineSize(Look.PAGE).mx(CssLength.auto()))
+        .root(s -> s.container(FRAME).styles(Look.gutter()))
+        .select(":scope > div", Look.column())
         .select(
             ":scope fieldset",
             s ->
@@ -53,16 +53,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
             ":scope legend",
             s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED).p(zero()).mb(rem(0.625)))
         .select(
-            ":scope label",
-            s ->
-                s.styles(Look.label())
-                    .relative()
-                    .px(rem(0.75))
-                    .py(rem(0.4375))
-                    .textColor(Tokens.TEXT_MUTED)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .cursor(Cursor.POINTER)
-                    .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
+            ":scope label", s -> s.styles(Look.button()).relative().px(rem(0.75)).py(rem(0.4375)))
         // The label is the button. The input over it keeps the keys and the focus.
         .select(
             ":scope label input",
@@ -74,9 +65,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .blockSize(pct(100))
                     .appearance(Appearance.NONE)
                     .cursor(Cursor.POINTER))
-        .select(
-            ":scope label:has(:checked)",
-            s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).borderColor(Look.SIGNAL))
+        .select(":scope label:has(:checked)", Look.lit())
         .select(":scope .run", s -> s.pt(rem(1.5)))
         .select(
             ":scope .run > p",
@@ -104,7 +93,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
             ":scope .results li",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(rem(3.5), GridTrack.minmax(zero(), GridTrack.fr(1))))
+                    .gridColumns(TrackList.of(rem(3.5), GridTrack.flexible()))
                     .py(rem(0.5))
                     .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .fontSize(Tokens.FONT_SIZE_SM)
@@ -122,7 +111,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
             ":scope .record li",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(rem(1.75), GridTrack.minmax(zero(), GridTrack.fr(1))))
+                    .gridColumns(TrackList.of(rem(1.75), GridTrack.flexible()))
                     .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .fontSize(Tokens.FONT_SIZE_SM)
                     .lineHeight(1.45))
@@ -155,10 +144,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                                 .colGap(rem(3.5)))
                     .select(
                         ":scope .record :is(li,.heads)",
-                        s ->
-                            s.gridColumns(
-                                TrackList.of(
-                                    rem(1.75), GridTrack.minmax(zero(), GridTrack.fr(1)), rem(24))))
+                        s -> s.gridColumns(TrackList.of(rem(1.75), GridTrack.flexible(), rem(24))))
                     .select(
                         ":scope .heads",
                         s ->
@@ -264,11 +250,13 @@ public record Loop(List<Rehearsal> runs) implements Scope {
     return h3(
         text(text),
         text(" "),
-        span(holding + " of " + all + " hold").attr("class", holding == all ? "all" : "broken"));
+        span(holding + " of " + all + " hold")
+            .onlyIf(holding < all, count -> count.attr("class", "broken")));
   }
 
   private static TagElement result(boolean holds, TagElement text) {
-    return li(span(holds ? "Holds" : "Broken"), text).attr("class", holds ? "holds" : "broken");
+    return li(span(holds ? "Holds" : "Broken"), text)
+        .onlyIf(!holds, item -> item.attr("class", "broken"));
   }
 
   private static TagElement claim(Rehearsal.Claim claim) {

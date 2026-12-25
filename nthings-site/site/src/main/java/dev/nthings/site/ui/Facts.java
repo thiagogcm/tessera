@@ -12,10 +12,8 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import java.net.URI;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /// The characteristics table on the first page of a project's datasheet.
 public record Facts(List<Fact> facts) implements Scope {
@@ -31,13 +29,12 @@ public record Facts(List<Fact> facts) implements Scope {
     }
     var revision = project.revision();
     if (revision != null) {
-      var day = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH).format(revision.date());
       facts.add(
           new Fact(
               "Documented at",
               fragment(
-                  a(project.repository() + "/commit/" + revision.commit(), revision.commit()),
-                  text(", " + day))));
+                  a(project.commitUrl(), revision.commit()),
+                  text(", " + Look.DAY.format(revision.date())))));
     }
     if (!project.tags().isEmpty()) {
       facts.add(new Fact("Works with", text(String.join(", ", project.tags()))));
@@ -60,7 +57,7 @@ public record Facts(List<Fact> facts) implements Scope {
             ":scope > div",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(rem(8), GridTrack.minmax(px(0), GridTrack.fr(1))))
+                    .gridColumns(TrackList.of(rem(8), GridTrack.flexible()))
                     .gap(rem(1))
                     .py(rem(0.4375))
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))

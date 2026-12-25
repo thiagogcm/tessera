@@ -49,16 +49,15 @@ public record Reading(
     scope
         .root(s ->
             s.container(FRAME)
-                .px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
+                .styles(Look.gutter())
                 .pt(CssLength.fluid(rem(1.5), CssLength.dvw(4), rem(3))))
         .select(
             ":scope > .frame",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(GridTrack.minmax(zero(), GridTrack.fr(1))))
+                    .gridColumns(TrackList.of(GridTrack.flexible()))
                     .rowGap(rem(1.5))
-                    .maxInlineSize(Look.PAGE)
-                    .mx(CssLength.auto()))
+                    .styles(Look.column()))
         .select(":scope .text", s -> s.minInlineSize(zero()))
         .select(":scope .title", s -> s.mb(rem(2.25)).maxInlineSize(rem(46)))
         .select(":scope > .frame:not(.indexed) .text", s -> s.fontSize(rem(1.125)).lineHeight(1.65))
@@ -95,9 +94,7 @@ public record Reading(
                     .select(
                         ":scope > .frame.indexed",
                         s ->
-                            s.gridColumns(
-                                    TrackList.of(
-                                        rem(12.5), GridTrack.minmax(zero(), GridTrack.fr(1))))
+                            s.gridColumns(TrackList.of(rem(12.5), GridTrack.flexible()))
                                 .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
                     .select(
                         ":scope .index",
@@ -120,10 +117,7 @@ public record Reading(
                                 .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
                     .select(
                         ":scope > .frame.indexed",
-                        s ->
-                            s.gridColumns(
-                                TrackList.of(
-                                    rem(12.5), GridTrack.minmax(zero(), GridTrack.fr(1)), rem(14))))
+                        s -> s.gridColumns(TrackList.of(rem(12.5), GridTrack.flexible(), rem(14))))
                     .select(
                         ":scope .contents",
                         s ->

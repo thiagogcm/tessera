@@ -18,6 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Reads the documentation directory of each project from Git, without a checkout.
 final class Sources {
+  /// The documentation directory of a repository.
+  static final String DOCS = "docs/";
 
   /// The files under a repository's documentation directory, by path inside it, and its Java files,
   /// by path in the repository.
@@ -27,6 +29,10 @@ final class Sources {
       List<LocalDate> commits,
       TreeMap<String, byte[]> files,
       Codebase code) {
+    String name() {
+      return repository.substring(repository.lastIndexOf('/') + 1);
+    }
+
     String text(String path) {
       var content = files.get(path);
       if (content == null) {
@@ -46,15 +52,7 @@ final class Sources {
     this.local = local;
   }
 
-  List<Tree> read(List<String> repositories, String branch, String docs) {
-    var trees = new ArrayList<Tree>();
-    for (var repository : repositories) {
-      trees.add(read(repository, branch, docs));
-    }
-    return trees;
-  }
-
-  private Tree read(String repository, String branch, String docs) {
+  Tree read(String repository, String branch) {
     var name = repository.substring(repository.lastIndexOf('/') + 1);
     Path clone;
     String ref;
@@ -75,8 +73,8 @@ final class Sources {
     var code = new HashMap<String, String>();
     files(git(clone, "archive", "--format=zip", ref))
         .forEach((path, content) -> {
-          if (path.startsWith(docs + "/")) {
-            documentation.put(path.substring(docs.length() + 1), content);
+          if (path.startsWith(DOCS)) {
+            documentation.put(path.substring(DOCS.length()), content);
           } else if (path.endsWith(".java")) {
             code.put(path, new String(content, StandardCharsets.UTF_8));
           }

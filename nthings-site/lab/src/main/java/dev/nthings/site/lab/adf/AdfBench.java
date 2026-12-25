@@ -45,14 +45,19 @@ import org.jspecify.annotations.Nullable;
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
 /// markup, and the same class takes over when it runs in the browser.
 public final class AdfBench {
+  /// The names of the views of the browser image: with and without the opener.
+  public static final String VIEW = "adf";
+
+  public static final String SAMPLE_VIEW = "adf-sample";
+
   private static final AdfToMarkdown MARKDOWN = AdfToMarkdown.create();
   private static final String FIRST = "/content/2";
   private static final String ENDPOINT = "/api/confluence-adf.json?url=";
   private static final String UNEXPECTED = "The site did not answer as expected. Try again later.";
 
-  private String source = Samples.json(Samples.INCIDENT);
-  private ParseResult parsed = AdfJson.parse(source);
   private final boolean opener;
+  private String source;
+  private ParseResult parsed;
   private double reading;
   private double writing;
   private String selected = FIRST;
@@ -66,7 +71,7 @@ public final class AdfBench {
   /// A bench that can also open a public Confluence page when `opener` is set.
   AdfBench(boolean opener) {
     this.opener = opener;
-    measure();
+    read(Samples.json(Samples.INCIDENT));
   }
 
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
@@ -87,18 +92,11 @@ public final class AdfBench {
 
   // --- State --------------------------------------------------------------------------------
 
+  /// Shows the document in `json`, and measures how long adf4j takes to read and to write it.
   private void read(String json) {
     source = json;
-    measure();
-    var document = parsed.document();
-    if (document != null && !selected.isEmpty() && document.nodeAt(selected) == null) {
-      selected = "";
-    }
-  }
-
-  private void measure() {
     var start = System.nanoTime();
-    parsed = AdfJson.parse(source);
+    parsed = AdfJson.parse(json);
     var read = System.nanoTime();
     var document = parsed.document();
     if (document != null) {
@@ -106,6 +104,9 @@ public final class AdfBench {
     }
     reading = (read - start) / 1e6;
     writing = (System.nanoTime() - read) / 1e6;
+    if (document != null && !selected.isEmpty() && document.nodeAt(selected) == null) {
+      selected = "";
+    }
   }
 
   private void select(String pointer) {
@@ -246,7 +247,6 @@ public final class AdfBench {
     }
     var found = selected.isEmpty() ? document : document.nodeAt(selected);
     var node = found == null ? document : found;
-    var java = node instanceof AdfDocument whole ? JavaText.of(whole) : JavaText.of(node);
     return fragment(
         div(
                 path(document, wiring),
@@ -258,7 +258,7 @@ public final class AdfBench {
         div(tab("Markdown", wiring), tab("Java", wiring), tab("ADF JSON", wiring))
             .attr("class", "tabs"),
         form("Markdown", "markdown", markdown(node), wiring),
-        form("Java", "java", java, wiring),
+        form("Java", "java", JavaText.of(node), wiring),
         form("ADF JSON", "json", json(node), wiring));
   }
 
@@ -326,16 +326,14 @@ public final class AdfBench {
 
   private static String json(AdfNode node) {
     if (node instanceof AdfDocument document) {
-      return JsonText.format(AdfJson.write(document)).text();
+      return JsonText.format(AdfJson.write(document));
     }
     if (!(node instanceof AdfBlock block)) {
       return node.type();
     }
     var whole = AdfJson.write(new AdfDocument(1, List.of(block)));
-    var range = JsonText.of(whole).range("/content/0");
-    return range == null
-        ? whole
-        : JsonText.format(whole.substring(range.start(), range.end())).text();
+    var own = JsonText.of(whole).source("/content/0");
+    return own == null ? whole : JsonText.format(own);
   }
 
   private static String markdown(AdfNode node) {
@@ -430,12 +428,7 @@ public final class AdfBench {
           .select(":scope .node ol", s -> s.listStyleNone().flex().flexWrap())
           .select(":scope .head", s -> s.flex().itemsCenter().justifyBetween().mb(rem(0.375)))
           .select(":scope .head h3", s -> s.fontSize(rem(1)))
-          .select(
-              ":scope .form",
-              s ->
-                  s.minInlineSize(zero())
-                      .customProperty(CustomProperty.named("space-5"), zero())
-                      .customProperty(CustomProperty.named("font-size-sm"), rem(0.8125)))
+          .select(":scope .form", s -> s.minInlineSize(zero()).styles(BenchFrame.compactCode()))
           .select(
               ":scope .form > [data-scope]", s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO))
           .select(
@@ -499,10 +492,7 @@ public final class AdfBench {
               ":scope .surface",
               s ->
                   s.grid()
-                      .gridColumns(
-                          TrackList.of(
-                              GridTrack.minmax(zero(), GridTrack.fr(1)),
-                              GridTrack.minmax(zero(), GridTrack.fr(1))))
+                      .gridColumns(TrackList.of(GridTrack.flexible(), GridTrack.flexible()))
                       .gap(rem(4))
                       .itemsStart())
           .select(

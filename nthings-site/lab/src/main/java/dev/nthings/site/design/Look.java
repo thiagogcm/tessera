@@ -7,6 +7,7 @@ import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.BlendMode;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssImage;
@@ -14,6 +15,7 @@ import dev.nthings.tessera.css.CssImage.Stop;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
 import dev.nthings.tessera.css.CssShape;
+import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
@@ -28,6 +30,8 @@ import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /// One drawing in two states. The light scheme is the datasheet and schematic: ink and blue wires
 /// on cool paper. The dark scheme is the board made from it: copper under a blue solder mask, gold
@@ -80,7 +84,11 @@ public final class Look {
   public static final CssLength STEP = rem(1);
 
   /// The widest a page's content gets.
-  public static final CssLength PAGE = rem(80);
+  private static final CssLength PAGE = rem(80);
+
+  /// How the site writes a date.
+  public static final DateTimeFormatter DAY =
+      DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
   private static final String PICTURE = ":root:active-view-transition-type(color-scheme)";
   private static final CssDuration CHANGE = CssDuration.ms(700);
@@ -184,10 +192,6 @@ public final class Look {
                 s.mixBlendMode(BlendMode.NORMAL)
                     .animation(Animation.of(COVER, CHANGE, Easing.easeInOut())))
         .select("::selection", s -> s.bg(SIGNAL).textColor(SIGNAL_INK))
-        // The uses of a name in an example, which a script finds.
-        .select(
-            "::highlight(name)",
-            s -> s.bg(lightDark(oklch(88.5, 0.155, 122, 0.55), oklch(88.5, 0.155, 122, 0.26))))
         .select(":where(a)", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(
             ":where(a,button,summary,input,textarea,[tabindex])",
@@ -209,6 +213,31 @@ public final class Look {
   /// A small label, condensed so that it stays on one line.
   public static StyleBlock label() {
     return s -> s.fontSize(Tokens.FONT_SIZE_SM).fontStretch(94).fontWeight(560).lineHeight(1.3);
+  }
+
+  /// A quiet control. Its padding and background are up to where it sits.
+  public static StyleBlock button() {
+    return s ->
+        s.styles(label())
+            .textColor(Tokens.TEXT_MUTED)
+            .border(Border.hairline(Tokens.BORDER_SUBTLE))
+            .cursor(Cursor.POINTER)
+            .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY));
+  }
+
+  /// A control that is live.
+  public static StyleBlock lit() {
+    return s -> s.bg(SIGNAL).textColor(SIGNAL_INK).borderColor(SIGNAL);
+  }
+
+  /// The space beside the content of a page, in a wide part of it.
+  public static StyleBlock gutter() {
+    return s -> s.px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)));
+  }
+
+  /// The column of a page's content, between two gutters.
+  public static StyleBlock column() {
+    return s -> s.maxInlineSize(PAGE).mx(CssLength.auto());
   }
 
   /// A wide table or drawing that scrolls sideways, with an edge that shows while there is more.

@@ -19,10 +19,8 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.TextAlign;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
@@ -35,9 +33,6 @@ final class AdfSheet {
   static final Anchor PICKED = Anchor.named("adf-picked");
 
   static final Anchor FORMS = Anchor.named("adf-forms");
-
-  private static final DateTimeFormatter DAY =
-      DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
   private final String selected;
   private final Wiring wiring;
@@ -209,7 +204,7 @@ final class AdfSheet {
 
   private static String day(Date date) {
     try {
-      return DAY.format(
+      return Look.DAY.format(
           Instant.ofEpochMilli(Long.parseLong(String.valueOf(date.timestamp())))
               .atZone(ZoneOffset.UTC));
     } catch (RuntimeException _) {

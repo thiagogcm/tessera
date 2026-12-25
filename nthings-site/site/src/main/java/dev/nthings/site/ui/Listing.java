@@ -38,10 +38,8 @@ public record Listing(
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s ->
-              s.px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
-                  .pt(CssLength.fluid(rem(2), CssLength.dvw(6), rem(5))))
-          .select(":scope > div", s -> s.maxInlineSize(Look.PAGE).mx(CssLength.auto()))
+          .root(s -> s.styles(Look.gutter()).pt(CssLength.fluid(rem(2), CssLength.dvw(6), rem(5))))
+          .select(":scope > div", Look.column())
           .select(":scope > div > hgroup", s -> s.maxInlineSize(rem(46)).mb(rem(2.5)));
     }
 
@@ -100,7 +98,7 @@ public record Listing(
                             s.gridColumns(
                                     TrackList.of(
                                         GridTrack.minmax(zero(), names),
-                                        GridTrack.minmax(zero(), GridTrack.fr(1)),
+                                        GridTrack.flexible(),
                                         rem(12)))
                                 .colGap(rem(2))
                                 .itemsBaseline())

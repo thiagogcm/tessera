@@ -39,11 +39,6 @@
         <dependencies>
             <dependency>
                 <groupId>dev.nthings</groupId>
-                <artifactId>tessera</artifactId>
-                <version>${tessera.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>dev.nthings</groupId>
                 <artifactId>tessera-compiler</artifactId>
                 <version>${tessera.version}</version>
             </dependency>

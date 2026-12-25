@@ -11,6 +11,8 @@ public final class OtlpLab {
 
   public static void main(String[] args) {
     BrowserEntry.start(
-        args, Map.of("otlp", host -> BrowserRoot.mount(host, new OtlpBench()::view, Look.theme())));
+        args,
+        Map.of(
+            OtlpBench.VIEW, host -> BrowserRoot.mount(host, new OtlpBench()::view, Look.theme())));
   }
 }

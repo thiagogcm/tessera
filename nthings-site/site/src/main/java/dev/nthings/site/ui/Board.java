@@ -100,7 +100,7 @@ public record Board(
   }
 
   private static void wire(TagElement bus, String data, int from, int endX, int endY) {
-    var level = endY != 0 && endX == FAN;
+    var level = endX == FAN;
     bus.children(
         Svg.path(data).attr("class", "glow"),
         Svg.path(data).attr("class", "wire"),
@@ -162,11 +162,11 @@ public record Board(
             s.container(FRAME)
                 .relative()
                 .overflow(Overflow.CLIP)
-                .px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
+                .styles(Look.gutter())
                 .py(CssLength.fluid(rem(2), CssLength.dvw(5), rem(4.5)))
                 .styles(Look.grid())
                 .borderBlockEnd(Border.solid(px(2), Look.RULE)))
-        .select(":scope > .frame", s -> s.relative().maxInlineSize(Look.PAGE).mx(CssLength.auto()))
+        .select(":scope > .frame", s -> s.relative().styles(Look.column()))
         .select(
             ":scope .package",
             s ->

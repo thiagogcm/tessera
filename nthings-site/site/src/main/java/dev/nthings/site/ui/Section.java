@@ -24,11 +24,10 @@ public record Section(IntoElement heading, IntoElement about) implements Scope {
     scope
         .root(s ->
             s.container(FRAME)
-                .px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
+                .styles(Look.gutter())
                 .pt(CssLength.fluid(rem(3), CssLength.dvw(6), rem(5)))
                 .pb(rem(2)))
-        .select(
-            ":scope > div", s -> s.maxInlineSize(Look.PAGE).mx(CssLength.auto()).grid().gap(rem(1)))
+        .select(":scope > div", s -> s.styles(Look.column()).grid().gap(rem(1)))
         .select(
             ":scope h2",
             s ->

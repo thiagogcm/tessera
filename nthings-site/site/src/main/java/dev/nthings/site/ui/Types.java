@@ -3,7 +3,6 @@ package dev.nthings.site.ui;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
-import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.examples.Card;
@@ -64,7 +63,7 @@ public record Types(List<Group> groups) implements Scope {
             ":scope summary",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(GridTrack.minmax(zero(), GridTrack.fr(1)), rem(5)))
+                    .gridColumns(TrackList.of(GridTrack.flexible(), rem(5)))
                     .colGap(rem(1.5))
                     .relative()
                     .ps(rem(1.375))
@@ -118,7 +117,7 @@ public record Types(List<Group> groups) implements Scope {
             ":scope dl > div",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(GridTrack.minmax(zero(), GridTrack.fr(1))))
+                    .gridColumns(TrackList.of(GridTrack.flexible()))
                     .colGap(rem(1))
                     .rowGap(rem(0.125))
                     .py(rem(0.3125)))
@@ -150,9 +149,7 @@ public record Types(List<Group> groups) implements Scope {
             wide ->
                 wide.select(
                     ":scope dl > div",
-                    s ->
-                        s.gridColumns(
-                            TrackList.of(rem(8), GridTrack.minmax(zero(), GridTrack.fr(1))))));
+                    s -> s.gridColumns(TrackList.of(rem(8), GridTrack.flexible()))));
   }
 
   @Override

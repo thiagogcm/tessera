@@ -69,18 +69,12 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                 s.absolute()
                     .insetBlockStart(rem(0.4375))
                     .insetInlineEnd(rem(0.4375))
-                    .styles(Look.label())
+                    .styles(Look.button())
                     .px(rem(0.625))
                     .py(rem(0.3125))
                     .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_MUTED)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .rounded(Tokens.RADIUS_SM)
-                    .cursor(Cursor.POINTER)
-                    .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
-        .select(
-            ":scope > button[data-copied]",
-            s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).borderColor(Look.SIGNAL));
+                    .rounded(Tokens.RADIUS_SM))
+        .select(":scope > button[data-copied]", Look.lit());
   }
 
   @Override

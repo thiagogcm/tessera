@@ -80,23 +80,25 @@ public record Pulse(List<Channel> channels) implements Scope {
             ":scope > div > div",
             s ->
                 s.grid()
-                    .gridColumns(
-                        TrackList.of(
-                            rem(3.75), GridTrack.minmax(zero(), GridTrack.fr(1)), rem(1.75)))
+                    .gridColumns(TrackList.of(rem(3.75), GridTrack.flexible(), rem(1.75)))
                     .colGap(rem(0.75))
                     .itemsEnd())
-        .select(":scope svg", s -> s.block().inlineSize(pct(100)).blockSize(px(HEIGHT + 2)))
+        .select(
+            ":scope svg",
+            s ->
+                s.block()
+                    .inlineSize(pct(100))
+                    .blockSize(px(HEIGHT + 2))
+                    .on(
+                        Media.MOTION_SAFE,
+                        m ->
+                            m.animation(
+                                Animation.of(SWEEP, CssDuration.ms(1400), Easing.easeOut()))))
         .select(":scope .wire", s -> s.stroke(Look.TRACE).strokeWidth(px(2)))
         .select(":scope .now", s -> s.stroke(Look.SIGNAL_LINE).strokeWidth(px(2)))
         .select(
             ":scope .latest",
             s -> s.textAlign(TextAlign.END).tabularNums().textColor(Tokens.TEXT_PRIMARY))
-        .select(
-            ":scope svg",
-            s ->
-                s.on(
-                    Media.MOTION_SAFE,
-                    m -> m.animation(Animation.of(SWEEP, CssDuration.ms(1400), Easing.easeOut()))))
         .select(":scope figcaption", s -> s.mt(rem(0.5)).ms(rem(4.5)));
   }
 
@@ -145,10 +147,9 @@ public record Pulse(List<Channel> channels) implements Scope {
                 channels.stream()
                     .map(channel ->
                         div(
-                                span(channel.name()),
-                                trace(channel, Math.max(busiest, 1)),
-                                span("" + channel.weeks().getLast()).attr("class", "latest"))
-                            .attr("data-channel", channel.name()))),
+                            span(channel.name()),
+                            trace(channel, Math.max(busiest, 1)),
+                            span("" + channel.weeks().getLast()).attr("class", "latest")))),
         figcaption("Commits a week, last " + WEEKS + " weeks"));
   }
 }

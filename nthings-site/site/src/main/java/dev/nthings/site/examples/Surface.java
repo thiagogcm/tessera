@@ -1,9 +1,7 @@
 package dev.nthings.site.examples;
 
-import com.sun.source.util.JavacTask;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,10 +15,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
-import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
-import javax.tools.StandardLocation;
-import javax.tools.ToolProvider;
 
 /// What a project offers to its users: the public types in the packages that its modules export to
 /// everyone. The compiler reads them from the code of the commit that is documented, so nothing
@@ -63,25 +58,16 @@ public record Surface(List<Package> packages) {
     if (sources.isEmpty()) {
       return NONE;
     }
-    var compiler =
-        Objects.requireNonNull(
-            ToolProvider.getSystemJavaCompiler(), "Reading the public types needs a JDK");
     // The project has a build of its own, which reports its problems.
-    var problems = new DiagnosticCollector<JavaFileObject>();
-    try (var standard = compiler.getStandardFileManager(problems, null, StandardCharsets.UTF_8);
-        var jdk = new JdkSources(compiler)) {
-      standard.setLocationFromPaths(StandardLocation.CLASS_PATH, Examples.classPath());
-      var options = List.of("-proc:none", "-implicit:none", "-Xprefer:source");
-      var task =
-          (JavacTask)
-              compiler.getTask(null, codebase.over(standard), problems, options, null, sources);
-      task.analyze();
-      var describer = new Describer(task, codebase, jdk, guides, files, Set.of());
-      var reader = new Reader(task.getElements(), describer, exports.keySet());
+    try (var compilation = new Compilation(codebase, sources)) {
+      compilation.task.analyze();
+      var elements = compilation.task.getElements();
+      var describer = compilation.describer(guides, files, Set.of());
+      var reader = new Reader(elements, describer, exports.keySet());
       var packages = new ArrayList<Package>();
       exports.forEach((name, module) -> {
         var types = new ArrayList<Type>();
-        var element = task.getElements().getPackageElement(name);
+        var element = elements.getPackageElement(name);
         if (element != null) {
           reader.addTypes(element, types);
           packages.add(new Package(name, module, describer.about(element), List.copyOf(types)));

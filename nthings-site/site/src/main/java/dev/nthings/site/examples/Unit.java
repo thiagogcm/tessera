@@ -170,13 +170,7 @@ final class Unit extends SimpleJavaFileObject {
   private static boolean parses(JavaCompiler compiler, String text, @Nullable List<String> types) {
     // Java accepts methods outside a class and names the class after the file.
     var implicit = "Implicit$";
-    var file =
-        new SimpleJavaFileObject(URI.create("example:///" + implicit + ".java"), Kind.SOURCE) {
-          @Override
-          public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-            return text;
-          }
-        };
+    var file = SimpleJavaFileObject.forSource(URI.create("example:///" + implicit + ".java"), text);
     var problems = new DiagnosticCollector<JavaFileObject>();
     var task = (JavacTask) compiler.getTask(null, null, problems, null, null, List.of(file));
     CompilationUnitTree tree;

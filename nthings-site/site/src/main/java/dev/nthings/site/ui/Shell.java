@@ -90,7 +90,7 @@ public final class Shell {
   static TagElement wordmark() {
     return span(
             span("n").textColor(Tokens.ACCENT_PRIMARY),
-            span("::").attr("class", "dots").textColor(Tokens.TEXT_MUTED),
+            span("::").textColor(Tokens.TEXT_MUTED),
             span("things"))
         .fontWeight(740)
         .fontStretch(118)
@@ -121,8 +121,7 @@ public final class Shell {
                   s.flex()
                       .itemsCenter()
                       .gap(CssLength.fluid(rem(0.75), CssLength.dvw(3), rem(2)))
-                      .maxInlineSize(Look.PAGE)
-                      .mx(CssLength.auto())
+                      .styles(Look.column())
                       .minBlockSize(rem(3.75)))
           .select(
               ":scope .brand",
@@ -203,7 +202,7 @@ public final class Shell {
                           span(search.triggerIcon()).attr("class", "narrow"),
                           ColorSchemeToggle.of().animated())
                       .attr("class", "tools")))
-          .px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
+          .styles(Look.gutter())
           .transitionKey(TransitionKey.of("bar"));
     }
   }
@@ -223,7 +222,7 @@ public final class Shell {
       scope
           .root(s ->
               s.container(FRAME)
-                  .px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3)))
+                  .styles(Look.gutter())
                   .pt(CssLength.fluid(rem(3), CssLength.dvw(7), rem(6)))
                   .pb(CssLength.fluid(rem(1), CssLength.dvw(3), rem(2))))
           .select(
@@ -231,8 +230,7 @@ public final class Shell {
               s ->
                   s.grid()
                       .gridColumns(TrackList.equal(2))
-                      .maxInlineSize(Look.PAGE)
-                      .mx(CssLength.auto())
+                      .styles(Look.column())
                       .gap(px(1))
                       .bg(Look.RULE)
                       .border(Border.solid(px(2), Look.RULE)))

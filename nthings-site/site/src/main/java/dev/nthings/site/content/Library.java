@@ -8,6 +8,7 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.FrontMatter;
 import dev.nthings.tessera.markdown.Markdown;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -20,16 +21,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Gatherers;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
-import org.snakeyaml.engine.v2.api.Load;
-import org.snakeyaml.engine.v2.api.LoadSettings;
 
 /// Everything the site publishes. Projects keep their own documentation, so a page here is changed
-/// in the repository it documents. Missing or invalid metadata fails the build. `revision` is the
-/// commit of the site itself.
+/// in the repository it documents. Missing or invalid metadata fails the build. `about` is the
+/// Markdown about the author, and `revision` the commit of the site itself.
 public record Library(
-    List<Project> projects, List<Post> posts, List<Asset> assets, Project.Revision revision) {
+    List<Project> projects,
+    List<Post> posts,
+    String about,
+    List<Asset> assets,
+    Project.Revision revision) {
 
   private static final Pattern FRONT_MATTER =
       Pattern.compile("\\A---\\R(.*?)\\R---\\R*", Pattern.DOTALL);
@@ -70,28 +74,33 @@ public record Library(
               heading.find() ? Optional.of(heading.group(1).replace("`", "")) : Optional.empty());
     }
 
-    /// This file as a page called `title`, without its front matter and leading heading.
+    /// This file as a page called `title`, with empty lines in place of its front matter and
+    /// leading heading.
     Project.Doc page(String file, String title) {
       var rest = TITLE.matcher(body).replaceFirst("");
       var above = text.substring(0, text.length() - rest.length());
-      return new Project.Doc(
-          file, title, rest, 1 + (int) above.chars().filter(c -> c == '\n').count());
+      return new Project.Doc(file, title, above.replaceAll(".+", "") + rest);
     }
   }
+
+  /// What one repository adds to the site.
+  private record Part(Project project, List<Post> posts, List<Asset> assets) {}
 
   /// Reads the site's own `content` directory and the projects its `sources.yaml` names. `cache`
   /// and `local` say where the project clones are, see [Sources].
   public static Library read(Path content, Path cache, @Nullable Path local) throws IOException {
-    var settings = yaml(Files.readString(content.resolve("sources.yaml")));
-    var docs = (String) settings.get("docs");
-    var projects = new ArrayList<Project>();
-    var posts = new ArrayList<Post>();
-    var assets = new ArrayList<Asset>();
-    for (var tree :
-        new Sources(cache, local)
-            .read(strings(settings, "sources"), (String) settings.get("branch"), docs)) {
-      project(tree, content, projects, posts, assets);
-    }
+    var settings = FrontMatter.parse(Files.readString(content.resolve("sources.yaml")));
+    var branch = settings.value("branch").orElseThrow();
+    var sources = new Sources(cache, local);
+    // The code of a project takes seconds to compile, so the projects do not wait for each other.
+    var parts =
+        settings.list("sources").stream()
+            .gather(
+                Gatherers.mapConcurrent(
+                    4, repository -> part(sources.read(repository, branch), content)))
+            .toList();
+    var projects = new ArrayList<>(parts.stream().map(Part::project).toList());
+    var posts = new ArrayList<>(parts.stream().flatMap(part -> part.posts().stream()).toList());
     try (var files = Files.list(content.resolve("projects"))) {
       for (var file : files.sorted().toList()) {
         var source = Source.of(file.toString(), Files.readString(file));
@@ -121,25 +130,26 @@ public record Library(
     return new Library(
         List.copyOf(projects),
         List.copyOf(posts),
-        List.copyOf(assets),
+        Files.readString(content.resolve("about.md")),
+        parts.stream().flatMap(part -> part.assets().stream()).toList(),
         Sources.revision(content, "HEAD"));
   }
 
-  private static void project(
-      Sources.Tree tree, Path content, List<Project> projects, List<Post> posts, List<Asset> assets)
-      throws IOException {
-    var repository = tree.repository().substring(tree.repository().lastIndexOf('/') + 1);
+  private static Part part(Sources.Tree tree, Path content) {
+    var repository = tree.name();
     var meta =
         tree.files().containsKey("nthings.meta.yaml")
-            ? yaml(tree.text("nthings.meta.yaml"))
-            : Map.<String, Object>of();
-    var slug = meta.get("slug") instanceof String named ? named : repository;
+            ? FrontMatter.parse(tree.text("nthings.meta.yaml"))
+            : FrontMatter.NONE;
+    var slug = meta.value("slug").orElse(repository);
     var excluded =
-        strings(meta, "exclude").stream()
+        meta.list("exclude").stream()
             .map(pattern -> FileSystems.getDefault().getPathMatcher("glob:" + pattern))
             .toList();
-    var order = strings(meta, "pageOrder").stream().map(Library::stem).toList();
+    var order = meta.list("pageOrder").stream().map(Library::stem).toList();
 
+    var posts = new ArrayList<Post>();
+    var assets = new ArrayList<Asset>();
     var docs = new ArrayList<Project.Doc>();
     for (var file : tree.files().keySet()) {
       var path = Path.of(file);
@@ -178,7 +188,9 @@ public record Library(
 
     var page = Source.of(repository + "/project.md", tree.text("project.md"));
     var overview = page.page("project", page.required("title"));
-    projects.add(
+    var guides = guides(tree);
+    var files = Project.files(tree.repository(), tree.revision());
+    var project =
         new Project(
             slug,
             page.required("title"),
@@ -190,42 +202,48 @@ public record Library(
             overview,
             List.copyOf(docs),
             tree.commits(),
-            examples(tree, content.resolve("examples/" + slug + ".java"), overview, docs),
-            Surface.of(tree.code(), guides(tree), address(tree))));
+            examples(
+                tree,
+                content.resolve("examples/" + slug + ".java"),
+                Stream.concat(Stream.of(overview), docs.stream()),
+                guides,
+                files),
+            Surface.of(tree.code(), guides, files));
+    return new Part(project, posts, assets);
   }
 
-  /// The compiled examples of a documentation, which needs the names in `surroundings` for it.
+  /// The compiled examples in `pages`, which need the names in the file `surroundings` for it.
   private static Examples examples(
-      Sources.Tree tree, Path surroundings, Project.Doc overview, List<Project.Doc> docs)
-      throws IOException {
+      Sources.Tree tree,
+      Path surroundings,
+      Stream<Project.Doc> pages,
+      Map<String, String> guides,
+      String files) {
     if (!Files.exists(surroundings)) {
       return Examples.NONE;
     }
     var examples = new ArrayList<Example>();
-    for (var doc : Stream.concat(Stream.of(overview), docs.stream()).toList()) {
-      Markdown.of()
-          .withCode(code -> {
-            if (code.info().equals("java") || code.info().equals(MISTAKES)) {
-              var line = doc.line() - 1 + code.line();
-              var compiles = !code.info().equals(MISTAKES);
-              examples.add(new Example(doc.file(), line, code.code(), compiles));
-            }
-            return Documents.fragment();
-          })
-          .parse(doc.file(), doc.body());
+    pages.forEach(doc ->
+        Markdown.of()
+            .withCode(code -> {
+              if (code.info().equals("java") || code.info().equals(MISTAKES)) {
+                var compiles = !code.info().equals(MISTAKES);
+                examples.add(new Example(doc.file(), code.line(), code.code(), compiles));
+              }
+              return Documents.fragment();
+            })
+            .parse(doc.file(), doc.body()));
+    try {
+      return Examples.compile(
+          tree.name() + "/docs",
+          examples,
+          tree.code(),
+          new Examples.Surroundings(surroundings, Files.readString(surroundings)),
+          guides,
+          files);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
-    return Examples.compile(
-        tree.repository().substring(tree.repository().lastIndexOf('/') + 1) + "/docs",
-        examples,
-        tree.code(),
-        new Examples.Surroundings(surroundings, Files.readString(surroundings)),
-        guides(tree),
-        address(tree));
-  }
-
-  /// The address of the files of a project at the commit that is documented.
-  private static String address(Sources.Tree tree) {
-    return tree.repository() + "/blob/" + tree.revision().commit() + "/";
   }
 
   /// The page that explains each type, from the tables of an API map: a row names types in code and
@@ -255,7 +273,6 @@ public record Library(
         source.required("title"),
         source.required("description"),
         LocalDate.parse(source.required("pubDate")),
-        source.meta().list("tags"),
         source.body());
   }
 
@@ -266,15 +283,5 @@ public record Library(
 
   private static String stem(String file) {
     return file.endsWith(".md") ? file.substring(0, file.length() - 3) : file;
-  }
-
-  private static Map<?, ?> yaml(String text) {
-    return (Map<?, ?>) new Load(LoadSettings.builder().build()).loadFromString(text);
-  }
-
-  private static List<String> strings(Map<?, ?> yaml, String key) {
-    return yaml.get(key) instanceof List<?> values
-        ? values.stream().map(String::valueOf).toList()
-        : List.of();
   }
 }

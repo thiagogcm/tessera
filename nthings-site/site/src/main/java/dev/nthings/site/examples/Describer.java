@@ -197,16 +197,8 @@ final class Describer {
         : file.isTest;
   }
 
-  private static TypeElement top(Element element) {
-    var top = element;
-    while (!top.getEnclosingElement().getKind().equals(ElementKind.PACKAGE)) {
-      top = top.getEnclosingElement();
-    }
-    return (TypeElement) top;
-  }
-
   private Codebase.@Nullable File file(Element element) {
-    return codebase.file(top(element).getQualifiedName().toString());
+    return codebase.file(elements.getOutermostTypeElement(element).getQualifiedName().toString());
   }
 
   /// The module of the JDK that declares `element`, if one does.

@@ -63,6 +63,18 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
     return "symbols";
   }
 
+  /// The other uses of the name whose card shows, which the script finds. This is not a style of
+  /// the scope because a highlight belongs to the page.
+  public static void document(ScopeStyle document) {
+    document.select(
+        "::highlight(name)",
+        s ->
+            s.bg(
+                CssColor.lightDark(
+                    CssColor.oklch(88.5, 0.155, 122, 0.55),
+                    CssColor.oklch(88.5, 0.155, 122, 0.26))));
+  }
+
   @Override
   public void configureScope(ScopeStyle scope) {
     StyleBlock closed = s -> s.opacity(0).translate(Translation.y(px(-4)));

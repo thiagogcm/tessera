@@ -1,11 +1,9 @@
 package dev.nthings.site.content;
 
 import java.time.LocalDate;
-import java.util.List;
 
 /// A blog post.
-public record Post(
-    String slug, String title, String description, LocalDate date, List<String> tags, String body) {
+public record Post(String slug, String title, String description, LocalDate date, String body) {
 
   public String path() {
     return "/blog/" + slug + "/";

@@ -36,23 +36,25 @@ public final class BenchFrame {
     return div(table).role(Role.REGION).ariaLabel(label).tabIndex(0).attr("class", "sideways");
   }
 
+  /// The heading of a column of a table.
+  public static TagElement column(String name) {
+    return th(name).attr("scope", "col");
+  }
+
+  /// The size of code blocks beside other things: small, and without the space around the code.
+  public static StyleBlock compactCode() {
+    return s ->
+        s.customProperty(CustomProperty.named(Tokens.SPACE_5.name()), CssLength.zero())
+            .customProperty(CustomProperty.named(Tokens.FONT_SIZE_SM.name()), rem(0.8125));
+  }
+
   /// The look of the parts above, in the scope of a bench.
   public static void style(ScopeStyle scope) {
     scope
         .select(
             ":scope button",
-            s ->
-                s.styles(Look.label())
-                    .px(rem(0.75))
-                    .py(rem(0.4375))
-                    .bg(CssColor.transparent())
-                    .textColor(Tokens.TEXT_MUTED)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .cursor(Cursor.POINTER)
-                    .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
-        .select(
-            ":scope button[aria-current]",
-            s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).borderColor(Look.SIGNAL))
+            s -> s.styles(Look.button()).px(rem(0.75)).py(rem(0.4375)).bg(CssColor.transparent()))
+        .select(":scope button[aria-current]", Look.lit())
         .select(
             ":scope button[aria-pressed=\"true\"]",
             s -> s.bg(Look.RULE).textColor(Tokens.SURFACE_CANVAS).borderColor(Look.RULE))

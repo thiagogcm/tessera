@@ -215,7 +215,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                 + "Z");
   }
 
-  /// The pad where a wire leaves a box: a solid one, or an open one at the owning end.
+  /// The pad where a wire leaves a box.
   private static TagElement pad(Point at, Point next) {
     var end = toward(at, next, 5);
     var horizontal = at.y() == next.y();
@@ -465,14 +465,10 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                 s.block()
                     .ms(CssLength.auto())
                     .mt(rem(0.5))
-                    .styles(Look.label())
+                    .styles(Look.button())
                     .px(rem(0.625))
                     .py(rem(0.3125))
-                    .bg(Tokens.SURFACE_CARD)
-                    .textColor(Tokens.TEXT_MUTED)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .cursor(Cursor.POINTER)
-                    .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
+                    .bg(Tokens.SURFACE_CARD))
         .select(":scope:fullscreen", s -> s.bg(Tokens.SURFACE_CANVAS).m(CssLength.zero()))
         .select(
             ":scope:fullscreen > div",

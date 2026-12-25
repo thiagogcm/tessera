@@ -26,10 +26,6 @@ import org.jspecify.annotations.Nullable;
 public final class Codebase {
   private static final Pattern PATH = Pattern.compile("(?:.*/)?src/(main|test)/java/(.+)\\.java");
   private static final Pattern NESTED = Pattern.compile("\\b([A-Z]\\w*)\\.");
-  private static final Pattern MODULE = Pattern.compile("(?m)^\\s*(?:open )?module ([\\w.]+)");
-
-  /// An export to every module.
-  private static final Pattern EXPORT = Pattern.compile("(?m)^\\s*exports\\s+([\\w.]+)\\s*;");
 
   /// One file, by its path in the repository.
   static final class File extends SimpleJavaFileObject {
@@ -55,10 +51,13 @@ public final class Codebase {
     }
   }
 
+  /// A module with the file that declares it.
+  record Declared(File file, ModuleInfo info) {}
+
   private final Map<String, File> files = new HashMap<>();
   private final Map<String, List<File>> packages = new HashMap<>();
   private final Map<String, List<String>> imports = new HashMap<>();
-  private final Map<String, File> modules = new TreeMap<>();
+  private final Map<String, Declared> modules = new TreeMap<>();
   private final Map<String, File> descriptions = new HashMap<>();
   private final Set<String> tests = new HashSet<>();
 
@@ -80,9 +79,9 @@ public final class Codebase {
         return;
       }
       if (type.equals("module-info")) {
-        var module = MODULE.matcher(text);
-        if (module.find()) {
-          modules.put(module.group(1), new File(path, module.group(1), isTest, text));
+        var info = ModuleInfo.parse(text);
+        if (info != null) {
+          modules.put(info.name(), new Declared(new File(path, type, isTest, text), info));
         }
         return;
       }
@@ -106,8 +105,7 @@ public final class Codebase {
     return files.get(name);
   }
 
-  /// The file that declares the module `name`.
-  @Nullable File module(String name) {
+  @Nullable Declared module(String name) {
     return modules.get(name);
   }
 
@@ -115,9 +113,9 @@ public final class Codebase {
   /// of each.
   Map<String, String> exports() {
     var exports = new LinkedHashMap<String, String>();
-    modules.forEach((module, file) -> {
-      if (!file.isTest) {
-        EXPORT.matcher(file.text).results().forEach(line -> exports.put(line.group(1), module));
+    modules.forEach((name, module) -> {
+      if (!module.file().isTest) {
+        module.info().exports().forEach(exported -> exports.put(exported, name));
       }
     });
     return exports;

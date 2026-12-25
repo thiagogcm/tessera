@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 public final class JsonText {
 
   /// Characters `start` (inclusive) to `end` (exclusive) of the source.
-  public record Range(int start, int end) {}
+  private record Range(int start, int end) {}
 
   private static final int LINE = 64;
   private static final Pattern ESCAPE = Pattern.compile("\\\\(u\\p{XDigit}{4}|.)");
@@ -25,23 +25,20 @@ public final class JsonText {
     this.ranges = ranges;
   }
 
-  public String text() {
-    return text;
-  }
-
-  /// Where the value at `pointer` is, or `null` when the source has none or is not valid JSON.
-  public @Nullable Range range(String pointer) {
-    return ranges.get(pointer);
+  /// The value at `pointer` as written, or `null` when the source has none or is not valid JSON.
+  public @Nullable String source(String pointer) {
+    var range = ranges.get(pointer);
+    return range == null ? null : text.substring(range.start(), range.end());
   }
 
   /// The text of the string at `pointer`, or `null` when the source has no string there.
   public @Nullable String string(String pointer) {
-    var range = ranges.get(pointer);
-    if (range == null || text.charAt(range.start()) != '"') {
+    var source = source(pointer);
+    if (source == null || !source.startsWith("\"")) {
       return null;
     }
     return ESCAPE
-        .matcher(text.substring(range.start() + 1, range.end() - 1))
+        .matcher(source.substring(1, source.length() - 1))
         .replaceAll(escape -> Matcher.quoteReplacement(unescape(escape.group(1))));
   }
 
@@ -69,10 +66,10 @@ public final class JsonText {
   }
 
   /// `source` laid out over lines. `source` must be valid JSON, such as the output of a writer.
-  public static JsonText format(String source) {
+  public static String format(String source) {
     var out = new StringBuilder();
     new Printer(source, out).value(0);
-    return of(out.toString());
+    return out.toString();
   }
 
   private static final class Scanner {

@@ -19,11 +19,7 @@ public final class JavaText {
     return node(node).print(0);
   }
 
-  public static String of(AdfDocument document) {
-    return call("doc", document.content()).print(0);
-  }
-
-  /// A call with its arguments, or a literal when `arguments` is `null`.
+  /// A call with its arguments, whose `text` ends in `(`, or a literal.
   private record Code(String text, List<Code> arguments, String suffix) {
 
     static Code literal(String text) {

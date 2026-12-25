@@ -1,7 +1,6 @@
 # The projects this site documents. Each keeps its own pages in `docs/`, with an optional
 # `docs/nthings.meta.yaml` that names the slug, the excluded files and the page order.
 branch: main
-docs: docs
 sources:
   - https://github.com/thiagogcm/adf4j
   - https://github.com/thiagogcm/otlp4j

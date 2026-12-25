@@ -35,19 +35,17 @@ final class Graph {
     }
   }
 
-  /// A wire. `owned` marks the end that owns the other, `fromCount` and `toCount` how many there
-  /// are at each end.
+  /// A wire. `fromCount` and `toCount` say how many there are at each end.
   record Edge(
       String from,
       String to,
       String label,
       boolean dashed,
       boolean arrow,
-      boolean owned,
       String fromCount,
       String toCount) {
     static Edge of(String from, String to, String label) {
-      return new Edge(from, to, label, false, true, false, "", "");
+      return new Edge(from, to, label, false, true, "", "");
     }
   }
 

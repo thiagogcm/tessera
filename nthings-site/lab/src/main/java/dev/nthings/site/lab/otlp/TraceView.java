@@ -1,6 +1,7 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
+import static dev.nthings.site.lab.BenchFrame.column;
 import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.pct;
@@ -29,7 +30,7 @@ import org.jspecify.annotations.Nullable;
 /// One trace: its spans as a waterfall, and the selected span as it was sent and as the backend got
 /// it, or as the bytes that brought it there.
 ///
-/// @param span the id of the selected span, or an empty string for the first one
+/// @param selection the id of the selected span, or an empty string for the first one
 /// @param bytes whether to show the bytes of the request instead of the attributes
 record TraceView(
     Journey journey,
@@ -140,7 +141,7 @@ record TraceView(
                         span(Journey.service(journey.sent(), span)).attr("class", "service"))
                     .attr("class", "label depth" + Math.min(row.depth(), 4)),
                 span(span()
-                        .attr("class", failed ? "bar failed" : "bar")
+                        .attr("class", failed ? "extent failed" : "extent")
                         .live(s -> s.insetInlineStart(pct(from)).inlineSize(pct(width))))
                     .attr("class", "track")
                     .ariaHidden(true),
@@ -174,12 +175,12 @@ record TraceView(
 
   private IntoElement attributes(Span sent) {
     var arrived = arrived(sent);
-    var before = Station.resource(journey.sent(), sent).attributes();
+    var before = Journey.resource(journey.sent(), sent).attributes();
     var received = journey.received();
     var after =
         received == null || arrived == null
             ? Attributes.empty()
-            : Station.resource(received, arrived).attributes();
+            : Journey.resource(received, arrived).attributes();
     var body = tbody();
     rows(body, before, arrived == null ? null : after);
     rows(body, sent.attributes(), arrived == null ? null : arrived.attributes());
@@ -193,10 +194,6 @@ record TraceView(
     return scroller(
         "Attributes of " + sent.name(),
         table(thead(tr(column("Attribute"), column("Sent"), column("Delivered"))), body));
-  }
-
-  private static TagElement column(String name) {
-    return th(name).attr("scope", "col");
   }
 
   private static void rows(TagElement body, Attributes sent, @Nullable Attributes arrived) {

@@ -1,6 +1,7 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
+import static dev.nthings.site.lab.BenchFrame.column;
 import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.pct;
@@ -43,6 +44,9 @@ import org.jspecify.annotations.Nullable;
 /// happens in the shop, what the sampler keeps and whether the backend is there. The page publishes
 /// the bench with the traces of one run at build time, and the same class runs it in the browser.
 public final class OtlpBench {
+  /// The name of the view of the browser image.
+  public static final String VIEW = "otlp";
+
   private static final int LISTED = 10;
 
   /// How often the bench shows what the threads of the gateway did.
@@ -55,9 +59,10 @@ public final class OtlpBench {
   /// What the thread of the shop does next, apart from its regular traffic.
   private final BlockingQueue<BlockingTask> orders = new LinkedBlockingQueue<>();
 
-  private final Map<Wire, Integer> seen = new EnumMap<>(Wire.class);
-  private final Map<Wire, Long> started = new EnumMap<>(Wire.class);
+  /// The latest signal on each wire, and when it started.
   private final Map<Wire, Integer> pulses = new EnumMap<>(Wire.class);
+
+  private final Map<Wire, Long> started = new EnumMap<>(Wire.class);
   private Settings settings = Settings.FIRST;
   private int traffic = 1;
   private String selected = "";
@@ -111,7 +116,7 @@ public final class OtlpBench {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("The build stopped the bench", interrupted);
     }
-    return bench.layout(Wiring.INERT, start);
+    return bench.layout(Wiring.INERT, bench.station.counts(), start);
   }
 
   LiveContent view(LiveContext live) {
@@ -122,7 +127,7 @@ public final class OtlpBench {
     }
     var counts = station.counts();
     var status = counts.sent() + " traces with " + counts.spans() + " spans sent";
-    return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status)));
+    return Wiring.live(root, wiring -> layout(wiring, counts, BenchFrame.status(status)));
   }
 
   // --- The shop -----------------------------------------------------------------------------
@@ -189,8 +194,7 @@ public final class OtlpBench {
         .flows()
         .forEach((wire, count) -> {
           var due = started.getOrDefault(wire, now - Circuit.PULSE * 1_000_000L);
-          if (count > seen.getOrDefault(wire, 0) && now - due >= Circuit.PULSE * 1_000_000L) {
-            seen.put(wire, count);
+          if (count > pulses.getOrDefault(wire, 0) && now - due >= Circuit.PULSE * 1_000_000L) {
             started.put(wire, now);
             pulses.put(wire, count);
           }
@@ -200,7 +204,7 @@ public final class OtlpBench {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(Wiring wiring, IntoElement state) {
+  private IntoElement layout(Wiring wiring, Station.Counts counts, IntoElement state) {
     var live = wiring != Wiring.INERT;
     var latest = station.latest(LISTED);
     var found = station.journey(selected);
@@ -213,8 +217,7 @@ public final class OtlpBench {
         div(
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
             controls(wiring),
-            new Circuit(
-                station.counts(), station.backend().up(), settings, live ? pulses() : Map.of()),
+            new Circuit(counts, station.backend().up(), settings, live ? pulses() : Map.of()),
             div(
                     section(list(latest, wiring)).attr("class", "list").ariaLabel("Traces"),
                     section(detail(wiring)).attr("class", "trace").ariaLabel("Selected trace"))
@@ -386,10 +389,6 @@ public final class OtlpBench {
             body));
   }
 
-  private static TagElement column(String name) {
-    return th(name).attr("scope", "col");
-  }
-
   /// How the calls spread over the durations that occur, short ones first.
   private static IntoElement histogram(Rates.Operation operation, int first, int last) {
     var most = operation.buckets().stream().mapToLong(Long::longValue).max().orElse(1);
@@ -467,11 +466,7 @@ public final class OtlpBench {
           .select(
               ":scope :is(.list, .waterfall) button:not([aria-current], :disabled)",
               s -> s.on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-          .select(
-              ":scope .code",
-              s ->
-                  s.customProperty(CustomProperty.named("space-5"), zero())
-                      .customProperty(CustomProperty.named("font-size-sm"), rem(0.8125)))
+          .select(":scope .code", BenchFrame.compactCode())
           .select(":scope .failed", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
           .select(
               ":scope .service",
@@ -483,18 +478,14 @@ public final class OtlpBench {
                   wide.select(
                           ":scope .work",
                           s ->
-                              s.gridColumns(
-                                      TrackList.of(
-                                          rem(23), GridTrack.minmax(zero(), GridTrack.fr(1))))
+                              s.gridColumns(TrackList.of(rem(23), GridTrack.flexible()))
                                   .gap(rem(3)))
                       .select(":scope .list ol", s -> s.minBlockSize(rem(32)))
                       .select(
                           ":scope .below",
                           s ->
                               s.gridColumns(
-                                      TrackList.of(
-                                          GridTrack.minmax(zero(), GridTrack.fr(1)),
-                                          GridTrack.minmax(zero(), GridTrack.fr(1))))
+                                      TrackList.of(GridTrack.flexible(), GridTrack.flexible()))
                                   .gap(rem(3))));
     }
 
@@ -523,9 +514,7 @@ public final class OtlpBench {
                           ":scope .waterfall button",
                           s ->
                               s.gridColumns(
-                                      TrackList.of(
-                                          GridTrack.minmax(zero(), GridTrack.fr(1)),
-                                          GridTrack.maxContent()))
+                                      TrackList.of(GridTrack.flexible(), GridTrack.maxContent()))
                                   .rowGap(rem(0.25)))
                       .select(
                           ":scope .track",
@@ -544,9 +533,7 @@ public final class OtlpBench {
               s ->
                   s.relative()
                       .grid()
-                      .gridColumns(
-                          TrackList.of(
-                              GridTrack.minmax(zero(), GridTrack.fr(1)), GridTrack.maxContent()))
+                      .gridColumns(TrackList.of(GridTrack.flexible(), GridTrack.maxContent()))
                       .inlineSize(pct(100))
                       .colGap(rem(1))
                       .textAlign(TextAlign.START)
@@ -616,19 +603,15 @@ public final class OtlpBench {
               s -> s.minInlineSize(zero()).flex().flexWrap().itemsBaseline().colGap(rem(0.5)))
           .select(":scope .track", s -> s.relative().blockSize(px(12)))
           .select(
-              ":scope .bar:is(span)",
+              ":scope .extent",
               s ->
                   s.absolute()
                       .insetBlockStart(zero())
                       .insetBlockEnd(zero())
-                      .minBlockSize(zero())
                       .minInlineSize(px(3))
-                      .p(zero())
-                      .m(zero())
-                      .border(Border.none())
                       .bg(Look.TRACE))
-          .select(":scope .bar.failed", s -> s.bg(Tokens.STATUS_DANGER))
-          .select(":scope button[aria-current] .bar:not(.failed)", s -> s.bg(Look.SIGNAL_INK))
+          .select(":scope .extent.failed", s -> s.bg(Tokens.STATUS_DANGER))
+          .select(":scope button[aria-current] .extent:not(.failed)", s -> s.bg(Look.SIGNAL_INK))
           .select(
               ":scope .head",
               s ->

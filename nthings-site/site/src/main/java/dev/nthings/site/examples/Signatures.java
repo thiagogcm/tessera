@@ -185,4 +185,9 @@ final class Signatures {
         .map(parameter -> erased(parameter.asType(), qualified))
         .collect(Collectors.joining(","));
   }
+
+  /// `text` with the simple names of the types that it names in full.
+  static String withoutPackages(String text) {
+    return text.replaceAll("\\b(?:[a-z]\\w*\\.)+(?=[A-Z])", "");
+  }
 }

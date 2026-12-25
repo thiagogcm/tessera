@@ -76,10 +76,7 @@ final class Sentence {
 
   /// `java.util.List#of(int)` as `List.of(int)`, and `#of` as `of`.
   private static String reference(String signature) {
-    return signature
-        .replaceAll("\\b(?:[a-z]\\w*\\.)+(?=[A-Z])", "")
-        .replaceFirst("^#", "")
-        .replace("#", ".");
+    return Signatures.withoutPackages(signature).replaceFirst("^#", "").replace("#", ".");
   }
 
   private static String entity(String name) {

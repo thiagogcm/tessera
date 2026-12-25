@@ -4,6 +4,7 @@ import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
+import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.compiler.CompiledSite;
@@ -15,11 +16,12 @@ import dev.nthings.tessera.compiler.SitePreviewServer;
 import dev.nthings.tessera.compiler.SiteWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 
@@ -32,11 +34,15 @@ public final class Site {
   public static void main(String[] args) throws IOException, InterruptedException {
     var output = Path.of(option(args, "--output", "target/site"));
     var local = option(args, "--local", null);
+    var images = Path.of(option(args, "--lab", "../lab/target"));
+    // The images are large, so they are compressed while the projects are read.
+    var labs =
+        CompletableFuture.supplyAsync(
+            () -> new Trial.Labs(lab(images, "adf"), lab(images, "otlp")));
     var library =
         Library.read(
             Path.of("content"), Path.of("target/sources"), local == null ? null : Path.of(local));
-    var images = Path.of(option(args, "--lab", "../lab/target"));
-    var site = compile(library, new Trial.Labs(lab(images, "adf"), lab(images, "otlp")));
+    var site = compile(library, labs.join());
     SiteWriter.writeToDirectory(site, output);
     System.out.println("Wrote " + site.pages().size() + " pages to " + output.toAbsolutePath());
     var port = option(args, "--serve", null);
@@ -49,10 +55,14 @@ public final class Site {
   }
 
   /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
-  private static Trial.Lab lab(Path directory, String name) throws IOException {
-    var bundle =
-        GraalWebImage.read(directory.resolve(name + ".js"), directory.resolve(name + ".js.wasm"));
-    return new Trial.Lab(bundle, compressed(bundle.image()) / 1e6);
+  private static Trial.Lab lab(Path directory, String name) {
+    try {
+      var bundle =
+          GraalWebImage.read(directory.resolve(name + ".js"), directory.resolve(name + ".js.wasm"));
+      return new Trial.Lab(bundle, compressed(bundle.image()) / 1e6);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static long compressed(byte[] bytes) throws IOException {
@@ -65,11 +75,10 @@ public final class Site {
 
   static CompiledSite compile(Library library, Trial.Labs labs) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
-    var assets = new ArrayList<>(library.assets());
     var site =
         SiteDefinition.of(new Pages(library, shell, labs).routes())
             .withBaseUrl(URI.create("https://nthings.dev"))
-            .withAssets(assets)
+            .withAssets(library.assets())
             .withFonts(fonts())
             .withIcon(icon())
             .withDynamicRoutes("/api/confluence-adf.json");
@@ -77,6 +86,7 @@ public final class Site {
         .withTheme(Look.theme())
         .withDocumentStyles(document -> {
           Look.document(document);
+          Symbols.document(document);
           Reading.document(document);
         })
         .compile(site);

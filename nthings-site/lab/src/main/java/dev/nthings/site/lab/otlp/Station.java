@@ -8,9 +8,7 @@ import dev.nthings.otlp4j.core.result.DeliveryResult;
 import dev.nthings.otlp4j.core.signal.Signal;
 import dev.nthings.otlp4j.model.Metric.AggregationTemporality;
 import dev.nthings.otlp4j.model.MetricsData;
-import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.SignalData;
-import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.otlp4j.service.Gateway;
 import java.time.Duration;
@@ -54,7 +52,6 @@ final class Station {
       long queuedBytes,
       long rateQueuedBytes,
       int spans,
-      int requests,
       int refusals,
       int delivered) {}
 
@@ -93,7 +90,7 @@ final class Station {
               }
 
               @Override
-              public void received(Signal<?> signal, SignalData data, int bytes) {
+              public void received(SignalData data) {
                 update(() -> receive(data));
               }
             },
@@ -297,18 +294,7 @@ final class Station {
         meter.read("otlp4j.exporter.queue.bytes", "backend", "traces"),
         meter.read("otlp4j.exporter.queue.bytes", "backend", "metrics"),
         spans,
-        requests,
         refusals,
         delivered);
-  }
-
-  /// The attributes that a resource adds to all of its spans.
-  static Resource resource(TracesData trace, Span span) {
-    return trace.resourceSpans().stream()
-        .filter(
-            group -> group.scopeSpans().stream().anyMatch(scope -> scope.spans().contains(span)))
-        .findFirst()
-        .map(TracesData.ResourceSpans::resource)
-        .orElse(Resource.EMPTY);
   }
 }

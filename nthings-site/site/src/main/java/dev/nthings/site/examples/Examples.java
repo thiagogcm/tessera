@@ -8,18 +8,14 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.StatementTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
-import com.sun.source.util.JavacTask;
 import com.sun.source.util.SourcePositions;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,7 +24,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -38,11 +33,8 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.tools.Diagnostic;
-import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
-import javax.tools.StandardLocation;
-import javax.tools.ToolProvider;
 import org.jspecify.annotations.Nullable;
 
 /// The Java examples of one documentation, compiled against the code they are about. The code comes
@@ -117,13 +109,11 @@ public final class Examples {
     if (examples.isEmpty()) {
       return NONE;
     }
-    var compiler =
-        Objects.requireNonNull(
-            ToolProvider.getSystemJavaCompiler(), "Compiling the examples needs a JDK");
+    var compiler = Compilation.compiler();
     var errors = new TreeSet<String>();
     var marks = new HashMap<Place, List<Mark>>();
     var units = new ArrayList<Unit>();
-    var directives = new Directives(compiler, codebase, files);
+    var directives = new Directives(codebase, files);
     var pages = new HashMap<String, Unit.Page>();
     for (var example : examples) {
       var modules =
@@ -154,19 +144,13 @@ public final class Examples {
     var sources = new ArrayList<JavaFileObject>(units);
     homes.forEach(home -> sources.add(new Around(home, surroundings.text())));
 
-    var problems = new DiagnosticCollector<JavaFileObject>();
-    try (var standard = compiler.getStandardFileManager(problems, null, StandardCharsets.UTF_8);
-        var jdk = new JdkSources(compiler)) {
-      standard.setLocationFromPaths(StandardLocation.CLASS_PATH, classPath());
-      var options = List.of("-proc:none", "-implicit:none", "-Xprefer:source", "-Xmaxerrs", "9999");
-      var task =
-          (JavacTask)
-              compiler.getTask(null, codebase.over(standard), problems, options, null, sources);
+    try (var compilation = new Compilation(codebase, sources)) {
+      var task = compilation.task;
       var trees = new ArrayList<CompilationUnitTree>();
       task.parse().forEach(trees::add);
       task.analyze();
       var mistakes = new HashMap<Unit, List<Diagnostic<? extends JavaFileObject>>>();
-      for (var problem : problems.getDiagnostics()) {
+      for (var problem : compilation.problems.getDiagnostics()) {
         // The project has a build of its own, which knows more than this class path.
         if (problem.getKind() != Diagnostic.Kind.ERROR
             || problem.getSource() instanceof Codebase.File) {
@@ -192,7 +176,7 @@ public final class Examples {
         }
       }
       report(errors);
-      var describer = new Describer(task, codebase, jdk, guides, files, homes);
+      var describer = compilation.describer(guides, files, homes);
       for (var i = 0; i < units.size(); i++) {
         var unit = units.get(i);
         var names = new Names(unit, trees.get(i), Trees.instance(task), describer);
@@ -275,18 +259,6 @@ public final class Examples {
       case Around _ -> "%s:%d: %s".formatted(surroundings.file(), problem.getLineNumber(), text);
       case null, default -> text;
     };
-  }
-
-  /// What this program runs with, which Maven keeps in a class loader of its own.
-  static List<Path> classPath() {
-    if (Examples.class.getClassLoader() instanceof URLClassLoader loader) {
-      return Arrays.stream(loader.getURLs())
-          .map(url -> Path.of(URI.create(url.toString())))
-          .toList();
-    }
-    return Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
-        .map(Path::of)
-        .toList();
   }
 
   /// Finds the names of one example.
@@ -376,8 +348,7 @@ public final class Examples {
       var from = unit.inExample(start);
       var to = from + end - start;
       if (from >= 0 && to > from) {
-        var message =
-            problem.getMessage(Locale.ENGLISH).replaceAll("\\b(?:[a-z]\\w*\\.)+(?=[A-Z])", "");
+        var message = Signatures.withoutPackages(problem.getMessage(Locale.ENGLISH));
         found.subMap(from, to).clear();
         found.put(from, new Mark(from, to, Card.mistake(message)));
       }

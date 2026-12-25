@@ -112,9 +112,11 @@ public final class Contents {
                   .attr("class", "jog")
                   .child(Svg.path(deeper ? "M1 0V1L13 13V14" : "M13 0V1L1 13V14")));
         }
-        item.attr(
-            "class",
-            (deeper ? "nested" : "top") + (deeper == nested ? "" : deeper ? " in" : " out"));
+        if (deeper) {
+          item.attr("class", nested ? "nested" : "nested in");
+        } else if (nested) {
+          item.attr("class", "out");
+        }
         list.child(item.child(a(heading.target(), heading.title())));
         nested = deeper;
       }

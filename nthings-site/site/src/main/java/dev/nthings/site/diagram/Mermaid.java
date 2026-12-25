@@ -21,7 +21,7 @@ final class Mermaid {
   private static final Pattern STATE_NOTE =
       Pattern.compile("note (?:right|left) of (\\w+):\\s*(.*)");
   private static final Pattern RELATION =
-      Pattern.compile("(\\w+)\\s*(?:\"(.*?)\")?\\s*(\\*--|-->|--)\\s*(?:\"(.*?)\")?\\s*(\\w+)");
+      Pattern.compile("(\\w+)\\s*(?:\"(.*?)\")?\\s*(?:\\*--|-->|--)\\s*(?:\"(.*?)\")?\\s*(\\w+)");
   private static final Pattern SERVICE =
       Pattern.compile("service\\s+(\\w+)\\(\\w+\\)\\[\"?(.*?)\"?](?:\\s+in\\s+(\\w+))?");
   private static final Pattern GROUP = Pattern.compile("group\\s+(\\w+)\\(\\w+\\)\\[\"?(.*?)\"?]");
@@ -65,10 +65,6 @@ final class Mermaid {
     return new IllegalArgumentException("Unknown diagram line: " + line);
   }
 
-  private static Matcher match(Pattern pattern, String line) {
-    return pattern.matcher(line);
-  }
-
   private static String text(String label) {
     return label.replaceAll("<br\\s*/?>", "\n").replace("->", "\u2192").strip();
   }
@@ -79,7 +75,7 @@ final class Mermaid {
     var open = new ArrayDeque<String>();
     for (var line : lines) {
       if (line.startsWith("subgraph ")) {
-        var group = match(NODE, line.substring(9));
+        var group = NODE.matcher(line.substring(9));
         if (!group.lookingAt()) {
           throw unknown(line);
         }
@@ -94,17 +90,17 @@ final class Mermaid {
       }
       var at = 0;
       String from = null;
-      var link = match(LINK, line);
+      var link = LINK.matcher(line);
       var label = "";
       var dashed = false;
       while (at < line.length()) {
-        var node = match(NODE, line).region(at, line.length());
+        var node = NODE.matcher(line).region(at, line.length());
         if (!node.lookingAt()) {
           throw unknown(line);
         }
         var id = flowNode(graph, node, open.peek());
         if (from != null) {
-          graph.edges.add(new Graph.Edge(from, id, text(label), dashed, true, false, "", ""));
+          graph.edges.add(new Graph.Edge(from, id, text(label), dashed, true, "", ""));
         }
         from = id;
         at = node.end();
@@ -139,9 +135,9 @@ final class Mermaid {
   private static Graph states(List<String> lines) {
     var graph = new Graph("State diagram", false);
     for (var line : lines) {
-      var name = match(STATE_NAME, line);
-      var link = match(STATE_LINK, line);
-      var note = match(STATE_NOTE, line);
+      var name = STATE_NAME.matcher(line);
+      var link = STATE_LINK.matcher(line);
+      var note = STATE_NOTE.matcher(line);
       if (name.matches()) {
         graph.node(name.group(2), null).label = name.group(1);
       } else if (link.matches()) {
@@ -161,7 +157,7 @@ final class Mermaid {
         var node = graph.node(id, null);
         node.label = text(note.group(2));
         node.shape = Graph.Shape.NOTE;
-        graph.edges.add(new Graph.Edge(note.group(1), id, "", true, false, false, "", ""));
+        graph.edges.add(new Graph.Edge(note.group(1), id, "", true, false, "", ""));
       } else {
         throw unknown(line);
       }
@@ -172,22 +168,15 @@ final class Mermaid {
   private static Graph classes(List<String> lines) {
     var graph = new Graph("Class diagram", false);
     for (var line : lines) {
-      var relation = match(RELATION, line);
+      var relation = RELATION.matcher(line);
       if (line.matches("class \\w+")) {
         graph.node(line.substring(6), null);
       } else if (relation.matches()) {
         var from = graph.node(relation.group(1), null).id;
-        var to = graph.node(relation.group(5), null).id;
+        var to = graph.node(relation.group(4), null).id;
         graph.edges.add(
             new Graph.Edge(
-                from,
-                to,
-                "",
-                false,
-                true,
-                relation.group(3).equals("*--"),
-                count(relation.group(2)),
-                count(relation.group(4))));
+                from, to, "", false, true, count(relation.group(2)), count(relation.group(3))));
       } else {
         throw unknown(line);
       }
@@ -202,9 +191,9 @@ final class Mermaid {
   private static Graph architecture(List<String> lines) {
     var graph = new Graph("Architecture diagram", true);
     for (var line : lines) {
-      var group = match(GROUP, line);
-      var service = match(SERVICE, line);
-      var ports = match(PORTS, line);
+      var group = GROUP.matcher(line);
+      var service = SERVICE.matcher(line);
+      var ports = PORTS.matcher(line);
       if (group.matches()) {
         graph.groups.put(group.group(1), group.group(2));
       } else if (service.matches()) {
@@ -212,14 +201,7 @@ final class Mermaid {
       } else if (ports.matches()) {
         graph.edges.add(
             new Graph.Edge(
-                ports.group(1),
-                ports.group(3),
-                "",
-                false,
-                ports.group(2).equals("-->"),
-                false,
-                "",
-                ""));
+                ports.group(1), ports.group(3), "", false, ports.group(2).equals("-->"), "", ""));
       } else {
         throw unknown(line);
       }
@@ -248,9 +230,9 @@ final class Mermaid {
     var names = new ArrayList<String>();
     var steps = new ArrayList<Step>();
     for (var line : lines(source).stream().skip(1).toList()) {
-      var participant = match(PARTICIPANT, line);
-      var message = match(MESSAGE, line);
-      var note = match(OVER, line);
+      var participant = PARTICIPANT.matcher(line);
+      var message = MESSAGE.matcher(line);
+      var note = OVER.matcher(line);
       if (participant.matches()) {
         ids.add(participant.group(1));
         names.add(participant.group(2) == null ? participant.group(1) : participant.group(2));

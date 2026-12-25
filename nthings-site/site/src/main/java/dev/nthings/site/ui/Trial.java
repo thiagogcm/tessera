@@ -43,12 +43,16 @@ public record Trial(
   /// adf4j on a document. `opener` says whether it can also open a page from Confluence.
   public static Trial adf4j(Labs labs, boolean opener) {
     return new Trial(
-        "adf-bench", opener ? "adf" : "adf-sample", "adf4j", labs.adf4j(), AdfBench::still);
+        "adf-bench",
+        opener ? AdfBench.VIEW : AdfBench.SAMPLE_VIEW,
+        "adf4j",
+        labs.adf4j(),
+        AdfBench::still);
   }
 
   /// otlp4j between a shop and its backend.
   public static Trial otlp4j(Labs labs) {
-    return new Trial("otlp-bench", "otlp", "otlp4j", labs.otlp4j(), OtlpBench::still);
+    return new Trial("otlp-bench", OtlpBench.VIEW, "otlp4j", labs.otlp4j(), OtlpBench::still);
   }
 
   @Override
@@ -58,9 +62,7 @@ public record Trial(
 
   @Override
   public void configureScope(ScopeStyle scope) {
-    scope
-        .root(s -> s.px(CssLength.fluid(rem(1), CssLength.dvw(4), rem(3))))
-        .select(":scope > div", s -> s.maxInlineSize(Look.PAGE).mx(CssLength.auto()));
+    scope.root(Look.gutter()).select(":scope > div", Look.column());
   }
 
   @Override

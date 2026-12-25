@@ -149,13 +149,7 @@ final class JdkSources implements AutoCloseable {
     }
     try (var stream = sources.getInputStream(entry)) {
       var text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-      var file =
-          new SimpleJavaFileObject(URI.create("jdk:///" + name), SimpleJavaFileObject.Kind.SOURCE) {
-            @Override
-            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-              return text;
-            }
-          };
+      var file = SimpleJavaFileObject.forSource(URI.create("jdk:///" + name), text);
       var task = (JavacTask) compiler.getTask(null, null, _ -> {}, null, null, List.of(file));
       var unit = task.parse().iterator().next();
       return new File(DocTrees.instance(task), new TreePath(unit));

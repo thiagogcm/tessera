@@ -10,22 +10,12 @@ import dev.nthings.tessera.compiler.SearchMetadata;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.markdown.Markdown;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 /// The page about the author, written in Markdown.
 final class About {
   private About() {}
 
-  static SiteRoute route(Shell shell) {
-    String text;
-    try {
-      text = Files.readString(Path.of("content/about.md"));
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  static SiteRoute route(Shell shell, String text) {
     var title =
         hgroup(
             h1("Thiago Moura").fontSize(rem(3)).fontStretch(122).fontWeight(740),

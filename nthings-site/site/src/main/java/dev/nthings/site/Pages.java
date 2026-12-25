@@ -40,34 +40,27 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.Fence;
 import dev.nthings.tessera.markdown.Markdown;
-import java.net.URI;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// Every page of the site.
 final class Pages {
-  static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
-
   private static final ElementRef BENCH = ElementRef.page("bench");
 
   private static final String TAGLINE = "Experiments, thoughts, and anything in between.";
 
-  private static final String ADF4J = "/projects/adf4j/";
-  private static final String DEMO = ADF4J + "demo/";
-  private static final String OTLP4J = "/projects/otlp4j/";
+  /// Where a library can be tried, under the page of its project.
+  private record Bench(String about, Trial trial) {}
 
-  /// Where a library can be tried, by the page of its project.
-  private static final Map<String, String> BENCHES = Map.of(ADF4J, DEMO, OTLP4J, OTLP4J + "demo/");
+  private static final String ADF4J = "adf4j";
+  private static final String DEMO = "demo/";
 
   private static final String GATEWAY =
       "A gateway stands between services and the backend for their telemetry. This one is the real"
@@ -94,10 +87,19 @@ final class Pages {
 
   private final Trial.Labs labs;
 
+  /// The benches by the slug of their project.
+  private final Map<String, Bench> benches;
+
   Pages(Library library, Shell shell, Trial.Labs labs) {
     this.library = library;
     this.shell = shell;
     this.labs = labs;
+    benches =
+        Map.of(
+            ADF4J,
+            new Bench(TRIAL, Trial.adf4j(labs, true)),
+            "otlp4j",
+            new Bench(GATEWAY, Trial.otlp4j(labs)));
   }
 
   List<SiteRoute> routes() {
@@ -112,12 +114,14 @@ final class Pages {
       if (!project.surface().packages().isEmpty()) {
         routes.add(types(project));
       }
+      var bench = benches.get(project.slug());
+      if (bench != null) {
+        routes.add(bench(project, bench));
+      }
     }
-    routes.add(adf4j());
-    routes.add(otlp4j());
     routes.add(blog());
     library.posts().forEach(post -> routes.add(post(post)));
-    routes.add(About.route(shell));
+    routes.add(About.route(shell, library.about()));
     routes.add(notFound());
     return routes;
   }
@@ -129,9 +133,9 @@ final class Pages {
         markdown(
             project.slug() + "/" + doc.file(),
             doc.body(),
-            within(project),
+            project::href,
             code -> {
-              var marks = project.examples().marks(doc.file(), doc.line() - 1 + code.line());
+              var marks = project.examples().marks(doc.file(), code.line());
               return new Code(
                   code.language(),
                   code.code(),
@@ -153,19 +157,16 @@ final class Pages {
       names.add(new Code.Name(mark.start(), mark.end(), symbol, known == null));
     }
     var commit = Objects.requireNonNull(project.revision()).commit();
-    return new Code.Compiled(names, commit, project.repository() + "/commit/" + commit);
+    return new Code.Compiled(names, commit, project.commitUrl());
   }
 
   /// A name leads to the page that explains it, unless the reader is there, or to its declaration.
   private static Symbols.Symbol symbol(Project project, Project.Doc doc, Card card, int number) {
     var ref = ElementRef.page("name-" + number);
-    for (var guide : project.docs()) {
-      if (card.guide() != null
-          && !guide.equals(doc)
-          && card.guide().startsWith(guide.file() + ".md")) {
-        return new Symbols.Symbol(
-            ref, card, within(project).apply(card.guide()), "Explained in " + guide.title());
-      }
+    var guide = project.guide(card).orElse(doc);
+    if (!guide.equals(doc)) {
+      return new Symbols.Symbol(
+          ref, card, project.href(card.guide()), "Explained in " + guide.title());
     }
     var reference = card.reference();
     return reference == null
@@ -189,33 +190,6 @@ final class Pages {
             .withFence("mermaid", fence -> Diagram.of(name, fence.code()))
             .parse(name, text)
             .body());
-  }
-
-  /// Links between the files of one project's documentation, as links between its pages. A file
-  /// that is not a page is linked where it lives, in the repository at the published revision.
-  private static UnaryOperator<String> within(Project project) {
-    var pages = project.docs().stream().map(doc -> doc.file() + ".md").collect(Collectors.toSet());
-    return url -> {
-      if (url.matches("(?i)[a-z][a-z0-9+.-]*:.*|#.*|/.*")) {
-        return url;
-      }
-      var target = URI.create("docs/").resolve(url).normalize();
-      var file = target.getPath().replaceFirst("^docs/", "");
-      var fragment = target.getFragment() == null ? "" : "#" + target.getRawFragment();
-      if (file.equals("project.md")) {
-        return project.path() + fragment;
-      }
-      if (pages.contains(file)) {
-        return project.path() + file.substring(0, file.length() - 3) + "/" + fragment;
-      }
-      if (file.startsWith("assets/")) {
-        return "/content/" + project.slug() + "/" + file;
-      }
-      var revision = project.revision();
-      return revision == null
-          ? url
-          : project.repository() + "/blob/" + revision.commit() + "/" + target.normalize();
-    };
   }
 
   private static SearchMetadata search(
@@ -268,7 +242,10 @@ final class Pages {
             board,
             new Section(
                 h2("Run adf4j in your browser").id(BENCH),
-                fragment(text(TRIAL + " "), a(DEMO, "Open a page of your own"), text(" in it."))),
+                fragment(
+                    text(TRIAL + " "),
+                    a("/projects/" + ADF4J + "/" + DEMO, "Open a page of your own"),
+                    text(" in it."))),
             Trial.adf4j(labs, false),
             new Listing.Page(
                 empty(),
@@ -282,28 +259,22 @@ final class Pages {
         .withSearch(search("Home", "Pages", TAGLINE));
   }
 
-  private SiteRoute adf4j() {
-    return bench(DEMO, "adf4j on the bench", TRIAL, Trial.adf4j(labs, true));
-  }
-
-  private SiteRoute otlp4j() {
-    return bench(BENCHES.get(OTLP4J), "otlp4j on the bench", GATEWAY, Trial.otlp4j(labs));
-  }
-
-  private SiteRoute bench(String path, String title, String about, Trial trial) {
-    var body = Documents.fragment(new Section(opening(title, null), text(about)), trial);
-    return SiteRoute.of(path, shell.page(path, title, about, body))
+  private SiteRoute bench(Project project, Bench bench) {
+    var path = project.path() + DEMO;
+    var title = project.title() + " on the bench";
+    var body =
+        Documents.fragment(new Section(opening(title, null), text(bench.about())), bench.trial());
+    return SiteRoute.of(path, shell.page(path, title, bench.about(), body))
         .withSearch(search(title, "Projects", "Try the library in the browser"));
   }
 
   /// The link from the front page to where `project` can be tried, which is there for adf4j.
-  private static @Nullable TagElement attempt(Project project) {
-    var bench = BENCHES.get(project.path());
-    return bench == null
+  private @Nullable TagElement attempt(Project project) {
+    return !benches.containsKey(project.slug())
         ? null
-        : project.path().equals(ADF4J)
+        : project.slug().equals(ADF4J)
             ? a(BENCH, "Try it in your browser")
-            : a(bench, "Try it in your browser");
+            : a(project.path() + DEMO, "Try it in your browser");
   }
 
   private static Listing.Entry entry(Post post) {
@@ -311,7 +282,7 @@ final class Pages {
         post.title(),
         post.description(),
         post.path(),
-        DAY.format(post.date()),
+        Look.DAY.format(post.date()),
         post.minutes() + " min read");
   }
 
@@ -339,17 +310,14 @@ final class Pages {
         .withSearch(search("Projects", "Pages", lead));
   }
 
-  private static Reading.@Nullable Index index(Project project, String current) {
+  private Reading.@Nullable Index index(Project project, String current) {
     if (project.docs().isEmpty()) {
       return null;
     }
-    var links = new ArrayList<Link>();
-    links.add(new Link(project.path(), "Overview"));
-    var bench = BENCHES.get(project.path());
-    if (bench != null) {
-      links.add(new Link(bench, "On the bench"));
+    var links = new ArrayList<>(project.pages().stream().map(project::link).toList());
+    if (benches.containsKey(project.slug())) {
+      links.add(1, new Link(project.path() + DEMO, "On the bench"));
     }
-    project.docs().forEach(doc -> links.add(new Link(project.path(doc), doc.title())));
     if (!project.surface().packages().isEmpty()) {
       links.add(new Link(PublicTypes.path(project), "Public types"));
     }
@@ -365,12 +333,7 @@ final class Pages {
                     .transitionKey(TransitionKey.of("part-" + project.title())),
             actions(project),
             Facts.of(project));
-    var reading =
-        new Reading(
-            title,
-            index(project, project.path()),
-            markdown(project, project.overview()),
-            pager(project, 0));
+    var reading = reading(project, project.overview(), title);
     return SiteRoute.of(
             project.path(),
             shell.page(
@@ -379,11 +342,10 @@ final class Pages {
   }
 
   /// Where to go first from the page of `project`.
-  private static IntoElement actions(Project project) {
+  private IntoElement actions(Project project) {
     var links = new ArrayList<TagElement>();
-    var bench = BENCHES.get(project.path());
-    if (bench != null) {
-      links.add(a(bench, "Try it in your browser").attr("class", "first"));
+    if (benches.containsKey(project.slug())) {
+      links.add(a(project.path() + DEMO, "Try it in your browser").attr("class", "first"));
     }
     if (!project.docs().isEmpty()) {
       var start = project.docs().getFirst();
@@ -393,7 +355,7 @@ final class Pages {
   }
 
   static Shell.Revision revision(Project.Revision revision, @Nullable String url) {
-    return new Shell.Revision(revision.commit(), DAY.format(revision.date()), url);
+    return new Shell.Revision(revision.commit(), Look.DAY.format(revision.date()), url);
   }
 
   /// What the pages of `project` were made from: its own commit, when it has one.
@@ -401,17 +363,18 @@ final class Pages {
     var revision = project.revision();
     return revision == null
         ? revision(library.revision(), null)
-        : revision(revision, project.repository() + "/commit/" + revision.commit());
+        : revision(revision, project.commitUrl());
+  }
+
+  /// A page of the documentation of `project` between the others.
+  private Reading reading(Project project, Project.Doc page, IntoElement title) {
+    return new Reading(
+        title, index(project, project.path(page)), markdown(project, page), pager(project, page));
   }
 
   private SiteRoute doc(Project project, Project.Doc doc) {
     var path = project.path(doc);
-    var reading =
-        new Reading(
-            opening(doc.title(), null),
-            index(project, path),
-            markdown(project, doc),
-            pager(project, project.docs().indexOf(doc) + 1));
+    var reading = reading(project, doc, opening(doc.title(), null));
     return SiteRoute.of(
             path,
             shell.page(
@@ -424,7 +387,7 @@ final class Pages {
   }
 
   private SiteRoute types(Project project) {
-    var types = new PublicTypes(project, within(project));
+    var types = new PublicTypes(project);
     var commit = Objects.requireNonNull(project.revision()).commit();
     var lead =
         "The "
@@ -443,21 +406,19 @@ final class Pages {
         .withSearch(search("Public types", project.title(), lead));
   }
 
-  /// Links to the pages around page `at` of `project`, where 0 is its overview.
-  private static @Nullable IntoElement pager(Project project, int at) {
+  /// Links to the pages before and after `page` of `project`.
+  private static @Nullable IntoElement pager(Project project, Project.Doc page) {
     if (project.docs().isEmpty()) {
       return null;
     }
+    var pages = project.pages();
+    var at = pages.indexOf(page);
     var pager = DocPager.of();
-    if (at == 1) {
-      pager.previous(new Link(project.path(), "Overview"));
-    } else if (at > 1) {
-      var doc = project.docs().get(at - 2);
-      pager.previous(new Link(project.path(doc), doc.title()));
+    if (at > 0) {
+      pager.previous(project.link(pages.get(at - 1)));
     }
-    if (at < project.docs().size()) {
-      var doc = project.docs().get(at);
-      pager.next(new Link(project.path(doc), doc.title()));
+    if (at + 1 < pages.size()) {
+      pager.next(project.link(pages.get(at + 1)));
     }
     return div(pager).mt(rem(4));
   }
@@ -485,7 +446,7 @@ final class Pages {
     var title =
         fragment(
             opening(post.title(), post.description()),
-            p(DAY.format(post.date()) + ", " + post.minutes() + " min read")
+            p(Look.DAY.format(post.date()) + ", " + post.minutes() + " min read")
                 .mt(rem(1))
                 .styles(Look.label())
                 .textColor(Tokens.TEXT_MUTED));

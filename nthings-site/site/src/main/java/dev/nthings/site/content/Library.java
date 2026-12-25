@@ -1,0 +1,200 @@
+package dev.nthings.site.content;
+
+import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.markdown.FrontMatter;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.snakeyaml.engine.v2.api.Load;
+import org.snakeyaml.engine.v2.api.LoadSettings;
+
+/// Everything the site publishes. Projects keep their own documentation, so a page here is changed
+/// in the repository it documents. Missing or invalid metadata fails the build. `revision` is the
+/// commit of the site itself.
+public record Library(
+    List<Project> projects, List<Post> posts, List<Asset> assets, Project.Revision revision) {
+
+  private static final Pattern FRONT_MATTER =
+      Pattern.compile("\\A---\\R(.*?)\\R---\\R*", Pattern.DOTALL);
+  private static final Pattern TITLE = Pattern.compile("(?m)\\A#\\s+(.+?)\\s*#*\\s*$\\R*");
+
+  /// Metadata and text of one Markdown file.
+  private record Source(String name, FrontMatter meta, String body) {
+    static Source of(String name, String text) {
+      var found = FRONT_MATTER.matcher(text);
+      return found.find()
+          ? new Source(name, FrontMatter.parse(found.group(1)), text.substring(found.end()))
+          : new Source(name, FrontMatter.NONE, text);
+    }
+
+    String required(String key) {
+      return meta.value(key)
+          .filter(value -> !value.isBlank())
+          .orElseThrow(() -> new IllegalStateException(name + ": front matter needs " + key));
+    }
+
+    @Nullable URI link(String key) {
+      return meta.value(key).map(URI::create).orElse(null);
+    }
+
+    /// The title from the front matter, or else the leading heading.
+    Optional<String> title() {
+      var heading = TITLE.matcher(body);
+      return meta.value("title")
+          .or(() ->
+              heading.find() ? Optional.of(heading.group(1).replace("`", "")) : Optional.empty());
+    }
+
+    String withoutTitle() {
+      return TITLE.matcher(body).replaceFirst("");
+    }
+  }
+
+  /// Reads the site's own `content` directory and the projects its `sources.yaml` names. `cache`
+  /// and `local` say where the project clones are, see [Sources].
+  public static Library read(Path content, Path cache, @Nullable Path local) throws IOException {
+    var settings = yaml(Files.readString(content.resolve("sources.yaml")));
+    var docs = (String) settings.get("docs");
+    var projects = new ArrayList<Project>();
+    var posts = new ArrayList<Post>();
+    var assets = new ArrayList<Asset>();
+    for (var tree :
+        new Sources(cache, local)
+            .read(strings(settings, "sources"), (String) settings.get("branch"), docs)) {
+      project(tree, projects, posts, assets);
+    }
+    try (var files = Files.list(content.resolve("projects"))) {
+      for (var file : files.sorted().toList()) {
+        var source = Source.of(file.toString(), Files.readString(file));
+        projects.add(
+            new Project(
+                stem(file.getFileName().toString()),
+                source.required("title"),
+                source.required("description"),
+                source.meta().list("tags"),
+                source.link("repository"),
+                source.link("website"),
+                null,
+                source.body(),
+                List.of(),
+                List.of()));
+      }
+    }
+    try (var files = Files.list(content.resolve("blog"))) {
+      for (var file : files.toList()) {
+        var name = file.getFileName().toString();
+        posts.add(post(stem(name), Source.of(file.toString(), Files.readString(file))));
+      }
+    }
+    posts.sort(Comparator.comparing(Post::date).reversed());
+    return new Library(
+        List.copyOf(projects),
+        List.copyOf(posts),
+        List.copyOf(assets),
+        Sources.revision(content, "HEAD"));
+  }
+
+  private static void project(
+      Sources.Tree tree, List<Project> projects, List<Post> posts, List<Asset> assets) {
+    var repository = tree.repository().substring(tree.repository().lastIndexOf('/') + 1);
+    var meta =
+        tree.files().containsKey("nthings.meta.yaml")
+            ? yaml(tree.text("nthings.meta.yaml"))
+            : Map.<String, Object>of();
+    var slug = meta.get("slug") instanceof String named ? named : repository;
+    var excluded =
+        strings(meta, "exclude").stream()
+            .map(pattern -> FileSystems.getDefault().getPathMatcher("glob:" + pattern))
+            .toList();
+    var order = strings(meta, "pageOrder").stream().map(Library::stem).toList();
+
+    var docs = new ArrayList<Project.Doc>();
+    for (var file : tree.files().keySet()) {
+      var path = Path.of(file);
+      if (file.startsWith("assets/")) {
+        assets.add(Asset.of("/content/" + slug + "/" + file, tree.files().get(file)));
+      }
+      if (!file.endsWith(".md")
+          || path.getFileName().toString().startsWith("_")
+          || excluded.stream().anyMatch(pattern -> pattern.matches(path))
+          || file.equals("project.md")) {
+        continue;
+      }
+      var source = Source.of(repository + "/" + file, tree.text(file));
+      if (file.startsWith("posts/")) {
+        var name =
+            source
+                .meta()
+                .value("slug")
+                .orElse(repository + "-" + stem(path.getFileName().toString()));
+        posts.add(post(name, source));
+        continue;
+      }
+      var title =
+          source
+              .title()
+              .orElseThrow(() -> new IllegalStateException(source.name() + " has no title"));
+      docs.add(new Project.Doc(stem(file), shorten(title, slug), source.withoutTitle()));
+    }
+    // Pages the project does not order follow the ordered ones by title.
+    docs.sort(
+        Comparator.<Project.Doc>comparingInt(doc ->
+                order.contains(doc.file())
+                    ? order.indexOf(doc.file())
+                    : doc.file().equals("getting-started") ? -1 : order.size())
+            .thenComparing(Project.Doc::title));
+
+    var page = Source.of(repository + "/project.md", tree.text("project.md"));
+    projects.add(
+        new Project(
+            slug,
+            page.required("title"),
+            page.required("description"),
+            page.meta().list("tags"),
+            URI.create(tree.repository()),
+            page.link("website"),
+            tree.revision(),
+            page.withoutTitle(),
+            List.copyOf(docs),
+            tree.commits()));
+  }
+
+  private static Post post(String slug, Source source) {
+    return new Post(
+        slug,
+        source.required("title"),
+        source.required("description"),
+        LocalDate.parse(source.required("pubDate")),
+        source.meta().list("tags"),
+        source.body());
+  }
+
+  /// A documentation title without the project's own name, as in `adf4j: Reference`.
+  private static String shorten(String title, String slug) {
+    return title.replaceFirst("(?i)^" + Pattern.quote(slug) + "\\s*[-\u2014:|/]\\s*", "");
+  }
+
+  private static String stem(String file) {
+    return file.endsWith(".md") ? file.substring(0, file.length() - 3) : file;
+  }
+
+  private static Map<?, ?> yaml(String text) {
+    return (Map<?, ?>) new Load(LoadSettings.builder().build()).loadFromString(text);
+  }
+
+  private static List<String> strings(Map<?, ?> yaml, String key) {
+    return yaml.get(key) instanceof List<?> values
+        ? values.stream().map(String::valueOf).toList()
+        : List.of();
+  }
+}

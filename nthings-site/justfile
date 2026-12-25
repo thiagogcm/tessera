@@ -1,0 +1,27 @@
+# Builds, tests and serves nthings.dev. Tessera and adf4j come from the local Maven repository.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+mvn := "./mvnw -B -ntp -q"
+
+# List available recipes.
+default:
+    @just --list
+
+# Compile the Java that runs in the page to WebAssembly, with GraalVM and Binaryen.
+lab:
+    {{mvn}} -pl lab -Pwasm package
+
+# Write the site to site/target/site. Pass `--local <dir>` to read the projects from local clones.
+site *options:
+    {{mvn}} -DskipTests install
+    cd site && ../{{mvn}} exec:java -Dexec.cleanupDaemonThreads=false -Dexec.mainClass=dev.nthings.site.Site -Dexec.args="{{options}}"
+
+# Build the site and serve it at http://localhost:8080.
+serve *options:
+    just site --serve 8080 {{options}}
+
+# Run every test.
+test:
+    {{mvn}} verify
+    cd worker && node --test "src/**/*.test.ts"

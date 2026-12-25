@@ -24,9 +24,11 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -173,13 +175,32 @@ record MealieChrome(boolean docsPage, DocumentContent body)
         .gap(CssLength.px(8))
         .on(CHROME.below(CssLength.px(960)), s -> s.hidden())
         .children(
-            MealieUi.brandIcon("/assets/icons/git.svg", 24),
+            MealieUi.gitMark(MealieTheme.WHITE),
             div()
                 .flex()
                 .flexCol()
                 .children(
-                    span().fontSize(CssLength.px(12)).fontWeight(700).text("mealie-recipes/mealie"),
-                    span().fontSize(CssLength.px(11)).opacity(0.8).text("v3.33.0  14.3k  1.8k")));
+                    span().fontSize(CssLength.px(12)).text("mealie-recipes/mealie"),
+                    sourceFacts(MealieTheme.WHITE)));
+  }
+
+  private static TagElement sourceFacts(CssColor color) {
+    return div()
+        .flex()
+        .itemsCenter()
+        .gap(CssLength.px(8))
+        .mt(CssLength.px(2))
+        .fontSize(CssLength.px(11))
+        .textColor(color)
+        .opacity(0.75)
+        .children(
+            fact(MealieUi.versionIcon(), "v3.33.0"),
+            fact(MealieUi.starsIcon(), "14.3k"),
+            fact(MealieUi.forksIcon(), "1.8k"));
+  }
+
+  private static TagElement fact(TagElement icon, String text) {
+    return span().flex().itemsCenter().gap(CssLength.px(3)).children(icon, span().text(text));
   }
 
   private static TagElement tabs(String route) {
@@ -233,43 +254,69 @@ record MealieChrome(boolean docsPage, DocumentContent body)
   }
 
   private static TagElement mobileDrawer(String route, ElementRef navDialog) {
-    var ink = CssColor.lightDark(CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xffffff, 0.82));
-    var panel = CssColor.lightDark(CssColor.srgb(0xffffff), CssColor.srgb(0x121212));
+    var ink = CssColor.lightDark(CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xe2e4e9, 0.82));
+    var glass =
+        CssColor.lightDark(CssColor.srgb(0xffffff, 0.7), CssColor.srgb(0x0b0c0f, 0.54));
+    var close =
+        Elements.button()
+            .attr("type", "button")
+            .ariaLabel("Close")
+            .command(navDialog, BuiltinCommand.CLOSE)
+            .bg(CssColor.transparent())
+            .border(Border.none())
+            .textColor(ink)
+            .p(CssLength.px(8))
+            .cursor(Cursor.POINTER)
+            .child(MealieUi.closeIcon());
     var brand =
-        a("/")
+        div()
             .flex()
             .itemsCenter()
-            .gap(CssLength.px(12))
-            .px(CssLength.px(16))
+            .gap(CssLength.px(4))
+            .px(CssLength.px(8))
             .minBlockSize(CssLength.px(64))
-            .textColor(ink)
-            .textDecorationNone()
             .children(
-                MealieUi.logo(ink),
-                span().fontSize(CssLength.px(16)).fontWeight(700).text("Mealie"));
+                close,
+                a("/")
+                    .flex()
+                    .itemsCenter()
+                    .gap(CssLength.px(12))
+                    .textColor(ink)
+                    .textDecorationNone()
+                    .children(
+                        MealieUi.logo(ink),
+                        span().fontSize(CssLength.px(16)).fontWeight(700).text("Mealie")));
     var source =
         a("https://github.com/mealie-recipes/mealie/")
-            .mx(CssLength.px(8))
-            .mb(CssLength.px(4))
+            .mx(CssLength.px(4))
+            .mb(CssLength.px(12))
             .px(CssLength.px(12))
             .py(CssLength.px(8))
             .rounded(CssLength.px(8))
+            .border(
+                Border.hairline(
+                    CssColor.lightDark(
+                        CssColor.srgb(0x000000, 0.05), CssColor.srgb(0xffffff, 0.12))))
+            .bg(CssColor.lightDark(CssColor.transparent(), CssColor.srgb(0xffffff, 0.04)))
             .textColor(ink)
             .textDecorationNone()
             .flex()
             .itemsCenter()
             .gap(CssLength.px(10))
+            .on(
+                State.HOVER,
+                s ->
+                    s.bg(
+                        CssColor.lightDark(
+                            CssColor.srgb(0x000000, 0.05), CssColor.srgb(0xffffff, 0.08))))
             .children(
-                MealieUi.brandIcon("/assets/icons/git-nav.svg", 20),
+                MealieUi.gitMark(ink),
                 div()
                     .flex()
                     .flexCol()
                     .children(
                         span().fontSize(CssLength.px(13)).text("mealie-recipes/mealie"),
-                        span()
-                            .fontSize(CssLength.px(11))
-                            .textColor(Tokens.TEXT_MUTED)
-                            .text("v3.33.0  14.3k  1.8k")));
+                        sourceFacts(ink)));
     var links = nav().ariaLabel("Site").flex().flexCol().px(CssLength.px(8)).pb(CssLength.px(16));
     links.child(navLink(new MealieNav.Item(MealieNav.HOME, "Home"), route).rounded(CssLength.px(8)));
     links.child(mobileGroup("Getting Started", MealieNav.gettingStarted(), route, true));
@@ -281,23 +328,33 @@ record MealieChrome(boolean docsPage, DocumentContent body)
         .ariaLabel("Navigation")
         .closedBy(ClosedBy.ANY)
         .fixed()
-        .insetInlineStart(CssLength.zero())
-        .insetBlockStart(CssLength.zero())
+        .insetInlineStart(CssLength.px(8))
+        .insetBlockStart(CssLength.px(8))
+        .insetBlockEnd(CssLength.px(8))
         .m(CssLength.zero())
         .p(CssLength.zero())
         .border(Border.none())
-        .bg(panel)
+        .rounded(CssLength.px(16))
+        .bg(glass)
+        .backdropFilter(CssFilter.blur(CssLength.px(8)))
         .textColor(ink)
         .inlineSize(CssLength.px(242))
         .maxInlineSize(CssLength.dvw(85))
-        .blockSize(CssLength.dvh(100))
-        .maxBlockSize(CssLength.dvh(100))
-        .overflowY(Overflow.AUTO)
-        .scrollbarColor(MealieTheme.ORANGE, CssColor.transparent())
+        .blockSize(CssLength.dvh(100).minus(CssLength.px(16)))
+        .maxBlockSize(CssLength.dvh(100).minus(CssLength.px(16)))
+        .overflow(Overflow.HIDDEN)
         .shadow(
-            dev.nthings.tessera.css.Shadow.drop(
-                CssLength.px(4), CssLength.px(10), CssColor.srgb(0x000000, 0.28)))
-        .child(div().flex().flexCol().children(brand, source, links));
+            Shadow.drop(CssLength.px(4), CssLength.px(10), CssColor.srgb(0x000000, 0.2)),
+            Shadow.drop(
+                CssLength.zero(), CssLength.px(1), CssLength.zero(), CssColor.srgb(0x000000, 0.35)))
+        .child(
+            div()
+                .flex()
+                .flexCol()
+                .blockSize(CssLength.pct(100))
+                .overflowY(Overflow.AUTO)
+                .scrollbarColor(MealieTheme.ORANGE, CssColor.transparent())
+                .children(brand, source, links));
   }
 
   private static TagElement mobileGroup(

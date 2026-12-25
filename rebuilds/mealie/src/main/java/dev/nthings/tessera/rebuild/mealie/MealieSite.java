@@ -17,6 +17,7 @@ import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -88,8 +89,12 @@ public final class MealieSite {
                                             CssColor.transparent())))
                         .select(
                             "#mealie-nav::backdrop",
-                            s -> s.bg(CssColor.srgb(0x000000, 0.54)))
-                        .select("body:has(#mealie-nav:open) header", s -> s.hidden()))
+                            s ->
+                                s.bg(
+                                        CssColor.lightDark(
+                                            CssColor.srgb(0xffffff, 0.7),
+                                            CssColor.srgb(0x0b0c0f, 0.54)))
+                                    .backdropFilter(CssFilter.blur(CssLength.px(4)))))
             .compile(createDefinition()),
         output);
     System.out.println("Wrote Mealie rebuild to " + output.toAbsolutePath());

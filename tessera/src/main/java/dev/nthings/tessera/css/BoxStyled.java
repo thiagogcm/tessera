@@ -180,4 +180,21 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
   default SELF fieldSizingContent() {
     return put(this, CssProperty.FIELD_SIZING, "content");
   }
+
+  /// `background-image` layers, first on top, over the [#bg(CssColor)] color. Setting the
+  /// background again removes them, so write the color first.
+  default SELF backgroundImage(CssImage first, CssImage... rest) {
+    return put(this, CssProperty.BACKGROUND_IMAGE, first, rest);
+  }
+
+  /// `background-size`, the size of one tile of every background image.
+  default SELF backgroundSize(CssLength inline, CssLength block) {
+    return put(this, CssProperty.BACKGROUND_SIZE, inline.toCss() + " " + block.toCss());
+  }
+
+  /// `clip-path`: the element is visible, and can be pressed, only inside `shape`. Its borders,
+  /// shadow and outline are cut too, so keep focus styles inside the shape.
+  default SELF clipPath(CssShape shape) {
+    return put(this, CssProperty.CLIP_PATH, shape);
+  }
 }

@@ -307,6 +307,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return self();
   }
 
+  /// `content-visibility: visible`, which shows the `::details-content` of a closed `<details>`,
+  /// for a list that folds only in a narrow layout.
+  default SELF contentVisible() {
+    return put(this, CssProperty.CONTENT_VISIBILITY, "visible");
+  }
+
   /// `object-fit`, for images and other replaced content.
   default SELF objectFit(ObjectFit fit) {
     return put(this, CssProperty.OBJECT_FIT, fit);
@@ -325,5 +331,25 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// queries look past it. Use it to undo a container a component declares.
   default SELF containerNone() {
     return put(this, CssProperty.CONTAINER, "none");
+  }
+
+  /// `align-self: start`: the item leaves its container's `align-items`.
+  default SELF selfStart() {
+    return put(this, CssProperty.ALIGN_SELF, "start");
+  }
+
+  /// `align-self: center`.
+  default SELF selfCenter() {
+    return put(this, CssProperty.ALIGN_SELF, "center");
+  }
+
+  /// `align-self: end`.
+  default SELF selfEnd() {
+    return put(this, CssProperty.ALIGN_SELF, "end");
+  }
+
+  /// `align-self: stretch`.
+  default SELF selfStretch() {
+    return put(this, CssProperty.ALIGN_SELF, "stretch");
   }
 }

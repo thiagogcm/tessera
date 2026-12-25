@@ -315,6 +315,8 @@ class CascadeTest {
             Animation.enterViewport(Keyframes.FADE_UP),
             List.of("animation-timeline", "animation-range")),
         argumentSet(
+            "own scroll", Animation.ownScroll(Keyframes.FADE_UP), List.of("animation-timeline")),
+        argumentSet(
             "one-shot trigger",
             Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60),
             List.of("animation-delay", "timeline-trigger", "animation-trigger")));

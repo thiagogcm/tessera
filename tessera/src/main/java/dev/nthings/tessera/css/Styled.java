@@ -42,6 +42,7 @@ public sealed interface Styled<SELF extends Styled<SELF>>
         TextStyled<SELF>,
         EffectStyled<SELF>,
         ScrollStyled<SELF>,
+        SvgStyled<SELF>,
         AnchorStyled<SELF>
     permits Declarations, TagElement {
 

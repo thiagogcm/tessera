@@ -117,6 +117,11 @@ public sealed interface CssLength extends CssValue, GridTrack
     return CssText.function("anchor", side);
   }
 
+  /// `anchor(--name side)`: an edge of the element named `anchor`, so one box can span two anchors.
+  static CssLength anchor(Anchor anchor, AnchorSide side) {
+    return new CssText("anchor(" + anchor.toCss() + " " + side.toCss() + ")");
+  }
+
   private static CssLength calc(CssLength left, String operator, String right) {
     return new CssText("calc(" + operand(left) + operator + right + ")");
   }

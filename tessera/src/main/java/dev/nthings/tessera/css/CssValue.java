@@ -18,6 +18,8 @@ public sealed interface CssValue
         Transform,
         Translation,
         CssFilter,
+        CssImage,
+        CssShape,
         FontStack,
         CssContent,
         Anchor,

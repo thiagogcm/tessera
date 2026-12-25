@@ -14,6 +14,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 /// - [#leaveViewport]: follows the element's progress out of the viewport, and keeps the end state.
 /// - [#revealOnce]: plays once, over 0.5s, the first time the element scrolls into view.
 /// - [#scrollProgress]: follows the scroll position of the whole page.
+/// - [#ownScroll]: follows the scroll position of the element itself.
 @CheckReturnValue
 public final class Animation {
 
@@ -22,7 +23,8 @@ public final class Animation {
     VIEW_ENTRY,
     VIEW_EXIT,
     ONCE_IN_VIEW,
-    ROOT_SCROLL
+    ROOT_SCROLL,
+    OWN_SCROLL
   }
 
   private final Keyframes keyframes;
@@ -90,6 +92,14 @@ public final class Animation {
     return on(keyframes, Timeline.ROOT_SCROLL, "auto linear");
   }
 
+  /// Drives `keyframes` by the scroll position of the animated element itself along the block axis
+  /// (`animation-timeline: scroll(self)`), such as a shadow that leaves at the end of a wide table.
+  /// While the element has nothing to scroll, the animation has no effect. Throws
+  /// IllegalArgumentException if `keyframes` has no steps.
+  public static Animation ownScroll(Keyframes keyframes) {
+    return on(keyframes, Timeline.OWN_SCROLL, "auto linear");
+  }
+
   /// The same animation tracking `timelineAxis` instead of the block axis. Throws
   /// IllegalStateException for a time-based animation from [#of], which has no scroll axis.
   public Animation along(TimelineAxis timelineAxis) {
@@ -128,6 +138,8 @@ public final class Animation {
       }
       case ROOT_SCROLL ->
           style.put(CssProperty.ANIMATION_TIMELINE, "scroll(root " + axis.toCss() + ")");
+      case OWN_SCROLL ->
+          style.put(CssProperty.ANIMATION_TIMELINE, "scroll(self " + axis.toCss() + ")");
     }
     if (staggerMilliseconds > 0) {
       style.put(

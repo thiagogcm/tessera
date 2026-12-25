@@ -34,6 +34,12 @@ interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.SCROLL_MARGIN_BLOCK_START, length);
   }
 
+  /// `scroll-margin-block-end`: space kept below the element when it is scrolled into view, such as
+  /// the height of a panel over the end of the page.
+  default SELF scrollMarginBlockEnd(CssLength length) {
+    return put(this, CssProperty.SCROLL_MARGIN_BLOCK_END, length);
+  }
+
   /// `scroll-target-group: auto`: same-page links inside become scroll markers, so the one for the
   /// visible target matches `:target-current`.
   default SELF scrollTargetGroupAuto() {
@@ -53,5 +59,16 @@ interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF
   /// `scrollbar-width: none`, hiding the scrollbar while keeping the element scrollable.
   default SELF scrollbarWidthNone() {
     return put(this, CssProperty.SCROLLBAR_WIDTH, "none");
+  }
+
+  /// `scroll-padding-block-start`, on the scroller: space kept above whatever it scrolls to, such
+  /// as the height of a sticky header.
+  default SELF scrollPaddingBlockStart(CssLength length) {
+    return put(this, CssProperty.SCROLL_PADDING_BLOCK_START, length);
+  }
+
+  /// `scrollbar-color`: the colors of the scrollbar's thumb and track.
+  default SELF scrollbarColor(CssColor thumb, CssColor track) {
+    return put(this, CssProperty.SCROLLBAR_COLOR, thumb.toCss() + " " + track.toCss());
   }
 }

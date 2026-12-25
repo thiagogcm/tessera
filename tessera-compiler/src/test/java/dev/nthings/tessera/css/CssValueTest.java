@@ -70,6 +70,32 @@ class CssValueTest {
             "easing token",
             new DesignToken.Easing("ease-settle", Easing.ease()),
             "var(--ease-settle)"),
+        argumentSet(
+            "edge of a named anchor",
+            CssLength.anchor(Anchor.named("picked"), CssLength.AnchorSide.RIGHT)
+                .plus(CssLength.px(6)),
+            "calc(anchor(--picked right) + 6px)"),
+        argumentSet(
+            "linear gradient with a hard edge",
+            CssImage.linearGradient(
+                90,
+                new CssImage.Stop(CssColor.srgb(0), CssLength.zero()),
+                new CssImage.Stop(CssColor.srgb(0), CssLength.px(1)),
+                new CssImage.Stop(CssColor.transparent(), CssLength.px(1))),
+            "linear-gradient(90deg, #000000 0px, #000000 1px, transparent 1px)"),
+        argumentSet(
+            "radial gradient",
+            CssImage.radialGradient(
+                new CssImage.Stop(CssColor.srgb(0xffffff), CssLength.px(1)),
+                new CssImage.Stop(CssColor.transparent(), CssLength.px(1.5))),
+            "radial-gradient(circle closest-side, #ffffff 1px, transparent 1.5px)"),
+        argumentSet(
+            "polygon",
+            CssShape.polygon(
+                new CssShape.Point(CssLength.zero(), CssLength.zero()),
+                new CssShape.Point(CssLength.pct(100), CssLength.zero()),
+                new CssShape.Point(CssLength.zero(), CssLength.pct(100))),
+            "polygon(0px 0px, 100% 0px, 0px 100%)"),
         argumentSet("opaque sRGB", CssColor.srgb(0x1d4ed8), "#1d4ed8"),
         argumentSet("sRGB with full alpha", CssColor.srgb(0x1d4ed8, 1), "#1d4ed8"),
         argumentSet("sRGB with alpha", CssColor.srgb(0x1d4ed8, 0.5), "rgb(29 78 216 / 0.5)"),
@@ -103,6 +129,70 @@ class CssValueTest {
 
     assertThat(page.css())
         .contains("transition-property:opacity, translate", "transition-behavior:allow-discrete");
+  }
+
+  static Stream<Arguments> declarations() {
+    StyleBlock grid =
+        s ->
+            s.backgroundImage(
+                    CssImage.linearGradient(
+                        0,
+                        new CssImage.Stop(CssColor.srgb(0), CssLength.px(1)),
+                        new CssImage.Stop(CssColor.transparent(), CssLength.px(1))))
+                .backgroundSize(CssLength.rem(1), CssLength.rem(2));
+    var layers = "linear-gradient(0deg, #000000 1px, transparent 1px)";
+    return Stream.of(
+        argumentSet(
+            "image over a color",
+            (StyleBlock) s -> s.bg(CssColor.srgb(0xffffff)).styles(grid),
+            "background:#ffffff;background-image:" + layers + ";background-size:1rem 2rem"),
+        argumentSet(
+            "a later background clears its image",
+            (StyleBlock) s -> s.styles(grid).bg(CssColor.srgb(0xffffff)),
+            "background:#ffffff"),
+        argumentSet(
+            "SVG paint",
+            (StyleBlock)
+                s ->
+                    s.fillNone()
+                        .stroke(CssColor.srgb(0))
+                        .strokeWidth(CssLength.px(1.5))
+                        .strokeDashes(CssLength.px(4), CssLength.px(3))
+                        .strokeDashOffset(CssLength.px(2)),
+            "fill:none;stroke:#000000;stroke-width:1.5px;stroke-dasharray:4px 3px;"
+                + "stroke-dashoffset:2px"),
+        argumentSet(
+            "font width and tracking",
+            (StyleBlock) s -> s.fontStretch(114).letterSpacing(CssLength.em(-0.02)),
+            "font-stretch:114%;letter-spacing:-0.02em"),
+        argumentSet(
+            "scrolling",
+            (StyleBlock)
+                s ->
+                    s.scrollPaddingBlockStart(CssLength.rem(5))
+                        .scrollMarginBlockEnd(CssLength.rem(1))
+                        .scrollbarColor(CssColor.srgb(0), CssColor.transparent()),
+            "scroll-margin-block-end:1rem;scroll-padding-block-start:5rem;"
+                + "scrollbar-color:#000000 transparent"),
+        argumentSet(
+            "blending",
+            (StyleBlock) s -> s.mixBlendMode(BlendMode.PLUS_LIGHTER).pointerEventsNone(),
+            "mix-blend-mode:plus-lighter;pointer-events:none"),
+        argumentSet(
+            "own alignment",
+            (StyleBlock) s -> s.selfStart().verticalAlign(VerticalAlign.TOP),
+            "align-self:start;vertical-align:top"),
+        argumentSet(
+            "long words", (StyleBlock) s -> s.overflowWrapAnywhere(), "overflow-wrap:anywhere"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("declarations")
+  @DisplayName("a declaration compiles to its property")
+  void compilesDeclarations(StyleBlock styles, String css) {
+    var page = renderMain(div().styles(styles).text("Styled"));
+
+    assertThat(page.ruleOf(page.element("main > div"))).isEqualTo(css);
   }
 
   @Test
@@ -146,6 +236,7 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0x1d4ed8, Double.NaN));
     assertThatIllegalArgumentException().isThrownBy(() -> CssDuration.ms(-1));
     assertThatIllegalArgumentException().isThrownBy(() -> new TrackList(List.of()));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontStretch(0));
   }
 
   static Stream<Arguments> validHexColors() {

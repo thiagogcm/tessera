@@ -130,4 +130,28 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
         .put(CssProperty.TEXT_DECORATION_THICKNESS, CssLength.em(0.09));
     return self();
   }
+
+  /// `font-stretch` in percent of the normal width, such as 75 for condensed. It has an effect only
+  /// on a font with a width axis or with faces of that width.
+  default SELF fontStretch(int percent) {
+    if (percent < 1) {
+      throw new IllegalArgumentException("Font stretch must be positive: " + percent);
+    }
+    return put(this, CssProperty.FONT_STRETCH, percent + "%");
+  }
+
+  /// `letter-spacing`, the space added between characters. Negative values tighten large type.
+  default SELF letterSpacing(CssLength spacing) {
+    return put(this, CssProperty.LETTER_SPACING, spacing);
+  }
+
+  /// `vertical-align`, for inline content and table cells.
+  default SELF verticalAlign(VerticalAlign alignment) {
+    return put(this, CssProperty.VERTICAL_ALIGN, alignment);
+  }
+
+  /// `overflow-wrap: anywhere`: a word too long for its line breaks, and the box may shrink to it.
+  default SELF overflowWrapAnywhere() {
+    return put(this, CssProperty.OVERFLOW_WRAP, "anywhere");
+  }
 }

@@ -14,6 +14,8 @@ record CssText(String toCss)
         Easing,
         Border,
         CssFilter,
+        CssImage,
+        CssShape,
         CssContent,
         FontStack,
         GridPlacement,

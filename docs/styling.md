@@ -67,11 +67,13 @@ Elements.div()
 
 | Need | Values and operations |
 | --- | --- |
-| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `anchor` |
+| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `anchor`. `anchor(name, side)` reads an edge of a named `Anchor`, so one box can reach from one element to another |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
 | Easings | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()` for a compiled `linear()` curve |
 | Colors | `CssColor`: `oklch`, `srgb`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
 | Shadows | `Shadow.drop(...)`, `Shadow.inset(...)`; `offsetX(...)` adjusts a layer |
+| Images and shapes | `CssImage.linearGradient(...)` and `radialGradient(...)` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
+| SVG paint | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` |
 | Keyword properties | Enums such as `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
 | Single-purpose helpers | Methods such as `listStyleNone()` and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
@@ -236,6 +238,7 @@ Elements.div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 | Animate through viewport entry or exit | `Animation.enterViewport(...)`, `Animation.leaveViewport(...)` |
 | Reveal once with sibling stagger | `Animation.revealOnce(...).staggerBySiblingIndex(60)` |
 | Track page scroll progress | `Animation.scrollProgress(...)` |
+| Track the element's own scroll position | `Animation.ownScroll(...)` |
 | Follow the inline scroll axis | `.along(TimelineAxis.INLINE)` |
 | Built-in keyframe presets | `Keyframes.FADE_IN`, `FADE_UP`, `SCALE_IN`, `SLIDE_INLINE`, `FADE_OUT` |
 

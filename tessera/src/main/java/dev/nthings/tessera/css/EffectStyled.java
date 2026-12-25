@@ -44,4 +44,14 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   default SELF cursor(Cursor cursor) {
     return put(this, CssProperty.CURSOR, cursor);
   }
+
+  /// `mix-blend-mode`: how the element combines with what is painted behind it.
+  default SELF mixBlendMode(BlendMode mode) {
+    return put(this, CssProperty.MIX_BLEND_MODE, mode);
+  }
+
+  /// `pointer-events: none`: presses go to what is behind the element.
+  default SELF pointerEventsNone() {
+    return put(this, CssProperty.POINTER_EVENTS, "none");
+  }
 }

@@ -4,7 +4,7 @@ Build the experimental `tessera-wasm` module from source with the opt-in `wasm` 
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `Host`, and live widget adapters) from `dev.nthings.tessera.wasm`. Modular Java applications require `dev.nthings.tessera.wasm`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `Host`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.wasm`. Modular Java applications require `dev.nthings.tessera.wasm`, which exports `dev.nthings.tessera` transitively.
 
 ## Build and verify the showcase
 
@@ -343,6 +343,7 @@ final class Discard {
 `Host` covers:
 
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
+- **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
@@ -352,6 +353,31 @@ final class Discard {
 - **Media**: `play`, `pause`, `seek`, `muted`, and `media`.
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
+
+## Wait in a thread
+
+Code that waits, such as a client library with queues, timers, and executors, runs in a Java thread. `Host.thread` starts one, and the page keeps responding while it waits:
+
+```java
+host.thread(() -> {
+  for (var left = 3; left > 0; left--) {
+    status = left + " seconds left";
+    root.invalidate();
+    Thread.sleep(Duration.ofSeconds(1));
+  }
+  status = "Done";
+});
+```
+
+The root renders when the task ends, and `root.invalidate()` renders before that. Cancelling the returned `Cancellable`, or disposing the owner of the `Host`, interrupts the thread.
+
+Threads that the task or a library starts work too: `Thread`, virtual threads, `ReentrantLock`, `BlockingQueue`, `CountDownLatch`, `CompletableFuture`, and the executors of `java.util.concurrent`, including scheduled ones. They differ from threads of a JVM:
+
+- **They take turns.** One thread runs until it waits or ends, so threads help with waiting, not with computing. A long computation still blocks the page.
+- **The page's own thread cannot wait.** It runs event handlers and renders the root. A lock that is taken, an empty queue, or a `Future.get()` there throws an `IllegalStateException`. Start a thread in the handler instead.
+- **`Thread.sleep(long)` returns at once.** GraalVM Web Image compiles it to nothing. Use `Thread.sleep(Duration)` or `TimeUnit.sleep`.
+- **`synchronized` does not lock.** Threads only change where one waits, so a block without a wait inside needs no lock. Use a `ReentrantLock` when the block waits. `Object.wait()` is not available.
+- **`Thread.isAlive()` is true only for the current thread.** Use `getState()` or `join`.
 
 ## Animate values without new rules
 

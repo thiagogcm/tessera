@@ -28,6 +28,13 @@
             <artifactId>webimage-preview</artifactId>
             <version>${webimage.version}</version>
         </dependency>
+        <!-- The annotations that replace JDK methods in an image, which carries them itself. -->
+        <dependency>
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+            <version>${webimage.version}</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>

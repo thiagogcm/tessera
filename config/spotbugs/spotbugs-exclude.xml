@@ -21,4 +21,17 @@
         <Method name="callback"/>
         <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
     </Match>
+
+    <!-- A substitution class stands for its target, so in an image the two have the same objects. -->
+    <Match>
+        <Class name="~dev\.nthings\.tessera\.wasm\.(Fiber|.*Target)"/>
+        <Bug pattern="BC_IMPOSSIBLE_CAST"/>
+    </Match>
+
+    <!-- A fiber is what starting a thread runs in the browser. -->
+    <Match>
+        <Class name="dev.nthings.tessera.wasm.Fiber"/>
+        <Method name="run"/>
+        <Bug pattern="RU_INVOKE_RUN"/>
+    </Match>
 </FindBugsFilter>

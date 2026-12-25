@@ -90,6 +90,7 @@ public final class PublishedWeb {
                     page("/search", "Search", mount("search", demo, p("Loading."))),
                     page("/events", "Events", mount("events", demo, p("Loading."))),
                     page("/services", "Services", mount("services", demo, p("Loading."))),
+                    page("/threads", "Threads", mount("threads", demo, p("Loading."))),
                     page(
                         "/activation",
                         "Activation",

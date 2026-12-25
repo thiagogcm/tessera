@@ -86,6 +86,32 @@ public final class Host {
     return start(handle -> root.afterRender(() -> handle.complete(task)));
   }
 
+  /// Runs `task` on a virtual thread, where it may wait: for a lock, a queue, a future or a time.
+  /// The page stays responsive while it waits, but not while it computes, because the browser runs
+  /// all Java code in turns.
+  ///
+  /// The root renders when `task` ends. To show progress before that, call
+  /// [BrowserRoot#invalidate()]. Cancelling the thread or disposing its owner interrupts it.
+  public Cancellable thread(BlockingTask task) {
+    return start(handle -> {
+      var work = root.update(() -> run(task));
+      var thread =
+          Thread.startVirtualThread(() -> {
+            handle.run(work);
+            handle.end();
+          });
+      return thread::interrupt;
+    });
+  }
+
+  private static void run(BlockingTask task) {
+    try {
+      task.run();
+    } catch (InterruptedException _) {
+      // The task was asked to stop, and did.
+    }
+  }
+
   private static int millis(Duration duration) {
     if (duration.isNegative()) {
       throw new IllegalArgumentException("Duration must not be negative: " + duration);
@@ -297,17 +323,23 @@ public final class Host {
 
     /// Runs the final callback of one-shot work.
     void complete(Runnable callback) {
-      if (active.remove(this)) {
-        cleanup = NO_CLEANUP;
+      if (end()) {
         root.run("Scheduled task", callback);
       }
     }
 
+    /// Marks the work as done.
+    ///
+    /// @return whether it was still pending
+    boolean end() {
+      cleanup = NO_CLEANUP;
+      return active.remove(this);
+    }
+
     @Override
     public void cancel() {
-      if (active.remove(this)) {
-        var ending = cleanup;
-        cleanup = NO_CLEANUP;
+      var ending = cleanup;
+      if (end()) {
         ending.run();
       }
     }

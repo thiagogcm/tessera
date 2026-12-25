@@ -23,6 +23,12 @@ public final class GraalWebImage {
       async function wasmInstantiate(config, args) {
           const file = config.tesseraWasmBytes;
           if (!(file instanceof ArrayBuffer)) throw new Error("Tessera requires a verified WebAssembly image.");
+          // The import through which a Java thread waits, in an image that starts threads.
+          for (const name in wasmImports.jsbody) {
+              if (name.startsWith("_Fiber.suspendStack_") && WebAssembly.Suspending) {
+                  wasmImports.jsbody[name] = new WebAssembly.Suspending(wasmImports.jsbody[name]);
+              }
+          }
           const result = await WebAssembly.instantiate(file, wasmImports);
       """;
 

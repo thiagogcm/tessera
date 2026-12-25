@@ -54,6 +54,7 @@ Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call 
 
 - `withAssets(List<Asset>)`: Static files published alongside pages.
 - `withFonts(List<FontFace>)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
+- `withIcon(Asset)`: The image browsers show for the site in tabs and bookmarks. It is published like an asset, and every page links it. One SVG serves every size.
 - `withBaseUrl(URI.create("https://example.com"))`: Takes a site origin (no path). Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both.
 - `withHeaders(SequencedMap<String, String>)`: Response headers for every page and file; defaults to `SiteDefinition.DEFAULT_HEADERS`.
 - `withLinkSpeculation(LinkSpeculation)`: Defaults to `PRERENDER`. Pages with a browser-bundle deployment policy publish rules via a `Speculation-Rules` response header; other pages embed them in `<head>`.
@@ -153,6 +154,8 @@ var withFonts =
 var theme = Theme.defaults()
     .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI));
 ```
+
+A variable font with a width axis declares the widths it covers with `withStretch(62, 125)`, in percent of the normal width. Elements then choose one with `fontStretch(80)`.
 
 Preload only the faces the first screen draws with; each preload competes with the page for bandwidth.
 

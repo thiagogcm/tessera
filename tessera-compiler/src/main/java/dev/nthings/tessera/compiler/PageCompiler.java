@@ -4,6 +4,7 @@ import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
@@ -33,9 +34,11 @@ final class PageCompiler {
 
   private PageCompiler() {}
 
-  static CompiledPage compile(PageDocument document, Theme theme, OutputMode outputMode) {
+  static CompiledPage compile(
+      PageDocument document, Theme theme, ScopeBlock documentStyles, OutputMode outputMode) {
     var page =
         prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
+    page.styles().registerDocument(documentStyles);
     var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();
     var assets = List.<Asset>of();
@@ -60,7 +63,7 @@ final class PageCompiler {
       throw new CompilationException(diagnostics);
     }
     return new CompiledPage(
-        HtmlWriter.emit(page, resources, List.of(), null),
+        HtmlWriter.emit(page, resources, null, List.of(), null),
         css,
         assets,
         page.responseHeaders(outputMode, resources));

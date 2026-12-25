@@ -315,4 +315,48 @@ class SiteCompilationTest {
     assertThat(file.contentType()).isEqualTo("image/png");
     assertThat(file.content()).isEqualTo(logo().content());
   }
+
+  @Test
+  @DisplayName("the icon is published once and linked from every page")
+  void linksTheIcon() {
+    var icon = Asset.text("/favicon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(
+                        SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))),
+                        SiteRoute.of("/about", PageDocument.of("About", main().text("About"))))
+                    .withIcon(icon));
+
+    assertThat(site.assets()).containsKey("/favicon.svg");
+    for (var route : site.pages().keySet()) {
+      assertThat(RenderedPage.of(site, route).element("head > link[rel=icon]"))
+          .hasAttribute("href", "/favicon.svg")
+          .hasAttribute("type", "image/svg+xml");
+    }
+  }
+
+  @Test
+  @DisplayName("document styles reach the html element and unowned elements in the base layer")
+  void addsDocumentStyles() {
+    var compiler =
+        Compiler.forSite()
+            .withDocumentStyles(document ->
+                document
+                    .root(s -> s.scrollPaddingBlockStart(CssLength.rem(5)))
+                    .select("::selection", s -> s.bg(CssColor.srgb(0xc6e96b))));
+    var css =
+        compiler
+            .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main(p("Home"))))))
+            .css();
+
+    assertThat(css)
+        .contains(":scope{scroll-padding-block-start:5rem}", "::selection{background:#c6e96b}");
+    assertThat(
+            Compiler.forPage()
+                .withDocumentStyles(document -> document.select("body", s -> s.m(CssLength.zero())))
+                .compile(PageDocument.of("Home", main(p("Home"))))
+                .css())
+        .contains("body{margin-inline:0px;margin-block:0px}");
+  }
 }

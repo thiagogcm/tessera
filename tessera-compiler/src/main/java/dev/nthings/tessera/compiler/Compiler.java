@@ -1,6 +1,9 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.css.ScopeBlock;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
 import java.util.Objects;
 
@@ -19,19 +22,22 @@ import java.util.Objects;
 public final class Compiler {
   private final Theme theme;
   private final OutputMode outputMode;
+  private final ScopeBlock documentStyles;
 
-  private static final Compiler FOR_PAGE = new Compiler(Theme.defaults(), OutputMode.inline());
+  private static final Compiler FOR_PAGE =
+      new Compiler(Theme.defaults(), OutputMode.inline(), _ -> {});
   private static final Compiler FOR_SITE =
-      new Compiler(Theme.defaults(), OutputMode.external("/assets"));
+      new Compiler(Theme.defaults(), OutputMode.external("/assets"), _ -> {});
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  private Compiler(Theme theme, OutputMode outputMode) {
+  private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles) {
     var failures = theme.contrastDiagnostics();
     if (!failures.isEmpty()) {
       throw new CompilationException(failures);
     }
     this.theme = Objects.requireNonNull(theme);
     this.outputMode = Objects.requireNonNull(outputMode);
+    this.documentStyles = Objects.requireNonNull(documentStyles);
   }
 
   /// Compiler configured for a standalone page: [Theme#defaults()] and [OutputMode#inline()].
@@ -49,20 +55,38 @@ public final class Compiler {
   /// if `theme` fails WCAG AA text contrast.
   @CheckReturnValue
   public Compiler withTheme(Theme theme) {
-    return new Compiler(theme, outputMode);
+    return new Compiler(theme, outputMode, documentStyles);
   }
 
   /// Returns a compiler with `outputMode` and this compiler's theme.
   @CheckReturnValue
   public Compiler withOutputMode(OutputMode outputMode) {
-    return new Compiler(theme, outputMode);
+    return new Compiler(theme, outputMode, documentStyles);
+  }
+
+  /// Returns a compiler that adds the rules of `styles` to every document, for what no component
+  /// owns: the `<html>` element ([ScopeStyle#root(StyleBlock)]), `body`, `::selection` or
+  /// `:target`. They are written in the base layer without a scope, so any component or element
+  /// style wins over them. The rules replace the ones of an earlier call.
+  ///
+  /// ```java
+  /// Compiler.forSite()
+  ///     .withDocumentStyles(
+  ///         document ->
+  ///             document
+  ///                 .root(s -> s.scrollPaddingBlockStart(CssLength.rem(5)))
+  ///                 .select("::selection", s -> s.bg(Tokens.ACCENT_PRIMARY)));
+  /// ```
+  @CheckReturnValue
+  public Compiler withDocumentStyles(ScopeBlock styles) {
+    return new Compiler(theme, outputMode, styles);
   }
 
   /// Compiles `document` with this compiler's theme and output mode, throwing
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
   /// output has none) and apply the response headers to the page when serving it.
   public CompiledPage compile(PageDocument document) {
-    return PageCompiler.compile(document, theme, outputMode);
+    return PageCompiler.compile(document, theme, documentStyles, outputMode);
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output
@@ -70,7 +94,8 @@ public final class Compiler {
   /// files, so the output mode must be external; throws IllegalStateException for inline output.
   public CompiledSite compile(SiteDefinition site) {
     return switch (outputMode) {
-      case OutputMode.External external -> SiteCompiler.compile(site, theme, external);
+      case OutputMode.External external ->
+          SiteCompiler.compile(site, theme, documentStyles, external);
       case OutputMode.Inline() ->
           throw new IllegalStateException(
               "Inline output holds one standalone page: compile a site with"

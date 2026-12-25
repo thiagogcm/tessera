@@ -112,6 +112,7 @@ final class HtmlWriter {
   static String emit(
       PreparedPage page,
       Resources resources,
+      @Nullable Asset icon,
       List<FontFace> preloads,
       @Nullable String speculationRules) {
     var doc = page.document();
@@ -155,6 +156,13 @@ final class HtmlWriter {
       out.append('\n');
     }
 
+    if (icon != null) {
+      out.append("<link rel=\"icon\" type=\"")
+          .append(Encode.forHtmlAttribute(icon.contentType()))
+          .append("\" href=\"")
+          .append(Encode.forHtmlAttribute(icon.path().value()))
+          .append("\">\n");
+    }
     for (var font : preloads) {
       out.append(font.preloadLink()).append('\n');
     }

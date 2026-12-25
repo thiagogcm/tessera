@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 /// - `assets`: files published beside the pages. A file that shares its path with a route or
 ///   another file is reported as `file-path-collision` when the site is compiled.
 /// - `fonts`: the self-hosted font faces, whose files are published beside the assets
+/// - `icon`: the image browsers show for the site in tabs and bookmarks, or `null`
 /// - `headers`: the response headers every page and file gets, written to `/_headers` and applied
 ///   by [SitePreviewServer]
 public final class SiteDefinition {
@@ -51,6 +52,7 @@ public final class SiteDefinition {
     private LinkSpeculation linkSpeculation = LinkSpeculation.PRERENDER;
     private List<Asset> assets = List.of();
     private List<FontFace> fonts = List.of();
+    private @Nullable Asset icon;
     private SequencedMap<String, String> headers = DEFAULT_HEADERS;
     private Set<String> dynamicRoutes = Set.of();
     private Map<String, String> redirects = Map.of();
@@ -65,6 +67,7 @@ public final class SiteDefinition {
       this.linkSpeculation = other.linkSpeculation;
       this.assets = other.assets;
       this.fonts = other.fonts;
+      this.icon = other.icon;
       this.headers = other.headers;
       this.dynamicRoutes = other.dynamicRoutes;
       this.redirects = other.redirects;
@@ -159,6 +162,13 @@ public final class SiteDefinition {
     return with(settings -> settings.fonts = List.copyOf(fonts));
   }
 
+  /// Returns a copy with `icon` as the image browsers show for the site in tabs and bookmarks. The
+  /// file is published like an asset and every page links it. One SVG serves every size.
+  @CheckReturnValue
+  public SiteDefinition withIcon(Asset icon) {
+    return with(settings -> settings.icon = Objects.requireNonNull(icon));
+  }
+
   /// Returns a copy that sends `headers` with every page and file, replacing the earlier ones (by
   /// default [#DEFAULT_HEADERS]), such as a `Content-Security-Policy` or `Permissions-Policy`. Pass
   /// an empty map to send none. Throws IllegalArgumentException if a name is not an HTTP token or a
@@ -229,6 +239,10 @@ public final class SiteDefinition {
 
   public List<FontFace> fonts() {
     return settings.fonts;
+  }
+
+  public @Nullable Asset icon() {
+    return settings.icon;
   }
 
   public SequencedMap<String, String> headers() {

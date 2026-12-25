@@ -6,6 +6,7 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
 import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
@@ -27,7 +28,8 @@ import java.util.function.Function;
 final class SiteCompiler {
   private SiteCompiler() {}
 
-  static CompiledSite compile(SiteDefinition site, Theme theme, OutputMode.External output) {
+  static CompiledSite compile(
+      SiteDefinition site, Theme theme, ScopeBlock documentStyles, OutputMode.External output) {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -37,6 +39,10 @@ final class SiteCompiler {
     }
     for (var font : site.fonts()) {
       paths.file(font.file(), "Font file");
+    }
+    var icon = site.icon();
+    if (icon != null) {
+      paths.file(icon, "Icon");
     }
     var baseUrl = site.baseUrl();
     if (!site.redirects().isEmpty()) {
@@ -61,6 +67,7 @@ final class SiteCompiler {
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
+    sharedStyles.registerDocument(documentStyles);
     var behaviors = new LinkedHashSet<PageScript>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
@@ -100,6 +107,7 @@ final class SiteCompiler {
                 HtmlWriter.emit(
                     page.prepared(),
                     resources,
+                    icon,
                     preloads,
                     page.prepared().bundleBootstrap() == null ? speculation.inlineRules() : null));
     var html = new LinkedHashMap<String, String>();

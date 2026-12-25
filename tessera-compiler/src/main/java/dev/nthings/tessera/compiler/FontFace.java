@@ -2,6 +2,7 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.css.Styled;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -27,10 +28,12 @@ public final class FontFace {
   private final Asset file;
   private final String weight;
   private final String style;
+  private final String stretch;
   private final boolean preloaded;
 
   /// Throws IllegalArgumentException if `family` is blank.
-  private FontFace(String family, Asset file, String weight, String style, boolean preloaded) {
+  private FontFace(
+      String family, Asset file, String weight, String style, String stretch, boolean preloaded) {
     if (family.isBlank()) {
       throw new IllegalArgumentException("Font family cannot be blank");
     }
@@ -38,6 +41,7 @@ public final class FontFace {
     this.file = Objects.requireNonNull(file);
     this.weight = weight;
     this.style = style;
+    this.stretch = stretch;
     this.preloaded = preloaded;
   }
 
@@ -57,23 +61,24 @@ public final class FontFace {
             && file.equals(that.file)
             && weight.equals(that.weight)
             && style.equals(that.style)
+            && stretch.equals(that.stretch)
             && preloaded == that.preloaded);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(family, file, weight, style, preloaded);
+    return Objects.hash(family, file, weight, style, stretch, preloaded);
   }
 
   /// The upright, weight 400 face of `family` in `file`, not preloaded.
   public static FontFace of(String family, Asset file) {
-    return new FontFace(family, file, "400", "normal", false);
+    return new FontFace(family, file, "400", "normal", "100%", false);
   }
 
   /// The same face at `weight`, such as 600. Throws IllegalArgumentException outside 1 to 1000.
   public FontFace withWeight(int weight) {
     checkWeight(weight);
-    return new FontFace(family, file, Integer.toString(weight), style, preloaded);
+    return new FontFace(family, file, Integer.toString(weight), style, stretch, preloaded);
   }
 
   /// The same face covering weights `min` to `max`, for a variable font. Throws
@@ -84,7 +89,7 @@ public final class FontFace {
     if (min > max) {
       throw new IllegalArgumentException("Font weight range " + min + " " + max + " is reversed");
     }
-    return new FontFace(family, file, min + " " + max, style, preloaded);
+    return new FontFace(family, file, min + " " + max, style, stretch, preloaded);
   }
 
   private static void checkWeight(int weight) {
@@ -93,14 +98,26 @@ public final class FontFace {
     }
   }
 
+  /// The same face covering widths `min` to `max`, in percent of the normal width, for a variable
+  /// font with a width axis; elements choose one with [Styled#fontStretch(int)]. Throws
+  /// IllegalArgumentException outside 50 to 200, the range a font can declare, or when `min` is
+  /// above `max`.
+  public FontFace withStretch(int min, int max) {
+    if (min < 50 || max > 200 || min > max) {
+      throw new IllegalArgumentException(
+          "Font stretch range " + min + "% " + max + "% is not an ascending range in 50% to 200%");
+    }
+    return new FontFace(family, file, weight, style, min + "% " + max + "%", preloaded);
+  }
+
   /// The same face as the italic style.
   public FontFace withItalic() {
-    return new FontFace(family, file, weight, "italic", preloaded);
+    return new FontFace(family, file, weight, "italic", stretch, preloaded);
   }
 
   /// The same face, preloaded by every page. Preload only the faces the first screen uses.
   public FontFace withPreload() {
-    return new FontFace(family, file, weight, style, true);
+    return new FontFace(family, file, weight, style, stretch, true);
   }
 
   /// The `@font-face` rules of `fonts`, in order.
@@ -118,6 +135,7 @@ public final class FontFace {
         + weight
         + ";font-style:"
         + style
+        + (stretch.equals("100%") ? "" : ";font-stretch:" + stretch)
         + ";font-display:swap}";
   }
 

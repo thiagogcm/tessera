@@ -110,6 +110,16 @@ public final class StyleSheet {
     return scopeKey;
   }
 
+  /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a
+  /// fresh `ScopeStyle` whose root is the `<html>` element. They stay outside every scope, in the
+  /// base layer, so component and element styles win over them.
+  public void registerDocument(ScopeBlock configure) {
+    var body = CssAccess.get().scope(configure, this::registerKeyframes);
+    if (body != null) {
+      register("document-" + body.hash(), BASE, body.css());
+    }
+  }
+
   private void registerKeyframes(String rule) {
     register(rule, BASE, () -> rule);
   }
@@ -258,6 +268,8 @@ public final class StyleSheet {
         + "line-height:var(--line-height-body)}"
         + within(host, "button,input,select,textarea")
         + "{font-family:inherit}"
+        + within(host, "code,kbd,samp,pre")
+        + "{font-family:var(--font-mono);font-size:1em}"
         + within(host, "dialog")
         + "{margin:auto;overscroll-behavior:contain}";
   }

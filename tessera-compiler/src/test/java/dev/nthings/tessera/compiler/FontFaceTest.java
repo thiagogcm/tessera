@@ -41,6 +41,31 @@ class FontFaceTest {
   }
 
   @Test
+  @DisplayName("a face with a width axis declares the widths it covers")
+  void declaresWidths() {
+    var site =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
+                    .withFonts(List.of(FontFace.of("Inter", INTER).withStretch(62, 125))));
+
+    assertThat(site.css()).contains("font-style:normal;font-stretch:62% 125%;font-display:swap");
+  }
+
+  @Test
+  @DisplayName("widths must lie within 50% to 200% and run low to high")
+  void rejectsInvalidWidths() {
+    var face = FontFace.of("Inter", INTER);
+
+    assertThatThrownBy(() -> face.withStretch(49, 100))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> face.withStretch(100, 201))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> face.withStretch(110, 100))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   @DisplayName("the site publishes each font file at its path")
   void publishesFiles() {
     var files = site().assets();

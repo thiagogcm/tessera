@@ -51,6 +51,22 @@ Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks 
 
 `Tone` supplies semantic roles (`NEUTRAL`, `ACCENT`, `INFO`, `SUCCESS`, `WARNING`, `DANGER`). Components map each tone to surface, border, and foreground tokens: `color()` paints fills, borders, and icons, `textColor()` paints text on the page, cards, and tints, and `onSolid()` paints labels on a solid fill. Tinted surfaces, such as tinted badges, callouts, and `highlight(tone)`, mix `color()` into the surface at fixed strengths that the [theme contrast check](diagnostics.md#theme-contrast) measures. `Callout.Kind` also picks a matching default icon and title.
 
+### Style what no component owns
+
+`Compiler.withDocumentStyles(styles)` adds rules to every page for the `<html>` element, `body`, and pseudo-elements such as `::selection`:
+
+```java
+var site =
+    Compiler.forSite()
+        .withDocumentStyles(
+            document ->
+                document
+                    .root(s -> s.scrollPaddingBlockStart(CssLength.rem(5)))
+                    .select("::selection", s -> s.bg(Tokens.ACCENT_PRIMARY)));
+```
+
+The rules sit in the `base` layer without a scope, so any component or element style wins over them. `root(...)` styles the `<html>` element. A later call replaces the rules of an earlier one.
+
 ## Write typed declarations
 
 `TagElement` and `Declarations` implement `Styled`. Components that own a tag, such as `Image`, expose `Styled` methods through `element(...)`.

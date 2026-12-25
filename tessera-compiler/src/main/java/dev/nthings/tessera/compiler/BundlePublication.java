@@ -2,6 +2,7 @@ package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -50,18 +51,23 @@ final class BundlePublication {
     bootstrap = file(BOOTSTRAP, Integrity.of("SHA-384", BOOTSTRAP), ".js");
   }
 
-  /// The policy of an external page with a bundle, which allows each of `inlineScripts` by hash.
+  /// The policy of an external page with a bundle, which allows each of `inlineScripts` and the
+  /// page transition rule by hash.
   static String policy(Collection<String> inlineScripts) {
-    var allowed = new StringBuilder();
+    var scripts = new StringBuilder();
     for (var script : inlineScripts) {
-      allowed
-          .append(" '")
-          .append(Integrity.of("SHA-256", script.getBytes(StandardCharsets.UTF_8)))
-          .append('\'');
+      scripts.append(hashSource(script));
     }
     return "default-src 'self'; script-src 'self'"
-        + allowed
-        + " 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'";
+        + scripts
+        + " 'wasm-unsafe-eval'; style-src 'self'"
+        + hashSource(StyleSheet.PAGE_TRANSITION)
+        + "; object-src 'none'";
+  }
+
+  /// The policy source, after a space, that allows inline `text`.
+  private static String hashSource(String text) {
+    return " '" + Integrity.of("SHA-256", text.getBytes(StandardCharsets.UTF_8)) + "'";
   }
 
   /// The bootstrap module every page with a mount shares.

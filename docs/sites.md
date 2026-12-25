@@ -80,6 +80,18 @@ Under external output, vendored modules that page scripts import are published a
 
 Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
+### Allow the page transition rule
+
+Under external output, each page also holds the rule that animates navigation between pages in a small `<style>`, before the stylesheet link. Chromium can cancel the animation when the stylesheet arrives late and the rule exists only there.
+
+If you set a `Content-Security-Policy` that restricts `style-src`, add this source:
+
+```text
+'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='
+```
+
+Without it, the browser blocks the `<style>` and reports a policy violation. The page still works, and the copy of the rule in the stylesheet still animates navigation when the stylesheet arrives in time. Pages with a browser bundle allow the rule in their own policy.
+
 ### Hold everything in one document
 
 With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written.

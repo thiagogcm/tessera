@@ -3,6 +3,7 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
@@ -178,6 +179,8 @@ final class HtmlWriter {
         writeScript(bootstrap.asset().textContent(), "module", out);
       }
     } else {
+      // Exactly the rule, since the bundle policy allows it by hash.
+      out.append("<style>").append(StyleSheet.PAGE_TRANSITION).append("</style>\n");
       out.append("<link rel=\"stylesheet\" href=\"");
       out.append(Encode.forHtmlAttribute(stylesheet.path().value()));
       out.append("\">\n");

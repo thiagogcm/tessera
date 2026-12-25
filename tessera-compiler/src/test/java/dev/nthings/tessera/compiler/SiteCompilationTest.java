@@ -59,8 +59,8 @@ class SiteCompilationTest {
       assertThat(page.elements("link[rel=stylesheet]"))
           .singleElement()
           .satisfies(link -> assertThat(link).hasAttribute("href", stylesheetPath(site)));
-      assertThat(page.elements("style")).isEmpty();
       var generated = CssBlocks.generatedClass(page.element("main").className());
+      assertThat(page.element("style").data()).doesNotContain(generated);
       assertThat(CssBlocks.classRule(stylesheet, generated)).isNotBlank();
     }
   }

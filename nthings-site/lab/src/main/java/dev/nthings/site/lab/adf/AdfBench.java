@@ -37,10 +37,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
 /// A document on the bench. Pressing a block shows its node in three forms: the ADF JSON it came
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
@@ -49,6 +48,7 @@ public final class AdfBench {
   private static final AdfToMarkdown MARKDOWN = AdfToMarkdown.create();
   private static final String FIRST = "/content/2";
   private static final String ENDPOINT = "/api/confluence-adf.json?url=";
+  private static final String UNEXPECTED = "The site did not answer as expected. Try again later.";
 
   private String source = Samples.json(Samples.INCIDENT);
   private ParseResult parsed = AdfJson.parse(source);
@@ -152,7 +152,9 @@ public final class AdfBench {
             result -> {
               switch (result) {
                 case FetchResult.Ok(var body) -> show(body);
-                case FetchResult.HttpError(_, var body) -> notice = field(body, "error");
+                case FetchResult.HttpError(_, var body) ->
+                    notice =
+                        Objects.requireNonNullElse(JsonText.of(body).string("/error"), UNEXPECTED);
                 case FetchResult.NetworkError _ ->
                     notice = "The page could not be reached. Check the connection and try again.";
               }
@@ -160,23 +162,17 @@ public final class AdfBench {
   }
 
   private void show(String body) {
-    var json = field(body, "adfJson");
-    if (json.isEmpty()) {
-      notice = "That page has no ADF content.";
+    var page = JsonText.of(body);
+    var json = page.string("/adfJson");
+    var title = page.string("/title");
+    if (json == null || title == null) {
+      notice = UNEXPECTED;
       return;
     }
     read(json);
     select("");
     editing = false;
-    notice = "Showing \u201c" + field(body, "title") + "\u201d.";
-  }
-
-  private static String field(String json, String name) {
-    try {
-      return JsonMapper.shared().readTree(json).path(name).asString("");
-    } catch (JacksonException _) {
-      return "The site did not answer as expected. Try again later.";
-    }
+    notice = "Showing \u201c" + title + "\u201d.";
   }
 
   private void copy(String form, String text) {

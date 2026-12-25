@@ -6,7 +6,6 @@ import dev.nthings.adf4j.AdfJson;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("JSON text")
 class JsonTextTest {
@@ -17,8 +16,8 @@ class JsonTextTest {
   void keepsTheDocument() {
     var formatted = JsonText.format(SAMPLE).text();
 
-    assertThat(JsonMapper.shared().readTree(formatted))
-        .isEqualTo(JsonMapper.shared().readTree(SAMPLE));
+    assertThat(formatted).contains("\n");
+    assertThat(AdfJson.parse(formatted).document()).isEqualTo(Samples.INCIDENT);
   }
 
   @Test
@@ -41,5 +40,18 @@ class JsonTextTest {
         .contains("\"panelType\": \"warning\"")
         .endsWith("}");
     assertThat(text.range("/content/99")).isNull();
+  }
+
+  @Test
+  @DisplayName("a string is read without its escapes")
+  void readsStrings() {
+    var text =
+        JsonText.of(
+            "{\"page\": {\"title\": \"\\\"A\\\" \\\\n \\u00e9\\ud83d\\ude00\\n/\\/\"}, \"size\": 1}");
+
+    assertThat(text.string("/page/title")).isEqualTo("\"A\" \\n \u00e9\ud83d\ude00\n//");
+    assertThat(text.string("/size")).isNull();
+    assertThat(text.string("/none")).isNull();
+    assertThat(JsonText.of("<html>").string("/error")).isNull();
   }
 }

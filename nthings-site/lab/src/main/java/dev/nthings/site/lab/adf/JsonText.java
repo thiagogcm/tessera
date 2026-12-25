@@ -2,6 +2,8 @@ package dev.nthings.site.lab.adf;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// JSON source with the place of every value in it, by JSON Pointer.
@@ -13,6 +15,7 @@ public final class JsonText {
   public record Range(int start, int end) {}
 
   private static final int LINE = 64;
+  private static final Pattern ESCAPE = Pattern.compile("\\\\(u\\p{XDigit}{4}|.)");
 
   private final String text;
   private final Map<String, Range> ranges;
@@ -29,6 +32,29 @@ public final class JsonText {
   /// Where the value at `pointer` is, or `null` when the source has none or is not valid JSON.
   public @Nullable Range range(String pointer) {
     return ranges.get(pointer);
+  }
+
+  /// The text of the string at `pointer`, or `null` when the source has no string there.
+  public @Nullable String string(String pointer) {
+    var range = ranges.get(pointer);
+    if (range == null || text.charAt(range.start()) != '"') {
+      return null;
+    }
+    return ESCAPE
+        .matcher(text.substring(range.start() + 1, range.end() - 1))
+        .replaceAll(escape -> Matcher.quoteReplacement(unescape(escape.group(1))));
+  }
+
+  private static String unescape(String escape) {
+    return switch (escape.charAt(0)) {
+      case 'b' -> "\b";
+      case 'f' -> "\f";
+      case 'n' -> "\n";
+      case 'r' -> "\r";
+      case 't' -> "\t";
+      case 'u' -> Character.toString(Integer.parseInt(escape.substring(1), 16));
+      default -> escape;
+    };
   }
 
   /// The source as written. Invalid JSON has the ranges read before the error.

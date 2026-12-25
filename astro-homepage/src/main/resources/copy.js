@@ -11,13 +11,13 @@ for (const button of buttons) {
     button.setAttribute("title", "Copied!");
     if (tip instanceof HTMLElement) {
       tip.dataset.visible = "true";
-      tip.setAttribute("aria-hidden", "false");
+      tip.textContent = "Copied!";
     }
     window.setTimeout(() => {
       button.setAttribute("title", "Copy to clipboard");
       if (tip instanceof HTMLElement) {
         tip.dataset.visible = "false";
-        tip.setAttribute("aria-hidden", "true");
+        tip.textContent = "";
       }
     }, 1500);
   });

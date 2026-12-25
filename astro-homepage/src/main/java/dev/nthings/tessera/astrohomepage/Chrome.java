@@ -16,6 +16,7 @@ import static dev.nthings.tessera.core.Elements.ul;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
+import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
@@ -23,6 +24,7 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import java.util.List;
 
 /// Header, mobile drawer, and footer chrome shared by the homepage.
 final class Chrome {
@@ -36,22 +38,43 @@ final class Chrome {
     return a("#main").attr("class", "skip-link").text("Skip to content");
   }
 
+  private record Group(String id, String label, List<Link> links) {
+    Dropdown dropdown() {
+      var dropdown = Dropdown.of(label).scopeId(id);
+      for (var link : links) {
+        dropdown.item(Dropdown.Item.link(link.href(), link.label()));
+      }
+      return dropdown;
+    }
+  }
+
   DocumentContent siteHeader() {
-    var drawer =
-        Drawer.of("Menu")
-            .scopeId("site-menu")
-            .body(
-                nav()
-                    .ariaLabel("Primary")
-                    .children(
-                        a("https://astro.build/blog/").text("Blog"),
-                        a("https://docs.astro.build/").text("Documentation"),
-                        a("https://astro.build/themes/").text("Themes"),
-                        a("https://astro.build/integrations/").text("Integrations"),
-                        a("https://astro.build/showcase/").text("Site showcase"),
-                        a("https://astro.build/agencies/").text("Agencies")));
+    var resources = new Group("nav-resources", "Resources", List.of(
+        new Link("https://astro.build/themes/", "Themes"),
+        new Link("https://astro.build/integrations/", "Integrations"),
+        new Link("https://astro.build/showcase/", "Site showcase"),
+        new Link("https://play.astro.build", "Playground"),
+        new Link("https://docs.astro.build/en/tutorial/0-introduction/", "Tutorials")));
+    var community = new Group("nav-community", "Community", List.of(
+        new Link("https://astro.build/chat/", "Discord"),
+        new Link("https://opencollective.com/astrodotbuild", "Sponsors"),
+        new Link("https://shop.astro.build/", "Merch")));
+    var enterprise = new Group("nav-enterprise", "Enterprise", List.of(
+        new Link("https://astro.build/agencies/", "Agencies"),
+        new Link("https://astro.build/case-studies/", "Case studies")));
+    var mobile = nav().ariaLabel("Primary").children(
+        a("https://docs.astro.build/", "Documentation"),
+        a("https://astro.build/blog/", "Blog"));
+    for (var group : List.of(resources, community, enterprise)) {
+      for (var link : group.links()) {
+        mobile.child(a(link.href(), link.label()));
+      }
+    }
+    mobile.child(a("https://github.com/withastro/astro", "GitHub"));
+    var drawer = Drawer.of("Menu").scopeId("site-menu").body(mobile);
     var menu =
-        Button.icon("Show Menu", span().text("☰"))
+        Button.icon("Show Menu",
+                ui.svgDecorative("/assets/icons/menu-hamburger.svg", "assets/icons/menu-hamburger.svg"))
             .command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL);
     return DocumentElement.of(
             header()
@@ -60,7 +83,7 @@ final class Chrome {
                     div()
                         .attr("class", "header-inner")
                         .children(
-                            a("https://astro.build/")
+                            a("/")
                                 .attr("class", "logo-link")
                                 .attr("title", "Home")
                                 .children(
@@ -77,46 +100,9 @@ final class Chrome {
                                     a("https://astro.build/blog/")
                                         .attr("class", "nav-link")
                                         .text("Blog"),
-                                    Dropdown.of("Resources")
-                                        .scopeId("nav-resources")
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/themes/", "Themes"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/integrations/",
-                                                "Integrations"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/showcase/", "Site showcase"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://play.astro.build", "Playground"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://docs.astro.build/en/tutorial/0-introduction/",
-                                                "Tutorials")),
-                                    Dropdown.of("Community")
-                                        .scopeId("nav-community")
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/chat/", "Discord"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://opencollective.com/astrodotbuild",
-                                                "Sponsors"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://shop.astro.build/", "Merch")),
-                                    Dropdown.of("Enterprise")
-                                        .scopeId("nav-enterprise")
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/agencies/", "Agencies"))
-                                        .item(
-                                            Dropdown.Item.link(
-                                                "https://astro.build/case-studies/",
-                                                "Case studies"))),
+                                    resources.dropdown(),
+                                    community.dropdown(),
+                                    enterprise.dropdown()),
                             div()
                                 .attr("class", "header-social")
                                 .child(

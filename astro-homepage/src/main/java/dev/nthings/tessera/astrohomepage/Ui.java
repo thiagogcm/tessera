@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 
 /// Shared homepage fragments: images, CTAs, and the install chip.
 final class Ui {
+  private static final String INSTALL_COMMAND = "npm create astro@latest";
   private static final Pattern VIEW_BOX =
       Pattern.compile("viewBox=\"\\s*[-0-9.]+\\s+[-0-9.]+\\s+([0-9.]+)\\s+([0-9.]+)\"");
   private static final Pattern WIDTH = Pattern.compile("\\bwidth=\"([0-9.]+)");
@@ -61,22 +62,21 @@ final class Ui {
         .attr("class", "install-chip")
         .children(
             Elements.el(HtmlTag.SPAN).ariaHidden(true).text(">"),
-            code().text("npm create astro@latest"),
+            code().text(INSTALL_COMMAND),
             div()
                 .attr("class", "copy-wrap")
                 .children(
                     button()
                         .attr("type", "button")
                         .attr("class", "copy-btn")
-                        .attr("data-copy", "npm create astro@latest")
+                        .attr("data-copy", INSTALL_COMMAND)
                         .attr("title", "Copy to clipboard")
                         .ariaLabel("Copy to clipboard")
                         .text("⧉"),
                     p().attr("class", "copy-tip")
                         .attr("data-copied", "")
                         .attr("data-visible", "false")
-                        .ariaHidden(true)
-                        .text("Copied!")));
+                        .role(dev.nthings.tessera.core.Role.STATUS)));
   }
 
   static int[] svgSize(Path file) {

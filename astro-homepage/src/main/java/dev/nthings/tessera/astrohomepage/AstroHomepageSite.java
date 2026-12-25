@@ -26,7 +26,7 @@ public final class AstroHomepageSite {
     var ui = new Ui(assets.resources());
     var chrome = new Chrome(ui);
     var page =
-        PageDocument.of("Astro", new HomePage(ui, chrome, assets.resources()))
+        PageDocument.of("Astro", new HomePage(ui, chrome))
             .withDescription(
                 "Astro builds fast content sites, powerful web applications, dynamic server APIs,"
                     + " and everything in-between.");

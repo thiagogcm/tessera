@@ -25,32 +25,24 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import dev.nthings.tessera.document.components.HeroImage;
 import org.jspecify.annotations.Nullable;
 
 /// Marketing homepage body: hero through sponsors.
 final class HomePage implements DocumentComponent {
   private final Ui ui;
   private final Chrome chrome;
-  private final Path resources;
 
-  HomePage(Ui ui, Chrome chrome, Path resources) {
+  HomePage(Ui ui, Chrome chrome) {
     this.ui = ui;
     this.chrome = chrome;
-    this.resources = resources;
   }
 
   @Override
   public DocumentContent expand(DocumentContext context) {
     context.contributeHead(
         Elements.el(HtmlTag.LINK).attr("rel", "stylesheet").attr("href", "/assets/astro-home.css"));
-    try {
-      context.contributeScript(
-          PageScript.of("astro-copy", Files.readString(resources.resolve("copy.js"))));
-    } catch (Exception e) {
-      throw new IllegalStateException("Cannot read copy.js", e);
-    }
+    context.contributeScript(PageScript.fromResource("astro-copy", HomePage.class, "/copy.js"));
     return Documents.fragment(
         chrome.skipLink(),
         chrome.siteHeader(),
@@ -68,14 +60,14 @@ final class HomePage implements DocumentComponent {
         chrome.siteFooter());
   }
 
-  private TagElement hero() {
-    return section()
-        .attr("class", "hero")
+  private DocumentContent hero() {
+    return DocumentElement.of(section().attr("class", "hero").relative())
         .children(
-            ui.decorative("/assets/hero-background.png", 2353, 1969)
-                .element(el -> el.attr("class", "hero-bg")),
+            HeroImage.of(
+                ui.decorative("/assets/hero-background.png", 2353, 1969)
+                    .element(el -> el.attr("class", "hero-bg"))),
             div()
-                .attr("class", "hero-copy")
+                .attr("class", "hero-copy").flex().flexCol().itemsCenter()
                 .children(
                     a("https://astro.build/blog/astro-750/")
                         .attr("class", "announce")
@@ -269,7 +261,7 @@ final class HomePage implements DocumentComponent {
     return div()
         .attr("class", "lockin-panel")
         .children(
-            div().attr("class", "code-pane").child(CodeBlock.of(source).language("html").plain()),
+            div().attr("class", "code-pane").child(CodeBlock.of(source).language("html").highlightLines(2, 12).plain()),
             div()
                 .attr("class", "browser-frame")
                 .children(
@@ -315,7 +307,8 @@ final class HomePage implements DocumentComponent {
                         "https://docs.astro.build/en/guides/content-collections/",
                         "Organize your Markdown and MDX with built-in TypeScript type-safety and"
                             + " frontmatter validation.",
-                        div().attr("class", "feature-body").text("Markdown · MDX · Type-safe")),
+                        div().attr("class", "collection-files").ariaHidden(true)
+                            .children(span(), span(), span(), span())),
                     feature(
                         "tall",
                         "Zero JavaScript, By Default",
@@ -329,14 +322,16 @@ final class HomePage implements DocumentComponent {
                         "https://docs.astro.build/en/guides/view-transitions/",
                         "Seamlessly morph, fade, and swipe across pages with built-in,"
                             + " browser-native View Transition APIs.",
-                        div().attr("class", "feature-body").text("Native View Transitions")),
+                        div().attr("class", "transition-preview").ariaHidden(true)
+                            .children(span(), span(), span(), span(), span())),
                     feature(
                         "wide",
                         "Optimized Images",
                         "https://docs.astro.build/en/guides/images/#astro-components-for-images",
                         "Eliminate layout shift and serve optimized, modern image formats with"
                             + " Astro’s built-in components and utilities.",
-                        div().attr("class", "feature-body").text("800px • WEBP    3600px • PNG")),
+                        div().attr("class", "image-preview").ariaHidden(true)
+                            .children(span("800px • WEBP"), span("3600px • PNG"))),
                     feature(
                         "",
                         "UI Integrations",
@@ -388,7 +383,7 @@ final class HomePage implements DocumentComponent {
                         "If you know HTML, you already know enough to write your first Astro"
                             + " component. Build powerful server components everyone on your team"
                             + " understands.",
-                        div().attr("class", "feature-body").text("<h1>Hello, Astronaut!</h1>")),
+                        CodeBlock.of("<h1>Hello, Astronaut!</h1>").language("html").plain()),
                     feature(
                         "",
                         "Instant Page Loads",
@@ -424,10 +419,10 @@ final class HomePage implements DocumentComponent {
     return article()
         .attr("class", layout.isBlank() ? "feature-card" : "feature-card " + layout)
         .children(
-            media,
             div()
                 .attr("class", "feature-body")
-                .children(h3().child(a(href).text(title)), p(description)));
+                .children(h3().child(a(href).text(title)), p(description)),
+            media);
   }
 
   private TagElement frameworkIcons() {
@@ -816,14 +811,13 @@ final class HomePage implements DocumentComponent {
 
   private TagElement sponsors() {
     return section()
-        .attr("class", "section")
+        .attr("class", "section sponsors")
         .children(
             h2("Astro is free, open-source software made possible by these wonderful sponsors"),
             div()
                 .attr("class", "sponsor-box")
                 .children(
                     sponsorRow(
-                        "cols-2",
                         new String[][] {
                           {
                             "netlify",
@@ -837,7 +831,6 @@ final class HomePage implements DocumentComponent {
                           }
                         }),
                     sponsorRow(
-                        "cols-2",
                         new String[][] {
                           {
                             "mux",
@@ -848,16 +841,15 @@ final class HomePage implements DocumentComponent {
                             "imagekit",
                             "ImageKit",
                             "https://imagekit.io/?utm_source=astro&utm_medium=astro&utm_campaign=astro"
-                          }
-                        }),
-                    sponsorRow(
-                        "cols-3",
-                        new String[][] {
+                          },
                           {
                             "cloudcannon",
                             "CloudCannon",
                             "https://cloudcannon.com?utm_campaign=57470090-astropartner&utm_source=astro"
-                          },
+                          }
+                        }),
+                    sponsorRow(
+                        new String[][] {
                           {"mintlify", "Mintlify", "https://www.mintlify.com/"},
                           {
                             "cloudways",
@@ -868,8 +860,8 @@ final class HomePage implements DocumentComponent {
                     smallSponsors()));
   }
 
-  private TagElement sponsorRow(String cols, String[][] items) {
-    var row = div().attr("class", "sponsor-row " + cols);
+  private TagElement sponsorRow(String[][] items) {
+    var row = div().attr("class", "sponsor-row cols-" + items.length);
     for (var item : items) {
       row.child(
           a(item[2])

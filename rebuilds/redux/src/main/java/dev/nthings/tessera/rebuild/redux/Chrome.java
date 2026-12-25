@@ -13,7 +13,9 @@ import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.compiler.SiteNavigation;
+import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.components.StickyHeader;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
@@ -34,7 +36,7 @@ import dev.nthings.tessera.document.PageAddress;
 import java.util.ArrayList;
 import java.util.List;
 
-record Chrome(Catalog.Page page, DocumentContent body) implements DocumentComponent {
+record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentComponent {
   static final Container PAGE = Container.named("redux-page", Container.Type.INLINE_SIZE);
   static final CssLength NAV = CssLength.rem(3.75);
 
@@ -42,29 +44,11 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
   public DocumentContent expand(DocumentContext context) {
     var here = context.address().orElseThrow();
     var search =
-        SearchPalette.of()
+        SiteNavigation.searchPalette(routes, "Docs")
             .scopeId("redux-search")
             .placeholder("Search docs")
             .triggerLabel("Search")
             .index("/search-index.json");
-    for (var entry : Catalog.PAGES) {
-      search.item(entry.category(), Catalog.href(entry.path()), entry.title());
-    }
-
-    var libraries =
-        Dropdown.of("Library: Redux")
-            .scopeId("library-switcher")
-            .item(Dropdown.Item.link(Catalog.href(Catalog.GETTING_STARTED), "Redux"))
-            .item(
-                Dropdown.Item.link(
-                    Catalog.href("/toolkit/introduction/getting-started"), "Redux Toolkit"))
-            .item(
-                Dropdown.Item.link(
-                    Catalog.href("/react-redux/introduction/getting-started"), "React Redux"))
-            .item(
-                Dropdown.Item.link(
-                    Catalog.href("/reselect/introduction/getting-started"), "Reselect"));
-
     var menu = Drawer.of("Redux").scopeId("site-menu").side(Drawer.Side.INLINE_START);
     menu.body(drawerBody(here));
 
@@ -77,6 +61,7 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
                     .itemsCenter()
                     .justifyBetween()
                     .gap(CssLength.rem(0.75))
+                    .on(PAGE.below(CssLength.px(997)), s -> s.minBlockSize(CssLength.px(55)))
                     .children(
                         div()
                             .flex()
@@ -84,21 +69,26 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
                             .gap(CssLength.rem(0.75))
                             .children(
                                 div()
-                                    .on(PAGE.atLeast(CssLength.px(997)), s -> s.hidden())
-                                    .child(menu.triggerButton("Toggle navigation bar")),
+                                    .on(PAGE.atLeast(CssLength.px(1160)), s -> s.hidden())
+                                    .child(Button.icon("Toggle navigation bar", FeatureIcons.menu())
+                                        .command(menu.dialogRef(), BuiltinCommand.SHOW_MODAL)),
                                 brand(),
-                                libraries),
+                                div().on(PAGE.below(CssLength.px(1160)), s -> s.hidden())
+                                    .child(libraries("library-switcher"))),
                         div()
                             .flex()
                             .itemsCenter()
+                            .ms(CssLength.auto())
                             .gap(CssLength.rem(0.15))
-                            .on(PAGE.below(CssLength.px(997)), s -> s.hidden())
+                            .on(PAGE.below(CssLength.px(1160)), s -> s.hidden())
                             .children(desktopLinks(here)),
                         div()
                             .flex()
                             .itemsCenter()
                             .gap(CssLength.rem(0.35))
-                            .children(ColorSchemeToggle.of(), search.triggerButton())))
+                            .children(
+                                ColorSchemeToggle.of(),
+                                search.triggerIcon().ariaKeyShortcuts("Control+K Meta+K /"))))
             .scopeId("site-header");
 
     return DocumentElement.of(
@@ -114,6 +104,21 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
         .child(siteFooter())
         .child(Documents.deferred(menu, 10))
         .child(Documents.deferred(search, 20));
+  }
+
+  private static Dropdown libraries(String id) {
+    return Dropdown.of("Library: Redux")
+            .scopeId(id)
+            .item(Dropdown.Item.link(Catalog.href(Catalog.GETTING_STARTED), "Redux"))
+            .item(
+                Dropdown.Item.link(
+                    Catalog.href("/toolkit/introduction/getting-started"), "Redux Toolkit"))
+            .item(
+                Dropdown.Item.link(
+                    Catalog.href("/react-redux/introduction/getting-started"), "React Redux"))
+            .item(
+                Dropdown.Item.link(
+                    Catalog.href("/reselect/introduction/getting-started"), "Reselect"));
   }
 
   private static TagElement brand() {
@@ -146,6 +151,7 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
   private static TagElement drawerBody(PageAddress here) {
     var list = ul().listStyleNone().p(CssLength.zero()).m(CssLength.zero()).flex().flexCol();
     list.child(li(Links.nav(here, "/", "Home")));
+    list.child(li(libraries("mobile-libraries")));
     for (var link : desktopLinks(here)) {
       list.child(li(link));
     }
@@ -243,7 +249,8 @@ record Chrome(Catalog.Page page, DocumentContent body) implements DocumentCompon
         .inlineFlex()
         .itemsCenter()
         .justifyCenter()
-        .px(CssLength.rem(1.5))
+        .px(CssLength.rem(2))
+        .fontSize(CssLength.rem(1.125))
         .py(CssLength.rem(0.5))
         .rounded(CssLength.px(4))
         .bg(Tokens.SURFACE_SUBTLE)

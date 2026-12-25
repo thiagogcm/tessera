@@ -39,11 +39,15 @@ final class HomePage {
         .textColor(CssColor.white())
         .textAlign(TextAlign.CENTER)
         .py(CssLength.rem(4))
+        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.py(CssLength.px(30)))
         .px(CssLength.rem(1))
         .children(
-            h1("Redux").fontSize(CssLength.rem(3)).fontWeight(700).m(CssLength.zero()),
+            h1("Redux").fontSize(CssLength.rem(3)).fontWeight(700).lineHeight(1.25)
+                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(45))).m(CssLength.zero()),
             p("A JS library for predictable and maintainable global state management")
                 .fontSize(CssLength.rem(1.5))
+                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))
+                    .maxInlineSize(CssLength.px(310)).mx(CssLength.auto()))
                 .mt(CssLength.rem(0.75)),
             div()
                 .mt(CssLength.rem(1.25))
@@ -58,7 +62,7 @@ final class HomePage {
         .px(CssLength.rem(1))
         .child(
             div()
-                .maxInlineSize(CssLength.px(1140))
+                .maxInlineSize(CssLength.px(1286))
                 .mx(CssLength.auto())
                 .grid()
                 .gridColumns(TrackList.equal(4))
@@ -107,10 +111,12 @@ final class HomePage {
 
   private static TagElement feature(TagElement icon, String title, TagElement content) {
     return div()
-        .p(CssLength.rem(0.75))
+        .px(CssLength.rem(0.5))
+        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.px(CssLength.zero()).fontSize(CssLength.px(15)))
         .children(
             div().flex().justifyCenter().child(icon),
-            h2(title).textAlign(TextAlign.CENTER).my(CssLength.rem(1)),
+            h2(title).textAlign(TextAlign.CENTER).mt(CssLength.rem(1.25)).mb(CssLength.rem(0.75))
+                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))),
             content);
   }
 
@@ -120,7 +126,7 @@ final class HomePage {
         .px(CssLength.rem(1))
         .child(
             div()
-                .maxInlineSize(CssLength.px(1140))
+                .maxInlineSize(CssLength.px(1286))
                 .mx(CssLength.auto())
                 .children(
                     h2("Other Libraries from the Redux Team")

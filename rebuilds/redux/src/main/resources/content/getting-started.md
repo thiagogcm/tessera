@@ -4,9 +4,6 @@ title: Getting Started with Redux
 description: 'Introduction > Getting Started: Resources to get started learning and using Redux'
 ---
 
-import LiteYouTubeEmbed from 'react-lite-youtube-embed';
-import 'react-lite-youtube-embed/dist/LiteYouTubeEmbed.css'
-
 Redux is a JS library for predictable and maintainable global state management.
 
 It helps you write applications that behave consistently, run in different environments (client, server, and native), and are easy to test. On top of that, it provides a great developer experience, such as [live code editing combined with a time traveling debugger](https://github.com/reduxjs/redux-devtools).
@@ -174,10 +171,7 @@ Redux maintainer Mark Erikson appeared on the "Learn with Jason" show to explain
 
 See [the "Learn Modern Redux" show notes page](https://codetv.dev/series/learn-with-jason/s4/let-s-learn-modern-redux) for a transcript and links to the example app source.
 
-<LiteYouTubeEmbed
-    id="9zySeP5vH9c"
-    title="Learn Modern Redux - Redux Toolkit, React-Redux Hooks, and RTK Query"
-/>
+[![Learn Modern Redux - Redux Toolkit, React-Redux Hooks, and RTK Query](/img/learn-modern-redux.jpg){width=480 height=360}](https://www.youtube.com/watch?v=9zySeP5vH9c)
 
 ### Additional Tutorials
 

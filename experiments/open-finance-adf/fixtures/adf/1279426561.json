@@ -1,0 +1,88 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "08fcfb9289cb"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113724.png",
+            "id": "a57570a5-dc0f-4a14-90f1-181728da9613",
+            "collection": "contentId-1279426561",
+            "type": "image",
+            "localId": "e90e4fda314e",
+            "height": 512
+          }
+        },
+        {
+          "text": " Dados Cadastrais e Transacionais",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "6572cf84-78fa-4ad4-a84f-e9b9a1a4b637"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "00b9c99b-07c3-429c-bbfb-480926d653ba"
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2baa7ca04589"
+      }
+    }
+  ],
+  "version": 1
+}

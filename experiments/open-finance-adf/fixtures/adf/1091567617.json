@@ -1,0 +1,33 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "mediaSingle",
+      "attrs": {
+        "layout": "center",
+        "width": 1800,
+        "widthType": "pixel"
+      },
+      "content": [
+        {
+          "type": "media",
+          "attrs": {
+            "width": 7540,
+            "alt": "image-20250826-185517.png",
+            "id": "3bac9879-4f47-4c8f-b0e1-2a93dc52ef39",
+            "collection": "contentId-1091567617",
+            "type": "file",
+            "height": 8040
+          }
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a86252d6-3e75-3ad5-9ff7-0ff5b50ad59f"
+      }
+    }
+  ],
+  "version": 1
+}

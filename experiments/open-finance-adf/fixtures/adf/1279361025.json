@@ -1,0 +1,68 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113606.png",
+            "id": "8750d123-467a-4153-9666-a526d7e74138",
+            "collection": "contentId-1279361025",
+            "type": "image",
+            "height": 512
+          }
+        },
+        {
+          "text": " Dados Abertos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "6275c74f-fd8e-4dbd-b8d2-9c034e8f289d"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "27759154-e56c-491b-b57a-9df48d85ce69"
+      }
+    },
+    {
+      "type": "paragraph"
+    }
+  ],
+  "version": 1
+}

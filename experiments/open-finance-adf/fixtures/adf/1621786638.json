@@ -1,0 +1,847 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "e0527923f659"
+      },
+      "content": [
+        {
+          "text": "v 1.0.4",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "626ea6b5ac76"
+      },
+      "content": [
+        {
+          "text": "Objetivo desta página",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "ac11487f974d"
+      },
+      "content": [
+        {
+          "text": "Demonstrar funcionalmente as regras de validação de qualidade de campos básicos e additionalInfos realizados na PCM. Estas validações são utilizadas para aberturas de tickets e monitoramento através do dashboard de Monitoramento Operacional.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "07bc6c95675b"
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "833396b98a89"
+      },
+      "content": [
+        {
+          "text": "Guia de leitura",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "orderedList",
+      "attrs": {
+        "localId": "03ebb499-4354-4430-b7e6-ee2475bc09c4",
+        "order": 1
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "307d4c57-cdb3-4afc-aa79-6410c05e0938"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "6ac253f8f49b"
+              },
+              "content": [
+                {
+                  "text": "Nos endpoints, a referência “v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "” deve ser substituída pela versão da API que está sendo enviada. Por exemplo, para a versão 4 (v4) dos endpoints de pagamento, enviar “open-banking/automatic-payments/",
+                  "type": "text"
+                },
+                {
+                  "text": "v",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": "4",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    },
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "/recurring-consents/{recurringConsentId}”.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "469c8fb2-da53-4ec7-9d9d-3fe0d3b04fc9"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "d4a6568d335f"
+              },
+              "content": [
+                {
+                  "text": "Nos endpoints, a referência % significa que vale para qualquer conteúdo antes ou depois, de acordo com o endpoint em questão. Por exemplo, “%/automatic-payments/v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "/recurring-consents%” significa que vale para os endpoints “/open-banking/automatic-payments/v2/recurring-consents” e “/open-banking/automatic-payments/v2/recurring-consents/{recurringConsentId}”.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "6f74bd882d1b"
+      },
+      "content": [
+        {
+          "text": "Dica: não existe a opção de exportar as tabelas para Excel, porém pode-se selecionar o conteúdo da página com CTRL+A, copiar e colar no Excel. ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "localId": "3363c232-5a27-41a6-aa10-b6d45ac3db3a"
+      },
+      "content": [
+        {
+          "text": "Dados Cadastrais e Transacionais",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "6e9f208d-c4e8-4ad1-9f92-0108046d9467"
+      },
+      "content": [
+        {
+          "text": "Operações de Crédito",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "db83e292-3a54-4a4b-808e-e98149bb9956"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "c23f30a9-9335-4743-bc1e-c709837aa0fe"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "c6bcc8ff-37ae-424b-bea0-c71a15fc6e0c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "0abba2dd1d80"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "57e9dc94-f546-46a4-bf4a-3c1ff7942161"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "317014fa622d"
+                  },
+                  "content": [
+                    {
+                      "text": "Regra",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "0f7bae96-e15f-45ee-be8c-fee1fa1d67ee"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "bd3897b0-7d39-4006-b33d-ca84df8cd60b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f3d60ca57ed5"
+                  },
+                  "content": [
+                    {
+                      "text": "consentId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "26b4ed4e-ee00-4b3e-bf38-e6ba4f30477d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "043f72dcc74e"
+                  },
+                  "content": [
+                    {
+                      "text": "SE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "be77c693-0cb1-4be5-a294-40c5d62a11f2"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b1afe13b-e730-4c84-8e0b-5105db0bb9d7"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "f8449b7d7bfc"
+                          },
+                          "content": [
+                            {
+                              "text": "Role = CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "f9426799-d80e-42aa-b618-70d90548fe61"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a0f5148701c0"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint = %/unarranged-accounts-overdraft/%, %/invoice-financings/%, %/loans/% ou %/financings/%",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "13287e10-cef6-4fa3-b623-6f74f926a1e8"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "25ceb3ff693a"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " método = GET ",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fd37d17168ab"
+                  },
+                  "content": [
+                    {
+                      "text": "ENTÃO",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "3b2c3918-9bf0-4a52-80f6-9bfd1994a873"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "40858848-571e-4f5f-935b-1bd9ba816b98"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "1e99c7523491"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o consentId for nulo, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Nulo",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e9abff8a-4c28-4e29-9523-f539c20385a3"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "1093d42c2612"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o consentId for vazio, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Vazio",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "80a50621-d63f-4c12-8de6-92be9aa4e94f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "fa941e83b3c3"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o REGEX do consentId não for ^urn:[a-zA-Z0-9][a-zA-Z0-9\\-]{0,31}:[a-zA-Z0-9()+,\\-.:=@;$_!*''%/?#]+, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Invalido",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5422cc19b6aa"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "a63508c7-564b-4bc8-9b60-7429c558f132"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6d4b81f08e20"
+                  },
+                  "content": [
+                    {
+                      "text": "tokenId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "b20b9ce4-8119-4483-b823-2f572b6c5a0d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d3fec7ec8289"
+                  },
+                  "content": [
+                    {
+                      "text": "SE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "455c2c1a-e607-4f3b-84fc-9597563a5de1"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "fc68effd-e961-49ae-b120-6eb190db7870"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "56b0622d1563"
+                          },
+                          "content": [
+                            {
+                              "text": "Role = CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "98bc7fc0-7354-4fbf-874b-21c96b8ff52a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ad7e7f839349"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint = %/unarranged-accounts-overdraft/%, %/invoice-financings/%, %loans% ou %/financings/%",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "33029dc0-b588-41b6-ab55-5d1f451c6993"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "cfedde255750"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " statusCode não é 4xx ou 5xx",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6497e782840c"
+                  },
+                  "content": [
+                    {
+                      "text": "ENTÃO",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text"
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "11de6e14-b3c8-4e16-8359-29e5101e373f"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "71c36f21-8f46-467b-889b-5b2fb58c2019"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5b9033120f78"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o tokenId for nulo, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Nulo",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "9e83cef8-8c4d-455d-a78f-a95cdb405a38"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "314126877706"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o tokenId for vazio, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Vazio",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

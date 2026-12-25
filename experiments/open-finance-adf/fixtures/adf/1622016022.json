@@ -1,0 +1,1116 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "5fe71e04531f"
+      },
+      "content": [
+        {
+          "text": "v 1.0.4",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "775f3e3d1b48"
+      },
+      "content": [
+        {
+          "text": "Objetivo desta página",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "4b3250324bed"
+      },
+      "content": [
+        {
+          "text": "Demonstrar funcionalmente as regras de validação de qualidade de campos básicos e additionalInfos realizados na PCM. Estas validações são utilizadas para aberturas de tickets e monitoramento através do dashboard de Monitoramento Operacional.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "9ca3408a6569"
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "12dd26beacff"
+      },
+      "content": [
+        {
+          "text": "Guia de leitura",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "orderedList",
+      "attrs": {
+        "localId": "eede7868-34b8-4264-aa44-2076c67375c4",
+        "order": 1
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "f21226bd-5b7c-400b-8945-e59db154feec"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "b6820d58110f"
+              },
+              "content": [
+                {
+                  "text": "Nos endpoints, a referência “v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "” deve ser substituída pela versão da API que está sendo enviada. Por exemplo, para a versão 4 (v4) dos endpoints de pagamento, enviar “open-banking/automatic-payments/",
+                  "type": "text"
+                },
+                {
+                  "text": "v",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": "4",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    },
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "/recurring-consents/{recurringConsentId}”.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "75777782-d3ce-46a7-8630-261bcd1cf937"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "6e3971576cc1"
+              },
+              "content": [
+                {
+                  "text": "Nos endpoints, a referência % significa que vale para qualquer conteúdo antes ou depois, de acordo com o endpoint em questão. Por exemplo, “%/automatic-payments/v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "/recurring-consents%” significa que vale para os endpoints “/open-banking/automatic-payments/v2/recurring-consents” e “/open-banking/automatic-payments/v2/recurring-consents/{recurringConsentId}”.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "e06b4eea192c"
+      },
+      "content": [
+        {
+          "text": "Dica: não existe a opção de exportar as tabelas para Excel, porém pode-se selecionar o conteúdo da página com CTRL+A, copiar e colar no Excel. ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "localId": "3363c232-5a27-41a6-aa10-b6d45ac3db3a"
+      },
+      "content": [
+        {
+          "text": "Dados Cadastrais e Transacionais",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "08757ee1-b021-4013-8f4d-c8e52d517300"
+      },
+      "content": [
+        {
+          "text": "Recursos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "9b40fe48-2a5e-485a-92db-ccb565f3e0aa"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "12cd0279-7622-4f00-8545-848452b8ea86"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "a1ac0192-5e4a-4c4d-8fde-63eb2cea31b2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1199164b6f47"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "b16be3a8-b5e8-4a88-b02f-a0f510bf0776"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "72d29c611070"
+                  },
+                  "content": [
+                    {
+                      "text": "Regra",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5b7bc8c2-1c2b-4407-98e1-7199bbfdb3ec"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "85df54a4-4224-4e57-bf19-57a3c9b100da"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "51c608dde622"
+                  },
+                  "content": [
+                    {
+                      "text": "consentId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "0bf0dde4-8158-467b-9a3e-378863d49089"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7f81deddf7b8"
+                  },
+                  "content": [
+                    {
+                      "text": "SE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "ef8aebb7-da3a-465f-8224-de3290c27ab5"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e646a2c7-9658-4036-a083-22a5a0109cc8"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7ab1443ce32e"
+                          },
+                          "content": [
+                            {
+                              "text": "Role = CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e0f57641-ba32-45da-acb5-296c22eeca8f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ec92ffed941e"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint = %/resources/%",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "21d57ff1-46ee-4c5d-91a0-f5156c104285"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0e38f9483c26"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " método = GET ",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ddecbcc83e41"
+                  },
+                  "content": [
+                    {
+                      "text": "ENTÃO",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "20b8be5d-2e20-434d-91b2-0c5cdd008991"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8031ac20-87a1-4c4c-ae5b-4041a92e831f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4826e7602c37"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o consentId for nulo, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Nulo",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2d01d7c3-44d7-4df4-8641-5f9c2a41ee1d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a90613c2c8a6"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o consentId for vazio, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Vazio",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b2f76d9a-45cb-4def-a64f-79704f7447ea"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "f571fd672dab"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o REGEX do consentId não for ^urn:[a-zA-Z0-9][a-zA-Z0-9\\-]{0,31}:[a-zA-Z0-9()+,\\-.:=@;$_!*''%/?#]+, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Invalido",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "26a0dc668e28"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "be4a501ef8a9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "29ce6c96c0d9"
+                  },
+                  "content": [
+                    {
+                      "text": "statusSummary",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "e9b6acdc3288"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1b556c0dab5f"
+                  },
+                  "content": [
+                    {
+                      "text": "SE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "9cdfd63f-7457-4f27-b9b7-d946de2d2806"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "49e1cb9a-3990-4cd7-80d6-1005cb39157f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "827fb3db6cc6"
+                          },
+                          "content": [
+                            {
+                              "text": "Role = CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "5e9c96ca-868b-43e5-afea-18adad2bb74d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5bcc994c8c0d"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint = %/resources/%",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1455cc49-1656-4b7c-8006-346554d0523f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0143df61d0fb"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " método = GET ",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "540c536909b8"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "691fc9f62b43"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " statusCode = 200",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f0f52e263fea"
+                  },
+                  "content": [
+                    {
+                      "text": "ENTÃO",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "717d0f92-262b-479d-ab10-3c19bcdd84df"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "5b957420-3bb4-4fa2-8ce8-a70efdd6a9ec"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "90f52a928a8b"
+                          },
+                          "content": [
+                            {
+                              "text": "Se available, unavailable, temporary_unavailable e pending_authorisation forem nulos, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Nulo",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "378599cd-3eaf-44b1-bb31-4c70399cc472"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "689e9062bb5c"
+                          },
+                          "content": [
+                            {
+                              "text": "Se available, unavailable, temporary_unavailable e pending_authorisation forem vazios, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Vazio",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "0bfe84651d7d"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "bb96ba7d-8592-4514-b326-da914a8ac27c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f04b7338ce14"
+                  },
+                  "content": [
+                    {
+                      "text": "tokenId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "db3f8cbf-714a-430a-ae01-ad1edf58969f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2a4ccdf60a62"
+                  },
+                  "content": [
+                    {
+                      "text": "SE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "5694c33c-69d3-41da-94ae-8ffc91fb1e2d"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "76cd5419-c956-465c-a577-1bd3922e7c34"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d771671d1a21"
+                          },
+                          "content": [
+                            {
+                              "text": "Role = CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "80dbdcc6-a165-419a-8b06-b7b0e2b6d063"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3c6f2f854840"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint = %/resources/%",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8f7d512f-3401-4b30-be2f-21c29f7cb746"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "03d0a112ef8c"
+                          },
+                          "content": [
+                            {
+                              "text": "E",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " statusCode não é 4xx ou 5xx",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "83911052c231"
+                  },
+                  "content": [
+                    {
+                      "text": "ENTÃO",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text"
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "cb48fc3c-d25b-46e4-81bb-8601fb939004"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0d91b4d0-57db-487d-8c88-707d0c08619f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4ce1cb1e4b4d"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o tokenId for nulo, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Nulo",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "4073d125-32ab-41aa-a5d5-df62e949ce77"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b8dfd172502d"
+                          },
+                          "content": [
+                            {
+                              "text": "Se o tokenId for vazio, retorna ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "Vazio",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "textColor",
+                                  "attrs": {
+                                    "color": "#ff5630"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

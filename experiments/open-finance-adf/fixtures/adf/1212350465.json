@@ -1,0 +1,31 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "ba03cf32-0680-46f6-b7f3-7a3b66f2604f"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "5f6b935e-defe-4b10-8c7f-2c1d501aef94"
+      }
+    }
+  ],
+  "version": 1
+}

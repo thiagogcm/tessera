@@ -1,0 +1,65 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 274,
+            "alt": "image-20251118-130508.png",
+            "id": "1d551e33-8b87-43b2-9157-7873d4015ef9",
+            "collection": "contentId-1279557633",
+            "type": "image",
+            "height": 184
+          }
+        },
+        {
+          "text": "  Portabilidade de Crédito",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "6c099f1c-e3df-49c6-a29b-45a38aea0abf"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "0ef80621-a508-45b4-9c26-51fd27c8c259"
+      }
+    }
+  ],
+  "version": 1
+}

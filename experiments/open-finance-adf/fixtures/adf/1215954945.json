@@ -1,0 +1,4512 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "6b3df8aa-96e1-4b57-9579-46043f95dece"
+      },
+      "content": [
+        {
+          "text": "v 1.0.4",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "736e1ed2-942e-4263-8c17-d4dd54a8ce8f"
+      },
+      "content": [
+        {
+          "text": "Objetivo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "408cbb33-7f14-4ef5-a334-6d188deaf729"
+      },
+      "content": [
+        {
+          "text": "Complementar o reporte do iniciador e disponibilizar uma API dedicada para que a detentora reporte estados determinados dos pagamentos (agendados, liquidados, rejeitados ou cancelados), permitindo a obtenção de informações precisas e consolidadas.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "008ba715-e0f4-4197-86bd-0bbd1981109e"
+      },
+      "content": [
+        {
+          "text": "Para isso, serão disponibilizadas uma nova API e novos campos de additionalInfo, conforme descritos abaixo.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "60ebad04-59b4-49c0-aa6f-5c8ffd7c86f7"
+      },
+      "content": [
+        {
+          "text": "A especificação da API pode ser encontrada aqui: ",
+          "type": "text"
+        },
+        {
+          "type": "inlineCard",
+          "attrs": {
+            "localId": "9a08e463-52e8-4a4d-aba4-d02660d2d2e7",
+            "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211858945"
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "d5fe87d0-ab2a-4e26-9163-fd35643f9cd4"
+      },
+      "content": [
+        {
+          "text": "  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "e259e2b1-f740-467a-81b3-999bebb74347"
+      },
+      "content": [
+        {
+          "text": "Terminologia",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "ad25f6d3-d52f-4282-b132-ead0ba61b301"
+      },
+      "content": [
+        {
+          "text": "Os termos abaixo estão no contexto da Plataforma de Coleta de Métricas, que por sua vez está no contexto do Open Finance Brasil.  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "ae68d3de-11b9-4234-b089-e0b550f1b9c3"
+      },
+      "content": [
+        {
+          "text": "  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a28e28fa-28dd-4de3-8dcb-47c600abb6fd"
+      },
+      "content": [
+        {
+          "text": "Client e Server ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a344e71d-1400-482b-b370-0937d8b36107"
+      },
+      "content": [
+        {
+          "text": "Em uma interação, a parte que solicita os dados é chamada de ",
+          "type": "text"
+        },
+        {
+          "text": "client",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ", ao passo que a parte que devolve os dados é ",
+          "type": "text"
+        },
+        {
+          "text": "server",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ". Portanto, supondo que A faça uma consulta em B pelos dados de uma conta, esses dados serão transmitidos por quem recebeu a solicitação, e recebidos por quem a fez. Neste caso, A é o ",
+          "type": "text"
+        },
+        {
+          "text": "client",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": " e B é o ",
+          "type": "text"
+        },
+        {
+          "text": "server",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ".   ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a4c8e65b-30e2-46df-b299-187a7d3450e2"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "451709a2-401a-4f65-8fcf-2073f7318c28"
+      },
+      "content": [
+        {
+          "text": "Novos campos de additionalInfo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "23240f2b-8cd8-4640-a919-b34c5a9cb052"
+      },
+      "content": [
+        {
+          "text": "/payments/v4/consents",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2984c05858ad"
+      },
+      "content": [
+        {
+          "text": "/payments/v5/consents",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "991ee342-e007-472f-9cd4-ac0acb6ec8f4"
+      },
+      "content": [
+        {
+          "text": "POST / HTTP code 201  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "09592e32-b921-48e2-affa-f4d4787b136b"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "3f5a92fe-677c-4114-9d5d-ee1ee5e1336e"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "6657cede-d42b-450b-b16e-9c2001bd4d9c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d55c3f62-76df-4140-94ac-0fa4bce410a4"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "1c6c9586-7849-4668-a052-a3d977d6a5b1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d44b8ace-4d3d-49ff-8b79-6bf26f861765"
+                  },
+                  "content": [
+                    {
+                      "text": "Descrição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "6a45f73a-fd66-48bc-8dd6-2efb6fa75949"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "3f563c76-839d-478c-937f-04aea73435d9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fc1aa59b-ca5a-4a0f-ab09-c3332797e25a"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentDate",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "96294f53-525c-4562-b8a5-f30b81ea8268"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1a881563-af72-4dc7-9cdd-a8576265b1be"
+                  },
+                  "content": [
+                    {
+                      "text": "Data em que o pagamento será realizado (mutuamente excludente com o campo ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "data.payment.schedule",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ")",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "19a65b04-d6a3-4db2-9fc0-197a41bb3332"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "459280a7-8dd1-4929-9551-6d6c6caf6af4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b09ef551-c2fd-4377-bdb1-712cf2a9442b"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentSchedule",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "853a99f6-ca6f-4e99-ae18-5a742e1b154e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "07b48929-042a-4289-a831-efba6dfa3fed"
+                  },
+                  "content": [
+                    {
+                      "text": "Estrutura responsável pela parametrização dos pagamentos que acontecerão sob aquele consentimento (mutuamente excludente com o campo ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "data.payment.date",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ").",
+                      "type": "text"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "58b895a0-af63-4626-af65-38a36998bfd7"
+                  },
+                  "content": [
+                    {
+                      "text": "É esperado o envio do objeto, independente do tempo de agendamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "69e0c69f-d37a-4429-ba06-3683c9efb06a"
+      },
+      "content": [
+        {
+          "text": "/payments/v4/pix/payments",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "ea958d9ea949"
+      },
+      "content": [
+        {
+          "text": "/payments/v5/pix/payments",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "34887fde-996d-44ac-85ce-106b04cd2257"
+      },
+      "content": [
+        {
+          "text": "POST / HTTP code 201  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "373c877f-2f7c-4535-9aaf-0e2f3e93687b"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5b18123b-632a-415c-a846-60360842bb9e"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "8b26a594-b738-4919-b4ae-2cc6a67e59d8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4ff73bd1-0693-4f2a-b707-f0ee6dead436"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "9326615f-d326-4c24-b5bd-f0bb83dbd16f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "35d3bf58-15bc-43ce-abb6-1e1f3856793b"
+                  },
+                  "content": [
+                    {
+                      "text": "Descrição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "b5500e4b-7790-4247-a3d6-b15085a47576"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "56167d1d-8956-45ae-b309-0040728e461f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "710fbd58-ba9a-49e0-a906-5e73b9b5bbd9"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentList",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "aecab029-0ec3-471a-9ca5-da1f130a325d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4ac3281a-8b17-4fe2-b8cd-f57de9635571"
+                  },
+                  "content": [
+                    {
+                      "text": "Lista de dados de pagamentos com agendamento imediatos, agendados ou recorrentes.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "63f79ffb-9d2f-43fb-a653-bdda3f028c66"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "270f1fef-8fcc-479a-bb6b-f76fd3ed8ae3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5176035d-be61-49dd-8d4a-4b37ca21e45b"
+                  },
+                  "content": [
+                    {
+                      "text": "   paymentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "f40c2997-17cb-4c5f-87f0-d1fccf3c63fa"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a823e6ad-31c1-4788-9bbb-eb6ad55ef50c"
+                  },
+                  "content": [
+                    {
+                      "text": "Código ou identificador único informado pela instituição detentora da conta para representar a iniciação de pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "e57f3490-a503-4fb4-a29e-7aebea293644"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "117c9e09-3a1b-4d70-9f06-98357a4084dd"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ea4a72b0-49ed-4b7c-b364-f0e4372d8b36"
+                  },
+                  "content": [
+                    {
+                      "text": "   consentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "b9e68b85-b043-429e-b037-e363a54103ba"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8278e779-a4b7-48e4-9fe7-f12923a06be2"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador único do consentimento criado para a iniciação de pagamento solicitada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "b105be22-0dd5-469c-8fe2-254130f1ab52"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "fc661fcc-f48f-4db7-94f2-d7ea057ee0c1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b889faff-3892-4248-9938-3bf548953bd8"
+                  },
+                  "content": [
+                    {
+                      "text": "   statusUpdateDateTime",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "0cd84991-49f8-4094-a283-9fa8754ba45e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "80c52378-ae4a-423e-b82f-808e11e3b549"
+                  },
+                  "content": [
+                    {
+                      "text": "Data e hora da última atualização da iniciação de pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "a5ac6a92-9691-43d2-997c-a959c154b333"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "e3425493-13c9-4f7b-929a-873ff92164f7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "766be9b5-9d83-4644-bcb6-ebfe955e1f40"
+                  },
+                  "content": [
+                    {
+                      "text": "   status",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "12e1e284-8bc9-4c84-96dd-58f87ca44fd4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2b0f8c4d-5c5e-4adf-820a-672e5994b4fc"
+                  },
+                  "content": [
+                    {
+                      "text": "Estado atual do pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5abaee0d-0bd5-4bb6-a2cd-ea86807845db"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "b06fa7fb-48e5-445e-8280-6ff71ce2403b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1b12fb7e-3f08-44fa-97d1-9a7cc644f90e"
+                  },
+                  "content": [
+                    {
+                      "text": "   rejectionReasonCode",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "bd8e0ad2-57ad-4046-a4e8-a368ab772143"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fe25159d-32ee-4c01-a7a8-fec6607f77a2"
+                  },
+                  "content": [
+                    {
+                      "text": "Código identificador do motivo de rejeição. Deve ser enviado vazio se não houver conteúdos, seguindo a mesma regra da API de negócio relacionada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "a47601ed-7b5e-4269-b7ed-6006e0b02c82"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "fc9d014a-45b7-4b80-b9bb-3977d3ecbf9d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "43de980b-73d2-41a8-98bc-908f0d695458"
+                  },
+                  "content": [
+                    {
+                      "text": "   rejectionReasonDetail",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "1ce0c860-0319-48cb-bfee-82a81a03b8ee"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "23b83c56-6aa9-4146-a93f-c8e1645c9be6"
+                  },
+                  "content": [
+                    {
+                      "text": "Detalhe sobre o código identificador do motivo de rejeição. Deve ser enviado vazio se não houver conteúdos, seguindo a mesma regra da API de negócio relacionada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "60856790-8c01-4f26-813f-e9bfaa939f84"
+      },
+      "content": [
+        {
+          "text": "/automatic-payments/v2/pix/recurring-payments",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "7aff2da9-68a8-4a72-8ff1-be0c8c225a60"
+      },
+      "content": [
+        {
+          "text": "POST / HTTP code 201  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "36aa209f-2fcd-4e98-a2d0-08ab603a32f2"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "62d2536a-3fe9-49a1-90e5-b8af67ac5b9c"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "03857aef-92e1-4480-bbd0-f363db583596"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ffb2867e-e3e8-4845-b79c-66cf3638303b"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "5faed487-f731-4163-8171-cc7192efba2f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5f1c8c26-3efd-4b19-85cc-6d351f75e17f"
+                  },
+                  "content": [
+                    {
+                      "text": "Descrição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "131933ad-0e17-4ad4-a1d7-b6083f9db9c8"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "335fa737-139e-4aa1-98bc-659666822ef1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a81e0c12-4784-4d7e-a149-ab9d804c50dc"
+                  },
+                  "content": [
+                    {
+                      "text": "recurringPaymentDate",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "ae7b5215-87c3-468c-a3e4-179fb3dac0a8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "79214d7d-11c8-479a-8308-8dbe706b2fb8"
+                  },
+                  "content": [
+                    {
+                      "text": "Data em que o pagamento será realizado",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "f1c6fb6a-c4fc-4e63-a883-52cabdb7a9d5"
+      },
+      "content": [
+        {
+          "text": "/automatic-payments/v2/pix/recurring-payments",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "bcd82e49-e55d-4ee8-821d-fdb13d023f31"
+      },
+      "content": [
+        {
+          "text": "GET / HTTP code 200",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "af5aa395-b4bf-48f5-885c-a4211cbe527a"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "85e2d6f3-1634-4a25-8187-abb8826765a1"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "2baadc2a-4a92-4919-834b-e4283106f1db"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4c3ea182-c20c-4477-bd97-f83f7912064b"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "f309211b-748f-40eb-8a0f-e0116d61ba25"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "88ea2b62-2e53-4425-8787-199f747945d8"
+                  },
+                  "content": [
+                    {
+                      "text": "Descrição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "b73b99d1-f741-49fa-a17a-6d88edb9ce8b"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "8c058a5c-5e03-42df-a8f4-e95b7ee74f26"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ccefa1dd-872b-474d-9f6e-4e2a84afefe2"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentList",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "6dac0763-b080-47ba-941c-0619d1878c3b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ec162227-6a12-4ec3-a8c5-e11c6379c3d7"
+                  },
+                  "content": [
+                    {
+                      "text": "Lista de dados de pagamentos com agendamento imediatos, agendados ou recorrentes.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "ced2a910-1315-433b-80da-84661fa2a4c1"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "c6066060-1021-4830-96f9-c0e34328a95e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "786911ee-f894-47fb-b66b-7704867badf6"
+                  },
+                  "content": [
+                    {
+                      "text": "   paymentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "97108885-7d32-4215-be54-25020205b445"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "0e79115d-16f4-4815-88af-089b9d5d0286"
+                  },
+                  "content": [
+                    {
+                      "text": "Código ou identificador único informado pela instituição detentora da conta para representar a iniciação de pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "7eb8af5b-58d2-4146-8f55-eda0d1e4762f"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "102fcbb0-4205-45eb-9fe6-389548f39c17"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8ddb5aa6-d7bf-481e-bcdd-e1001c818090"
+                  },
+                  "content": [
+                    {
+                      "text": "   consentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "8c1a2866-70b0-40af-a902-6ea80ba8a894"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "eeca7fc9-cb5f-48c6-b3c5-da47c04af2b1"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador único do consentimento criado para a iniciação de pagamento solicitada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "6bc2e4e4-cb49-493c-af8d-ba2253884343"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "5932e0f5-309a-4147-903c-e82d64008c00"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d22cf6d0-4554-4443-a9f9-ee5847aba88d"
+                  },
+                  "content": [
+                    {
+                      "text": "   statusUpdateDateTime",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "7f6322a1-b0ce-464c-892c-83b4fc1a1316"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e406c1e2-dc89-494d-aaa4-dd7bae21bddc"
+                  },
+                  "content": [
+                    {
+                      "text": "Data e hora da última atualização da iniciação de pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "87d5fc1f-cf98-49c4-bc2d-961d65b6b8a8"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "61654a3d-8c33-4f3e-85b9-a705d4decfb7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "685f079f-b4e5-49d1-9b2b-546ad29982e8"
+                  },
+                  "content": [
+                    {
+                      "text": "   status",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "76e3c7c9-ceaf-4766-871e-da820e6b3084"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "568925e0-da9c-493f-a671-a59b670338e4"
+                  },
+                  "content": [
+                    {
+                      "text": "Estado atual do pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "502f8117-5918-4057-bbd6-8c689dd0f2bb"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "38beb3cb-544d-41ae-a2db-18e8d5461275"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "220167a9-2e43-495d-bc07-1b4fd9253ba0"
+                  },
+                  "content": [
+                    {
+                      "text": "   rejectionReasonCode",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "8c025ea9-2ba2-4da1-9c4b-381062e31f94"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6ee770d8-c18d-47fb-a750-ed54722066bc"
+                  },
+                  "content": [
+                    {
+                      "text": "Código identificador do motivo de rejeição. Deve ser enviado vazio se não houver conteúdos, seguindo a mesma regra da API de negócio relacionada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "416ffbe4-73cb-4d29-97cd-fca95341aef5"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "b5a60a2b-f842-420a-9683-b228477d9a3b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "120e7362-63c5-426a-b8ca-b97e40fd5b1e"
+                  },
+                  "content": [
+                    {
+                      "text": "   rejectionReasonDetail",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "af1240a8-ab20-4b9c-b9c4-ded909c4a9c8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "554c26d3-df45-4cee-bdc8-fe312e9309a6"
+                  },
+                  "content": [
+                    {
+                      "text": "Detalhe sobre o código identificador do motivo de rejeição. Deve ser enviado vazio se não houver conteúdos, seguindo a mesma regra da API de negócio relacionada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "60c2e25f-943f-4f08-a408-d3a296272a92"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "aa246242-cdc1-4757-8232-8a5047d67a02"
+      },
+      "content": [
+        {
+          "text": "Descrição funcional da nova API",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "29577983-1b94-4a79-b478-0ecf73d38785"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "9ba5283a-5132-4c24-b639-c1f68c450b96"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "d0d1752e-6448-45cb-93a3-974847cc3e3b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "38f23249-9202-4493-9f05-1dfa2e5904ad"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "d1e3b496-7de7-4dc0-a1be-fae83246735e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "67461692-885d-4718-b0e1-6e814ca023ea"
+                  },
+                  "content": [
+                    {
+                      "text": "Descrição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "409e2187-64ab-48cd-b6f9-b08d360375cd"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "d982ef56-86a9-46a3-a968-48c54e0e42de"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1da932eb-b7a7-4de5-b090-bc5a15657872"
+                  },
+                  "content": [
+                    {
+                      "text": "eventDateTime¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "9f1ebe0a-e5cf-444e-b8cb-5b66806a7afd"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "19e3d27f-e3e3-41d3-a10b-3e444f9c7d85"
+                  },
+                  "content": [
+                    {
+                      "text": "Data e hora associada à mudança de estados reportados abaixo, como agendamento, liquidação, rejeição ou cancelamento. Formato AAAA-MM-DD hh:mm:ss reportado em UTC 0",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "16fcd7c0-0dde-43b1-8d42-3dac33fb9edb"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "7a893ab4-ec07-4b16-b2aa-124486dafc9f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7a83a026-8b46-4ff4-a94d-ec2cb3433e19"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentType¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "b8f5915c-347c-4838-8679-a8d39e30657b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "cc4bcd3c-fa21-4f6d-b370-ea43a8a188bc"
+                  },
+                  "content": [
+                    {
+                      "text": "Tipo do pagamento realizado. ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "Enum",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " esperado: AUTOMATIC, IMMEDIATE, RECURRENT, SCHEDULED, SWEEPING",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "322de970-4bb8-44dd-ab57-e17a8ffbeb87"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "31df8777-fd49-43ab-a883-393569d89d3e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e2a62016-2b2d-45ed-afaa-3ab77fdafc22"
+                  },
+                  "content": [
+                    {
+                      "text": "clientOrgId¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "b340ef50-ffe4-42f9-821b-01fc1e8cbb4a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7a4394d6-f700-4163-a5a3-d4242eb91c76"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador da organização cliente que realizou ou solicitou o pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "3cf07f32-5db2-4132-8f2a-61a3e2b38d79"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "d1b8a2c6-9e62-47a1-8da5-c0bad576ff35"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "39b6bfe1-15b5-4e9e-ab93-9c77e8339c31"
+                  },
+                  "content": [
+                    {
+                      "text": "consentId¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "4d460e15-646b-48a5-918a-cc8c121e4970"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "0dc1cdee-f838-45e7-87ad-99dae95d3ad5"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador único do consentimento criado para aquele pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5a82bd5d-6621-4aec-86f0-94e7d27b591a"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "24e2ac43-537b-4863-9799-b216640d4d29"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "596377a9-108d-49bb-adf4-bebd0f7f0321"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentId¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "0a85c5c0-5d6c-4ebe-80d6-9bc5a3af87cb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "85e2854c-92cf-48bc-a00a-85521829cd3b"
+                  },
+                  "content": [
+                    {
+                      "text": "Código único para identificar a transação de pagamento",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "109cf486-5a26-4613-86ee-0ccf1b7b5c46"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "7e712960-f863-4b52-9159-a25adc444d16"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f1b2ecd4-3f02-4b1c-9f05-5b5ba1a10f5e"
+                  },
+                  "content": [
+                    {
+                      "text": "paymentStatus¹",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "aeacf22c-7074-4913-a3c6-a301411bdaeb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7521420b-8801-4ba1-b752-753ee6eb19ab"
+                  },
+                  "content": [
+                    {
+                      "text": "Status",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " de agendamento ou final do pagamento. Deve seguir o ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "enum ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "especificado. (ACSC, RJCT, CANC e SCHD)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "34a422f9-0117-4352-81ee-34bb373b69a4"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  364.0
+                ],
+                "localId": "6ad032da-7f6d-44ec-b9a1-7177701d1f67"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "51fa45ce-6e67-45c7-869a-119df4f2c9a5"
+                  },
+                  "content": [
+                    {
+                      "text": "statusReasonCode",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1434.0
+                ],
+                "localId": "0b4b9adc-4c42-4b4f-9863-e9a5ba6e1887"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8a7aed14-2ad7-4c0c-882d-3eb9907ef775"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo atrelado ao ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "status ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "do pagamento. Quando o ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "status ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "for RJCT (Rejected), o valor deve ser preenchido com o motivo da rejeição (valores previstos em ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "rejectionReason.Code",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "). Quando o ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "status ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "for CANC (Cancelled), o valor deve ser preenchido com motivo do cancelamento (valores previstos em ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "cancellationReason.Code",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ")",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "4ca75aca-d62f-4399-8a61-1c0fda12e6bd"
+      },
+      "content": [
+        {
+          "text": "¹ Campos com preenchimento obrigatório para que a mensagem seja considerada válida na ingestão ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2aa9f424-5fa8-493a-bd1d-b7b5f92b129d"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "8b650b76-4148-494a-ace3-3826e5d7880d"
+      },
+      "content": [
+        {
+          "text": "Detalhes operacionais",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "f5047b15-34c9-44dd-a9a9-af6103e8b3c2"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "67988919-ad64-407f-afad-9da6cc17de99"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "1b4d0983-32d7-442e-89eb-b17afb52e90e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "40463544-44be-45ec-b43a-8c9c0350a261"
+                  },
+                  "content": [
+                    {
+                      "text": "Parâmetro",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "8c09dbf9-e9ce-45a4-8448-96bf522029fc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "91ec33de-515b-40bf-a2a1-076a24fb939f"
+                  },
+                  "content": [
+                    {
+                      "text": "Regra",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "c4efd6ea-8cf9-47a9-b22d-28213daac14f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d9d097ae-c26a-48cc-9dd0-1514af0336ec"
+                  },
+                  "content": [
+                    {
+                      "text": "Justificativa",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "fb969885-e752-43e1-b792-4e7e1183b189"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "ca2b04c9-ef13-4ef8-836e-f2aa97d2cf3b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a2fbb9f6-b940-4084-9ca9-760b5556a8f0"
+                  },
+                  "content": [
+                    {
+                      "text": "Consulta de reporte",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "87ce0540-7e31-40a4-8f04-5083c7836682"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "82043d5e-b12e-43d5-91bb-b389be4daf2b"
+                  },
+                  "content": [
+                    {
+                      "text": "Permitir a consulta de um reporte em específico utilizando seu identificador único (fapiInteractionId)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "5e357336-529f-4936-b86e-5a3d2f4b4bed"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "fa0e7dce59d2"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "3ed4dab9ed6a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "441b3658-c279-413a-a3fa-0a3230fd8cb9"
+                          },
+                          "content": [
+                            {
+                              "text": "Garantir que instituições possam recuperar informações previamente enviadas, possibilitando a rastreabilidade",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "d651c8d7-6c6e-40e5-9c9f-2c09cda0023e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "3e7019bb-b2b6-45d5-b421-2eea24c6481f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f3d09fec-8189-495f-aed1-5c5d47e135c0"
+                  },
+                  "content": [
+                    {
+                      "text": "Frequência de envio",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "92f4f521-296f-459e-a6cc-d0d35fd875f8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "446b9be6-18cf-4353-9ea6-4484f10a60cf"
+                  },
+                  "content": [
+                    {
+                      "text": "Assim que o Pix entrar no estado a ser reportado ou diariamente",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "d7b1ee5a-6c0e-4325-be6b-d66ddc00394b"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "17758644d416"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "6c6a6471e6fc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "866bc570-ae97-4cb0-91f5-7296cc11315f"
+                          },
+                          "content": [
+                            {
+                              "text": "Alinha-se com a prática atual das instituições que enviam reportes diários",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "ee70b75065c0"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4a113636-f4f2-450f-8a7c-0edf1d798623"
+                          },
+                          "content": [
+                            {
+                              "text": "Proporciona dados mais atualizados e granulares",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "4d34a1ba717c"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b07882f6-1802-4e5f-8a08-7fe700c2f658"
+                          },
+                          "content": [
+                            {
+                              "text": "Facilita a detecção até D+1 de tendências e anomalias",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "ecf5ba91-ba9a-47a5-807e-a3eb347bf006"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "f685e490-0bd9-4c40-929e-75e5b8c4f325"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d7da1dda-64b5-4d57-b1f1-f604398d9b4a"
+                  },
+                  "content": [
+                    {
+                      "text": "Período de referência",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "87e09ba2-c1fa-40ea-9380-9e9a18806089"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "10347650-62c0-4ed6-a9b1-f73434c2eca6"
+                  },
+                  "content": [
+                    {
+                      "text": "Das 00:00:00 às 23:59:59 de uma mesma Data do campo ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "eventDatetime ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "considerando o como referência o fuso horário de Brasília (UTC-3)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "a7e30351-0818-4f86-888b-ba2f929217d5"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b741f323e6e1"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "876fb9b39252"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3417155b-871d-4fd8-a13c-f04f60caefe3"
+                          },
+                          "content": [
+                            {
+                              "text": "Cada reporte deve possuir registros de apenas uma data em UTC-3",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "e6a85602-52b2-4191-8df7-71cd8c6d3afb"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "c021ee3f-b630-4312-85a3-56feb3cdee39"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2a943909-02c3-4194-9ea9-1cc046046819"
+                  },
+                  "content": [
+                    {
+                      "text": "Prazo de SLA esperado de Reporte",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "fb59502d-6770-4e86-9d5d-27bb0b74c420"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "312c5af9-1aed-4b23-af71-53731de36e19"
+                  },
+                  "content": [
+                    {
+                      "text": "Transações realizadas dentro da janela de Período de Referência devem ser reportadas até D+1 às 08:00 (horário de Brasília, equivalente a 11:00 UTC)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "10e19f50-3454-4a08-9c4d-a6da21548b79"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "50386f310fef"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "63fc899dc929"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d0c5d932-2a00-4746-8cd2-f23034558bd5"
+                          },
+                          "content": [
+                            {
+                              "text": "Garante que os dados sejam processados em um ",
+                              "type": "text"
+                            },
+                            {
+                              "text": "pipeline ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "em"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "uniforme e respeitem a janela única de processamento",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "677897c6-15bb-4a1c-a8cf-99f4648a53db"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  333.0
+                ],
+                "localId": "09f70a5f-16f2-46a5-99cd-2bfcb74b407a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fd786988-cb5f-4eaa-a1e0-ca2095e189c1"
+                  },
+                  "content": [
+                    {
+                      "text": "Limite máximo de envio",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  783.0
+                ],
+                "localId": "fd7c90c0-1876-4944-9187-c0420bdb86fa"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4c32edd9-3cf7-439f-b515-1bb119e2ede5"
+                  },
+                  "content": [
+                    {
+                      "text": "7 dias a contar do ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "eventDatetime",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  683.0
+                ],
+                "localId": "213d2e68-0a72-4a62-ad06-c09ad7197bb6"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "a2f6b3b9b615"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b47b61b692a1"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5df25eca-56ff-4c54-b7b0-5f90fed69f6b"
+                          },
+                          "content": [
+                            {
+                              "text": "Garante janela de ajustes e recebimento de dados, conforme padrão utilizado pelo ecossistema",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "1d9140ce-2064-4919-b09e-1ef0fee869c9"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "0a831c02-d162-4b94-b646-6d44f2204a37"
+      },
+      "content": [
+        {
+          "text": "Regras de validação",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "1bd94bce-112f-45b1-9fba-e5c37dbed2be"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "36c2ba5f-3dc4-4034-a8ae-b6a038885631"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "aa598afc-6348-409f-b545-1d1246e4929f"
+              },
+              "content": [
+                {
+                  "text": "Verificar se o ",
+                  "type": "text"
+                },
+                {
+                  "text": "clientOrgId",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " informado existe no ecossistema. Se não, descartar o registro particular e criticar",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "2f5b8a7b-507f-4ff4-875e-3086d0d2c376"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "76f319ed-4c9c-447c-95c1-63854dc2c428"
+              },
+              "content": [
+                {
+                  "text": "Garantir que ",
+                  "type": "text"
+                },
+                {
+                  "text": "eventDateTime",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " seja sempre anterior ou igual à data de ",
+                  "type": "text"
+                },
+                {
+                  "text": "reportingDateTime",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": ". Se não, descartar",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0f70661a-0051-4e28-9483-3628eca5501a"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e59dc5d6-444f-4af0-a99a-056fcb66aef2"
+              },
+              "content": [
+                {
+                  "text": "Para o SLA de envio de reportes, confirmar que o envio dos dados relativos ao período de referência que consta em ",
+                  "type": "text"
+                },
+                {
+                  "text": "eventDateTime",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " ocorreu até D+1 às 08:00 (horário de Brasília, equivalente a 11:00 UTC)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "f7cbbede-ad15-47c2-a9ca-e6e5fc342488"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "7f9a34b7-fce9-485d-9719-9f715cd713f5"
+              },
+              "content": [
+                {
+                  "text": "Para ",
+                  "type": "text"
+                },
+                {
+                  "text": "paymentType",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " RECURRENT, validar que não há mais de 60 ",
+                  "type": "text"
+                },
+                {
+                  "text": "paymentIds",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " por ",
+                  "type": "text"
+                },
+                {
+                  "text": "consentId",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "s, independentemente do modelo de recorrência definido no consentimento. A data do último pagamento agendado não pode ultrapassar o correspondente dia e mês do segundo ano subsequente à data de criação do consentimento (Ex.: consentimento criado em 15/03/2026 admite agendamentos até 15/03/2028)",
+                  "type": "text"
+                },
+                {
+                  "text": ". ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "Se houverem mais de 60 ou a data do último pagamento não estiver de acordo com a regra, ingerir e criticar. ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "b58aa158-ea33-4155-bc0c-614b014e0b52"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "327716bd-fc6a-40b1-b4a2-c55aba19d60b"
+              },
+              "content": [
+                {
+                  "text": "Verificar se o campo ",
+                  "type": "text"
+                },
+                {
+                  "text": "status",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " for preenchido com RJCT (Rejected), validar que o campo ",
+                  "type": "text"
+                },
+                {
+                  "text": "statusReasonCode",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " contém um código válido conforme definido em ",
+                  "type": "text"
+                },
+                {
+                  "text": "rejectionReason.code. ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "Se não, ingerir e criticar",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "75abc02d-ad7d-40b8-a3e1-61b309bc6bd1"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "2d5e4645-ab5b-49d0-b79b-aa655688e1b2"
+              },
+              "content": [
+                {
+                  "text": "Verificar se o campo ",
+                  "type": "text"
+                },
+                {
+                  "text": "status",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " for preenchido com CANC (Cancelled), validar que o campo ",
+                  "type": "text"
+                },
+                {
+                  "text": "statusReasonCode",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " contém um código válido de cancelamento conforme definido em ",
+                  "type": "text"
+                },
+                {
+                  "text": "cancellationReason",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": ".",
+                  "type": "text"
+                },
+                {
+                  "text": "code",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " Se não, ingerir e criticar",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0803c768-29e3-4392-9d08-a186ea58c2ad"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "18dbde67-4253-428f-a703-bd43f55fd110"
+              },
+              "content": [
+                {
+                  "text": "No GET, garantir que o ",
+                  "type": "text"
+                },
+                {
+                  "text": "reportId",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " fornecido pertence à instituição autenticada (por meio do ",
+                  "type": "text"
+                },
+                {
+                  "text": "token ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "de acesso)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "1860272b-56ef-4c87-9260-8ae23adea62b"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "fec03e5d-8126-477e-bba0-1393faa2cfea"
+              },
+              "content": [
+                {
+                  "text": "No POST, garantir que o limite de envio por requisição seja respeitado, com um máximo de 5.000 registros por requisição",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "85130e17-bdc0-4a00-8f39-ce60c68c76fa"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "52f7c47c-a926-45a9-a232-7ff9bdff6449"
+      },
+      "content": [
+        {
+          "text": "Diagrama de relacionamento",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "64a3ba9d-4da3-43ae-8f0b-b2932358ad8c"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "baecc56d-d57e-4f10-807d-4b02f22dfb87"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "c2cf80b0-afe7-450a-aacb-0a7f9c34a4a3"
+              },
+              "content": [
+                {
+                  "text": "reportId ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "(interno - único por requisição)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "63ba2f42-032d-4735-9364-d89728767f3d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "14e31ae0-599f-4f2c-889f-18345f36af97"
+              },
+              "content": [
+                {
+                  "text": "reportingDateTime ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "(interno – único por requisição)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "1f3c9ad6-ccc6-40c3-a852-b8884ce9f9eb"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e723ff28-7eb0-454f-a638-0f03bf7f52d0"
+              },
+              "content": [
+                {
+                  "text": "eventDateTime ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "(pode ter múltiplos - referente a alteração do ",
+                  "type": "text"
+                },
+                {
+                  "text": "status",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": " para cada pagamento reportado)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "69f8f34c-33b9-404b-a8b2-1cb7e7a5778d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "c95f7ab0-26a7-414b-a63e-d43c29e9b230"
+              },
+              "content": [
+                {
+                  "text": "└── ",
+                  "type": "text"
+                },
+                {
+                  "text": "clientOrgId ",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "(pode ter múltiplos)",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "5dc0534e-c8aa-43d6-859e-9d912b9d5f2c"
+      },
+      "content": [
+        {
+          "text": "             └── ",
+          "type": "text"
+        },
+        {
+          "text": "paymentType ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": "(múltiplos por clientOrgId - IMMEDIATE, SCHEDULED, RECURRENT, etc.)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "8e4a8dca-0c2c-4b99-b51b-2e371e495e93"
+      },
+      "content": [
+        {
+          "text": "                     └── ",
+          "type": "text"
+        },
+        {
+          "text": "consentId ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": "(múltiplos por ",
+          "type": "text"
+        },
+        {
+          "text": "paymentType",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ")",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "c2b6a419-6258-4bd2-91a5-6bf22aee7020"
+      },
+      "content": [
+        {
+          "text": "                             └── ",
+          "type": "text"
+        },
+        {
+          "text": "paymentId ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": "(múltiplos por consentId, até 60 para RECURRENT)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "67a725e7-a9b8-45da-b6b0-c2cf9737c90b"
+      },
+      "content": [
+        {
+          "text": "                                      └── ",
+          "type": "text"
+        },
+        {
+          "text": "status, statusReasonCode ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": "(específicos para cada ",
+          "type": "text"
+        },
+        {
+          "text": "paymentId",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ")",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "mediaSingle",
+      "attrs": {
+        "layout": "align-start",
+        "width": 760,
+        "widthType": "pixel"
+      },
+      "content": [
+        {
+          "type": "media",
+          "attrs": {
+            "width": 1645,
+            "alt": "image-20250819-162819.png",
+            "id": "abc86adf-5dbe-4227-852b-bf46f8d77682",
+            "collection": "contentId-1215954945",
+            "type": "file",
+            "localId": "3aebdddf-da68-48aa-9ef9-f22dadc4153e",
+            "height": 584
+          }
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "156e2b6c-69b7-4348-98fd-215a14ee2193"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "98f0cd11-7351-46be-a3e4-0c214eb474cf"
+      },
+      "content": [
+        {
+          "text": "Documentação da API",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "50428f3f-f8ab-4de7-a701-bf07cb9cbff9"
+      },
+      "content": [
+        {
+          "type": "inlineCard",
+          "attrs": {
+            "localId": "88e140f9-c112-447e-9246-29505d6eadbc",
+            "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1062109185"
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "6c871a5c-3644-4b53-948b-9f0f4e290456"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "5ca9f14a-b930-4d53-a341-3150e06d225a"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "62b2263b-8e62-4828-acef-52402e2243e6"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,2890 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "baf119db-fd77-4e9a-b834-8d5d419995be"
+      },
+      "content": [
+        {
+          "text": "v 1.0.3",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "b2c03fdf-4371-441f-920b-53b3602df70c"
+      },
+      "content": [
+        {
+          "text": "Guia de leitura",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "orderedList",
+      "attrs": {
+        "localId": "b0df8f19-0af2-48b8-b2f0-b1308ace46c7",
+        "order": 1
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "ffcdd7d8-ccce-4a16-ab92-30665164cac4"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ab041ca4-d1c3-4d1d-b1d3-9c404e727b04"
+              },
+              "content": [
+                {
+                  "text": "Se o campo não está listado, é porque não existe a obrigatoriedade de enviá-lo.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "a2a6fae4-b635-499d-809c-c6fd100c092f"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "6e255f31-8582-42d0-8578-df8f0ec2cbf9"
+              },
+              "content": [
+                {
+                  "text": "Nos endpoints, a referência “v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "” indica que se aplicam às versões listadas na coluna “Versões”. Por exemplo, Endpoint “open-banking/automatic-payments/v",
+                  "type": "text"
+                },
+                {
+                  "text": "x",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "em"
+                    }
+                  ]
+                },
+                {
+                  "text": "/recurring-consents/{recurringConsentId}” e Versões “v1 v2” significa que o endpoint é válido para as versões 1 e 2. ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a1ace8e3-c79f-4904-8c22-2fa7f7ad5cc8"
+      },
+      "content": [
+        {
+          "text": "Dica: para rolar a tabela horizontalmente, segure SHIFT e utilize o botão de rolagem do mouse.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "63e951e0-47fb-47dc-bdad-216a21000b06"
+      },
+      "content": [
+        {
+          "text": "Dica: não existe a opção de exportar as tabelas para Excel, porém pode-se selecionar o conteúdo da página com CTRL+A, copiar e colar no Excel. ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "localId": "dc484a3a-d9c7-4bdb-8500-c265e053331e"
+      },
+      "content": [
+        {
+          "text": "Segurança",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "75d5a1fe-7c33-4d45-878a-5ff9c53a864d"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "67967d9e-4ea5-4536-ac4d-b7132074e682"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "c5e6002a-d5ed-4a80-a8c3-553159aa1fa4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "99982c317f34"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "ee987dfc-376f-4f89-8c78-ac41ab44923e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1621ab847c05"
+                  },
+                  "content": [
+                    {
+                      "text": "Grupo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "b3c2dd96-caef-4c61-9573-ab6e21598eba"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5e08a8f5-a7e0-4de5-af79-535185a07b7b"
+                  },
+                  "content": [
+                    {
+                      "text": "Definição",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "21b8959e-c6ca-4976-9302-5730bf4696f8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "44b16dea-f3fb-40d4-bd49-12b8f36bc4f9"
+                  },
+                  "content": [
+                    {
+                      "text": "Regra de preenchimento",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "ad19716e-0715-46b3-99be-31dea29112a2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1ece1b1e-7918-4f8c-ad11-9c9d6765ef00"
+                  },
+                  "content": [
+                    {
+                      "text": "Tipo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "03394c7c-5758-42a3-99a4-28328c4dc4fd"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1a717e3a-5a33-49a1-839a-d1ec19fa1b5b"
+                  },
+                  "content": [
+                    {
+                      "text": "Roles",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "695148ad-b328-405c-84f0-f1c5779ed071"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2373f381-2dbc-4fc2-8beb-6670751d4ee7"
+                  },
+                  "content": [
+                    {
+                      "text": "Http code",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "0dce6346-5351-4343-85b7-71b86f79b5cd"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b0788f52-96cb-4e5a-a10c-2c611e9b6d07"
+                  },
+                  "content": [
+                    {
+                      "text": "Métodos",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "e509c90c-7461-4dc4-8b60-f7f4f50bb767"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fb4bd78d-6c6c-442e-96b2-8d557fb9ee27"
+                  },
+                  "content": [
+                    {
+                      "text": "Domínio",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "0c892521-ea53-4c8d-b8bd-793705a76ea4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5a404ca0-b1d2-4272-8950-3812d7954c2e"
+                  },
+                  "content": [
+                    {
+                      "text": "Endpoints",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "2596562c-fcdc-4efa-91ea-6bc98754bc69"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5015406e-8e50-4fdd-8126-c2e49551e882"
+                  },
+                  "content": [
+                    {
+                      "text": "Tamanho máximo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "a3ad1ffe-e217-4d16-b9a0-c049d3f71595"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fa5f9d04-e67a-476f-bdb2-21fb4ed50628"
+                  },
+                  "content": [
+                    {
+                      "text": "Padrão",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "e9bc75e2-ab01-4472-8f89-f78649ef7d43"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c1aac504-71f2-4241-bc2a-24b0317b25a9"
+                  },
+                  "content": [
+                    {
+                      "text": "Exemplo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "cff6b97c-5e5d-45be-ac57-f956f928d5fd"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "575a7cd3-acfb-4884-8ba4-e633b3ba93c7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a4eb38c7-4736-44b2-886a-be0cb10f2135"
+                  },
+                  "content": [
+                    {
+                      "text": "consentId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "3a0a35b8-15b8-4c72-adca-82e767958bd4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5a323aa6-52e5-4249-90bd-667ad0667496"
+                  },
+                  "content": [
+                    {
+                      "text": "Token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "374d1bb6-17a5-441b-a79f-d1922b9896d1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "24c45620-cb81-4e95-a1c8-3f12a998a1f6"
+                  },
+                  "content": [
+                    {
+                      "text": "O consentId é o identificador único do consentimento e deverá ser um URN - Uniform Resource Name.  ",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "a87606ee-e414-4240-ae58-5110826fa013"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3bde7b75-4444-4585-a4de-c36dc794f008"
+                  },
+                  "content": [
+                    {
+                      "text": "Deve ser preenchido com a mesma string obtida no campo .data.consentId retornado após a chamada inicial na API “POST /consents”",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "*Ao reportar o uso de um endpoint /token, o identificador único de consentimento só será reportado nos casos em que \"grant_type\" é do tipo \"authorization_code\" ou do tipo \"refresh_token\"",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "6bf3eb75c1fe"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "38c77bf45a17"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "356f1a59-aff5-4e9b-8d53-16d56a949515"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "32eafe19-5dcc-480f-bd91-edc6a41f9379"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "41aa7568-6341-43ec-9daf-c69966ea3c30"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5378aac2-fa5c-4140-ad24-7b3b52a89d21"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos menos 4xx e 5xx",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "27975d83-7f89-467d-b325-f69a4ab658ea"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "97cd302e-ef66-4321-abfe-72be5c221e85"
+                  },
+                  "content": [
+                    {
+                      "text": "POST",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "9057b0c4-1d88-4c3f-a576-8b55aafe2d9b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2dfb6ef2-b202-415f-8b06-a8981be6c000"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "ebfd0038-83d4-4d0e-a518-b1a4655cda9a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "93124e7b-fb43-4ca5-bd96-94244db08950"
+                  },
+                  "content": [
+                    {
+                      "text": "/token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "38464427-e83e-4e0a-9a43-7243eb10c114"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "43bb0b3d-6e7f-4d56-8746-161f1a5d518e"
+                  },
+                  "content": [
+                    {
+                      "text": "100",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "0df4b9ae-9b3e-4302-a499-58e23018ea8d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2fd40ec9-12bb-4dbc-8422-238da154d687"
+                  },
+                  "content": [
+                    {
+                      "text": "^urn:[a-zA-Z0-9][a-zA-Z0-9-]{0,31}:[a-zA-Z0-9()+,-.:=@;$_!*''%/?#]+",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "dde99931-ed06-4fb5-a9e5-1acea9bede86"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3beb311f-14ae-418d-bdb5-cee9283731a9"
+                  },
+                  "content": [
+                    {
+                      "text": "urn:bancoex:C1DD33123",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "dbd9e94c-59da-4ac5-9c7b-bd85a6c69201"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "296d0648-f251-4661-a933-332f4c458a9e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e70a5ed0-b084-42c0-8965-0d94b1a61b7a"
+                  },
+                  "content": [
+                    {
+                      "text": "enrollmentId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "9c8797d0-1f8e-428a-bcb7-4635daa2091f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "97a0eb1f-18c7-4326-b8e3-b8b10f569083"
+                  },
+                  "content": [
+                    {
+                      "text": "Token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "56bd6fc6-c3da-441d-90fa-3d3889f25dba"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d39bf453-ff50-46e3-9391-84d6df5972db"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador usado para registrar uma jornada ou um vínculo inicial",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "33c3f974-be16-4546-ba92-d6ca3c0edeac"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "027eb131-e0e9-4541-b924-1c8e546bd67e"
+                  },
+                  "content": [
+                    {
+                      "text": "Deve ser preenchido com a mesma string obtida no campo .data.enrollmentId retornado após a chamada inicial na API “POST /enrollments\". Ao reportar o uso de um endpoint /token, o identificador único de consentimento só será reportado nos casos em que \"grant_type\" é do tipo \"authorization_code\" ou do tipo \"refresh_token\"",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "3062e852620a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "efe6e6281cb7"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "655df694-8bd9-44b7-8679-5051a21fb381"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e70d2361-15c8-4dc0-8e63-137981ae2a00"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "b3971eae-d667-448f-99ce-c98486281f3d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a67b7eb9-2366-4512-bac1-c88ff5c8cbd2"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos menos 4xx e 5xx",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "a9a5d338-f3c1-4db6-a9d6-f4e3cacffdd4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5baf5294-1739-4cbc-aff3-429fc9c8315d"
+                  },
+                  "content": [
+                    {
+                      "text": "POST",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "4480ca5d-e8b2-4aef-8bdb-2b4e1818c5d3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a2c3aee4-613f-4055-ba77-e80483714b2a"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "2af6df55-51e8-429a-8462-af9b2da8a93d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d2f247e3-38e8-4919-ae6b-3a904684f820"
+                  },
+                  "content": [
+                    {
+                      "text": "/token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "261ad913-c953-4191-b17a-330f2128422f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "da3fdf84-e187-499e-99eb-25c00858e9ea"
+                  },
+                  "content": [
+                    {
+                      "text": "100",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "0633c54d-196f-4eb1-8363-2c9b18669e8d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5e48fde3-eb6e-48db-b42b-5615786eecf7"
+                  },
+                  "content": [
+                    {
+                      "text": "^urn:[a-zA-Z0-9][a-zA-Z0-9\\-]{0,31}:[a-zA-Z0-9()+,\\-.:=@;$_!*'%\\/?#]+$",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "5e13b6f5-254f-4aa5-b8d0-5cba0d4f6b7c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "000dfe3d-58e2-423e-957b-7d2f4ffb68d5"
+                  },
+                  "content": [
+                    {
+                      "text": "urn:bancoex:C1DD33123",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "c702dd18-0f2a-4549-8fb6-886e371329e0"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "2d6785e2-22a8-419e-84de-4aa2ac48800e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "bcbbe3fe-183a-401c-aef1-2ebb2b79cb55"
+                  },
+                  "content": [
+                    {
+                      "text": "grantType",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "d31fe1cc-a329-48f7-941e-34159ebebfeb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "008791f2-c1f2-4107-8a90-afaf14da2a7c"
+                  },
+                  "content": [
+                    {
+                      "text": "Token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "f01a7392-a09b-4a49-8a68-28905d0adcb8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8ef00cf9-0a64-40bd-899a-bf42419c2be0"
+                  },
+                  "content": [
+                    {
+                      "text": "Informa o tipo de concessão (grant type) utilizado em uma solicitação",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "d6750cfe-7510-4ad8-82c7-b3394e6375d7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3970da95-5361-4e8f-85f4-8dc2e9468809"
+                  },
+                  "content": [
+                    {
+                      "text": "Deve ser preenchido com a mesma string enviada no campo \".grant_type\"",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "AUTHORIZATION_CODE:",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " Utilizado na autorização de acesso a um recurso por meio de login de usuário",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "REFRESH_TOKEN:",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " Utilizado para obter um novo token de acesso quando o token anterior expira",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "CLIENT_CREDENTIALS:",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " Utilizado na autorização de acesso entre aplicações onde não há a figura do usuário",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "6673270ed57b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ae5dbfd1f84c"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "9d614b50-a7ad-4740-a348-60740be25cd7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "dbbc15f2-9b52-4837-b62e-3a60a127ffdc"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "9edf09a3-02d2-451c-9eaa-ea0d2bba3f3e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "85312c0f-d861-4d26-a82e-107067bd4ffc"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "0fae9803-78ae-49fe-ad77-e3847ca94a20"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fee277b8-24ab-49ba-b95e-4119355cd665"
+                  },
+                  "content": [
+                    {
+                      "text": "POST",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "b51b7ec8-a8e3-453b-9789-0854d9e1d1ab"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4d64c221-729f-4275-8be8-4db13b1f3155"
+                  },
+                  "content": [
+                    {
+                      "text": "AUTHORIZATION_CODE, REFRESH_TOKEN, CLIENT_CREDENTIALS",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "2a69a708-ab5d-49a4-8fe9-320c00e575df"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c350a6dc-a57d-4bd9-8b6c-d5417456e75d"
+                  },
+                  "content": [
+                    {
+                      "text": "/token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "ef4836d8-c56e-4db4-8ead-b358d5749b03"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "604ac384-60da-4b1d-ac29-7e0bbdd70695"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "fc69b575-0c2e-4f3e-8a81-7b091b44748c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a894863c-6a00-4bfe-89b7-d55816c75dea"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "e0156889-cb35-4c2a-96aa-1083f52d8cb9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6196752d-b4ab-45af-8da5-92c29ad3326e"
+                  },
+                  "content": [
+                    {
+                      "text": "AUTHORIZATION_CODE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "d43f8b50-b98f-421d-a239-7a6642cbb35e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "b9d0451d-d97e-4a6e-926a-13c5f4ae18a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "da9aa180-212b-4d28-8917-158e5de893c2"
+                  },
+                  "content": [
+                    {
+                      "text": "tokenId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "fa0b06af-0b19-4578-99a2-d1be4ab12fe2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "835d932c-41c9-48d7-9411-61b739732279"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "bc23176b-a7d6-41fd-9c52-77f14d1b9da8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "75b5f48b-eeb7-4c05-8bee-4a2bf0684172"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador único e criptograficamente seguro do token utilizado no consumo da API.",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "A implementação do tokenId preencherá a lacuna de rastreabilidade, permitindo vincular a emissão de cada token (incluindo os de CLIENT_CREDENTIALS) às suas respectivas jornadas, mesmo quando múltiplos consentimentos forem iniciados por um único token. Isso resultará em uma visão mais completa da jornada do token, aprimorando a capacidade de rastreabilidade e análise operacional para as instituições e do ecossistema",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "ce0f33c6-daaf-43a6-8573-2a26518d9f29"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "53f04fb5-ed37-4394-a6bb-776f472126d9"
+                  },
+                  "content": [
+                    {
+                      "text": "O tokenId será gerado pelo cliente (role CLIENT) no momento do reporte para a PCM, aplicado um hash SHA256 sobre o token recebido e um Pepper (segredo) gerenciado internamente pela instituição. Este tokenId deve ser reportado na PCM, complementando as informações já existentes de grant_type e consentId (onde aplicável). Para garantir a robustez criptográfica do hash, o Pepper utilizado deverá ser um valor aleatório e criptograficamente forte, gerenciado internamente pela instituição. Recomenda-se um tamanho de 128 a 256 bits para o Pepper, aplicado no cálculo do tokenId, como por exemplo, SHA256 (token + Pepper). O tokenId será composto pelos 72 bits iniciais do hash Base64URL-safe encoded. ",
+                      "type": "text"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1b3850c3-1e84-41f4-89b7-f8c376b6fab4"
+                  },
+                  "content": [
+                    {
+                      "text": " ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "Importante:",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " O tokenId será gerado apenas quando o token for recebido com sucesso na resposta do POST /token. Em casos nos quais a requisição ao POST /token resultar em erros 4xx ou 5xx, o token não será obtido e, consequentemente, o tokenId não poderá ser gerado. Nessas situações, o campo tokenId deve ser omitido do reporte à PCM.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "739d9f6d49c4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1b33cbe0effd"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "39a03eda-c5c4-46ca-8b93-706dae595f07"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "0227180d-591f-4b8b-a350-132a07c0e4df"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "686790a2-875a-48e9-9ad0-5c397f865e3e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a8dc1bfd-131c-42f6-b53b-d3b67e54c802"
+                  },
+                  "content": [
+                    {
+                      "text": "200",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "5d05a52b-4d6a-4f65-a4e9-0c9a2c430ba5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e3011efc-0c23-46d0-8c23-0d764fd89d93"
+                  },
+                  "content": [
+                    {
+                      "text": "POST",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "ab5cc6c5-1064-4cfb-bd61-abbe25644d47"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d19e230b-58a0-4fe5-a144-4cb85613ec4c"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "81c739c0-2232-4e17-be20-9fb49e008a5f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "227097a2-c296-4598-a0ef-e2e88149010a"
+                  },
+                  "content": [
+                    {
+                      "text": "/token",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "2d6a71c3-86be-4ffc-a4d0-b937f65aa470"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1276a05d-908e-4a6e-b3ef-0fd67cb750df"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "05844c1b-d00a-47a8-bd96-853ffd23d0b5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "19a011ad-b9eb-45d7-b8e0-8bcb05bdf309"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "683c1e00-23b1-459d-92be-3b58d9a518cc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "68820628-674f-42b5-a792-7322640b2c4e"
+                  },
+                  "content": [
+                    {
+                      "text": "Dados de entrada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "* ",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' (JWT completo)",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "* Pepper: '[valor secreto da instituição]'",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Processo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Concatenar: token + pepper",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Hash SHA256: da string concatenada",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Truncar: primeiros 72 bits (9 bytes)",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Codificar: Base64URL-safe",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Resultado",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "{",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "    \"additionalInfo\": {",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "        \"tokenId\": \"c9ng8aKzxNXm\"",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "    }",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "a293796f-ca47-405e-a48d-474dcd9883ba"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "356644b3-6383-41c9-8265-f5a7b2ded3e6"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f7ba327c-a686-40f0-bce6-8414d3bb4968"
+                  },
+                  "content": [
+                    {
+                      "text": "webhookEnable",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "c02dc6f8-ce12-4dfe-a29f-45f02533507c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f4b0adfc-48b5-4891-9aa7-0fe69e02f28f"
+                  },
+                  "content": [
+                    {
+                      "text": "DCR/DCM",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "26e8c24d-162b-4e65-882f-554638a05829"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "faa9fa9e-eec6-441a-aad9-ac65fc6a74d4"
+                  },
+                  "content": [
+                    {
+                      "text": "Indica se há URLs de webhook configuradas em uma requisição.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "58d2d76e-f59b-4e77-a525-4109b7ec8527"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c0273359-59ce-4730-8f19-5cff7a79b30c"
+                  },
+                  "content": [
+                    {
+                      "text": "Deve ser preenchido com o valor string TRUE caso haja pelo menos um item indicado na lista do campo \".webhook_uris\" no payload, caso contrário deverá ser preenchido com a string FALSE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "19e2b495d350"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3bb9fe01b945"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "85e3f23c-4310-4010-a686-45cca36b95f9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "40b6a3dd-e5fa-47ce-87ea-c023d3a7ef78"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "cba0e2bb-3977-4e8f-998c-f2e7c0366c32"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d4ac4bf3-613a-4a5f-aa81-7e927d839978"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "174d37b1-b811-4467-aead-d46c82d3f0df"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "63ae0eba-0c2b-44fd-973d-213fa3ae5878"
+                  },
+                  "content": [
+                    {
+                      "text": "PUT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "739f3dd3-a0da-4f26-940e-31565cdda3ba"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "26e50998-71f6-4c97-881b-ebdca0035dea"
+                  },
+                  "content": [
+                    {
+                      "text": "TRUE, FALSE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "a2631e12-b76f-445e-a4fd-9eb154b5fc88"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "47f57fdb-90c7-4901-90af-f4e03b837441"
+                  },
+                  "content": [
+                    {
+                      "text": "/register/{clientId}",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "ebe5f695-0540-48a8-be58-d22b08d663fd"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "bc1bbf31-bd60-4d0a-9362-6db772dc81e3"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "67ee934c-7e0f-4f1c-8a21-f02044c47045"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "288aa762-3365-4d58-86e3-4afe62f71637"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "5213895f-84f2-455b-a8cf-747588285863"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "59b84dfc-b7aa-4d09-86bd-7c6b08ab270b"
+                  },
+                  "content": [
+                    {
+                      "text": "TRUE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "7d254214-1455-4a2a-b13d-eb299b07d3de"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  257.0
+                ],
+                "localId": "89fda2df-9e5e-4c8d-aeb9-277a6d4df273"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d1b05e3c-1e6a-47ab-b9d8-216ed77623ba"
+                  },
+                  "content": [
+                    {
+                      "text": "webhookEnable",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  224.0
+                ],
+                "localId": "7c150fd1-2544-4bfd-a8ec-a29904e70dc9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ee960dc3-65b5-43bc-bfea-cc0453e6b88d"
+                  },
+                  "content": [
+                    {
+                      "text": "DCR/DCM",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  513.0
+                ],
+                "localId": "2131c1e4-357a-4235-a95f-c356b7ee5ea1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "9b88db76-92a4-4fb9-ba56-b7084d732cbc"
+                  },
+                  "content": [
+                    {
+                      "text": "Indica se há URLs de webhook configuradas em uma requisição.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  1038.0
+                ],
+                "localId": "fd84a5ae-1fee-45f2-a583-aa4991cd3da0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a0c35519-4fcd-46b6-9622-32e2d614eb1e"
+                  },
+                  "content": [
+                    {
+                      "text": "Deve ser preenchido com o valor string TRUE caso haja pelo menos um item indicado na lista do campo \".webhook_uris\" no payload, caso contrário deverá ser preenchido com a string FALSE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  140.0
+                ],
+                "localId": "46cbdf1278bb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "831d56957f3e"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  135.0
+                ],
+                "localId": "95ef41b7-460e-434b-8f80-8a101ca717b8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "12802a2a-a986-4acd-8aae-89c9ed38ccf1"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  244.0
+                ],
+                "localId": "751e1924-5683-4fdb-8aae-3c336d7e6974"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c8ddacf4-3349-4bf9-b66a-46187d8aeedf"
+                  },
+                  "content": [
+                    {
+                      "text": "Todos",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  166.0
+                ],
+                "localId": "8265d156-696a-433b-b9cd-8c3b2f46ea30"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "540a7e7e-dde9-4230-8d96-2a40db92137a"
+                  },
+                  "content": [
+                    {
+                      "text": "POST",
+                      "type": "text"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a8682908-8200-4413-970c-c861b048bc4d"
+                  },
+                  "content": [
+                    {
+                      "text": "PUT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  648.0
+                ],
+                "localId": "d590ef9b-7d20-46ca-95c9-fafbf5263021"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "25b679f0-f929-40af-8159-2c3cfe8f82ea"
+                  },
+                  "content": [
+                    {
+                      "text": "TRUE, FALSE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  343.0
+                ],
+                "localId": "e27cb44e-55cb-41c5-acb4-6c5eebb85525"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b7f7684f-dbee-462b-bda8-ff0983d40a90"
+                  },
+                  "content": [
+                    {
+                      "text": "/register",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  169.0
+                ],
+                "localId": "4b29bdab-8f60-4e13-b9d8-f4acb06332fa"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "24d2129b-2715-4243-9d12-436c0cdb7ce6"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  436.0
+                ],
+                "localId": "92f8fb3c-be69-4480-a0b8-80efb7a16f86"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "acbf4ddf-7ce0-4808-8776-92e74595b1f6"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  577.0
+                ],
+                "localId": "b7980862-6c85-4493-91bd-0ffd76634d2f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8a434d33-677f-408c-af45-0ce9971817cb"
+                  },
+                  "content": [
+                    {
+                      "text": "TRUE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2550a602-9e08-4244-8cb9-b3395a76fbe9"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,3441 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "e6710044-2e1c-4669-94c7-8b16a375ba45"
+      },
+      "content": [
+        {
+          "text": "v 1.0.3",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a3f7a9a8-3c40-4dac-8872-7e3058a7238b"
+      },
+      "content": [
+        {
+          "text": "Objetivo desta página",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "84f22e2f-b9f1-4b0d-ba35-94a3820875f6"
+      },
+      "content": [
+        {
+          "text": "Demonstrar funcionalmente as regras de descartes de reportes realizados na PCM. Estas regras são utilizadas para aberturas de tickets e monitoramento através do dashboard de Monitoramento Operacional.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "32e1bb93-0827-4523-bdcd-a3c4fe3e8080"
+      },
+      "content": [
+        {
+          "text": "Dica: não existe a opção de exportar as tabelas para Excel, porém pode-se selecionar o conteúdo da página com CTRL+A, copiar e colar no Excel. ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "localId": "23f10670-b19f-4920-ad5a-987310546c79"
+      },
+      "content": [
+        {
+          "text": "Private API - Pagamentos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "9c841385-613c-4172-83ef-e4182d52a3b3"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "3a90079e-a9fc-4bed-9f4e-4045435ecb50"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "67fc1ae1-fda8-40ce-ace7-36b9f7d1d813"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7deb7af1-cdab-4894-8258-85fad3cb3cd8"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "background": "#4c9aff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "a3976cb9-cd9c-4b6a-949d-0c85fc5ade83"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d8f782c6-ba39-4e63-a7fd-f3f0616520a2"
+                  },
+                  "content": [
+                    {
+                      "text": "Regra",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#ffffff"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "11bb6076-60c7-42ce-b63e-6e3e3c207bce"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "72ca31b8-8801-426a-aa56-23421869d11f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7355adf1-bfae-44c5-a6c3-6cb7e3a0bace"
+                  },
+                  "content": [
+                    {
+                      "text": "additionalInfo",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "609dcef4-2346-4a03-ad86-693883affc52"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e5ef8569-3493-45aa-a605-897b2fcc9ea2"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "f2f98754-c1d3-4c02-bfcb-9e6f5996ef1f"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "31344202-e45e-4e97-8f48-452965c635ab"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "167dda7d-4cc2-4fd3-bfe9-f8740cb8944a"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: additionalInfo: Required: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "additonalInfo não enviado; na ausência de additonalInfo, deve ser informada uma matriz vazia",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2c0f2dcc-ece2-40a7-8c40-04a791196826"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "cb46f10a-8049-4cfa-9884-f4a72a2d381e"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "f597cd4c-0d5f-44a5-b156-bf0ec27a230a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4de42d08-6688-40ed-af36-6314a1b67b16"
+                          },
+                          "content": [
+                            {
+                              "text": "additionalInfo should not be empty:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " additonalInfo vazio; na ausência de additonalInfo, deve ser informada uma matriz vazia",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7a7e2bef-a686-4f35-bf87-e3abfb21d3c4"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "485e5227-b52f-4a87-8786-7add77c573b5"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: additionalInfo: Expected object, received ‘xxxx’:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " tipo do campo additionalInfo inválido; esperado objeto",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "7bdcbfdd-9ba6-4aab-a075-e7abfb6a097e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "89a69275-6423-4a19-bcf4-9303da164baa"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "02fdab28-8b3a-420e-a7c5-25f66f203c7e"
+                  },
+                  "content": [
+                    {
+                      "text": "Campos additionalInfo",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "88a5c64b-a78f-4576-9925-90757da513a6"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f7339073-cd1f-4ee9-8b5c-73580bb07c03"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b1d667eb-5db3-41c1-8e52-4ea713f3b47a"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1dab2f1f-fc79-4c6f-ab0d-e0aa28e269b6"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "dc35d2bf-d4e9-45f2-a780-d544fb8552b1"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: Expected string, received ‘xxxx’:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " tipo do campo inválido; esperado string",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "06de8e04-6890-4ae0-a351-fcb806c8732c"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "dbb35271-33ac-4d94-bc42-b8e1a5b858f0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "430b4522-f9f7-4b75-9142-a06edd6e686e"
+                  },
+                  "content": [
+                    {
+                      "text": "clientOrgId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "ad26dd8f-46f5-435f-9fee-17304ac1a327"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2bbe8fc5-d852-40c2-9f1f-e3539497dd13"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "216095b3-80e1-44e1-9f35-16b00d504e8d"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "3e938ac8-ad1f-4d5e-a75e-45bd54f3c1ec"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "8fcc6e53-8751-4bf4-8860-ed644f36e31d"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: clientOrgId: Required: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo ClientOrgId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "94833d87-e3df-4998-8d94-52ba1db08e3e"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "41a87438-be2c-4abe-9adc-8c3f5a2e2aab"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property: clientOrgId or serverOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo clientOrgId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "130d0fdb-ef56-411b-9d72-cfad9be59273"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "e1ed9d25-6d0f-4f29-9148-5e960a564e8f"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "aa42fdce-60a2-40b9-8ae0-f7d2f21bf0e3"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0c14c95f-8063-47aa-a931-433cd69bcd58"
+                          },
+                          "content": [
+                            {
+                              "text": "clientOrgId 'xxxx' is invalid to role 'CLIENT': ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "clientOrgId informado é inválido para o role CLIENT",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2e672095-f68d-47f2-bc13-841a7561a34b"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "eaf4f7e8-cd6a-4169-80a3-1e5e94aa8f36"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid field type, clientOrgId must be a valid UUID:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " clientOrgId não está no formato UUID",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "ecb6d723-9cd2-4907-9b17-127d56ca0171"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "32ca222f-f6b8-4dcc-817a-fae4b6094c35"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: clientOrgId: Expected string, received null:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo clientOrgId inválido; esperado string, recebido nulo",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "a92de7df-cf54-4ad1-bce2-6fddd63fbe59"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b03b27d7-a93e-464a-8260-62125cb63880"
+                          },
+                          "content": [
+                            {
+                              "text": "Requester id mismatch with clientOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " clientOrgId informado no role CLIENT não é a mesma organização reportadora (PAR-100)",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "66cd2bd1-68f4-4ce6-a9e6-ea3a6f7d2cd1"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d144a79b-8efc-430d-8edd-d95f6beef147"
+                          },
+                          "content": [
+                            {
+                              "text": "Validation error: clientOrgId: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "conteúdo do campo clientOrgId inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "db2d6636b3e7"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d7a0a44d8c41"
+                          },
+                          "content": [
+                            {
+                              "text": "invalid value: Client organization ID not found:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " clientOrgId informado não foi localizado no Diretório Central",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "8b213cad-9036-4724-9edd-aaf83c4ecf45"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "a5bc8cfd-702f-4969-ab77-c3a82c5b521d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f2edc679-52a9-4039-99c9-6f80ab89f46f"
+                  },
+                  "content": [
+                    {
+                      "text": "clientSSId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "2047abd3-07f1-42de-a40d-738aa7816ca1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fbb1ea26-25fb-4b88-b6cd-01e9440c20a1"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "4448bbcf-6f1d-4559-a488-ee88db12a448"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e34792d4-81b6-4eda-af21-1957101ba744"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7399a90f-d14a-4538-a04f-808767656804"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: clientSSId: Required: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo clientSSId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "17bc7f2a-044e-454d-bdf0-69fd42f9ce0b"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "add94a59-bf63-45c1-ad33-c35292b1fc8f"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property: clientSSId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo clientSSId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3049c931-45b4-4a9a-8ee2-ae438a2750a6"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b7296aa2-862b-448a-a24e-f5be290e3453"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "d84ab64f-e75a-41e3-bd41-9fabbc095cd5"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0727710b-e4fc-4167-9a9b-92b496c571a6"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid field type, clientSSId should not be empty:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo clientSSId não pode estar vazio",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7f61baec-a66e-4563-84cf-412a07d53041"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "be67114e-4b1a-4025-8097-8a74bcd4d9be"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: clientSSId: Invalid uuid:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " formato do clientSSId inválido, deve estar no formato UUID",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "89390131-2d91-448a-b7eb-d099eb1389e2"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "31cdf533-e401-4097-99a0-204052f17d24"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: Unrecognized key(s) in object: 'clientSSId':",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo clientSSId inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "db8dafc4-4485-417c-86ba-e3e445b6fa60"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4ad2d30d-e98a-4644-ade3-7711354d9200"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: clientSSId: Expected string, received null: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "conteúdo do campo clientSSId inválido; esperado string, recebido nulo",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "35d6be51-21bd-44bd-b42d-21f1f559e70b"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "46868064-ebfe-4d6f-8bdf-35a4806c6f6a"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid value: Client SSID not found in combined org IDs:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo clientSSId inválido, não encontrado na combinação de org IDs",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "ff4c2db1-9855-4743-b475-3cc6d2477fa4"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "81c91c64-be32-4ff3-b8c9-b41bc7767393"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2be3c268-e853-4f11-9e40-d6e67efc2f7e"
+                  },
+                  "content": [
+                    {
+                      "text": "correlationId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "4c5cfd91-be7d-4cc2-b472-6c926458b48e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "473f9629-da58-4358-9581-7515340ea65c"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "aabcf60a-a04e-446b-b674-89e872141f93"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8e82a622-393e-4e1d-b1c2-5ffd61ee2f62"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3086e2ad-8dc5-45fe-b16f-4d84b32bef3c"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: correlationId: Invalid correlationId format:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " formato do correlationId inválido (não pode ter mais de 100 caracteres)",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "71342a65-7f8d-40bc-ba1b-41f38ba5cd51"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "718c22d7-f99b-45d3-94f4-b4b0acc31b9a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1cc8657f-dcdf-48a6-b0a3-d235cd57e09e"
+                  },
+                  "content": [
+                    {
+                      "text": "endpoint",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "dd16456d-f917-4055-a34a-4ed5906c9b1f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "9c0072cd-a4b9-47db-bba9-be86704af54b"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "093608cd-94e2-4ade-acbf-a8ebe0ab74ad"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2685a188-29a3-4597-a680-7a905ccebb68"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3d29e142-23cd-47c6-a0c5-718dcf6bfecb"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: endpoint: Required; validation error: undefined: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo endpoint ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c579aba1-3ea0-44c4-a8ec-be7fcf86ce26"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "039562fa-a954-4255-a253-7007ce491fb6"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "a2395cd6-5dcb-49b5-b946-312920b29bc0"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d1860ea7-e115-4a23-ad5b-ff7b9305fa9b"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property, endpoint can't be empty:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo endpoint não pode estar vazio",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "82b6291c-b262-4b7a-9dc9-7b9b5ff90d45"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "16c3e3c0-9f48-43ff-8a64-08e0d63864f1"
+                          },
+                          "content": [
+                            {
+                              "text": "Unlisted endpoint:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " endpoint enviado não é válido (consultar a tabela de endpoints aceitos pela PCM)",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "da78cef2-56c0-49da-a92f-373fe9c7b1ef"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "bbdf9859-e36c-4b56-ba71-4ea26b2ba0e3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2db77722-e702-4f0e-a430-fcce139e83b7"
+                  },
+                  "content": [
+                    {
+                      "text": "endpointUriPrefix",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "e4ec8b23-71a9-4022-8dd6-329607422f42"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "9721bcb2-7f63-47e5-843d-e632a27ee803"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "6cffb22e-4e55-4f6d-a978-1f8b6f6452d9"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1e19ba2a-160f-413e-a633-cf8abf028faf"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a8b0bdee-02a6-420f-8c02-f2620bda3099"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: endpointUriPrefix: Required:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo endpointUriPrefix ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a2bf9a7f-20d0-4054-93eb-adc502b0d2d2"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b89bc8dd-cf50-4079-b4cd-2635ac000fcc"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "41dc91b4-da75-45db-b5f8-4e1d0d184e23"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "62347605-a946-48f8-9163-5035541d91b9"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: : Unrecognized key(s) in object: 'endpointUriPrefix':",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo endpointUriPrefix inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "85781c08-3ba5-4e7d-ab18-7479c0239ca2"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "c05563a9-0ee9-4715-91e8-860e82fc4e9b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8ab6b335-2213-4ee9-9efe-025826b2b239"
+                  },
+                  "content": [
+                    {
+                      "text": "fapiInteractionId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "861d9407-fa33-4521-ab2f-4fde7c0c425a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f6fcfb51-9db0-40c8-be8e-10c8b5db6317"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "e7d2fd51-a063-4842-96e0-63a0649cd005"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "fd8f835b-c6b0-4e7e-8a84-5b1e0fb1d1ad"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "4b343411-fea7-4c1f-b6ee-045745414a5e"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid field value fapiInteractionId can't be empty for status 408 or 500: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "fapiInteractionId deve ser informado para status 408 ou 500",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "6330a3fc-1fc2-4daa-bf2c-b292c6e9067f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7de533d1-a4d1-48a4-bcee-ec2438665c1c"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property: fapiInteractionId is required: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo fapiInteractionId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "96b107c0-e69b-4821-897b-25ce00dc0ce7"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b1338a98-1eb7-4d8a-8f60-dd554dcd5ab8"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property, fapiInteractionId is not provided: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo fapiInteractionId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "bd31bda1-1cc6-410c-93f7-788bb95e3212"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "44b47ce2-b8f5-494e-a968-19dc8b645b27"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0023a09f-69d1-45f1-aa91-ab7173eee9fb"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "1212d0ea-4b73-4169-93b2-d9764e4a67a7"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: fapiInteractionId must match format “uuid”:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo fapiInteractionId com formato inválido (UUID) ou com menos de 36 caracteres",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "50f4adb2-de4e-4d1c-bb97-40bfd2ef9d7a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ce8198f9-1a56-4aa8-bc59-0b3facaef33f"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: : Unrecognized key(s) in object: 'fapiinteractionid':",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo fapiInteractionId inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "c787fcca-2aa0-4dba-854f-f35b8cd295da"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "de194c3b-3366-495d-9854-1f84b531ef37"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: fapiInteractionId mismatch. Ensure the ID is not \"00000000-0000-0000-0000-000000000000.\":",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " formato do campo fapiInteractionId inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "fb113417-5f5d-45be-8867-f90b0cc3da35"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ef215334-ab34-44d3-a67c-95e8a31585f1"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: fapiInteractionId: Expected string, received ‘xxxx’:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " tipo do campo fapiInteractionId inválido; esperado string",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "da163085-d4f5-402c-b8f4-60526620619e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "1eb08d95-4d7d-4aa9-af4c-02e5588324a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "29174ed3-be69-4896-9761-2fc413449e4e"
+                  },
+                  "content": [
+                    {
+                      "text": "httpMethod",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "3150e0a0-db8f-4328-8f1e-254f2515d357"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2331dbf2-1cbf-40bc-9d4e-d4fa82c0a236"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "50018c33-bc07-4041-9190-c8dfe317d17a"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "39d3a8a2-67b9-4777-8db4-5ade912b32ff"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "6b8c6699-91b0-4c52-bd97-d5060e6985e9"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: httpMethod: Required:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo httpMethod ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b98aa7dd-d951-468a-ae1f-5d7d37ae7c97"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "3252ed47-79b7-459f-873f-68df3dd9148a"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7d608538-ec4c-4073-b4bb-6524d11a33f0"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "e84473e5-d83e-48c2-9167-f098419a19b2"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: : Unrecognized key(s) in object: 'httpmethod':",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo httpMethod inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "717c22aa-1093-4308-8a6c-79ffd8458c40"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0c3a671e-1e39-4dc0-9332-94ef3c6f1cf5"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid value: httpMethod: Invalid enum value. Expected ‘GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', received 'HEAD’:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo httpMethod inválido, recebido conteúdo não determinado no enum do campo",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "456617ff-f966-4557-9b58-2fa742dd9b67"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "9f80a7c5-3940-49d3-9813-a05f1db4b019"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1a0c5913-639d-4b51-a3f4-057815915c4e"
+                  },
+                  "content": [
+                    {
+                      "text": "processTimespan",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "c8df4d87-a7d1-4f3a-9f6c-8a7716f97f4d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4b7b8fd0-b662-461c-bf89-32ce4b073dd4"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "06c597dc-867a-4d1c-9b8b-cc0db3b3b401"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8bab7aad-cb15-4783-8182-a4e712bd0d69"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "9a413811-e454-4c8d-8046-9597c6a34bfe"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: processTimespan: Required:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo processTimespan ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "52e3bffe-17a7-46d1-9738-1c0caacb40a9"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b3554fc5-40b9-46da-9247-d8fa908687cf"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "6c306964-cbdf-4bf4-a8a1-27fbbf9ec780"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5299eeea-2463-4970-83ad-8b88560a122c"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: processTimespan: Expected number, received ‘xxxx’: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "conteúdo do campo processTimespan inválido; esperado número",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "d6bc5c09-bced-48c9-b924-7b03a4ac3c74"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "23cbe6d6-9adb-4863-83f5-1e5dcb2f40f8"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid value: processTimespan must be greater than zero:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo processTimespan deve ter valor maior do que zero",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "9ebc1d05-7ff4-402e-8b93-752f189fc057"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "b5188849-6917-411f-8779-a291abbf7221"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "942dd01c-2635-4fda-b704-270cd3796990"
+                  },
+                  "content": [
+                    {
+                      "text": "role",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "340cc13b-715c-4a7f-b4e6-26a1bd06585b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "00e0df8f-f318-4dab-bec4-67d87d62c025"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "294127b6-2690-42e1-a1de-042dde2f100f"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2674250e-f7b1-4d74-8966-a746ecffcdd1"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b0552545-9791-4b32-bc7f-dd053d48670f"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: role: Required",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo role ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "42c51ced-f051-4f9e-b5db-1910bd0ba145"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "4bcfd256-dbdf-4166-9352-2dd58eeed75a"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b3bdfe31-9224-44b4-96e2-e990a63a604a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "2e8cfd85-d8c7-4f3b-adf2-ce0887a2ad76"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid value: role: Invalid enum value. Expected 'SERVER' | 'CLIENT', received 'xxxx': ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "conteúdo do campo role inválido, recebido conteúdo não determinado no enum do campo",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "049e021a4335"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "23d2d0483ec5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e1fe359c3a94"
+                  },
+                  "content": [
+                    {
+                      "text": "rp (additilonalInfo)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "e5d4a55b32aa"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6ea26889c505"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "007e8892-ea30-480d-b6f0-ae83c43b837d"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "3798a8d7-8757-4f22-b268-d40bed960316"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ae5e86a1ce8d"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: additionalInfo.rp: Expected string, received ‘xxxx’:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " tipo do campo rp inválido; esperado string",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "a81d22ac-3226-413b-a6e1-4dd989310ea8"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "ff3c5171-d300-4f5d-bb13-9049ed7f327a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "87837dcf-346c-44d0-b00a-92960812d3a3"
+                  },
+                  "content": [
+                    {
+                      "text": "serverOrgId",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "a8a118d1-f595-4e2d-9278-d54f3f6b2c53"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fe3fc967-49dd-4a0c-8dd5-f8ca7d21c8d7"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "02540411-10f4-4b38-b3ac-066df7edc116"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "5265c605-9863-4b1a-be44-3707fb0c45d7"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b3124574-40f6-4740-999f-f1c3cd11fd0e"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: serverOrgId: Required; missing property: serverOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo serverOrgId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7b3086cc-5114-4178-bb39-4b0ef049697a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "e6c23cae-5086-438d-af6f-02268939b419"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property: clientOrgId or serverOrgId",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": ": serverOrgId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "c4647255-4210-4b49-8d75-96bee677e4dd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "05084c3c-5cbf-44a2-bfd8-fd874b9487e7"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property: serverOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo serverOrgId ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "16eb016f-257e-4121-b212-ff1c80275200"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "046636be-3705-44de-8f1d-4f5cd1d9d92e"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e9ac4fb7-cbc2-4c32-985c-a7511f7110f8"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "19e7ccf6-9577-4e72-ad06-eb48c5805229"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid field type, serverOrgId must be a valid UUID:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " serverOrgId não está no formato UUID",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "cca599b6-1326-4c22-be85-83b3d8cb3d4a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "243e96b7-cfeb-4614-95e2-f47035cca6dd"
+                          },
+                          "content": [
+                            {
+                              "text": "Requester id mismatch with serverOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " serverOrgId informado no role SERVER não é a mesma organização reportadora",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "edc7bd42-0c58-4eae-9267-6a7fe0bf3972"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "c607c595-7f2c-4f9c-84f6-bff227c62172"
+                          },
+                          "content": [
+                            {
+                              "text": "Requester mismatch: serverOrgId:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " serverOrgId informado no role SERVER não é a mesma organização reportadora",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "03975daf-2b97-453c-b139-9cdec2a7db97"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3b0ee307-1a4d-4f91-883c-35a83efa3aac"
+                          },
+                          "content": [
+                            {
+                              "text": "serverOrgId 'xxxx' is invalid to role 'SERVER':",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " serverIrgId informado é inválido para o role SERVER",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "861004f92edb"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "e0f70032da47"
+                          },
+                          "content": [
+                            {
+                              "text": "invalid value: Server organization ID not found:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " serverOrgId informado não foi localizado no Diretório Central",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "aa5c5b34-b0c0-4ded-8789-050c16bcea0d"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "a3abcbf1-f06f-4808-8cd6-e97e3a9cf712"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7861be64-acae-4a89-9989-ea7b6c9509d6"
+                  },
+                  "content": [
+                    {
+                      "text": "statusCode",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#e6fcff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "56cc3159-152c-45cc-bd2e-d65f9fb29806"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3be90f37-5106-40bc-8444-77cc986918ab"
+                  },
+                  "content": [
+                    {
+                      "text": "Informação não enviada",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "7320099f-eeec-4401-9791-bd2823470061"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1dbecff8-161e-4be0-af1d-7bfe55af9332"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5d36c051-43c8-49bb-a6e5-7d37b01fa5eb"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: statusCode: Required:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo statusCode ausente",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "14507f0d-959f-43c8-b080-1d648067e52c"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "d9e7a7fb-e388-48a3-b0da-b83650d704e3"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "66f0c267-7293-4a72-b593-3c0cbf3fc877"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "e266c1e0-6ce8-4ffc-b0a6-342677caa435"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid type: statusCode: Expected number, received ‘xxxx’: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "conteúdo do campo statusCode inválido; esperado número",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "533752e1-6e62-4376-a8ba-eba211c37272"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "842ff74f-078e-4328-b788-2fd725e5d754"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid value: statusCode must be between 200 and 599:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo statusCode com valor menor do que 200 ou maior do que 599",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "623250cb-b6e0-4a6f-a0e0-0bb78f256932"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5ffa768a-af51-4dc4-bdad-d308cab5230b"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property, statusCode can't be empty:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo statusCode não pode estar vazio",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "4db91b45-f41d-4773-9c3f-1d228623f386"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  157.0
+                ],
+                "localId": "aefe2469-5572-4479-bfe6-a75245f9dba0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "cf47dbbf-c001-44dd-aa5f-1d61fa455686"
+                  },
+                  "content": [
+                    {
+                      "text": "timestamp",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "background": "#b3d4ff",
+                "rowspan": 1,
+                "colwidth": [
+                  911.0
+                ],
+                "localId": "4a5071a3-d51b-4227-b52d-70d1f301ba44"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b368256a-c437-4b06-85ed-e555181f622c"
+                  },
+                  "content": [
+                    {
+                      "text": "Conteúdo inválido",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#0747a6"
+                          }
+                        },
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "b03aca47-3633-44e1-8494-2cb4046387a8"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0d346312-ab5d-4b3e-8ed5-6181eff7a71c"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "fc3451ea-8f78-41eb-8748-16d418d30d20"
+                          },
+                          "content": [
+                            {
+                              "text": "Error not mapped or not expected by validations: Report is too old: ",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "campo timestamp com data passada de 7 dias",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7c4335c4-840f-42cd-a80d-0d4cc4c05fe1"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d0b8ecb2-78c4-4df9-9ccc-6262a51003ef"
+                          },
+                          "content": [
+                            {
+                              "text": "Invalid format: timestamp: Invalid date:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " conteúdo do campo timestamp inválido",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "23ba0bdd-6e0a-4afd-9f0b-7263a66e84ac"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "6038ae92-88cc-4ae6-b9f2-849fd2bc865b"
+                          },
+                          "content": [
+                            {
+                              "text": "Missing property, timestamp can't be empty:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo timestamp não pode estar vazio",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "4f8b03c0-aca4-46e4-bd50-e3e77b26010f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "169ae971-b7d5-4710-b83c-f29e6a764950"
+                          },
+                          "content": [
+                            {
+                              "text": "Timestamp is older than 7 days:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo timestamp com data passada de 7 dias",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1b15fe76-c850-40f2-a135-deabdb51d02a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "50d9b1f3-70ad-4e26-8d53-9a51f0252475"
+                          },
+                          "content": [
+                            {
+                              "text": "Timestamp of report is too old:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo timestamp com data passada de 7 dias ",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "4e21f938-1077-49a8-b104-162c45d1d1ce"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "45572af5-33fc-42c2-8b2b-9efe2c76d312"
+                          },
+                          "content": [
+                            {
+                              "text": "Validation error: Report is too old:",
+                              "type": "text",
+                              "marks": [
+                                {
+                                  "type": "strong"
+                                }
+                              ]
+                            },
+                            {
+                              "text": " campo timestamp com data passada de 7 dias",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "c97191bd08d5"
+      },
+      "content": [
+        {
+          "text": "As regras de descarte da API de Estados de Pagamento estão documentadas na página ",
+          "type": "text"
+        },
+        {
+          "type": "inlineCard",
+          "attrs": {
+            "localId": "0e68ff613d8c",
+            "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2253488217"
+          }
+        },
+        {
+          "text": ".",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,1617 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a84e93eb8048"
+      },
+      "content": [
+        {
+          "text": "v 1.0.1",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "d599b4200b8f"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 352,
+            "alt": "image-20260610-184844.png",
+            "id": "c356bbdf-916f-424d-939e-7e2e08dbb8f0",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "9b9522aa2f2a",
+            "height": 341
+          }
+        },
+        {
+          "text": "  ",
+          "type": "text"
+        },
+        {
+          "text": "Visão Geral",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "49fecbc8-1c75-4128-88eb-1b67838de4cc"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "348b80dd-72f9-4ad0-abb6-202fed364b58"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "027b639b4031"
+              },
+              "content": [
+                {
+                  "text": "Visão Geral dos Campos da PCM: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "faf3a91e-d070-43ca-be44-f8b62c5d6746",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1845428237"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "b5310ce8-82c4-4be4-92bb-4f33a19163c5"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113606.png",
+            "id": "e24e9ba7-0a72-4eaf-a007-8d63fee532dd",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "a9c9922dd0d8",
+            "height": 512
+          }
+        },
+        {
+          "text": " Dados Abertos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "45cdae2c-d4af-4701-97b7-c1d60706a9e8"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "488a0039-8fd1-462d-8b66-4f07f8a40470"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "c981aaf3df43"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "6cb8c1e9-c597-4229-87b8-99541fa6c4b1",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211334657"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "fdc0a287-81ac-4a1a-b03e-288afb708798"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "855915f2799b"
+              },
+              "content": [
+                {
+                  "text": "Regras de Obrigatoriedade (additionalInfo): ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "90fb8176-638a-4b61-82aa-be344dd134aa",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212088335"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c2499b6b-bf93-469e-8308-d3fc1c753782"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "49bac0843a90"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "e4961429-9273-456c-8411-8d95138075fb",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212088361"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c628c3ac-e066-4b0e-9d1a-8fcff6f1047d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ff4926062d01"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "576a34f6-8a72-4a44-9124-09e21abe2e0b",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212514305"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "c55bfddf-490d-4e12-9060-e635fa94bde8"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113724.png",
+            "id": "1196a571-e378-4787-aed5-e2f4f933d3d2",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "d8eecb44ad71",
+            "height": 512
+          }
+        },
+        {
+          "text": " Dados Cadastrais e Transacionais",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "253797cc-7ef3-4040-9d92-fef44e55c398"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "7c5a2617-cf0e-40ad-97b8-9ae4d581721a"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "bf3fa75e7694"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "12405e94-129d-408e-8342-bdc3fbdb15ab",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211760641"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "36dc6e8b-68d8-4ffe-b5de-9db0ef4a475d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "499ebd89cf62"
+              },
+              "content": [
+                {
+                  "text": "Regras de Obrigatoriedade (additionalInfo): ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "f6b1b3b1-a240-4875-b54d-f32593ea2f75",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211891728"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "8e219994-8a05-4ccd-a92e-df5d2fa79958"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e4ddbdd7757b"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "b028174f-1e0d-4c6e-a2f6-ca7aacc620c4",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212350465"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0424e113-ed2f-4071-a7ae-3b1e5b56287e"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "fb4626c3a65b"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "b9103a5b-07f7-4015-a7b2-26d0c4465bb4",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212383245"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c4886e21-cdf7-4624-97fd-d28104d3b742"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "dc9d1bcea312"
+              },
+              "content": [
+                {
+                  "text": "Jornada Otimizada: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "75dc6af2-827f-4829-bea3-4d4ac819a105",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1275232257"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "1d8f757d-5dc1-47d7-948c-af8b83f06a09"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113810.png",
+            "id": "3869d912-5dd9-4fb9-8cb1-5931e3923204",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "0f534f36560d",
+            "height": 512
+          }
+        },
+        {
+          "text": "  Pagamentos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "86917e20-462a-4df7-8565-224a08c6077e"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "321402b6-1186-4f97-a47a-f94bd3cf1743"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "845816997bc0"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "38d15c35-fa2a-4aa6-a0f3-474921954c14",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211334670"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "cf99dfc5-bd2c-4e97-85c8-30cd7c72093f"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "5e0b94dc94b3"
+              },
+              "content": [
+                {
+                  "text": "Regras de Obrigatoriedade (additionalInfo): ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "4576b913-ec8c-46b3-a135-e198602207f7",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212121089"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "105a52c6-258f-4cdf-82e5-b00fb0712e89"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "3612cb35aa53"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "abf35899-d801-4412-a295-fdb64ae3b12e",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212383233"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "e0f1f30e-9c6b-42d8-afb0-9aa3afce045c"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "7a0cb2498aea"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "d44fb4ea-2100-4b53-bd73-c7dc1edf60af",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212514317"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "41b4f407-809c-429c-8da7-eab32c6e10cd"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e9493f6a794e"
+              },
+              "content": [
+                {
+                  "text": "Jornada Otimizada: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "57dcac67-6135-419e-a7ee-db421856668d",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1275625473"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "7fd6dbd82b91"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 265,
+            "alt": "image-20260826-151319.png",
+            "id": "ae81dc42-3b1e-461a-9036-6b828d508c9c",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "6f9ebac58536",
+            "height": 259
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Estados de ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        },
+        {
+          "text": "Pagamentos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "82fc3a8b-b7cd-4d2e-924e-bdfebad43d16"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "f4cb5f8f-01a6-4650-a913-330c3d3c408a"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "9e5616f7fbbd"
+              },
+              "content": [
+                {
+                  "text": "Dados Relativos aos Estados de Pagamento: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "ef803b32-a9f2-4f84-9089-89669db322cd",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1215954945"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c01dfadc-a5e1-48c7-ac9e-aa95944144bb"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "2ab6c14255c1"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "245696cc-f408-4c6b-b2af-85dcfa5862d6",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211858945"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "3689b6db-d779-4451-8db7-39a514cc8f08"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "a61cad744fef"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "8f7bbcfa-efbd-404c-95a9-021ab91f6b02",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2084667412"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "a05e41fb9cd1"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ed40eb23f61c"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "c78a1d106747",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2253488217"
+                  }
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "ac84728c-50b9-47aa-a0ba-7d0bacc4a905"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 274,
+            "alt": "image-20251031-113925.png",
+            "id": "eb61006b-ff71-4b51-9375-6b274d1816e5",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "260b3f336119",
+            "height": 184
+          }
+        },
+        {
+          "text": " Portabilidade de Crédito",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "2eb05871-f4ed-4ebf-bf8d-b1673be76421"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "55b3eab6-df9c-40ef-a4a2-406a37c5c882"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "5e118aa266bd"
+              },
+              "content": [
+                {
+                  "text": "Funcionalidade e Campos: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "52e01c39-04b4-4d2a-a6d0-66c1f82ded36",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212088321"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "673d05d7-cf5b-490a-9f17-8cc3d363da8f"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e8b588462e64"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "3a1edf80-8487-4b6e-9da8-c83708812db9",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212055553"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "265a9932-b800-4d23-aab4-65773c7d5934"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "14f7f6fd930d"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "92b19b76-501d-4e20-ba15-376b4bf24a32",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1339850753"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "fa9f6b3f-6b13-4f03-b9b6-4d0e7b1747ed"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "d1441407c7a3"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "7bbe3fd9-a3d6-4b05-bb54-e803058d951f",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1213136897"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "86e0f636-b718-4a5d-8551-5f851b5366bf"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 400,
+            "alt": "image-20251031-114254.png",
+            "id": "fc2290df-5f07-44e1-8c71-e5a4a414a90c",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "1362322db88a",
+            "height": 400
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Hybridflow",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "b958c2b3-9501-4d5d-8758-f56af6c71fc3"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "75c186d1-3b22-41f2-aa0c-98a1327d1556"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ecf8d6bb77ad"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "42302758-7637-48cc-94fb-d4e8c26cf3fc",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211891714"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0d6755b0-fe36-455d-94a0-280bde99b98b"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "8db6c566175b"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "de9468c4-2f5b-4264-8ebe-5f0071794263",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212252198"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "e60ade8e-0191-40e4-abd0-a8eab801b466"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "5767ed8536bc"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "03d4f501-079b-4470-bf45-e7e37e541b27",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212350477"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "748cf2ed-1bd0-477f-a59c-ddabc4de55f3"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "140c25c6d7f1"
+              },
+              "content": [
+                {
+                  "text": "Diagramas de Fluxo: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "16312790-9bf6-41f9-914e-f10b3591c951",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1091567637"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "9e281479-e6a3-450a-bc22-1bcf64abb5e4"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-114222.png",
+            "id": "dc7b6560-3fa9-4d63-86cb-adcb8ee77fe8",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "3f99e4275f4b",
+            "height": 512
+          }
+        },
+        {
+          "text": " Segurança",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "ee975932-fde0-4b78-8609-c6e317c110a9"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "50c04387-12dd-47f2-95be-c915d32e8a83"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e5351c050feb"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "9b56b3e9-24d4-4fef-be4f-6b3dbd833a62",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1798537221"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0c189aca-d4cd-4e65-bcac-8d94596469e9"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "f202324328fd"
+              },
+              "content": [
+                {
+                  "text": "Regras de Obrigatoriedade (additionalInfo): ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "46aa6a7f-4ee8-46bf-b103-5a4e0d7fc630",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212153857"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0b15f5bd-3be8-40af-9148-23e7ad69e66c"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e14d99152d88"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "0880ed15-68bc-4eff-9cc5-f90ede0c97ea",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212285004"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "94a1a7df-6535-4d3a-966b-5cdd82c31150"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "89c1f628b752"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "d3bdb2ae-5857-4f1b-96c2-1112857b51dd",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212383257"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "5265f7a5-05a5-4d06-8dbf-8f049a712dee"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-114445.png",
+            "id": "488517d9-a8e8-4c01-b2e0-494d59f90ba4",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "d970d5126ff8",
+            "height": 512
+          }
+        },
+        {
+          "text": " Consentimentos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "09c86635-f2d7-45ee-9f78-d5c33cd2d7cd"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "b5555a0b-8717-4540-8692-9e0dae15e44a"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e82dc3d8b3f3"
+              },
+              "content": [
+                {
+                  "text": "Estoque de Consentimentos Ativos: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "fdbbfcbd-c8d4-4489-b1a2-d29934a99d91",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1084325889"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "e09a2085-9209-40f0-aa07-43985c459d90"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "83d58f840f3f"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "3aa312e3-0575-42ae-86e2-7a84c0ce901f",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1211858957"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0d30df3c-32d1-49cd-a28a-7e38be96ce60"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "256ae63853f1"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "c35713b4-f8e4-464c-8f6c-52fbff02fb2b",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1212153869"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "ba7d8e3eff87"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "ciba-icon.png",
+            "id": "9983cea4-79de-48ca-9a4c-8f52cc332d29",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "8eaba65900b7",
+            "height": 512
+          }
+        },
+        {
+          "text": " CIBA",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "ba48d457-4180-4742-9be3-317eb724d938"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "6d075a12-a2dd-4293-bb77-e2f75d2c7c8f"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "33666f632183"
+              },
+              "content": [
+                {
+                  "text": "Campos Obrigatórios e Opcionais: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "d00a4d24-5a68-44c6-acb7-0a8d51d03c02",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2234810379"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "12f1634d-e946-4cf0-af7a-581d0e39928a"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "97e7ab8e1453"
+              },
+              "content": [
+                {
+                  "text": "Regras de Validação: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "500c22c8-641f-4464-bd67-a2d128ed5f88",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2235236362"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "04818238-b23c-4c92-af8b-39657f2179bb"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "fd9523de0898"
+              },
+              "content": [
+                {
+                  "text": "Regras de Descarte: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "87186c68-7260-4772-811a-f47a73760343",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2234941485"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "0e4e98d93201"
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "docs-auxiliares-icon.png",
+            "id": "25e28390-dc8f-487c-9fb0-53f18986d47c",
+            "collection": "contentId-1215135767",
+            "type": "image",
+            "localId": "8b3d059231f7",
+            "height": 512
+          }
+        },
+        {
+          "text": " Documentações Auxiliares",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "b6761574-85a0-4dc6-b5e9-96a0c5aff52c"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "d4a31327-8593-4adf-b421-b797ef342e4d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "53e01142f2df"
+              },
+              "content": [
+                {
+                  "text": "Campo dropReason: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "51f72d5e4bb1",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2129100880"
+                  }
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "9c3736df-3f0c-46f4-be7b-4daeb7ea536d"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "1382594fb9e6"
+              },
+              "content": [
+                {
+                  "text": "Guia de Implementação CIBA: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "localId": "dff5e61e-6b53-4d36-adfa-58373ca0a8c5",
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2216984595"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,450 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "96002f71d703"
+      },
+      "content": [
+        {
+          "text": "v 1.0.0",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "764a9fa4064c"
+      },
+      "content": [
+        {
+          "text": "Objetivo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "307ca817d700"
+      },
+      "content": [
+        {
+          "text": "Com o intuito de monitorar a Jornada Otimizada, faz-se necessária a inclusão de dois novos additionalInfo nos reportes da PCM, de forma a diferenciar consentimentos primários e secundários, e relacionar consentimentos vinculados.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "773a6aff8cdf"
+      },
+      "content": [
+        {
+          "text": "Para consultar os detalhes técnicos da implementação destes additilnalInfo, por favor consultar a página ",
+          "type": "text"
+        },
+        {
+          "type": "inlineCard",
+          "attrs": {
+            "localId": "8f89a766f5c4",
+            "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1062109185"
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "1bf87437b29e"
+      },
+      "content": [
+        {
+          "text": "journeyIsLinked",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "26684c350c76"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "23e41eacf162"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "7436505f9e92"
+              },
+              "content": [
+                {
+                  "text": "Descrição:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " indica que o consentimento é vinculado a outro em uma Jornada Otimizada",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "169c7b99f2bc"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "201a8f05073c"
+              },
+              "content": [
+                {
+                  "text": "Dados Cadastrais e Transacionais",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "textColor",
+                      "attrs": {
+                        "color": "#0747a6"
+                      }
+                    },
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "bulletList",
+              "attrs": {
+                "localId": "93789a0864de"
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "64930a480114"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "665a2b76f9b1"
+                      },
+                      "content": [
+                        {
+                          "text": "⁠",
+                          "type": "text"
+                        },
+                        {
+                          "text": "Regra de preenchimento:",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        },
+                        {
+                          "text": " Deve ser preenchido com a string obtida no campo journey.isLinked, após a chamada inicial na API “POST /consents” (Pagamentos Automáticos) ou “POST /enrollments” (Jornada Otimizada)se o parâmetro isLinked estiver preenchido na requisição no contexto de Jornada Otimizada. Em casos em que a informação não está disponível espera-se o envio do valor FALSE. ",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "391a7d42826b"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "f48253b2c751"
+                      },
+                      "content": [
+                        {
+                          "text": "Exemplo:",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        },
+                        {
+                          "text": " TRUE",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "bcd5583012fd"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "ce994a76259b"
+                      },
+                      "content": [
+                        {
+                          "text": "Roles:",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        },
+                        {
+                          "text": " CLIENT ",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "23f855e1c45d"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "ccf5a1d3a6d7"
+                      },
+                      "content": [
+                        {
+                          "text": "Métodos:",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        },
+                        {
+                          "text": " POST e GET",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "e344462c819b"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "ca75393c1c60"
+                      },
+                      "content": [
+                        {
+                          "text": "Http Code:",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        },
+                        {
+                          "text": " Todos",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "attrs": {
+                    "localId": "0ae31d451f0c"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "localId": "8d40183b6298"
+                      },
+                      "content": [
+                        {
+                          "text": "endpoints: ",
+                          "type": "text",
+                          "marks": [
+                            {
+                              "type": "strong"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "bulletList",
+                      "attrs": {
+                        "localId": "39378db41742"
+                      },
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "localId": "6390afe36322"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "localId": "402b90de6052"
+                              },
+                              "content": [
+                                {
+                                  "text": "/open-banking/consents/v3/consents",
+                                  "type": "text"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "localId": "19580a902b2b"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "localId": "48bcc01bd397"
+                              },
+                              "content": [
+                                {
+                                  "text": "/open-banking/consents/v3/consents/{consentId}",
+                                  "type": "text"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "12625baae265"
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "1ce98ce5f8cb"
+      },
+      "content": [
+        {
+          "text": "Importante:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "ba106ad1-13f2-4d09-b522-d2fa3812d64d"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "34717f92-4cbb-4550-ab55-453767f3ad5f"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ddb6d60d210c"
+              },
+              "content": [
+                {
+                  "text": "Para estes endpoints o campo journeyIsLinked deve ser preenchido. Caso se trate de uma Jornada Otimizada, em journeyIsLinked enviar TRUE; caso contrário, enviar FALSE.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

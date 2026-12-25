@@ -1,0 +1,2124 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "198fe9bcf761"
+      },
+      "content": [
+        {
+          "text": "v 2.0.0",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "1fe285767192"
+      },
+      "content": [
+        {
+          "text": "Objetivo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "1fb31e789c57"
+      },
+      "content": [
+        {
+          "text": "Este documento descreve a definição funcional, os valores aceitos e as regras de classificação do campo ",
+          "type": "text"
+        },
+        {
+          "text": "dropReason",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": " no contexto do reporte de monitoramento da PCM (Plataforma de Coleta de Métricas) do Open Finance Brasil.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "17dd56b22f7a"
+      },
+      "content": [
+        {
+          "text": "Destina-se às organizações participantes que atuam no papel SERVER e são responsáveis por reportar o motivo pelo qual um fluxo de consentimento não foi concluído com sucesso (drop).",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "ea2e14971ccf"
+      },
+      "content": [
+        {
+          "text": "Escopo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "7f2000ddde22"
+      },
+      "content": [
+        {
+          "text": "Regulação aplicável:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " IN BCB nº 706, §2.6.2",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "95d1c3215599"
+      },
+      "content": [
+        {
+          "text": "Papel responsável pelo reporte:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " SERVER (detentora)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "973307e6d350"
+      },
+      "content": [
+        {
+          "text": "Diretrizes de preenchimento",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "0f51ac69184d"
+      },
+      "content": [
+        {
+          "text": "O campo ",
+          "type": "text"
+        },
+        {
+          "text": "dropReason",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": " deve ser adicionado nas informações do campo ",
+          "type": "text"
+        },
+        {
+          "text": "additionalInfo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": " que deverá ser enviado no reporte do provedor do serviço consumido (papel SERVER). O campo deverá ser preenchido com um dos seguintes valores:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "59c811422969"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "390ad25eaa63"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "1c301f25aaa5"
+              },
+              "content": [
+                {
+                  "text": "NONE:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " O servidor confirmou que o CPF/CNPJ possui credencial autenticadora apta a prosseguir e alçadas suficientes para o fluxo, seja por verificação na sessão, seja por checagem em seus registros. O drop, se houve, ocorreu por razão alheia a credencial e alçadas, incluindo a não-conclusão ou não-resposta do usuário dentro do prazo (abandono).",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "0bcb25241d88"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "27e76f6470cc"
+              },
+              "content": [
+                {
+                  "text": "NO_CREDENTIAL:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " Quando o CPF/CNPJ não possui credencial autenticadora cadastrada na instituição, por inexistência de relacionamento ou por nunca ter habilitado credencial, alinhado à definição de cliente da IN 706, §2.6.2.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "cde59148e333"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "1292898612d5"
+              },
+              "content": [
+                {
+                  "text": "CREDENTIAL_UNAVAILABLE (novo):",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " Quando o CPF/CNPJ possui credencial autenticadora cadastrada mas ela está temporariamente indisponível para uso (bloqueio por tentativas, expiração, inativação, 2FA indisponível, bloqueio cautelar, KYC pendente), ou quando uma falha técnica impede verificar o estado da credencial. Em ambos os casos o usuário permanece reconhecido como cliente para fins da IN 706, §2.6.2. Na impossibilidade técnica de determinar o estado, classifica-se CREDENTIAL_UNAVAILABLE; NO_CREDENTIAL fica reservado aos casos de ausência comprovada de credencial.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "8f452ebe987e"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "fd05641a580c"
+              },
+              "content": [
+                {
+                  "text": "NO_AUTHORITY:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " Quando o CPF/CNPJ possui credencial autenticadora e consegue se autenticar, mas não dispõe de poderes ou alçadas suficientes para prosseguir no fluxo de compartilhamento de dados e serviços.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "2f56060eddf0"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "a1d2d703350e"
+              },
+              "content": [
+                {
+                  "text": "NO_AUTHORITY_PERSON_MISMATCH:",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "strong"
+                    }
+                  ]
+                },
+                {
+                  "text": " Quando a identidade autenticada não corresponde àquela para a qual o consentimento foi criado. Aplica-se ao Hybrid Flow.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "50c4305f6bbc"
+      },
+      "content": [
+        {
+          "text": "Matriz semântica dos enums",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "a1bc20855918"
+      },
+      "content": [
+        {
+          "text": "Tabela de referência consolidando, para cada valor, a definição operacional, quando usar e quando não usar. A coluna ",
+          "type": "text"
+        },
+        {
+          "text": "Não usar quando",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": " explicita a fronteira com os enums vizinhos e deve ser usada para desambiguar os casos de maior risco de classificação cruzada.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "default",
+        "width": 1879.3281250000002,
+        "localId": "7aeab9a8c2ca"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "d7f9c01fe540"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "bac38b19b65d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a26139be18ae"
+                  },
+                  "content": [
+                    {
+                      "text": "Enum",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "6d4d210c6548"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4aff7a949f8c"
+                  },
+                  "content": [
+                    {
+                      "text": "Definição operacional",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "f9f7a2c6c389"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4ade00aca973"
+                  },
+                  "content": [
+                    {
+                      "text": "Quando usar",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "0a79ce941db6"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b6ecaec3af15"
+                  },
+                  "content": [
+                    {
+                      "text": "Não usar quando",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "4c548bdc2cfb"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "588be1a7f0b3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "249ab584eebe"
+                  },
+                  "content": [
+                    {
+                      "text": "NONE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "fdaa3026effb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2c90f452b2f8"
+                  },
+                  "content": [
+                    {
+                      "text": "O servidor confirmou que o CPF/CNPJ possui credencial autenticadora apta a prosseguir no fluxo e que as alçadas são suficientes para o fluxo solicitado, seja por verificação na sessão, seja por checagem em seus registros. O drop, se houve, ocorreu por razão alheia a credencial e alçadas, incluindo a não-conclusão ou não-resposta do usuário dentro do prazo (abandono).",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "56ed3ea7e80a"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "2c39b4271105"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2a5b9ff03ad2"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "e8ce1df8e6db"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente PF autenticou e seguiu até a conclusão do consentimento.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "3d891bbbcc7d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "70b7ca766d0b"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente PF com credencial válida e alçadas verificadas que abandonou voluntariamente na tela de consentimento (após login bem-sucedido).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "5bdad7efa888"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "da7bca0ae3de"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente PJ cujo CPF representante autenticou, cujas alçadas foram verificadas como suficientes, e completou o fluxo.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0fdaf40a0ad6"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3c587562418b"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente cuja credencial e alçadas foram verificadas pela instituição (via pré-checagem proativa do loggedUser) e que abandonou antes de autenticar.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "972f36bbe685"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "1c1b959d91c5"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "9d8c28b9b6a2"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "574cf7c0f8ea"
+                          },
+                          "content": [
+                            {
+                              "text": "O servidor verificou credencial mas não verificou alçadas → use NO_AUTHORITY se alçada insuficiente.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0ffd34e6e8a1"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "6b460e4aa6f4"
+                          },
+                          "content": [
+                            {
+                              "text": "A verificação de poderes não foi possível por restrição operacional → reclassificar conforme o caso real.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8265b8538110"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7d1bf3d5e95b"
+                          },
+                          "content": [
+                            {
+                              "text": "Houve falha técnica em etapa anterior à verificação da credencial, que impeça determinar o estado → CREDENTIAL_UNAVAILABLE. Se a credencial já foi verificada e a falha ocorreu depois, reportar o estado real (NONE) e tratar a falha por observabilidade, fora do dropReason.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "7cd78d2a774e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "a256947cd20d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "15b3f48fd6e7"
+                  },
+                  "content": [
+                    {
+                      "text": "NO_CREDENTIAL",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "2282f2ba904f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "81557a67dd1a"
+                  },
+                  "content": [
+                    {
+                      "text": "Consulta na base confirmou que o CPF/CNPJ não possui credencial autenticadora cadastrada — ausência comprovada, não presumida. Trata-se de não-cliente nos termos da definição regulatória.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "a52de9fa892f"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "93b4bd1eb14f"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "946f7a47575b"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "9f972a970310"
+                          },
+                          "content": [
+                            {
+                              "text": "PF sem qualquer relacionamento com a instituição (cenário canônico).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "f2a0a7fe8b72"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3a488a459a45"
+                          },
+                          "content": [
+                            {
+                              "text": "Correntista PF que nunca habilitou acesso digital (canal nunca foi ativado).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "a3641784325d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5644797566c2"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF que aparece na base apenas em registros transacionais (contraparte de operações), sem cadastro de credencial.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "216165f7cebc"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "590006107122"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF (loggedUser) que se apresenta como representante de um CNPJ, mas o próprio CPF não possui credencial pessoal na instituição.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b29e4cf6d51d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "bda638ca27f1"
+                          },
+                          "content": [
+                            {
+                              "text": "CNPJ não consta na base do transmissor (jornada PJ em que o businessEntity informado não corresponde a nenhuma entidade cliente).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "95b093b13050"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "0899992865c0"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "57e3a1f1621e"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "067898e43b5f"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente possui credencial cadastrada mas ela está bloqueada/expirada/indisponível → CREDENTIAL_UNAVAILABLE.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "26b032284830"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "6e56d99de3bc"
+                          },
+                          "content": [
+                            {
+                              "text": "Não foi possível consultar a base de credenciais por falha técnica → CREDENTIAL_UNAVAILABLE, sem presumir ausência de vínculo. A indisponibilidade da consulta não autoriza tratar o usuário como não-cliente.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "d8e7bcfec20f"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "d01bfc985c6b"
+                          },
+                          "content": [
+                            {
+                              "text": "O CPF é cliente, mas usou credencial de terceiros na autenticação → NO_AUTHORITY_PERSON_MISMATCH.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "66873b1ef4c8"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "4feef3146812"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4faa67b760e4"
+                  },
+                  "content": [
+                    {
+                      "text": "CREDENTIAL_UNAVAILABLE",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "c10ce1010d1a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "22bdfba6781b"
+                  },
+                  "content": [
+                    {
+                      "text": "O CPF/CNPJ é cliente, possui credencial autenticadora, mas ela está indisponível para uso imediato, ou não foi tecnicamente possível verificar seu estado. Em ambos os casos permanece cliente para fins da definição regulatória. Na dúvida técnica sobre o estado, classifica-se aqui; NO_CREDENTIAL exige ausência comprovada de credencial.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "cc1e6c0050ed"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "ed560338056e"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "f200fb280615"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "95be7c1f4820"
+                          },
+                          "content": [
+                            {
+                              "text": "Senha bloqueada por excesso de tentativas.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "0f85d7bca93c"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "5360ce90462c"
+                          },
+                          "content": [
+                            {
+                              "text": "Senha expirada aguardando renovação.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "8f1fc94a38f3"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "eb0163dc8eb2"
+                          },
+                          "content": [
+                            {
+                              "text": "2FA/token configurado mas indisponível no momento (app/dispositivo perdido, SMS não chegando).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "4ed42e215236"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a2d8edabe0fa"
+                          },
+                          "content": [
+                            {
+                              "text": "Credencial inativada por inatividade prolongada.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "55639ebfc70c"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "fb4a278b1050"
+                          },
+                          "content": [
+                            {
+                              "text": "Bloqueio cautelar (investigação de fraude, ordem judicial), credencial suspensa, não deletada.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "c30e315385f5"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "34b94a26aa5e"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente em recadastramento KYC com acesso temporariamente suspenso.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "15ea2546e5e8"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7c32b30be278"
+                          },
+                          "content": [
+                            {
+                              "text": "Falha técnica impediu verificar o estado da credencial e há indício de que o CPF/CNPJ é cliente (ex.: relacionamento conhecido, credencial previamente existente).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "d93ac792534c"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "eee6c6ad0977"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "55ea49aeee6a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b081a209a837"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF/CNPJ nunca teve credencial cadastrada → NO_CREDENTIAL.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "feb624b15ded"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "081aebed7876"
+                          },
+                          "content": [
+                            {
+                              "text": "Há ausência comprovada de credencial (a consulta foi possível e retornou negativa) → NO_CREDENTIAL. A simples impossibilidade de consultar não é caso de NO_CREDENTIAL; havendo indício de cliente, permanece aqui.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "51b5470c1343"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "385ced001956"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente conseguiu autenticar mas faltam poderes → NO_AUTHORITY.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "778d72b81b84"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "f75e8559dc7a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "96091be74803"
+                  },
+                  "content": [
+                    {
+                      "text": "NO_AUTHORITY",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "5dc431a04079"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e76f126c2938"
+                  },
+                  "content": [
+                    {
+                      "text": "Autenticação concluída com sucesso, mas a verificação de poderes/alçadas retornou insuficiente para o fluxo de compartilhamento solicitado.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "c856528d1773"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "e44b463b5890"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "729d1705b422"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a632a013dd9c"
+                          },
+                          "content": [
+                            {
+                              "text": "PJ em múltipla alçada: representante legal autenticou, mas o consentimento exige aprovação adicional de segundo signatário ainda pendente.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "a3dc08604f6d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "9b7dbaee0ffa"
+                          },
+                          "content": [
+                            {
+                              "text": "PJ em que o CPF logado possui poderes apenas para consulta, mas o consentimento exige autorização de compartilhamento.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "5e4f00ff4a42"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "b88ff12cc1ad"
+                          },
+                          "content": [
+                            {
+                              "text": "Conta em regime de \"consulta apenas\" (restrição operacional vigente) impedindo autorização de compartilhamento.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1046c421cd96"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a4e52446df19"
+                          },
+                          "content": [
+                            {
+                              "text": "Procurador com poderes limitados, não cobrindo o escopo solicitado no consentimento.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "b4c1abc34938"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "6a4505d2063b"
+                          },
+                          "content": [
+                            {
+                              "text": "Restrições judiciais sobre operações específicas da PJ (ex.: ordem judicial restringindo compartilhamento de dados sem afetar credencial).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "80d9278a9f21"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "2d8fd5dc8ac1"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "61353a335d44"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "0c6420f9de49"
+                          },
+                          "content": [
+                            {
+                              "text": "Falta de credencial ou credencial indisponível → NO_CREDENTIAL ou CREDENTIAL_UNAVAILABLE.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "030bd10b558c"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "ed1bb91ec631"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF logado não tem relação com a entidade do consentimento → NO_AUTHORITY_PERSON_MISMATCH.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "e62cee3662bd"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "7a773835f7c1"
+                          },
+                          "content": [
+                            {
+                              "text": "Cliente PJ cujo representante legal único autenticou e tem alçada plena → NONE.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "c5d568574df3"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  367.0
+                ],
+                "localId": "d2b278769393"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4d7170297657"
+                  },
+                  "content": [
+                    {
+                      "text": "NO_AUTHORITY_PERSON_MISMATCH",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "strong"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  474.0
+                ],
+                "localId": "9ace4cb92c5e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "39e668fe611f"
+                  },
+                  "content": [
+                    {
+                      "text": "Autenticação concluída com sucesso, mas a identidade autenticada não corresponde àquela para a qual o consentimento foi criado. Aplica-se ao Hybrid Flow.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "c41a5c06dba7"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "74ad54ada15a"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2064353cc05b"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "2fb5a39e8925"
+                          },
+                          "content": [
+                            {
+                              "text": "Consentimento criado para CPF A, login realizado por CPF B.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2986d77aa01d"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "3af721e1e74a"
+                          },
+                          "content": [
+                            {
+                              "text": "Consentimento criado para CNPJ, autenticado por CPF sem vínculo formal (não é representante legal nem procurador) com aquele CNPJ.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "2166d77d4736"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "45bfa3c0e961"
+                          },
+                          "content": [
+                            {
+                              "text": "Tentativa explícita de uso da credencial de terceiros (potencial fraude/engenharia social).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  518.0
+                ],
+                "localId": "96d1b82aac39"
+              },
+              "content": [
+                {
+                  "type": "bulletList",
+                  "attrs": {
+                    "localId": "6adbb73a9a94"
+                  },
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "7fc8b4a3ce6a"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "1e82fe0db7a7"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF é de fato representante legal/procurador da PJ do consentimento, autenticando-se como tal → NONE ou NO_AUTHORITY (conforme alçada).",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "9440d9ac7652"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "922e0dbe2614"
+                          },
+                          "content": [
+                            {
+                              "text": "CPF não foi reconhecido por ausência comprovada de credencial → NO_CREDENTIAL.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "attrs": {
+                        "localId": "1592c2dc8848"
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "attrs": {
+                            "localId": "a74bef0bdef1"
+                          },
+                          "content": [
+                            {
+                              "text": "Atualização cadastral legítima (mesmo CPF, dados de credencial atualizados) não é mismatch.",
+                              "type": "text"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "f011146e7a63"
+      },
+      "content": [
+        {
+          "text": "Regras complementares",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "4410a889f56d"
+      },
+      "content": [
+        {
+          "text": "O provedor do serviço deverá verificar a existência de credencial autenticadora cadastrada para o CPF/CNPJ antes de classificar entre NO_CREDENTIAL e CREDENTIAL_UNAVAILABLE. Quando a verificação não for tecnicamente possível, classifica-se CREDENTIAL_UNAVAILABLE; NO_CREDENTIAL fica reservado à ausência comprovada de credencial, nunca presumida a partir de falha técnica.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "3cac518d11eb"
+      },
+      "content": [
+        {
+          "text": "Falhas técnicas ocorridas após a verificação bem-sucedida da credencial devem ser reportadas com o estado real do usuário (NONE, NO_AUTHORITY etc.). A ocorrência da falha não altera a classificação do ",
+          "type": "text"
+        },
+        {
+          "text": "dropReason",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": " e é acompanhada por observabilidade da própria instituição (logs/APM/SLA), fora do reporte da PCM.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "3bd60e17e50f"
+      },
+      "content": [
+        {
+          "text": "Esta proposta substitui a regra atual de utilizar NO_CREDENTIAL para falhas técnicas: a impossibilidade técnica de verificação passa a ser classificada como CREDENTIAL_UNAVAILABLE, mantendo o usuário reconhecido como cliente e sanando a contaminação do indicador de não-cliente por problemas de infraestrutura, sem criar um novo motivo de drop específico para indisponibilidade.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "e0ff0130e6ac"
+      },
+      "content": [
+        {
+          "text": "O reporte deverá continuar sendo feito por todos os provedores.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "22b41f7b7abe"
+      },
+      "content": [
+        {
+          "text": "Casos de fronteira e classificação recomendada",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2d4343676f1e"
+      },
+      "content": [
+        {
+          "text": "Situações que historicamente geram divergência interpretativa entre instituições. Sugestão de classificação para padronização:",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "72e947fbc258"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "a43aa9e40709"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "ae847cb7e103"
+              },
+              "content": [
+                {
+                  "text": "Falha técnica após verificação bem-sucedida da credencial e alçadas (ex.: timeout em passo posterior à autenticação): reportar com o estado real do usuário (NONE, NO_AUTHORITY etc.). A ocorrência técnica é acompanhada por observabilidade da instituição (disponibilidade de APIs, subseção 2.1 da IN 706), fora do ",
+                  "type": "text"
+                },
+                {
+                  "text": "dropReason",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "text": ". Não há enum de falha técnica: quando a credencial não pôde ser verificada e há indício de cliente, usa-se CREDENTIAL_UNAVAILABLE.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c2c457da55eb"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "cd27973f71e4"
+              },
+              "content": [
+                {
+                  "text": "Erro HTTP 4xx por payload mal formado vindo do iniciador/receptor, antes de qualquer lookup: não é estado do usuário nem motivo de ",
+                  "type": "text"
+                },
+                {
+                  "text": "dropReason",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "text": ".",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "3d60c66a0f75"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "e4d37a6fa659"
+              },
+              "content": [
+                {
+                  "text": "Cliente em encerramento dentro do prazo de vínculo: CREDENTIAL_UNAVAILABLE se a credencial foi suspensa em razão do encerramento; NONE/NO_AUTHORITY se ainda funcional, conforme alçada vigente. O reporte reflete o estado real da credencial, não o status administrativo do relacionamento.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "db61fe0feb4b"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "bfd5a9ff516d"
+              },
+              "content": [
+                {
+                  "text": "CPF nunca foi cliente PF mas é representante legal de uma PJ cliente: na jornada PF, NO_CREDENTIAL. Na jornada PJ, depende do estado da credencial vinculada à PJ (a credencial é sempre da pessoa física que opera; o contexto define qual é avaliada).",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "c3153901b430"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "12fda575dca0"
+              },
+              "content": [
+                {
+                  "text": "Cliente PJ em que o CPF autenticador é representante legal, mas a aprovação do consentimento (1ª etapa) exige assinatura adicional ainda pendente: NO_AUTHORITY. Distingue-se da liberação de recursos (2ª etapa, após consentimento já aprovado), que não é ",
+                  "type": "text"
+                },
+                {
+                  "text": "dropReason",
+                  "type": "text",
+                  "marks": [
+                    {
+                      "type": "code"
+                    }
+                  ]
+                },
+                {
+                  "text": ".",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "05210d428d63"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "b6902f8df340"
+              },
+              "content": [
+                {
+                  "text": "Senha esquecida (cliente não consegue lembrar): CREDENTIAL_UNAVAILABLE — a credencial existe e está ativa, apenas inacessível ao titular sem fluxo de recuperação completo.",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "26a508304cb0"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "c9f50718adfa"
+              },
+              "content": [
+                {
+                  "text": "Dispositivo/canal não autorizado para a operação: CREDENTIAL_UNAVAILABLE quando a credencial principal existe mas o canal específico exige reconhecimento adicional não satisfeito (ex.: novo dispositivo sem habilitação prévia).",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

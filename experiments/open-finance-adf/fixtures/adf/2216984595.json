@@ -1,0 +1,4680 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "panel",
+      "attrs": {
+        "panelType": "info",
+        "localId": "2fe705871f61"
+      },
+      "marks": [
+        {
+          "type": "breakout",
+          "attrs": {
+            "mode": "wide",
+            "width": 4000
+          }
+        }
+      ],
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "localId": "8272b791f3a5"
+          },
+          "content": [
+            {
+              "text": "Esta página descreve ",
+              "type": "text"
+            },
+            {
+              "text": "como reportar as jornadas CIBA à PCM",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "strong"
+                }
+              ]
+            },
+            {
+              "text": " — as rotas, os campos e os valores que cada participante deve enviar. Ela não descreve o protocolo CIBA em si; para o protocolo, consulte a ",
+              "type": "text"
+            },
+            {
+              "text": "Jornada de Dados do Cliente com CIBA",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": ".",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 1,
+        "localId": "901c151b7d6f"
+      },
+      "content": [
+        {
+          "text": "Reportes CIBA na PCM — Guia de Implementação",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "d587f26685b3"
+      },
+      "content": [
+        {
+          "text": "Esta página descreve como os participantes do Open Finance Brasil devem ",
+          "type": "text"
+        },
+        {
+          "text": "reportar as jornadas CIBA à Plataforma de Coleta de Métricas (PCM)",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": ", e como a PCM recebe e valida esses reportes para viabilizar os indicadores de monitoramento do piloto.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "toc",
+        "parameters": {
+          "macroParams": {},
+          "macroMetadata": {
+            "macroId": {
+              "value": "227134a4-16a0-4b2d-aa2b-22d53e5b832d"
+            },
+            "schemaVersion": {
+              "value": "1"
+            },
+            "title": "Índice"
+          }
+        },
+        "localId": "b182b187a15c"
+      }
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "5eee70593366"
+      },
+      "content": [
+        {
+          "text": "1. Contexto",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "33c50c3be42c"
+      },
+      "content": [
+        {
+          "text": "O CIBA (",
+          "type": "text"
+        },
+        {
+          "text": "Client Initiated Backchannel Authentication",
+          "type": "text",
+          "marks": [
+            {
+              "type": "em"
+            }
+          ]
+        },
+        {
+          "text": ") é o protocolo de autenticação desacoplada que permite ao cliente autorizar o compartilhamento de dados cadastrais e transacionais sem estar presente no dispositivo da receptora. A autorização acontece de forma assíncrona no canal da transmissora.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "b05c5cbd5a8f"
+      },
+      "content": [
+        {
+          "text": "Para o monitoramento do ecossistema, a PCM precisa observar essas jornadas. Como no restante do Open Finance, isso é feito por ",
+          "type": "text"
+        },
+        {
+          "text": "reporte",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": ": cada ponta (receptora e transmissora) envia à PCM um registro dos eventos observáveis da jornada. Esta página trata exclusivamente dessa camada de reporte.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "panel",
+      "attrs": {
+        "panelType": "warning",
+        "localId": "872c30206141"
+      },
+      "marks": [
+        {
+          "type": "breakout",
+          "attrs": {
+            "mode": "wide",
+            "width": 4000
+          }
+        }
+      ],
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "localId": "a3c61c972d0e"
+          },
+          "content": [
+            {
+              "text": "Duas camadas que não se confundem.",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "strong"
+                }
+              ]
+            },
+            {
+              "text": " O ",
+              "type": "text"
+            },
+            {
+              "text": "protocolo",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": " CIBA (endpoints ",
+              "type": "text"
+            },
+            {
+              "text": "/bc-authorize",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": ", ",
+              "type": "text"
+            },
+            {
+              "text": "/token",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": ", PING) é o fluxo real entre receptora e transmissora. O ",
+              "type": "text"
+            },
+            {
+              "text": "reporte à PCM",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": " é o que cada ponta envia para a plataforma monitorar. As rotas de reporte descritas nesta página ",
+              "type": "text"
+            },
+            {
+              "text": "não são",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "strong"
+                }
+              ]
+            },
+            {
+              "text": " os endpoints do protocolo — são rotas de reporte da PCM.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "ecd705101b9d"
+      },
+      "content": [
+        {
+          "text": "A leitura recomendada desta página segue a ordem natural da implementação: primeiro a ",
+          "type": "text"
+        },
+        {
+          "text": "jornada CIBA e seus eventos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " (seção 2), para entender o que há para reportar; depois ",
+          "type": "text"
+        },
+        {
+          "text": "o que reportar",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " em cada ponto da jornada (seção 3), que é a parte de instrução; por fim, ",
+          "type": "text"
+        },
+        {
+          "text": "como a PCM processa",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " o que foi reportado (seção 4), como contexto.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "4f595ab44693"
+      },
+      "content": [
+        {
+          "text": "2. A jornada CIBA e seus eventos de reporte",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "bf226e3651c1"
+      },
+      "content": [
+        {
+          "text": "A jornada CIBA é desacoplada: a receptora (RP / CLIENT) inicia a autenticação, a aprovação ocorre no canal da transmissora (OP / SERVER) de forma assíncrona, e o resultado só é conhecido quando a receptora troca os tokens. Cada evento observável dessa jornada corresponde a uma ",
+          "type": "text"
+        },
+        {
+          "text": "rota de reporte",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": " à PCM.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "836684fe8e53"
+      },
+      "content": [
+        {
+          "text": "2.1. Eventos e rotas",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "72648491275f"
+      },
+      "content": [
+        {
+          "text": "A URL segrega o reporte por role (",
+          "type": "text"
+        },
+        {
+          "text": "client",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": "/",
+          "type": "text"
+        },
+        {
+          "text": "server",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": "). A rota-base do serviço na PCM segue o padrão ",
+          "type": "text"
+        },
+        {
+          "text": "/report-api/vx/ciba/<role>/<evento>",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": ".",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1840.0,
+        "localId": "09b30d67f94f"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "93689c770297"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "8151dc133367"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "69901616f443"
+                  },
+                  "content": [
+                    {
+                      "text": "Rota de reporte",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "8b928f687184"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "16801dc16312"
+                  },
+                  "content": [
+                    {
+                      "text": "Quem reporta",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "b76615667e8c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "9b2a3603917d"
+                  },
+                  "content": [
+                    {
+                      "text": "Evento da jornada",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "050c13a1cf44"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "b88133218a0a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8b0ddb97b55b"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/client/bc-authorize",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "015f77043eb3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8276df99defb"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "828570231fdf"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fab92ef831da"
+                  },
+                  "content": [
+                    {
+                      "text": "Início da autenticação desacoplada — a receptora solicita a autorização CIBA à transmissora.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "04a7360e737c"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "defa838d5eba"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5cd6ba18bcaa"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/server/bc-authorize",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "26e5d0578e00"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "df69f31e20e9"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "651b11589671"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3b18f5f45f3c"
+                  },
+                  "content": [
+                    {
+                      "text": "Recebimento, pela transmissora, da solicitação de autenticação desacoplada enviada pela receptora.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "14cb67d8679f"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "da2fe514c9db"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "73e834b7efbe"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/client/cb",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "149e3b52ef80"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8074e65d4366"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "4e5fdb3e7c10"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "161f3aa7d27a"
+                  },
+                  "content": [
+                    {
+                      "text": "Recebimento, pela receptora, do callback de notificação PING enviado pela transmissora.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "4243901d7266"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "83729d4486d1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "741be79a7cc8"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/server/cb",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "34b8a9dda4a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1ab80563d241"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "3361222718bf"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fe08e0456eea"
+                  },
+                  "content": [
+                    {
+                      "text": "Envio, pela transmissora, do callback de notificação PING para a receptora (",
+                      "type": "text"
+                    },
+                    {
+                      "text": "backchannel_client_notification_endpoint",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ").",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "75de83a923ab"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "300b113021a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "dfd5f19f34a0"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/server/notification",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "720c59896e8c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "43ed6cf43b21"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "a02bd45f383f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3749499a8a3f"
+                  },
+                  "content": [
+                    {
+                      "text": "Notificação do cliente ou dos aprovadores do consentimento, interna à transmissora.",
+                      "type": "text"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "text": "Enviar um reporte a cada notificação disparada. Pode haver mais de um reporte para o mesmo ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "authReqId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ".",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "262eaba47aac"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  420.0
+                ],
+                "localId": "c4dd662ec306"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a5b1656371a9"
+                  },
+                  "content": [
+                    {
+                      "text": "/ciba/server/approval",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  200.0
+                ],
+                "localId": "8d6302027de9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "384662f46133"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1220.0
+                ],
+                "localId": "34ad326f5185"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4b5f6bbb6f76"
+                  },
+                  "content": [
+                    {
+                      "text": "Decisão de aprovação ou rejeição do consentimento pelo aprovador, na transmissora.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "panel",
+      "attrs": {
+        "panelType": "warning",
+        "localId": "fd2dfba98c57"
+      },
+      "marks": [
+        {
+          "type": "breakout",
+          "attrs": {
+            "mode": "wide",
+            "width": 4000
+          }
+        }
+      ],
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "localId": "92b9bef047c0"
+          },
+          "content": [
+            {
+              "text": "cb",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " e ",
+              "type": "text"
+            },
+            {
+              "text": "notification",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " são eventos distintos: ",
+              "type": "text"
+            },
+            {
+              "text": "cb",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " é o callback PING ",
+              "type": "text"
+            },
+            {
+              "text": "entre instituições",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": " (transmissora → receptora); ",
+              "type": "text"
+            },
+            {
+              "text": "notification",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " é a notificação aos aprovadores, ",
+              "type": "text"
+            },
+            {
+              "text": "interna",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": " à transmissora. O PING (",
+              "type": "text"
+            },
+            {
+              "text": "cb",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": ") não carrega o desfecho — ele é conhecido quando a receptora troca o ",
+              "type": "text"
+            },
+            {
+              "text": "auth_req_id",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " por tokens no ",
+              "type": "text"
+            },
+            {
+              "text": "/token",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": ". Referência: seção 4.7 da ",
+              "type": "text"
+            },
+            {
+              "text": "Jornada de Dados do Cliente com CIBA",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "em"
+                }
+              ]
+            },
+            {
+              "text": ".",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "a3bd16bfec80"
+      },
+      "content": [
+        {
+          "text": "2.2. A jornada ponta a ponta",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "mediaSingle",
+      "attrs": {
+        "layout": "center",
+        "width": 1849,
+        "widthType": "pixel"
+      },
+      "content": [
+        {
+          "type": "media",
+          "attrs": {
+            "width": 2091,
+            "alt": "ciba-reportes-jornada-20261106-173101-20261106-201455.png",
+            "id": "205cb740-03cb-4e79-96a6-1f9a8941f197",
+            "collection": "contentId-2216984595",
+            "type": "file",
+            "localId": "682fd84bd10d",
+            "height": 1571
+          }
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "58a07810d3dd"
+      },
+      "content": [
+        {
+          "text": "3. O que reportar",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "aca799b0a6fe"
+      },
+      "content": [
+        {
+          "text": "Esta seção é a instrução de implementação: o que cada participante envia à PCM. Os campos, a obrigatoriedade e as regras estão detalhados nas ",
+          "type": "text"
+        },
+        {
+          "type": "inlineCard",
+          "attrs": {
+            "localId": "65ef2056b6f2",
+            "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/2235170829"
+          }
+        },
+        {
+          "text": ". A tabela abaixo resume o conjunto.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "d59c97a8dd29"
+      },
+      "content": [
+        {
+          "text": "3.1. Campos do reporte",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1830.0,
+        "localId": "1f9247c78766"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "49f7f0faebf4"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "77f061889474"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2ef7ab95ca8a"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "3111ddd82b18"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "74aeaad120be"
+                  },
+                  "content": [
+                    {
+                      "text": "Tipo / valor",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "b2bd72c458f5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7c43f8983bfe"
+                  },
+                  "content": [
+                    {
+                      "text": "Role",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "e19dae33f7a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "63fffcdd3351"
+                  },
+                  "content": [
+                    {
+                      "text": "Obrigatório",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "2b0ec264d001"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d1d8f680ac81"
+                  },
+                  "content": [
+                    {
+                      "text": "Rotas",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "0898c63bfc9e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3fc109956971"
+                  },
+                  "content": [
+                    {
+                      "text": "Observação",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "09dcfb33df3d"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "c4554c5bca18"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a15a611f2b37"
+                  },
+                  "content": [
+                    {
+                      "text": "authReqId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "a89d6a66a2e0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "741f876a050b"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "9b2172a6652a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "5cec4cd31ebf"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "d34029301038"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "69d05ed67389"
+                  },
+                  "content": [
+                    {
+                      "text": "Condicional",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "2f4ebeee3ef5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "6a24a09239a5"
+                  },
+                  "content": [
+                    {
+                      "text": "todas",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "ffdee85ae1cb"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4482c0ecb5e8"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador da jornada CIBA. Obrigatório quando ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "error",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " não for informado; em notification e approval é sempre obrigatório.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "0ac53b1b710e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "28570ceee4cc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a9216dc05db9"
+                  },
+                  "content": [
+                    {
+                      "text": "clientOrgId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "c9dfa9ec3cec"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ccc96421ac1c"
+                  },
+                  "content": [
+                    {
+                      "text": "string <uuid>",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "75751d356732"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b0a3c6e988f0"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "568c1f7b10d0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "13372323c447"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "86f3c447e847"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "37137db8e7c5"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, client/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "c2ffeff7c050"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8b1f497ab259"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador da organização do role CLIENT.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5157e638d855"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "89ea92c628ab"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e76f099d2cef"
+                  },
+                  "content": [
+                    {
+                      "text": "consentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "758a9a6298b2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4cafd34d3e58"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "a35e26601327"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "eb2029bd5d5a"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "de14c5daca1a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "0698fe1d8c8f"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "31df72e48a49"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "619b99e3149a"
+                  },
+                  "content": [
+                    {
+                      "text": "todas",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "36f39ad490e7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "cfde32bdbcd8"
+                  },
+                  "content": [
+                    {
+                      "text": "Consentimento associado à jornada.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "187fc318966b"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "d85972b6f8f1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "a33c1942d84a"
+                  },
+                  "content": [
+                    {
+                      "text": "consentWasApproved",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "a8fb13d4115d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8ceed2fac98d"
+                  },
+                  "content": [
+                    {
+                      "text": "enum: TRUE, FALSE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "baf4f14c6c76"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "8ae9a9e7b2a0"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "481b7e29bcac"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "297f7d799777"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "bd555d2b4964"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "de0eecd4ff85"
+                  },
+                  "content": [
+                    {
+                      "text": "server/approval",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "5ae5e74972de"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c03e186ff756"
+                  },
+                  "content": [
+                    {
+                      "text": "Resultado da decisão do aprovador.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "d90519e52518"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "5e833ee3e849"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c2c497cfda09"
+                  },
+                  "content": [
+                    {
+                      "text": "error",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "d3a0717c5662"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "38baf8a13e37"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "8239a720c9b1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b51282a85719"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "d28aa3e05953"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4350c6899196"
+                  },
+                  "content": [
+                    {
+                      "text": "Condicional",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "2c84b4919053"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "684b2f34b133"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "5195b10ae431"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "228fc3b92117"
+                  },
+                  "content": [
+                    {
+                      "text": "Código de erro do payload. Obrigatório quando ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "authReqId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": " não for informado.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "d350c9e5cdba"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "b2dab623314d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "db7c1820db22"
+                  },
+                  "content": [
+                    {
+                      "text": "httpMethod",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "fe8e8ec44368"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "17736bd11425"
+                  },
+                  "content": [
+                    {
+                      "text": "string: POST, GET, PATCH, DELETE",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "bd8e62b4fac4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "03e145871332"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "d982729418dc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ecadded079cb"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "e810a289774c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2021f2d99d08"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "e1312c88fd3c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "442075534de6"
+                  },
+                  "content": [
+                    {
+                      "text": "—",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "08cefe65a2cf"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "be6b6fc629a1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b5716ca24758"
+                  },
+                  "content": [
+                    {
+                      "text": "loginHint",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "0dae3b5b81e9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d211816bc65e"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "2582d353e136"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fbeef76f760b"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "35305640831b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b68ab281d9b3"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "36e74534f23d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f4d61f43b278"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "ebc895382849"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "175ef6b92e43"
+                  },
+                  "content": [
+                    {
+                      "text": "No OFB, é o próprio ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "consentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ".",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "00357343c26f"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "06a35077eb53"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "86c67474edec"
+                  },
+                  "content": [
+                    {
+                      "text": "notificationTimeStamp",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "86c33666d10e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "37619845246f"
+                  },
+                  "content": [
+                    {
+                      "text": "date-time",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "51134254aec7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e9f12b91e049"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "2a1cd755a134"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "eaf392444f20"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "a984406ecd2a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e5203de305e0"
+                  },
+                  "content": [
+                    {
+                      "text": "server/notification, server/approval",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "5947e2a17bc7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "43ab629f06d7"
+                  },
+                  "content": [
+                    {
+                      "text": "Momento em que a transmissora disparou a notificação ao cliente ou aos aprovadores. Em server/notification, o valor de cada reporte corresponde ao momento da respectiva notificação.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "67b62bea8eb5"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "54d11558f806"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7681d0e549bf"
+                  },
+                  "content": [
+                    {
+                      "text": "os",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "76948e94d9b0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e56c1d66fd48"
+                  },
+                  "content": [
+                    {
+                      "text": "enum: ANDROID, IOS, LINUX, MACOS, OTHER, UNIX, WINDOWS",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "7b9d3f561b41"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "cbe41bfdb7fa"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "fbafcf4d204e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b99649f1e23b"
+                  },
+                  "content": [
+                    {
+                      "text": "Não",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "7e19c0872cd7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4127d861a52e"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "68be361b6bdc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f0ee6a8cc5c9"
+                  },
+                  "content": [
+                    {
+                      "text": "Quando informado, deve seguir o domínio indicado.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "2e3a6993542e"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "e5837ad340bc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "79c05a88f752"
+                  },
+                  "content": [
+                    {
+                      "text": "osVersion",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "b3e6c6c23864"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "bc500802e94a"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "f8f5e7535f73"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "16d0221f7fbf"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "92b6783898f0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c9fc55343771"
+                  },
+                  "content": [
+                    {
+                      "text": "Não",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "c907558484a4"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "53a36ce96fcf"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "1858b356ad87"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4e2f90920300"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "107b298eced7"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "82dd305550d6"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e6ddf60a92f9"
+                  },
+                  "content": [
+                    {
+                      "text": "platform",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "061766e44508"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "fe84a596d126"
+                  },
+                  "content": [
+                    {
+                      "text": "enum: APP, BROWSER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "254f58007e85"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b3f7216b09c4"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "e721a410e63a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7ae6bdf34daa"
+                  },
+                  "content": [
+                    {
+                      "text": "Não",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "4b6212f90e15"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e1399fbdd464"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "7c1bc14d24a7"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "cfcb7678b6c1"
+                  },
+                  "content": [
+                    {
+                      "text": "Quando informado, deve seguir o domínio indicado.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "1344831378eb"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "da25f2dd0697"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3164faea31fe"
+                  },
+                  "content": [
+                    {
+                      "text": "serverOrgId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "336ed6da59b3"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c69273505148"
+                  },
+                  "content": [
+                    {
+                      "text": "string <uuid>",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "3f13a6b1c949"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3106f13cc66d"
+                  },
+                  "content": [
+                    {
+                      "text": "SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "46827099bd47"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "69b7bf968934"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "77c945fffe78"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "b2e675d6e0a8"
+                  },
+                  "content": [
+                    {
+                      "text": "server/bc-authorize, server/cb, server/notification, server/approval",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "44172a744c09"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "975c6e19765c"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador da organização do role SERVER.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "0ba95d506761"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "26c611a51847"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "40ab39b9bd59"
+                  },
+                  "content": [
+                    {
+                      "text": "statusCode",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "97c1d69a20c2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "739ae33a03ed"
+                  },
+                  "content": [
+                    {
+                      "text": "integer <int32> (200–599)",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "1b2fb3dcafc5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c6e45f853285"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "61ddd139f400"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "ac828e64c3e3"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "b9dba916ce63"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "926272db1bd5"
+                  },
+                  "content": [
+                    {
+                      "text": "client/bc-authorize, server/bc-authorize, client/cb, server/cb",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "c52b3cd4e85d"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2a76893dfe42"
+                  },
+                  "content": [
+                    {
+                      "text": "—",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "da4efaaaed88"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  260.0
+                ],
+                "localId": "61160861688b"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "c69435d4a183"
+                  },
+                  "content": [
+                    {
+                      "text": "timestamp",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  300.0
+                ],
+                "localId": "fe8e59c0ceed"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f58e9c78a2fa"
+                  },
+                  "content": [
+                    {
+                      "text": "date-time",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "9707f7b3e0dc"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "eee0157084e0"
+                  },
+                  "content": [
+                    {
+                      "text": "CLIENT, SERVER",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  160.0
+                ],
+                "localId": "3e727babedf9"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "1b1f9e1167b7"
+                  },
+                  "content": [
+                    {
+                      "text": "Sim",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  540.0
+                ],
+                "localId": "a720fd5b9616"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4fc30ed7b3a4"
+                  },
+                  "content": [
+                    {
+                      "text": "todas",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  410.0
+                ],
+                "localId": "c2be6dd92792"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3ae45f9a1a96"
+                  },
+                  "content": [
+                    {
+                      "text": "Momento em que a chamada foi disparada.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "panel",
+      "attrs": {
+        "panelType": "warning",
+        "localId": "6f65301bcc0f"
+      },
+      "marks": [
+        {
+          "type": "breakout",
+          "attrs": {
+            "mode": "wide",
+            "width": 4000
+          }
+        }
+      ],
+      "content": [
+        {
+          "type": "paragraph",
+          "attrs": {
+            "localId": "9b31bdc500c3"
+          },
+          "content": [
+            {
+              "text": "Cada role informa apenas o próprio identificador: ",
+              "type": "text"
+            },
+            {
+              "text": "clientOrgId",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " nas rotas ",
+              "type": "text"
+            },
+            {
+              "text": "client/*",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " e ",
+              "type": "text"
+            },
+            {
+              "text": "serverOrgId",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": " nas rotas ",
+              "type": "text"
+            },
+            {
+              "text": "server/*",
+              "type": "text",
+              "marks": [
+                {
+                  "type": "code"
+                }
+              ]
+            },
+            {
+              "text": ". O detalhamento completo (domínio, tamanho, padrão, exemplo e regras de descarte) está nas Especificações por domínio - CIBA.",
+              "type": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "10e3e15d849a"
+      },
+      "content": [
+        {
+          "text": "3.2. Reporte no consentimento (API Private)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "2e869d60d1d7"
+      },
+      "content": [
+        {
+          "text": "Parte da jornada CIBA é observada no reporte de ",
+          "type": "text"
+        },
+        {
+          "text": "consentimento",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": ", que já existe hoje na Private API. Para que o CIBA seja identificável nesse reporte, aplicam-se os valores e campos abaixo.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "c9d55778d1a0"
+      },
+      "content": [
+        {
+          "text": "Valores a reportar em campos existentes:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1810.0,
+        "localId": "10f2e2ddda56"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5b8eb7da9a57"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  428.0
+                ],
+                "localId": "760ddb5e1df8"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "d895a3b3f27f"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1381.0
+                ],
+                "localId": "e11b766c45c2"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "e45e88731558"
+                  },
+                  "content": [
+                    {
+                      "text": "Valor no reporte CIBA",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "5a3fe3ccc7df"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  428.0
+                ],
+                "localId": "5ddd46bc185f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "3acdd498b961"
+                  },
+                  "content": [
+                    {
+                      "text": "authorisationFlowIntent",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1381.0
+                ],
+                "localId": "44169bb399c0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "7b63182df4a0"
+                  },
+                  "content": [
+                    {
+                      "text": "Reportar ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "CIBA",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "f96de7774866"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  428.0
+                ],
+                "localId": "5fb5b3bbb5d6"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4c4a910effe7"
+                  },
+                  "content": [
+                    {
+                      "text": "platform",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  1381.0
+                ],
+                "localId": "f97fef309fe1"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "eadf4f2ccc82"
+                  },
+                  "content": [
+                    {
+                      "text": "Reportar um dos valores do enum ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "APP",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ", ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "BROWSER",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ".",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "c156bc9c20b0"
+      },
+      "content": [
+        {
+          "text": "Novos campos de ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "text": "additionalInfo",
+          "type": "text",
+          "marks": [
+            {
+              "type": "code"
+            }
+          ]
+        },
+        {
+          "text": " a incluir no reporte de consentimento da Private API:",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "attrs": {
+        "layout": "align-start",
+        "width": 1800.0,
+        "localId": "e836d2d5c115"
+      },
+      "content": [
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "82a326fd9c7c"
+          },
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  319.0
+                ],
+                "localId": "05dd56956b7f"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "62e4c03f4dab"
+                  },
+                  "content": [
+                    {
+                      "text": "Campo",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  645.0
+                ],
+                "localId": "7db45db48c0e"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "04f7dc968e53"
+                  },
+                  "content": [
+                    {
+                      "text": "Tipo / valor",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableHeader",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  832.0
+                ],
+                "localId": "e2f87192d59c"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "f693315fc5a1"
+                  },
+                  "content": [
+                    {
+                      "text": "Observação",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "34d1f1bcc6f2"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  319.0
+                ],
+                "localId": "353a2bcf7dfe"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "629da545cdb0"
+                  },
+                  "content": [
+                    {
+                      "text": "auth_req_id",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  645.0
+                ],
+                "localId": "b05405446bcf"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "07d68d0fa6ee"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  832.0
+                ],
+                "localId": "b4ae6f633a9a"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "4a2d80ca1030"
+                  },
+                  "content": [
+                    {
+                      "text": "Identificador da jornada CIBA.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "38948e88e7d8"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  319.0
+                ],
+                "localId": "cdb3ec0b70ed"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "60a38df0585d"
+                  },
+                  "content": [
+                    {
+                      "text": "login_hint",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  645.0
+                ],
+                "localId": "a485c128ea91"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "852ed7245ed0"
+                  },
+                  "content": [
+                    {
+                      "text": "string",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  832.0
+                ],
+                "localId": "303a698dace0"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "452b3e62148d"
+                  },
+                  "content": [
+                    {
+                      "text": "Corresponde ao ",
+                      "type": "text"
+                    },
+                    {
+                      "text": "consentId",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    },
+                    {
+                      "text": ".",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "tableRow",
+          "attrs": {
+            "localId": "bd76d8854798"
+          },
+          "content": [
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  319.0
+                ],
+                "localId": "9cb05cd912e5"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "2486bb81b168"
+                  },
+                  "content": [
+                    {
+                      "text": "os",
+                      "type": "text",
+                      "marks": [
+                        {
+                          "type": "code"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  645.0
+                ],
+                "localId": "01148c535e01"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "28a87a3390b3"
+                  },
+                  "content": [
+                    {
+                      "text": "enum: ANDROID, IOS, LINUX, MACOS, OTHER, UNIX, WINDOWS",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "tableCell",
+              "attrs": {
+                "colspan": 1,
+                "rowspan": 1,
+                "colwidth": [
+                  832.0
+                ],
+                "localId": "84fd8e783c55"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "localId": "79cbee8b031a"
+                  },
+                  "content": [
+                    {
+                      "text": "—",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2,
+        "localId": "d1c86b0ac7d3"
+      },
+      "content": [
+        {
+          "text": "4. Como a PCM processa (contexto)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "5f196b7b6662"
+      },
+      "content": [
+        {
+          "text": "Esta seção não é instrução de reporte — descreve o que a PCM faz com os reportes recebidos, para dar contexto a quem implementa. O comportamento abaixo é interno à plataforma.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "e5d238ec5b8c"
+      },
+      "content": [
+        {
+          "text": "4.1. Ingestão e validação",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "89c0832c6749"
+      },
+      "content": [
+        {
+          "text": "Cada reporte recebido passa por autenticação (AuthGuard JWT) e por validação de contrato/schema. Os reportes que estão dentro do contrato são aceitos (ACCEPTED) e seguem para as etapas seguintes de processamento; os que violam o contrato são descartados (DISCARDED), com o motivo do descarte registrado. Cada evento é recebido, validado e armazenado de forma independente.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 3,
+        "localId": "a808cecbb049"
+      },
+      "content": [
+        {
+          "text": "4.2. Visão macro do processamento",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "mediaSingle",
+      "attrs": {
+        "layout": "center",
+        "width": 1849,
+        "widthType": "pixel"
+      },
+      "content": [
+        {
+          "type": "media",
+          "attrs": {
+            "width": 2091,
+            "alt": "ciba-reportes-processamento-20261106-173101-20261106-201502.png",
+            "id": "fd75707e-3275-403a-b8e8-b5375ef93d1c",
+            "collection": "contentId-2216984595",
+            "type": "file",
+            "localId": "9c76dd1d0009",
+            "height": 848
+          }
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "6179111f3a73"
+      }
+    }
+  ],
+  "version": 1
+}

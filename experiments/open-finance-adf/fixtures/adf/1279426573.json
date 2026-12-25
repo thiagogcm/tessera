@@ -1,0 +1,69 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2
+      },
+      "content": [
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 400,
+            "alt": "image-20251031-114254.png",
+            "id": "b018413e-2b4e-45b3-9509-1534071345fa",
+            "collection": "contentId-1279426573",
+            "type": "image",
+            "height": 400
+          }
+        },
+        {
+          "text": " ",
+          "type": "text"
+        },
+        {
+          "text": "Hybridflow",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "bfa04784-ba38-4871-8e4e-2aaed981919b"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "bf453855-15dd-4b64-a113-097bfbcba716"
+      }
+    }
+  ],
+  "version": 1
+}

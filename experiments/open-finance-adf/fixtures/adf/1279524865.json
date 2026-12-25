@@ -1,0 +1,80 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {
+        "level": 2
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        },
+        {
+          "type": "mediaInline",
+          "attrs": {
+            "width": 512,
+            "alt": "image-20251031-113810.png",
+            "id": "76959614-4cd3-426f-835b-b5844599ffe6",
+            "collection": "contentId-1279524865",
+            "type": "image",
+            "height": 512
+          }
+        },
+        {
+          "text": "  Pagamentos",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            },
+            {
+              "type": "strong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "attrs": {
+        "layout": "default",
+        "extensionType": "com.atlassian.confluence.macro.core",
+        "extensionKey": "children",
+        "parameters": {
+          "macroParams": {
+            "allChildren": {
+              "value": "true"
+            }
+          },
+          "macroMetadata": {
+            "macroId": {
+              "value": "76a46c30-ee65-4a9f-b847-5e9fee1de423"
+            },
+            "schemaVersion": {
+              "value": "2"
+            },
+            "title": "Páginas filho"
+          }
+        },
+        "localId": "cb9d6bb2-87bb-44d3-b640-aaf9b1ccfbfe"
+      }
+    }
+  ],
+  "version": 1
+}

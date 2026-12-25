@@ -1,0 +1,169 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "0a95004b-a566-34e9-a7c2-f864b2a6dcc2"
+      },
+      "content": [
+        {
+          "text": "Objetivo ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "strong"
+            },
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        },
+        {
+          "text": " ",
+          "type": "text",
+          "marks": [
+            {
+              "type": "textColor",
+              "attrs": {
+                "color": "#0747a6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "6318c01e-c421-3136-a8ae-65537a14db2e"
+      },
+      "content": [
+        {
+          "text": "Disponibilização dos diagramas de fluxos de Hybridflow.",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "8c9e9282-c5c8-33be-b02f-bc5dedb7fcac"
+      }
+    },
+    {
+      "type": "bulletList",
+      "attrs": {
+        "localId": "10c05126-b04d-31a1-8188-45b90ec88d91"
+      },
+      "content": [
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "746ca72c-dbf2-3f31-9a14-4b8e29617a44"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "2b86f044-bac9-3702-9a11-297d300333d1"
+              },
+              "content": [
+                {
+                  "text": "Diagrama de envio de reportes: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1091534849"
+                  }
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "listItem",
+          "attrs": {
+            "localId": "a28c062f-abcf-39a5-91f5-7b3b8b4896be"
+          },
+          "content": [
+            {
+              "type": "paragraph",
+              "attrs": {
+                "localId": "b3e720b2-fd88-35c5-a9c9-149879b1acd8"
+              },
+              "content": [
+                {
+                  "text": "Diagrama de sequência: ",
+                  "type": "text"
+                },
+                {
+                  "type": "inlineCard",
+                  "attrs": {
+                    "url": "https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1091567617"
+                  }
+                },
+                {
+                  "text": " ",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "87427ef3-44c0-3ae4-a85f-3da724c77f42"
+      },
+      "content": [
+        {
+          "text": "  ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "fcc27c18-2934-37e0-9a9b-644f8d21814e"
+      }
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "df7d9059-daa8-330e-b074-252c85649e76"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "attrs": {
+        "localId": "aaf8ee0d-5937-3265-8c2d-2c47c88a27d7"
+      },
+      "content": [
+        {
+          "text": " ",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

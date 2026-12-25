@@ -2,6 +2,7 @@ package dev.nthings.site.content;
 
 import dev.nthings.site.examples.Example;
 import dev.nthings.site.examples.Examples;
+import dev.nthings.site.examples.Surface;
 import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.FrontMatter;
@@ -34,6 +35,8 @@ public record Library(
       Pattern.compile("\\A---\\R(.*?)\\R---\\R*", Pattern.DOTALL);
   private static final Pattern GUIDE = Pattern.compile("\\]\\(([^):]+\\.md(?:#[^)]*)?)\\)");
   private static final Pattern TYPE = Pattern.compile("`([A-Z]\\w*(?:\\.[A-Z]\\w*)*)(?:<[^`]*>)?`");
+
+  private static final String API_MAP = "public-api.md";
 
   /// The info string of an example that shows what Java rejects.
   private static final String MISTAKES = "java does-not-compile";
@@ -104,7 +107,8 @@ public record Library(
                 source.page("project", source.required("title")),
                 List.of(),
                 List.of(),
-                Examples.NONE));
+                Examples.NONE,
+                Surface.NONE));
       }
     }
     try (var files = Files.list(content.resolve("blog"))) {
@@ -186,7 +190,8 @@ public record Library(
             overview,
             List.copyOf(docs),
             tree.commits(),
-            examples(tree, content.resolve("examples/" + slug + ".java"), overview, docs)));
+            examples(tree, content.resolve("examples/" + slug + ".java"), overview, docs),
+            Surface.of(tree.code(), guides(tree), address(tree))));
   }
 
   /// The compiled examples of a documentation, which needs the names in `surroundings` for it.
@@ -214,15 +219,24 @@ public record Library(
         examples,
         tree.code(),
         new Examples.Surroundings(surroundings, Files.readString(surroundings)),
-        tree.files().containsKey("public-api.md") ? guides(tree.text("public-api.md")) : Map.of(),
-        tree.repository() + "/blob/" + tree.revision().commit() + "/");
+        guides(tree),
+        address(tree));
+  }
+
+  /// The address of the files of a project at the commit that is documented.
+  private static String address(Sources.Tree tree) {
+    return tree.repository() + "/blob/" + tree.revision().commit() + "/";
   }
 
   /// The page that explains each type, from the tables of an API map: a row names types in code and
   /// links to one page.
-  private static Map<String, String> guides(String map) {
+  private static Map<String, String> guides(Sources.Tree tree) {
     var guides = new HashMap<String, String>();
-    map.lines()
+    if (!tree.files().containsKey(API_MAP)) {
+      return guides;
+    }
+    tree.text(API_MAP)
+        .lines()
         .filter(line -> line.startsWith("|"))
         .forEach(row -> {
           var pages = GUIDE.matcher(row).results().map(link -> link.group(1)).distinct().toList();

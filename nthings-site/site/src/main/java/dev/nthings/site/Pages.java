@@ -96,6 +96,9 @@ final class Pages {
       for (var doc : project.docs()) {
         routes.add(doc(project, doc));
       }
+      if (!project.surface().packages().isEmpty()) {
+        routes.add(types(project));
+      }
     }
     routes.add(adf4j());
     routes.add(otlp4j());
@@ -334,6 +337,9 @@ final class Pages {
       links.add(new Link(bench, "On the bench"));
     }
     project.docs().forEach(doc -> links.add(new Link(project.path(doc), doc.title())));
+    if (!project.surface().packages().isEmpty()) {
+      links.add(new Link(PublicTypes.path(project), "Public types"));
+    }
     return new Reading.Index(project.title() + " pages", links, current);
   }
 
@@ -404,6 +410,26 @@ final class Pages {
         .withSearch(search(doc.title(), project.title(), null));
   }
 
+  private SiteRoute types(Project project) {
+    var types = new PublicTypes(project, within(project));
+    var commit = Objects.requireNonNull(project.revision()).commit();
+    var lead =
+        "The "
+            + types.count()
+            + " public types of "
+            + project.title()
+            + " at commit "
+            + commit
+            + ". The Java compiler read them from the code when this site was built.";
+    var path = PublicTypes.path(project);
+    var reading =
+        new Reading(opening("Public types", lead), index(project, path), types.content(), null);
+    return SiteRoute.of(
+            path,
+            shell.page(path, "Public types | " + project.title(), lead, source(project), reading))
+        .withSearch(search("Public types", project.title(), lead));
+  }
+
   /// Links to the pages around page `at` of `project`, where 0 is its overview.
   private static @Nullable IntoElement pager(Project project, int at) {
     if (project.docs().isEmpty()) {
@@ -450,21 +476,18 @@ final class Pages {
                 .mt(rem(1))
                 .styles(Look.label())
                 .textColor(Tokens.TEXT_MUTED));
+    var reading =
+        new Reading(
+            title,
+            null,
+            markdown(
+                "blog/" + post.slug(),
+                post.body(),
+                UnaryOperator.identity(),
+                code -> new Code(code.language(), code.code(), null)),
+            null);
     return SiteRoute.of(
-            post.path(),
-            shell.page(
-                post.path(),
-                post.title(),
-                post.description(),
-                new Reading(
-                    title,
-                    null,
-                    markdown(
-                        "blog/" + post.slug(),
-                        post.body(),
-                        UnaryOperator.identity(),
-                        code -> new Code(code.language(), code.code(), null)),
-                    null)))
+            post.path(), shell.page(post.path(), post.title(), post.description(), reading))
         .withSearch(search(post.title(), "Blog", post.description()));
   }
 

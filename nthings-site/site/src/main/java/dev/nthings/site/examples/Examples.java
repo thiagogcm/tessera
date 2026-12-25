@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,8 +76,24 @@ public final class Examples {
 
   private final Map<Place, List<Mark>> marks;
 
+  /// The pages that use a declaration, by its address.
+  private final Map<String, Set<String>> uses = new HashMap<>();
+
   private Examples(Map<Place, List<Mark>> marks) {
     this.marks = marks;
+    marks.forEach((place, names) -> {
+      for (var name : names) {
+        var declaration = name.card().reference();
+        if (declaration != null) {
+          uses.computeIfAbsent(declaration.url(), _ -> new HashSet<>()).add(place.page());
+        }
+      }
+    });
+  }
+
+  /// The pages with an example that uses what is declared at the address `declaration`.
+  public Set<String> pages(String declaration) {
+    return uses.getOrDefault(declaration, Set.of());
   }
 
   /// The names in the example that starts on `line` of `page`, or `null` when that code is not a
@@ -261,7 +278,7 @@ public final class Examples {
   }
 
   /// What this program runs with, which Maven keeps in a class loader of its own.
-  private static List<Path> classPath() {
+  static List<Path> classPath() {
     if (Examples.class.getClassLoader() instanceof URLClassLoader loader) {
       return Arrays.stream(loader.getURLs())
           .map(url -> Path.of(URI.create(url.toString())))

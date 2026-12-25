@@ -8,6 +8,7 @@ import static dev.nthings.tessera.css.CssLength.zero;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.examples.Card;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -17,7 +18,6 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.PageScript;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// The cards of the names in the code samples of one page. Each shows while a name that
@@ -57,12 +57,6 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
       PageScript.fromResource("symbols", Symbols.class, "/dev/nthings/site/scripts/symbols.js");
 
   private static final Container FRAME = Container.named("symbols", Container.Type.INLINE_SIZE);
-
-  private static final Pattern WORD =
-      Pattern.compile(
-          "(?<keyword>\\b(?:static|sealed|class|interface|record|enum|extends|super|throws|void"
-              + "|boolean|byte|short|char|int|long|float|double)\\b)"
-              + "|(?<meta>@\\w+)|(?<type>\\b[A-Z]\\w*\\b)");
 
   @Override
   public String scopeName() {
@@ -112,9 +106,6 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
                     .overflowWrapAnywhere()
                     .fontSize(rem(0.8125))
                     .lineHeight(1.55))
-        .select(":scope .keyword", s -> s.textColor(Tokens.SYNTAX_KEYWORD))
-        .select(":scope .type", s -> s.textColor(Tokens.SYNTAX_TYPE))
-        .select(":scope .meta", s -> s.textColor(Tokens.SYNTAX_META))
         .select(":scope .about", s -> s.px(rem(0.875)).pb(rem(0.625)))
         .select(
             ":scope .destination",
@@ -173,41 +164,29 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
     return DocumentElement.of(div().children(symbols.stream().map(Symbols::card).toList()));
   }
 
+  /// What a comment says, with its code as code.
+  static IntoElement sentence(List<Card.Text> pieces) {
+    return fragment()
+        .children(
+            pieces.stream()
+                .map(piece -> piece.code() ? code(piece.content()) : text(piece.content())));
+  }
+
   private static TagElement card(Symbol symbol) {
     var card = symbol.card();
     var element =
         div(
                 p(span(card.kind()), text(" "), span(card.home())).attr("class", "head"),
-                p(signature(card.signature())).attr("class", "signature"))
+                p(new Signature(card.signature())).attr("class", "signature"))
             .id(symbol.ref())
             .popover(PopoverMode.MANUAL)
             .role(Role.TOOLTIP)
             .onlyIf(card.isMistake(), e -> e.attr("class", "mistake"));
     if (!card.about().isEmpty()) {
-      var about = p().attr("class", "about");
-      for (var piece : card.about()) {
-        about.child(piece.code() ? code(piece.content()) : text(piece.content()));
-      }
-      element.child(about);
+      element.child(p(sentence(card.about())).attr("class", "about"));
     }
     return symbol.destination() == null
         ? element
         : element.child(p(symbol.destination()).attr("class", "destination"));
-  }
-
-  private static TagElement signature(String signature) {
-    var code = code();
-    var matcher = WORD.matcher(signature);
-    var at = 0;
-    while (matcher.find()) {
-      code.child(text(signature.substring(at, matcher.start())));
-      var kind =
-          matcher.group("keyword") != null
-              ? "keyword"
-              : matcher.group("type") != null ? "type" : "meta";
-      code.child(span(matcher.group()).attr("class", kind));
-      at = matcher.end();
-    }
-    return code.child(text(signature.substring(at)));
   }
 }

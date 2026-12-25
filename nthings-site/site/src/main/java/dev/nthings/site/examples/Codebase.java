@@ -2,12 +2,16 @@ package dev.nthings.site.examples;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaFileManager;
@@ -23,6 +27,9 @@ public final class Codebase {
   private static final Pattern PATH = Pattern.compile("(?:.*/)?src/(main|test)/java/(.+)\\.java");
   private static final Pattern NESTED = Pattern.compile("\\b([A-Z]\\w*)\\.");
   private static final Pattern MODULE = Pattern.compile("(?m)^\\s*(?:open )?module ([\\w.]+)");
+
+  /// An export to every module.
+  private static final Pattern EXPORT = Pattern.compile("(?m)^\\s*exports\\s+([\\w.]+)\\s*;");
 
   /// One file, by its path in the repository.
   static final class File extends SimpleJavaFileObject {
@@ -51,7 +58,8 @@ public final class Codebase {
   private final Map<String, File> files = new HashMap<>();
   private final Map<String, List<File>> packages = new HashMap<>();
   private final Map<String, List<String>> imports = new HashMap<>();
-  private final Map<String, File> modules = new HashMap<>();
+  private final Map<String, File> modules = new TreeMap<>();
+  private final Map<String, File> descriptions = new HashMap<>();
   private final Set<String> tests = new HashSet<>();
 
   /// `files` holds texts by path in the repository. Only files under a `src/main/java` or a
@@ -59,11 +67,18 @@ public final class Codebase {
   public Codebase(Map<String, String> files) {
     files.forEach((path, text) -> {
       var match = PATH.matcher(path);
-      if (!match.matches() || path.endsWith("package-info.java")) {
+      if (!match.matches()) {
         return;
       }
       var isTest = match.group(1).equals("test");
       var type = match.group(2).replace("/", ".");
+      if (type.endsWith(".package-info")) {
+        if (!isTest) {
+          var described = type.substring(0, type.lastIndexOf("."));
+          descriptions.put(described, new File(path, type, false, text));
+        }
+        return;
+      }
       if (type.equals("module-info")) {
         var module = MODULE.matcher(text);
         if (module.find()) {
@@ -94,6 +109,27 @@ public final class Codebase {
   /// The file that declares the module `name`.
   @Nullable File module(String name) {
     return modules.get(name);
+  }
+
+  /// The packages that the modules of the project export to everyone, with the name of the module
+  /// of each.
+  Map<String, String> exports() {
+    var exports = new LinkedHashMap<String, String>();
+    modules.forEach((module, file) -> {
+      if (!file.isTest) {
+        EXPORT.matcher(file.text).results().forEach(line -> exports.put(line.group(1), module));
+      }
+    });
+    return exports;
+  }
+
+  /// The files of the package `name`, apart from tests, with the one that describes it.
+  List<File> filesOf(String name) {
+    var files =
+        packages.getOrDefault(name + ".", List.of()).stream()
+            .filter(file -> !file.isTest)
+            .sorted(Comparator.comparing(file -> file.type));
+    return Stream.concat(Stream.ofNullable(descriptions.get(name)), files).toList();
   }
 
   /// The qualified name of the only public type called `name`, apart from tests.

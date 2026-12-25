@@ -1,6 +1,7 @@
 package dev.nthings.site;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.site.content.Library;
 import dev.nthings.site.ui.Trial;
@@ -75,6 +76,10 @@ class SiteTest {
     var gateway = directory.resolve("upstream/otlp4j");
     write(gateway, "docs/project.md", front("otlp4j") + "Receives telemetry.\n");
     write(gateway, "docs/public-api.md", "# API\n\n| `Gate<T>` | [Gates](gates.md#open) |\n");
+    write(
+        gateway,
+        "core/src/main/java/module-info.java",
+        "module org.gate {\n  exports org.gate;\n}\n");
     write(gateway, "docs/gates.md", "# Gates\n\n## Open\n\n```java\ngate.open();\n```\n");
     write(
         gateway,
@@ -163,11 +168,12 @@ class SiteTest {
             "/projects/adf4j/demo",
             "/projects/otlp4j",
             "/projects/otlp4j/demo",
+            "/projects/otlp4j/types",
             "/projects/website",
             "/blog",
             "/blog/first",
             "/about")
-        .doesNotContainKey("/projects/adf4j/_draft");
+        .doesNotContainKeys("/projects/adf4j/_draft", "/projects/adf4j/types");
   }
 
   @Test
@@ -223,6 +229,29 @@ class SiteTest {
             compiled -> assertThat(compiled).startsWith("Compiled with "),
             rejected -> assertThat(rejected).startsWith("Rejected by the compiler with "));
     assertThat(page("/projects/adf4j/guide")).doesNotContain("Compiled with");
+  }
+
+  @Test
+  @DisplayName("a public type opens to its declaration, the pages about it and its members")
+  void listsTypes() {
+    var types = Jsoup.parse(page("/projects/otlp4j/types"));
+    var gate = Objects.requireNonNull(types.getElementById("Gate"));
+
+    assertThat(types.select("h2").eachText()).contains("otlp4j");
+    assertThat(Objects.requireNonNull(gate.parent()).select("summary").text())
+        .isEqualTo("Gate interface Lets telemetry in.");
+    assertThat(gate.select("dl a"))
+        .extracting(Element::text, link -> link.attr("href").replaceFirst("blob/\\w+", "blob"))
+        .containsExactly(
+            tuple("Gates", "/projects/otlp4j/gates/#open"),
+            tuple("Gates", "/projects/otlp4j/gates/"),
+            tuple("Start", "/projects/otlp4j/start/"),
+            tuple(
+                "Gate.java, line 4",
+                "https://example.com/otlp4j/blob/core/src/main/java/org/gate/Gate.java#L4"));
+    assertThat(gate.select("li").eachText())
+        .containsExactly("void open() Opens it.", "static <T> Gate<T> of(T value)");
+    assertThat(page("/projects/otlp4j/start")).contains("href=\"/projects/otlp4j/types/\"");
   }
 
   private static Element card(Document page, Element name) {

@@ -18,11 +18,13 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.TypeVariable;
 import javax.lang.model.util.Elements;
@@ -163,8 +165,22 @@ final class Describer {
         : element.asType();
   }
 
+  /// Whether the code of the project has `element`. The compiler adds some, such as the `values()`
+  /// of an enum.
+  boolean isInSource(Element element) {
+    return trees.getPath(element) != null;
+  }
+
+  /// The first sentence about a package.
+  List<Card.Text> about(PackageElement element) {
+    return Sentence.of(trees.getDocCommentTree(element));
+  }
+
   private static @Nullable TypeElement declared(TypeMirror type) {
     return switch (type) {
+      // Only the build of the project knows it. Every class type of the compiler is an `ErrorType`,
+      // so its kind has to tell.
+      case DeclaredType _ when type.getKind() == TypeKind.ERROR -> null;
       case DeclaredType declared -> (TypeElement) declared.asElement();
       case ArrayType array -> declared(array.getComponentType());
       case TypeVariable variable -> declared(variable.getUpperBound());
@@ -224,7 +240,8 @@ final class Describer {
     return names.stream().anyMatch(name -> name.matches("arg\\d+")) ? List.of() : names;
   }
 
-  private List<Card.Text> about(Element element) {
+  /// The first sentence about `element`, which a method can take from the one it overrides.
+  List<Card.Text> about(Element element) {
     var module = file(element) == null ? module(element) : null;
     var about =
         module == null

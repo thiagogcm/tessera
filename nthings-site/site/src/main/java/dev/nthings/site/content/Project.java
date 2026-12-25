@@ -1,13 +1,14 @@
 package dev.nthings.site.content;
 
 import dev.nthings.site.examples.Examples;
+import dev.nthings.site.examples.Surface;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A project with its own page, the pages of its documentation in reading order, the days of its
-/// commits and the compiled examples of the documentation.
+/// commits, the compiled examples of the documentation and the types that it offers.
 public record Project(
     String slug,
     String title,
@@ -19,7 +20,8 @@ public record Project(
     Doc overview,
     List<Doc> docs,
     List<LocalDate> commits,
-    Examples examples) {
+    Examples examples,
+    Surface surface) {
 
   /// The commit the documentation was read from.
   public record Revision(String commit, LocalDate date) {}

@@ -16,7 +16,7 @@ Install Tessera first, from the root of its repository:
 ./mvnw -Pwasm -pl tessera,tessera-compiler,tessera-markdown,tessera-wasm install
 ```
 
-Then otlp4j, from the root of its repository. The bench needs a sampler that divides what is too large for the queue after it, and a test fails without one:
+Then adf4j and otlp4j, each from the root of its repository. The bench of otlp4j needs a sampler that divides what is too large for the queue after it, and a test fails without one:
 
 ```sh
 ./mvnw -DskipTests install
@@ -49,6 +49,12 @@ An example can be a file, statements, members of a class, one expression or `req
 An example that starts with ```` ```java does-not-compile ```` shows mistakes. Each of its statements has to be rejected, and the page shows what the compiler says about it.
 
 The table rows of `public-api.md` that name types and link to one page say which page explains a type. The descriptions of Java itself come from the sources of the JDK that builds the site, `lib/src.zip`.
+
+## The public types of a project
+
+`/projects/<project>/types/` lists what a project offers: the public types in the packages that its modules export to everyone, with their declarations, members and sealed families. Each type leads to its line in the repository, to the page that explains it and to the pages with an example that uses it. The compiler reads all of this from the documented commit while the site is built. A project whose code has no modules has no such page.
+
+A type or member that has no documentation in the code has none on the page either. Types that only the build of the project generates are missing.
 
 ## Content
 

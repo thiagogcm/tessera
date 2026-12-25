@@ -73,8 +73,14 @@ final class Signatures {
     return annotation.getAnnotationType().asElement().getSimpleName().contentEquals("Nullable");
   }
 
-  /// The declaration of a type, without what it extends.
+  /// The declaration of a type, without what it extends. A record with many components leaves them
+  /// out.
   static String of(TypeElement type) {
+    return of(type, COMPONENTS);
+  }
+
+  /// The declaration of a type, with the components of a record that has at most `components`.
+  static String of(TypeElement type, int components) {
     var kind = kind(type);
     var declaration = (kind.equals("annotation") ? "@interface" : kind) + " " + name(type);
     if (type.getModifiers().contains(Modifier.SEALED)) {
@@ -84,14 +90,14 @@ final class Signatures {
     if (type.getKind() != ElementKind.RECORD) {
       return declaration;
     }
-    if (type.getRecordComponents().size() > COMPONENTS) {
+    if (type.getRecordComponents().size() > components) {
       return declaration + "(\u2026)";
     }
-    var components =
+    var listed =
         type.getRecordComponents().stream()
             .map(component -> type(component.asType()) + " " + component.getSimpleName())
             .toList();
-    return list(declaration, components, "");
+    return list(declaration, listed, "");
   }
 
   static String kind(TypeElement type) {

@@ -39,6 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -53,6 +54,16 @@ final class Pages {
 
   private static final String ADF4J = "/projects/adf4j/";
   private static final String DEMO = ADF4J + "demo/";
+  private static final String OTLP4J = "/projects/otlp4j/";
+
+  /// Where a library can be tried, by the page of its project.
+  private static final Map<String, String> BENCHES = Map.of(ADF4J, DEMO, OTLP4J, OTLP4J + "demo/");
+
+  private static final String GATEWAY =
+      "A gateway stands between services and the backend for their telemetry. This one is the real"
+          + " otlp4j with its queues, timers and threads, compiled from Java to WebAssembly. Send it"
+          + " traces, change what it keeps, and take its backend away: it holds on to what it"
+          + " accepted until the backend is there again.";
   private static final String TRIAL =
       "A Confluence page is a tree of nodes. For the one you pick, the bench shows the Markdown"
           + " adf4j writes, the Java that builds it and its JSON. The library itself runs in the"
@@ -61,12 +72,12 @@ final class Pages {
   private final Library library;
   private final Shell shell;
 
-  private final Trial.Lab lab;
+  private final Trial.Labs labs;
 
-  Pages(Library library, Shell shell, Trial.Lab lab) {
+  Pages(Library library, Shell shell, Trial.Labs labs) {
     this.library = library;
     this.shell = shell;
-    this.lab = lab;
+    this.labs = labs;
   }
 
   List<SiteRoute> routes() {
@@ -79,7 +90,8 @@ final class Pages {
         routes.add(doc(project, doc));
       }
     }
-    routes.add(demo());
+    routes.add(adf4j());
+    routes.add(otlp4j());
     routes.add(blog());
     library.posts().forEach(post -> routes.add(post(post)));
     routes.add(About.route(shell));
@@ -156,12 +168,7 @@ final class Pages {
     var parts =
         library.projects().stream()
             .filter(project -> project.revision() != null)
-            .map(p ->
-                new Board.Part(
-                    p.title(),
-                    p.description(),
-                    p.path(),
-                    p.path().equals(ADF4J) ? a(BENCH, "Try it in your browser") : null))
+            .map(p -> new Board.Part(p.title(), p.description(), p.path(), attempt(p)))
             .toList();
     var marking =
         fragment(
@@ -184,7 +191,7 @@ final class Pages {
             new Section(
                 h2("Run adf4j in your browser").id(BENCH),
                 fragment(text(TRIAL + " "), a(DEMO, "Open a page of your own"), text(" in it."))),
-            new Trial(lab, false),
+            Trial.adf4j(labs, false),
             new Listing.Page(
                 empty(),
                 new Listing(
@@ -197,12 +204,28 @@ final class Pages {
         .withSearch(search("Home", "Pages", TAGLINE));
   }
 
-  private SiteRoute demo() {
-    var body =
-        Documents.fragment(
-            new Section(opening("adf4j on the bench", null), text(TRIAL)), new Trial(lab, true));
-    return SiteRoute.of(DEMO, shell.page(DEMO, "adf4j on the bench", TRIAL, body))
-        .withSearch(search("adf4j on the bench", "Projects", "Try the library in the browser"));
+  private SiteRoute adf4j() {
+    return bench(DEMO, "adf4j on the bench", TRIAL, Trial.adf4j(labs, true));
+  }
+
+  private SiteRoute otlp4j() {
+    return bench(BENCHES.get(OTLP4J), "otlp4j on the bench", GATEWAY, Trial.otlp4j(labs));
+  }
+
+  private SiteRoute bench(String path, String title, String about, Trial trial) {
+    var body = Documents.fragment(new Section(opening(title, null), text(about)), trial);
+    return SiteRoute.of(path, shell.page(path, title, about, body))
+        .withSearch(search(title, "Projects", "Try the library in the browser"));
+  }
+
+  /// The link from the front page to where `project` can be tried, which is there for adf4j.
+  private static @Nullable TagElement attempt(Project project) {
+    var bench = BENCHES.get(project.path());
+    return bench == null
+        ? null
+        : project.path().equals(ADF4J)
+            ? a(BENCH, "Try it in your browser")
+            : a(bench, "Try it in your browser");
   }
 
   private static Listing.Entry entry(Post post) {
@@ -244,8 +267,9 @@ final class Pages {
     }
     var links = new ArrayList<Link>();
     links.add(new Link(project.path(), "Overview"));
-    if (project.path().equals(ADF4J)) {
-      links.add(new Link(DEMO, "On the bench"));
+    var bench = BENCHES.get(project.path());
+    if (bench != null) {
+      links.add(new Link(bench, "On the bench"));
     }
     project.docs().forEach(doc -> links.add(new Link(project.path(doc), doc.title())));
     return new Reading.Index(project.title() + " pages", links, current);
@@ -276,8 +300,9 @@ final class Pages {
   /// Where to go first from the page of `project`.
   private static IntoElement actions(Project project) {
     var links = new ArrayList<TagElement>();
-    if (project.path().equals(ADF4J)) {
-      links.add(a(DEMO, "Try it in your browser").attr("class", "first"));
+    var bench = BENCHES.get(project.path());
+    if (bench != null) {
+      links.add(a(bench, "Try it in your browser").attr("class", "first"));
     }
     if (!project.docs().isEmpty()) {
       var start = project.docs().getFirst();

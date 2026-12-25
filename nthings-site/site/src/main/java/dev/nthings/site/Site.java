@@ -27,14 +27,15 @@ public final class Site {
   private Site() {}
 
   /// Options: `--output <dir>`, `--local <dir>` to read the projects from clones next to each other
-  /// instead of GitHub, `--lab <dir>` for the browser image, and `--serve <port>`.
+  /// instead of GitHub, `--lab <dir>` for the browser images, and `--serve <port>`.
   public static void main(String[] args) throws IOException, InterruptedException {
     var output = Path.of(option(args, "--output", "target/site"));
     var local = option(args, "--local", null);
     var library =
         Library.read(
             Path.of("content"), Path.of("target/sources"), local == null ? null : Path.of(local));
-    var site = compile(library, lab(Path.of(option(args, "--lab", "../lab/target"))));
+    var images = Path.of(option(args, "--lab", "../lab/target"));
+    var site = compile(library, new Trial.Labs(lab(images, "adf"), lab(images, "otlp")));
     SiteWriter.writeToDirectory(site, output);
     System.out.println("Wrote " + site.pages().size() + " pages to " + output.toAbsolutePath());
     var port = option(args, "--serve", null);
@@ -46,9 +47,10 @@ public final class Site {
     }
   }
 
-  /// The browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
-  private static Trial.Lab lab(Path directory) throws IOException {
-    var bundle = GraalWebImage.read(directory.resolve("lab.js"), directory.resolve("lab.js.wasm"));
+  /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
+  private static Trial.Lab lab(Path directory, String name) throws IOException {
+    var bundle =
+        GraalWebImage.read(directory.resolve(name + ".js"), directory.resolve(name + ".js.wasm"));
     return new Trial.Lab(bundle, compressed(bundle.image()) / 1e6);
   }
 
@@ -60,11 +62,11 @@ public final class Site {
     return sink.size();
   }
 
-  static CompiledSite compile(Library library, Trial.Lab lab) throws IOException {
+  static CompiledSite compile(Library library, Trial.Labs labs) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
     var site =
-        SiteDefinition.of(new Pages(library, shell, lab).routes())
+        SiteDefinition.of(new Pages(library, shell, labs).routes())
             .withBaseUrl(URI.create("https://nthings.dev"))
             .withAssets(assets)
             .withFonts(fonts())

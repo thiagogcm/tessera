@@ -1,9 +1,10 @@
-package dev.nthings.site.lab;
+package dev.nthings.site.lab.adf;
 
 import static dev.nthings.tessera.core.Elements.*;
 
 import dev.nthings.adf4j.ast.*;
 import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.Wiring;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.ElementRef;

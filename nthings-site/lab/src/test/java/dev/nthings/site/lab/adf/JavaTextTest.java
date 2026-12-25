@@ -1,4 +1,4 @@
-package dev.nthings.site.lab;
+package dev.nthings.site.lab.adf;
 
 import static dev.nthings.adf4j.ast.Adf.*;
 import static org.assertj.core.api.Assertions.assertThat;

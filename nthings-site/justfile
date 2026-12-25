@@ -1,4 +1,4 @@
-# Builds, tests and serves nthings.dev. Tessera and adf4j come from the local Maven repository.
+# Builds, tests and serves nthings.dev. Tessera, adf4j and otlp4j come from the local Maven repository.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 

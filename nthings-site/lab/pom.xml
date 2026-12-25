@@ -22,6 +22,24 @@
             <artifactId>adf4j-markdown</artifactId>
         </dependency>
         <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-components</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-codec</artifactId>
+        </dependency>
+        <!-- otlp4j logs through SLF4J, and the page has nobody to read its log. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-nop</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
         </dependency>
@@ -44,25 +62,44 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
+                        <!-- Each bench is an image of its own, so a page downloads one library. -->
+                        <configuration>
+                            <workingDirectory>${project.build.directory}</workingDirectory>
+                            <executable>${java.home}/bin/native-image</executable>
+                            <arguments>
+                                <argument>--tool:svm-wasm</argument>
+                                <argument>-H:+UnlockExperimentalVMOptions</argument>
+                                <argument>-H:-AutoRunVM</argument>
+                                <argument>-cp</argument>
+                                <classpath />
+                            </arguments>
+                        </configuration>
                         <executions>
                             <execution>
-                                <id>web-image</id>
+                                <id>adf</id>
                                 <phase>package</phase>
                                 <goals>
                                     <goal>exec</goal>
                                 </goals>
                                 <configuration>
-                                    <workingDirectory>${project.build.directory}</workingDirectory>
-                                    <executable>${java.home}/bin/native-image</executable>
-                                    <arguments>
-                                        <argument>--tool:svm-wasm</argument>
-                                        <argument>-H:+UnlockExperimentalVMOptions</argument>
-                                        <argument>-H:-AutoRunVM</argument>
-                                        <argument>-cp</argument>
-                                        <classpath />
+                                    <arguments combine.children="append">
                                         <argument>-o</argument>
-                                        <argument>${project.build.directory}/lab</argument>
-                                        <argument>dev.nthings.site.lab.Lab</argument>
+                                        <argument>${project.build.directory}/adf</argument>
+                                        <argument>dev.nthings.site.lab.adf.AdfLab</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>otlp</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/otlp</argument>
+                                        <argument>dev.nthings.site.lab.otlp.OtlpLab</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

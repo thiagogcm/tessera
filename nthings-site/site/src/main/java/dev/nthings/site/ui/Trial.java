@@ -6,7 +6,10 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.AdfBench;
+import dev.nthings.site.lab.BenchFrame;
+import dev.nthings.site.lab.adf.AdfBench;
+import dev.nthings.site.lab.otlp.OtlpBench;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -18,14 +21,35 @@ import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
+import java.util.function.UnaryOperator;
 
-/// adf4j at work on a document. The page carries the bench as markup, and the visitor decides
-/// whether to download the library that brings it to life. `opener` says whether the bench can also
-/// open a page from Confluence.
-public record Trial(Lab lab, boolean opener) implements DocumentScope {
+/// A library at work on a bench. The page carries the bench as markup, and the visitor decides
+/// whether to download the library that brings it to life.
+///
+/// @param host the id of the element that holds the bench
+/// @param view the view of the image that takes it over
+/// @param library what the button that starts it names
+/// @param still the bench as markup, around that button
+public record Trial(
+    String host, String view, String library, Lab lab, UnaryOperator<IntoElement> still)
+    implements DocumentScope {
 
-  /// The browser image and what it weighs on the wire, in megabytes.
+  /// A browser image and what it weighs on the wire, in megabytes.
   public record Lab(WasmBundle bundle, double megabytes) {}
+
+  /// The image of each library.
+  public record Labs(Lab adf4j, Lab otlp4j) {}
+
+  /// adf4j on a document. `opener` says whether it can also open a page from Confluence.
+  public static Trial adf4j(Labs labs, boolean opener) {
+    return new Trial(
+        "adf-bench", opener ? "adf" : "adf-sample", "adf4j", labs.adf4j(), AdfBench::still);
+  }
+
+  /// otlp4j between a shop and its backend.
+  public static Trial otlp4j(Labs labs) {
+    return new Trial("otlp-bench", "otlp", "otlp4j", labs.otlp4j(), OtlpBench::still);
+  }
 
   @Override
   public String scopeName() {
@@ -44,15 +68,15 @@ public record Trial(Lab lab, boolean opener) implements DocumentScope {
     return DocumentElement.of(div())
         .child(
             Documents.wasmMount(
-                "adf-bench",
-                opener ? "adf" : "adf-sample",
+                host,
+                view,
                 lab.bundle(),
                 WasmActivation.PRESS,
-                AdfBench.still(new Starter(lab.megabytes()))));
+                still.apply(new Starter(library, lab.megabytes()))));
   }
 
   /// The button that starts the library, and the line that fills while it arrives.
-  private record Starter(double megabytes) implements Scope {
+  private record Starter(String library, double megabytes) implements Scope {
     @Override
     public String scopeName() {
       return "starter";
@@ -97,7 +121,7 @@ public record Trial(Lab lab, boolean opener) implements DocumentScope {
                       .attr("class", "idle"),
                   span("Downloading Java\u2026").attr("class", "busy"))
               .role(Role.STATUS),
-          button("Run adf4j here").id(AdfBench.STATE).attr("type", "button"),
+          button("Run " + library + " here").id(BenchFrame.STATE).attr("type", "button"),
           div().attr("class", "line").ariaHidden(true));
     }
   }

@@ -204,7 +204,7 @@ public final class Look {
 
   /// A small label, condensed so that it stays on one line.
   public static StyleBlock label() {
-    return s -> s.fontSize(Tokens.FONT_SIZE_SM).fontStretch(88).fontWeight(560).lineHeight(1.3);
+    return s -> s.fontSize(Tokens.FONT_SIZE_SM).fontStretch(94).fontWeight(560).lineHeight(1.3);
   }
 
   /// A wide table or drawing that scrolls sideways, with an edge that shows while there is more.

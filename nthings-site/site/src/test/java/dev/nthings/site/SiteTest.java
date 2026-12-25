@@ -18,8 +18,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/// The whole site, built from two small repositories. Compiling it also checks every link.
+/// The whole site, built from three small repositories. Compiling it also checks every link.
 @DisplayName("Site")
 class SiteTest {
   private static final byte[] EMPTY_MODULE = {0, 'a', 's', 'm', 1, 0, 0, 0};
@@ -33,7 +35,8 @@ class SiteTest {
     write(
         content,
         "sources.yaml",
-        "branch: main\ndocs: docs\nsources:\n  - https://example.com/adf4j\n");
+        "branch: main\ndocs: docs\nsources:\n"
+            + "  - https://example.com/adf4j\n  - https://example.com/otlp4j\n");
     write(content, "projects/website.md", front("This site") + "Written in Java.\n");
     write(
         content,
@@ -66,11 +69,16 @@ class SiteTest {
     commit(upstream);
     var clones = Files.createDirectories(directory.resolve("clones"));
     git(clones, "clone", "--quiet", upstream.toString());
+    var gateway = directory.resolve("upstream/otlp4j");
+    write(gateway, "docs/project.md", front("otlp4j") + "Receives telemetry.\n");
+    commit(gateway);
+    git(clones, "clone", "--quiet", gateway.toString());
     revision = git(upstream, "log", "-1", "--format=%h").strip();
 
     var library = Library.read(content, directory.resolve("cache"), clones);
     var bundle = new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
-    site = Site.compile(library, new Trial.Lab(bundle, 1.5));
+    var lab = new Trial.Lab(bundle, 1.5);
+    site = Site.compile(library, new Trial.Labs(lab, lab));
   }
 
   private static String front(String title) {
@@ -124,6 +132,8 @@ class SiteTest {
             "/projects/adf4j",
             "/projects/adf4j/guide",
             "/projects/adf4j/demo",
+            "/projects/otlp4j",
+            "/projects/otlp4j/demo",
             "/projects/website",
             "/blog",
             "/blog/first",
@@ -155,10 +165,11 @@ class SiteTest {
         .doesNotContain("flowchart LR");
   }
 
-  @Test
-  @DisplayName("the bench waits for a press, and only the button that starts it works before that")
-  void benchWaits() {
-    var demo = page("/projects/adf4j/demo");
+  @ParameterizedTest
+  @ValueSource(strings = {"adf4j", "otlp4j"})
+  @DisplayName("a bench waits for a press, and only the button that starts it works before that")
+  void benchWaits(String project) {
+    var demo = page("/projects/" + project + "/demo");
     var host = demo.substring(demo.indexOf("data-tessera-bundle"), demo.indexOf("</main>"));
     var working =
         Pattern.compile("<button(?![^>]*\\sdisabled)[^>]*>")
@@ -168,6 +179,7 @@ class SiteTest {
             .toList();
 
     assertThat(host).contains("data-tessera-activation=\"press\"");
-    assertThat(working).singleElement().asString().contains("Run adf4j here");
+    assertThat(page("/projects/" + project)).contains("href=\"/projects/" + project + "/demo/\"");
+    assertThat(working).singleElement().asString().contains("Run " + project + " here");
   }
 }

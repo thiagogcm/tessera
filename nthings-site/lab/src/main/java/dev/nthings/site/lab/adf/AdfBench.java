@@ -1,5 +1,6 @@
-package dev.nthings.site.lab;
+package dev.nthings.site.lab.adf;
 
+import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
@@ -16,6 +17,8 @@ import dev.nthings.adf4j.markdown.AdfToMarkdown;
 import dev.nthings.adf4j.result.Diagnostic;
 import dev.nthings.adf4j.result.ParseResult;
 import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.BenchFrame;
+import dev.nthings.site.lab.Wiring;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
@@ -27,17 +30,13 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.wasm.Events;
 import dev.nthings.tessera.wasm.FetchResult;
-import dev.nthings.tessera.wasm.Live;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
-import dev.nthings.tessera.wasm.LiveElement;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
@@ -47,9 +46,6 @@ import tools.jackson.databind.json.JsonMapper;
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
 /// markup, and the same class takes over when it runs in the browser.
 public final class AdfBench {
-  /// What `start` in [#still(IntoElement)] turns into: the status, which takes over its focus.
-  public static final ElementRef STATE = ElementRef.page("bench-state");
-
   private static final AdfToMarkdown MARKDOWN = AdfToMarkdown.create();
   private static final String FIRST = "/content/2";
   private static final String ENDPOINT = "/api/confluence-adf.json?url=";
@@ -83,36 +79,10 @@ public final class AdfBench {
     var root = live.root();
     if (context == null) {
       // On a phone the drawer opens over the document, so the bench moves up to make room for both.
-      root.host().afterRender(() -> root.host().scrollIntoView(STATE));
+      root.host().afterRender(() -> root.host().scrollIntoView(BenchFrame.STATE));
     }
     context = live;
-    return Live.compose(at ->
-        layout(
-            new Wiring() {
-              @Override
-              public IntoElement press(TagElement control, Runnable action) {
-                return at.place(
-                    LiveElement.of(control)
-                        .on(
-                            Events.CLICK,
-                            event -> {
-                              event.stopPropagation();
-                              root.update(action).run();
-                            }));
-              }
-
-              @Override
-              public IntoElement edit(TagElement control, String value, Consumer<String> change) {
-                return at.place(
-                    LiveElement.of(control)
-                        .bindValue(value)
-                        .onValueChange(text -> root.update(() -> change.accept(text)).run()));
-              }
-            },
-            div(strong("Java is running here"), span(status()))
-                .id(STATE)
-                .tabIndex(-1)
-                .attr("class", "status")));
+    return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status())));
   }
 
   // --- State --------------------------------------------------------------------------------
@@ -250,10 +220,6 @@ public final class AdfBench {
             Stream.of("lead climbing", "lead falling", "pad from", "pad to")
                 .map(part ->
                     div().attr("class", "wire " + part).ariaHidden(true).key(part + selected)));
-  }
-
-  private static TagElement choice(String label) {
-    return button(label).attr("type", "button");
   }
 
   private IntoElement sheet(@Nullable AdfDocument document, Wiring wiring) {
@@ -429,60 +395,10 @@ public final class AdfBench {
     @Override
     public void configureScope(ScopeStyle scope) {
       var line = Border.solid(px(2), Look.PACKAGE_EDGE);
+      BenchFrame.style(scope);
       scope
           .root(s -> s.container(FRAME))
-          .select(
-              ":scope button",
-              s ->
-                  s.styles(Look.label())
-                      .px(rem(0.75))
-                      .py(rem(0.4375))
-                      .bg(CssColor.transparent())
-                      .textColor(Tokens.TEXT_MUTED)
-                      .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                      .cursor(Cursor.POINTER)
-                      .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
-          .select(
-              ":scope button[aria-current]",
-              s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).borderColor(Look.SIGNAL))
-          .select(
-              ":scope .bar",
-              s ->
-                  s.relative()
-                      .flex()
-                      .flexWrap()
-                      .itemsCenter()
-                      .justifyBetween()
-                      .gap(rem(1))
-                      .minBlockSize(rem(4))
-                      .pb(rem(1))
-                      .mb(rem(1.5))
-                      .borderBlockEnd(Border.solid(px(2), Look.RULE)))
           .select(":scope :is(.modes,.steps)", s -> s.flex())
-          .select(
-              ":scope button[aria-pressed=\"true\"]",
-              s -> s.bg(Look.RULE).textColor(Tokens.SURFACE_CANVAS).borderColor(Look.RULE))
-          .select(
-              ":scope button:disabled",
-              s -> s.textColor(Tokens.TEXT_MUTED).opacity(0.6).cursor(Cursor.DEFAULT))
-          .select(
-              ":scope button[aria-current]:disabled", s -> s.textColor(Look.SIGNAL_INK).opacity(1))
-          .select(
-              ":scope button[aria-pressed=\"true\"]:disabled",
-              s -> s.textColor(Tokens.SURFACE_CANVAS).opacity(1))
-          .select(
-              ":scope .status",
-              s ->
-                  s.styles(Look.label())
-                      .flex()
-                      .flexWrap()
-                      .itemsCenter()
-                      .gap(rem(0.875))
-                      .textColor(Tokens.TEXT_MUTED)
-                      .tabularNums())
-          .select(
-              ":scope .status strong",
-              s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).px(rem(0.75)).py(rem(0.4375)))
           .select(":scope .surface", s -> s.relative().flex().flexCol().gap(rem(1.5)))
           .select(":scope :is(.wire, .tabs)", s -> s.hidden())
           .select(

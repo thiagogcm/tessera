@@ -3,6 +3,7 @@ package dev.nthings.site.ui;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.compiler.PageDocument;
@@ -152,6 +153,32 @@ public final class Shell {
                               new CssImage.Stop(CssColor.transparent(), CssLength.pct(100)))))
           .select(":scope .tools", s -> s.flex().itemsCenter().gap(rem(0.5)).ms(CssLength.auto()))
           .on(FRAME.below(rem(42)), narrow -> narrow.select(":scope .roomy", s -> s.hidden()))
+          .on(
+              FRAME.below(rem(24)),
+              phone ->
+                  phone
+                      .select(":scope > div", s -> s.gap(rem(0.625)))
+                      .select(":scope .brand", s -> s.fontSize(rem(1.125)))
+                      .select(":scope nav", s -> s.gap(rem(0.625)))
+                      .select(":scope nav a", s -> s.fontSize(rem(0.9375)))
+                      .select(":scope .tools", s -> s.gap(zero())))
+          // The links get a line of their own.
+          .on(
+              FRAME.below(rem(20)),
+              small ->
+                  small
+                      .select(
+                          ":scope > div",
+                          s ->
+                              s.grid()
+                                  .rowGap(zero())
+                                  .gridColumns(
+                                      TrackList.of(GridTrack.fr(1), GridTrack.maxContent())))
+                      .select(
+                          ":scope nav",
+                          s ->
+                              s.gridColumn(GridPlacement.between(1, -1))
+                                  .gridRow(GridPlacement.at(2))))
           .on(FRAME.atLeast(rem(42)), roomy -> roomy.select(":scope .narrow", s -> s.hidden()));
     }
 
@@ -169,7 +196,7 @@ public final class Shell {
       }
       return header(
               div(
-                  a("/", wordmark()).attr("class", "brand").ariaLabel(NAME + ", home"),
+                  a("/", wordmark()).attr("class", "brand").ariaLabel("n::things, home"),
                   links,
                   div(
                           span(search.triggerButton()).attr("class", "roomy"),

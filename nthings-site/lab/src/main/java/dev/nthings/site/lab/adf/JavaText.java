@@ -1,4 +1,4 @@
-package dev.nthings.site.lab;
+package dev.nthings.site.lab.adf;
 
 import dev.nthings.adf4j.ast.*;
 import java.time.Instant;

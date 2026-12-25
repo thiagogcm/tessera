@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.blockquote;
 import static dev.nthings.tessera.core.Elements.br;
 import static dev.nthings.tessera.core.Elements.code;
 import static dev.nthings.tessera.core.Elements.del;
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.em;
 import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.hr;
@@ -34,6 +35,7 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
@@ -152,10 +154,12 @@ final class MarkdownConverter {
       case ListItem item -> li().children(children(item, at));
       case TaskListItemMarker marker -> taskMarker(marker);
       case FencedCodeBlock fenced -> fence(fenced, at);
-      case IndentedCodeBlock indented -> CodeBlock.of(trimEnd(indented.getLiteral()));
+      case IndentedCodeBlock indented -> codeBlock("", "", trimEnd(indented.getLiteral()), at);
       case ThematicBreak _ -> hr();
       case HtmlBlock html -> at.place(Documents.rawHtml(html.getLiteral()));
-      case TableBlock table -> Elements.table().children(children(table, at));
+      // A table wider than its column scrolls on its own instead of widening the page.
+      case TableBlock table ->
+          div(Elements.table().children(children(table, at))).overflowX(Overflow.AUTO);
       case TableHead head -> thead().children(children(head, at));
       case TableBody rows -> tbody().children(children(rows, at));
       case TableRow row -> tr().children(children(row, at));
@@ -209,6 +213,14 @@ final class MarkdownConverter {
     var renderer = options.fences.get(language.toLowerCase(Locale.ROOT));
     if (renderer != null) {
       return at.place(renderer.apply(new Fence(language, info, code)));
+    }
+    return codeBlock(language, info, code, at);
+  }
+
+  private IntoElement codeBlock(
+      String language, String info, String code, Placer<DocumentContent> at) {
+    if (options.code != null) {
+      return at.place(options.code.apply(new Fence(language, info, code)));
     }
     var block = CodeBlock.of(code);
     return language.isEmpty() ? block : block.language(language);

@@ -293,6 +293,14 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("a table scrolls inside its own box when it is wider than the text")
+    void tablesScroll() {
+      var dom = render("| A |\n| --- |\n| a |\n");
+
+      assertThat(first(dom, "main > div > table").parent().className()).isNotBlank();
+    }
+
+    @Test
     @DisplayName("renders blockquotes and thematic breaks")
     void rendersQuotesAndRules() {
       var dom = render("> quoted\n\n---\n");
@@ -351,6 +359,22 @@ class MarkdownTest {
       assertThat(first(dom, "pre.mermaid").text()).isEqualTo("graph TD");
       assertThat(first(dom, "pre.mermaid").attr("data-info")).isEqualTo("mermaid theme=dark");
       assertThat(dom.select(".code-block-wrapper")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("hands every other code block to the code renderer, with an indented one unnamed")
+    void rendersCodeWithRenderer() {
+      var markdown =
+          Markdown.of()
+              .withCode(code ->
+                  Documents.rawHtml("<pre>" + code.language() + ":" + code.code() + "</pre>"))
+              .withFence("mermaid", fence -> Documents.rawHtml("<figure></figure>"));
+
+      var dom =
+          render(markdown, "```java\nint a;\n```\n\n    plain\n\n```mermaid\ngraph TD\n```\n");
+
+      assertThat(dom.select("pre").eachText()).containsExactly("java:int a;", ":plain");
+      assertThat(dom.select("figure")).hasSize(1);
     }
 
     @Test

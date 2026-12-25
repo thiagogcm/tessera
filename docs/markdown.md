@@ -54,7 +54,7 @@ Pass the tags to site search with `route.withSearch(route.search().keywords(page
 | Links, autolinks (`https://`, `www.`, email) | `<a href>`, checked by site link validation |
 | Images, with optional `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` without them |
 | Bullet and ordered lists, task lists `- [x]` | Lists; tight items drop their `<p>`; tasks are disabled, labelled checkboxes |
-| Tables with `:---:` alignment | Native `<table>` with `th scope="col"` and aligned cells |
+| Tables with `:---:` alignment | Native `<table>` with `th scope="col"` and aligned cells, in a box that scrolls when the table is wider than the text |
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |
 | `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | `Callout`; text after the marker becomes the title; alerts may nest |
 | `[^label]` footnotes and inline `^[notes]` | `Footnote` references and the page's footnotes list; notes may hold blocks and refer to other notes |
@@ -87,6 +87,14 @@ var markdown =
 ```
 
 Languages match case-insensitively on the first word of the info string. Register the element's script with a document component as described in [Documents](documents.md#contribute-a-page-script).
+
+`withCode(renderer)` replaces the `CodeBlock` for every other code block, such as to leave out line numbers or to add a copy button. An indented block has an empty language:
+
+```java
+var plain =
+    Markdown.of()
+        .withCode(code -> CodeBlock.of(code.code()).language(code.language()).plain());
+```
 
 ## Rewrite links
 

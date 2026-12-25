@@ -78,12 +78,18 @@ public final class MealieSite {
                         .select(
                             "header button",
                             s ->
-                                s.bg(CssColor.srgb(0xffffff, 0.18))
+                                s.bg(CssColor.transparent())
                                     .textColor(MealieTheme.WHITE)
-                                    .border(Border.none()))
+                                    .border(Border.none())
+                                    .shadow(
+                                        dev.nthings.tessera.css.Shadow.drop(
+                                            CssLength.zero(),
+                                            CssLength.zero(),
+                                            CssColor.transparent())))
                         .select(
                             "#mealie-nav::backdrop",
-                            s -> s.bg(CssColor.srgb(0x000000, 0.45))))
+                            s -> s.bg(CssColor.srgb(0x000000, 0.54)))
+                        .select("body:has(#mealie-nav:open) header", s -> s.hidden()))
             .compile(createDefinition()),
         output);
     System.out.println("Wrote Mealie rebuild to " + output.toAbsolutePath());

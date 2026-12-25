@@ -80,7 +80,10 @@ public final class MealieSite {
                             s ->
                                 s.bg(CssColor.srgb(0xffffff, 0.18))
                                     .textColor(MealieTheme.WHITE)
-                                    .border(Border.none())))
+                                    .border(Border.none()))
+                        .select(
+                            "#mealie-nav::backdrop",
+                            s -> s.bg(CssColor.srgb(0x000000, 0.45))))
             .compile(createDefinition()),
         output);
     System.out.println("Wrote Mealie rebuild to " + output.toAbsolutePath());

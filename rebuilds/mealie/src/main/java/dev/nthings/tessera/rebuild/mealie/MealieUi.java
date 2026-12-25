@@ -33,9 +33,13 @@ final class MealieUi {
   }
 
   static TagElement logo() {
+    return logo(MealieTheme.WHITE);
+  }
+
+  static TagElement logo(CssColor color) {
     return Icon.svg(24, 24)
         .dimensions(24, 24)
-        .fill(MealieTheme.WHITE)
+        .fill(color)
         .child(
             Icon.path(
                 "M8.1 13.34 3.91 9.16a4.01 4.01 0 0 1 0-5.66l7.02 7zm5.31-.34 6.88 6.88-1.41"
@@ -47,6 +51,10 @@ final class MealieUi {
   static TagElement menuIcon() {
     return Icon.stroked(
         24, Icon.path("M4 5h16"), Icon.path("M4 12h16"), Icon.path("M4 19h16"));
+  }
+
+  static TagElement closeIcon() {
+    return Icon.stroked(24, Icon.path("M6 6l12 12"), Icon.path("M18 6L6 18"));
   }
 
   static TagElement muted(String text) {

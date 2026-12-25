@@ -2,31 +2,37 @@ package dev.nthings.tessera.rebuild.mealie;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.aside;
+import static dev.nthings.tessera.core.Elements.details;
+import static dev.nthings.tessera.core.Elements.dialog;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.footer;
 import static dev.nthings.tessera.core.Elements.header;
 import static dev.nthings.tessera.core.Elements.nav;
 import static dev.nthings.tessera.core.Elements.span;
+import static dev.nthings.tessera.core.Elements.summary;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
-import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
+import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.ClosedBy;
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import java.util.ArrayList;
 import java.util.List;
 
 /// Shared Mealie chrome: announcement bar, orange header, tabs, search, theme toggle, and footer.
@@ -50,8 +56,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .item("Introduction", MealieNav.INTRO + "#faq", "FAQ")
             .item("Introduction", MealieNav.INTRO + "#built-with", "Built With")
             .item("Introduction", MealieNav.INTRO + "#contributing", "Contributing");
-    var drawer = Drawer.of("Navigation").scopeId("mealie-nav").side(Drawer.Side.INLINE_START);
-    drawer.body(sidebar(route, true));
+    var navDialog = ElementRef.page("mealie-nav");
+    var drawer = mobileDrawer(route, navDialog);
 
     var chrome =
         DocumentElement.of(
@@ -61,7 +67,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                     .textColor(Tokens.TEXT_PRIMARY)
                     .child(skipLink())
                     .child(banner())
-                    .child(topBar(route, search, drawer))
+                    .child(topBar(route, search, navDialog))
                     .child(tabs(route)))
             .child(body)
             .child(docsPage ? docsFooter() : homeFooter());
@@ -100,10 +106,10 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE).underline())));
   }
 
-  private TagElement topBar(String route, SearchPalette search, Drawer drawer) {
+  private TagElement topBar(String route, SearchPalette search, ElementRef navDialog) {
     var menu =
         Button.icon("Navigation", MealieUi.menuIcon())
-            .command(drawer.dialogRef(), dev.nthings.tessera.core.BuiltinCommand.SHOW_MODAL);
+            .command(navDialog, BuiltinCommand.SHOW_MODAL);
     return header()
         .bg(MealieTheme.ORANGE)
         .textColor(MealieTheme.WHITE)
@@ -117,6 +123,9 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                 .itemsCenter()
                 .gap(CssLength.px(4))
                 .children(
+                    div()
+                        .on(CHROME.atLeast(CssLength.px(960)), s -> s.hidden())
+                        .child(menu),
                     a("/")
                         .ariaLabel("Mealie")
                         .p(CssLength.px(8))
@@ -129,9 +138,6 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .children(
                             MealieUi.logo(),
                             span().fontSize(CssLength.px(20)).fontWeight(400).text("Mealie")),
-                    div()
-                        .on(CHROME.atLeast(CssLength.px(960)), s -> s.hidden())
-                        .child(menu),
                     div().flexGrow(1),
                     ColorSchemeToggle.of(),
                     search.triggerButton(),
@@ -206,6 +212,104 @@ record MealieChrome(boolean docsPage, DocumentContent body)
       }
     }
     return nav;
+  }
+
+  private static TagElement mobileDrawer(String route, ElementRef navDialog) {
+    var ink = CssColor.lightDark(CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xffffff, 0.87));
+    var panel = CssColor.lightDark(CssColor.srgb(0xffffff), CssColor.srgb(0x1a1b1b));
+    var close =
+        Button.icon("Close", MealieUi.closeIcon()).command(navDialog, BuiltinCommand.CLOSE);
+    var brand =
+        div()
+            .flex()
+            .itemsCenter()
+            .justifyBetween()
+            .px(CssLength.px(12))
+            .py(CssLength.px(10))
+            .children(
+                a("/")
+                    .flex()
+                    .itemsCenter()
+                    .gap(CssLength.px(10))
+                    .textColor(ink)
+                    .textDecorationNone()
+                    .children(
+                        MealieUi.logo(ink),
+                        span().fontSize(CssLength.px(16)).text("Mealie")),
+                close);
+    var source =
+        a("https://github.com/mealie-recipes/mealie/")
+            .mx(CssLength.px(12))
+            .mb(CssLength.px(8))
+            .px(CssLength.px(12))
+            .py(CssLength.px(8))
+            .rounded(CssLength.px(4))
+            .bg(CssColor.lightDark(CssColor.srgb(0xf3f4f6), CssColor.srgb(0x2a2a2a)))
+            .textColor(ink)
+            .textDecorationNone()
+            .flex()
+            .itemsCenter()
+            .gap(CssLength.px(10))
+            .children(
+                MealieUi.brandIcon("/assets/icons/git-nav.svg", 22),
+                div()
+                    .flex()
+                    .flexCol()
+                    .children(
+                        span()
+                            .fontSize(CssLength.px(12))
+                            .fontWeight(700)
+                            .text("mealie-recipes/mealie"),
+                        span()
+                            .fontSize(CssLength.px(11))
+                            .textColor(Tokens.TEXT_MUTED)
+                            .text("v3.33.0  14.3k  1.8k")));
+    var links = nav().ariaLabel("Site").flex().flexCol().px(CssLength.px(8)).pb(CssLength.px(16));
+    links.child(navLink(new MealieNav.Item(MealieNav.HOME, "Home"), route));
+    links.child(mobileGroup("Getting Started", MealieNav.gettingStarted(), route, true));
+    for (var group : MealieNav.sidebarGroups()) {
+      links.child(mobileGroup(group.title(), group.items(), route, true));
+    }
+    return dialog()
+        .id(navDialog)
+        .ariaLabel("Navigation")
+        .closedBy(ClosedBy.ANY)
+        .fixed()
+        .insetInlineStart(CssLength.zero())
+        .insetBlockStart(CssLength.zero())
+        .m(CssLength.zero())
+        .p(CssLength.zero())
+        .border(Border.none())
+        .bg(panel)
+        .textColor(ink)
+        .inlineSize(CssLength.px(242))
+        .maxInlineSize(CssLength.dvw(85))
+        .blockSize(CssLength.dvh(100))
+        .maxBlockSize(CssLength.dvh(100))
+        .overflowY(Overflow.AUTO)
+        .child(div().flex().flexCol().children(brand, source, links));
+  }
+
+  private static TagElement mobileGroup(
+      String title, java.util.List<MealieNav.Item> items, String route, boolean open) {
+    var body = div().flex().flexCol();
+    for (var item : items) {
+      body.child(navLink(item, route).ps(CssLength.px(28)));
+    }
+    return details()
+        .onlyIf(open, d -> d.boolAttr("open"))
+        .children(
+            summary()
+                .flex()
+                .itemsCenter()
+                .justifyBetween()
+                .px(CssLength.px(16))
+                .py(CssLength.px(8))
+                .fontSize(CssLength.px(14))
+                .cursor(Cursor.POINTER)
+                .listStyleNone()
+                .children(span().text(title), span().ariaHidden(true).text("▾")),
+            body);
   }
 
   private static TagElement navLink(MealieNav.Item item, String route) {

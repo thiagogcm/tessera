@@ -154,7 +154,8 @@ final class MarkdownConverter {
       case ListItem item -> li().children(children(item, at));
       case TaskListItemMarker marker -> taskMarker(marker);
       case FencedCodeBlock fenced -> fence(fenced, at);
-      case IndentedCodeBlock indented -> codeBlock("", "", trimEnd(indented.getLiteral()), at);
+      case IndentedCodeBlock indented ->
+          codeBlock(new Fence("", "", trimEnd(indented.getLiteral()), line(indented)), at);
       case ThematicBreak _ -> hr();
       case HtmlBlock html -> at.place(Documents.rawHtml(html.getLiteral()));
       // A table wider than its column scrolls on its own instead of widening the page.
@@ -209,21 +210,22 @@ final class MarkdownConverter {
   private IntoElement fence(FencedCodeBlock fenced, Placer<DocumentContent> at) {
     var info = fenced.getInfo() == null ? "" : fenced.getInfo().strip();
     var language = info.split("\\s+", 2)[0];
-    var code = trimEnd(fenced.getLiteral());
+    var fence = new Fence(language, info, trimEnd(fenced.getLiteral()), line(fenced) + 1);
     var renderer = options.fences.get(language.toLowerCase(Locale.ROOT));
-    if (renderer != null) {
-      return at.place(renderer.apply(new Fence(language, info, code)));
-    }
-    return codeBlock(language, info, code, at);
+    return renderer == null ? codeBlock(fence, at) : at.place(renderer.apply(fence));
   }
 
-  private IntoElement codeBlock(
-      String language, String info, String code, Placer<DocumentContent> at) {
+  private IntoElement codeBlock(Fence fence, Placer<DocumentContent> at) {
     if (options.code != null) {
-      return at.place(options.code.apply(new Fence(language, info, code)));
+      return at.place(options.code.apply(fence));
     }
-    var block = CodeBlock.of(code);
-    return language.isEmpty() ? block : block.language(language);
+    var block = CodeBlock.of(fence.code());
+    return fence.language().isEmpty() ? block : block.language(fence.language());
+  }
+
+  /// The line on which `node` starts, counted from 1.
+  private static int line(Node node) {
+    return node.getSourceSpans().getFirst().getLineIndex() + 1;
   }
 
   private static TagElement cell(TableCell cell) {

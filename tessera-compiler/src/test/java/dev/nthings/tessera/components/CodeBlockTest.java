@@ -1,7 +1,10 @@
 package dev.nthings.tessera.components;
 
+import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import java.util.List;
@@ -254,5 +257,66 @@ class CodeBlockTest {
     var page = renderMain(CodeBlock.of("+int x;").language("java").diffAutoDetect());
 
     assertThat(page.css()).contains(".code-line:is(.is-add, .is-del) [class^=\"tok-\"]");
+  }
+
+  @Test
+  @DisplayName("an annotation holds its part of the code, with the syntax colors and the text kept")
+  void annotatesParts() {
+    var source = "var a = Duration.ofSeconds(5);\n\nrun(a);";
+    var link = a("/duration/").attr("title", "A time");
+    var block =
+        CodeBlock.of(source)
+            .language("java")
+            .annotate(at(source, "run"), at(source, "run") + 3, span().attr("title", "Runs it"))
+            .annotate(at(source, "Duration"), at(source, ".of"), link);
+
+    var code = renderMain(block, block).elements("pre > code").getLast();
+
+    assertThat(code.children())
+        .extracting(Element::wholeText)
+        .containsExactly("var a = Duration.ofSeconds(5);", " ", "run(a);");
+    assertThat(code.select("a[href=/duration/] > .tok-type").text()).isEqualTo("Duration");
+    assertThat(code.select("[title]")).extracting(Element::text).containsExactly("Duration", "run");
+  }
+
+  @Test
+  @DisplayName("an annotation can end inside a token or hold several")
+  void annotatesAcrossTokens() {
+    var block =
+        CodeBlock.of("f(\"a-b\", 1)")
+            .language("java")
+            .annotate(3, 4, a("/a/"))
+            .annotate(5, 10, a("/b/"));
+
+    var line = renderMain(block).element(".code-line");
+
+    assertThat(line.wholeText()).isEqualTo("f(\"a-b\", 1)");
+    assertThat(line.select("a")).extracting(Element::wholeText).containsExactly("a", "b\", 1");
+    assertThat(line.select("a[href=/b/] > [class^=tok-]"))
+        .extracting(Element::className)
+        .containsExactly("tok-string", "tok-constant");
+  }
+
+  @Test
+  @DisplayName("an annotation is one part of one line, apart from the others")
+  void rejectsMisplacedAnnotations() {
+    var block = CodeBlock.of("one two\nthree").annotate(4, 7, a("/two/"));
+
+    for (var range : List.of(List.of(3, 5), List.of(6, 7), List.of(0, 5), List.of(4, 7))) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> block.annotate(range.get(0), range.get(1), span()))
+          .withMessageContaining("overlaps the one at 4");
+    }
+    for (var range : List.of(List.of(-1, 2), List.of(2, 2), List.of(7, 9), List.of(8, 14))) {
+      assertThatIllegalArgumentException()
+          .isThrownBy(() -> block.annotate(range.get(0), range.get(1), span()))
+          .withMessageContaining("not a part of one line");
+    }
+    assertThat(renderMain(block.annotate(0, 4, span()).annotate(8, 13, span())).elements("a"))
+        .hasSize(1);
+  }
+
+  private static int at(String source, String part) {
+    return source.indexOf(part);
   }
 }

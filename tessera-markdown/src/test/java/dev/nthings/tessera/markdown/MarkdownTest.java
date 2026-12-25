@@ -378,6 +378,24 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("tells a renderer the line on which the code starts, after front matter too")
+    void locatesCode() {
+      var lines = new ArrayList<String>();
+      var markdown =
+          Markdown.of()
+              .withCode(code -> {
+                lines.add(code.code() + " at " + code.line());
+                return Documents.fragment();
+              });
+
+      markdown.parse(
+          "page.md",
+          "---\ntitle: A\n---\n\n```\nfence\n```\n\n    indented\n\n- item\n\n  ```\n  nested\n  ```\n");
+
+      assertThat(lines).containsExactly("fence at 6", "indented at 9", "nested at 14");
+    }
+
+    @Test
     @DisplayName("rejects a blank fence language")
     void rejectsBlankFenceLanguage() {
       assertThatIllegalArgumentException()

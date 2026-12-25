@@ -101,6 +101,16 @@ Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
 
+`CodeBlock.annotate(start, end, element)` puts a part of the code inside an element, such as a link to the documentation of a name. The offsets count characters from the start of the source. An annotation stays on one line and does not overlap another one, and the syntax colors stay:
+
+```java
+var source = "var wait = Duration.ofSeconds(5);";
+var start = source.indexOf("Duration");
+CodeBlock.of(source)
+    .language("java")
+    .annotate(start, start + 8, a("/time/").tooltip(tip -> tip.text("An amount of time")));
+```
+
 Factories encode required structure, such as `Grid.autoFit(minWidth, ...)`, `Grid.columns(count, ...)`, `CodeBlock.of(source)`, and `CodeBlock.ofLines(...)`. Apply optional configuration conditionally with `onlyIf(condition, x -> ...)` or `ifPresent(value, (x, v) -> ...)`.
 
 Across built-in components, shared conventions apply:

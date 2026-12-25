@@ -17,6 +17,7 @@ import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
+import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
 import dev.nthings.tessera.internal.css.Tint;
@@ -24,14 +25,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.NavigableMap;
 import java.util.Set;
+import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 
 /// Source listing in a keyboard-focusable `<pre>`, one `<span class="code-line">` per line. It can
 /// show a filename and a language in a header, color the source's syntax, and mark lines as
-/// highlighted, added, or deleted. Line numbers are display-only and are not part of the copied
-/// text. Create one with [#of(String)] for a source string or [#ofLines(String...)] for lines you
-/// already have.
+/// highlighted, added, or deleted. [#annotate(int, int, TagElement)] links or describes a part of
+/// the code. Line numbers are display-only and are not part of the copied text. Create one with
+/// [#of(String)] for a source string or [#ofLines(String...)] for lines you already have.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `code-block-<n>`.
 public final class CodeBlock extends BuiltinScope<CodeBlock> {
@@ -42,11 +45,15 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   private final Set<Integer> highlightedLines = new LinkedHashSet<>();
   private final Set<Integer> addedLines = new LinkedHashSet<>();
   private final Set<Integer> deletedLines = new LinkedHashSet<>();
+  private final NavigableMap<Integer, Annotation> annotations = new TreeMap<>();
   private @Nullable String filename;
   private @Nullable String language;
   private boolean diffAutoDetect = false;
   private boolean plain = false;
   private boolean wrapped = false;
+
+  /// An element around the code up to the offset `end`.
+  private record Annotation(int end, TagElement element) {}
 
   private CodeBlock(List<String> lines) {
     this.lines = lines;
@@ -125,6 +132,36 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     return this;
   }
 
+  /// Puts the code between two offsets inside `element`, after the children it has. Use it to link
+  /// a name to its documentation or to add a [TagElement#tooltip(ElementBlock)] with its type. The
+  /// offsets count from the start of the source, where each line break is one character, and `end`
+  /// is exclusive. The syntax colors stay, and a link is underlined with dots instead of colored.
+  ///
+  /// An annotation holds at least one character, stays on one line and does not overlap another
+  /// one. Otherwise this method throws an [IllegalArgumentException].
+  public CodeBlock annotate(int start, int end, TagElement element) {
+    var from = 0;
+    var to = -1;
+    for (var line : lines) {
+      from = to + 1;
+      to = from + line.length();
+      if (start <= to) {
+        break;
+      }
+    }
+    if (start < from || end > to || start >= end) {
+      throw new IllegalArgumentException(
+          "Annotation %d to %d is not a part of one line".formatted(start, end));
+    }
+    var before = annotations.lowerEntry(end);
+    if (before != null && before.getValue().end() > start) {
+      throw new IllegalArgumentException(
+          "Annotation %d to %d overlaps the one at %d".formatted(start, end, before.getKey()));
+    }
+    annotations.put(start, new Annotation(end, element));
+    return this;
+  }
+
   @Override
   void configureScope(ScopeStyle scope) {
     scope
@@ -174,6 +211,15 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                     .textColor(Tokens.TEXT_MUTED)
                     .opacity(0.6))
         .select(
+            ":scope .code-line > a",
+            s ->
+                s.textColor(CssColor.currentColor())
+                    .underline(UnderlineStyle.DOTTED, Tokens.TEXT_MUTED))
+        // A tooltip in the code is prose.
+        .select(
+            ":scope .code-line > [role=\"tooltip\"]",
+            s -> s.fontFamily(Tokens.FONT_BODY).whiteSpace(WhiteSpace.NORMAL))
+        .select(
             ":scope .code-line.is-highlighted", s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
             ":scope .code-line.is-add",
@@ -219,46 +265,73 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   }
 
   private List<TagElement> lineElements() {
-    var tokens =
-        language == null
-            ? List.<Syntax.Span>of()
-            : Syntax.highlight(language, String.join("\n", lines));
+    var source = String.join("\n", lines);
+    var painter =
+        new Painter(source, language == null ? List.of() : Syntax.highlight(language, source));
     var elements = new ArrayList<TagElement>();
-    var next = 0;
     var start = 0;
     for (var line : lines) {
       var element = span().attr("class", lineClass(elements.size() + 1, line));
       var end = start + line.length();
-      var at = start;
-      while (next < tokens.size() && tokens.get(next).start() < end) {
-        var token = tokens.get(next);
-        var from = Math.max(token.start(), start);
-        var to = Math.min(token.end(), end);
-        if (from > at) {
-          element.child(text(line.substring(at - start, from - start)));
-        }
-        if (to > from) {
-          element.child(
-              span()
-                  .attr("class", token.kind().cssClass())
-                  .text(line.substring(from - start, to - start)));
-          at = to;
-        }
-        if (token.end() > end) {
-          // The token crosses the line break and continues on the next line.
-          break;
-        }
-        next++;
-      }
-      if (at < end) {
-        element.child(text(line.substring(at - start)));
-      } else if (line.isEmpty()) {
+      if (line.isEmpty()) {
         element.text(" ");
       }
+      for (var annotation : annotations.subMap(start, end).entrySet()) {
+        painter.paint(element, annotation.getKey());
+        // The caller may still hold the element, and a block may expand more than once.
+        var annotated = annotation.getValue().element().copy();
+        painter.paint(annotated, annotation.getValue().end());
+        element.child(annotated);
+      }
+      painter.paint(element, end);
+      painter.skipLineBreak();
       elements.add(element);
       start = end + 1;
     }
     return elements;
+  }
+
+  /// Writes a source from its start to its end, in the colors of its syntax.
+  private static final class Painter {
+    private final String source;
+    private final List<Syntax.Span> tokens;
+    private int next = 0;
+    private int at = 0;
+
+    Painter(String source, List<Syntax.Span> tokens) {
+      this.source = source;
+      this.tokens = tokens;
+    }
+
+    /// Appends the source up to `end` to `host`.
+    void paint(TagElement host, int end) {
+      while (next < tokens.size() && tokens.get(next).start() < end) {
+        var token = tokens.get(next);
+        plain(host, token.start());
+        var to = Math.min(token.end(), end);
+        if (to > at) {
+          host.child(span().attr("class", token.kind().cssClass()).text(source.substring(at, to)));
+          at = to;
+        }
+        if (token.end() > end) {
+          // The token continues on the next line or outside an annotation.
+          return;
+        }
+        next++;
+      }
+      plain(host, end);
+    }
+
+    void skipLineBreak() {
+      at++;
+    }
+
+    private void plain(TagElement host, int end) {
+      if (end > at) {
+        host.child(text(source.substring(at, end)));
+        at = end;
+      }
+    }
   }
 
   private String lineClass(int number, String line) {

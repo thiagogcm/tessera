@@ -78,7 +78,7 @@ Raw HTML bypasses escaping and validation, so parse only Markdown you trust. It 
 
 ## Render fences with components
 
-`withFence(language, renderer)` replaces the `CodeBlock` for one fence language. The renderer receives a `Fence` with the language, the whole info string, and the code:
+`withFence(language, renderer)` replaces the `CodeBlock` for one fence language. The renderer receives a `Fence` with the language, the whole info string, the code, and the line on which the code starts:
 
 ```java
 var markdown =

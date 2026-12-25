@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Tables and code")
@@ -125,6 +126,32 @@ class DataIT {
     assertThat(Screenshots.difference(highlightedAndAdded, added))
         .as("a highlighted added line looks added")
         .isLessThan(1);
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "an annotated name in code describes itself on hover and focus, and leads to its page")
+  void annotatedCodeDescribesAndLinks(Session session) {
+    var page = session.open("/data/");
+    var code =
+        page.locator("pre").filter(new Locator.FilterOptions().setHasText("var plans = CardGrid"));
+    var name = code.getByRole(AriaRole.LINK);
+    var tooltip = session.tooltip("Cards in columns that fit the page");
+    name.scrollIntoViewIfNeeded();
+
+    assertThat(name).hasAccessibleDescription("Cards in columns that fit the page");
+    name.hover();
+    assertThat(tooltip).isVisible();
+    NavigationIT.assertNextTo(tooltip, name);
+    page.mouse().move(0, 0);
+    assertThat(tooltip).isHidden();
+
+    code.focus();
+    page.keyboard().press("Tab");
+    assertThat(name).isFocused();
+    assertThat(tooltip).isVisible();
+    page.keyboard().press("Enter");
+    assertThat(page).hasURL(Pattern.compile("/layout/$"));
   }
 
   private static Locator codeBlock(Page page) {

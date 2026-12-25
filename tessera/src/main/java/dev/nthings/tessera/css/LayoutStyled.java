@@ -308,7 +308,8 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   }
 
   /// `content-visibility: visible`, which shows the `::details-content` of a closed `<details>`,
-  /// for a list that folds only in a narrow layout.
+  /// for a list that folds only in a narrow layout. Select that pseudo-element in the document
+  /// styles: Firefox ignores rules for it in the scope of a component.
   default SELF contentVisible() {
     return put(this, CssProperty.CONTENT_VISIBILITY, "visible");
   }

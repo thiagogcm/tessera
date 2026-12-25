@@ -10,6 +10,7 @@ import static dev.nthings.tessera.components.TableGrid.head;
 import static dev.nthings.tessera.components.TableGrid.row;
 import static dev.nthings.tessera.components.TableGrid.rowHeader;
 import static dev.nthings.tessera.components.TableGrid.sectionHeader;
+import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.strong;
@@ -41,6 +42,7 @@ final class DataPage {
         groupedTable(),
         referenceTable(),
         codeBlock(),
+        annotatedCode(),
         longList());
   }
 
@@ -202,5 +204,30 @@ final class DataPage {
         .code(
             "CodeBlock.ofLines(\"…\", \"-old\", \"+new\")",
             "    .filename(\"Modal.java\").diffAutoDetect().highlightLines(1, 3);");
+  }
+
+  private static Demo annotatedCode() {
+    var source =
+        "var plans = CardGrid.of(CssLength.rem(16), starter, team);\nreturn main(heading, plans);";
+    var start = source.indexOf("CardGrid");
+    return Demo.of("annotated-code", "Annotated code")
+        .summary(
+            "A name in the code links to its documentation and tells its type on hover and focus. "
+                + "The syntax colors and the copied text stay the same.")
+        .features("popover=\"hint\"", "text-decoration: dotted")
+        .example(
+            CodeBlock.of(source)
+                .language("java")
+                .plain()
+                .annotate(
+                    start,
+                    start + "CardGrid".length(),
+                    a("/layout/")
+                        .tooltip(tip ->
+                            Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
+                                .text("Cards in columns that fit the page"))))
+        .code(
+            "CodeBlock.of(source).language(\"java\").plain()",
+            "    .annotate(start, end, a(\"/layout/\").tooltip(tip -> tip.text(\"…\")));");
   }
 }

@@ -121,13 +121,12 @@ class StationTest {
   void deliversMoreThanTheQueueHolds() throws InterruptedException {
     station.open(new Settings(true, true, 100));
     station.backend().turn(false);
-    var traces = 2_000;
+    var traces = 1_000;
     for (var i = 0; i < traces; i++) {
       send(Shop.Event.ORDER);
     }
-    await(() -> station.counts().kept() == traces);
-    // The queue takes one or two batches of the sampler, and the others wait there.
-    await(() -> station.counts().queuedBytes() > Backend.CAPACITY / 2);
+    await(() -> station.counts().kept() == traces && station.counts().queuedBytes() > 0);
+    // All of them are several times as much as the queue holds, so the others wait in the sampler.
     assertThat(station.counts().queuedBytes()).isLessThanOrEqualTo(Backend.CAPACITY);
 
     station.backend().turn(true);

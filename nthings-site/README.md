@@ -16,11 +16,10 @@ Install Tessera first, from the root of its repository:
 ./mvnw -Pwasm -pl tessera,tessera-compiler,tessera-markdown,tessera-wasm install
 ```
 
-Then otlp4j, from the root of a clone at the commit that `otlp4j.version` in `pom.xml` ends with:
+Then otlp4j, from the root of its repository. The bench needs a sampler that divides what is too large for the queue after it, and a test fails without one:
 
 ```sh
-./mvnw -Drevision=0.1.0-2924e825 -DskipTests -am install \
-  -pl otlp4j-model,otlp4j-core,otlp4j-service,otlp4j-components,otlp4j-proto,otlp4j-codec
+./mvnw -DskipTests install
 ```
 
 Then, here, with the GraalVM and Binaryen that [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase) names:

@@ -21,9 +21,8 @@ import java.time.Duration;
 /// reaches it as the bytes of OTLP, which it decodes itself. While it is down it refuses them, and
 /// the queue delivers them again.
 final class Backend implements ExporterFactory {
-  /// The sampler hands over up to 4096 spans at once, about 600 KB here. A queue that holds less
-  /// than such a batch refuses it for good, and the sampler then gives it up.
-  static final long CAPACITY = 1024 * 1024;
+  /// Small enough to fill up while somebody watches. What does not fit waits in the sampler.
+  static final long CAPACITY = 256 * 1024;
 
   private static final QueuePolicy QUEUE =
       QueuePolicy.defaults()

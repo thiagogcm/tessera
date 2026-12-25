@@ -1,11 +1,13 @@
 package dev.nthings.tessera.starlight;
 
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
@@ -15,6 +17,8 @@ import dev.nthings.tessera.css.TrackList;
 
 /// Document-level Starlight layout, color, and type that no Tessera component owns.
 final class StarlightStyles {
+
+  private static final Container PAGE = Container.named("starlight", Container.Type.INLINE_SIZE);
 
   private StarlightStyles() {}
 
@@ -30,7 +34,7 @@ final class StarlightStyles {
                     .m(CssLength.zero()))
         .select(
             ".page",
-            s -> s.flex().flexCol().minBlockSize(CssLength.dvh(100)))
+            s -> s.container(PAGE).flex().flexCol().minBlockSize(CssLength.dvh(100)))
         .select(
             ".splash",
             s ->
@@ -59,7 +63,6 @@ final class StarlightStyles {
             ".header-bar",
             s ->
                 s.flex()
-                    .flexWrap()
                     .itemsCenter()
                     .gap(CssLength.rem(1))
                     .px(CssLength.rem(1.5))
@@ -102,23 +105,22 @@ final class StarlightStyles {
                     .border(Border.none())
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
-        .select(".menu-button", s -> s.hidden())
+        .select(".menu-button, .compact-search, .mobile-toc", s -> s.hidden())
         .select(
             ".hero",
             s ->
                 s.grid()
                     .itemsCenter()
                     .gap(CssLength.rem(2))
-                    .maxInlineSize(CssLength.rem(72))
+                    .inlineSize(CssLength.min(CssLength.rem(67.5), CssLength.pct(100)))
                     .mx(CssLength.auto())
-                    .py(CssLength.rem(4)))
+                    .py(CssLength.rem(8)))
         .select(
             ".hero-title",
             s ->
-                s.fontSize(CssLength.fluid(CssLength.rem(2.2), CssLength.rem(4), CssLength.rem(4)))
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .maxInlineSize(CssLength.ch(16)))
-        .select(".hero-star", s -> s.inlineSize(CssLength.min(CssLength.rem(25), CssLength.pct(100))))
+                s.fontSize(CssLength.rem(4))
+                    .textColor(Tokens.TEXT_PRIMARY))
+        .select(".hero-star", s -> s.inlineSize(CssLength.min(CssLength.rem(24), CssLength.pct(100))))
         .select(
             ".hero-cta",
             s ->
@@ -131,7 +133,7 @@ final class StarlightStyles {
                     .bg(StarlightTheme.accentFill())
                     .textColor(CssColor.white())
                     .textDecorationNone()
-                    .fontWeight(600))
+                    .fontWeight(400))
         .select(
             ".hero-github",
             s ->
@@ -140,17 +142,17 @@ final class StarlightStyles {
                     .gap(CssLength.rem(0.4))
                     .textColor(Tokens.TEXT_PRIMARY)
                     .textDecorationNone()
-                    .fontWeight(600))
+                    .fontWeight(400))
         .select(
             ".feature-grid",
             s ->
                 s.grid()
-                    .gap(CssLength.rem(1))
-                    .maxInlineSize(CssLength.rem(72))
+                    .gap(CssLength.rem(1.5))
+                    .inlineSize(CssLength.min(CssLength.rem(67.5), CssLength.pct(100)))
                     .mx(CssLength.auto()))
         .select(
             ".feature-card",
-            s -> s.p(CssLength.rem(1.5)).rounded(CssLength.rem(0.25)).flex().flexCol().gap(CssLength.rem(0.75)))
+            s -> s.p(CssLength.rem(2.5)).flex().flexCol().gap(CssLength.rem(0.75)))
         .select(
             ".feature-title",
             s ->
@@ -158,6 +160,7 @@ final class StarlightStyles {
                     .itemsCenter()
                     .gap(CssLength.rem(0.75))
                     .fontSize(CssLength.rem(1.5))
+                    .lineHeight(1.2)
                     .fontWeight(600)
                     .textColor(Tokens.TEXT_PRIMARY)
                     .m(CssLength.zero()))
@@ -200,7 +203,7 @@ final class StarlightStyles {
                     .gap(CssLength.rem(3))
                     .listStyleNone()
                     .p(CssLength.zero())
-                    .maxInlineSize(CssLength.rem(72))
+                    .inlineSize(CssLength.min(CssLength.rem(67.5), CssLength.pct(100)))
                     .mx(CssLength.auto()))
         .select(".quote", s -> s.ps(CssLength.rem(1.25)).borderInlineStart(Border.solid(CssLength.px(1), Tokens.ACCENT_TEXT)))
         .select(".testimonial-footer", s -> s.flex().itemsCenter().gap(CssLength.rem(1)).mt(CssLength.rem(1)))
@@ -221,7 +224,7 @@ final class StarlightStyles {
         .select(".astro-wordmark", s -> s.inlineSize(CssLength.rem(12)).blockSize(CssLength.auto()))
         .select(
             ".docs-frame",
-            s -> s.grid().itemsStart())
+            s -> s.grid().itemsStart().gridColumns(TrackList.equal(1)))
         .select(
             ".sidebar",
             s ->
@@ -245,7 +248,7 @@ final class StarlightStyles {
             s ->
                 s.block()
                     .px(CssLength.rem(0.6))
-                    .py(CssLength.rem(0.3))
+                    .py(CssLength.rem(0.125))
                     .rounded(CssLength.rem(0.35))
                     .textColor(Tokens.TEXT_MUTED)
                     .textDecorationNone()
@@ -257,46 +260,81 @@ final class StarlightStyles {
             ".docs-main",
             s ->
                 s.grid()
-                    .gap(CssLength.rem(1.5))
-                    .px(CssLength.rem(1.5))
-                    .py(CssLength.rem(1.5))
+                    .itemsStart()
+                    .gridColumns(TrackList.equal(1))
                     .minInlineSize(CssLength.zero()))
         .select(".doc-title", s -> s.fontSize(CssLength.rem(2.625)).lineHeight(1.2).textColor(Tokens.TEXT_PRIMARY))
         .select(".sl-markdown a, .doc-article a", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(
             ".toc-rail",
             s ->
-                s.hidden()
-                    .sticky()
+                s.sticky()
+                    .p(CssLength.rem(1))
                     .insetBlockStart(CssLength.rem(5))
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(".page-meta", s -> s.flex().justifyBetween().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).mt(CssLength.rem(2)))
-        .select(".code-block-wrapper", s -> s.relative())
         .select(".astro-wordmark svg", s -> s.inlineSize(CssLength.rem(12)).blockSize(CssLength.auto()).textColor(Tokens.TEXT_PRIMARY))
-        .select(
-            "[data-copy-code]",
-            s ->
-                s.absolute()
-                    .insetBlockStart(CssLength.rem(0.5))
-                    .insetInlineEnd(CssLength.rem(0.5))
-                    .bg(Tokens.SURFACE_CARD)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .rounded(Tokens.RADIUS_SM)
-                    .px(CssLength.rem(0.5))
-                    .py(CssLength.rem(0.25))
-                    .fontSize(Tokens.FONT_SIZE_XS));
+        .select(".site-title img", s -> s.inlineSize(CssLength.rem(10.0625)).blockSize(CssLength.auto()))
+        .select(".wide-search", s -> s.inlineSize(CssLength.rem(22)))
+        .select(".starlight-home", s -> s.gap(CssLength.rem(4)))
+        .select(".hero", s -> s.pb(CssLength.rem(4)))
+        .select(".hero-copy", s -> s.gap(CssLength.rem(1)))
+        .select(".hero-tagline", s -> s.fontSize(CssLength.rem(1.25)).maxInlineSize(CssLength.rem(34)))
+        .select(".hero-actions", s -> s.mt(CssLength.rem(1)))
+        .select(".hero-star", s -> s.blockSize(CssLength.auto()).mx(CssLength.auto()))
+        .select(".doc-article", s -> s.minInlineSize(CssLength.zero()).p(CssLength.rem(2.25)))
+        .select(".doc-title", s -> s.pb(CssLength.rem(1.5)).borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+        .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5)))
+        .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
+        .select(".sl-markdown h2, .sl-markdown h3", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
+        .select(".sl-markdown h2", s -> s.fontSize(CssLength.rem(2.25)))
+        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
+        .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
+        .select(".drawer-sidebar", s -> s.p(CssLength.zero()))
+        .select(".code-block-wrapper", s -> s.relative())
+        .select("[data-copy-code]", s -> s.absolute()
+            .insetBlockStart(CssLength.rem(0.25)).insetInlineEnd(CssLength.rem(0.5))
+            .bg(Tokens.SURFACE_CARD).border(Border.hairline(Tokens.BORDER_SUBTLE))
+            .rounded(Tokens.RADIUS_SM).px(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS));
 
-    document
-        .select(".hero", s -> s.gridColumns(TrackList.of(GridTrack.fr(1), GridTrack.fr(1))))
-        .select(".feature-grid", s -> s.gridColumns(TrackList.equal(2)))
-        .select(".testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))
-        .select(
-            ".docs .docs-frame",
-            s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.fr(1))))
-        .select(
-            ".docs .docs-main",
-            s -> s.gridColumns(TrackList.of(GridTrack.fr(1), CssLength.rem(16))))
-        .select(".toc-rail", s -> s.block())
-        .select(".menu-button", s -> s.hidden());
+    document.on(PAGE.atLeast(CssLength.rem(50)), q -> q
+        .select(".hero", s -> s.gridColumns(TrackList.of(GridTrack.fr(1.73), GridTrack.fr(1))))
+        .select(".feature-grid, .testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))
+        .select(".feature-grid > :nth-child(even)", s -> s.relative().insetBlockStart(CssLength.rem(5)))
+        .select(".feature-grid", s -> s.pb(CssLength.rem(5)))
+        .select(".docs-frame:has(.sidebar)", s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.flexible())))
+        .select(".docs .wide-search", s -> s.ms(CssLength.rem(8.4))));
+    document.on(PAGE.atLeast(CssLength.rem(75)), q -> q
+        .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(22.5))))
+        .select(".doc-article", s -> s.maxInlineSize(CssLength.rem(49.5)).mx(CssLength.auto())));
+    document.on(PAGE.below(CssLength.rem(75)), q -> q
+        .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75)))
+        .select(".toc-rail", s -> s.hidden())
+        .select(".mobile-toc", s -> s.block().gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
+            .px(CssLength.rem(1)).py(CssLength.rem(0.625)).fontSize(Tokens.FONT_SIZE_SM))
+        .select(".mobile-toc summary", s -> s.cursor(Cursor.POINTER))
+        .select(".doc-article", s -> s.p(CssLength.rem(1))));
+    document.on(PAGE.below(CssLength.rem(50)), q -> q
+        .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
+        .select(".site-title img", s -> s.inlineSize(CssLength.rem(8.0625)))
+        .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
+        .select(".compact-search", s -> s.block().ms(CssLength.auto()))
+        .select(".menu-button", s -> s.block())
+        .select(".starlight-home", s -> s.gap(CssLength.rem(1)))
+        .select(".hero", s -> s.gridColumns(TrackList.equal(1)).py(CssLength.rem(1.5))
+            .gap(CssLength.rem(1)).textAlign(TextAlign.CENTER))
+        .select(".hero-star", s -> s.gridRow(GridPlacement.at(1)).inlineSize(CssLength.rem(15.5)))
+        .select(".hero-copy", s -> s.itemsCenter())
+        .select(".hero-title", s -> s.fontSize(CssLength.rem(1.875)))
+        .select(".hero-tagline", s -> s.fontSize(CssLength.rem(1)))
+        .select(".hero-actions", s -> s.justifyCenter().fontSize(Tokens.FONT_SIZE_SM))
+        .select(".hero-cta", s -> s.py(CssLength.rem(0.5)))
+        .select(".feature-grid", s -> s.gap(CssLength.rem(1)))
+        .select(".feature-card", s -> s.p(CssLength.rem(1)).fontSize(Tokens.FONT_SIZE_SM))
+        .select(".feature-title", s -> s.fontSize(CssLength.rem(1.25)))
+        .select(".doc-article", s -> s.pt(CssLength.rem(2.5)))
+        .select(".doc-title", s -> s.fontSize(CssLength.rem(2.25)))
+        .select(".sl-markdown h2", s -> s.fontSize(CssLength.rem(1.875)))
+        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.5))));
   }
 }

@@ -12,10 +12,10 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.ColorSchemeToggle;
-import dev.nthings.tessera.components.DocPager;
+import dev.nthings.tessera.compiler.SiteNavigation;
+import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.DocumentContent;
@@ -33,7 +33,6 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.document.components.TableOfContents;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
 /// Shared Starlight chrome: header, search, theme and language controls, sidebar, and outline.
 record StarlightChrome(
@@ -42,10 +41,7 @@ record StarlightChrome(
     String title,
     String description,
     DocumentContent body,
-    @Nullable String previousHref,
-    @Nullable String previousLabel,
-    @Nullable String nextHref,
-    @Nullable String nextLabel)
+    List<SiteRoute> routes)
     implements DocumentComponent {
 
   @Override
@@ -54,23 +50,18 @@ record StarlightChrome(
         PageScript.fromResource("starlight-chrome", StarlightChrome.class, "/starlight-chrome.js"));
 
     var search =
-        SearchPalette.of()
+        SiteNavigation.searchPalette(routes, "Docs")
             .scopeId("starlight-search")
             .placeholder("Search")
             .triggerLabel("Search")
             .index("/search-index.json");
-    for (var item : StarlightNav.localPages()) {
-      search.item("Docs", item.href(), item.label());
-    }
-    search.item("Docs", "/", "Starlight");
-
     var menu = Drawer.of("Menu").scopeId("starlight-menu").side(Drawer.Side.INLINE_START);
     menu.body(sidebar(context, true));
 
     var page =
         DocumentElement.of(div().attr("class", splash ? "page splash" : "page docs"))
             .child(header(search, menu, docs))
-            .child(frame(context, search));
+            .child(frame(context));
     if (docs) {
       page = page.child(Documents.deferred(menu, 20));
     }
@@ -79,7 +70,7 @@ record StarlightChrome(
         .child(SocialMeta.of(title).description(description).image(StarlightAssets.OG).siteName("Starlight"));
   }
 
-  private DocumentContent frame(DocumentContext context, SearchPalette search) {
+  private DocumentContent frame(DocumentContext context) {
     if (splash) {
       return DocumentElement.of(
               Elements.main().attr("class", "splash-main").id(ElementRef.page("starlight-main")))
@@ -92,13 +83,20 @@ record StarlightChrome(
                     .child(h1(title).attr("class", "doc-title").fontWeight(600)))
             .child(body);
     if (docs) {
-      article = article.child(meta()).child(pager());
+      if (context.address().orElseThrow().isCurrent("/getting-started/")) {
+        article = article.child(meta());
+      }
+      article = article.child(SiteNavigation.docPager(routes, context.address().orElseThrow()));
     }
     var main =
         DocumentElement.of(
                 Elements.main().attr("class", "docs-main").id(ElementRef.page("starlight-main")))
             .child(article);
     if (docs) {
+      main = main.child(
+          DocumentElement.of(Elements.details().attr("class", "mobile-toc")
+              .child(Elements.summary("On this page")))
+              .child(TableOfContents.of("Overview").scopeId("mobile-outline").levels(2, 3)));
       main =
           main.child(
               DocumentElement.of(Elements.aside().attr("class", "toc-rail"))
@@ -121,16 +119,14 @@ record StarlightChrome(
                     .element(
                         img ->
                             img.role(Role.PRESENTATION)
-                                .attr("class", "logo-dark")
-                                .inlineSize(CssLength.rem(10.0625))))
+                                .attr("class", "logo-dark")))
             .child(
                 Image.of(StarlightAssets.LOGO_LIGHT, "")
                     .dimensions(161, 40)
                     .element(
                         img ->
                             img.role(Role.PRESENTATION)
-                                .attr("class", "logo-light")
-                                .inlineSize(CssLength.rem(10.0625))))
+                                .attr("class", "logo-light")))
             .child(span("Starlight").visuallyHidden());
 
     var searchTrigger =
@@ -138,19 +134,6 @@ record StarlightChrome(
             .triggerButton()
             .attr("class", "search-trigger")
             .inlineSize(CssLength.min(CssLength.rem(22), CssLength.pct(100)));
-
-    var theme =
-        label()
-            .attr("class", "theme-select")
-            .child(span().visuallyHidden().text("Select theme"))
-            .child(StarlightIcons.moon())
-            .child(
-                Elements.select()
-                    .attr("data-starlight-theme", "")
-                    .ariaLabel("Select theme")
-                    .child(option("dark", "Dark"))
-                    .child(option("light", "Light"))
-                    .child(option("auto", "Auto").boolAttr("selected")));
 
     var language =
         label()
@@ -175,19 +158,36 @@ record StarlightChrome(
                     .attr("class", "social")
                     .ariaLabel("Discord")
                     .child(StarlightIcons.discord()))
-            .child(theme)
+            .child(themeSelect())
             .child(language)
-            .child(span().visuallyHidden().child(ColorSchemeToggle.of()));
+            .child(span().hidden().child(ColorSchemeToggle.of()));
 
     var bar =
-        div().attr("class", "header-bar").child(brand).child(searchTrigger).child(right);
+        div().attr("class", "header-bar").child(brand)
+            .child(span().attr("class", "wide-search").child(searchTrigger))
+            .child(span().attr("class", "compact-search").child(search.triggerIcon()))
+            .child(right);
     if (showMenu) {
       bar.child(
           span()
               .attr("class", "menu-button")
-              .child(menu.triggerButton("Menu").toTagElement()));
+              .child(menu.triggerButton("☰").toTagElement().ariaLabel("Menu")));
     }
     return Elements.header().attr("class", "site-header").child(bar);
+  }
+
+  private static TagElement themeSelect() {
+    return label()
+            .attr("class", "theme-select")
+            .child(span().visuallyHidden().text("Select theme"))
+            .child(StarlightIcons.moon())
+            .child(
+                Elements.select()
+                    .attr("data-starlight-theme", "")
+                    .ariaLabel("Select theme")
+                    .child(option("dark", "Dark"))
+                    .child(option("light", "Light"))
+                    .child(option("auto", "Auto").boolAttr("selected")));
   }
 
   private TagElement sidebar(DocumentContext context, boolean drawer) {
@@ -210,7 +210,7 @@ record StarlightChrome(
                   .child(items)));
     }
     var nav = nav().ariaLabel("Main").attr("class", drawer ? "sidebar drawer-sidebar" : "sidebar").child(list);
-    return nav;
+    return drawer ? nav.child(themeSelect()) : nav;
   }
 
   private TagElement meta() {
@@ -223,16 +223,5 @@ record StarlightChrome(
             p()
                 .child(span("Last updated: "))
                 .child(Elements.el(dev.nthings.tessera.core.HtmlTag.TIME).attr("datetime", "2025-10-15").text("Oct 15, 2025")));
-  }
-
-  private DocPager pager() {
-    var pager = DocPager.of().label("Documentation pagination");
-    if (previousHref != null && previousLabel != null) {
-      pager.previous(new Link(previousHref, previousLabel));
-    }
-    if (nextHref != null && nextLabel != null) {
-      pager.next(new Link(nextHref, nextLabel));
-    }
-    return pager;
   }
 }

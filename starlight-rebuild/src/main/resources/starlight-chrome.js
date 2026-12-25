@@ -38,15 +38,18 @@ const applyTheme = (value) => {
   syncResolvedTheme();
 };
 
-const themeSelect = document.querySelector("[data-starlight-theme]");
-if (themeSelect instanceof HTMLSelectElement) {
-  themeSelect.value = currentTheme();
-  themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+const selectors = document.querySelectorAll("[data-starlight-theme]");
+for (const select of selectors) {
+  select.value = currentTheme();
+  select.addEventListener("change", () => {
+    applyTheme(select.value);
+    for (const other of selectors) other.value = select.value;
+  });
 }
 
 addEventListener("storage", (event) => {
   if (event.key === KEY || event.key === null) {
-    if (themeSelect instanceof HTMLSelectElement) themeSelect.value = currentTheme();
+    for (const select of selectors) select.value = currentTheme();
     syncResolvedTheme();
   }
 });

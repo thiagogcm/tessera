@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SitePreviewServer;
@@ -16,7 +17,7 @@ import dev.nthings.tessera.document.DocumentElement;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Collections;
 
 /// Builds the English Starlight rebuild and optionally serves it.
 public final class StarlightSite {
@@ -25,6 +26,8 @@ public final class StarlightSite {
 
   public static SiteDefinition createDefinition() {
     var routes = new ArrayList<SiteRoute>();
+    // Document components expand after registration, when the complete route table is available.
+    var navigation = Collections.unmodifiableList(routes);
     routes.add(
         SiteRoute.of(
                 "/",
@@ -36,20 +39,13 @@ public final class StarlightSite {
                             "Starlight 🌟 Build documentation sites with Astro",
                             "Starlight helps you build beautiful, high-performance documentation websites with Astro.",
                             StarlightHome.body(),
-                            null,
-                            null,
-                            null,
-                            null))
+                            navigation))
                     .withDescription(
                         "Starlight helps you build beautiful, high-performance documentation websites with Astro."))
             .withSearch(
                 dev.nthings.tessera.compiler.SearchMetadata.of("Starlight").category("Home")));
 
-    var local = StarlightNav.localPages();
-    for (var i = 0; i < local.size(); i++) {
-      var item = local.get(i);
-      var previous = i > 0 ? local.get(i - 1) : null;
-      var next = i + 1 < local.size() ? local.get(i + 1) : null;
+    for (var item : StarlightNav.localPages()) {
       var gettingStarted = item.href().equals("/getting-started/");
       var body = gettingStarted ? GettingStartedPage.body() : stubBody(item);
       var description =
@@ -68,11 +64,9 @@ public final class StarlightSite {
                               item.label(),
                               description,
                               body,
-                              previous == null ? null : previous.href(),
-                              previous == null ? null : previous.label(),
-                              next == null ? null : next.href(),
-                              next == null ? null : next.label()))
+                              navigation))
                       .withDescription(description))
+              .withNavigation(NavigationMetadata.of(item.label()).group("Docs"))
               .withSearch(
                   dev.nthings.tessera.compiler.SearchMetadata.of(item.label()).category("Docs")));
     }
@@ -91,10 +85,7 @@ public final class StarlightSite {
                             .child(h1("Page not found"))
                             .child(p("The rebuilt site includes the homepage and Getting Started."))
                             .child(a("/").text("Home"))),
-                    null,
-                    null,
-                    null,
-                    null))));
+                    navigation))));
 
     return SiteDefinition.of(routes)
         .withAssets(StarlightAssets.all())

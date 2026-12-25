@@ -143,9 +143,7 @@ final class StarlightHome {
                 .attr("class", "starlight-home")
                 .flex()
                 .flexCol()
-                .gap(CssLength.rem(4))
-                .px(CssLength.rem(1.5))
-                .py(CssLength.rem(2)))
+                .px(CssLength.rem(1)))
         .child(hero())
         .child(features())
         .child(logoWall())
@@ -160,10 +158,9 @@ final class StarlightHome {
                 .dimensions(400, 400)
                 .element(img -> img.role(Role.PRESENTATION).attr("class", "hero-star")));
     var copy =
-        div()
+        div().attr("class", "hero-copy")
             .flex()
             .flexCol()
-            .gap(CssLength.rem(1.25))
             .child(
                 h1().attr("class", "hero-title")
                     .fontWeight(600)
@@ -173,15 +170,14 @@ final class StarlightHome {
             .child(
                 p().attr("class", "hero-tagline")
                     .textColor(Tokens.TEXT_MUTED)
-                    .fontSize(CssLength.rem(1.25))
                     .text(
                         "Everything you need to build a stellar documentation website. Fast, accessible, and easy-to-use."))
             .child(
-                div()
+                div().attr("class", "hero-actions")
                     .flex()
                     .flexWrap()
                     .itemsCenter()
-                    .gap(CssLength.rem(1))
+                    .gap(CssLength.rem(2))
                     .child(
                         a("/getting-started/")
                             .attr("class", "hero-cta")

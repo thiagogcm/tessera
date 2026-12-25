@@ -10,13 +10,16 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.markdown.Markdown;
 import java.io.IOException;
@@ -28,7 +31,15 @@ final class MealieDocs {
 
   private MealieDocs() {}
 
-  static DocumentContent introduction(PageAddress address) {
+  static DocumentContent introduction(DocumentContext context) {
+    var address = context.address().orElseThrow();
+    // Same-document links keep a native popover open over the destination.
+    context.contributeScript(PageScript.of("mealie-outline", """
+        const outline = document.getElementById('mobile-outline');
+        outline?.addEventListener('click', event => {
+          if (event.target.closest('a[href^="#"]')) outline.hidePopover();
+        });
+        """));
     try {
       var markdown = Markdown.of().parse(MealiePaths.resource("content/introduction.md"));
       var layout =
@@ -62,13 +73,19 @@ final class MealieDocs {
                       .on(PAGE.below(CssLength.px(960)), s -> s.hidden()))
               .child(TableOfContents.of("On this page").levels(2, 3));
       var outline = ElementRef.page("mobile-outline");
+      var elevation = Shadow.drop(CssLength.px(4), CssLength.px(16),
+          MealieTheme.BANNER.mixTransparent(22));
       var jump = Button.icon("On this page", MealieUi.menuIcon())
           .command(outline, BuiltinCommand.TOGGLE_POPOVER);
       var mobileToc = DocumentElement.of(div()
               .fixed().insetInlineEnd(CssLength.px(16)).insetBlockEnd(CssLength.px(24))
               .on(PAGE.atLeast(CssLength.px(960)), s -> s.hidden())
+              .bg(MealieUi.canvas()).rounded(Tokens.RADIUS_FULL).shadow(elevation)
               .child(jump))
           .child(DocumentElement.of(div().id(outline).popover(PopoverMode.AUTO)
+                  .insetInlineStart(CssLength.auto()).insetInlineEnd(CssLength.px(16))
+                  .insetBlockStart(CssLength.auto()).insetBlockEnd(CssLength.px(80))
+                  .border(Border.hairline(Tokens.BORDER_SUBTLE)).shadow(elevation)
                   .bg(MealieUi.canvas()).textColor(Tokens.TEXT_PRIMARY)
                   .p(CssLength.px(16)).rounded(CssLength.px(12)))
               .child(TableOfContents.of("On this page").scopeId("mobile-toc").levels(2, 3)));

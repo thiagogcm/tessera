@@ -39,8 +39,7 @@ public final class MealieSite {
                     .withDescription(
                         "Self-hosted recipe management and meal planning documentation."))
             .withSearch(SearchMetadata.of("Home").category("Home"));
-    DocumentComponent introduction =
-        context -> MealieDocs.introduction(context.address().orElseThrow());
+    DocumentComponent introduction = MealieDocs::introduction;
     var intro =
         SiteRoute.of(
                 "/documentation/getting-started/introduction",

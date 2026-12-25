@@ -33,6 +33,17 @@ public record Reading(
     return "reading";
   }
 
+  /// Shows the list of pages of a closed index, unless a narrow window folds it. This is not a
+  /// style of the scope because Firefox ignores `::details-content` inside `@scope`.
+  public static void document(ScopeStyle document) {
+    document
+        .select(
+            "details.index::details-content", s -> s.contentVisible().blockSize(CssLength.auto()))
+        .on(
+            FRAME.below(rem(52)),
+            narrow -> narrow.select("details.index:not([open])::details-content", s -> s.hidden()));
+  }
+
   @Override
   public void configureScope(ScopeStyle scope) {
     scope
@@ -97,9 +108,6 @@ public record Reading(
                                 .maxBlockSize(CssLength.dvh(100).minus(rem(6.5)))
                                 .overflowY(Overflow.AUTO))
                     .select(":scope .index > summary", s -> s.hidden())
-                    .select(
-                        ":scope .index::details-content",
-                        s -> s.contentVisible().blockSize(CssLength.auto()))
                     .select(":scope .index ul", s -> s.pt(zero())))
         .on(
             FRAME.atLeast(rem(68)),

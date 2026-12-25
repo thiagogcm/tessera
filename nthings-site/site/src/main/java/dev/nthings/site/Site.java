@@ -2,6 +2,7 @@ package dev.nthings.site;
 
 import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
+import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.compiler.Asset;
@@ -74,7 +75,10 @@ public final class Site {
             .withDynamicRoutes("/api/confluence-adf.json");
     return Compiler.forSite()
         .withTheme(Look.theme())
-        .withDocumentStyles(Look::document)
+        .withDocumentStyles(document -> {
+          Look.document(document);
+          Reading.document(document);
+        })
         .compile(site);
   }
 

@@ -122,10 +122,31 @@ public final class Host {
     return JSValue.checkedCoerce(value, String.class);
   }
 
+  // --- Clipboard ----------------------------------------------------------------------------
+
+  /// Copies `text` to the clipboard. Call it from a user event handler, since the browser allows it
+  /// only within the user's activation. `copied` runs once the text is there; `failed` receives the
+  /// browser's reason. Both request a render.
+  public void copyText(String text, Runnable copied, Consumer<String> failed) {
+    Dom.copyText(
+        text,
+        root.update(copied),
+        reason -> {
+          var message = text(reason);
+          root.update(() -> failed.accept(message)).run();
+        });
+  }
+
   // --- Focus and selection ------------------------------------------------------------------
 
   public void focus(ElementRef element) {
     Dom.focus(root.resolve(element));
+  }
+
+  /// Scrolls just far enough to show `element`, within the scroll padding of its scrollers. Does
+  /// nothing while all of it is visible.
+  public void scrollIntoView(ElementRef element) {
+    Dom.scrollIntoView(root.resolve(element));
   }
 
   public boolean focused(ElementRef element) {

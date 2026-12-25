@@ -9,6 +9,7 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
+import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
@@ -63,7 +64,8 @@ public sealed interface DocumentNode extends DocumentContent {
 
   /// A Wasm host with the page-wide DOM id `id`, whose fallback content shares the id scope the
   /// live root renders in.
-  record Mount(String id, String view, WasmBundle bundle, DocumentNode fallback)
+  record Mount(
+      String id, String view, WasmBundle bundle, WasmActivation activation, DocumentNode fallback)
       implements DocumentNode {}
 
   /// A portable layout with document content placed in it.

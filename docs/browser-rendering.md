@@ -71,6 +71,35 @@ Follow these deployment rules when publishing pages with mounts:
 - To get the whole application in one HTML document, compile the page with `OutputMode.inline()`. The page holds each launcher and image once, as compressed text, `page.assets()` is empty, and the bootstrap checks the same SHA-384 integrity after decompressing. This mode needs a [more permissive policy](sites.md#hold-everything-in-one-document).
 - See [Sites](sites.md#publish-and-preview) for `SiteWriter` and `SitePreviewServer`, which apply compiled headers automatically.
 
+### Choose when the application starts
+
+A Web Image is several megabytes. Pass a `WasmActivation` to `Documents.wasmMount` to download it only when it is needed; until then the page shows the fallback and requests only the bootstrap:
+
+| Activation | The application starts |
+| --- | --- |
+| `LOAD` (default) | As soon as the page has loaded |
+| `VISIBLE` | When the host comes near the viewport |
+| `PRESS` | When the reader first presses a button of the fallback |
+
+```java
+Documents.wasmMount(
+    "editor",
+    "editor",
+    bundle,
+    WasmActivation.PRESS,
+    Elements.section(
+        Elements.button("Open the editor (6 MB)").attr("type", "button"),
+        Elements.div()
+            .blockSize(CssLength.px(4))
+            .inlineSize(WasmBundle.PROGRESS)
+            .bg(Tokens.ACCENT_PRIMARY)));
+```
+
+- `WasmBundle.PROGRESS` is the downloaded share of the image, from `0%` to `100%`, as a CSS length inside the host. It is `0%` outside a download.
+- The host carries `data-tessera-loading` from the start of the download until the application runs or fails. Select it in a scope's styles, as in `:is([data-tessera-loading] *)`, to show the progress.
+- Hosts of one bundle start together, at the first activation among them.
+- The press that starts the application is not repeated to it. Say in the fallback what the button downloads.
+
 ## Mount a view
 
 In your Web Image entry's `main`, pass a map of view names to mount factories into `BrowserEntry.start(args, views)`. Each view is a `LiveComponent` receiving `LiveContext`:
@@ -316,6 +345,8 @@ final class Discard {
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
+- **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
+- **Clipboard**: `copyText(text, copied, failed)`, inside a user event handler. The browser refuses it elsewhere.
 - **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
 - **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
 - **Media**: `play`, `pause`, `seek`, `muted`, and `media`.

@@ -148,6 +148,50 @@ class BundleLoadingIT {
   }
 
   @BothEngines
+  @DisplayName("a press or an approaching viewport starts a bundle, and nothing loads before it")
+  void activationDelaysTheDownload(Session session) {
+    var page = session.page();
+    var home =
+        Jsoup.parse(Objects.requireNonNull(session.fixture().site().pages().get("/activation")));
+    var app = home.expectFirst("#app");
+    var requested = new ArrayList<String>();
+    page.onRequest(request -> requested.add(request.url()));
+    page.addInitScript(
+        """
+        globalThis.shares = [];
+        new MutationObserver(() => {
+          const app = document.getElementById("app");
+          if (app && "tesseraLoading" in app.dataset) {
+            shares.push(parseFloat(getComputedStyle(app).getPropertyValue("--tessera-progress")));
+          }
+        }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"] });
+        """);
+    session.open("/activation/");
+    var progress = page.locator("#app--progress");
+    assertThat(progress).hasCSS("inline-size", "0px");
+
+    page.locator("#app").getByText("Pressing Start").click();
+    page.mouse().move(0, 0);
+    Assertions.assertThat(requested).filteredOn(url -> url.contains("/wasm/")).hasSize(1);
+
+    session.button("Start").click();
+    session.button("Increment").click();
+    assertThat(page.getByRole(AriaRole.STATUS)).hasText("Count: 1");
+    Assertions.assertThat(requested).anyMatch(url -> url.endsWith(app.attr("data-tessera-image")));
+    Assertions.assertThat((List<?>) page.evaluate("globalThis.shares"))
+        .isNotEmpty()
+        .last()
+        .satisfies(share -> Assertions.assertThat(((Number) share).doubleValue()).isEqualTo(100));
+    assertThat(page.locator("#app[data-tessera-loading]")).hasCount(0);
+
+    var counter = page.locator("#counter");
+    assertThat(counter).hasText("The counter is not running yet.");
+    counter.scrollIntoViewIfNeeded();
+    session.button("Second increment").click();
+    assertThat(session.text("Second count: 1")).isVisible();
+  }
+
+  @BothEngines
   @DisplayName("a host naming a view its entry lacks keeps its fallback while other hosts mount")
   void unknownViewsKeepTheFallback(Session session) {
     var page = session.page();

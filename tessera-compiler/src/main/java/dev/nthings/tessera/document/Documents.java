@@ -67,13 +67,27 @@ public final class Documents {
   /// character.
   public static DocumentContent wasmMount(
       String id, String view, WasmBundle bundle, DocumentContent fallback) {
+    return wasmMount(id, view, bundle, WasmActivation.LOAD, fallback);
+  }
+
+  /// As [#wasmMount(String, String, WasmBundle, DocumentContent)], starting at `activation`. Hosts
+  /// of one bundle start together, at the first activation among them.
+  ///
+  /// While the application loads, its host carries `data-tessera-loading`, and
+  /// [WasmBundle#PROGRESS] tells the fallback how much of the image has arrived.
+  public static DocumentContent wasmMount(
+      String id,
+      String view,
+      WasmBundle bundle,
+      WasmActivation activation,
+      DocumentContent fallback) {
     if (id.indexOf('=') >= 0 || id.indexOf(0) >= 0) {
       throw new IllegalArgumentException("Invalid Wasm mount host id: " + id);
     }
     if (view.isBlank() || view.indexOf(0) >= 0) {
       throw new IllegalArgumentException("A Wasm mount needs a nonblank view name");
     }
-    return new DocumentNode.Mount(id, view, bundle, DocumentNode.capture(fallback));
+    return new DocumentNode.Mount(id, view, bundle, activation, DocumentNode.capture(fallback));
   }
 
   /// Places document content inside portable components, which accept only portable children: a

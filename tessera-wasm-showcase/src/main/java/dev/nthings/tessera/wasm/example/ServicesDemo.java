@@ -6,6 +6,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.FetchResult;
 import dev.nthings.tessera.wasm.LiveContent;
@@ -13,8 +14,9 @@ import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
 import java.time.Duration;
 
-/// Browser services through element references: focus return, text selection, dialogs, popovers,
-/// media, timers and text requests, each surviving updates and released when the root closes.
+/// Browser services through element references: focus return, scrolling, text selection, the
+/// clipboard, dialogs, popovers, media, timers and text requests, each surviving updates and
+/// released when the root closes.
 final class ServicesDemo {
   private final ElementRef draft = ElementRef.scoped("draft");
   private final ElementRef dialog = ElementRef.scoped("dialog");
@@ -22,6 +24,7 @@ final class ServicesDemo {
   private final ElementRef menu = ElementRef.scoped("menu");
   private final ElementRef audio = ElementRef.scoped("audio");
   private final ElementRef confirm = ElementRef.scoped("confirm");
+  private final ElementRef end = ElementRef.scoped("end");
   private int renders;
   private int generation;
   private String status = "idle";
@@ -63,6 +66,14 @@ final class ServicesDemo {
                   status = "selection " + selection.start() + "-" + selection.end();
                 })),
             Ui.button("Re-render services", root.update(() -> {})),
+            Ui.button("Show the end", () -> host.scrollIntoView(end)),
+            Ui.button(
+                "Copy draft",
+                () ->
+                    host.copyText(
+                        "Hello services",
+                        () -> status = "copied",
+                        reason -> status = "not copied: " + reason)),
             LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
                 .onClick(() -> host.showModal(dialog))
                 .key("opener-" + generation),
@@ -121,7 +132,14 @@ final class ServicesDemo {
             Ui.button(
                 "Load missing page",
                 () -> host.fetchText("/missing", result -> status = formatFetch(result))),
-            Ui.button("Close services root", root::close));
+            Ui.button("Close services root", root::close))
+        .child(
+            Elements.p()
+                .id(end)
+                .mt(CssLength.dvh(150))
+                .scrollMarginBlockEnd(CssLength.rem(2))
+                .text("The end of the services"))
+        .child(Elements.div().blockSize(CssLength.dvh(50)));
   }
 
   private static String formatFetch(FetchResult result) {

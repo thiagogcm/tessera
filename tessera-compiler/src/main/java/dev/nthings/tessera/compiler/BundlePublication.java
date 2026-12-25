@@ -82,6 +82,7 @@ final class BundlePublication {
     attributes.put("data-tessera-integrity", launcher.integrity());
     attributes.put("data-tessera-image", image.asset().path().value());
     attributes.put("data-tessera-image-integrity", image.integrity());
+    attributes.put("data-tessera-image-size", Integer.toString(bundle.image().length));
     return new Entry(
         Collections.unmodifiableMap(attributes), List.of(launcher.asset(), image.asset()));
   }

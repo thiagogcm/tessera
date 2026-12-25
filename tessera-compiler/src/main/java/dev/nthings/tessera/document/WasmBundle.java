@@ -1,5 +1,7 @@
 package dev.nthings.tessera.document;
 
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -9,6 +11,11 @@ import org.jspecify.annotations.Nullable;
 /// verified image from `config.tesseraWasmBytes`. Use the Web Image build adapter for GraalVM
 /// output.
 public final class WasmBundle {
+  /// The downloaded share of a bundle's image, from `0%` to `100%`, inside a host whose application
+  /// is loading, and `0%` everywhere else. A fallback shows it as the size of a progress bar.
+  public static final CssLength PROGRESS =
+      new DesignToken.Length("tessera-progress", CssLength.pct(0));
+
   private final byte[] launcher;
   private final byte[] image;
   private final String launcherIntegrity;

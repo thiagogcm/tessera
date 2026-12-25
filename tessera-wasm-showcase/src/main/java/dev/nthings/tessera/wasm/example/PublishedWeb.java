@@ -22,11 +22,13 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -88,6 +90,28 @@ public final class PublishedWeb {
                     page("/search", "Search", mount("search", demo, p("Loading."))),
                     page("/events", "Events", mount("events", demo, p("Loading."))),
                     page("/services", "Services", mount("services", demo, p("Loading."))),
+                    page(
+                        "/activation",
+                        "Activation",
+                        Documents.wasmMount(
+                            "app",
+                            "app",
+                            demo,
+                            WasmActivation.PRESS,
+                            Elements.section(
+                                p("Pressing Start downloads the application."),
+                                Elements.button("Start").attr("type", "button"),
+                                Elements.div()
+                                    .id(ElementRef.scoped("progress"))
+                                    .blockSize(CssLength.px(4))
+                                    .inlineSize(WasmBundle.PROGRESS))),
+                        Elements.div().blockSize(CssLength.dvh(300)),
+                        Documents.wasmMount(
+                            "counter",
+                            "counter",
+                            second,
+                            WasmActivation.VISIBLE,
+                            p("The counter is not running yet."))),
                     page(
                         "/lifecycle",
                         "Lifecycle",

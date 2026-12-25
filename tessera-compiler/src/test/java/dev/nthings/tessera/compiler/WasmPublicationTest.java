@@ -20,6 +20,7 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
@@ -241,5 +242,36 @@ class WasmPublicationTest {
     assertThat(
             Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Mount", content))))
         .contains(rule);
+  }
+
+  @Test
+  @DisplayName("a host declares its activation and the size the progress is measured against")
+  void declaresActivation() {
+    var fallback = p("Loading").inlineSize(WasmBundle.PROGRESS).id(ElementRef.scoped("progress"));
+    var page =
+        RenderedPage.of(
+            Compiler.forPage()
+                .withOutputMode(OutputMode.external("/assets/"))
+                .compile(
+                    PageDocument.of(
+                        "Mounts",
+                        DocumentElement.of(main())
+                            .children(
+                                wasmMount("first", "view", bundle(), fallback),
+                                wasmMount(
+                                    "second",
+                                    "view",
+                                    bundle(),
+                                    WasmActivation.PRESS,
+                                    p("Fallback"))))));
+
+    assertThat(page.elementById("first").hasAttr("data-tessera-activation")).isFalse();
+    assertThat(page.elementById("second")).hasAttribute("data-tessera-activation", "press");
+    assertThat(page.elementById("second"))
+        .hasAttribute("data-tessera-image-size", Integer.toString(EMPTY_MODULE.length));
+    assertThat(page.css())
+        .contains(
+            "@property --tessera-progress{syntax:\"<percentage>\";inherits:true;initial-value:0%}",
+            "inline-size:var(--tessera-progress)");
   }
 }

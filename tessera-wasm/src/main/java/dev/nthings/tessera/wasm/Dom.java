@@ -496,6 +496,10 @@ final class Dom {
           """)
   static native @Nullable JSObject find(JSObject host, String id);
 
+  @JS.Coerce
+  @JS(args = "node", value = "node.scrollIntoView({block: 'nearest', inline: 'nearest'});")
+  static native void scrollIntoView(JSObject node);
+
   @JS(
       args = {"node"},
       value = "node.focus();")
@@ -645,6 +649,18 @@ final class Dom {
           return () => cancelAnimationFrame(id);
           """)
   static native JSObject frame(Runnable task);
+
+  /// Writes `text` to the clipboard, which the browser allows during a user event of a focused
+  /// page.
+  @JS.Coerce
+  @JS(
+      args = {"text", "copied", "failed"},
+      value =
+          """
+          navigator.clipboard.writeText(text).then(
+            () => copied(), error => failed(String(error.message)));
+          """)
+  static native void copyText(String text, Runnable copied, Consumer<Object> failed);
 
   /// Fetches text with a per-request controller; returns the abort cleanup for [#release]. An abort
   /// reports nothing, since only cancellation or disposal aborts.

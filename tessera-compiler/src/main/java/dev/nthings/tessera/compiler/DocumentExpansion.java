@@ -10,6 +10,7 @@ import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentAccess;
@@ -20,6 +21,7 @@ import dev.nthings.tessera.internal.view.ViewExpansion;
 import dev.nthings.tessera.internal.view.ViewNode;
 import dev.nthings.tessera.internal.view.ViewScope;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -75,6 +77,10 @@ final class DocumentExpansion extends ViewExpansion<String> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
         assembly.contributeBundle(mount.bundle()).forEach(host::attr);
         host.attr("data-tessera-view", mount.view());
+        styles.registerPercentage("--tessera-progress");
+        if (mount.activation() != WasmActivation.LOAD) {
+          host.attr("data-tessera-activation", mount.activation().name().toLowerCase(Locale.ROOT));
+        }
         // The fallback takes the ids the live root will render, so its first commit can hand
         // focus and the reading position over by id.
         var fallbackScope = ViewScope.host(mount.id());

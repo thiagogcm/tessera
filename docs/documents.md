@@ -24,7 +24,7 @@ var body =
 | Resolve content after body expansion finishes | `Documents.late(context -> ...)` |
 | Emit pre-sanitized HTML verbatim | `Documents.rawHtml(trustedHtml)` |
 | Emit a `<script>` element with trusted source | `Documents.script(type, source)` |
-| Mount a compiled WebAssembly bundle with static fallback | `Documents.wasmMount(id, view, bundle, fallback)` |
+| Mount a compiled WebAssembly bundle with static fallback | `Documents.wasmMount(id, view, bundle, fallback)`, with a [`WasmActivation`](browser-rendering.md#choose-when-the-application-starts) to delay the download |
 
 ### Placement order and trust boundaries
 

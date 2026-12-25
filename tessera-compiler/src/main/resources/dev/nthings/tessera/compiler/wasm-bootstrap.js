@@ -67,17 +67,44 @@ async function loadLauncher(url, integrity) {
   }
 }
 
-async function loadImage(url, integrity) {
+// Reads `response` whole, reporting the share of `size` bytes read so far.
+async function readImage(response, size, progress) {
+  const bytes = new Uint8Array(size);
+  let read = 0;
+  for await (const chunk of response.body) {
+    if (read + chunk.length > size) throw new Error("The image is larger than expected.");
+    bytes.set(chunk, read);
+    read += chunk.length;
+    progress(read / size);
+  }
+  if (read !== size) throw new Error("The image is incomplete.");
+  return bytes.buffer;
+}
+
+async function verify(bytes, integrity) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-384", bytes));
+  if (`sha384-${digest.toBase64()}` !== integrity) throw new Error("Integrity check failed.");
+}
+
+async function loadImage(url, integrity, size, progress) {
   try {
     requireIntegrity(integrity);
     const source = await locate(url);
     try {
-      const response = await fetch(source.url, { integrity, mode: "same-origin" });
+      // A response with integrity metadata arrives only when it is complete, so progress needs the
+      // check done here. The browser has no digests outside a secure context.
+      const streamed = Boolean(globalThis.crypto?.subtle);
+      const response = await fetch(source.url, {
+        mode: "same-origin", ...(streamed ? {} : { integrity })
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       if (response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
         throw new Error("Expected application/wasm.");
       }
-      return await response.arrayBuffer();
+      if (!streamed) return await response.arrayBuffer();
+      const bytes = await readImage(response, size, progress);
+      await verify(bytes, integrity);
+      return bytes;
     } finally {
       source.release();
     }
@@ -103,6 +130,70 @@ async function runEntry(vm, group, image) {
   await vm.run(group.map(host => `${host.id}=${host.dataset.tesseraView}`), config);
 }
 
+// Resolves when one of `hosts` is due to start, as its `data-tessera-activation` says.
+function activation(hosts) {
+  return Promise.any(hosts.map(host => new Promise(resolve => {
+    switch (host.dataset.tesseraActivation) {
+      case "visible": {
+        const observer = new IntersectionObserver(entries => {
+          if (!entries.some(entry => entry.isIntersecting)) return;
+          observer.disconnect();
+          resolve();
+        }, { rootMargin: "50%" });
+        observer.observe(host);
+        break;
+      }
+      case "press": {
+        const press = event => {
+          if (!event.target.closest("button")) return;
+          host.removeEventListener("click", press);
+          resolve();
+        };
+        host.addEventListener("click", press);
+        break;
+      }
+      default:
+        resolve();
+    }
+  })));
+}
+
+function loading(hosts, share) {
+  for (const host of hosts) {
+    host.dataset.tesseraLoading = "";
+    host.style.setProperty("--tessera-progress", `${share * 100}%`);
+  }
+}
+
+function loaded(hosts) {
+  for (const host of hosts) {
+    delete host.dataset.tesseraLoading;
+    host.style.removeProperty("--tessera-progress");
+  }
+}
+
+// Only launcher execution is serialized; images download in parallel.
+let launchers = Promise.resolve();
+
+async function startEntry(group) {
+  try {
+    const {
+      tesseraEntry, tesseraIntegrity, tesseraImage, tesseraImageIntegrity, tesseraImageSize
+    } = group[0].dataset;
+    loading(group, 0);
+    const image = loadImage(tesseraImage, tesseraImageIntegrity, Number(tesseraImageSize),
+      share => loading(group, share));
+    image.catch(() => {});
+    const launcher = launchers.then(() => loadLauncher(tesseraEntry, tesseraIntegrity));
+    launchers = launcher.catch(() => {});
+    await runEntry(await launcher, group, image);
+  } catch (error) {
+    report(group.filter(host => !host.hasAttribute("data-tessera-root")), error);
+  } finally {
+    loaded(group);
+  }
+}
+
 async function start() {
   const hosts = [...document.querySelectorAll("[data-tessera-bundle]")];
   if (typeof WebAssembly === "undefined" || !WebAssembly.validate(capabilities)) {
@@ -113,14 +204,6 @@ async function start() {
   const entries = Map.groupBy(hosts, ({ dataset }) => JSON.stringify([
     dataset.tesseraEntry, dataset.tesseraIntegrity, dataset.tesseraImage, dataset.tesseraImageIntegrity
   ]));
-  // Every entry's image downloads while the probe runs and launchers load; only launcher
-  // execution is serialized. A failed download is reported when its entry awaits it.
-  const loads = [...entries.values()].map(group => {
-    const { tesseraImage, tesseraImageIntegrity } = group[0].dataset;
-    const image = loadImage(tesseraImage, tesseraImageIntegrity);
-    image.catch(() => {});
-    return { group, image };
-  });
   try {
     const probe = await WebAssembly.instantiate(capabilities);
     probe.instance.exports.check();
@@ -129,19 +212,10 @@ async function start() {
     return;
   }
 
-  const outcomes = [];
-  for (const { group, image } of loads) {
-    try {
-      const { tesseraEntry, tesseraIntegrity } = group[0].dataset;
-      const vm = await loadLauncher(tesseraEntry, tesseraIntegrity);
-      outcomes.push(runEntry(vm, group, image).catch(error =>
-        report(group.filter(host => !host.hasAttribute("data-tessera-root")), error)
-      ));
-    } catch (error) {
-      report(group, error);
-    }
-  }
-  await Promise.all(outcomes);
+  await Promise.all([...entries.values()].map(async group => {
+    await activation(group);
+    await startEntry(group);
+  }));
 }
 
 start();

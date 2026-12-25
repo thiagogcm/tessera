@@ -7,6 +7,7 @@ import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -151,6 +152,15 @@ public final class StyleSheet {
     return values;
   }
 
+  /// Registers the inherited percentage `name`, a custom property with its dashes, at `0%` until a
+  /// script sets it.
+  public void registerPercentage(String name) {
+    register(
+        name,
+        null,
+        () -> "@property " + name + "{syntax:\"<percentage>\";inherits:true;initial-value:0%}");
+  }
+
   private void registerLiveProperty(String name) {
     register(name, null, () -> "@property " + name + "{syntax:\"*\";inherits:false}");
   }
@@ -187,7 +197,8 @@ public final class StyleSheet {
         .append(rulesIn(BASE))
         .append("}\n@layer theme{:root{")
         .append(tokenDeclarations(theme))
-        .append("}}\n");
+        .append("}}\n")
+        .append(rulesIn(null));
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       var registered = rulesIn(layer);
       if (!registered.isEmpty()) {
@@ -197,11 +208,12 @@ public final class StyleSheet {
     return css.toString();
   }
 
-  /// The text of the rules registered in `layer`, in first-registration order.
-  private String rulesIn(String layer) {
+  /// The text of the rules registered in `layer`, or outside every layer when it is null, in
+  /// first-registration order.
+  private String rulesIn(@Nullable String layer) {
     var text = new StringBuilder();
     for (var rule : rules.values()) {
-      if (layer.equals(rule.layer())) {
+      if (Objects.equals(layer, rule.layer())) {
         text.append(rule.text());
       }
     }

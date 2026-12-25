@@ -5,6 +5,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.List;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 
@@ -61,6 +62,44 @@ class HostServicesIT {
     session.button("Re-render services").click();
     session.button("Read selection").click();
     assertThat(status(session)).hasText("selection 0-5");
+  }
+
+  @BothEngines
+  @DisplayName("scrolling to a reference stops as soon as all of it, with its margin, is visible")
+  void scrollsIntoView(Session session) {
+    var page = session.page();
+    session.open("/services/");
+    var end = session.text("The end of the services");
+    assertThat(end).not().isInViewport();
+    session.button("Show the end").click();
+    assertThat(end).isInViewport();
+    var space = "node => Math.round(innerHeight - node.getBoundingClientRect().bottom)";
+    page.waitForCondition(() -> end.evaluate(space).equals(32));
+  }
+
+  @BothEngines
+  @DisplayName("copied text reaches the clipboard, and a refusal reaches the application")
+  void copiesText(Session session) {
+    // The engines grant the clipboard differently, so the page stands in for it.
+    session
+        .page()
+        .addInitScript(
+            """
+            globalThis.copies = [];
+            navigator.clipboard.writeText = text => {
+              if (globalThis.copies.length) return Promise.reject(new Error("denied"));
+              globalThis.copies.push(text);
+              return Promise.resolve();
+            };
+            """);
+    session.open("/services/");
+    var status = status(session);
+    session.button("Copy draft").click();
+    assertThat(status).hasText("copied");
+    Assertions.assertThat(session.page().evaluate("globalThis.copies"))
+        .isEqualTo(List.of("Hello services"));
+    session.button("Copy draft").click();
+    assertThat(status).hasText("not copied: denied");
   }
 
   @BothEngines

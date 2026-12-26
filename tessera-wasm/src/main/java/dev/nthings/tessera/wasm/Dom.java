@@ -297,7 +297,7 @@ final class Dom {
     return listen(node, type, false, false, false, handler);
   }
 
-  /// Runs a cleanup returned by [#listen], [#timeout], [#interval], [#frame] or [#fetchText].
+  /// Runs a cleanup returned by [#listen], [#timeout], [#interval], [#frame] or [#fetch].
   @JS(
       args = {"cleanup"},
       value = "cleanup();")
@@ -662,26 +662,35 @@ final class Dom {
           """)
   static native void copyText(String text, Runnable copied, Consumer<Object> failed);
 
-  /// Fetches text with a per-request controller; returns the abort cleanup for [#release]. An abort
-  /// reports nothing, since only cancellation or disposal aborts.
+  /// Fetches with a per-request controller; returns the abort cleanup for [#release]. An abort
+  /// reports nothing, since only cancellation or disposal aborts. A `binary` body arrives as text
+  /// with one character for each byte, because Web Image converts strings but no typed arrays.
   @JS.Coerce
   @JS(
-      args = {"url", "completed", "failed"},
+      args = {"url", "binary", "completed", "failed"},
       value =
           """
           const controller = new AbortController();
+          const characters = buffer => {
+            const bytes = new Uint8Array(buffer);
+            let text = '';
+            for (let at = 0; at < bytes.length; at += 8192)
+              text += String.fromCharCode(...bytes.subarray(at, at + 8192));
+            return text;
+          };
           fetch(url, {signal: controller.signal})
             .then(async response => {
-              const body = await response.text();
-              if (response.ok) completed(body); else failed(response.status, body);
+              if (!response.ok) failed(response.status, await response.text());
+              else if (binary) completed(characters(await response.arrayBuffer()));
+              else completed(await response.text());
             })
             .catch(error => {
               if (error.name !== 'AbortError') failed(0, String(error.message));
             });
           return () => controller.abort();
           """)
-  static native JSObject fetchText(
-      String url, Consumer<Object> completed, BiConsumer<Object, Object> failed);
+  static native JSObject fetch(
+      String url, boolean binary, Consumer<Object> completed, BiConsumer<Object, Object> failed);
 
   // --- Cross-root identity ------------------------------------------------------------------
 

@@ -16,12 +16,17 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /// Java threads that wait while the page goes on: a task that sleeps, threads that meet through
 /// `java.util.concurrent`, and what happens when a task fails, is cancelled, or belongs to a root
 /// that closes.
 final class ThreadsDemo {
   private final List<String> log = new ArrayList<>();
+
+  /// Bounded, so that its producer waits for the consumer.
+  private final ArrayBlockingQueue<Integer> queue = new ArrayBlockingQueue<>(1);
+
   private int clicks;
   private Cancellable sleeper = () -> {};
 
@@ -56,6 +61,8 @@ final class ThreadsDemo {
                       throw new IllegalStateException("Simulated thread failure");
                     })),
             Ui.button("Wait on the page", this::waitOnThePage),
+            Ui.button("Take on the page", this::takeOnThePage),
+            Ui.button("Await on the page", this::awaitOnThePage),
             Ui.button("Close threads root", root::close));
   }
 
@@ -70,8 +77,6 @@ final class ThreadsDemo {
   }
 
   private void meet() throws InterruptedException {
-    // A bounded queue makes its producer wait for the consumer.
-    var queue = new ArrayBlockingQueue<Integer>(1);
     var producer =
         Thread.ofVirtual()
             .name("producer")
@@ -147,6 +152,31 @@ final class ThreadsDemo {
       new CountDownLatch(1).await();
     } catch (InterruptedException _) {
       log.add("interrupted");
+    }
+  }
+
+  /// Fails while [#queue] is empty, and leaves it usable.
+  private void takeOnThePage() {
+    try {
+      log.add("took " + queue.take());
+    } catch (InterruptedException _) {
+      log.add("interrupted");
+    }
+  }
+
+  /// Waits for a line in the log, and fails with the reason: the lock is still held in `finally`.
+  private void awaitOnThePage() {
+    var lock = new ReentrantReadWriteLock().writeLock();
+    var logged = lock.newCondition();
+    lock.lock();
+    try {
+      while (log.isEmpty()) {
+        logged.await();
+      }
+    } catch (InterruptedException _) {
+      log.add("interrupted");
+    } finally {
+      lock.unlock();
     }
   }
 }

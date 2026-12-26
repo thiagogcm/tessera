@@ -107,21 +107,27 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 `Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `Host`. Disposing a `Host` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `Host` runs it immediately.
 
-`BrowserRoot.host()` returns the `Host` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and `fetchText` requests own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
+`BrowserRoot.host()` returns the `Host` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
 
 Element operations on `Host` resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
+
+Web Image converts strings between JavaScript and Java, but no typed arrays. `fetchBytes` therefore passes a body as a string with one character for each byte, which Java encodes as ISO 8859-1.
 
 ## Threads
 
 GraalVM Web Image runs all Java code on the page's thread. It compiles `Thread.start()` to nothing and rejects `LockSupport.park()`, so executors silently never run and locks fail. `tessera-wasm` supplies both with JavaScript Promise Integration, which lets the browser suspend a WebAssembly stack until a promise resolves.
 
-- **Substitutions**: The classes that end in `Target` replace methods of `Thread`, its builders and factories, `LockSupport`, and `Executors` in the image, through the annotations of `org.graalvm.nativeimage`. On a JVM they have no effect. Everything in `java.util.concurrent` waits through `LockSupport`, so it needs no substitution of its own.
+- **Substitutions**: The classes that end in `Target` replace methods of `Thread`, its builders and factories, `LockSupport`, and `Executors` in the image, through the annotations of `org.graalvm.nativeimage`. On a JVM they have no effect. Everything in `java.util.concurrent` waits through `LockSupport`. The only other substitutions there are the `ConditionNode` classes, which reject the page's own thread.
 - **Fibers**: A `Fiber` is the execution of one started thread. `launchStack` calls it through `WebAssembly.promising` in a task of its own, and `suspendStack` returns a promise that a timer or `unpark` resolves. The fiber sets the current thread before and after each wait, so `Thread.currentThread()`, thread locals, and lock ownership are correct.
 - **Browser threads**: Web Image also compiles `getState()`, `interrupt()`, and `isInterrupted()` to constants. Builders and default factories therefore create a `BrowserThread`, which overrides them.
-- **The page's own thread**: Event handlers, timers, and renders have JavaScript below them on the stack, which cannot be suspended. `Fiber` rejects their waits before the browser would.
+- **The page's own thread**: Event handlers, timers, and renders have JavaScript below them on the stack, which cannot be suspended. `Fiber` rejects their waits before the browser would. A wait for a condition, such as for an item in an empty queue, fails before it releases its lock, so other threads can still use the lock and the queue.
 - **Launcher**: An import suspends only when it is wrapped in `WebAssembly.Suspending` before the image is instantiated. `GraalWebImage` adds this to the launcher for the one import that needs it, by its name. A browser without the API still runs images that start no thread.
 
 A wait resolves through `scheduler.postTask`, so input and painting get their turn between two threads. At the pinned browser builds, a change of threads takes less than 10 microseconds in both engines.
+
+## Checksums
+
+The classes of `java.util.zip` load a native library, which an image does not have. `ZipUtilsTarget` skips the loading, so that a library can mention them. `CRC32Target` replaces the public methods of `CRC32` with a computation in Java, because Web Image already replaces the native ones with methods that throw. `Inflater` and `Deflater` still throw an `UnsupportedOperationException`.
 
 ## Bootstrap protocol and cross-root identity
 

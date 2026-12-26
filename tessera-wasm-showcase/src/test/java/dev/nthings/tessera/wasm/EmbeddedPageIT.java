@@ -38,6 +38,10 @@ class EmbeddedPageIT {
     session.open("/embedded");
 
     assertThat(session.text("Loaded from the page")).isVisible();
+    // The two images finish independently. Mounting the form above the counter can move
+    // its button between pointer down and pointer up. Wait for both roots before clicking.
+    assertThat(session.button("Cancel order")).isVisible();
+    assertThat(session.text("Second count: 0")).isVisible();
     session.button("Second increment").click();
     assertThat(session.text("Second count: 1")).isVisible();
     session.button("Cancel order").click();

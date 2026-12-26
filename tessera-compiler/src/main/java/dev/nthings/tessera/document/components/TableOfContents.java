@@ -20,6 +20,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
@@ -31,6 +32,7 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.Icons;
 import dev.nthings.tessera.internal.css.Tint;
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -44,6 +46,8 @@ public final class TableOfContents extends BuiltinDocumentComponent
     implements FluentBuilder<TableOfContents> {
 
   private final String title;
+  private final List<ScopeBlock> refinements = new ArrayList<>(0);
+  private boolean collapsed;
   private @Nullable String id;
   private @Nullable List<OutlineHeading> headings;
   private int minLevel = 1;
@@ -67,6 +71,19 @@ public final class TableOfContents extends BuiltinDocumentComponent
   /// `table-of-contents-<n>`.
   public TableOfContents scopeId(String id) {
     this.id = id;
+    return this;
+  }
+
+  /// Starts with the native disclosure closed. By default the headings are visible.
+  public TableOfContents initiallyCollapsed() {
+    collapsed = true;
+    return this;
+  }
+
+  /// Refines the navigation scope after its built-in rules, in call order. The rules apply to both
+  /// explicit headings and the outline collected during document expansion.
+  public TableOfContents scopeStyles(ScopeBlock styles) {
+    refinements.add(styles);
     return this;
   }
 
@@ -100,11 +117,16 @@ public final class TableOfContents extends BuiltinDocumentComponent
         headings.stream()
             .filter(heading -> heading.level() >= minLevel && heading.level() <= maxLevel)
             .toList();
-    return new Links(title, id, listed);
+    return new Links(title, id, listed, collapsed, List.copyOf(refinements));
   }
 
   /// The rendered list, a scope for its scoped styles.
-  private record Links(String title, @Nullable String scopeId, List<OutlineHeading> items)
+  private record Links(
+      String title,
+      @Nullable String scopeId,
+      List<OutlineHeading> items,
+      boolean collapsed,
+      List<ScopeBlock> refinements)
       implements Scope {
 
     @Override
@@ -189,6 +211,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
                       .fontWeight(600)
                       .borderInlineStart(Border.solid(CssLength.px(3), Tokens.ACCENT_PRIMARY))
                       .bg(Tint.CURRENT_ENTRY.fill(Tone.ACCENT)));
+      refinements.forEach(block -> block.configure(scope));
     }
 
     @Override
@@ -210,7 +233,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
 
       var detailsEl =
           details()
-              .attr("open", "")
+              .onlyIf(!collapsed, el -> el.boolAttr("open"))
               .attr("class", "toc-collapsible-wrapper")
               .child(summaryEl)
               .child(list);

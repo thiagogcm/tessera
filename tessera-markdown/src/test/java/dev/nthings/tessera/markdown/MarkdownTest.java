@@ -297,7 +297,20 @@ class MarkdownTest {
     void tablesScroll() {
       var dom = render("| A |\n| --- |\n| a |\n");
 
-      assertThat(first(dom, "main > div > table").parent().className()).isNotBlank();
+      var box = first(dom, "main > div > table").parent();
+      assertThat(box.className()).isNotBlank();
+      assertThat(box.attr("tabindex")).isEqualTo("0");
+    }
+
+    @Test
+    @DisplayName("an empty corner keeps its place and alignment without announcing a blank heading")
+    void emptyTableHeader() {
+      var dom = render("|   | `Client` | Server |\n| :--- | --- | --- |\n| Queue | A | B |\n");
+
+      var corner = first(dom, "thead tr > td:first-child");
+      assertThat(corner.hasAttr("scope")).isFalse();
+      assertThat(corner.className()).isNotBlank().isEqualTo(first(dom, "tbody td").className());
+      assertThat(dom.select("thead th[scope=col]").eachText()).containsExactly("Client", "Server");
     }
 
     @Test

@@ -42,6 +42,11 @@ public final class StyleSheet {
 
   private static final String MOTION_SAFE = "@media (prefers-reduced-motion: no-preference){";
 
+  /// Compiler-facing: the rule that animates navigation between pages. [#render(Theme)] includes
+  /// it. A page that links its stylesheet also holds this rule itself: Chromium can cancel the
+  /// transition into a page whose module scripts run before a late stylesheet applies.
+  public static final String PAGE_TRANSITION = MOTION_SAFE + "@view-transition{navigation:auto}}";
+
   /// Backend-facing: one self-contained rule of this stylesheet, in `layer` or outside every layer
   /// when it is null. Its `key` is short and identifies `text` (a class name for element rules, and
   /// a selector, property name or the rule itself for the others), so an embedder can compare
@@ -190,8 +195,8 @@ public final class StyleSheet {
         .append("\n@layer reset{")
         .append(resetRules(null))
         .append("}\n@layer base{")
+        .append(PAGE_TRANSITION)
         .append(MOTION_SAFE)
-        .append("@view-transition{navigation:auto}")
         .append("::view-transition-old(root),::view-transition-new(root){animation-duration:0.2s}}")
         .append(baseRules(null))
         .append(rulesIn(BASE))
@@ -279,7 +284,9 @@ public final class StyleSheet {
         + "background:var(--surface-canvas);color:var(--text-primary);"
         + "line-height:var(--line-height-body)}"
         + within(host, "button,input,select,textarea")
-        + "{font-family:inherit}"
+        // Browsers reset the font of form controls. Size and weight stay with each component.
+        + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"
+        + "font-variation-settings:inherit;font-feature-settings:inherit}"
         + within(host, "code,kbd,samp,pre")
         + "{font-family:var(--font-mono);font-size:1em}"
         + within(host, "dialog")

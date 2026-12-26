@@ -26,17 +26,19 @@ class ThreadsIT {
   void threadsMeet(Session session) {
     session.open("/threads/");
     session.button("Meet").click();
-    assertThat(log(session))
-        .hasText(
-            new String[] {
-              "producer ends",
-              "sum 6, producer TERMINATED",
-              "rival WAITING",
-              "rival has the lock",
-              "answer 42",
-              "ticked true",
-              "timed out true"
-            });
+    assertMet(session);
+  }
+
+  @BothEngines
+  @DisplayName("a condition refuses the page's own thread, and its queue still serves the others")
+  void conditionsRefuseThePage(Session session) {
+    session.open("/threads/");
+    session.button("Await on the page").click();
+    session.awaitError("The page's own thread cannot wait");
+    session.button("Take on the page").click();
+    session.awaitErrors(2, "The page's own thread cannot wait");
+    session.button("Meet").click();
+    assertMet(session);
   }
 
   @BothEngines
@@ -63,6 +65,20 @@ class ThreadsIT {
     session.awaitError("The page's own thread cannot wait");
     session.button("Click").click();
     assertThat(session.page().getByRole(AriaRole.STATUS)).hasText("Clicks: 1");
+  }
+
+  private static void assertMet(Session session) {
+    assertThat(log(session))
+        .hasText(
+            new String[] {
+              "producer ends",
+              "sum 6, producer TERMINATED",
+              "rival WAITING",
+              "rival has the lock",
+              "answer 42",
+              "ticked true",
+              "timed out true"
+            });
   }
 
   private static Locator log(Session session) {

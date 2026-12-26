@@ -282,7 +282,7 @@ Size queries support `atLeast(length)` and `below(length)`. A `SCROLL_STATE` con
 ### Use CSS beyond the typed API
 
 For a property or value that the typed setters cannot express, pass one declaration to
-`css`. For complete rules, call `stylesheet` on a `ScopeStyle` in `configureScope`:
+`css`. For complete rules, call `stylesheet` on a `ScopeStyle` in `configureScope` or a built-in component’s `scopeStyles` callback.
 
 ```java
 scope.select(":scope h1", s -> s.css("text-box-trim", "trim-both")

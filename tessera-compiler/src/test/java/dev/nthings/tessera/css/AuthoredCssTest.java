@@ -5,6 +5,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -63,9 +64,24 @@ class AuthoredCssTest {
     var id = page.element("main > div:first-child").attr("data-scope");
     assertThat(page.css())
         .contains(
-            "@scope ([data-scope=\"" + id + "\"]) to (:scope [data-scope] > *){:scope{opacity:0.8}"
+            "@scope ([data-scope=\""
+                + id
+                + "\"]) to (:scope [data-scope] > *){:scope{opacity:0.8}"
                 + first
                 + "@media (forced-colors: active){:scope img{mask:none}}");
+  }
+
+  @Test
+  void supportsBuiltInComponents() {
+    var page =
+        renderMain(
+            CodeBlock.of("x")
+                .scopeStyles(scope ->
+                    scope
+                        .stylesheet(":scope pre{tab-size:3}")
+                        .part(CodeBlock.PRE, s -> s.css("hyphens", "none"))));
+    assertThat(page.scopeBody(page.element("pre")))
+        .contains(":scope pre{tab-size:3}", "hyphens:none");
   }
 
   private record Panel(String rules) implements Scope {

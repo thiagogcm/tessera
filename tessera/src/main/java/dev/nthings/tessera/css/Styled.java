@@ -46,6 +46,22 @@ public sealed interface Styled<SELF extends Styled<SELF>>
         AnchorStyled<SELF>
     permits Declarations, TagElement {
 
+  /// Sets every token of `theme` here so derived values, including spacing, resolve locally.
+  /// Descendants inherit the result. Throws IllegalArgumentException for a theme that fails
+  /// [Theme#contrastDiagnostics()]. Derive the theme from the site's theme to retain its values.
+  default SELF theme(Theme theme) {
+    theme.writeTo(StyleTarget.declarations(this));
+    return self();
+  }
+
+  /// Overrides a single custom property with a value of the token's category. This leaves inherited
+  /// aliases computed at their original scope and does not run contrast checks. Use [#theme(Theme)]
+  /// for a coordinated change such as a different density or palette.
+  default <V extends CssValue> SELF token(DesignToken<V> token, V value) {
+    StyleTarget.declarations(this).customProperty(CustomProperty.named(token.name()), value);
+    return self();
+  }
+
   /// Runs `preset` on this target's declarations, so one [StyleBlock] can be shared by elements,
   /// [ScopeStyle#select(String, StyleBlock)] rules, and state callbacks.
   default SELF styles(StyleBlock preset) {

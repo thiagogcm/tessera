@@ -82,7 +82,7 @@ final class DocsPages {
           .child(TableOfContents.of("Contents").levels(2, 4).scopeId("mobile-toc")));
     }
     article
-            .child(h1(page.heading()).fontSize(CssLength.rem(3)).lineHeight(1.25)
+            .child(h1(page.heading()).typography(ReduxTheme.TITLE)
                 .mt(CssLength.rem(0.75)).mb(CssLength.rem(1.5))
                 .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(30))))
             .child(articleBody);

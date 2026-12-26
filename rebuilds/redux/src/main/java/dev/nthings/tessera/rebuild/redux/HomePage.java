@@ -42,7 +42,7 @@ final class HomePage {
         .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.py(CssLength.px(30)))
         .px(CssLength.rem(1))
         .children(
-            h1("Redux").fontSize(CssLength.rem(3)).fontWeight(700).lineHeight(1.25)
+            h1("Redux").typography(ReduxTheme.TITLE.weight(700))
                 .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(45))).m(CssLength.zero()),
             p("A JS library for predictable and maintainable global state management")
                 .fontSize(CssLength.rem(1.5))

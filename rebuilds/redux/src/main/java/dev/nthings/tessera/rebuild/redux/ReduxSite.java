@@ -113,17 +113,17 @@ public final class ReduxSite {
                         .select("body", s -> s.m(CssLength.zero()))
                         .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.rem(1.25)))
                         .select("article > ul, article > ol", s -> s.ps(CssLength.rem(2)))
-                        .select("article h2", s -> s.fontSize(CssLength.rem(2))
-                            .lineHeight(1.25).mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
-                        .select("article h3", s -> s.fontSize(CssLength.rem(1.5))
-                            .lineHeight(1.25).mt(CssLength.rem(2)).mb(CssLength.rem(1)))
+                        .select("article h2", s -> s.typography(ReduxTheme.SECTION)
+                            .mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
+                        .select("article h3", s -> s.typography(ReduxTheme.SUBSECTION)
+                            .mt(CssLength.rem(2)).mb(CssLength.rem(1)))
                         .select("article img", s -> s.maxInlineSize(CssLength.pct(100)).blockSize(CssLength.auto()))
                         .select("article a", s -> s.textDecorationNone())
                         .select("article a:hover, article a:focus-visible", s -> s.underline())
                         .select("article nav", s -> s.fontSize(CssLength.rem(0.8)))
                         .on(Chrome.PAGE.below(CssLength.px(997)), q -> q
                             .select("article nav", s -> s.fontSize(CssLength.rem(0.7)))
-                            .select("article h2", s -> s.fontSize(CssLength.rem(1.5))))
+                            .select("article h2", ReduxTheme.SUBSECTION))
                         .select(
                             "a",
                             s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT)))

@@ -5,8 +5,13 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Typography;
 
 final class ReduxTheme {
+  static final Typography TITLE = Typography.empty().size(CssLength.rem(3)).lineHeight(1.25);
+  static final Typography SECTION = TITLE.size(CssLength.rem(2));
+  static final Typography SUBSECTION = SECTION.size(CssLength.rem(1.5));
+
   private ReduxTheme() {}
 
   static CssColor hex(String value) {

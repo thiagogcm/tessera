@@ -44,23 +44,29 @@ import org.jspecify.annotations.Nullable;
 /// instances `content-tabs-<n>`.
 public final class ContentTabs extends BuiltinScope<ContentTabs> {
 
-  /// Selector for the row of tab buttons inside this component's scope.
-  public static final String TAB_LIST = ":scope > .tab-bar";
+  /// The row of tab buttons inside this component's scope.
+  public static final ComponentPart<ContentTabs> TAB_LIST =
+      new ComponentPart<>(":scope > .tab-bar");
 
-  /// Selector for each tab button inside this component's scope.
-  public static final String TAB = TAB_LIST + " > [role=\"tab\"]";
+  /// Each tab button inside this component's scope.
+  public static final ComponentPart<ContentTabs> TAB =
+      new ComponentPart<>(TAB_LIST.selector() + " > [role=\"tab\"]");
 
-  /// Selector for a tab's decorative icon.
-  public static final String ICON = TAB + " > .tab-icon";
+  /// A tab's decorative icon.
+  public static final ComponentPart<ContentTabs> ICON =
+      new ComponentPart<>(TAB.selector() + " > .tab-icon");
 
-  /// Selector for the selected tab button inside this component's scope.
-  public static final String SELECTED_TAB = TAB + "[aria-selected=\"true\"]";
+  /// The selected tab button inside this component's scope.
+  public static final ComponentPart<ContentTabs> SELECTED_TAB =
+      new ComponentPart<>(TAB.selector() + "[aria-selected=\"true\"]");
 
-  /// Selector for each content panel inside this component's scope.
-  public static final String PANEL = ":scope > [role=\"tabpanel\"]";
+  /// Each content panel inside this component's scope.
+  public static final ComponentPart<ContentTabs> PANEL =
+      new ComponentPart<>(":scope > [role=\"tabpanel\"]");
 
-  /// Selector for the sliding selection indicator inside this component's scope.
-  public static final String UNDERLINE = TAB_LIST + "::before";
+  /// The sliding selection indicator inside this component's scope.
+  public static final ComponentPart<ContentTabs> UNDERLINE =
+      new ComponentPart<>(TAB_LIST.selector() + "::before");
 
   /// The selected tab's anchor; each bar's underline is positioned inside its own tab bar.
   private static final Anchor ACTIVE = Anchor.named("tessera-active-tab");
@@ -151,7 +157,7 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .overflow(Overflow.CLIP))
         .select(
-            TAB_LIST,
+            TAB_LIST.selector(),
             s ->
                 s.flex()
                     .flexWrap()
@@ -163,7 +169,7 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .bg(Tokens.SURFACE_SUBTLE))
         .select(
-            TAB,
+            TAB.selector(),
             s ->
                 s.inlineFlex()
                     .itemsCenter()
@@ -179,15 +185,15 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_CARD).textColor(Tokens.TEXT_PRIMARY))
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
-        .select(ICON, s -> s.inlineFlex().itemsCenter().justifyCenter())
+        .select(ICON.selector(), s -> s.inlineFlex().itemsCenter().justifyCenter())
         .select(
-            SELECTED_TAB,
+            SELECTED_TAB.selector(),
             s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600))
-        .select(PANEL, s -> s.p(Tokens.SPACE_5))
+        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5))
         // Before `tessera-tabs` upgrades, show every panel rather than hiding all but the first.
         .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
         .select(":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block());
-    TabUnderline.apply(scope, UNDERLINE, ACTIVE);
+    TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
   }
 
   @Override

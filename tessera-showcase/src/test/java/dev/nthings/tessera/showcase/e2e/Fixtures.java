@@ -85,16 +85,16 @@ final class Fixtures {
     var command =
         CodeBlock.of("tool init")
             .plain()
-            .scopeStyles(scope -> scope.select(CodeBlock.LINE, s -> s.px(CssLength.px(9))));
+            .scopeStyles(scope -> scope.part(CodeBlock.LINE, s -> s.px(CssLength.px(9))));
     var inner = ContentTabs.of("Inner").tab("read", "Read", p("Details"));
     var tabs =
         ContentTabs.of("Outer")
             .scopeStyles(scope ->
                 scope
-                    .select(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
-                    .select(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
-                    .select(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
-                    .select(CodeBlock.LINE, s -> s.px(CssLength.px(44))))
+                    .part(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
+                    .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
+                    .part(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
+                    .select(":scope .code-line", s -> s.px(CssLength.px(44))))
             .tab("init", "Init", command)
             .tab("more", "More", Icon.stroked(16, Icon.circle(12, 12, 8)), inner);
     return DocumentElement.of(main().children(h1("Compact controls"), search.triggerIcon()))

@@ -52,7 +52,7 @@ Tessera member names avoid Kotlin keywords and standard scope-function names. Fo
 
 ## Enable receiver lambdas
 
-`StyleBlock`, `ScopeBlock`, and `ElementBlock` carry `@dev.nthings.tessera.foundation.KotlinReceiver`. Register that annotation with Kotlin's `sam-with-receiver` compiler plugin to expose the builder as `this` instead of `it`:
+`StyleBlock`, `ScopeBlock`, `ComponentStyle.Block`, and `ElementBlock` carry `@dev.nthings.tessera.foundation.KotlinReceiver`. Register that annotation with Kotlin's `sam-with-receiver` compiler plugin to expose the builder as `this` instead of `it`:
 
 | Callback style  | Example                                                  |
 | --------------- | -------------------------------------------------------- |

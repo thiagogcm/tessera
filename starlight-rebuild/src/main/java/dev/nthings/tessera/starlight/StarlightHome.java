@@ -17,6 +17,7 @@ import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
@@ -158,8 +159,7 @@ final class StarlightHome {
                 .element(img -> img.role(Role.PRESENTATION).attr("class", "hero-star")));
     var copy =
         div().attr("class", "hero-copy")
-            .flex()
-            .flexCol()
+            .styles(Layout.stack(CssLength.rem(1)))
             .child(
                 h1().attr("class", "hero-title")
                     .text("Make your docs shine with Starlight"))
@@ -170,10 +170,7 @@ final class StarlightHome {
                         "Everything you need to build a stellar documentation website. Fast, accessible, and easy-to-use."))
             .child(
                 div().attr("class", "hero-actions")
-                    .flex()
-                    .flexWrap()
-                    .itemsCenter()
-                    .gap(CssLength.rem(2))
+                    .styles(Layout.cluster(CssLength.rem(2)))
                     .child(
                         a("/getting-started/")
                             .attr("class", "hero-cta")

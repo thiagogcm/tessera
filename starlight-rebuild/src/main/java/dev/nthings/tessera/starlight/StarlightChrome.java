@@ -23,6 +23,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -94,13 +95,22 @@ record StarlightChrome(
             .child(article);
     if (docs) {
       main = main.child(
-          DocumentElement.of(Elements.details().attr("class", "mobile-toc")
-              .child(Elements.summary("On this page")))
-              .child(TableOfContents.of("Overview").scopeId("mobile-outline").levels(2, 3)));
+          DocumentElement.of(div().attr("class", "mobile-toc"))
+              .child(TableOfContents.of("On this page")
+                  .scopeId("mobile-outline")
+                  .levels(2, 3)
+                  .initiallyCollapsed()
+                  .scopeStyles(scope -> scope
+                      .select(":scope .toc-collapsible-wrapper", s -> s.border(Border.none()).ps(CssLength.zero()))
+                      .select(":scope .toc-summary", s -> s.inlineFlex().gap(CssLength.rem(1))
+                          .fontSize(Tokens.FONT_SIZE_SM).fontWeight(400)
+                          .bg(Tokens.SURFACE_CANVAS).px(CssLength.rem(0.75))
+                          .py(CssLength.rem(0.25)).rounded(Tokens.RADIUS_MD)
+                          .border(Border.hairline(Tokens.BORDER_SUBTLE))))));
       main =
           main.child(
               DocumentElement.of(Elements.aside().attr("class", "toc-rail"))
-                  .child(TableOfContents.of("On this page").levels(2, 3)));
+                  .child(TableOfContents.of("Page outline").levels(2, 3)));
     }
     var layout = DocumentElement.of(div().attr("class", "docs-frame"));
     if (docs) {

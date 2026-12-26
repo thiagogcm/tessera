@@ -22,7 +22,7 @@ class BreakpointsTest {
       Breakpoints.of(FRAME, View.STACKED).at(rem(36), View.SIDE).at(rem(60), View.FULL);
 
   @Test
-  void emitsAdjacentRangesInRegistrationOrderAndReusesQueries() {
+  void emitsAdjacentRangesInRegistrationOrder() {
     var page =
         renderMain(
             div()
@@ -48,8 +48,58 @@ class BreakpointsTest {
             "inline-size:24px",
             "@container guide (inline-size >= 60rem)",
             "inline-size:32px")
-        .containsOnlyOnce("@container guide (36rem <= inline-size < 60rem)")
         .contains(":hover", "opacity:0.75");
+  }
+
+  @Test
+  void laterCumulativeQueriesOverrideResponsiveStylesInWrittenOrder() {
+    var page =
+        renderMain(
+            div()
+                .container(FRAME)
+                .child(
+                    div()
+                        .responsive(SIZES, (_, s) -> s.opacity(0.9))
+                        .on(SIZES.atLeast(View.SIDE), s -> s.inlineSize(px(24)))
+                        .on(SIZES.atLeast(View.FULL), s -> s.inlineSize(px(32)))
+                        .on(SIZES.atLeast(View.FULL), s -> s.blockSize(px(12)))));
+    assertThat(page.css())
+        .containsSubsequence(
+            "@container guide (inline-size >= 60rem){opacity:0.9}",
+            "@container guide (inline-size >= 36rem){inline-size:24px}",
+            "@container guide (inline-size >= 60rem){",
+            "inline-size:32px")
+        .containsOnlyOnce("inline-size:32px")
+        .contains("block-size:12px");
+  }
+
+  @Test
+  void laterScopeQueriesOverrideResponsiveRulesInWrittenOrder() {
+    var page =
+        renderMain(
+            div()
+                .container(FRAME)
+                .child(
+                    Callout.of(Callout.Kind.NOTE, "Details")
+                        .scopeStyles(scope ->
+                            scope
+                                .responsive(
+                                    SIZES,
+                                    (_, view) -> view.part(Callout.ICON, s -> s.opacity(0.9)))
+                                .on(
+                                    SIZES.below(View.FULL),
+                                    view -> view.part(Callout.ICON, s -> s.inlineSize(px(24))))
+                                .on(
+                                    SIZES.below(View.SIDE),
+                                    view -> view.part(Callout.ICON, s -> s.inlineSize(px(18)))))));
+    assertThat(page.css())
+        .containsSubsequence(
+            "@container guide (inline-size < 36rem)",
+            "opacity:0.9",
+            "@container guide (inline-size < 60rem)",
+            "inline-size:24px",
+            "@container guide (inline-size < 36rem)",
+            "inline-size:18px");
   }
 
   @Test

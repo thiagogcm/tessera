@@ -17,6 +17,41 @@ import org.junit.jupiter.api.DisplayName;
 class LayoutIT {
 
   @BrowserTest
+  @DisplayName(
+      "a responsive grid keeps the same panels and restores their own display after resizing")
+  void responsiveGrid(Session session) {
+    session.open("/layout/");
+    var story = session.text("Field report");
+    var notes = session.text("Photo notes");
+    var more = session.text("More stories");
+    var frame = story.locator("xpath=../..");
+    var panel = Objects.requireNonNull(more.elementHandle());
+    for (int width : new int[] {580, 360, 320, 620}) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      var lead = Session.box(story);
+      var caption = Session.box(notes);
+      assertThat(panel.evaluate("el => el.isConnected")).isEqualTo(true);
+      if (width >= 580) {
+        assertThat(more).hasCSS("display", "flex");
+        var rail = Session.box(more);
+        assertThat(rail.x).isGreaterThan(lead.x + lead.width);
+        assertThat(rail.width).isCloseTo(168, within(0.1));
+        assertThat(lead.height).isCloseTo(96, within(0.1));
+        assertThat(rail.y + rail.height).isCloseTo(caption.y + caption.height, within(0.1));
+      } else {
+        assertThat(more).isHidden();
+        if (width >= 360) {
+          assertThat(caption.width).isCloseTo(128, within(0.1));
+          assertThat(caption.x).isGreaterThan(lead.x + lead.width);
+        } else {
+          assertThat(caption.x).isCloseTo(lead.x, within(0.1));
+          assertThat(caption.y).isGreaterThan(lead.y + lead.height);
+        }
+      }
+    }
+  }
+
+  @BrowserTest
   @DisplayName("container breakpoints switch at exact widths without changing the viewport")
   void breakpointEdges(Session session) {
     session.open("/layout/");

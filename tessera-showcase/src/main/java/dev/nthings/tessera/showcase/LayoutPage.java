@@ -35,8 +35,12 @@ import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridAreas;
+import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.NamedTracks;
+import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.Resize;
+import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -59,6 +63,7 @@ final class LayoutPage {
         namedTracks(),
         areas(),
         breakpoints(),
+        responsiveGrid(),
         cards(),
         prose(),
         lists(),
@@ -170,6 +175,65 @@ final class LayoutPage {
             "      case PAIRED -> 2;",
             "      case ROW -> 3;",
             "    })));");
+  }
+
+  private enum Edition {
+    COMPACT,
+    SPLIT,
+    FULL
+  }
+
+  private static Demo responsiveGrid() {
+    var frame = Container.named("report", Container.Type.INLINE_SIZE);
+    var sizes =
+        Breakpoints.of(frame, Edition.COMPACT)
+            .at(CssLength.px(360), Edition.SPLIT)
+            .at(CssLength.px(580), Edition.FULL);
+    var layout =
+        ResponsiveGrid.of(
+            sizes,
+            mode ->
+                switch (mode) {
+                  case COMPACT -> GridTemplate.of("story", "notes").omit("more");
+                  case SPLIT ->
+                      GridTemplate.of("story notes")
+                          .columns(GridTrack.flexible(), CssLength.px(128))
+                          .omit("more");
+                  case FULL ->
+                      GridTemplate.of("story more", "notes more")
+                          .columns(GridTrack.flexible(), CssLength.px(168))
+                          .rows(CssLength.px(96), CssLength.auto());
+                });
+    return Demo.of("responsive-grid", "Responsive grid")
+        .summary(
+            "Drag the lower corner. Photo notes move beside the report at 360px. At 580px a related stories panel spans both rows.")
+        .features("grid-template-areas", "@container", "resize")
+        .example(
+            div()
+                .container(frame)
+                .resize(Resize.HORIZONTAL)
+                .overflow(Overflow.HIDDEN)
+                .minInlineSize(CssLength.rem(12))
+                .maxInlineSize(CssLength.pct(100))
+                .pb(Tokens.SPACE_4)
+                .child(
+                    div()
+                        .styles(layout)
+                        .gap(Tokens.SPACE_2)
+                        .children(
+                            Demo.tile("Field report").styles(layout.area("story")),
+                            Demo.tile("Photo notes").styles(layout.area("notes")),
+                            Demo.tile("More stories").flex().styles(layout.area("more")))))
+        .code(
+            "var layout = ResponsiveGrid.of(sizes, mode -> switch (mode) {",
+            "  case COMPACT -> GridTemplate.of(\"story\", \"notes\").omit(\"more\");",
+            "  case SPLIT -> GridTemplate.of(\"story notes\")",
+            "      .columns(GridTrack.flexible(), px(128)).omit(\"more\");",
+            "  case FULL -> GridTemplate.of(\"story more\", \"notes more\")",
+            "      .columns(GridTrack.flexible(), px(168)).rows(px(96), CssLength.auto());",
+            "});",
+            "div().styles(layout).children(story.styles(layout.area(\"story\")),",
+            "    notes.styles(layout.area(\"notes\")), more.styles(layout.area(\"more\")));");
   }
 
   private static Demo areas() {

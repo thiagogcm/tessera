@@ -264,9 +264,7 @@ final class StarlightHome {
                               .element(
                                   img ->
                                       img.role(Role.PRESENTATION)
-                                          .attr("class", "avatar")
-                                          .inlineSize(CssLength.rem(3.5))
-                                          .blockSize(CssLength.rem(3.5))))
+                                          .attr("class", "avatar")))
                       .child(
                           div()
                               .child(p(person.name()).attr("class", "person-name").fontWeight(600))

@@ -10,9 +10,9 @@ import dev.nthings.tessera.core.TagElement;
 /// The methods, by concern:
 ///
 /// - Layout: `flex`, `inlineFlex`, `grid`, `block`, `inlineBlock`, `hidden`,
-///   `flexRow`/`flexCol`/`flexWrap`, `items*`, `justify*`, `flexGrow`/`flexShrink`,
+///   `flexRow`/`flexCol`/`flexWrap`, `items*`, `justify*`, `flexGrow`/`flexShrink`/`flexBasis`,
 ///   `gridColumns`/`gridRows`/`gridColumn`/`gridRow`/`colSpan`/`rowSpan`/`gridAutoFit`/
-///   `subgridRows`, `gap`/`rowGap`/`colGap`.
+///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
 ///   [#overflow(Overflow)] (and `overflowX`/`overflowY`), [#container(Container)] and

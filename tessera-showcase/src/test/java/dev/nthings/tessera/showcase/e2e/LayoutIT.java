@@ -39,6 +39,43 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("a named span shares its outer edges with the two tracks above it")
+  void namedSpan(Session session) {
+    session.open("/layout/");
+    for (int width : new int[] {1100, Session.PHONE_WIDTH}) {
+      session.width(width);
+      var first = Session.box(session.text("Build"));
+      var last = Session.box(session.text("Test"));
+      var result = Session.box(session.text("All checks passed"));
+      assertThat(result.x).isCloseTo(first.x, within(1.0));
+      assertThat(result.x + result.width).isCloseTo(last.x + last.width, within(1.0));
+      assertThat(result.y).isGreaterThan(first.y);
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("a two-row cover and its stories collapse into one column")
+  void responsiveAreas(Session session) {
+    session.open("/layout/");
+    var cover = Session.box(session.text("Cover art"));
+    var story = Session.box(session.text("Lead story"));
+    var credits = Session.box(session.text("Contributors"));
+    assertThat(story.x).isGreaterThan(cover.x + cover.width);
+    assertThat(story.y).isCloseTo(cover.y, within(1.0));
+    assertThat(credits.x).isCloseTo(story.x, within(1.0));
+    assertThat(credits.y + credits.height).isCloseTo(cover.y + cover.height, within(1.0));
+
+    session.width(Session.PHONE_WIDTH);
+    cover = Session.box(session.text("Cover art"));
+    story = Session.box(session.text("Lead story"));
+    credits = Session.box(session.text("Contributors"));
+    assertThat(cover.x).isCloseTo(story.x, within(1.0));
+    assertThat(credits.x).isCloseTo(story.x, within(1.0));
+    assertThat(story.y).isGreaterThan(cover.y + cover.height);
+    assertThat(credits.y).isGreaterThan(story.y + story.height);
+  }
+
+  @BrowserTest
   @DisplayName("card footers line up across a row")
   void cardFootersLineUp(Session session) {
     session.open("/layout/");
@@ -101,6 +138,28 @@ class LayoutIT {
     var regular = Session.box(session.button("Cancel")).height;
     assertThat(Session.box(session.button("Preview")).height).isLessThan(regular);
     assertThat(Session.box(session.button("Reset density")).height).isEqualTo(regular);
+  }
+
+  @BrowserTest
+  @DisplayName("a sidebar and a switcher respond to their own width at the exact threshold")
+  void intrinsicLayouts(Session session) {
+    session.open("/layout/");
+    var container = session.text("Outline").locator("xpath=../..");
+    container.evaluate("el => el.style.inlineSize = '424px'");
+    var rail = Session.box(session.text("Outline"));
+    var article = Session.box(session.text("Chapter notes"));
+    assertThat(rail.width).isCloseTo(144, within(0.1));
+    assertThat(article.width).isCloseTo(268, within(0.1));
+    assertThat(article.y).isCloseTo(rail.y, within(0.1));
+    var draft = Session.box(session.text("Draft"));
+    var print = Session.box(session.text("Print"));
+    assertThat(print.y).isCloseTo(draft.y, within(0.1));
+    assertThat(print.width).isCloseTo(400.0 / 3, within(0.1));
+
+    container.evaluate("el => el.style.inlineSize = '423.5px'");
+    for (String label : new String[] {"Outline", "Chapter notes", "Draft", "Edit", "Print"}) {
+      assertThat(Session.box(session.text(label)).width).as(label).isCloseTo(423.5, within(0.1));
+    }
   }
 
   @BrowserTest

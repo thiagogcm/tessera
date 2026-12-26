@@ -36,7 +36,8 @@ final class CssIdent {
 
   static void requireFontTag(String tag) {
     if (tag.length() != 4 || tag.chars().anyMatch(c -> c < 32 || c > 126)) {
-      throw new IllegalArgumentException("Expected four printable ASCII characters in a font tag");
+      throw new IllegalArgumentException(
+          "A font tag is four printable ASCII characters: '" + tag + "'");
     }
   }
 

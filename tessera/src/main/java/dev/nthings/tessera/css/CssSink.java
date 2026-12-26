@@ -24,12 +24,22 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
 
   /// Writes `name: value`, a property or a custom property.
   final void declaration(String name, String value) {
+    flush();
+    writeDeclaration(name, value);
+  }
+
+  /// Writes a complete group of trusted rules, preserving the enclosing query.
+  final void rules(String css) {
+    flush();
+    writeRules(css);
+  }
+
+  private void flush() {
     written = true;
     for (var prelude : pending) {
       writeOpen(prelude);
     }
     pending.clear();
-    writeDeclaration(name, value);
   }
 
   /// Opens a nested rule with `prelude`, such as `&:hover` or `@starting-style`.
@@ -56,6 +66,8 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
 
   abstract void writeDeclaration(String name, String value);
 
+  abstract void writeRules(String css);
+
   abstract void writeOpen(String prelude);
 
   abstract void writeClose();
@@ -71,6 +83,12 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     void writeDeclaration(String name, String value) {
       separate().append(name).append(':').append(value);
       afterDeclaration = true;
+    }
+
+    @Override
+    void writeRules(String rules) {
+      separate().append(rules);
+      afterDeclaration = false;
     }
 
     @Override
@@ -101,6 +119,7 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     private static final int DECLARATION = 1;
     private static final int OPEN = 2;
     private static final int CLOSE = 3;
+    private static final int RULES = 4;
 
     private final Consumer<String> keyframes;
     private long hash = Fnv1a64.OFFSET_BASIS;
@@ -119,6 +138,11 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     void writeDeclaration(String name, String value) {
       hash = Fnv1a64.updateText(Fnv1a64.updateByte(hash, DECLARATION), name);
       hash = Fnv1a64.updateText(hash, value);
+    }
+
+    @Override
+    void writeRules(String rules) {
+      hash = Fnv1a64.updateText(Fnv1a64.updateByte(hash, RULES), rules);
     }
 
     @Override

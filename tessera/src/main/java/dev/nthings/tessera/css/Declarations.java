@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -25,7 +26,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   private static final int STATE_COUNT = State.values().length;
 
   private final EnumMap<CssProperty, String> declarations = new EnumMap<>(CssProperty.class);
-  private final Map<String, String> customProperties = new LinkedHashMap<>();
+
+  /// Custom properties (with --) and authored properties outside CssProperty.
+  private final Map<String, String> namedProperties = new LinkedHashMap<>();
 
   /// The conditional rules in emission order: container queries, then states (in [State] order),
   /// then group states (in order of their [State]), then media features (in [Media] order), then
@@ -78,9 +81,22 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return put(property, CssText.joined(", ", values));
   }
 
+  /// Keeps authored and typed declarations for the same property in the same slot.
+  void authored(String property, String value) {
+    CssIdent.requirePlain(property);
+    AuthoredCss.checkValue(value);
+    var name = property.toLowerCase(Locale.ROOT);
+    var known = CssProperty.named(name);
+    if (known == null) {
+      namedProperties.put(name, value);
+    } else {
+      put(known, value);
+    }
+  }
+
   /// Defines `property` on the elements this style applies to, as `--name: value`.
   public Declarations customProperty(CustomProperty property, CssValue value) {
-    customProperties.put(property.toCss(), value.toCss());
+    namedProperties.put(property.toCss(), value.toCss());
     return this;
   }
 
@@ -99,7 +115,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       return this;
     }
     other.declarations.forEach(this::put);
-    customProperties.putAll(other.customProperties);
+    namedProperties.putAll(other.namedProperties);
     mergeConditionalFrom(other);
     return this;
   }
@@ -191,7 +207,16 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       values.put(name, value);
       generated.accept(name);
     });
-    values.putAll(customProperties);
+    namedProperties.forEach((property, value) -> {
+      if (property.startsWith("--")) {
+        values.put(property, value);
+      } else {
+        var name = "--tl-" + property;
+        into.namedProperties.put(property, "var(" + name + ")");
+        values.put(name, value);
+        generated.accept(name);
+      }
+    });
     into.mergeConditionalFrom(this);
   }
 
@@ -204,7 +229,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Writes the plain declarations and custom properties into `sink`.
   private void writeDeclarations(CssSink sink) {
     declarations.forEach((property, value) -> sink.declaration(property.cssName(), value));
-    customProperties.forEach(sink::declaration);
+    namedProperties.forEach(sink::declaration);
   }
 
   /// Writes everything this style emits inside its rule into `sink`: the declarations, then the

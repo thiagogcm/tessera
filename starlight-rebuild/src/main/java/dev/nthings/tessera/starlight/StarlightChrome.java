@@ -80,7 +80,7 @@ record StarlightChrome(
         DocumentElement.of(
                 Elements.article()
                     .attr("class", "doc-article")
-                    .child(h1(title).attr("class", "doc-title").fontWeight(600)))
+                    .child(h1(title).attr("class", "doc-title")))
             .child(body);
     if (docs) {
       if (context.address().orElseThrow().isCurrent("/getting-started/")) {

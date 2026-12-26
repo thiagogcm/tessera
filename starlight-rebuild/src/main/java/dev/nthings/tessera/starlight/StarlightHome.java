@@ -17,7 +17,6 @@ import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
@@ -163,9 +162,6 @@ final class StarlightHome {
             .flexCol()
             .child(
                 h1().attr("class", "hero-title")
-                    .fontWeight(600)
-                    .lineHeight(1.2)
-                    .textWrap(TextWrap.BALANCE)
                     .text("Make your docs shine with Starlight"))
             .child(
                 p().attr("class", "hero-tagline")

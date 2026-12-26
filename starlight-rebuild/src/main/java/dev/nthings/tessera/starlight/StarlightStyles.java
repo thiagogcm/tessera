@@ -12,13 +12,20 @@ import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TextAlign;
+import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.css.Typography;
 
 /// Document-level Starlight layout, color, and type that no Tessera component owns.
 final class StarlightStyles {
 
   private static final Container PAGE = Container.named("starlight", Container.Type.INLINE_SIZE);
+
+  private static final Typography HEADING = Typography.empty().weight(600).lineHeight(1.2);
+  private static final Typography DISPLAY = HEADING.size(CssLength.rem(4)).wrap(TextWrap.BALANCE);
+  private static final Typography DOC_TITLE = HEADING.size(CssLength.rem(2.625));
+  private static final Typography FEATURE_TITLE = HEADING.size(CssLength.rem(1.5));
 
   private StarlightStyles() {}
 
@@ -118,8 +125,7 @@ final class StarlightStyles {
         .select(
             ".hero-title",
             s ->
-                s.fontSize(CssLength.rem(4))
-                    .textColor(Tokens.TEXT_PRIMARY))
+                s.typography(DISPLAY).textColor(Tokens.TEXT_PRIMARY))
         .select(".hero-star", s -> s.inlineSize(CssLength.min(CssLength.rem(24), CssLength.pct(100))))
         .select(
             ".hero-cta",
@@ -159,9 +165,7 @@ final class StarlightStyles {
                 s.flex()
                     .itemsCenter()
                     .gap(CssLength.rem(0.75))
-                    .fontSize(CssLength.rem(1.5))
-                    .lineHeight(1.2)
-                    .fontWeight(600)
+                    .typography(FEATURE_TITLE)
                     .textColor(Tokens.TEXT_PRIMARY)
                     .m(CssLength.zero()))
         .select(
@@ -263,7 +267,7 @@ final class StarlightStyles {
                     .itemsStart()
                     .gridColumns(TrackList.equal(1))
                     .minInlineSize(CssLength.zero()))
-        .select(".doc-title", s -> s.fontSize(CssLength.rem(2.625)).lineHeight(1.2).textColor(Tokens.TEXT_PRIMARY))
+        .select(".doc-title", s -> s.typography(DOC_TITLE).textColor(Tokens.TEXT_PRIMARY))
         .select(".sl-markdown a, .doc-article a", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(
             ".toc-rail",

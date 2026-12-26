@@ -21,11 +21,10 @@ final class SiteAssets {
   List<FontFace> fonts() {
     return List.of(
         FontFace.of("Obviously", file("/fonts/Obviously.woff2", "fonts/Obviously.woff2"))
-            .withWeight(100, 1000)
-            .withStretch(50, 200)
+            .withWeight(290, 475)
             .withPreload(),
         FontFace.of("Inter", file("/fonts/Inter.woff2", "fonts/Inter.woff2"))
-            .withWeight(300, 600)
+            .withWeight(200, 600)
             .withPreload(),
         FontFace.of("MDIO", file("/fonts/MDIO.woff2", "fonts/MDIO.woff2")));
   }

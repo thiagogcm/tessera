@@ -1,13 +1,74 @@
 package dev.nthings.tessera.astrohomepage;
 
+import dev.nthings.tessera.components.ComponentStyle;
+import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Typography;
 
-/// Homepage type. Color tokens stay at Tessera defaults so contrast checks pass; page CSS paints
-/// the Astro dark palette.
+/// Homepage fonts and the two tab treatments on the dark canvas.
 final class Palette {
   private Palette() {}
+
+  /// The bundled Obviously face varies only in weight. The responsive page stylesheet
+  /// controls the measure and size of each heading at the page breakpoints.
+  static void headings(ScopeStyle document) {
+    var display = Typography.of(FontStack.of(FontStack.named("Obviously"),
+        FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF))
+        .weight(475).wrap(TextWrap.BALANCE);
+    document
+        .select(".hero h1", display.lineHeight(1.1))
+        .select(".section h2", display.lineHeight(1.2))
+        .select(".section.intro > h2", display.weight(290).lineHeight(1.12))
+        .select(".intro h2 strong", s -> s.fontWeight(475));
+  }
+
+  /// Keep tab spacing and typography local. The panel contents inherit the site palette.
+  private static void tabs(ComponentStyle<ContentTabs> scope) {
+    var clear = CssColor.transparent();
+    scope
+        .root(s -> s.bg(clear).border(Border.none()))
+        .part(ContentTabs.TAB_LIST, s -> s
+            .token(Tokens.TEXT_MUTED, CssColor.srgb(0xbfc1c9))
+            .gap(CssLength.rem(1)).overflowX(Overflow.AUTO).p(CssLength.rem(0.25))
+            .border(Border.none()).bg(clear))
+        .part(ContentTabs.UNDERLINE, s -> s.hidden())
+        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()).pt(CssLength.rem(1.5)))
+        .part(ContentTabs.TAB, s -> s
+            .flexShrink(0).p(CssLength.zero()).fontWeight(400)
+            .on(State.HOVER, h -> h.bg(clear).textColor(Tokens.TEXT_MUTED)))
+        .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(400)
+            .on(Media.FORCED_COLORS, forced -> forced.underline()));
+  }
+
+  static void frameworks(ComponentStyle<ContentTabs> scope) {
+    tabs(scope);
+    scope.part(ContentTabs.TAB, s -> s
+        .flexCol().itemsCenter().gap(CssLength.rem(0.625)).inlineSize(CssLength.rem(5)));
+  }
+
+  static void categories(ComponentStyle<ContentTabs> scope) {
+    tabs(scope);
+    var pill = CssColor.srgb(0xffffff, 0.05);
+    var ink = CssColor.srgb(0x6021ab);
+    scope
+        .part(ContentTabs.TAB, s -> s
+            .py(CssLength.rem(0.5)).px(CssLength.rem(1.5))
+            .rounded(Tokens.RADIUS_FULL).bg(pill)
+            .on(State.HOVER, h -> h.bg(pill)))
+        .part(ContentTabs.SELECTED_TAB, s -> s
+            .bg(CssColor.white()).textColor(ink)
+            .on(State.HOVER, h -> h.bg(CssColor.white()).textColor(ink)));
+  }
 
   static Theme theme() {
     return Theme.defaults()

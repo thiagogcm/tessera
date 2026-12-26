@@ -39,7 +39,11 @@ public final class AstroHomepageSite {
             .withFonts(assets.fonts())
             .withAssets(assets.files());
     SiteWriter.writeToDirectory(
-        Compiler.forSite().withTheme(Palette.theme()).compile(site), output.toAbsolutePath());
+        Compiler.forSite()
+            .withTheme(Palette.theme())
+            .withDocumentStyles(Palette::headings)
+            .compile(site),
+        output.toAbsolutePath());
     System.out.println("Wrote Astro homepage to " + output.toAbsolutePath());
   }
 }

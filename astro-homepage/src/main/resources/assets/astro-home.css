@@ -221,13 +221,7 @@ main {
 .hero h1 {
   margin: 0 auto 1rem;
   max-width: 24ch;
-  font-family: Obviously, system-ui, sans-serif;
-  font-weight: 475;
-  font-stretch: 100%;
-  font-variation-settings: "wght" 475, "wdth" 100;
   font-size: 1.875rem;
-  line-height: 1.1;
-  text-wrap: balance;
 }
 
 @media (min-width: 768px) {
@@ -541,26 +535,13 @@ main {
 }
 
 .section h2 {
-  line-height: 1.2;
   margin: 0.25rem 0 0;
-  font-family: Obviously, system-ui, sans-serif;
-  font-weight: 475;
-  font-variation-settings: "wght" 475, "wdth" 100;
   color: #fff;
-  text-wrap: balance;
 }
 
 .section.intro > h2 {
   max-width: 64rem;
-  line-height: 1.12;
-  font-weight: 290;
-  font-variation-settings: "wght" 290, "wdth" 100;
   font-size: 1.5rem;
-}
-
-.intro h2 strong {
-  font-weight: 475;
-  font-variation-settings: "wght" 475, "wdth" 100;
 }
 
 @media (min-width: 768px) {
@@ -645,7 +626,6 @@ main {
   font-family: Inter, system-ui, sans-serif;
   font-size: 1rem;
   font-weight: 600;
-  font-variation-settings: normal;
 }
 
 .intro-grid p {
@@ -776,43 +756,7 @@ main {
   margin-top: 2rem;
 }
 
-.tabs-wrap tessera-tabs,
-.tabs-wrap [role="tablist"],
-.tabs-wrap [role="tab"] {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-.tabs-wrap [role="tablist"] {
-  display: flex;
-  gap: 1rem;
-  overflow-x: auto;
-  padding: 0.25rem;
-}
-
-.tabs-wrap [role="tablist"]::before {
-  display: none;
-}
-
-.tabs-wrap [role="tabpanel"] {
-  padding: 1.5rem 0 0;
-}
-
-.tabs-wrap [role="tab"] {
-  flex: none;
-  color: var(--astro-gray-200);
-  padding: 0;
-  font-weight: 400;
-}
-
-[data-scope-id="framework-tabs"] [role="tab"] {
-  display: grid;
-  justify-items: center;
-  gap: 0.625rem;
-  width: 5rem;
-}
-
+/* Individual framework artwork is local to this site. Tessera owns the tab layout. */
 [data-scope-id="framework-tabs"] [role="tab"]::before {
   content: "";
   width: 4.5rem;
@@ -836,17 +780,6 @@ main {
 [data-scope-id="framework-tabs"] [aria-selected="true"]::before {
   border-color: currentColor;
   filter: none;
-}
-
-[data-scope-id="theme-tabs"] [role="tab"] {
-  padding: 0.5rem 1.5rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.05);
-}
-
-[data-scope-id="theme-tabs"] [aria-selected="true"] {
-  color: #6021ab;
-  background: #fff;
 }
 
 .feature-grid {

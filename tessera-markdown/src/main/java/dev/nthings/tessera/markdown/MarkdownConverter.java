@@ -160,7 +160,7 @@ final class MarkdownConverter {
       case HtmlBlock html -> at.place(Documents.rawHtml(html.getLiteral()));
       // A table wider than its column scrolls on its own instead of widening the page.
       case TableBlock table ->
-          div(Elements.table().children(children(table, at))).overflowX(Overflow.AUTO);
+          div(Elements.table().children(children(table, at))).tabIndex(0).overflowX(Overflow.AUTO);
       case TableHead head -> thead().children(children(head, at));
       case TableBody rows -> tbody().children(children(rows, at));
       case TableRow row -> tr().children(children(row, at));
@@ -229,7 +229,8 @@ final class MarkdownConverter {
   }
 
   private static TagElement cell(TableCell cell) {
-    var host = cell.isHeader() ? th().attr("scope", "col") : td();
+    // An empty corner in a comparison table has no heading to announce.
+    var host = cell.isHeader() && cell.getFirstChild() != null ? th().attr("scope", "col") : td();
     return switch (cell.getAlignment()) {
       case null -> host;
       case LEFT -> host.textAlign(TextAlign.START);

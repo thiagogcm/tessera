@@ -138,6 +138,11 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.FLEX_WRAP, "wrap");
   }
 
+  /// `flex-basis`, the item's size before the flex container distributes space.
+  default SELF flexBasis(CssLength length) {
+    return put(this, CssProperty.FLEX_BASIS, length);
+  }
+
   /// `align-items: flex-start`.
   default SELF itemsStart() {
     return put(this, CssProperty.ALIGN_ITEMS, "flex-start");
@@ -194,12 +199,17 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   }
 
   /// `grid-template-columns`.
-  default SELF gridColumns(TrackList tracks) {
+  default SELF gridColumns(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_COLUMNS, tracks);
   }
 
+  /// Defines the named regions of a grid. Use [GridAreas#area] to place its children.
+  default SELF gridAreas(GridAreas areas) {
+    return put(this, CssProperty.GRID_TEMPLATE_AREAS, areas);
+  }
+
   /// `grid-template-rows`.
-  default SELF gridRows(TrackList tracks) {
+  default SELF gridRows(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);
   }
 

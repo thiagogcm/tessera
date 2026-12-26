@@ -194,6 +194,63 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
+## Place items by track name
+
+Use `NamedTracks` to describe one axis of a grid. For a release report, the summary covers
+the last two columns even if you change their sizes or insert a new column between them.
+
+```java
+var columns = NamedTracks.of("project", GridTrack.flexible())
+    .then("build", CssLength.rem(6))
+    .then("test", CssLength.rem(6));
+Elements.div().grid().gridColumns(columns).gap(Tokens.SPACE_2)
+    .children(
+        Elements.div().text("Release").gridColumn(columns.track("project")),
+        Elements.div().text("All checks passed").gridColumn(columns.span("build", "test")));
+```
+
+Each entry emits two CSS line names. Adjacent entries share a line, for example
+`[project-end build-start]`. The same API works with `gridRows` and `gridRow`.
+Names are case sensitive. Empty lists, duplicate or unknown names, reserved identifiers
+and reversed spans fail during authoring. A repeated track spans the whole repeat.
+For an existing stylesheet use `GridPlacement.at("start")` or
+`GridPlacement.between("start", "end")`. These check syntax only.
+
+Continue using `TrackList` for numeric grids, automatic repetition and subgrid.
+The parameter type of `gridRows` and `gridColumns` is now `GridTracks`. Recompile
+consumers when upgrading.
+
+## Reflow grid areas
+
+Use `GridAreas` when the relationship between rows and columns changes.
+Each string represents one row. Repeat a name to span cells or use a single
+dot for an empty cell. Every row must have the same number of cells and
+each name must fill a rectangle.
+
+```java
+var frame = Container.named("edition", Container.Type.INLINE_SIZE);
+var wide = GridAreas.of("cover story", "cover credits");
+var narrow = wide.reflow("cover", "story", "credits");
+
+Elements.div().container(frame).child(
+    Elements.div().grid().gridAreas(wide).gap(Tokens.SPACE_2)
+        .on(frame.below(CssLength.rem(30)), s -> s.gridAreas(narrow))
+        .children(
+            cover.styles(wide.area("cover")),
+            story.styles(wide.area("story")),
+            credits.styles(wide.area("credits"))));
+```
+
+`area` checks the name and places a child on both axes using the grid lines
+that CSS creates for the region. `reflow` returns a new map with the same set
+of names, so the children keep their placements. Use a meaningful source
+order for reading and keyboard navigation. Reflow only changes the layout.
+
+The example lets the browser size the tracks. If you specify `gridColumns`
+or `gridRows`, update those declarations too when the track counts change.
+Keep explicit line names distinct from the generated `name-start` and
+`name-end` lines.
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:
@@ -218,6 +275,39 @@ Elements.nav()
 ```
 
 For a scrolling panel inside a fixed-height column, give the column a block size and configure the inner panel with `flexGrow(1)`, `flexShrink(1)`, `minBlockSize(CssLength.zero())`, and `overflowY(Overflow.AUTO)`.
+
+## Fit a layout to its available space
+
+Apply a `Layout` block with `styles` to keep your own elements and reading order.
+`stack(gap)` separates a column of children, `cluster(gap)` wraps a row of
+content-sized items, and `center(measure)` limits the box width and centers it
+without changing text alignment. Compose these on the same element or use them
+in scoped rules.
+
+```java
+var gap = Tokens.SPACE_3;
+var frame = Layout.sidebar(CssLength.rem(12), CssLength.rem(24), gap);
+var steps = Layout.switcher(CssLength.rem(32), gap);
+
+Elements.div().styles(Layout.center(CssLength.rem(60))).styles(Layout.stack(gap))
+    .children(
+        Elements.div().styles(frame).children(
+            outline.styles(frame.side()), article.styles(frame.content())),
+        Elements.div().styles(steps).children(
+            draft.styles(steps.item()), review.styles(steps.item()), publish.styles(steps.item())));
+```
+
+The sidebar keeps a 12rem rail while the content has at least 24rem left after
+the gap. Below that point each child gets its own line. The switcher puts all
+items in one row at 32rem and above, then stacks them together below 32rem.
+It uses CSS `round(up, …)` on the difference between the threshold and the
+container width, so even a fractional shortfall switches the row.
+
+Both patterns rely on a definite available inline size. Apply the item styles
+to direct children, use border-box sizing and let the parent supply the gap.
+Choose a threshold that fits the items' padding, borders and gaps. Use equal
+padding and borders for equal switcher columns. If you change the sidebar gap,
+build a new sidebar so the content calculation includes the new gap.
 
 ## Apply conditional styles and cascade layers
 

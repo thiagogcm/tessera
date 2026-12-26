@@ -3,8 +3,9 @@ package dev.nthings.tessera.css;
 import com.google.errorprone.annotations.CheckReturnValue;
 
 /// A CSS length: a dimension (`px`, `rem`, ...), `auto`, `clamp()` from [#fluid], `min()` or
-/// `max()`, `calc()` from [#plus], [#minus], [#times], and [#dividedBy], `anchor()` from [#anchor],
-/// or a length token ([DesignToken.Length]). Build values with the static factories.
+/// `max()`, `calc()` from [#plus], [#minus], [#times], and [#dividedBy], `round()` from [#roundUp],
+/// `anchor()` from [#anchor], or a length token ([DesignToken.Length]). Build values with the
+/// static factories.
 @CheckReturnValue
 public sealed interface CssLength extends CssValue, GridTrack
     permits CssText, CssPercentage, DesignToken.Length {
@@ -39,6 +40,11 @@ public sealed interface CssLength extends CssValue, GridTrack
     /// The anchor's edge on the same side as the inset property, such as its inline-start edge for
     /// `inset-inline-start`, in either writing direction.
     INSIDE
+  }
+
+  /// `round(up, this, step)`: the smallest multiple of a positive step at least this large.
+  default CssLength roundUp(CssLength step) {
+    return new CssText("round(up, " + toCss() + ", " + step.toCss() + ")");
   }
 
   /// A length in pixels, such as `12px`.

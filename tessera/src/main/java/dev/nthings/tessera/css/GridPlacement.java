@@ -14,6 +14,18 @@ public sealed interface GridPlacement extends CssValue permits CssText {
     return new CssText(Integer.toString(line));
   }
 
+  /// A named line from an authored template. With [NamedTracks], prefer its checked placements so a
+  /// misspelled name fails before the browser creates implicit tracks.
+  static GridPlacement at(String line) {
+    CssIdent.requireGridName(line);
+    return new CssText(line);
+  }
+
+  /// Runs between two named lines in an authored template.
+  static GridPlacement between(String startLine, String endLine) {
+    return range(at(startLine), at(endLine));
+  }
+
   /// `span <tracks>`. Throws IllegalArgumentException if `tracks` is below 1.
   static GridPlacement span(int tracks) {
     if (tracks < 1) {

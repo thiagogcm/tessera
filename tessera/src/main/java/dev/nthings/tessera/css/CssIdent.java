@@ -34,6 +34,14 @@ final class CssIdent {
     require(CUSTOM, name);
   }
 
+  /// Grid line names also exclude the placement keywords auto and span.
+  static void requireGridName(String name) {
+    requirePlain(name);
+    if (name.equalsIgnoreCase("auto") || name.equalsIgnoreCase("span")) {
+      throw new IllegalArgumentException("Reserved grid name: " + name);
+    }
+  }
+
   static void requireFontTag(String tag) {
     if (tag.length() != 4 || tag.chars().anyMatch(c -> c < 32 || c > 126)) {
       throw new IllegalArgumentException(

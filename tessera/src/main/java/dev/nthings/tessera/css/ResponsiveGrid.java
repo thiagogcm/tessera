@@ -66,7 +66,9 @@ public final class ResponsiveGrid implements StyleBlock {
   }
 
   /// Places a child on the named lines and hides it only in modes that omit the area. Other modes
-  /// retain the child's own display style.
+  /// retain the child's own display style. If the child also sets `display` in container queries,
+  /// apply this block after them, because a later query can show an omitted child again. Place a
+  /// built-in component through its root: `scopeStyles(s -> s.root(layout.area("rail")))`.
   public StyleBlock area(String name) {
     var placement = placements.get(name);
     if (placement == null) {

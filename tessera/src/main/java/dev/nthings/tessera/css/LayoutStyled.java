@@ -198,6 +198,11 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.GRID_TEMPLATE_COLUMNS, tracks);
   }
 
+  /// Defines the named regions of a grid. Use [GridAreas#area] to place its children.
+  default SELF gridAreas(GridAreas areas) {
+    return put(this, CssProperty.GRID_TEMPLATE_AREAS, areas);
+  }
+
   /// `grid-template-rows`.
   default SELF gridRows(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);

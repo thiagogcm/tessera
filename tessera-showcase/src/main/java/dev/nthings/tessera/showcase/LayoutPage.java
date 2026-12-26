@@ -26,7 +26,9 @@ import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.TextWrap;
@@ -48,6 +50,7 @@ final class LayoutPage {
             + "callouts, badges, and inline formatting.",
         grid(),
         namedTracks(),
+        areas(),
         cards(),
         prose(),
         lists(),
@@ -110,6 +113,35 @@ final class LayoutPage {
             "    .then(\"build\", GridTrack.flexible()).then(\"test\", GridTrack.flexible());",
             "grid.gridColumns(columns);",
             "result.gridColumn(columns.span(\"build\", \"test\"));");
+  }
+
+  private static Demo areas() {
+    var frame = Container.named("edition", Container.Type.INLINE_SIZE);
+    var wide = GridAreas.of("cover story", "cover credits");
+    var narrow = wide.reflow("cover", "story", "credits");
+    return Demo.of("grid-areas", "Grid areas")
+        .summary(
+            "The cover spans both rows when the edition has room. The same three elements stack in a narrow column.")
+        .features("grid-template-areas", "@container")
+        .example(
+            div()
+                .container(frame)
+                .child(
+                    div()
+                        .grid()
+                        .gridAreas(wide)
+                        .gap(Tokens.SPACE_2)
+                        .on(frame.below(CssLength.rem(30)), s -> s.gridAreas(narrow))
+                        .children(
+                            Demo.tile("Cover art").styles(wide.area("cover")),
+                            Demo.tile("Lead story").styles(wide.area("story")),
+                            Demo.tile("Contributors").styles(wide.area("credits")))))
+        .code(
+            "var wide = GridAreas.of(\"cover story\", \"cover credits\");",
+            "var narrow = wide.reflow(\"cover\", \"story\", \"credits\");",
+            "div().grid().gridAreas(wide)",
+            "    .on(frame.below(rem(30)), s -> s.gridAreas(narrow))",
+            "    .children(cover.styles(wide.area(\"cover\")), story.styles(wide.area(\"story\")), credits.styles(wide.area(\"credits\")));");
   }
 
   private static Demo cards() {

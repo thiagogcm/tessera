@@ -10,8 +10,11 @@ import dev.nthings.tessera.components.Breadcrumbs;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
@@ -64,27 +67,37 @@ final class DocsPages {
   }
 
   private static DocumentContent layout(Catalog.Page page, DocumentContent articleBody, boolean full, DocumentContent pager) {
+    var desktop = Chrome.PAGE.atLeast(CssLength.px(997));
+    var columns = NamedTracks.of("navigation", CssLength.px(300))
+        .then("article", GridTrack.flexible())
+        .then("outline", CssLength.pct(19.8));
     var crumbs = breadcrumbs(page);
     var article =
         DocumentElement.of(
                 article()
+                    .on(desktop, s -> s.gridColumn(columns.track("article")))
                     .minInlineSize(CssLength.zero())
                     .px(CssLength.rem(1))
                     .py(CssLength.rem(1))
-                    .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(15))))
+                    .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(15)).px(CssLength.px(15))))
             .child(crumbs);
     if (full) {
-      article.child(DocumentElement.of(Elements.details()
-              .on(Chrome.PAGE.atLeast(CssLength.px(997)), s -> s.hidden())
+      article.child(DocumentElement.of(div()
+              .on(desktop, s -> s.hidden())
               .bg(Tokens.SURFACE_SUBTLE).rounded(CssLength.px(6))
-              .my(CssLength.rem(0.75)).px(CssLength.rem(0.75)).py(CssLength.px(4))
-              .child(Elements.summary("On this page")))
-          .child(TableOfContents.of("Contents").levels(2, 4).scopeId("mobile-toc")));
+              .my(CssLength.rem(0.75)).px(CssLength.rem(0.75)))
+          .child(TableOfContents.of("On this page").levels(2, 4).scopeId("mobile-toc")
+              .initiallyCollapsed()
+              .scopeStyles(scope -> scope
+                  .select(":scope .toc-collapsible-wrapper", s -> s.border(Border.none()).ps(CssLength.zero()))
+                  .select(":scope .toc-summary", s -> s.fontSize(CssLength.em(1)).fontWeight(400)
+                      .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4))))));
     }
     article
             .child(h1(page.heading()).typography(ReduxTheme.TITLE)
-                .mt(CssLength.rem(0.75)).mb(CssLength.rem(1.5))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(30))))
+                .mt(CssLength.rem(1.125)).mb(CssLength.rem(1.5))
+                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(30))
+                    .mt(CssLength.rem(1.25)).mb(CssLength.px(22.5))))
             .child(articleBody);
     if (full) {
       article
@@ -107,27 +120,27 @@ final class DocsPages {
     var toc =
         DocumentElement.of(
                 div().sticky().insetBlockStart(Chrome.NAV).p(CssLength.rem(1))
+                    .on(desktop, s -> s.gridColumn(columns.track("outline")))
                     .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.hidden()))
-            .child(full ? TableOfContents.of("On this page").levels(2, 4).scopeId("docs-toc") : div());
+            .child(full ? TableOfContents.of("Page outline").levels(2, 4).scopeId("docs-toc") : div());
 
     return DocumentElement.of(
             Elements.main()
                 .grid().itemsStart()
-                .gridColumns(
-                    TrackList.of(
-                        CssLength.px(300), GridTrack.flexible(), CssLength.px(280)))
+                .gridColumns(columns)
                 .on(
                     Chrome.PAGE.below(CssLength.px(997)),
                     s -> s.gridColumns(TrackList.of(GridTrack.flexible()))))
         .child(
             div()
+                .on(desktop, s -> s.gridColumn(columns.track("navigation")))
                 .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.hidden())
                 .sticky()
                 .insetBlockStart(Chrome.NAV)
                 .blockSize(CssLength.dvh(100).minus(Chrome.NAV))
                 .overflowY(Overflow.AUTO)
                 .borderInlineEnd(
-                    dev.nthings.tessera.css.Border.hairline(Tokens.BORDER_SUBTLE))
+                    Border.hairline(Tokens.BORDER_SUBTLE))
                 .child(Sidebar.docsNav(page.path())))
         .child(article)
         .child(toc);
@@ -140,7 +153,14 @@ final class DocsPages {
                 new Link("/", "Home"),
                 new Link(Catalog.href(categoryHref(page.path())), category),
                 new Link(Catalog.href(page.path()), page.navLabel())))
-        .label("Breadcrumbs");
+        .label("Breadcrumbs")
+        .scopeStyles(scope -> scope
+            .select(":scope ol", s -> s.fontSize(CssLength.em(0.8)).gap(CssLength.em(0.75))
+                .minBlockSize(CssLength.em(2.5)))
+            .select(":scope li + li::before", s -> s.content(CssContent.decorative("›")))
+            .select(":scope a[aria-current]", s -> s.bg(Tokens.SURFACE_SUBTLE)
+                .textColor(Tokens.ACCENT_TEXT).fontWeight(400).rounded(Tokens.RADIUS_FULL)
+                .px(CssLength.em(0.75)).py(CssLength.em(0.4))));
   }
 
   private static String categoryLabel(String path) {

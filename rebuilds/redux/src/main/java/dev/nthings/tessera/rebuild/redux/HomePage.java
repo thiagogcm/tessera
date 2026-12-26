@@ -15,12 +15,18 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentElement;
 
 final class HomePage {
+  private static final CssLength MEASURE = CssLength.px(1286);
+  // Leave room for four columns and three gaps after the 15px page gutters.
+  private static final Layout.Switcher FEATURES =
+      Layout.switcher(CssLength.px(967), CssLength.rem(2));
+
   private HomePage() {}
 
   static DocumentContent body() {
@@ -42,13 +48,15 @@ final class HomePage {
         .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.py(CssLength.px(30)))
         .px(CssLength.rem(1))
         .children(
-            h1("Redux").typography(ReduxTheme.TITLE.weight(700))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(45))).m(CssLength.zero()),
+            h1("Redux").styles(Layout.center(MEASURE)).typography(ReduxTheme.TITLE.weight(700))
+                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(45))
+                    .maxInlineSize(CssLength.px(300))).my(CssLength.zero()),
             p("A JS library for predictable and maintainable global state management")
+                .styles(Layout.center(MEASURE))
                 .fontSize(CssLength.rem(1.5))
                 .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))
-                    .maxInlineSize(CssLength.px(310)).mx(CssLength.auto()))
-                .mt(CssLength.rem(0.75)),
+                    .maxInlineSize(CssLength.px(300)))
+                .mt(CssLength.rem(1)),
             div()
                 .mt(CssLength.rem(1.25))
                 .flex()
@@ -59,15 +67,12 @@ final class HomePage {
   private static TagElement features() {
     return section()
         .py(CssLength.rem(2))
-        .px(CssLength.rem(1))
+        .px(CssLength.px(15))
+        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.pt(CssLength.px(18)))
         .child(
             div()
-                .maxInlineSize(CssLength.px(1286))
-                .mx(CssLength.auto())
-                .grid()
-                .gridColumns(TrackList.equal(4))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.gridColumns(TrackList.equal(1)))
-                .gap(CssLength.rem(1))
+                .styles(Layout.center(MEASURE))
+                .styles(FEATURES)
                 .children(
                     feature(
                         FeatureIcons.predictable(),
@@ -111,11 +116,12 @@ final class HomePage {
 
   private static TagElement feature(TagElement icon, String title, TagElement content) {
     return div()
-        .px(CssLength.rem(0.5))
-        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.px(CssLength.zero()).fontSize(CssLength.px(15)))
+        .styles(FEATURES.item())
+        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(15)))
         .children(
             div().flex().justifyCenter().child(icon),
-            h2(title).textAlign(TextAlign.CENTER).mt(CssLength.rem(1.25)).mb(CssLength.rem(0.75))
+            h2(title).typography(ReduxTheme.SUBSECTION).textAlign(TextAlign.CENTER)
+                .mt(CssLength.rem(1.5)).mb(CssLength.rem(1))
                 .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))),
             content);
   }
@@ -126,8 +132,7 @@ final class HomePage {
         .px(CssLength.rem(1))
         .child(
             div()
-                .maxInlineSize(CssLength.px(1286))
-                .mx(CssLength.auto())
+                .styles(Layout.center(MEASURE))
                 .children(
                     h2("Other Libraries from the Redux Team")
                         .textAlign(TextAlign.CENTER)

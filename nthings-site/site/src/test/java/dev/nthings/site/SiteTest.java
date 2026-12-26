@@ -205,6 +205,39 @@ class SiteTest {
   }
 
   @Test
+  @DisplayName("a public API can span unrelated top-level packages")
+  void packageRoots() {
+    assertThat(PublicTypes.shared(List.of("dev.tools", "org.example"))).isEmpty();
+    assertThat(PublicTypes.shared(List.of("org.api", "org.api.io"))).isEqualTo("org.api");
+    assertThat(PublicTypes.shared(List.of("org.api", "org.api2"))).isEqualTo("org");
+  }
+
+  @Test
+  @DisplayName("examples link each referenced public type once without adding it to copied code")
+  void exampleApi() {
+    var start = Jsoup.parse(page("/projects/otlp4j/start"));
+    var example = Objects.requireNonNull(start.selectFirst("[data-example]"));
+    assertThat(example.select(".api a").eachAttr("href"))
+        .containsExactly("/projects/otlp4j/types/#Gate");
+    assertThat(example.select("pre button, pre .api")).isEmpty();
+    assertThat(example.select("[data-search-ignore] button[hidden]").eachText())
+        .containsExactly("Wrap", "Copy");
+  }
+
+  @Test
+  @DisplayName(
+      "the activity chart publishes all weeks and waits for script before enabling the slider")
+  void activity() {
+    var home = Jsoup.parse(page("/"));
+    var slider =
+        Objects.requireNonNull(home.selectFirst("[data-activity] input[type=range][hidden]"));
+    assertThat(slider.attr("data-weeks").split(",")).hasSize(30);
+    assertThat(home.select("[data-counts]"))
+        .hasSize(2)
+        .allSatisfy(channel -> assertThat(channel.attr("data-counts").split(",")).hasSize(30));
+  }
+
+  @Test
   @DisplayName("a diagram is drawn in the page and described in words")
   void drawsDiagrams() {
     assertThat(page("/projects/adf4j/guide"))
@@ -251,6 +284,9 @@ class SiteTest {
     var gate = Objects.requireNonNull(types.getElementById("Gate"));
 
     assertThat(types.select("h2").eachText()).contains("otlp4j");
+    assertThat(types.select("[data-types] input[type=search]").eachAttr("aria-label"))
+        .containsExactly("Filter public types");
+    assertThat(gate.select(".permalink").eachAttr("href")).containsExactly("#Gate");
     assertThat(Objects.requireNonNull(gate.parent()).select("summary").text())
         .isEqualTo("Gate interface Lets telemetry in.");
     assertThat(gate.select("dl a"))

@@ -75,7 +75,7 @@ public record Article(DocumentContent text) implements DocumentScope {
                     .lineHeight(1.45)
                     .borderBlockEnd(Border.solid(px(2), Look.RULE)))
         .select(
-            ":scope th",
+            ":scope thead > tr > :is(th,td)",
             s ->
                 s.textAlign(TextAlign.START)
                     .fontStretch(92)
@@ -84,7 +84,7 @@ public record Article(DocumentContent text) implements DocumentScope {
                     .borderBlockStart(Border.solid(px(2), Look.RULE))
                     .borderBlockEnd(Border.solid(px(1), Look.RULE)))
         .select(
-            ":scope td",
+            ":scope tbody td",
             s ->
                 s.verticalAlign(VerticalAlign.TOP)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))

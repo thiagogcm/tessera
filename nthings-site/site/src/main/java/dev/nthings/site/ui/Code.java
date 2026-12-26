@@ -5,6 +5,8 @@ import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.Link;
+import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
@@ -18,7 +20,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
     implements DocumentScope {
 
   /// The names in an example, which was compiled with the code of `commit`.
-  public record Compiled(List<Name> names, String commit, String url) {
+  public record Compiled(List<Name> names, String commit, String url, List<Link> types) {
     /// Whether the example shows what the compiler rejects.
     private boolean isRejected() {
       return names.stream().anyMatch(name -> name.symbol().card().isMistake());
@@ -40,10 +42,27 @@ public record Code(String language, String code, @Nullable Compiled compiled)
   @Override
   public void configureScope(ScopeStyle scope) {
     scope
-        .root(s ->
-            s.relative()
-                .my(rem(1.5))
-                .customProperty(CustomProperty.named(Tokens.FONT_SIZE_SM.name()), rem(0.8125)))
+        .root(s -> s.my(rem(1.5)))
+        .select(
+            ":scope > .tools",
+            s ->
+                s.flex()
+                    .flexWrap()
+                    .itemsCenter()
+                    .gap(rem(0.5))
+                    .py(rem(0.375))
+                    .px(rem(0.75))
+                    .bg(Tokens.SURFACE_SUBTLE)
+                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .styles(Look.label()))
+        .select(
+            ":scope .language",
+            s ->
+                s.me(CssLength.auto())
+                    .fontFamily(Tokens.FONT_MONO)
+                    .fontSize(rem(0.75))
+                    .textColor(Tokens.TEXT_MUTED)
+                    .overflowWrapAnywhere())
         .select(
             ":scope .compiled",
             s ->
@@ -62,26 +81,63 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                     .blockSize(rem(0.4375))
                     .bg(Look.SIGNAL_LINE)
                     .rounded(CssLength.pct(50)))
+        .select(
+            ":scope .api",
+            s ->
+                s.styles(Look.label()).flex().flexWrap().itemsCenter().gap(rem(0.5)).mt(rem(0.625)))
+        .select(
+            ":scope .api a",
+            s ->
+                s.fontFamily(Tokens.FONT_MONO)
+                    .fontSize(rem(0.75))
+                    .overflowWrapAnywhere()
+                    .py(rem(0.5))
+                    .px(rem(0.5))
+                    .bg(Tokens.SURFACE_SUBTLE)
+                    .rounded(Tokens.RADIUS_SM))
         .select(":scope .rejected::before", s -> s.bg(Tokens.STATUS_DANGER))
         .select(
-            ":scope > button",
+            ":scope .tools button",
             s ->
-                s.absolute()
-                    .insetBlockStart(rem(0.4375))
-                    .insetInlineEnd(rem(0.4375))
-                    .styles(Look.button())
+                s.styles(Look.button())
                     .px(rem(0.625))
-                    .py(rem(0.3125))
+                    .py(rem(0.375))
                     .bg(Tokens.SURFACE_CARD)
                     .rounded(Tokens.RADIUS_SM))
-        .select(":scope > button[data-copied]", Look.lit());
+        .select(":scope .tools button:is([data-copied],[aria-pressed=true])", Look.lit());
   }
 
   @Override
   public DocumentElement expand(DocumentContext context) {
     context.contributeScript(COPY);
-    var block = CodeBlock.of(code).plain().onlyIf(!language.isEmpty(), b -> b.language(language));
-    var element = div(block, button("Copy").attr("type", "button").attr("data-copy", ""));
+    var block =
+        CodeBlock.of(code)
+            .plain()
+            .onlyIf(!language.isEmpty(), b -> b.language(language))
+            .scopeStyles(scope ->
+                scope
+                    .root(s ->
+                        s.my(CssLength.zero())
+                            .rounded(CssLength.zero())
+                            .borderBlockStart(Border.none()))
+                    .select(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)))
+                    .select(CodeBlock.LINE, s -> s.px(rem(0.875))));
+    var tools =
+        div(
+                span(language.isBlank() ? "text" : language).attr("class", "language"),
+                button("Wrap")
+                    .attr("type", "button")
+                    .ariaPressed(false)
+                    .boolAttr("data-wrap")
+                    .boolAttr("hidden"),
+                button("Copy")
+                    .attr("type", "button")
+                    .boolAttr("data-copy")
+                    .boolAttr("hidden")
+                    .ariaLive(AriaLive.POLITE))
+            .attr("class", "tools")
+            .boolAttr("data-search-ignore");
+    var element = div(tools, block).boolAttr("data-example");
     if (compiled != null) {
       for (var name : compiled.names()) {
         block.annotate(name.start(), name.end(), name.symbol().name(name.first()));
@@ -97,6 +153,13 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                       a(compiled.url(), compiled.commit())))
                   .boolAttr("data-search-ignore")
                   .attr("class", compiled.isRejected() ? "compiled rejected" : "compiled"));
+      if (!compiled.types().isEmpty()) {
+        element.child(
+            p(strong("API"))
+                .attr("class", "api")
+                .boolAttr("data-search-ignore")
+                .children(compiled.types().stream().map(type -> a(type.href(), type.label()))));
+      }
     }
     return DocumentElement.of(element);
   }

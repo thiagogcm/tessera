@@ -538,7 +538,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
   public DocumentElement expand(DocumentContext context) {
     context.contributeScript(EXPAND);
     // Wider than its column, a drawing scrolls here, where the browser takes the keyboard to it.
-    var frame = div();
+    var frame = div().tabIndex(0);
     // Of two drawings, the first shows while it fits.
     var fits = " fits-" + STEP * (int) Math.ceil(drawings.getFirst().width() * SMALLEST / STEP);
     for (var drawing : drawings) {

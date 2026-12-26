@@ -101,6 +101,7 @@ final class AdfSheet {
               at,
               div()
                   .attr("class", "table")
+                  .tabIndex(0)
                   .child(table().child(tbody().children(blocks(content, at)))));
       case TableRow _ -> node(node, at, tr().children(blocks(content, at)));
       case TableCell cell -> {

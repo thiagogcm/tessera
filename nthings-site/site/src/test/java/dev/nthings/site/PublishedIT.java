@@ -1,0 +1,99 @@
+package dev.nthings.site;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.ReducedMotion;
+import com.sun.net.httpserver.SimpleFileServer;
+import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/// Run explicitly after building the real site. No browser or network is needed by SiteTest.
+class PublishedIT {
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void published(String engine) {
+    var server =
+        SimpleFileServer.createFileServer(
+            new InetSocketAddress("127.0.0.1", 0),
+            Path.of("target/site").toAbsolutePath(),
+            SimpleFileServer.OutputLevel.NONE);
+    server.start();
+    var base = "http://127.0.0.1:" + server.getAddress().getPort();
+    var errors = new ArrayList<String>();
+    var downloads = new ArrayList<String>();
+    try (var runtime = Playwright.create();
+        var browser =
+            (engine.equals("chromium") ? runtime.chromium() : runtime.firefox()).launch();
+        var context =
+            browser.newContext(
+                new Browser.NewContextOptions()
+                    .setViewportSize(390, 844)
+                    .setReducedMotion(ReducedMotion.REDUCE))) {
+      var page = context.newPage();
+      page.onPageError(errors::add);
+      page.onRequest(request -> {
+        if (request.url().endsWith(".wasm")) downloads.add(request.url());
+      });
+
+      page.navigate(base + "/");
+      var week = page.locator("[data-weeks]");
+      week.press("Home");
+      assertThat(week).hasValue("0");
+      assertThat(week.getAttribute("aria-valuetext")).contains("adf4j", "otlp4j");
+
+      page.navigate(base + "/projects/otlp4j/transport/");
+      var outline = page.locator("details.outline");
+      outline.locator("summary").press("Enter");
+      var destination = outline.locator("a").first();
+      var hash = destination.getAttribute("href");
+      destination.click();
+      assertThat(page.url()).endsWith(hash);
+      assertThat(outline.locator("a").first()).isHidden();
+
+      var example = page.locator("[data-example]:has(.api)").first();
+      var wrap = example.locator("[data-wrap]");
+      wrap.click();
+      assertThat(wrap).hasAttribute("aria-pressed", "true");
+      assertThat(example.locator(".code-line").first()).hasCSS("white-space", "pre-wrap");
+      example.locator(".api a").first().click();
+      assertThat(page.locator("[data-types] details[open] .open:target")).isVisible();
+
+      page.setViewportSize(1440, 900);
+      var field = page.locator("[data-types] input");
+      field.fill("OtlpClient flush");
+      assertThat(page.locator("#OtlpClient li.match").first()).isVisible();
+      assertThat(page.locator("#OtlpClient li:not(.match):visible")).hasCount(0);
+      page.locator("#OtlpClient a.permalink").click();
+      assertThat(field).hasValue("");
+      assertThat(page.locator("#OtlpClient")).isVisible();
+      field.fill("no-such-type-xyz");
+      assertThat(page.locator(".filter [role=status]")).hasText("No matching types");
+      page.locator(".filter button").click();
+      assertThat(field).isFocused();
+      assertThat(field).hasValue("");
+      assertThat(page.locator("details.outline a").first()).isVisible();
+      assertThat(downloads).isEmpty();
+
+      for (var path : List.of("/projects/adf4j/demo/", "/projects/otlp4j/demo/", "/search/")) {
+        page.navigate(base + path);
+        page.locator("button#bench-state").click();
+        assertThat(page.locator("#bench-state strong"))
+            .hasText(
+                "Java is running here",
+                new com.microsoft.playwright.assertions.LocatorAssertions.HasTextOptions()
+                    .setTimeout(30000));
+      }
+      assertThat(downloads).doesNotHaveDuplicates().hasSize(3);
+      assertThat(errors).isEmpty();
+    } finally {
+      server.stop(0);
+    }
+  }
+}

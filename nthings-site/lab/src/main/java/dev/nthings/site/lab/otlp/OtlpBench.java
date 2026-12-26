@@ -238,7 +238,8 @@ public final class OtlpBench {
                             CodeBlock.of(settings.java())
                                 .language("java")
                                 .plain()
-                                .scopeId("wiring"))
+                                .scopeId("wiring")
+                                .scopeStyles(BenchFrame.compactCode()))
                         .attr("class", "code"))
                 .attr("class", "below")));
   }
@@ -466,7 +467,6 @@ public final class OtlpBench {
           .select(
               ":scope :is(.list, .waterfall) button:not([aria-current], :disabled)",
               s -> s.on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-          .select(":scope .code", BenchFrame.compactCode())
           .select(":scope .failed", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
           .select(
               ":scope .service",

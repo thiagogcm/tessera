@@ -98,6 +98,7 @@ final class Pages {
           + " when this site was built, and the page shows what it recorded.";
 
   private final Library library;
+  private final Map<String, PublicTypes> surfaces = new LinkedHashMap<>();
   private final Shell shell;
 
   private final Trial.Labs labs;
@@ -116,6 +117,7 @@ final class Pages {
   Pages(Library library, Shell shell, Trial.Labs labs, @Nullable Findings findings) {
     this.findings = findings;
     this.library = library;
+    library.projects().forEach(p -> surfaces.put(p.slug(), new PublicTypes(p)));
     this.shell = shell;
     this.labs = labs;
     benches =
@@ -152,7 +154,7 @@ final class Pages {
   }
 
   /// The Markdown of a page of `project`, with the names in its compiled examples.
-  private static DocumentContent markdown(Project project, Project.Doc doc) {
+  private DocumentContent markdown(Project project, Project.Doc doc) {
     var symbols = new LinkedHashMap<Card, Symbols.Symbol>();
     var text =
         markdown(
@@ -172,7 +174,7 @@ final class Pages {
   }
 
   /// Adds to `symbols` what `marks` stand for.
-  private static Code.Compiled compiled(
+  private Code.Compiled compiled(
       Project project, Project.Doc doc, List<Mark> marks, Map<Card, Symbols.Symbol> symbols) {
     var names = new ArrayList<Code.Name>();
     for (var mark : marks) {
@@ -182,7 +184,8 @@ final class Pages {
       names.add(new Code.Name(mark.start(), mark.end(), symbol, known == null));
     }
     var commit = Objects.requireNonNull(project.revision()).commit();
-    return new Code.Compiled(names, commit, project.commitUrl());
+    return new Code.Compiled(
+        names, commit, project.commitUrl(), surfaces.get(project.slug()).usedBy(marks));
   }
 
   /// A name leads to the page that explains it, unless the reader is there, or to its declaration.
@@ -249,8 +252,8 @@ final class Pages {
             .toList();
     var marking =
         fragment(
-            p(TAGLINE).mt(rem(1.25)).fontSize(rem(1.25)).lineHeight(1.4).maxInlineSize(rem(24)),
-            p(text("Thiago Moura, software "), del("stuff"), text(" engineer"))
+            p(TAGLINE).mt(rem(1)).fontSize(rem(1.25)).lineHeight(1.4).textWrap(TextWrap.BALANCE),
+            p(a("/about/", "Thiago Moura"), text(", software "), del("stuff"), text(" engineer"))
                 .mt(rem(0.5))
                 .textColor(Tokens.TEXT_MUTED));
     var board =
@@ -259,8 +262,8 @@ final class Pages {
             List.of("Agentic AI", "Observability", "Cloud-native applications"),
             parts,
             List.of(
-                new Board.Part("Blog", "What breaks and why", "/blog/", null),
-                new Board.Part("About", "Who is behind it", "/about/", null)),
+                new Board.Part("Lucene", "Search the site", SEARCH + "/", null),
+                new Board.Part("Blog", "Read notes", "/blog/", null)),
             Pulse.of(library.projects(), LocalDate.now()));
     var body =
         Documents.fragment(
@@ -298,8 +301,9 @@ final class Pages {
     return !benches.containsKey(project.slug())
         ? null
         : project.slug().equals(ADF4J)
-            ? a(BENCH, "Try it in your browser")
-            : a(project.path() + DEMO, "Try it in your browser");
+            ? a(BENCH, "Run").ariaLabel("Run adf4j in your browser")
+            : a(project.path() + DEMO, "Run")
+                .ariaLabel("Run " + project.title() + " in your browser");
   }
 
   private static Listing.Entry entry(Post post) {
@@ -375,6 +379,9 @@ final class Pages {
     if (project.slug().equals(WEBSITE)) {
       links.add(a(SEARCH + "/", SEARCH_TITLE).attr("class", "first"));
     }
+    if (!project.surface().packages().isEmpty()) {
+      links.add(a(PublicTypes.path(project), "Public types"));
+    }
     if (!project.docs().isEmpty()) {
       var start = project.docs().getFirst();
       links.add(a(project.path(start), start.title()));
@@ -418,7 +425,7 @@ final class Pages {
   }
 
   private SiteRoute types(Project project) {
-    var types = new PublicTypes(project);
+    var types = surfaces.get(project.slug());
     var commit = Objects.requireNonNull(project.revision()).commit();
     var lead =
         "The "

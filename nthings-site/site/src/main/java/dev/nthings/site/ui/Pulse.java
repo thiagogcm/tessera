@@ -8,6 +8,7 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -20,7 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /// The commits of each project, week by week, as the channels of a logic analyzer.
-public record Pulse(List<Channel> channels) implements Scope {
+public record Pulse(List<Channel> channels, LocalDate today) implements Scope {
   private static final int WEEKS = 30;
   private static final int COLUMN = 10;
   private static final int HEIGHT = 24;
@@ -52,7 +53,8 @@ public record Pulse(List<Channel> channels) implements Scope {
         projects.stream()
             .filter(project -> !project.commits().isEmpty())
             .map(project -> new Channel(project.title(), weeks(project.commits(), today)))
-            .toList());
+            .toList(),
+        today);
   }
 
   private static List<Integer> weeks(List<LocalDate> commits, LocalDate today) {
@@ -99,7 +101,19 @@ public record Pulse(List<Channel> channels) implements Scope {
         .select(
             ":scope .latest",
             s -> s.textAlign(TextAlign.END).tabularNums().textColor(Tokens.TEXT_PRIMARY))
-        .select(":scope figcaption", s -> s.mt(rem(0.5)).ms(rem(4.5)));
+        .select(
+            ":scope figcaption",
+            s -> s.mb(rem(0.5)).flex().flexWrap().justifyBetween().gap(rem(0.25)))
+        .select(":scope figcaption strong", s -> s.textColor(Tokens.TEXT_PRIMARY))
+        .select(
+            ":scope input",
+            s ->
+                s.ms(rem(4.25))
+                    .inlineSize(pct(100).minus(rem(6.5)))
+                    .blockSize(rem(1.75))
+                    .accentColor(Tokens.ACCENT_PRIMARY)
+                    .cursor(Cursor.POINTER))
+        .select(":scope .cursor", s -> s.fill(Look.SIGNAL_LINE).opacity(0.28));
   }
 
   /// A level for each week, joined by upright edges. Quiet and busy weeks share the scale, so a
@@ -121,6 +135,7 @@ public record Pulse(List<Channel> channels) implements Scope {
         .ariaHidden(true)
         .attr("preserveAspectRatio", "none")
         .children(
+            Svg.rect((WEEKS - 1) * COLUMN, 0, COLUMN, HEIGHT + 2).attr("class", "cursor"),
             Svg.path(data.toString())
                 .attr("class", "wire")
                 .attr("vector-effect", "non-scaling-stroke"),
@@ -139,17 +154,35 @@ public record Pulse(List<Channel> channels) implements Scope {
         channels.stream()
             .map(channel -> channel.name() + " " + channel.total())
             .collect(Collectors.joining(", ", "Commits in the last " + WEEKS + " weeks: ", "."));
+    var dates =
+        IntStream.range(0, WEEKS)
+            .mapToObj(i -> Look.DAY.format(today.minusWeeks(WEEKS - 1L - i)))
+            .toList();
     return figure(
-        div()
-            .role(Role.IMG)
-            .ariaLabel(summary)
-            .children(
-                channels.stream()
-                    .map(channel ->
-                        div(
-                            span(channel.name()),
-                            trace(channel, Math.max(busiest, 1)),
-                            span("" + channel.weeks().getLast()).attr("class", "latest")))),
-        figcaption("Commits a week, last " + WEEKS + " weeks"));
+            figcaption(strong("Commits per week"), span("Through " + dates.getLast())),
+            div()
+                .role(Role.IMG)
+                .ariaLabel(summary)
+                .children(
+                    channels.stream()
+                        .map(channel ->
+                            div(
+                                    span(channel.name()),
+                                    trace(channel, Math.max(busiest, 1)),
+                                    span("" + channel.weeks().getLast()).attr("class", "latest"))
+                                .attr(
+                                    "data-counts",
+                                    channel.weeks().stream()
+                                        .map(String::valueOf)
+                                        .collect(Collectors.joining(","))))),
+            input(InputType.RANGE)
+                .ariaLabel("Week ending")
+                .attr("min", "0")
+                .attr("max", Integer.toString(WEEKS - 1))
+                .attr("value", Integer.toString(WEEKS - 1))
+                .attr("data-weeks", String.join(",", dates))
+                .boolAttr("hidden"))
+        .attr("data-activity", "")
+        .attr("data-step", Integer.toString(COLUMN));
   }
 }

@@ -9,15 +9,21 @@ import dev.nthings.site.examples.Card;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Scope;
+import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
+import dev.nthings.tessera.document.DocumentContext;
+import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
+import dev.nthings.tessera.document.PageScript;
 import java.util.List;
 
 /// The public types of a project, package by package. Each one opens to its declaration, what it
 /// has to do with other pages and types, and its members.
-public record Types(List<Group> groups) implements Scope {
+public record Types(List<Group> groups) implements DocumentScope {
+  private static final PageScript FILTER =
+      PageScript.fromResource("type-filter", Types.class, "/dev/nthings/site/scripts/types.js");
 
   /// One package. `title` is short, and `name` and `module` are what an import and a `requires`
   /// need.
@@ -42,6 +48,31 @@ public record Types(List<Group> groups) implements Scope {
   public void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.container(FRAME))
+        .select(
+            ":scope .filter:not([hidden])",
+            s -> s.flex().itemsCenter().flexWrap().gap(rem(0.75)).mb(rem(1.5)).styles(Look.label()))
+        .select(
+            ":scope input",
+            s ->
+                s.minInlineSize(px(0))
+                    .inlineSize(CssLength.pct(100))
+                    .border(Border.solid(px(2), Look.RULE))
+                    .fontSize(rem(1))
+                    .py(rem(0.75))
+                    .px(rem(1))
+                    .bg(Tokens.SURFACE_CARD)
+                    .textColor(Tokens.TEXT_PRIMARY))
+        .select(
+            ":scope .filter button",
+            s -> s.styles(Look.button()).py(rem(0.375)).px(rem(0.75)).bg(Tokens.SURFACE_CARD))
+        .select(":scope .filter [role=status]", s -> s.me(CssLength.auto()).tabularNums())
+        .select(":scope .permalink", s -> s.inlineBlock().mt(rem(0.75)).styles(Look.label()))
+        .select(
+            ":scope li.match",
+            s ->
+                s.bg(Tokens.SURFACE_SUBTLE)
+                    .ps(rem(0.625))
+                    .borderInlineStart(Border.solid(px(3), Look.SIGNAL_LINE)))
         .select(
             ":scope h2",
             s ->
@@ -153,8 +184,22 @@ public record Types(List<Group> groups) implements Scope {
   }
 
   @Override
-  public TagElement expand(ViewContext context) {
-    return div().children(groups.stream().map(Types::group));
+  public DocumentElement expand(DocumentContext context) {
+    context.contributeScript(FILTER);
+    var filter =
+        div(
+                input(InputType.SEARCH)
+                    .ariaLabel("Filter public types")
+                    .attr("placeholder", "Type, package or member")
+                    .attr("spellcheck", "false")
+                    .attr("autocomplete", "off"),
+                span().role(Role.STATUS),
+                button("Clear filter").attr("type", "button"))
+            .attr("class", "filter")
+            .boolAttr("hidden")
+            .boolAttr("data-search-ignore");
+    return DocumentElement.of(
+        div(filter).boolAttr("data-types").children(groups.stream().map(Types::group)));
   }
 
   private static TagElement group(Group group) {
@@ -198,6 +243,10 @@ public record Types(List<Group> groups) implements Scope {
     if (!row.members().isEmpty()) {
       open.child(ul().children(row.members().stream().map(Types::member)));
     }
+    open.child(
+        a(row.ref(), "Link to " + row.name())
+            .attr("class", "permalink")
+            .boolAttr("data-search-ignore"));
     return details(summary, open);
   }
 

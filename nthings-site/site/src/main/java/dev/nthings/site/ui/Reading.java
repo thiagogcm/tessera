@@ -7,6 +7,7 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.components.Link;
+import dev.nthings.tessera.components.ScrollProgressBar;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
@@ -26,22 +27,31 @@ public record Reading(
   /// The pages of one project, in reading order.
   public record Index(String label, List<Link> links, String current) {}
 
-  private static final Container FRAME = Container.named("reading", Container.Type.INLINE_SIZE);
+  static final Container FRAME = Container.named("reading", Container.Type.INLINE_SIZE);
 
   @Override
   public String scopeName() {
     return "reading";
   }
 
-  /// Shows the list of pages of a closed index, unless a narrow window folds it. This is not a
-  /// style of the scope because Firefox ignores `::details-content` inside `@scope`.
+  private static final CssLength INDEX_WIDTH = rem(52);
+  static final CssLength OUTLINE_WIDTH = rem(68);
+
+  /// Firefox ignores ::details-content in @scope. Each disclosure becomes a visible sidebar when
+  /// its column fits, without losing its native open state on a narrow screen.
   public static void document(ScopeStyle document) {
-    document
-        .select(
-            "details.index::details-content", s -> s.contentVisible().blockSize(CssLength.auto()))
-        .on(
-            FRAME.below(rem(52)),
-            narrow -> narrow.select("details.index:not([open])::details-content", s -> s.hidden()));
+    sidebar(document, "details.index", INDEX_WIDTH);
+    sidebar(document, "details.outline", OUTLINE_WIDTH);
+  }
+
+  private static void sidebar(ScopeStyle document, String selector, CssLength width) {
+    document.on(
+        FRAME.atLeast(width),
+        wide ->
+            wide.select(
+                    selector + "::details-content",
+                    s -> s.contentVisible().blockSize(CssLength.auto()))
+                .select(selector + " > summary", s -> s.hidden()));
   }
 
   @Override
@@ -59,9 +69,18 @@ public record Reading(
                     .rowGap(rem(1.5))
                     .styles(Look.column()))
         .select(":scope .text", s -> s.minInlineSize(zero()))
-        .select(":scope .title", s -> s.mb(rem(2.25)).maxInlineSize(rem(46)))
+        .select(":scope .title", s -> s.mb(rem(2.25)).maxInlineSize(rem(46)).overflowWrapAnywhere())
         .select(":scope > .frame:not(.indexed) .text", s -> s.fontSize(rem(1.125)).lineHeight(1.65))
-        .select(":scope .contents", s -> s.hidden())
+        .select(":scope .contents:not(:has(nav))", s -> s.hidden())
+        .on(
+            FRAME.below(INDEX_WIDTH),
+            small ->
+                small
+                    .select(":scope .index:has(+ .contents nav)", s -> s.mb(rem(-0.875)))
+                    .select(
+                        ":scope .index > nav",
+                        s -> s.maxBlockSize(CssLength.dvh(55)).overflowY(Overflow.AUTO)))
+        .select(":scope .index > nav > strong", s -> s.hidden())
         .select(
             ":scope .index > summary",
             s ->
@@ -88,7 +107,7 @@ public record Reading(
                     .fontWeight(680)
                     .shadow(Shadow.inset(zero(), zero(), zero(), Look.SIGNAL_LINE).offsetX(px(3))))
         .on(
-            FRAME.atLeast(rem(52)),
+            FRAME.atLeast(INDEX_WIDTH),
             medium ->
                 medium
                     .select(
@@ -104,10 +123,23 @@ public record Reading(
                                 .selfStart()
                                 .maxBlockSize(CssLength.dvh(100).minus(rem(6.5)))
                                 .overflowY(Overflow.AUTO))
-                    .select(":scope .index > summary", s -> s.hidden())
+                    .select(
+                        ":scope .index > nav > strong",
+                        s ->
+                            s.block()
+                                .styles(Look.label())
+                                .px(rem(0.75))
+                                .mb(rem(0.75))
+                                .fontWeight(680))
+                    .select(
+                        ":scope .index",
+                        s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.between(1, 3)))
+                    .select(
+                        ":scope .frame.indexed .text, :scope .frame.indexed .contents",
+                        s -> s.gridColumn(GridPlacement.at(2)))
                     .select(":scope .index ul", s -> s.pt(zero())))
         .on(
-            FRAME.atLeast(rem(68)),
+            FRAME.atLeast(OUTLINE_WIDTH),
             wide ->
                 wide.select(
                         ":scope > .frame",
@@ -119,9 +151,19 @@ public record Reading(
                         ":scope > .frame.indexed",
                         s -> s.gridColumns(TrackList.of(rem(12.5), GridTrack.flexible(), rem(14))))
                     .select(
+                        ":scope > .frame:not(:has(.contents nav)):not(.indexed)",
+                        s -> s.gridColumns(TrackList.of(GridTrack.minmax(zero(), rem(45)))))
+                    .select(
+                        ":scope .frame.indexed .contents", s -> s.gridColumn(GridPlacement.at(3)))
+                    .select(
+                        ":scope .frame:not(.indexed) .contents",
+                        s -> s.gridColumn(GridPlacement.at(2)))
+                    .select(
+                        ":scope .frame .text, :scope .index", s -> s.gridRow(GridPlacement.at(1)))
+                    .select(
                         ":scope .contents",
                         s ->
-                            s.block()
+                            s.gridRow(GridPlacement.at(1))
                                 .sticky()
                                 .insetBlockStart(rem(5.5))
                                 .selfStart()
@@ -149,15 +191,22 @@ public record Reading(
         links.child(li(item));
       }
       frame.child(
-          details(summary(index.label()), nav(links).ariaLabel(index.label()))
+          details(
+                  summary(index.label()),
+                  nav(strong(index.label()), links).ariaLabel(index.label()))
               .attr("class", "index")
               .boolAttr("data-search-ignore"));
     }
+    var outline =
+        DocumentElement.of(
+                div()
+                    .attr("class", "contents")
+                    .boolAttr("data-follow")
+                    .boolAttr("data-search-ignore"))
+            .child(Contents.of());
     return DocumentElement.of(div())
-        .child(
-            frame.children(
-                main,
-                DocumentElement.of(div().attr("class", "contents").attr("data-follow", ""))
-                    .child(Contents.of())));
+        .children(
+            ScrollProgressBar.of().thickness(px(3)).color(Look.SIGNAL_LINE),
+            frame.children(outline, main));
   }
 }

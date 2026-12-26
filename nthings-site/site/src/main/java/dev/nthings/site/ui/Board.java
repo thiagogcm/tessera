@@ -9,12 +9,14 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TransitionKey;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
+import dev.nthings.tessera.document.DocumentContext;
+import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
+import dev.nthings.tessera.document.PageScript;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +25,9 @@ import org.jspecify.annotations.Nullable;
 /// draws the schematic and the dark one the board, from the same routed wires.
 public record Board(
     IntoElement marking, List<String> inputs, List<Part> parts, List<Part> pages, Pulse pulse)
-    implements Scope {
+    implements DocumentScope {
+  private static final PageScript HISTORY =
+      PageScript.fromResource("activity", Board.class, "/dev/nthings/site/scripts/activity.js");
 
   /// Something the package is wired to: a project, or a page of the site. `action` is a second
   /// link.
@@ -32,16 +36,16 @@ public record Board(
   private static final Container FRAME = Container.named("board", Container.Type.INLINE_SIZE);
 
   // The routed drawing, in pixels. Rows of parts face the package across the fan of wires.
-  private static final int FAN = 304;
-  private static final int WIDTH = 400;
-  private static final int PART = 124;
-  private static final int PAGE = 80;
+  private static final int FAN = 264;
+  private static final int WIDTH = 420;
+  private static final int PART = 148;
+  private static final int PAGE = 84;
   private static final int GAP = 24;
   private static final int PIN = 16;
   private static final int PITCH = 8;
 
   /// The narrowest frame that fits the package beside its parts.
-  private static final CssLength WIDE = rem(68);
+  private static final CssLength WIDE = rem(50);
 
   private static final Keyframes PULSE =
       Keyframes.named("board-pulse")
@@ -64,7 +68,11 @@ public record Board(
   }
 
   private TagElement routing() {
-    var drawing = Svg.drawing(FAN + WIDTH, height()).ariaHidden(true).attr("class", "routing");
+    var drawing =
+        Svg.drawing(FAN + WIDTH, height())
+            .ariaHidden(true)
+            .attr("class", "routing")
+            .attr("preserveAspectRatio", "none");
     var pins = parts.size() * 4 + pages.size() * 2;
     var first = height() / 2 - (pins - 1) * PIN / 2;
     var pin = 0;
@@ -134,25 +142,28 @@ public record Board(
   }
 
   @Override
-  public TagElement expand(ViewContext context) {
+  public DocumentElement expand(DocumentContext context) {
+    context.contributeScript(HISTORY);
     var list = ol().attr("class", "parts");
     var net = new ArrayList<TagElement>();
     parts.forEach(part -> net.add(part(part, net.size(), "part")));
     pages.forEach(page -> net.add(part(page, net.size(), "part page")));
     list.children(net);
-    return section(
-            div(
-                    div(
-                            div().attr("class", "key"),
-                            h1("NThings"),
-                            marking,
-                            ul().ariaLabel("Works on").children(inputs.stream().map(t -> li(t))),
-                            div(pulse).attr("class", "pulse").boolAttr("data-search-ignore"))
-                        .attr("class", "package"),
-                    routing(),
-                    list)
-                .attr("class", "frame"))
-        .ariaLabel("NThings");
+    return DocumentElement.of(
+        section(
+                div(
+                        div(
+                                div(span("nthings.dev")).attr("class", "key").ariaHidden(true),
+                                h1("NThings"),
+                                marking,
+                                ul().ariaLabel("Works on")
+                                    .children(inputs.stream().map(t -> li(t))),
+                                div(pulse).attr("class", "pulse").boolAttr("data-search-ignore"))
+                            .attr("class", "package"),
+                        routing(),
+                        list)
+                    .attr("class", "frame"))
+            .ariaLabel("NThings"));
   }
 
   @Override
@@ -177,28 +188,39 @@ public record Board(
                     .bg(Look.PACKAGE)
                     .border(Border.solid(px(2), Look.PACKAGE_EDGE))
                     .p(CssLength.fluid(rem(1.25), CssLength.cqi(3), rem(2.25)))
-                    .pt(rem(5)))
+                    .pt(rem(3.5)))
         .select(
             ":scope .key",
             s ->
                 s.absolute()
                     .insetBlockStart(rem(1.25))
                     .insetInlineStart(rem(1.25))
-                    .inlineSize(rem(1))
-                    .blockSize(rem(1))
+                    .flex()
+                    .itemsCenter()
+                    .gap(rem(0.625))
+                    .fontFamily(Tokens.FONT_MONO)
+                    .fontSize(rem(0.75))
+                    .textColor(Tokens.TEXT_MUTED))
+        .select(
+            ":scope .key::before",
+            s ->
+                s.content(CssContent.empty())
+                    .inlineSize(rem(0.875))
+                    .blockSize(rem(0.875))
                     .rounded(Tokens.RADIUS_FULL)
-                    .border(Border.solid(px(2), Look.PACKAGE_EDGE)))
+                    .bg(Look.SIGNAL)
+                    .border(Border.solid(px(2), Look.SIGNAL_INK)))
         .select(
             ":scope h1",
             s ->
-                s.fontSize(CssLength.fluid(rem(3.25), CssLength.cqi(14), rem(6.25)))
+                s.fontSize(CssLength.fluid(rem(2), CssLength.cqi(16), rem(5)))
                     .fontStretch(125)
                     .fontWeight(760)
                     .letterSpacing(em(-0.045))
                     .lineHeight(0.95))
         .select(
             ":scope .package > ul",
-            s -> s.listStyleNone().mt(rem(2)).flex().flexCol().gap(rem(0.5)))
+            s -> s.listStyleNone().mt(rem(1.5)).flex().flexCol().gap(rem(0.5)))
         .select(
             ":scope .package > ul > li",
             s -> s.relative().styles(Look.label()).textColor(Tokens.TEXT_MUTED))
@@ -225,7 +247,7 @@ public record Board(
                             new CssImage.Stop(Look.TRACE, px(2)),
                             new CssImage.Stop(Look.TRACE, px(4)),
                             new CssImage.Stop(CssColor.transparent(), px(4)))))
-        .select(":scope .pulse", s -> s.mt(rem(2)))
+        .select(":scope .pulse", s -> s.mt(rem(1.5)))
         .select(":scope .routing", s -> s.hidden())
         .select(":scope .wire", s -> s.stroke(Look.TRACE).strokeWidth(px(2)))
         .select(":scope .pad", s -> s.fill(Look.PAD))
@@ -268,7 +290,7 @@ public record Board(
                     .lineHeight(1.4)
                     .textColor(Tokens.TEXT_MUTED)
                     .textWrap(TextWrap.PRETTY))
-        .select(":scope h2", s -> s.fontSize(rem(1.3125)))
+        .select(":scope h2", s -> s.fontSize(rem(1.375)))
         .select(":scope h2 a", s -> s.textColor(Tokens.TEXT_PRIMARY).textDecorationNone())
         .select(
             ":scope .action",
@@ -286,7 +308,7 @@ public record Board(
                     .on(State.HOVER, h -> h.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK)))
         // The whole part is the target of its link.
         .select(":scope h2 a::after", s -> s.content(CssContent.empty()).absolute().inset(px(-2)))
-        .select(":scope .body:has(a:hover, a:focus-visible)", s -> s.borderColor(Look.SIGNAL))
+        .select(":scope .body:has(a:hover, a:focus-visible)", s -> s.borderColor(Look.SIGNAL_LINE))
         .select(
             ":scope .part:has(a:hover, a:focus-visible) .glow",
             s -> s.opacity(1).strokeDashes(px(900), zero()))
@@ -305,20 +327,24 @@ public record Board(
             ":scope > .frame",
             s ->
                 s.grid()
-                    .gridColumns(TrackList.of(GridTrack.fr(1), px(FAN), px(WIDTH)))
+                    .gridColumns(TrackList.of(pct(43), pct(22), pct(35)))
                     .minBlockSize(px(height())))
-        .select(":scope .package", s -> s.gridColumn(GridPlacement.at(1)))
+        .select(
+            ":scope .package",
+            s -> s.gridColumn(GridPlacement.at(1)).justifyCenter().pt(rem(3.75)).pb(rem(1.375)))
+        .select(":scope h1", s -> s.fontSize(CssLength.min(CssLength.cqi(7.45), rem(6.125))))
         .select(
             ":scope .pulse",
-            s ->
-                s.absolute()
-                    .m(zero())
-                    .insetBlockStart(rem(1.125))
-                    .insetInlineStart(rem(3.75))
-                    .insetInlineEnd(rem(2.25)))
+            s -> s.mt(rem(2)).pt(rem(1.25)).borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope .routing",
-            s -> s.block().absolute().insetInlineEnd(zero()).insetBlockStart(zero()))
+            s ->
+                s.block()
+                    .inlineSize(pct(57))
+                    .blockSize(px(height()))
+                    .absolute()
+                    .insetInlineEnd(zero())
+                    .insetBlockStart(zero()))
         .select(
             ":scope .routing .glow",
             s ->
@@ -338,12 +364,16 @@ public record Board(
                     .gridRows(TrackList.of(GridTrack.repeat(parts.size(), px(PART)), px(PAGE)))
                     .gap(px(GAP)))
         .select(":scope .part", s -> s.p(zero()).m(zero()).colSpan(2))
+        .select(":scope .part:not(.page) h2", s -> s.pe(rem(5)))
         .select(
             ":scope .action",
-            s -> s.absolute().m(zero()).insetBlockStart(rem(0.5)).insetInlineEnd(rem(0.5)))
+            s -> s.absolute().m(zero()).insetBlockStart(rem(0.875)).insetInlineEnd(rem(0.875)))
+        .select(":scope .body p", s -> s.mt(rem(0.625)))
+        .select(":scope .part:not(.page) .body", s -> s.justifyStart().pt(rem(1.25)))
+        .select(":scope .page .body p", s -> s.mt(rem(0.1875)))
+        .select(":scope .page h2", s -> s.fontSize(rem(1.125)))
+        .select(":scope .page .body", s -> s.px(rem(0.75)).py(rem(0.5)))
         .select(":scope .part.page", s -> s.colSpan(1))
-        .select(
-            ":scope .body",
-            s -> s.blockSize(pct(100)).flex().flexCol().justifyCenter().overflow(Overflow.CLIP));
+        .select(":scope .body", s -> s.minBlockSize(pct(100)).flex().flexCol().justifyCenter());
   }
 }

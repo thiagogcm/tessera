@@ -267,7 +267,14 @@ public final class AdfBench {
   }
 
   private IntoElement form(String title, String language, String code, Wiring wiring) {
-    var block = CodeBlock.of(code).language(language).plain().scopeId(language);
+    var block =
+        CodeBlock.of(code)
+            .language(language)
+            .plain()
+            .scopeId(language)
+            .scopeStyles(BenchFrame.compactCode())
+            .scopeStyles(scope ->
+                scope.select(CodeBlock.PRE, s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO)));
     return div(
             div(
                     h3(title),
@@ -428,9 +435,7 @@ public final class AdfBench {
           .select(":scope .node ol", s -> s.listStyleNone().flex().flexWrap())
           .select(":scope .head", s -> s.flex().itemsCenter().justifyBetween().mb(rem(0.375)))
           .select(":scope .head h3", s -> s.fontSize(rem(1)))
-          .select(":scope .form", s -> s.minInlineSize(zero()).styles(BenchFrame.compactCode()))
-          .select(
-              ":scope .form > [data-scope]", s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO))
+          .select(":scope .form", s -> s.minInlineSize(zero()))
           .select(
               ":scope .opener",
               s ->

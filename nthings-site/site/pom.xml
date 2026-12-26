@@ -13,6 +13,12 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>1.65.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>dev.nthings.site</groupId>
             <artifactId>nthings-lab</artifactId>
             <version>${project.version}</version>

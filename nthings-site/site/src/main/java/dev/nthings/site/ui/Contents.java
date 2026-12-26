@@ -50,8 +50,20 @@ public final class Contents {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s -> s.relative().ps(px(8)).styles(Look.label()))
-          .select(":scope > h2", s -> s.styles(Look.label()).fontWeight(680).mb(rem(0.75)))
+          .root(s -> s.styles(Look.label()))
+          .select(
+              ":scope summary",
+              s ->
+                  s.cursor(Cursor.POINTER)
+                      .border(Border.solid(px(2), Look.RULE))
+                      .px(rem(0.875))
+                      .py(rem(0.625)))
+          .select(":scope .track", s -> s.relative().ps(px(8)))
+          .select(":scope details[open] .track", s -> s.mt(rem(0.75)))
+          .select(":scope .track > strong", s -> s.block().fontWeight(680).mb(rem(0.75)))
+          .on(
+              Reading.FRAME.below(Reading.OUTLINE_WIDTH),
+              narrow -> narrow.select(":scope .track > strong", s -> s.hidden()))
           .select(":scope ol", s -> s.listStyleNone())
           .select(
               ":scope li",
@@ -79,7 +91,7 @@ public final class Contents {
               ":scope a[aria-current]",
               s -> s.textColor(Tokens.TEXT_PRIMARY).fontWeight(680).anchorName(CURRENT))
           .select(
-              ":scope > .via",
+              ":scope .via",
               s ->
                   s.absolute()
                       .positionAnchor(CURRENT)
@@ -95,7 +107,7 @@ public final class Contents {
                       .transition(
                           Transition.of(CssDuration.ms(260), Easing.easeOut(), Animatable.INSET)
                               .whenMotionSafe()))
-          .select(":scope:has(a[aria-current]) > .via", s -> s.block());
+          .select(":scope:has(a[aria-current]) .via", s -> s.block());
     }
 
     @Override
@@ -120,7 +132,12 @@ public final class Contents {
         list.child(item.child(a(heading.target(), heading.title())));
         nested = deeper;
       }
-      return nav(h2("On this page"), list, div().attr("class", "via")).ariaLabel("On this page");
+      return nav(details(
+                  summary("On this page"),
+                  div(strong("On this page"), list, div().attr("class", "via"))
+                      .attr("class", "track"))
+              .attr("class", "outline"))
+          .ariaLabel("On this page");
     }
   }
 }

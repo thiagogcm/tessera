@@ -119,7 +119,7 @@ public final class Site {
             .withStretch(62, 125)
             .withPreload(),
         FontFace.of(Look.SANS, font("archivo-italic")).withWeight(100, 900).withItalic(),
-        FontFace.of(Look.MONO, font("martian-mono")).withWeight(100, 800).withStretch(75, 112));
+        FontFace.of(Look.MONO, font("martian-mono")).withWeight(100, 800).withStretch(75, 112.5));
   }
 
   private static Asset icon() throws IOException {

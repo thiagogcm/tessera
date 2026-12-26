@@ -2,6 +2,7 @@ package dev.nthings.site;
 
 import dev.nthings.site.content.Project;
 import dev.nthings.site.examples.Card;
+import dev.nthings.site.examples.Mark;
 import dev.nthings.site.examples.Surface;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.ui.Types;
@@ -23,6 +24,7 @@ final class PublicTypes {
   private final Map<String, Surface.Type> types = new HashMap<>();
 
   private final Map<String, String> anchors = new HashMap<>();
+  private final Map<String, Link> declarations = new HashMap<>();
 
   PublicTypes(Project project) {
     this.project = project;
@@ -31,7 +33,13 @@ final class PublicTypes {
       for (var type : group.types()) {
         types.put(type.qualifiedName(), type);
         var isFirst = taken.putIfAbsent(type.name(), type.qualifiedName()) == null;
-        anchors.put(type.qualifiedName(), isFirst ? type.name() : type.qualifiedName());
+        var anchor = isFirst ? type.name() : type.qualifiedName();
+        anchors.put(type.qualifiedName(), anchor);
+        var link = new Link(path(project) + "#" + anchor, anchor);
+        Stream.concat(Stream.of(type.card()), type.members().stream())
+            .map(Card::reference)
+            .filter(Objects::nonNull)
+            .forEach(ref -> declarations.putIfAbsent(ref.url(), link));
       }
     }
   }
@@ -44,6 +52,18 @@ final class PublicTypes {
     return types.size();
   }
 
+  /// Match exact declaration locations, since two packages can expose the same simple name and a
+  /// generic method's signature can vary with the receiver in the example.
+  List<Link> usedBy(List<Mark> marks) {
+    return marks.stream()
+        .map(mark -> mark.card().reference())
+        .filter(Objects::nonNull)
+        .map(ref -> declarations.get(ref.url()))
+        .filter(Objects::nonNull)
+        .distinct()
+        .toList();
+  }
+
   Types content() {
     var packages = project.surface().packages();
     var shared = shared(packages.stream().map(Surface.Package::name).toList());
@@ -51,9 +71,11 @@ final class PublicTypes {
         packages.stream()
             .map(group ->
                 new Types.Group(
-                    group.name().substring(shared.length()).isEmpty()
-                        ? project.title()
-                        : group.name().substring(shared.length() + 1),
+                    shared.isEmpty()
+                        ? group.name()
+                        : group.name().equals(shared)
+                            ? project.title()
+                            : group.name().substring(shared.length() + 1),
                     group.name(),
                     group.module(),
                     group.about(),
@@ -85,14 +107,18 @@ final class PublicTypes {
   }
 
   /// The package that all of `names` are in, or are.
-  private static String shared(List<String> names) {
+  static String shared(List<String> names) {
     var shared = names.getFirst();
     while (true) {
       var at = shared;
       if (names.stream().allMatch(name -> (name + ".").startsWith(at + "."))) {
         return at;
       }
-      shared = shared.substring(0, Math.max(0, shared.lastIndexOf('.')));
+      int dot = shared.lastIndexOf('.');
+      if (dot < 0) {
+        return "";
+      }
+      shared = shared.substring(0, dot);
     }
   }
 

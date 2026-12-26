@@ -27,10 +27,19 @@ Then, here, with the GraalVM and Binaryen that [browser rendering](../docs/brows
 ```sh
 just lab      # compile the benches to WebAssembly, a few minutes
 just serve    # build the site and serve it at http://localhost:8080
-just test     # run every test
+just test     # run Java and Worker tests
 ```
 
 `just site` clones the documented projects from GitHub into `site/target/sources`. With `just site --local <dir>`, an absolute path, it reads `origin/main` of the clones in that directory instead.
+
+To exercise the published files, install Chromium and Firefox with `just browsers` at the Tessera root. Run `just site` and then `just browser-test` from this directory. The test starts a local HTTP server, follows a compiled example into the public API, and starts all three real WebAssembly images in each browser. It expects the otlp4j transport guide and the `OtlpClient.flush` method.
+
+## Exploring the site
+
+- The front page draws 30 weeks of Git activity. Move the slider to compare projects for a week ending on the displayed date. The build uses full Git history, so a shallow local clone will undercount earlier weeks.
+- On a phone, open the project index or **On this page** above the article. On wider screens each becomes a sidebar as soon as it fits.
+- **Wrap** keeps long examples within the column. **Copy** reads the source lines, independent of wrapping and annotations. The API links below a compiled example use declaration locations to find the public types behind its names and methods.
+- On **Public types**, try `OtlpClient flush`. Search terms can match across the package, type and a member. Matching members open in place. Clear the filter to restore the previous disclosure state, or follow a type link to open the full declaration. Filtering uses the published page and never downloads Lucene.
 
 ## The otlp4j bench
 

@@ -10,9 +10,9 @@ import dev.nthings.tessera.internal.css.Tint;
 /// @param <SELF> concrete element or style builder type
 interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
-  /// Applies the font family, size, weight, line height, and tracking of `typography`.
+  /// Applies only the text properties set by `typography`.
   default SELF typography(Typography typography) {
-    typography.writeTo(declarations(this));
+    typography.configure(declarations(this));
     return self();
   }
 
@@ -36,9 +36,27 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_FAMILY, "inherit");
   }
 
-  /// `font-weight`, such as 400 or 600.
+  /// `font-weight`, from 1 to 1000, such as 400 or 600.
   default SELF fontWeight(int weight) {
+    if (weight < 1 || weight > 1000) {
+      throw new IllegalArgumentException("Font weight must be from 1 to 1000: " + weight);
+    }
     return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
+  }
+
+  /// `font-optical-sizing`, for fonts with an optical size axis.
+  default SELF opticalSizing(OpticalSizing sizing) {
+    return put(this, CssProperty.FONT_OPTICAL_SIZING, sizing);
+  }
+
+  /// Sets the complete `font-variation-settings` list, replacing any earlier axes.
+  default SELF fontAxes(OpenType.Axis first, OpenType.Axis... rest) {
+    return put(this, CssProperty.FONT_VARIATION_SETTINGS, first, rest);
+  }
+
+  /// Sets the complete `font-feature-settings` list, replacing any earlier features.
+  default SELF fontFeatures(OpenType.Feature first, OpenType.Feature... rest) {
+    return put(this, CssProperty.FONT_FEATURE_SETTINGS, first, rest);
   }
 
   /// `font-variant-numeric: tabular-nums`: equal-width digits, so columns of numbers line up.
@@ -46,8 +64,11 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_VARIANT_NUMERIC, "tabular-nums");
   }
 
-  /// A unitless line height, a multiple of the font size.
+  /// A unitless line height, a finite, nonnegative multiple of the font size.
   default SELF lineHeight(double multiple) {
+    if (!Double.isFinite(multiple) || multiple < 0) {
+      throw new IllegalArgumentException("Line height must be finite and nonnegative: " + multiple);
+    }
     return lineHeight(CssNumber.of(multiple));
   }
 

@@ -73,20 +73,20 @@ final class OverviewPage {
             .scopeId("pipeline")
             .scopeStyles(scope ->
                 scope
-                    .select(ContentTabs.TAB_LIST, s -> s.p(Tokens.SPACE_2))
-                    .select(
+                    .part(ContentTabs.TAB_LIST, s -> s.p(Tokens.SPACE_2))
+                    .part(
                         ContentTabs.TAB,
                         s ->
                             s.rounded(Tokens.RADIUS_FULL)
                                 .border(Border.solid(CssLength.px(1), CssColor.transparent())))
-                    .select(
+                    .part(
                         ContentTabs.SELECTED_TAB,
                         s ->
                             s.bg(Tokens.SURFACE_CARD)
                                 .borderColor(Tokens.ACCENT_TEXT)
                                 .textColor(Tokens.ACCENT_TEXT)
                                 .on(Media.FORCED_COLORS, f -> f.underline()))
-                    .select(ContentTabs.UNDERLINE, s -> s.hidden()))
+                    .part(ContentTabs.UNDERLINE, s -> s.hidden()))
             .tab(
                 "expand",
                 "1. Expand",

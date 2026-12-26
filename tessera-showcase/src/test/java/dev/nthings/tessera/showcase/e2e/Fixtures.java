@@ -33,6 +33,8 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.OpenType;
+import dev.nthings.tessera.css.OpticalSizing;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
@@ -43,8 +45,9 @@ import java.util.List;
 import java.util.Map;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
-/// right-to-left content, fragment ids with unusual characters, and two densities of one theme.
-/// Each is published at `/fixtures/<name>/`, with its stylesheet and scripts under `/assets/`.
+/// right-to-left content, fragment ids with unusual characters, inherited font settings, and two
+/// densities of one theme. Each is published at `/fixtures/<name>/`, with its stylesheet and
+/// scripts under `/assets/`.
 final class Fixtures {
 
   /// Names of the fragment targets on the `ids` fixture, as authored.
@@ -60,6 +63,7 @@ final class Fixtures {
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
+    sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
     sites.put(
         "density-compact",
@@ -85,22 +89,35 @@ final class Fixtures {
     var command =
         CodeBlock.of("tool init")
             .plain()
-            .scopeStyles(scope -> scope.select(CodeBlock.LINE, s -> s.px(CssLength.px(9))));
+            .scopeStyles(scope -> scope.part(CodeBlock.LINE, s -> s.px(CssLength.px(9))));
     var inner = ContentTabs.of("Inner").tab("read", "Read", p("Details"));
     var tabs =
         ContentTabs.of("Outer")
             .scopeStyles(scope ->
                 scope
-                    .select(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
-                    .select(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
-                    .select(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
-                    .select(CodeBlock.LINE, s -> s.px(CssLength.px(44))))
+                    .part(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
+                    .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
+                    .part(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
+                    .select(":scope .code-line", s -> s.px(CssLength.px(44))))
             .tab("init", "Init", command)
             .tab("more", "More", Icon.stroked(16, Icon.circle(12, 12, 8)), inner);
     return DocumentElement.of(main().children(h1("Compact controls"), search.triggerIcon()))
         .child(TableOfContents.of("Contents").initiallyCollapsed())
         .child(Section.of("setup", "Setup").child(tabs))
         .child(Documents.deferred(search, 10));
+  }
+
+  private static DocumentElement fontSettingsPage() {
+    return DocumentElement.of(
+        main()
+            .fontStretch(90)
+            .opticalSizing(OpticalSizing.NONE)
+            .fontAxes(new OpenType.Axis("GRAD", 50))
+            .fontFeatures(new OpenType.Feature("ss01", 1))
+            .children(
+                h1("Font settings"),
+                Button.of("Save"),
+                Field.of("Name", Forms.input("name", InputType.TEXT))));
   }
 
   private static CompiledSite indexedSearch() {
@@ -214,7 +231,13 @@ final class Fixtures {
                     .headingLevel(2)
                     .bodyText("Ready to publish.")
                     .actions(Button.of("Publish")),
-                Field.of("Release name", Forms.input("release", InputType.TEXT))));
+                Field.of("Release name", Forms.input("release", InputType.TEXT)),
+                section()
+                    .theme(Theme.defaults().with(Tokens.DENSITY, CssNumber.of(0.5)))
+                    .children(
+                        Button.of("Preview"),
+                        section().theme(Theme.defaults()).child(Button.of("Reset density"))),
+                Button.of("Cancel")));
   }
 
   private static TagElement tallSection(ElementRef ref, String title) {

@@ -12,11 +12,14 @@ import dev.nthings.tessera.wasm.FetchResult;
 import dev.nthings.tessera.wasm.LiveContent;
 import dev.nthings.tessera.wasm.LiveContext;
 import dev.nthings.tessera.wasm.LiveElement;
+import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.HexFormat;
+import java.util.zip.CRC32;
 
 /// Browser services through element references: focus return, scrolling, text selection, the
-/// clipboard, dialogs, popovers, media, timers and text requests, each surviving updates and
-/// released when the root closes.
+/// clipboard, dialogs, popovers, media, timers and requests, each surviving updates and released
+/// when the root closes.
 final class ServicesDemo {
   private final ElementRef draft = ElementRef.scoped("draft");
   private final ElementRef dialog = ElementRef.scoped("dialog");
@@ -132,6 +135,12 @@ final class ServicesDemo {
             Ui.button(
                 "Load missing page",
                 () -> host.fetchText("/missing", result -> status = formatFetch(result))),
+            Ui.button(
+                "Load bytes",
+                () -> host.fetchBytes("/bytes.bin", result -> status = formatFetch(result))),
+            Ui.button(
+                "Load missing bytes",
+                () -> host.fetchBytes("/missing", result -> status = formatFetch(result))),
             Ui.button("Close services root", root::close))
         .child(
             Elements.p()
@@ -142,11 +151,23 @@ final class ServicesDemo {
         .child(Elements.div().blockSize(CssLength.dvh(50)));
   }
 
-  private static String formatFetch(FetchResult result) {
+  private static String formatFetch(FetchResult<?> result) {
     return switch (result) {
-      case FetchResult.Ok ok -> "Loaded: " + ok.body();
-      case FetchResult.HttpError error -> "Failed with HTTP " + error.status();
-      case FetchResult.NetworkError error -> "Failed: " + error.message();
+      case FetchResult.Ok<?> ok when ok.body() instanceof byte[] bytes ->
+          "Loaded %d bytes, CRC-32 %s".formatted(bytes.length, checksum(bytes));
+      case FetchResult.Ok<?> ok -> "Loaded: " + ok.body();
+      case FetchResult.HttpError<?> error -> "Failed with HTTP " + error.status();
+      case FetchResult.NetworkError<?> error -> "Failed: " + error.message();
     };
+  }
+
+  /// Adds the bytes in the three ways that a `CRC32` takes them.
+  private static String checksum(byte[] bytes) {
+    var half = bytes.length / 2;
+    var checksum = new CRC32();
+    checksum.update(bytes[0]);
+    checksum.update(bytes, 1, half - 1);
+    checksum.update(ByteBuffer.wrap(bytes, half, bytes.length - half));
+    return HexFormat.of().toHexDigits((int) checksum.getValue());
   }
 }

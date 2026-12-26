@@ -178,7 +178,7 @@ public final class Card extends BuiltinScope<Card> {
         .select(":scope:has(.card-link:focus-visible)", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
         .select(":scope:has(.card-link:hover)", s -> s.bg(Tokens.SURFACE_SUBTLE))
         .select(
-            ":scope:has(.card-link) :is(a:not(.card-link),button,input,select,textarea)",
+            ":scope[data-stretched-link] :is(a:not(.card-link),button,input,select,textarea)",
             s -> s.relative().zIndex(1))
         .select(
             ":scope:has(> input:checked)",
@@ -236,6 +236,11 @@ public final class Card extends BuiltinScope<Card> {
 
     // Region 2: header; <hgroup> when there is a description.
     if (!title.isEmpty()) {
+      // Firefox can miss the descendant stacking rule when :has(.card-link) first
+      // matches during parsing. Make the root's interaction known before its children.
+      if (current instanceof StretchedLink) {
+        root.attr("data-stretched-link", "");
+      }
       var heading =
           Elements.el(HtmlTag.heading(headingLevel))
               .textWrap(TextWrap.BALANCE)

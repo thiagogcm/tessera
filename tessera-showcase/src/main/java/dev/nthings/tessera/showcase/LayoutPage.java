@@ -9,6 +9,11 @@ import static dev.nthings.tessera.core.Elements.s;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.core.Elements.u;
+import static dev.nthings.tessera.css.Layout.center;
+import static dev.nthings.tessera.css.Layout.cluster;
+import static dev.nthings.tessera.css.Layout.sidebar;
+import static dev.nthings.tessera.css.Layout.stack;
+import static dev.nthings.tessera.css.Layout.switcher;
 
 import dev.nthings.tessera.components.Badge;
 import dev.nthings.tessera.components.Button;
@@ -26,7 +31,11 @@ import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridAreas;
+import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -45,11 +54,14 @@ final class LayoutPage {
         "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
             + "callouts, badges, and inline formatting.",
         grid(),
+        namedTracks(),
+        areas(),
         cards(),
         prose(),
         lists(),
         callouts(),
         badges(),
+        intrinsic(),
         formatting());
   }
 
@@ -79,6 +91,63 @@ final class LayoutPage {
         .code(
             "Grid.autoFit(rem(10), a, b, c, d).gap(rem(0.75));",
             "Grid.columns(3, Grid.cell(2, 1, wide), Grid.cell(1, 2, tall), c, d).gap(rem(0.75));");
+  }
+
+  private static Demo namedTracks() {
+    var columns =
+        NamedTracks.of("project", GridTrack.flexible())
+            .then("build", GridTrack.flexible())
+            .then("test", GridTrack.flexible());
+    return Demo.of("named-tracks", "Named tracks")
+        .summary(
+            "The result spans both checks. The columns share a boundary even as the grid resizes.")
+        .features("named grid lines", "grid-column")
+        .example(
+            div()
+                .grid()
+                .gridColumns(columns)
+                .gap(Tokens.SPACE_2)
+                .overflowWrapAnywhere()
+                .children(
+                    Demo.tile("Project").gridColumn(columns.track("project")),
+                    Demo.tile("Build").gridColumn(columns.track("build")),
+                    Demo.tile("Test").gridColumn(columns.track("test")),
+                    Demo.tile("Release").gridColumn(columns.track("project")),
+                    Demo.tile("All checks passed").gridColumn(columns.span("build", "test"))))
+        .code(
+            "var columns = NamedTracks.of(\"project\", GridTrack.flexible())",
+            "    .then(\"build\", GridTrack.flexible()).then(\"test\", GridTrack.flexible());",
+            "grid.gridColumns(columns);",
+            "result.gridColumn(columns.span(\"build\", \"test\"));");
+  }
+
+  private static Demo areas() {
+    var frame = Container.named("edition", Container.Type.INLINE_SIZE);
+    var wide = GridAreas.of("cover story", "cover credits");
+    var narrow = wide.reflow("cover", "story", "credits");
+    return Demo.of("grid-areas", "Grid areas")
+        .summary(
+            "The cover spans both rows when the edition has room. The same three elements stack in a narrow column.")
+        .features("grid-template-areas", "@container")
+        .example(
+            div()
+                .container(frame)
+                .child(
+                    div()
+                        .grid()
+                        .gridAreas(wide)
+                        .gap(Tokens.SPACE_2)
+                        .on(frame.below(CssLength.rem(30)), s -> s.gridAreas(narrow))
+                        .children(
+                            Demo.tile("Cover art").styles(wide.area("cover")),
+                            Demo.tile("Lead story").styles(wide.area("story")),
+                            Demo.tile("Contributors").styles(wide.area("credits")))))
+        .code(
+            "var wide = GridAreas.of(\"cover story\", \"cover credits\");",
+            "var narrow = wide.reflow(\"cover\", \"story\", \"credits\");",
+            "div().grid().gridAreas(wide)",
+            "    .on(frame.below(rem(30)), s -> s.gridAreas(narrow))",
+            "    .children(cover.styles(wide.area(\"cover\")), story.styles(wide.area(\"story\")), credits.styles(wide.area(\"credits\")));");
   }
 
   private static Demo cards() {
@@ -229,7 +298,37 @@ final class LayoutPage {
   }
 
   private static TagElement badgeRow(IntoElement... badges) {
-    return div().flex().flexWrap().itemsCenter().gap(CssLength.rem(0.5)).children(badges);
+    return div().styles(cluster(CssLength.rem(0.5))).children(badges);
+  }
+
+  private static Demo intrinsic() {
+    var gap = CssLength.px(12);
+    var frame = sidebar(CssLength.px(144), CssLength.px(268), gap);
+    var steps = switcher(CssLength.px(424), gap);
+    return Demo.of("intrinsic", "Intrinsic layouts")
+        .summary("Both rows stack when the space inside this example falls below 424 pixels.")
+        .features("flex-basis", "flex-wrap", "round()")
+        .example(
+            div()
+                .styles(center(CssLength.rem(42)))
+                .styles(stack(gap))
+                .children(
+                    div()
+                        .styles(frame)
+                        .children(
+                            Demo.tile("Outline").styles(frame.side()),
+                            Demo.tile("Chapter notes").styles(frame.content())),
+                    div()
+                        .styles(steps)
+                        .children(
+                            Demo.tile("Draft").styles(steps.item()),
+                            Demo.tile("Edit").styles(steps.item()),
+                            Demo.tile("Print").styles(steps.item()))))
+        .code(
+            "var frame = Layout.sidebar(px(144), px(268), px(12));",
+            "div().styles(frame).children(outline.styles(frame.side()), notes.styles(frame.content()));",
+            "var steps = Layout.switcher(px(424), px(12));",
+            "div().styles(steps).children(a.styles(steps.item()), b.styles(steps.item()), c.styles(steps.item()));");
   }
 
   private static Demo formatting() {

@@ -110,7 +110,7 @@ final class Pages {
   ///
   /// @param index what the search page searches
   /// @param related sections to read next, by the path of the page they are for
-  record Findings(String index, Map<String, List<Related>> related) {}
+  record Findings(byte[] index, Map<String, List<Related>> related) {}
 
   /// Without `findings`, the search page has only its heading, and no page has related sections.
   Pages(Library library, Shell shell, Trial.Labs labs, @Nullable Findings findings) {

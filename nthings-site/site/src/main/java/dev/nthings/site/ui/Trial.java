@@ -58,10 +58,9 @@ public record Trial(
   }
 
   /// Lucene on this site. `index` is what [SearchIndex#write] made of it, and is downloaded too.
-  public static Trial lucene(Labs labs, String index) {
+  public static Trial lucene(Labs labs, byte[] index) {
     var opened = SearchIndex.read(index);
-    // Its Base64 text holds three bytes in four characters.
-    var megabytes = labs.lucene().megabytes() + index.length() * 3 / 4 / 1e6;
+    var megabytes = labs.lucene().megabytes() + index.length / 1e6;
     return new Trial(
         "search-bench",
         SearchBench.VIEW,

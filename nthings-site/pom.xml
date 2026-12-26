@@ -24,7 +24,6 @@
         <adf4j.version>2.0.0-SNAPSHOT</adf4j.version>
         <otlp4j.version>0.1.0-SNAPSHOT</otlp4j.version>
         <lucene.version>10.6.1</lucene.version>
-        <webimage.version>25.6.5.1</webimage.version>
         <slf4j.version>2.0.20</slf4j.version>
         <jspecify.version>1.0.1</jspecify.version>
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
@@ -98,12 +97,6 @@
                 <groupId>org.apache.lucene</groupId>
                 <artifactId>lucene-queries</artifactId>
                 <version>${lucene.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.graalvm.sdk</groupId>
-                <artifactId>nativeimage</artifactId>
-                <version>${webimage.version}</version>
-                <scope>provided</scope>
             </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>

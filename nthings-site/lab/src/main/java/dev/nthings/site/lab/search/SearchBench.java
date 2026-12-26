@@ -41,7 +41,7 @@ public final class SearchBench {
   public static final String VIEW = "search";
 
   /// Where the page finds the index.
-  public static final String INDEX = "/search/index.txt";
+  public static final String INDEX = "/search/index.bin";
 
   /// Queries that show a word with other endings, a mistake, a Java name and a question.
   private static final List<String> SAMPLES =
@@ -94,7 +94,7 @@ public final class SearchBench {
   // --- State --------------------------------------------------------------------------------
 
   private void load(Host host) {
-    host.fetchText(
+    host.fetchBytes(
         INDEX,
         result -> {
           if (result instanceof FetchResult.Ok(var file)) {

@@ -93,7 +93,7 @@ public final class Site {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
     if (findings != null) {
-      assets.add(Asset.text(SearchBench.INDEX, findings.index()));
+      assets.add(Asset.of(SearchBench.INDEX, findings.index()));
     }
     var site =
         SiteDefinition.of(new Pages(library, shell, labs, findings).routes())

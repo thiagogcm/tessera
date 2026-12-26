@@ -319,7 +319,7 @@ class SiteTest {
     var bench = Objects.requireNonNull(search.getElementById("search-bench"));
     var result = bench.select(".results > li");
 
-    assertThat(site.assets()).containsKey("/search/index.txt");
+    assertThat(site.assets()).containsKey("/search/index.bin");
     assertThat(bench.select(".typed").eachText()).containsExactly("sampled", "traces");
     assertThat(bench.select(".stem").eachText()).containsExactly("sampl", "trace");
     assertThat(result.select("h3 a").eachAttr("href")).containsExactly("/projects/otlp4j/");

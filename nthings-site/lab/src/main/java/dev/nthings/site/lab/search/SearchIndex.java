@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -86,12 +85,10 @@ public final class SearchIndex {
 
   // --- The file -----------------------------------------------------------------------------
 
-  /// An index of `entries`, as text that [#read(String)] takes back.
-  public static String write(List<Entry> entries) {
-    var settings = new IndexWriterConfig(Terms.OF_SITE).setUseCompoundFile(false);
-    settings.getMergePolicy().setNoCFSRatio(0);
+  /// An index of `entries`, in one file that [#read(byte\[\])] takes back.
+  public static byte[] write(List<Entry> entries) {
     try (var directory = new ByteBuffersDirectory()) {
-      try (var writer = new IndexWriter(directory, settings)) {
+      try (var writer = new IndexWriter(directory, new IndexWriterConfig(Terms.OF_SITE))) {
         for (var entry : entries) {
           var document = new Document();
           document.add(new StoredField(KIND, entry.kind().name()));
@@ -103,15 +100,15 @@ public final class SearchIndex {
         }
         writer.forceMerge(1);
       }
-      return Base64.getEncoder().encodeToString(Archive.of(directory));
+      return Archive.pack(directory);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
   }
 
-  public static SearchIndex read(String file) {
+  public static SearchIndex read(byte[] file) {
     try {
-      var leaves = DirectoryReader.open(new Archive(Base64.getDecoder().decode(file))).leaves();
+      var leaves = DirectoryReader.open(Archive.unpack(file)).leaves();
       if (leaves.isEmpty()) {
         throw new IllegalArgumentException("The index is empty");
       }

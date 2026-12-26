@@ -45,11 +45,6 @@
             <groupId>org.apache.lucene</groupId>
             <artifactId>lucene-queries</artifactId>
         </dependency>
-        <!-- The annotations that replace JDK methods in an image, which carries them itself. -->
-        <dependency>
-            <groupId>org.graalvm.sdk</groupId>
-            <artifactId>nativeimage</artifactId>
-        </dependency>
         <!-- otlp4j logs through SLF4J, and the page has nobody to read its log. -->
         <dependency>
             <groupId>org.slf4j</groupId>

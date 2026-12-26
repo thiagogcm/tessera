@@ -44,10 +44,8 @@ On the JVM, the same gateway runs in the tests and writes the first state of the
 
 The build compiles the site, writes an index of the sections and public types it found, and compiles the site again with the index and with the answer to one query. The page downloads the image and the index when the visitor starts them. Text inside an element with `data-search-ignore`, such as the bar of the page, is in neither search.
 
-Four things make Lucene work in a browser image, all in `dev.nthings.site.lab.search`:
+The index is one binary file, which `Archive` packs and unpacks. Two things make Lucene work in a browser image, both in `dev.nthings.site.lab.search`:
 
-- `Archive` reads the index from one file and computes its checksums, because `java.util.zip.CRC32` does not work there. For the same reason, the index has no compound files.
-- `ZipUtilsTarget` keeps the image from asking for the native zip library.
 - `Terms` creates the attributes of a token without reflection.
 - `SearchIndex` collects the results itself, because the shortcut of `IndexSearcher` uses threads in a way the browser does not have.
 

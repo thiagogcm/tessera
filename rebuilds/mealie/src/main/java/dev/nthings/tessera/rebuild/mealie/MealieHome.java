@@ -58,10 +58,8 @@ final class MealieHome {
         div()
             .children(
                 h1()
-                    .fontSize(CssLength.px(48))
+                    .typography(MealieTheme.DISPLAY)
                     .on(PAGE.below(CssLength.px(380)), s -> s.fontSize(CssLength.px(38)))
-                    .fontWeight(700)
-                    .lineHeight(1)
                     .mb(CssLength.px(15))
                     .text("Mealie documentation"),
                 p()
@@ -73,8 +71,7 @@ final class MealieHome {
                     .text("Self-hosted recipe management and meal planning"),
                 p()
                     .textColor(Tokens.TEXT_MUTED)
-                    .fontSize(CssLength.px(16))
-                    .lineHeight(1.75)
+                    .typography(MealieTheme.BODY)
                     .maxInlineSize(CssLength.px(510))
                     .mb(CssLength.px(32))
                     .text(
@@ -188,8 +185,7 @@ final class MealieHome {
             .flex()
             .itemsCenter()
             .gap(CssLength.px(8))
-            .fontSize(CssLength.px(18))
-            .fontWeight(600)
+            .typography(MealieTheme.CARD_TITLE)
             .child(span().text(title));
     if (recommended) {
       heading.child(Badge.of("Default").pill());
@@ -259,10 +255,9 @@ final class MealieHome {
     var copy =
         div()
             .children(
-                h3().fontSize(CssLength.px(27)).fontWeight(600).mb(CssLength.px(12)).text(title),
+                h3().typography(MealieTheme.HIGHLIGHT).mb(CssLength.px(12)).text(title),
                 p().textColor(Tokens.TEXT_MUTED)
-                    .fontSize(CssLength.px(16))
-                    .lineHeight(1.75)
+                    .typography(MealieTheme.BODY)
                     .mb(CssLength.px(16))
                     .text(text),
                 MealieUi.external(href, link)
@@ -384,8 +379,8 @@ final class MealieHome {
                 .rounded(CssLength.px(4))
                 .bg(MealieTheme.ORANGE.mixTransparent(10))
                 .child(MealieUi.brandIcon(icon, 19)),
-            h3().fontSize(CssLength.px(14)).fontWeight(600).mb(CssLength.px(6)).text(title),
-            p().textColor(Tokens.TEXT_MUTED).fontSize(CssLength.px(14)).lineHeight(1.7).text(text));
+            h3().typography(MealieTheme.FEATURE_TITLE).mb(CssLength.px(6)).text(title),
+            p().textColor(Tokens.TEXT_MUTED).typography(MealieTheme.CAPTION).text(text));
   }
 
   private static TagElement imports() {
@@ -525,8 +520,7 @@ final class MealieHome {
         .rounded(CssLength.px(16))
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .bg(Tokens.SURFACE_CARD)
-        .fontSize(CssLength.px(14))
-        .fontWeight(500)
+        .typography(MealieTheme.CHIP)
         .text(label);
   }
 
@@ -540,8 +534,7 @@ final class MealieHome {
         .rounded(CssLength.px(16))
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .bg(Tokens.SURFACE_CARD)
-        .fontSize(CssLength.px(14))
-        .fontWeight(500)
+        .typography(MealieTheme.CHIP)
         .children(MealieUi.brandIcon(icon, 14), span().text(label));
   }
 
@@ -554,8 +547,7 @@ final class MealieHome {
         .mb(CssLength.px(32))
         .child(
             h2()
-                .fontSize(CssLength.px(30))
-                .fontWeight(600)
+                .typography(MealieTheme.HEADING)
                 .mb(CssLength.px(8))
                 .textWrap(TextWrap.BALANCE)
                 .text(title));

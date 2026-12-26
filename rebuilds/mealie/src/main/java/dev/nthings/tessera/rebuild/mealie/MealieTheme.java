@@ -5,6 +5,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Typography;
 
 /// Mealie colors and type. Brand orange is `#e58325`; accent tokens are darkened to WCAG AA.
 final class MealieTheme {
@@ -23,6 +24,17 @@ final class MealieTheme {
   static final CssColor MUTED_DARK = CssColor.srgb(0xb0b0b0);
   static final CssLength GRID = CssLength.px(1280);
   static final CssLength CONTENT = CssLength.px(1220);
+
+
+  static final Typography DISPLAY = Typography.empty().size(CssLength.px(48)).weight(700).lineHeight(1);
+  static final Typography HEADING = Typography.empty().size(CssLength.px(30)).weight(600);
+  static final Typography CARD_TITLE = HEADING.size(CssLength.px(18));
+  static final Typography HIGHLIGHT = HEADING.size(CssLength.px(27));
+  static final Typography FEATURE_TITLE = HEADING.size(CssLength.px(14));
+  static final Typography BODY = Typography.of(Tokens.FONT_BODY).size(CssLength.px(16)).lineHeight(1.75);
+  static final Typography ARTICLE = BODY.size(CssLength.px(15)).lineHeight(1.8);
+  static final Typography CAPTION = BODY.size(CssLength.px(14)).lineHeight(1.7);
+  static final Typography CHIP = Typography.empty().size(CssLength.px(14)).weight(500);
 
   private MealieTheme() {}
 

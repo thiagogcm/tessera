@@ -93,8 +93,7 @@ final class MealieDocs {
           DocumentElement.of(
                   article()
                       .attr("class", "introduction")
-                      .fontSize(CssLength.px(15))
-                      .lineHeight(1.8)
+                      .typography(MealieTheme.ARTICLE)
                       .textColor(Tokens.TEXT_PRIMARY))
               .child(markdown.body());
       return DocumentElement.of(frame)

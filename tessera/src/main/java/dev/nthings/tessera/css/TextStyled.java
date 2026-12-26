@@ -36,8 +36,11 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_FAMILY, "inherit");
   }
 
-  /// `font-weight`, such as 400 or 600.
+  /// `font-weight`, from 1 to 1000, such as 400 or 600.
   default SELF fontWeight(int weight) {
+    if (weight < 1 || weight > 1000) {
+      throw new IllegalArgumentException("Font weight must be from 1 to 1000: " + weight);
+    }
     return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
   }
 
@@ -61,8 +64,11 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_VARIANT_NUMERIC, "tabular-nums");
   }
 
-  /// A unitless line height, a multiple of the font size.
+  /// A unitless line height, a finite, nonnegative multiple of the font size.
   default SELF lineHeight(double multiple) {
+    if (!Double.isFinite(multiple) || multiple < 0) {
+      throw new IllegalArgumentException("Line height must be finite and nonnegative: " + multiple);
+    }
     return lineHeight(CssNumber.of(multiple));
   }
 

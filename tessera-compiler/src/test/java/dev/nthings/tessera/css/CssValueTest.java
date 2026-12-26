@@ -242,6 +242,11 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontStretch(-1));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new Declarations().fontStretch(Double.NaN));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontWeight(0));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontWeight(1001));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().lineHeight(-1));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new Declarations().lineHeight(Double.NaN));
   }
 
   static Stream<Arguments> validHexColors() {

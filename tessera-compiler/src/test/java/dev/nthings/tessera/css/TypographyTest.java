@@ -51,6 +51,15 @@ class TypographyTest {
   }
 
   @Test
+  void stylesWithTheSameValuesAreEqual() {
+    var style = Typography.empty().weight(600).tracking(CssLength.em(-0.02));
+    var same = Typography.empty().tracking(CssLength.em(-0.02)).weight(400).weight(600);
+    assertThat(same).isEqualTo(style).hasSameHashCodeAs(style);
+    assertThat(style.weight(500)).isNotEqualTo(style);
+    assertThat(style).hasToString("font-weight:600;letter-spacing:-0.02em");
+  }
+
+  @Test
   void validatesLiteralSettingsAtConstruction() {
     assertThatIllegalArgumentException().isThrownBy(() -> Typography.empty().weight(1001));
     assertThatIllegalArgumentException().isThrownBy(() -> Typography.empty().lineHeight(-1));

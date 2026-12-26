@@ -1,10 +1,11 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import org.jspecify.annotations.Nullable;
 
 /// An immutable text style. Start with [#of(FontStack)] or [#empty()] and keep the result of each
-/// call. Unspecified properties follow the cascade. Use [Styled#typography(Typography)] or pass the
-/// style directly wherever a [StyleBlock] is accepted.
+/// call. Unspecified properties follow the cascade. Styles that set the same values are equal. Use
+/// [Styled#typography(Typography)] or pass the style directly wherever a [StyleBlock] is accepted.
 @CheckReturnValue
 public final class Typography implements StyleBlock {
   private static final Typography EMPTY = new Typography(new Declarations());
@@ -51,9 +52,6 @@ public final class Typography implements StyleBlock {
 
   /// Sets the numeric font weight, between 1 and 1000.
   public Typography weight(int weight) {
-    if (weight < 1 || weight > 1000) {
-      throw new IllegalArgumentException("Expected a font weight from 1 to 1000");
-    }
     return with(s -> s.fontWeight(weight));
   }
 
@@ -62,12 +60,9 @@ public final class Typography implements StyleBlock {
     return with(s -> s.fontStretch(percent));
   }
 
-  /// Sets unitless line height.
+  /// Sets unitless line height, a finite, nonnegative multiple of the font size.
   public Typography lineHeight(double multiple) {
-    if (!Double.isFinite(multiple) || multiple < 0) {
-      throw new IllegalArgumentException("Expected a finite nonnegative line height");
-    }
-    return lineHeight(CssNumber.of(multiple));
+    return with(s -> s.lineHeight(multiple));
   }
 
   /// Sets unitless line height from a number or token.
@@ -103,5 +98,21 @@ public final class Typography implements StyleBlock {
   @Override
   public void configure(Declarations style) {
     style.mergeFrom(settings);
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return other instanceof Typography typography && typography.toString().equals(toString());
+  }
+
+  @Override
+  public int hashCode() {
+    return toString().hashCode();
+  }
+
+  /// The declarations this style writes, as CSS.
+  @Override
+  public String toString() {
+    return settings.toCssBlockBody();
   }
 }

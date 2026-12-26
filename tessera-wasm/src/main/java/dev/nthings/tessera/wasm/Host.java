@@ -1,6 +1,7 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.ElementRef;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -125,21 +126,33 @@ public final class Host {
   /// [FetchResult.Ok] on a 2xx status, [FetchResult.HttpError] on a non-2xx HTTP response, or
   /// [FetchResult.NetworkError] when no response was received. Cancelling the request or disposing
   /// its owner aborts it without invoking `onResult`.
-  public Cancellable fetchText(String url, Consumer<FetchResult> onResult) {
+  public Cancellable fetchText(String url, Consumer<FetchResult<String>> onResult) {
+    return fetch(url, false, body -> body, onResult);
+  }
+
+  /// Fetches `url` as bytes, and otherwise like [#fetchText(String, Consumer)].
+  public Cancellable fetchBytes(String url, Consumer<FetchResult<byte[]>> onResult) {
+    return fetch(url, true, body -> body.getBytes(StandardCharsets.ISO_8859_1), onResult);
+  }
+
+  /// `read` turns the text that [Dom#fetch] delivers into the body.
+  private <T> Cancellable fetch(
+      String url, boolean binary, Function<String, T> read, Consumer<FetchResult<T>> onResult) {
     return start(handle -> {
-      Consumer<FetchResult> deliver =
+      Consumer<FetchResult<T>> deliver =
           result -> handle.complete(root.update(() -> onResult.accept(result)));
       return releasing(
-          Dom.fetchText(
+          Dom.fetch(
               url,
-              body -> deliver.accept(new FetchResult.Ok(text(body))),
+              binary,
+              body -> deliver.accept(new FetchResult.Ok<>(read.apply(text(body)))),
               (status, message) -> {
                 var code = JSValue.checkedCoerce(status, Integer.class);
                 var detail = text(message);
                 deliver.accept(
                     code > 0
-                        ? new FetchResult.HttpError(code, detail)
-                        : new FetchResult.NetworkError(detail));
+                        ? new FetchResult.HttpError<>(code, detail)
+                        : new FetchResult.NetworkError<>(detail));
               }));
     });
   }

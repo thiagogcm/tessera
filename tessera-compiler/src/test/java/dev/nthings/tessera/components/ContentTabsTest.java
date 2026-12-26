@@ -2,11 +2,15 @@ package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.core.Elements.form;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.support.AccessibleText;
+import dev.nthings.tessera.support.CssBlocks;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.stream.Stream;
@@ -27,6 +31,54 @@ class ContentTabsTest {
         .tab("java", "Java", p().text("Builders"))
         .tab("html", "HTML", p().text("Markup"))
         .tab("css", "CSS", p().text("Styles"));
+  }
+
+  @Test
+  @DisplayName("instance styles merge in order and identical styles share one scope")
+  void scopedStyles() {
+    ComponentStyle.Block<ContentTabs> compact =
+        scope ->
+            scope
+                .root(s -> s.rounded(CssLength.px(7)))
+                .part(ContentTabs.PANEL, s -> s.p(CssLength.px(11)).fontWeight(500));
+    var page =
+        renderMain(
+            stages(),
+            stages().scopeId("compact").scopeStyles(compact),
+            stages().scopeId("same").scopeStyles(compact),
+            stages()
+                .scopeId("strong")
+                .scopeStyles(compact)
+                .scopeStyles(scope -> scope.part(ContentTabs.PANEL, s -> s.fontWeight(700))));
+
+    var plain = page.element("[data-scope-id=stages]").attr("data-scope");
+    var small = page.element("[data-scope-id=compact]").attr("data-scope");
+    var strong = page.element("[data-scope-id=strong]").attr("data-scope");
+    assertThat(page.element("[data-scope-id=same]")).hasAttribute("data-scope", small);
+    assertThat(small).isNotEqualTo(plain).isNotEqualTo(strong);
+    assertThat(page.css()).containsOnlyOnce("@scope ([data-scope=\"" + small + "\"])");
+    var rules =
+        CssBlocks.block(
+            page.css(), "@scope ([data-scope=\"" + strong + "\"]) to (:scope [data-scope] > *){");
+    assertThat(CssBlocks.block(rules, ":scope{")).contains("border-radius:7px");
+    assertThat(CssBlocks.block(rules, ContentTabs.PANEL.selector() + "{"))
+        .contains("padding-inline:11px", "padding-block:11px", "font-weight:700")
+        .doesNotContain("font-weight:500");
+  }
+
+  @Test
+  @DisplayName("decorations add no text to enabled or disabled tab names")
+  void decorativeIcons() {
+    var tabs =
+        ContentTabs.of("Languages")
+            .disabledTab("java", "Java", span("J"), p("First"))
+            .tab("html", "HTML", span("H"), p("Second"));
+    var page = renderMain(tabs);
+    assertThat(page.elements("[role=tab]"))
+        .extracting(AccessibleText::of)
+        .containsExactly("Java", "HTML");
+    assertThat(page.element("[aria-selected=true] > span")).hasText("H");
+    assertThat(page.elements("[role=tab] > [aria-hidden=true]")).hasSize(2);
   }
 
   @Test

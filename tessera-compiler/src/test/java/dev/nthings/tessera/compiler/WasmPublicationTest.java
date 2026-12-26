@@ -104,8 +104,8 @@ class WasmPublicationTest {
   }
 
   @Test
-  @DisplayName("a mount page's policy allows its import map and saved color scheme by hash")
-  void policyAllowsInlineScriptsByHash() throws NoSuchAlgorithmException {
+  @DisplayName("a mount page's policy allows its inline scripts and style by hash")
+  void policyAllowsInlineContentByHash() throws NoSuchAlgorithmException {
     var script =
         PageScript.of("chart-view", "import \"chart\";")
             .withImports(ScriptModule.of("chart", "export {};"));
@@ -120,17 +120,21 @@ class WasmPublicationTest {
             .withOutputMode(OutputMode.external("/assets"))
             .compile(PageDocument.of("Mount", page));
 
-    var inline = RenderedPage.of(compiled).elements("script:not([src])");
+    var rendered = RenderedPage.of(compiled);
+    var inline = rendered.elements("script:not([src])");
     assertThat(inline.eachAttr("type")).containsExactly("importmap", "text/javascript");
     var hashes = new StringJoiner(" ");
     for (var element : inline) {
-      var digest =
-          MessageDigest.getInstance("SHA-256")
-              .digest(element.data().getBytes(StandardCharsets.UTF_8));
-      hashes.add("'sha256-" + Base64.getEncoder().encodeToString(digest) + "'");
+      hashes.add(hashSource(element.data()));
     }
     assertThat(compiled.headers().get("Content-Security-Policy"))
-        .contains("script-src 'self' " + hashes + " 'wasm-unsafe-eval'");
+        .contains("script-src 'self' " + hashes + " 'wasm-unsafe-eval'")
+        .contains("style-src 'self' " + hashSource(rendered.element("style").data()) + ";");
+  }
+
+  private static String hashSource(String text) throws NoSuchAlgorithmException {
+    var digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+    return "'sha256-" + Base64.getEncoder().encodeToString(digest) + "'";
   }
 
   @Test

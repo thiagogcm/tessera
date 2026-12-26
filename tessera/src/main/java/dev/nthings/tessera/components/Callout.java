@@ -29,6 +29,17 @@ import org.jspecify.annotations.Nullable;
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `callout-<n>`.
 public final class Callout extends BuiltinScope<Callout> implements ParentElement<Callout> {
+  /// Title row.
+  public static final ComponentPart<Callout> HEADER =
+      new ComponentPart<>(":scope > .callout-header");
+
+  /// Decorative icon.
+  public static final ComponentPart<Callout> ICON =
+      new ComponentPart<>(":scope > .callout-header > .callout-icon");
+
+  /// Body of the callout.
+  public static final ComponentPart<Callout> CONTENT =
+      new ComponentPart<>(":scope > .callout-content");
 
   /// Admonition kind, each with its own icon, [Tone] and default title.
   public enum Kind {
@@ -114,7 +125,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                 .rounded(Tokens.RADIUS_LG)
                 .border(Border.none()))
         .select(
-            ":scope > .callout-header",
+            HEADER.selector(),
             s ->
                 s.flex()
                     .itemsCenter()
@@ -122,7 +133,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                     .typography(Typography.LABEL)
                     .textColor(Tokens.CONTROL_FG))
         .select(
-            ":scope > .callout-header > .callout-icon",
+            ICON.selector(),
             s ->
                 s.inlineFlex()
                     .itemsCenter()
@@ -130,7 +141,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                     .inlineSize(CssLength.rem(1.25))
                     .blockSize(CssLength.rem(1.25)))
         .select(
-            ":scope > .callout-content",
+            CONTENT.selector(),
             s -> s.fontSize(Tokens.FONT_SIZE_MD).lineHeight(1.6).textColor(Tokens.CONTROL_FG))
         .select(":scope > .callout-content > :first-child", s -> s.mt(CssLength.px(0)))
         .select(":scope > .callout-content > :last-child", s -> s.mb(CssLength.px(0)));

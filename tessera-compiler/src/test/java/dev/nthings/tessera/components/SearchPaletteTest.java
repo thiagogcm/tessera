@@ -118,6 +118,24 @@ class SearchPaletteTest {
 
     assertThat(trigger).hasAttribute("command", "show-modal");
     assertThat(AccessibleText.name(trigger)).isEqualTo("Find a page");
+    assertThat(trigger).hasAttribute("aria-keyshortcuts", "Control+K Meta+K /");
+    assertThat(trigger.select("kbd")).isEmpty();
     assertThat(trigger.select("svg")).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("an icon trigger respects a custom shortcut or none")
+  void iconShortcuts() {
+    var alt = SearchPalette.of().shortcuts(SearchPalette.Shortcut.ALT_K);
+    var none = SearchPalette.of().shortcuts();
+    var triggers =
+        renderDocumentMain(
+                alt.triggerIcon(), none.triggerIcon(), deferred(alt, 10), deferred(none, 20))
+            .elements("main > button");
+    assertThat(triggers.getFirst())
+        .hasAttribute("aria-keyshortcuts", "Alt+K")
+        .hasAttribute("accesskey", "k");
+    assertThat(triggers.getLast().hasAttr("aria-keyshortcuts")).isFalse();
+    assertThat(triggers.getLast().hasAttr("accesskey")).isFalse();
   }
 }

@@ -122,6 +122,37 @@ Across built-in components, shared conventions apply:
 - Bundled icons are structured SVG; pass portable icons such as `Icon.stroked(...)` to slots like `Badge.icon(...)`.
 - Components that own a tag, such as `Image`, expose it through `element(...)` for custom styles, ARIA, or references.
 
+### Customize a scoped component
+
+Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `ComponentStyle.Block<C>` to share one treatment across instances of component `C`. For example, a compact tab set can show icons and place a command directly below its tab list.
+
+```java
+ComponentStyle.Block<ContentTabs> compact = scope ->
+    scope.root(s -> s.border(Border.none()))
+        .part(ContentTabs.TAB_LIST, s -> s.p(CssLength.px(4)))
+        .part(ContentTabs.TAB, s -> s.gap(CssLength.px(6)))
+        .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(700))
+        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()));
+
+var command = CodeBlock.of("tool init").plain()
+    .scopeStyles(scope -> scope
+        .root(s -> s.my(CssLength.zero()))
+        .part(CodeBlock.LINE, s -> s.px(CssLength.px(12))));
+
+var tools = ContentTabs.of("Tools")
+    .scopeStyles(compact)
+    .tab("init", "Initialize", Icon.stroked(16, Icon.path("M5 12h14M12 5v14")), command)
+    .tab("help", "Help", Elements.p("Choose a project directory."));
+```
+
+Each callback runs after the built-in rules, in registration order. Matching selectors extend the same rule and later declarations replace earlier values for the same property. The usual cascade still applies to different selectors. Element utilities have priority over scoped rules. Scopes stop at nested components, so the code block above controls its own line padding. Identical finished scopes share one CSS block.
+
+Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
+
+To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
+
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+
 ## Set form defaults
 
 Declare initial form state directly on portable controls. Static pages emit matching HTML defaults, browser roots initialize native defaults on first mount, and native form reset returns each control to those defaults.
@@ -172,6 +203,8 @@ var close =
 | `closedBy(ClosedBy.ANY)` | Enables light dismissal; `CLOSE_REQUEST` and `NONE` restrict dismissal |
 
 `ContentTabs.of(label).tab(key, label, content)` incorporates each tab key into tab and panel IDs. Blank keys throw `IllegalArgumentException`, and duplicate keys report `duplicate-tab`. On static pages, its bundled module manages selection and keyboard focus; in browser roots, wrap it with [`LiveTabs`](browser-rendering.md#adapt-portable-widgets).
+
+For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
 Buttons are portable and carry no Java event handlers. Because `Button` and `Image` implement `TagHost`, you can wrap them directly in `LiveElement.of(button)` or `DocumentElement.of(button)`.
 

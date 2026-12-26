@@ -14,6 +14,7 @@ import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.NavTabs;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
 import java.util.List;
@@ -45,15 +46,21 @@ final class NavigationPage {
         .summary(
             "An ordered list in a labelled <nav>; separators are generated content with empty "
                 + "alt text, so screen readers skip them, and the last item is aria-current.")
-        .features("content: \"/\" / \"\"", "aria-current=\"page\"")
+        .features("content: \"›\" / \"\"", "aria-current=\"page\"")
         .example(
             Breadcrumbs.of(
                     List.of(
                         new Link("/", "Tessera"),
                         new Link("/navigation", "Navigation"),
                         new Link("/navigation#breadcrumbs", "Breadcrumbs")))
-                .label("Breadcrumb example"))
-        .code("Breadcrumbs.of(List.of(new Link(\"/\", \"Home\"), new Link(\"/docs\", \"Docs\")));");
+                .label("Breadcrumb example")
+                .scopeStyles(scope ->
+                    scope.select(
+                        ":scope li + li::before", s -> s.content(CssContent.decorative("›")))))
+        .code(
+            "Breadcrumbs.of(List.of(new Link(\"/\", \"Home\"), new Link(\"/docs\", \"Docs\")))",
+            "    .scopeStyles(scope -> scope.select(\":scope li + li::before\",",
+            "        s -> s.content(CssContent.decorative(\"›\"))));");
   }
 
   private static Demo navTabs() {

@@ -70,7 +70,13 @@ class BundleDistributionIT {
     // Deployment metadata, and what views request at run time, are not linked from the HTML.
     var headers = site.resolve("_headers");
     var index = site.resolve("search-index.json");
-    var unlinked = Set.of(headers, index, site.resolve("greeting.txt"), site.resolve("tone.wav"));
+    var unlinked =
+        Set.of(
+            headers,
+            index,
+            site.resolve("greeting.txt"),
+            site.resolve("bytes.bin"),
+            site.resolve("tone.wav"));
     Assertions.assertThat(Files.readString(headers)).isEqualTo(compiled.headersFile());
     Assertions.assertThat(Files.readString(index)).isEqualTo(compiled.searchIndexJson());
     Assertions.assertThat(files())

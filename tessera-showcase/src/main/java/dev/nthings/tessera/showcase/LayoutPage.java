@@ -32,7 +32,6 @@ import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Breakpoints;
-import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridAreas;
@@ -41,6 +40,7 @@ import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
+import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.UnderlineStyle;
 
 /// Grids, cards, prose, lists, callouts, and inline formatting.
@@ -124,31 +124,52 @@ final class LayoutPage {
             "result.gridColumn(columns.span(\"build\", \"test\"));");
   }
 
-  private enum Density { STACKED, PAIRED, ROW }
+  private enum Density {
+    STACKED,
+    PAIRED,
+    ROW
+  }
 
   private static Demo breakpoints() {
     var frame = Container.named("stages", Container.Type.INLINE_SIZE);
-    var sizes = Breakpoints.of(frame, Density.STACKED)
-        .at(CssLength.px(360), Density.PAIRED)
-        .at(CssLength.px(540), Density.ROW);
+    var sizes =
+        Breakpoints.of(frame, Density.STACKED)
+            .at(CssLength.px(360), Density.PAIRED)
+            .at(CssLength.px(540), Density.ROW);
     return Demo.of("breakpoints", "Named breakpoints")
-        .summary("The publishing stages use one, two or three columns according to the width of this panel.")
+        .summary(
+            "The publishing stages use one, two or three columns according to the width of this panel.")
         .features("@container", "grid-template-columns")
-        .example(div().container(frame).child(div().grid().gap(Tokens.SPACE_2)
-            .responsive(sizes, (mode,s) -> s.gridColumns(TrackList.equal(switch(mode) {
-              case STACKED -> 1;
-              case PAIRED -> 2;
-              case ROW -> 3;
-            })))
-            .children(Demo.tile("Draft copy"), Demo.tile("Review edits"), Demo.tile("Publish issue"))))
-        .code("var sizes = Breakpoints.of(frame, Density.STACKED)",
-          "    .at(px(360), Density.PAIRED).at(px(540), Density.ROW);",
-          "div().grid().responsive(sizes, (mode, s) ->",
-          "    s.gridColumns(TrackList.equal(switch (mode) {",
-          "      case STACKED -> 1;",
-          "      case PAIRED -> 2;",
-          "      case ROW -> 3;",
-          "    })));");
+        .example(
+            div()
+                .container(frame)
+                .child(
+                    div()
+                        .grid()
+                        .gap(Tokens.SPACE_2)
+                        .responsive(
+                            sizes,
+                            (mode, s) ->
+                                s.gridColumns(
+                                    TrackList.equal(
+                                        switch (mode) {
+                                          case STACKED -> 1;
+                                          case PAIRED -> 2;
+                                          case ROW -> 3;
+                                        })))
+                        .children(
+                            Demo.tile("Draft copy"),
+                            Demo.tile("Review edits"),
+                            Demo.tile("Publish issue"))))
+        .code(
+            "var sizes = Breakpoints.of(frame, Density.STACKED)",
+            "    .at(px(360), Density.PAIRED).at(px(540), Density.ROW);",
+            "div().grid().responsive(sizes, (mode, s) ->",
+            "    s.gridColumns(TrackList.equal(switch (mode) {",
+            "      case STACKED -> 1;",
+            "      case PAIRED -> 2;",
+            "      case ROW -> 3;",
+            "    })));");
   }
 
   private static Demo areas() {

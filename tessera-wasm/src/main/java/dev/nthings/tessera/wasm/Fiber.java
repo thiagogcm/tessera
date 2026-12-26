@@ -146,6 +146,11 @@ final class Fiber {
     return millis == 0 ? Long.MAX_VALUE / 2 : TimeUnit.MILLISECONDS.toNanos(millis);
   }
 
+  /// Rejects the page's own thread, which cannot wait.
+  static void requireWait() {
+    current();
+  }
+
   void wake() {
     if (waiter != null) {
       wakeStack(waiter);

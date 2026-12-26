@@ -47,19 +47,21 @@ class FontFaceTest {
         Compiler.forSite()
             .compile(
                 SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
-                    .withFonts(List.of(FontFace.of("Inter", INTER).withStretch(62, 125))));
+                    .withFonts(List.of(FontFace.of("Inter", INTER).withStretch(37.5, 250))));
 
-    assertThat(site.css()).contains("font-style:normal;font-stretch:62% 125%;font-display:swap");
+    assertThat(site.css()).contains("font-style:normal;font-stretch:37.5% 250%;font-display:swap");
   }
 
   @Test
-  @DisplayName("widths must lie within 50% to 200% and run low to high")
+  @DisplayName("widths must be finite, nonnegative and run low to high")
   void rejectsInvalidWidths() {
     var face = FontFace.of("Inter", INTER);
 
-    assertThatThrownBy(() -> face.withStretch(49, 100))
+    assertThatThrownBy(() -> face.withStretch(-1, 100))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> face.withStretch(100, 201))
+    assertThatThrownBy(() -> face.withStretch(100, Double.POSITIVE_INFINITY))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> face.withStretch(Double.NaN, 100))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> face.withStretch(110, 100))
         .isInstanceOf(IllegalArgumentException.class);

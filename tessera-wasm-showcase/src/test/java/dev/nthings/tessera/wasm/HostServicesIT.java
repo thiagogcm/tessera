@@ -55,6 +55,18 @@ class HostServicesIT {
   }
 
   @BothEngines
+  @DisplayName("byte requests deliver every byte as it is, and Java computes their checksum")
+  void byteRequestsComplete(Session session) {
+    session.open("/services/");
+    var status = status(session);
+    session.button("Load bytes").click();
+    assertThat(status).hasText("Loaded 20000 bytes, CRC-32 efddd36d");
+    session.expectError("404");
+    session.button("Load missing bytes").click();
+    assertThat(status).hasText("Failed with HTTP 404");
+  }
+
+  @BothEngines
   @DisplayName("a text selection made through a reference survives updates")
   void selectionsSurviveUpdates(Session session) {
     session.open("/services/");

@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.div;
 
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -43,6 +44,30 @@ import org.jspecify.annotations.Nullable;
 /// instances `content-tabs-<n>`.
 public final class ContentTabs extends BuiltinScope<ContentTabs> {
 
+  /// The row of tab buttons inside this component's scope.
+  public static final ComponentPart<ContentTabs> TAB_LIST =
+      new ComponentPart<>(":scope > .tab-bar");
+
+  /// Each tab button inside this component's scope.
+  public static final ComponentPart<ContentTabs> TAB =
+      new ComponentPart<>(TAB_LIST.selector() + " > [role=\"tab\"]");
+
+  /// A tab's decorative icon.
+  public static final ComponentPart<ContentTabs> ICON =
+      new ComponentPart<>(TAB.selector() + " > .tab-icon");
+
+  /// The selected tab button inside this component's scope.
+  public static final ComponentPart<ContentTabs> SELECTED_TAB =
+      new ComponentPart<>(TAB.selector() + "[aria-selected=\"true\"]");
+
+  /// Each content panel inside this component's scope.
+  public static final ComponentPart<ContentTabs> PANEL =
+      new ComponentPart<>(":scope > [role=\"tabpanel\"]");
+
+  /// The sliding selection indicator inside this component's scope.
+  public static final ComponentPart<ContentTabs> UNDERLINE =
+      new ComponentPart<>(TAB_LIST.selector() + "::before");
+
   /// The selected tab's anchor; each bar's underline is positioned inside its own tab bar.
   private static final Anchor ACTIVE = Anchor.named("tessera-active-tab");
 
@@ -56,7 +81,8 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
     MANUAL
   }
 
-  private record Panel(String key, String label, Element content, boolean disabled) {}
+  private record Panel(
+      String key, String label, @Nullable Element icon, Element content, boolean disabled) {}
 
   private final String label;
   private final List<Panel> panels = new ArrayList<>();
@@ -75,12 +101,23 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
   /// Adds a tab with the stable id suffix `key`, showing `label`, whose panel holds `content`.
   /// Throws IllegalArgumentException if `key` is blank.
   public ContentTabs tab(String key, String label, IntoElement content) {
-    return add(key, label, content, false);
+    return add(key, label, null, content, false);
+  }
+
+  /// Places a decorative icon before the visible label. Supply non-interactive phrasing content,
+  /// such as an [Icon] SVG or an [Image]. The label alone names the tab and its panel.
+  public ContentTabs tab(String key, String label, IntoElement icon, IntoElement content) {
+    return add(key, label, icon.intoElement(), content, false);
   }
 
   /// Adds a disabled tab, which cannot be selected or receive roving keyboard focus.
   public ContentTabs disabledTab(String key, String label, IntoElement content) {
-    return add(key, label, content, true);
+    return add(key, label, null, content, true);
+  }
+
+  /// Adds a disabled tab with a decorative icon before its label.
+  public ContentTabs disabledTab(String key, String label, IntoElement icon, IntoElement content) {
+    return add(key, label, icon.intoElement(), content, true);
   }
 
   /// Selects an enabled tab on first render. An absent or disabled key reports `tab-selection`.
@@ -95,11 +132,12 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
     return this;
   }
 
-  private ContentTabs add(String key, String label, IntoElement content, boolean disabled) {
+  private ContentTabs add(
+      String key, String label, @Nullable Element icon, IntoElement content, boolean disabled) {
     if (key.isBlank()) {
       throw new IllegalArgumentException("A tab key must not be blank");
     }
-    panels.add(new Panel(key, label, content.intoElement(), disabled));
+    panels.add(new Panel(key, label, icon, content.intoElement(), disabled));
     return this;
   }
 
@@ -119,7 +157,7 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .overflow(Overflow.CLIP))
         .select(
-            ":scope > .tab-bar",
+            TAB_LIST.selector(),
             s ->
                 s.flex()
                     .flexWrap()
@@ -131,10 +169,11 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .bg(Tokens.SURFACE_SUBTLE))
         .select(
-            ":scope > .tab-bar > [role=\"tab\"]",
+            TAB.selector(),
             s ->
                 s.inlineFlex()
                     .itemsCenter()
+                    .gap(Tokens.SPACE_2)
                     .px(Tokens.SPACE_3_5)
                     .py(Tokens.SPACE_2_5)
                     .bg(CssColor.transparent())
@@ -146,14 +185,15 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_CARD).textColor(Tokens.TEXT_PRIMARY))
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
+        .select(ICON.selector(), s -> s.inlineFlex().itemsCenter().justifyCenter())
         .select(
-            ":scope > .tab-bar > [role=\"tab\"][aria-selected=\"true\"]",
+            SELECTED_TAB.selector(),
             s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600))
-        .select(":scope > [role=\"tabpanel\"]", s -> s.p(Tokens.SPACE_5))
+        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5))
         // Before `tessera-tabs` upgrades, show every panel rather than hiding all but the first.
         .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
         .select(":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block());
-    TabUnderline.apply(scope, ":scope > .tab-bar::before", ACTIVE);
+    TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
   }
 
   @Override
@@ -235,8 +275,12 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
               .ariaSelected(isSelected)
               .ariaControls(panelRef)
               .tabIndex(isSelected ? 0 : -1)
-              .onlyIf(panel.disabled(), el -> el.boolAttr("disabled"))
-              .text(panel.label());
+              .onlyIf(panel.disabled(), el -> el.boolAttr("disabled"));
+      var icon = panel.icon();
+      if (icon != null) {
+        tab.child(Elements.span().attr("class", "tab-icon").ariaHidden(true).child(icon));
+      }
+      tab.text(panel.label());
       var contents =
           div()
               .id(panelRef)

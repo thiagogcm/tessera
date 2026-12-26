@@ -15,6 +15,7 @@ import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
+import dev.nthings.tessera.document.PageScript;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -33,6 +34,9 @@ public record Reading(
   public String scopeName() {
     return "reading";
   }
+
+  private static final PageScript NAVIGATION =
+      PageScript.fromResource("contents", Reading.class, "/dev/nthings/site/scripts/contents.js");
 
   private static final CssLength INDEX_WIDTH = rem(52);
   static final CssLength OUTLINE_WIDTH = rem(68);
@@ -174,6 +178,7 @@ public record Reading(
 
   @Override
   public DocumentElement expand(DocumentContext context) {
+    context.contributeScript(NAVIGATION);
     var main =
         DocumentElement.of(div().attr("class", "text"))
             .children(div(title).attr("class", "title"), text);

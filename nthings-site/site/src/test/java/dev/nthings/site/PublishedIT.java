@@ -78,7 +78,11 @@ class PublishedIT {
       page.locator(".filter button").click();
       assertThat(field).isFocused();
       assertThat(field).hasValue("");
-      assertThat(page.locator("details.outline a").first()).isVisible();
+      assertThat(page.locator("details.outline[open] a").first()).isVisible();
+      assertThat(page.locator("details.index[open] a").first()).isVisible();
+      page.setViewportSize(390, 844);
+      assertThat(page.locator("details.outline[open], details.index[open]")).hasCount(0);
+      page.setViewportSize(1440, 900);
       assertThat(downloads).isEmpty();
 
       for (var path : List.of("/projects/adf4j/demo/", "/projects/otlp4j/demo/", "/search/")) {

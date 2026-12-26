@@ -12,15 +12,11 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.PageScript;
 import java.util.List;
 
 /// The headings of a page along a trace that steps aside at 45 degrees for the nested ones. A lime
 /// via sits on the section being read.
 public final class Contents {
-  private static final PageScript SPY =
-      PageScript.fromResource("contents", Contents.class, "/dev/nthings/site/scripts/contents.js");
-
   private Contents() {}
 
   /// The contents of the page it is placed in, or nothing when the page has fewer than two
@@ -34,7 +30,6 @@ public final class Contents {
       if (headings.size() < 2) {
         return empty();
       }
-      context.contributeScript(SPY);
       return new Trace(headings);
     });
   }
@@ -59,11 +54,13 @@ public final class Contents {
                       .px(rem(0.875))
                       .py(rem(0.625)))
           .select(":scope .track", s -> s.relative().ps(px(8)))
-          .select(":scope details[open] .track", s -> s.mt(rem(0.75)))
           .select(":scope .track > strong", s -> s.block().fontWeight(680).mb(rem(0.75)))
           .on(
               Reading.FRAME.below(Reading.OUTLINE_WIDTH),
-              narrow -> narrow.select(":scope .track > strong", s -> s.hidden()))
+              narrow ->
+                  narrow
+                      .select(":scope .track > strong", s -> s.hidden())
+                      .select(":scope details[open] .track", s -> s.mt(rem(0.75))))
           .select(":scope ol", s -> s.listStyleNone())
           .select(
               ":scope li",

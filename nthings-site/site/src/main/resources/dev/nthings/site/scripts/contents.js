@@ -34,11 +34,31 @@ function queue() {
   }
 }
 
-// Close the narrow disclosure before the browser positions the fragment.
-nav.addEventListener("click", event => {
-  if (event.target.closest("a")) nav.querySelector("details").open = false;
-});
-new ResizeObserver(queue).observe(document.body);
-addEventListener('scroll', queue, { passive: true });
-addEventListener('resize', queue);
-update();
+// A sidebar is always exposed. Match the disclosure state to the container query so
+// assistive technology sees the same open list. Keep the user's narrow-screen choice.
+for (const details of document.querySelectorAll("details.index, details.outline")) {
+  const summary = details.querySelector("summary");
+  let sidebar = false;
+  let narrowOpen = details.open;
+  function sync() {
+    const wide = getComputedStyle(summary).display === "none";
+    if (sidebar === wide) return;
+    if (wide) narrowOpen = details.open;
+    details.open = wide || narrowOpen;
+    sidebar = wide;
+  }
+  sync();
+  new ResizeObserver(sync).observe(summary);
+  if (details.classList.contains("outline")) {
+    details.addEventListener("click", event => {
+      if (!sidebar && event.target.closest("a")) details.open = false;
+    });
+  }
+}
+
+if (nav) {
+  new ResizeObserver(queue).observe(document.body);
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  update();
+}

@@ -1,7 +1,9 @@
 package dev.nthings.site;
 
 import dev.nthings.site.content.Project;
+import dev.nthings.site.examples.Card;
 import dev.nthings.site.examples.Surface;
+import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.ui.Types;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.ElementRef;
@@ -10,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /// The page with the public types of a project.
@@ -56,6 +59,29 @@ final class PublicTypes {
                     group.about(),
                     group.types().stream().map(this::row).toList()))
             .toList());
+  }
+
+  /// Each type as something to find: what it is for, its declaration and its members.
+  List<Entry> entries() {
+    return project.surface().packages().stream()
+        .flatMap(group -> group.types().stream())
+        .map(type ->
+            new Entry(
+                Entry.Kind.TYPE,
+                type.name(),
+                path(project) + "#" + anchors.get(type.qualifiedName()),
+                project.title() + ", " + type.card().home(),
+                Stream.concat(Stream.of(type.card()), type.members().stream())
+                    .map(PublicTypes::text)
+                    .collect(Collectors.joining(" "))))
+        .toList();
+  }
+
+  private static String text(Card card) {
+    return (card.about().stream().map(Card.Text::content).collect(Collectors.joining())
+            + " "
+            + card.signature().replaceAll("\\s+", " "))
+        .strip();
   }
 
   /// The package that all of `names` are in, or are.

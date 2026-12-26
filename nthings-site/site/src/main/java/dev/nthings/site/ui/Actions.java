@@ -45,6 +45,6 @@ public record Actions(List<TagElement> links) implements Scope {
 
   @Override
   public TagElement expand(ViewContext context) {
-    return div().children(links);
+    return div().boolAttr("data-search-ignore").children(links);
   }
 }

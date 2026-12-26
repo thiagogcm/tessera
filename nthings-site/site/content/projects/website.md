@@ -39,6 +39,8 @@ An invalid source stops the build. It does not silently publish an incomplete pr
 
 The [adf4j bench](/projects/adf4j/demo/) is one Java class with two lives. The build renders it as plain markup, so the page is complete before any script runs. Pressing its button downloads the same class and the adf4j library, compiled to WebAssembly, and they take over the markup in place. No JavaScript was written for it.
 
+The [search page](/search/) does the same with Apache Lucene. The build indexes every section and public type, and shows the answer to one query. Pressing the button brings the library itself, which then answers any other and shows why each result is there.
+
 ## The edge
 
 Cloudflare serves the static files. A small Worker handles the one request that needs a server: it reads the ADF of a public Confluence page for the bench. The endpoint accepts only HTTPS Confluence Cloud wiki URLs, extracts the numeric page ID, and returns that page's body. The conversion happens in the browser.

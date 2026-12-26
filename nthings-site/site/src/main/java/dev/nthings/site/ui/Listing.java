@@ -114,7 +114,9 @@ public record Listing(
           li(
               (title == null ? h2(link) : h3(link)).attr("class", "name"),
               p(entry.description()),
-              div(span(entry.first()), span(entry.second())).attr("class", "facts")));
+              div(span(entry.first()), span(entry.second()))
+                  .attr("class", "facts")
+                  .boolAttr("data-search-ignore")));
     }
     if (title == null) {
       return div(rows);

@@ -52,6 +52,9 @@ import org.jspecify.annotations.Nullable;
 
 /// Every page of the site.
 final class Pages {
+  /// The route of the search page.
+  static final String SEARCH = "/search";
+
   private static final ElementRef BENCH = ElementRef.page("bench");
 
   private static final String TAGLINE = "Experiments, thoughts, and anything in between.";
@@ -72,6 +75,16 @@ final class Pages {
           + " adf4j writes, the Java that builds it and its JSON. The library itself runs in the"
           + " page, compiled from Java to WebAssembly.";
 
+  private static final String SEARCH_TITLE = "Search with Lucene";
+  private static final String LUCENE =
+      "Apache Lucene is the library inside Elasticsearch, OpenSearch and Solr. Here it searches this"
+          + " site in the page, compiled from Java to WebAssembly. It finds words with other endings,"
+          + " with a typing mistake or inside a Java name, and each result shows how many points"
+          + " every word gave it.";
+
+  /// The project page about this site itself.
+  private static final String WEBSITE = "website";
+
   /// The post that a small ecosystem goes with.
   private static final String VERIFICATION = "code-is-cheap-verification-is-not";
 
@@ -86,11 +99,14 @@ final class Pages {
   private final Shell shell;
 
   private final Trial.Labs labs;
+  private final @Nullable String index;
 
   /// The benches by the slug of their project.
   private final Map<String, Bench> benches;
 
-  Pages(Library library, Shell shell, Trial.Labs labs) {
+  /// `index` is what the search page searches. Without one, that page has only its heading.
+  Pages(Library library, Shell shell, Trial.Labs labs, @Nullable String index) {
+    this.index = index;
     this.library = library;
     this.shell = shell;
     this.labs = labs;
@@ -122,6 +138,7 @@ final class Pages {
     routes.add(blog());
     library.posts().forEach(post -> routes.add(post(post)));
     routes.add(About.route(shell, library.about()));
+    routes.add(search());
     routes.add(notFound());
     return routes;
   }
@@ -347,6 +364,9 @@ final class Pages {
     if (benches.containsKey(project.slug())) {
       links.add(a(project.path() + DEMO, "Try it in your browser").attr("class", "first"));
     }
+    if (project.slug().equals(WEBSITE)) {
+      links.add(a(SEARCH + "/", SEARCH_TITLE).attr("class", "first"));
+    }
     if (!project.docs().isEmpty()) {
       var start = project.docs().getFirst();
       links.add(a(project.path(start), start.title()));
@@ -472,11 +492,29 @@ final class Pages {
         .withSearch(search(post.title(), "Blog", post.description()));
   }
 
+  private SiteRoute search() {
+    var path = SEARCH + "/";
+    var heading = new Section(opening(SEARCH_TITLE, null), text(LUCENE));
+    return SiteRoute.of(
+            path,
+            shell.page(
+                path,
+                SEARCH_TITLE,
+                LUCENE,
+                index == null ? heading : Documents.fragment(heading, Trial.lucene(labs, index))))
+        .withSearch(search(SEARCH_TITLE, "Pages", "See why each result is there"));
+  }
+
   private SiteRoute notFound() {
     var body =
         new Listing.Page(
             opening("Not connected", "No page is wired to this address."),
-            p(a("/", "Go to the front page"), text(" or use the search above.")).mt(rem(1)));
+            p(
+                    a("/", "Go to the front page"),
+                    text(" or "),
+                    a(SEARCH + "/", "search this site"),
+                    text("."))
+                .mt(rem(1)));
     return SiteRoute.notFound(
         shell.page("/404", "Not connected", "No page is wired to this address.", body));
   }

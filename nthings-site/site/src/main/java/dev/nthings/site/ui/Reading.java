@@ -150,7 +150,8 @@ public record Reading(
       }
       frame.child(
           details(summary(index.label()), nav(links).ariaLabel(index.label()))
-              .attr("class", "index"));
+              .attr("class", "index")
+              .boolAttr("data-search-ignore"));
     }
     return DocumentElement.of(div())
         .child(

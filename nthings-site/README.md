@@ -4,7 +4,7 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 
 | Directory | Holds |
 | --- | --- |
-| `lab` | The design tokens and the benches of adf4j and otlp4j. It is compiled twice: for the JVM, which writes the benches into their pages, and to WebAssembly, one file for each bench, which runs them there |
+| `lab` | The design tokens, the benches of adf4j and otlp4j and the search with Lucene. It is compiled twice: for the JVM, which writes the benches into their pages, and to WebAssembly, one file for each bench, which runs them there |
 | `site` | The pages, the diagrams, the model for the post about verification and the content |
 | `worker` | The Cloudflare Worker that serves the files and fetches public Confluence pages for the bench |
 
@@ -37,6 +37,21 @@ just test     # run every test
 `/projects/otlp4j/demo/` runs a complete gateway in the page: a filter, a mapper, a tail sampler, span metrics and an exporter with a queue. Only the shop that sends the traces and the backend that takes them are made up. The gateway is unchanged, so its virtual threads block on locks and queues as on a server; [browser rendering](../docs/browser-rendering.md#wait-in-a-thread) explains how Tessera runs them. The bench does not send telemetry anywhere, and the trace of the visitor's own page load stays in the page too.
 
 On the JVM, the same gateway runs in the tests and writes the first state of the page.
+
+## The search with Lucene
+
+`/search/` runs Apache Lucene in the page. It finds a word with another ending, with one or two mistakes or inside a Java name, and shows how it got there: what it looks for instead of each word, how the site spells it, and the points that add up to the score of a result. The palette behind Ctrl+K stays the quick way to a page, and needs no download.
+
+The build compiles the site, writes an index of the sections and public types it found, and compiles the site again with the index and with the answer to one query. The page downloads the image and the index when the visitor starts them. Text inside an element with `data-search-ignore`, such as the bar of the page, is in neither search.
+
+Four things make Lucene work in a browser image, all in `dev.nthings.site.lab.search`:
+
+- `Archive` reads the index from one file and computes its checksums, because `java.util.zip.CRC32` does not work there. For the same reason, the index has no compound files.
+- `ZipUtilsTarget` keeps the image from asking for the native zip library.
+- `Terms` creates the attributes of a token without reflection.
+- `SearchIndex` collects the results itself, because the shortcut of `IndexSearcher` uses threads in a way the browser does not have.
+
+`lab/pom.xml` also initializes Lucene while the image is built. The tests run the same search on the JVM and hold the reasons for a result to its score.
 
 ## The examples in the documentation
 

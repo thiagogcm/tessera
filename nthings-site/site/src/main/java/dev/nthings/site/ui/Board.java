@@ -147,7 +147,7 @@ public record Board(
                             h1("NThings"),
                             marking,
                             ul().ariaLabel("Works on").children(inputs.stream().map(t -> li(t))),
-                            div(pulse).attr("class", "pulse"))
+                            div(pulse).attr("class", "pulse").boolAttr("data-search-ignore"))
                         .attr("class", "package"),
                     routing(),
                     list)

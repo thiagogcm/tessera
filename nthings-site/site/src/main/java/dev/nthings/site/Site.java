@@ -2,6 +2,8 @@ package dev.nthings.site;
 
 import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.search.SearchBench;
+import dev.nthings.site.lab.search.SearchIndex;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -38,7 +41,7 @@ public final class Site {
     // The images are large, so they are compressed while the projects are read.
     var labs =
         CompletableFuture.supplyAsync(
-            () -> new Trial.Labs(lab(images, "adf"), lab(images, "otlp")));
+            () -> new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene")));
     var library =
         Library.read(
             Path.of("content"), Path.of("target/sources"), local == null ? null : Path.of(local));
@@ -73,12 +76,23 @@ public final class Site {
     return sink.size();
   }
 
+  /// Compiles the site twice: the search page needs an index of the text of all other pages.
   static CompiledSite compile(Library library, Trial.Labs labs) throws IOException {
+    var others = compile(library, labs, null);
+    return compile(library, labs, SearchIndex.write(Entries.of(library, others)));
+  }
+
+  private static CompiledSite compile(Library library, Trial.Labs labs, @Nullable String index)
+      throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
+    var assets = new ArrayList<>(library.assets());
+    if (index != null) {
+      assets.add(Asset.text(SearchBench.INDEX, index));
+    }
     var site =
-        SiteDefinition.of(new Pages(library, shell, labs).routes())
+        SiteDefinition.of(new Pages(library, shell, labs, index).routes())
             .withBaseUrl(URI.create("https://nthings.dev"))
-            .withAssets(library.assets())
+            .withAssets(assets)
             .withFonts(fonts())
             .withIcon(icon())
             .withDynamicRoutes("/api/confluence-adf.json");

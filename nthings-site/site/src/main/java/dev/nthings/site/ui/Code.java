@@ -95,6 +95,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                               ? "Rejected by the compiler with "
                               : "Compiled with "),
                       a(compiled.url(), compiled.commit())))
+                  .boolAttr("data-search-ignore")
                   .attr("class", compiled.isRejected() ? "compiled rejected" : "compiled"));
     }
     return DocumentElement.of(element);

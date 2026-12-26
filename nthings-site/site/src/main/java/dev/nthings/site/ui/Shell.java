@@ -61,10 +61,12 @@ public final class Shell {
             .placeholder("Search projects, docs and posts")
             .triggerLabel("Search");
     NAV.forEach(entry -> search.item("Pages", entry.path(), entry.label()));
+    search.item("Pages", "/search/", "Search with Lucene");
     var root =
         DocumentElement.of(div().attr("class", "sheet").flex().flexCol().flexGrow(1))
             .children(
                 a(CONTENT, "Skip to content")
+                    .boolAttr("data-search-ignore")
                     .fixed()
                     .insetBlockStart(px(0))
                     .insetInlineStart(px(0))
@@ -202,6 +204,7 @@ public final class Shell {
                           span(search.triggerIcon()).attr("class", "narrow"),
                           ColorSchemeToggle.of().animated())
                       .attr("class", "tools")))
+          .boolAttr("data-search-ignore")
           .styles(Look.gutter())
           .transitionKey(TransitionKey.of("bar"));
     }

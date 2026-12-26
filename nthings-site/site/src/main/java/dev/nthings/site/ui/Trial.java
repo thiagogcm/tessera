@@ -9,6 +9,8 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.adf.AdfBench;
 import dev.nthings.site.lab.otlp.OtlpBench;
+import dev.nthings.site.lab.search.SearchBench;
+import dev.nthings.site.lab.search.SearchIndex;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
@@ -38,7 +40,7 @@ public record Trial(
   public record Lab(WasmBundle bundle, double megabytes) {}
 
   /// The image of each library.
-  public record Labs(Lab adf4j, Lab otlp4j) {}
+  public record Labs(Lab adf4j, Lab otlp4j, Lab lucene) {}
 
   /// adf4j on a document. `opener` says whether it can also open a page from Confluence.
   public static Trial adf4j(Labs labs, boolean opener) {
@@ -55,6 +57,19 @@ public record Trial(
     return new Trial("otlp-bench", OtlpBench.VIEW, "otlp4j", labs.otlp4j(), OtlpBench::still);
   }
 
+  /// Lucene on this site. `index` is what [SearchIndex#write] made of it, and is downloaded too.
+  public static Trial lucene(Labs labs, String index) {
+    var opened = SearchIndex.read(index);
+    // Its Base64 text holds three bytes in four characters.
+    var megabytes = labs.lucene().megabytes() + index.length() * 3 / 4 / 1e6;
+    return new Trial(
+        "search-bench",
+        SearchBench.VIEW,
+        "Lucene",
+        new Lab(labs.lucene().bundle(), megabytes),
+        start -> SearchBench.still(opened, start));
+  }
+
   @Override
   public String scopeName() {
     return "trial";
@@ -67,7 +82,8 @@ public record Trial(
 
   @Override
   public DocumentElement expand(DocumentContext context) {
-    return DocumentElement.of(div())
+    // What is on a bench is a sample, and not what a page is about.
+    return DocumentElement.of(div().boolAttr("data-search-ignore"))
         .child(
             Documents.wasmMount(
                 host,

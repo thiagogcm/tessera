@@ -33,6 +33,19 @@
             <groupId>dev.nthings.otlp4j</groupId>
             <artifactId>otlp4j-codec</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-analysis-common</artifactId>
+        </dependency>
+        <!-- The annotations that replace JDK methods in an image, which carries them itself. -->
+        <dependency>
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+        </dependency>
         <!-- otlp4j logs through SLF4J, and the page has nobody to read its log. -->
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -100,6 +113,22 @@
                                         <argument>-o</argument>
                                         <argument>${project.build.directory}/otlp</argument>
                                         <argument>dev.nthings.site.lab.otlp.OtlpLab</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>lucene</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <!-- Lucene picks its number formats and vectors when it starts, by asking who called. -->
+                                        <argument>--initialize-at-build-time=org.apache.lucene</argument>
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/lucene</argument>
+                                        <argument>dev.nthings.site.lab.search.SearchLab</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

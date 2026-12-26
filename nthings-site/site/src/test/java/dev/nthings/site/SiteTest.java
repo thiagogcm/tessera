@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.site.content.Library;
+import dev.nthings.site.lab.search.Entry;
+import dev.nthings.site.lab.search.Entry.Kind;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.document.WasmBundle;
@@ -30,6 +32,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class SiteTest {
   private static final byte[] EMPTY_MODULE = {0, 'a', 's', 'm', 1, 0, 0, 0};
 
+  private static Library library;
   private static CompiledSite site;
   private static String revision = "";
 
@@ -79,7 +82,8 @@ class SiteTest {
     var clones = Files.createDirectories(directory.resolve("clones"));
     git(clones, "clone", "--quiet", upstream.toString());
     var gateway = directory.resolve("upstream/otlp4j");
-    write(gateway, "docs/project.md", front("otlp4j") + "Receives telemetry.\n");
+    write(
+        gateway, "docs/project.md", front("otlp4j") + "Receives telemetry, and sampled traces.\n");
     write(gateway, "docs/public-api.md", "# API\n\n| `Gate<T>` | [Gates](gates.md#open) |\n");
     write(
         gateway,
@@ -114,10 +118,10 @@ class SiteTest {
     git(clones, "clone", "--quiet", gateway.toString());
     revision = git(upstream, "log", "-1", "--format=%h").strip();
 
-    var library = Library.read(content, directory.resolve("cache"), clones);
+    library = Library.read(content, directory.resolve("cache"), clones);
     var bundle = new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
     var lab = new Trial.Lab(bundle, 1.5);
-    site = Site.compile(library, new Trial.Labs(lab, lab));
+    site = Site.compile(library, new Trial.Labs(lab, lab, lab));
   }
 
   private static String front(String title) {
@@ -177,7 +181,8 @@ class SiteTest {
             "/projects/website",
             "/blog",
             "/blog/first",
-            "/about")
+            "/about",
+            "/search")
         .doesNotContainKeys("/projects/adf4j/_draft", "/projects/adf4j/types");
   }
 
@@ -270,6 +275,56 @@ class SiteTest {
         .containsExactly("3 of 4 hold", "3 of 4 hold", "3 of 4 hold", "3 of 4 hold");
     assertThat(post.select(".run .contradicts")).hasSize(4);
     assertThat(page("/blog/first")).doesNotContain("name=\"defect\"");
+  }
+
+  @Test
+  @DisplayName("the search finds sections and types, without the frame of their pages")
+  void collectsEntries() {
+    var entries = Entries.of(library, site);
+
+    assertThat(entries)
+        .contains(
+            new Entry(
+                Kind.DOCS,
+                "Install",
+                "/projects/adf4j/guide/#install",
+                "adf4j, Guide",
+                "Built by the script."),
+            new Entry(
+                Kind.POST,
+                "First",
+                "/blog/first/",
+                "Blog",
+                "A post. 2 Jan 2026, 1 min read Hello."),
+            new Entry(
+                Kind.TYPE,
+                "Gate",
+                "/projects/otlp4j/types/#Gate",
+                "otlp4j, org.gate",
+                "Lets telemetry in. interface Gate<T> Opens it. void open()"
+                    + " static <T> Gate<T> of(T value)"));
+    assertThat(entries).extracting(Entry::url).doesNotHaveDuplicates().doesNotContain("/search/");
+    assertThat(entries)
+        .extracting(Entry::text)
+        .noneMatch(text -> text.contains("Skip to content") || text.contains("Compiled with"));
+  }
+
+  @Test
+  @DisplayName("the search page shows the answer to one query, with the reasons for each result")
+  void publishesAnAnswer() {
+    var search = Jsoup.parse(page("/search"));
+    var bench = Objects.requireNonNull(search.getElementById("search-bench"));
+    var result = bench.select(".results > li");
+
+    assertThat(site.assets()).containsKey("/search/index.txt");
+    assertThat(bench.select(".typed").eachText()).containsExactly("sampled", "traces");
+    assertThat(bench.select(".stem").eachText()).containsExactly("sampl", "trace");
+    assertThat(result.select("h3 a").eachAttr("href")).containsExactly("/projects/otlp4j/");
+    assertThat(result.select("mark").eachText()).containsExactly("sampled", "traces");
+    assertThat(result.select(".why li")).hasSize(2);
+    assertThat(bench.select("button:not([disabled])").eachText())
+        .containsExactly("sampled traces", "Run Lucene here");
+    assertThat(page("/projects/website")).contains("href=\"/search/\"");
   }
 
   private static Element card(Document page, Element name) {

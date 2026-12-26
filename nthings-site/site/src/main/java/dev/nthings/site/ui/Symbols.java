@@ -173,7 +173,10 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
   @Override
   public DocumentElement expand(DocumentContext context) {
     context.contributeScript(SCRIPT);
-    return DocumentElement.of(div().children(symbols.stream().map(Symbols::card).toList()));
+    return DocumentElement.of(
+        div()
+            .boolAttr("data-search-ignore")
+            .children(symbols.stream().map(Symbols::card).toList()));
   }
 
   /// What a comment says, with its code as code.

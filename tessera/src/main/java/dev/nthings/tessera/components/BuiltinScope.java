@@ -5,9 +5,12 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.ClassNames;
+import java.util.ArrayList;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// Base of the built-in components with an id scope. Placing one wraps it in a private [Scope] that
@@ -16,6 +19,8 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @param <B> the concrete component type, returned by the setters for chaining
 abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, FluentBuilder<B> {
+
+  private final List<ScopeBlock> refinements = new ArrayList<>(0);
 
   /// Instance id set through [#scopeId(String)]; `null` lets the compiler assign `<scopeName>-<n>`.
   @Nullable String id;
@@ -26,6 +31,15 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   /// repeated instances in one scope distinct ids, or their scoped ids collide (`duplicate-id`).
   public B scopeId(String id) {
     this.id = id;
+    return self();
+  }
+
+  /// Refines this instance's scoped CSS after the built-in rules. Each call extends the same
+  /// [ScopeStyle] in call order. Use `root` for the host and `select` for its parts. For example,
+  /// `ContentTabs.of("Tools").scopeStyles(s -> s.select(ContentTabs.PANEL, p ->
+  /// p.p(Tokens.SPACE_2)))`. The callback runs on every expansion, so keep it free of side effects.
+  public B scopeStyles(ScopeBlock styles) {
+    refinements.add(styles);
     return self();
   }
 
@@ -55,6 +69,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
     @Override
     public void configureScope(ScopeStyle scope) {
       component.configureScope(scope);
+      component.refinements.forEach(block -> block.configure(scope));
     }
 
     @Override

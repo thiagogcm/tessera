@@ -11,6 +11,7 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.OutlineHeading;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.support.CssBlocks;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
@@ -94,6 +95,25 @@ class TableOfContentsTest {
 
     assertThat(outline(page, page.element("nav[aria-label=On this page]")))
         .containsExactly("2 Introduction -> Introduction a", "3 Usage -> Usage b");
+  }
+
+  @Test
+  @DisplayName("a compact outline starts closed and still links to later headings")
+  void compactOutline() {
+    var page =
+        renderDocumentMain(
+            TableOfContents.of("Compact")
+                .initiallyCollapsed()
+                .scopeStyles(scope -> scope.select(":scope a", s -> s.fontSize(CssLength.px(15)))),
+            TableOfContents.of("Expanded"),
+            outlined(2, "Install"));
+
+    var compact = page.element("nav[aria-label=Compact]");
+    assertThat(compact.select("details")).hasSize(1);
+    assertThat(compact.select("details[open]")).isEmpty();
+    assertThat(outline(page, compact)).containsExactly("2 Install -> Install");
+    assertThat(page.elements("nav[aria-label=Expanded] details[open]")).hasSize(1);
+    assertThat(page.css()).contains("font-size:15px");
   }
 
   @Test

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nthings-dev",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "assets": {
+    "directory": "../site/target/site",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Everything else is a static file, with the headers of the `_headers` file Tessera writes.
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [
+    { "pattern": "nthings.dev", "zone_name": "nthings.dev", "custom_domain": true },
+    { "pattern": "www.nthings.dev", "zone_name": "nthings.dev", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

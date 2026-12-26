@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>dev.nthings.site</groupId>
+        <artifactId>nthings-site-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>nthings-lab</artifactId>
+    <name>nthings.dev lab</name>
+    <description>Views that run in the page: the same Java renders them at build time and in the browser.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-wasm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>adf4j-markdown</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-components</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings.otlp4j</groupId>
+            <artifactId>otlp4j-codec</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-analysis-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-queries</artifactId>
+        </dependency>
+        <!-- otlp4j logs through SLF4J, and the page has nobody to read its log. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-nop</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+        </dependency>
+    </dependencies>
+
+    <profiles>
+        <!-- Needs Oracle GraalVM 25.6 on JAVA_HOME and Binaryen on PATH. -->
+        <profile>
+            <id>wasm</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <!-- Each bench is an image of its own, so a page downloads one library. -->
+                        <configuration>
+                            <workingDirectory>${project.build.directory}</workingDirectory>
+                            <executable>${java.home}/bin/native-image</executable>
+                            <arguments>
+                                <argument>--tool:svm-wasm</argument>
+                                <argument>-H:+UnlockExperimentalVMOptions</argument>
+                                <argument>-H:-AutoRunVM</argument>
+                                <argument>-cp</argument>
+                                <classpath />
+                            </arguments>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>adf</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/adf</argument>
+                                        <argument>dev.nthings.site.lab.adf.AdfLab</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>otlp</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/otlp</argument>
+                                        <argument>dev.nthings.site.lab.otlp.OtlpLab</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>lucene</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <!-- Lucene picks its number formats and vectors when it starts, by asking who called. -->
+                                        <argument>--initialize-at-build-time=org.apache.lucene</argument>
+                                        <argument>-o</argument>
+                                        <argument>${project.build.directory}/lucene</argument>
+                                        <argument>dev.nthings.site.lab.search.SearchLab</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

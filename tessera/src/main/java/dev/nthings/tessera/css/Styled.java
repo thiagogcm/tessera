@@ -50,7 +50,7 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// Descendants inherit the result. Throws IllegalArgumentException for a theme that fails
   /// [Theme#contrastDiagnostics()]. Derive the theme from the site's theme to retain its values.
   default SELF theme(Theme theme) {
-    theme.writeTo(StyleTarget.declarations(this));
+    theme.emitTokens(StyleTarget.declarations(this));
     return self();
   }
 

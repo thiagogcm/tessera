@@ -322,16 +322,17 @@ public record Board(
   }
 
   private void wide(ScopeStyle scope) {
+    var columns =
+        NamedTracks.of("identity", pct(43)).then("fan", pct(22)).then("projects", pct(35));
     scope
-        .select(
-            ":scope > .frame",
-            s ->
-                s.grid()
-                    .gridColumns(TrackList.of(pct(43), pct(22), pct(35)))
-                    .minBlockSize(px(height())))
+        .select(":scope > .frame", s -> s.grid().gridColumns(columns).minBlockSize(px(height())))
         .select(
             ":scope .package",
-            s -> s.gridColumn(GridPlacement.at(1)).justifyCenter().pt(rem(3.75)).pb(rem(1.375)))
+            s ->
+                s.gridColumn(columns.track("identity"))
+                    .justifyCenter()
+                    .pt(rem(3.75))
+                    .pb(rem(1.375)))
         .select(":scope h1", s -> s.fontSize(CssLength.min(CssLength.cqi(7.45), rem(6.125))))
         .select(
             ":scope .pulse",
@@ -340,7 +341,8 @@ public record Board(
             ":scope .routing",
             s ->
                 s.block()
-                    .inlineSize(pct(57))
+                    .gridColumn(columns.span("fan", "projects"))
+                    .inlineSize(pct(100))
                     .blockSize(px(height()))
                     .absolute()
                     .insetInlineEnd(zero())
@@ -358,7 +360,7 @@ public record Board(
         .select(
             ":scope .parts",
             s ->
-                s.gridColumn(GridPlacement.at(3))
+                s.gridColumn(columns.track("projects"))
                     .grid()
                     .gridColumns(TrackList.equal(2))
                     .gridRows(TrackList.of(GridTrack.repeat(parts.size(), px(PART)), px(PAGE)))

@@ -60,6 +60,8 @@ public record Reading(
 
   @Override
   public void configureScope(ScopeStyle scope) {
+    var guide = GridAreas.of("index outline", "index article");
+    var spread = guide.reflow("index article outline");
     scope
         .root(s ->
             s.container(FRAME)
@@ -117,7 +119,8 @@ public record Reading(
                     .select(
                         ":scope > .frame.indexed",
                         s ->
-                            s.gridColumns(TrackList.of(rem(12.5), GridTrack.flexible()))
+                            s.gridAreas(guide)
+                                .gridColumns(TrackList.of(rem(12.5), GridTrack.flexible()))
                                 .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
                     .select(
                         ":scope .index",
@@ -135,12 +138,9 @@ public record Reading(
                                 .px(rem(0.75))
                                 .mb(rem(0.75))
                                 .fontWeight(680))
-                    .select(
-                        ":scope .index",
-                        s -> s.gridColumn(GridPlacement.at(1)).gridRow(GridPlacement.between(1, 3)))
-                    .select(
-                        ":scope .frame.indexed .text, :scope .frame.indexed .contents",
-                        s -> s.gridColumn(GridPlacement.at(2)))
+                    .select(":scope .index", guide.area("index"))
+                    .select(":scope .frame.indexed .text", guide.area("article"))
+                    .select(":scope .frame.indexed .contents", guide.area("outline"))
                     .select(":scope .index ul", s -> s.pt(zero())))
         .on(
             FRAME.atLeast(OUTLINE_WIDTH),
@@ -153,22 +153,22 @@ public record Reading(
                                 .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
                     .select(
                         ":scope > .frame.indexed",
-                        s -> s.gridColumns(TrackList.of(rem(12.5), GridTrack.flexible(), rem(14))))
+                        s ->
+                            s.gridAreas(spread)
+                                .gridColumns(
+                                    TrackList.of(rem(12.5), GridTrack.flexible(), rem(14))))
                     .select(
                         ":scope > .frame:not(:has(.contents nav)):not(.indexed)",
                         s -> s.gridColumns(TrackList.of(GridTrack.minmax(zero(), rem(45)))))
                     .select(
-                        ":scope .frame.indexed .contents", s -> s.gridColumn(GridPlacement.at(3)))
-                    .select(
                         ":scope .frame:not(.indexed) .contents",
-                        s -> s.gridColumn(GridPlacement.at(2)))
+                        s -> s.gridColumn(GridPlacement.at(2)).gridRow(GridPlacement.at(1)))
                     .select(
-                        ":scope .frame .text, :scope .index", s -> s.gridRow(GridPlacement.at(1)))
+                        ":scope .frame:not(.indexed) .text", s -> s.gridRow(GridPlacement.at(1)))
                     .select(
                         ":scope .contents",
                         s ->
-                            s.gridRow(GridPlacement.at(1))
-                                .sticky()
+                            s.sticky()
                                 .insetBlockStart(rem(5.5))
                                 .selfStart()
                                 .maxBlockSize(CssLength.dvh(100).minus(rem(6.5)))

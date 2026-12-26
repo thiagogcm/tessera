@@ -101,6 +101,7 @@ public final class Shell {
 
   private record Bar(String path, SearchPalette search) implements Scope {
     private static final Container FRAME = Container.named("bar", Container.Type.INLINE_SIZE);
+    private static final GridAreas COMPACT = GridAreas.of("brand tools", "links links");
 
     @Override
     public String scopeName() {
@@ -173,13 +174,12 @@ public final class Shell {
                           s ->
                               s.grid()
                                   .rowGap(zero())
+                                  .gridAreas(COMPACT)
                                   .gridColumns(
                                       TrackList.of(GridTrack.fr(1), GridTrack.maxContent())))
-                      .select(
-                          ":scope nav",
-                          s ->
-                              s.gridColumn(GridPlacement.between(1, -1))
-                                  .gridRow(GridPlacement.at(2))))
+                      .select(":scope .brand", COMPACT.area("brand"))
+                      .select(":scope .tools", COMPACT.area("tools"))
+                      .select(":scope nav", COMPACT.area("links")))
           .on(FRAME.atLeast(rem(42)), roomy -> roomy.select(":scope .narrow", s -> s.hidden()));
     }
 

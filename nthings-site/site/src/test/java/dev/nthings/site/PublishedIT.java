@@ -43,6 +43,19 @@ class PublishedIT {
       });
 
       page.navigate(base + "/");
+      for (int width : new int[] {900, 1186, 1440}) {
+        page.setViewportSize(width, 900);
+        var identity = page.locator(".frame > .package").boundingBox();
+        var wires = page.locator(".frame > .routing").boundingBox();
+        var projects = page.locator(".frame > .parts").boundingBox();
+        assertThat(Math.abs(identity.x + identity.width - wires.x)).isLessThan(1.0);
+        assertThat(Math.abs(wires.x + wires.width - projects.x - projects.width)).isLessThan(1.0);
+      }
+      page.setViewportSize(320, 844);
+      var brand = page.locator("header .brand").boundingBox();
+      var links = page.locator("header nav").boundingBox();
+      assertThat(links.y).isGreaterThanOrEqualTo(brand.y + brand.height - 1);
+      page.setViewportSize(390, 844);
       var week = page.locator("[data-weeks]");
       week.press("Home");
       assertThat(week).hasValue("0");

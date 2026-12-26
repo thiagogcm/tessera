@@ -1,6 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.foundation.FluentBuilder;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import java.util.Map;
 public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
 
   private final Map<String, Declarations> selectorRules = new LinkedHashMap<>();
+  private final List<String> stylesheets = new ArrayList<>(0);
   private final Map<Condition.Query, ScopeStyle> queryBlocks = new LinkedHashMap<>();
 
   /// The conditions the enclosing blocks already require.
@@ -48,6 +50,17 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
     return this;
   }
 
+  /// Appends complete rules from trusted author code within this scope, after typed selectors and
+  /// before grouped queries. For example, `stylesheet(":scope img { mask-mode: alpha }")`. The text
+  /// is checked for unbalanced delimiters but emitted verbatim. Never interpolate user input.
+  public ScopeStyle stylesheet(String rules) {
+    if (!rules.isBlank()) {
+      AuthoredCss.checkRules(rules);
+      stylesheets.add(rules);
+    }
+    return this;
+  }
+
   /// Wraps the rules `rules` writes in an `@media` or `@container` block for `query`, such as
   /// `on(Media.MOTION_SAFE, ...)` or `on(container.atLeast(CssLength.rem(48)), ...)`. Calling again
   /// with an equal query extends the same block. Blocks are emitted after the scope's plain rules,
@@ -68,6 +81,7 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
       style.writeBody(sink);
       sink.close();
     });
+    stylesheets.forEach(sink::rules);
     queryBlocks.forEach((query, block) -> {
       sink.open(Declarations.prelude(query));
       block.write(sink);

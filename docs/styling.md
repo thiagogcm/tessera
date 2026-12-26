@@ -279,6 +279,33 @@ Size queries support `atLeast(length)` and `below(length)`. A `SCROLL_STATE` con
 
 `Transition.controlFeedback()`, `Transition.overlayEntry()`, and `Transition.disclosure()` provide coordinated duration, easing, and property sets. For spatial movement, build the transition with `whenMotionSafe()` (or write it inside `on(Media.MOTION_SAFE, ...)`) and keep the resting visible state outside the condition. Because a condition that already holds adds nothing, a motion-safe transition written inside `on(Media.MOTION_SAFE, ...)` joins that rule rather than nesting a second `@media` block.
 
+### Use CSS beyond the typed API
+
+For a property or value that the typed setters cannot express, pass one declaration to
+`css`. For complete rules, call `stylesheet` on a `ScopeStyle` in `configureScope`:
+
+```java
+scope.select(":scope h1", s -> s.css("text-box-trim", "trim-both")
+    .css("text-box-edge", "cap alphabetic"));
+scope.stylesheet("""
+    @supports (mask-mode: alpha) {
+      :scope .art { mask-mode: alpha }
+    }
+    """);
+```
+
+**Use only trusted author code.** Never interpolate request data, Markdown or user input.
+The structural checks catch common mistakes such as unbalanced braces. They do not
+sanitize CSS, validate property grammars or limit URLs.
+
+- Pass a plain property name and a single value without a final semicolon or `!important`.
+  Use `customProperty` for custom properties. Known properties share the typed setters'
+  slots and shorthand handling. Other properties follow them in first-use order. Tessera
+  cannot infer the longhands of unknown shorthands.
+- `stylesheet` appends rules verbatim after typed selectors and before grouped queries.
+  A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.
+  The surrounding layer and scope still apply. In document styles the rules are global.
+
 ### Use spring transitions
 
 A `Spring` describes motion by feel: a perceptual duration and a bounce from `-0.5` to `0.7`. Tessera solves the spring in closed form and compiles it to a CSS `linear()` easing, so the browser plays the motion natively without script.

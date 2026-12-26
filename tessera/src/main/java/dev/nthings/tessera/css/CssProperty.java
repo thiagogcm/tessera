@@ -1,7 +1,10 @@
 package dev.nthings.tessera.css;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /// The CSS properties [Declarations] can declare. Declarations are emitted in constant order, and
 /// every shorthand precedes its longhands, so a longhand written after its shorthand wins in the
@@ -142,6 +145,18 @@ enum CssProperty {
   FIELD_SIZING,
   TIMELINE_TRIGGER,
   ANIMATION_TRIGGER;
+
+  private static final Map<String, CssProperty> BY_NAME = new HashMap<>();
+
+  static {
+    for (var property : values()) {
+      BY_NAME.put(property.cssName(), property);
+    }
+  }
+
+  static @Nullable CssProperty named(String name) {
+    return BY_NAME.get(name);
+  }
 
   private final String cssName = name().toLowerCase(Locale.ROOT).replace('_', '-');
 

@@ -50,7 +50,7 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// Descendants inherit the result. Throws IllegalArgumentException for a theme that fails
   /// [Theme#contrastDiagnostics()]. Derive the theme from the site's theme to retain its values.
   default SELF theme(Theme theme) {
-    theme.writeTo(StyleTarget.declarations(this));
+    theme.emitTokens(StyleTarget.declarations(this));
     return self();
   }
 
@@ -66,6 +66,15 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// [ScopeStyle#select(String, StyleBlock)] rules, and state callbacks.
   default SELF styles(StyleBlock preset) {
     preset.configure(StyleTarget.declarations(this));
+    return self();
+  }
+
+  /// Sets one CSS declaration from trusted author code, for example `css("text-box-trim",
+  /// "trim-both")`. Pass a plain property name and a value without a trailing semicolon or
+  /// `!important`. Never pass user input. Known properties share the typed setters' precedence.
+  /// Other names are emitted after them in first-use order.
+  default SELF css(String property, String value) {
+    StyleTarget.declarations(this).authored(property, value);
     return self();
   }
 

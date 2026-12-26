@@ -9,7 +9,6 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.support.AccessibleText;
 import dev.nthings.tessera.support.CssBlocks;
 import dev.nthings.tessera.support.Diagnostics;
@@ -37,11 +36,11 @@ class ContentTabsTest {
   @Test
   @DisplayName("instance styles merge in order and identical styles share one scope")
   void scopedStyles() {
-    ScopeBlock compact =
+    ComponentStyle.Block<ContentTabs> compact =
         scope ->
             scope
                 .root(s -> s.rounded(CssLength.px(7)))
-                .select(ContentTabs.PANEL, s -> s.p(CssLength.px(11)).fontWeight(500));
+                .part(ContentTabs.PANEL, s -> s.p(CssLength.px(11)).fontWeight(500));
     var page =
         renderMain(
             stages(),
@@ -50,7 +49,7 @@ class ContentTabsTest {
             stages()
                 .scopeId("strong")
                 .scopeStyles(compact)
-                .scopeStyles(scope -> scope.select(ContentTabs.PANEL, s -> s.fontWeight(700))));
+                .scopeStyles(scope -> scope.part(ContentTabs.PANEL, s -> s.fontWeight(700))));
 
     var plain = page.element("[data-scope-id=stages]").attr("data-scope");
     var small = page.element("[data-scope-id=compact]").attr("data-scope");
@@ -62,7 +61,7 @@ class ContentTabsTest {
         CssBlocks.block(
             page.css(), "@scope ([data-scope=\"" + strong + "\"]) to (:scope [data-scope] > *){");
     assertThat(CssBlocks.block(rules, ":scope{")).contains("border-radius:7px");
-    assertThat(CssBlocks.block(rules, ContentTabs.PANEL + "{"))
+    assertThat(CssBlocks.block(rules, ContentTabs.PANEL.selector() + "{"))
         .contains("padding-inline:11px", "padding-block:11px", "font-weight:700")
         .doesNotContain("font-weight:500");
   }

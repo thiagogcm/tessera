@@ -124,20 +124,20 @@ Across built-in components, shared conventions apply:
 
 ### Customize a scoped component
 
-Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `ScopeBlock` to share the same treatment across instances. For example, a compact tab set can show icons and place a command directly below its tab list.
+Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `ComponentStyle.Block<C>` to share one treatment across instances of component `C`. For example, a compact tab set can show icons and place a command directly below its tab list.
 
 ```java
-ScopeBlock compact = scope ->
+ComponentStyle.Block<ContentTabs> compact = scope ->
     scope.root(s -> s.border(Border.none()))
-        .select(ContentTabs.TAB_LIST, s -> s.p(CssLength.px(4)))
-        .select(ContentTabs.TAB, s -> s.gap(CssLength.px(6)))
-        .select(ContentTabs.SELECTED_TAB, s -> s.fontWeight(700))
-        .select(ContentTabs.PANEL, s -> s.p(CssLength.zero()));
+        .part(ContentTabs.TAB_LIST, s -> s.p(CssLength.px(4)))
+        .part(ContentTabs.TAB, s -> s.gap(CssLength.px(6)))
+        .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(700))
+        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()));
 
 var command = CodeBlock.of("tool init").plain()
     .scopeStyles(scope -> scope
         .root(s -> s.my(CssLength.zero()))
-        .select(CodeBlock.LINE, s -> s.px(CssLength.px(12))));
+        .part(CodeBlock.LINE, s -> s.px(CssLength.px(12))));
 
 var tools = ContentTabs.of("Tools")
     .scopeStyles(compact)
@@ -147,7 +147,11 @@ var tools = ContentTabs.of("Tools")
 
 Each callback runs after the built-in rules, in registration order. Matching selectors extend the same rule and later declarations replace earlier values for the same property. The usual cascade still applies to different selectors. Element utilities have priority over scoped rules. Scopes stop at nested components, so the code block above controls its own line padding. Identical finished scopes share one CSS block.
 
-Use the component's selector constants with `scope.select` or `scope.on` to avoid depending on generated IDs. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
+
+To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
+
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
 ## Set form defaults
 

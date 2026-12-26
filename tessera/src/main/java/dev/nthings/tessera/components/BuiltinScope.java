@@ -35,11 +35,11 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   }
 
   /// Refines this instance's scoped CSS after the built-in rules. Each call extends the same
-  /// [ScopeStyle] in call order. Use `root` for the host and `select` for its parts. For example,
-  /// `ContentTabs.of("Tools").scopeStyles(s -> s.select(ContentTabs.PANEL, p ->
+  /// [ScopeStyle] in call order. Use `root` for the host and `part` for its parts. For example,
+  /// `ContentTabs.of("Tools").scopeStyles(s -> s.part(ContentTabs.PANEL, p ->
   /// p.p(Tokens.SPACE_2)))`. The callback runs on every expansion, so keep it free of side effects.
-  public B scopeStyles(ScopeBlock styles) {
-    refinements.add(styles);
+  public B scopeStyles(ComponentStyle.Block<B> styles) {
+    refinements.add(scope -> styles.configure(new ComponentStyle<>(scope)));
     return self();
   }
 

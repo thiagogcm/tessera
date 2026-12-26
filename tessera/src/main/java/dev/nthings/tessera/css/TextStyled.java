@@ -10,9 +10,9 @@ import dev.nthings.tessera.internal.css.Tint;
 /// @param <SELF> concrete element or style builder type
 interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
-  /// Applies the font family, size, weight, line height, and tracking of `typography`.
+  /// Applies only the text properties set by `typography`.
   default SELF typography(Typography typography) {
-    typography.writeTo(declarations(this));
+    typography.configure(declarations(this));
     return self();
   }
 

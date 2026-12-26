@@ -105,6 +105,22 @@ Elements.div()
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
 
+### Set variable font axes and OpenType features
+
+Use `fontWeight` and `fontStretch` to select a face by weight and width. For a font with a
+grade axis and stylistic alternates, you can also write:
+
+```java
+Elements.div()
+    .opticalSizing(OpticalSizing.AUTO)
+    .fontAxes(new OpenType.Axis("GRAD", -12.5))
+    .fontFeatures(new OpenType.Feature("liga", 0), new OpenType.Feature("ss01", 1));
+```
+
+Each call replaces the corresponding list. Tags are case-sensitive, four printable ASCII
+characters long. An explicit axis such as `"wght"` overrides its high-level property.
+Choose tags and ranges supported by your font. Browsers ignore unsupported settings.
+
 ### Shorthand and longhand precedence
 
 Later writes replace earlier declarations for the same property. A shorthand clears earlier longhands it covers, while a later longhand refines the shorthand:

@@ -276,6 +276,39 @@ Elements.nav()
 
 For a scrolling panel inside a fixed-height column, give the column a block size and configure the inner panel with `flexGrow(1)`, `flexShrink(1)`, `minBlockSize(CssLength.zero())`, and `overflowY(Overflow.AUTO)`.
 
+## Fit a layout to its available space
+
+Apply a `Layout` block with `styles` to keep your own elements and reading order.
+`stack(gap)` separates a column of children, `cluster(gap)` wraps a row of
+content-sized items, and `center(measure)` limits the box width and centers it
+without changing text alignment. Compose these on the same element or use them
+in scoped rules.
+
+```java
+var gap = Tokens.SPACE_3;
+var frame = Layout.sidebar(CssLength.rem(12), CssLength.rem(24), gap);
+var steps = Layout.switcher(CssLength.rem(32), gap);
+
+Elements.div().styles(Layout.center(CssLength.rem(60))).styles(Layout.stack(gap))
+    .children(
+        Elements.div().styles(frame).children(
+            outline.styles(frame.side()), article.styles(frame.content())),
+        Elements.div().styles(steps).children(
+            draft.styles(steps.item()), review.styles(steps.item()), publish.styles(steps.item())));
+```
+
+The sidebar keeps a 12rem rail while the content has at least 24rem left after
+the gap. Below that point each child gets its own line. The switcher puts all
+items in one row at 32rem and above, then stacks them together below 32rem.
+It uses CSS `round(up, …)` on the difference between the threshold and the
+container width, so even a fractional shortfall switches the row.
+
+Both patterns rely on a definite available inline size. Apply the item styles
+to direct children, use border-box sizing and let the parent supply the gap.
+Choose a threshold that fits the items' padding, borders and gaps. Use equal
+padding and borders for equal switcher columns. If you change the sidebar gap,
+build a new sidebar so the content calculation includes the new gap.
+
 ## Apply conditional styles and cascade layers
 
 Tessera orders generated rules into explicit CSS cascade layers so overrides stay predictable without specificity escalation:

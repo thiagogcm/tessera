@@ -138,6 +138,11 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.FLEX_WRAP, "wrap");
   }
 
+  /// `flex-basis`, the item's size before the flex container distributes space.
+  default SELF flexBasis(CssLength length) {
+    return put(this, CssProperty.FLEX_BASIS, length);
+  }
+
   /// `align-items: flex-start`.
   default SELF itemsStart() {
     return put(this, CssProperty.ALIGN_ITEMS, "flex-start");

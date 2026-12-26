@@ -141,6 +141,28 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("a sidebar and a switcher respond to their own width at the exact threshold")
+  void intrinsicLayouts(Session session) {
+    session.open("/layout/");
+    var container = session.text("Outline").locator("xpath=../..");
+    container.evaluate("el => el.style.inlineSize = '424px'");
+    var rail = Session.box(session.text("Outline"));
+    var article = Session.box(session.text("Chapter notes"));
+    assertThat(rail.width).isCloseTo(144, within(0.1));
+    assertThat(article.width).isCloseTo(268, within(0.1));
+    assertThat(article.y).isCloseTo(rail.y, within(0.1));
+    var draft = Session.box(session.text("Draft"));
+    var print = Session.box(session.text("Print"));
+    assertThat(print.y).isCloseTo(draft.y, within(0.1));
+    assertThat(print.width).isCloseTo(400.0 / 3, within(0.1));
+
+    container.evaluate("el => el.style.inlineSize = '423.5px'");
+    for (String label : new String[] {"Outline", "Chapter notes", "Draft", "Edit", "Print"}) {
+      assertThat(Session.box(session.text(label)).width).as(label).isCloseTo(423.5, within(0.1));
+    }
+  }
+
+  @BrowserTest
   @DisplayName("compact density tightens spacing and keeps text the same size")
   void compactDensityTightensSpacing(Session session) {
     var page = session.open("/fixtures/density-regular/");

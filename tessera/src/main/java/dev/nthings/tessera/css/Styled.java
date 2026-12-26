@@ -12,7 +12,7 @@ import dev.nthings.tessera.core.TagElement;
 /// - Layout: `flex`, `inlineFlex`, `grid`, `block`, `inlineBlock`, `hidden`,
 ///   `flexRow`/`flexCol`/`flexWrap`, `items*`, `justify*`, `flexGrow`/`flexShrink`,
 ///   `gridColumns`/`gridRows`/`gridColumn`/`gridRow`/`colSpan`/`rowSpan`/`gridAutoFit`/
-///   `subgridRows`, `gap`/`rowGap`/`colGap`.
+///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
 ///   [#overflow(Overflow)] (and `overflowX`/`overflowY`), [#container(Container)] and

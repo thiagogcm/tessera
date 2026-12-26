@@ -54,6 +54,28 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("a two-row cover and its stories collapse into one column")
+  void responsiveAreas(Session session) {
+    session.open("/layout/");
+    var cover = Session.box(session.text("Cover art"));
+    var story = Session.box(session.text("Lead story"));
+    var credits = Session.box(session.text("Contributors"));
+    assertThat(story.x).isGreaterThan(cover.x + cover.width);
+    assertThat(story.y).isCloseTo(cover.y, within(1.0));
+    assertThat(credits.x).isCloseTo(story.x, within(1.0));
+    assertThat(credits.y + credits.height).isCloseTo(cover.y + cover.height, within(1.0));
+
+    session.width(Session.PHONE_WIDTH);
+    cover = Session.box(session.text("Cover art"));
+    story = Session.box(session.text("Lead story"));
+    credits = Session.box(session.text("Contributors"));
+    assertThat(cover.x).isCloseTo(story.x, within(1.0));
+    assertThat(credits.x).isCloseTo(story.x, within(1.0));
+    assertThat(story.y).isGreaterThan(cover.y + cover.height);
+    assertThat(credits.y).isGreaterThan(story.y + story.height);
+  }
+
+  @BrowserTest
   @DisplayName("card footers line up across a row")
   void cardFootersLineUp(Session session) {
     session.open("/layout/");

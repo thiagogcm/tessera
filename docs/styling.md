@@ -220,6 +220,37 @@ Continue using `TrackList` for numeric grids, automatic repetition and subgrid.
 The parameter type of `gridRows` and `gridColumns` is now `GridTracks`. Recompile
 consumers when upgrading.
 
+## Reflow grid areas
+
+Use `GridAreas` when the relationship between rows and columns changes.
+Each string represents one row. Repeat a name to span cells or use a single
+dot for an empty cell. Every row must have the same number of cells and
+each name must fill a rectangle.
+
+```java
+var frame = Container.named("edition", Container.Type.INLINE_SIZE);
+var wide = GridAreas.of("cover story", "cover credits");
+var narrow = wide.reflow("cover", "story", "credits");
+
+Elements.div().container(frame).child(
+    Elements.div().grid().gridAreas(wide).gap(Tokens.SPACE_2)
+        .on(frame.below(CssLength.rem(30)), s -> s.gridAreas(narrow))
+        .children(
+            cover.styles(wide.area("cover")),
+            story.styles(wide.area("story")),
+            credits.styles(wide.area("credits"))));
+```
+
+`area` checks the name and places a child on both axes using the grid lines
+that CSS creates for the region. `reflow` returns a new map with the same set
+of names, so the children keep their placements. Use a meaningful source
+order for reading and keyboard navigation. Reflow only changes the layout.
+
+The example lets the browser size the tracks. If you specify `gridColumns`
+or `gridRows`, update those declarations too when the track counts change.
+Keep explicit line names distinct from the generated `name-start` and
+`name-end` lines.
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:

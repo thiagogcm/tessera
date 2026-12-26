@@ -85,7 +85,7 @@ public final class Theme {
   }
 
   /// Emit the entire theme on one element, including aliases and density-dependent lengths.
-  void writeTo(Declarations style) {
+  void emitTokens(Declarations style) {
     var failures = contrastDiagnostics();
     if (!failures.isEmpty()) {
       var report = new StringBuilder("Theme fails WCAG AA text contrast:");

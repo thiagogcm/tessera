@@ -39,6 +39,12 @@ public final class ComponentStyle<C> {
     return this;
   }
 
+  /// Appends trusted CSS rules inside this component. See [ScopeStyle#stylesheet(String)].
+  public ComponentStyle<C> stylesheet(String rules) {
+    scope.stylesheet(rules);
+    return this;
+  }
+
   /// Keeps the component type inside a media or container query.
   public ComponentStyle<C> on(Condition.Query query, Block<C> rules) {
     scope.on(query, nested -> rules.configure(new ComponentStyle<>(nested)));

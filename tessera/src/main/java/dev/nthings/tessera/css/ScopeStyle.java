@@ -20,7 +20,10 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
 
   private final Map<String, Declarations> selectorRules = new LinkedHashMap<>();
   private final List<String> stylesheets = new ArrayList<>(0);
-  private final Map<Condition.Query, ScopeStyle> queryBlocks = new LinkedHashMap<>();
+  private final List<QueryBlock> queryBlocks = new ArrayList<>(0);
+
+  /// The rules that apply while `query` holds.
+  private record QueryBlock(Condition.Query query, ScopeStyle rules) {}
 
   /// The conditions the enclosing blocks already require.
   private final List<Condition> enclosing;
@@ -63,16 +66,20 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
   }
 
   /// Wraps the rules `rules` writes in an `@media` or `@container` block for `query`, such as
-  /// `on(Media.MOTION_SAFE, ...)` or `on(container.atLeast(CssLength.rem(48)), ...)`. Calling again
-  /// with an equal query extends the same block. Blocks are emitted after the scope's plain rules,
-  /// in first-use order. Inside a block for an equal query, the rules join the enclosing block.
+  /// `on(Media.MOTION_SAFE, ...)` or `on(container.atLeast(CssLength.rem(48)), ...)`. Blocks are
+  /// emitted after the scope's plain rules, in the order they were written, so a later block wins
+  /// where two queries hold at once. Consecutive calls with an equal query share one block. Inside
+  /// a block for an equal query, the rules join the enclosing block.
   public ScopeStyle on(Condition.Query query, ScopeBlock rules) {
-    rules.configure(
-        enclosing.contains(query)
-            ? this
-            : queryBlocks.computeIfAbsent(
-                query, _ -> new ScopeStyle(Declarations.inside(enclosing, query))));
+    rules.configure(enclosing.contains(query) ? this : block(query));
     return this;
+  }
+
+  private ScopeStyle block(Condition.Query query) {
+    if (queryBlocks.isEmpty() || !queryBlocks.getLast().query().equals(query)) {
+      queryBlocks.add(new QueryBlock(query, new ScopeStyle(Declarations.inside(enclosing, query))));
+    }
+    return queryBlocks.getLast().rules();
   }
 
   /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
@@ -93,10 +100,10 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
       sink.close();
     });
     stylesheets.forEach(sink::rules);
-    queryBlocks.forEach((query, block) -> {
-      sink.open(Declarations.prelude(query));
-      block.write(sink);
+    for (var block : queryBlocks) {
+      sink.open(Declarations.prelude(block.query()));
+      block.rules().write(sink);
       sink.close();
-    });
+    }
   }
 }

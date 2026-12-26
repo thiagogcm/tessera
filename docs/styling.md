@@ -331,7 +331,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
-Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
+Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 
 Mark an element with a `Group` to style its descendants by its state. A group state adds no specificity, so a descendant's own states still override its group states:
 
@@ -388,7 +388,7 @@ Elements.div().container(frame).child(
 
 Tessera calls the callback once per registered mode when building styles. The browser selects one range using native container queries. At exactly 36rem the middle range begins, and at 60rem it ends. The middle condition is a single `@container guide (36rem <= inline-size < 60rem)`. No JavaScript runs on resize. Put shared styles outside the callback so they also apply without a matching ancestor.
 
-The same `responsive` callback is available on scopes and typed component styles. Use `sizes.only(View.SIDE)`, `sizes.atLeast(View.SIDE)` or `sizes.below(View.FULL)` with `on` for individual changes.
+The same `responsive` callback is available on scopes and typed component styles. Use `sizes.only(View.SIDE)`, `sizes.atLeast(View.SIDE)` or `sizes.below(View.FULL)` with `on` for individual changes. Changes written after `responsive` override it wherever both apply.
 
 ```java
 Callout.of(Callout.Kind.NOTE, "Details")

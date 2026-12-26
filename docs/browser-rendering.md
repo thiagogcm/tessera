@@ -344,7 +344,7 @@ final class Discard {
 
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
-- **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed.
+- **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
 - **Clipboard**: `copyText(text, copied, failed)`, inside a user event handler. The browser refuses it elsewhere.

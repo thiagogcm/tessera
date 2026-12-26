@@ -39,8 +39,8 @@ import java.util.List;
 
 /// Publishes the showcase with the public document API: the home and guide pages, plus one page per
 /// feature that mounts only that feature's views from the two Web Image entries the build produces,
-/// and the greeting and sound the services view requests. The browser suite serves exactly these
-/// files, and [#embedded(Path)], one page that needs no other file.
+/// and the greeting, bytes and sound the services view requests. The browser suite serves exactly
+/// these files, and [#embedded(Path)], one page that needs no other file.
 public final class PublishedWeb {
   private PublishedWeb() {}
 
@@ -136,6 +136,7 @@ public final class PublishedWeb {
                 .withAssets(
                     List.of(
                         Asset.text("/greeting.txt", "hello from tessera"),
+                        Asset.of("/bytes.bin", everyByte()),
                         new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence()))));
   }
 
@@ -171,6 +172,15 @@ public final class PublishedWeb {
   /// A host named after the view it mounts.
   private static DocumentContent mount(String view, WasmBundle bundle, IntoElement fallback) {
     return Documents.wasmMount(view, view, bundle, fallback);
+  }
+
+  /// Every value a byte can have, often enough that the browser delivers them in several parts.
+  private static byte[] everyByte() {
+    var bytes = new byte[20_000];
+    for (var i = 0; i < bytes.length; i++) {
+      bytes[i] = (byte) i;
+    }
+    return bytes;
   }
 
   /// Two seconds of 8 kHz, 8-bit mono PCM silence.

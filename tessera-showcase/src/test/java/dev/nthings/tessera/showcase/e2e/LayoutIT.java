@@ -39,6 +39,21 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("a named span shares its outer edges with the two tracks above it")
+  void namedSpan(Session session) {
+    session.open("/layout/");
+    for (int width : new int[] {1100, Session.PHONE_WIDTH}) {
+      session.width(width);
+      var first = Session.box(session.text("Build"));
+      var last = Session.box(session.text("Test"));
+      var result = Session.box(session.text("All checks passed"));
+      assertThat(result.x).isCloseTo(first.x, within(1.0));
+      assertThat(result.x + result.width).isCloseTo(last.x + last.width, within(1.0));
+      assertThat(result.y).isGreaterThan(first.y);
+    }
+  }
+
+  @BrowserTest
   @DisplayName("card footers line up across a row")
   void cardFootersLineUp(Session session) {
     session.open("/layout/");

@@ -3,8 +3,8 @@ package dev.nthings.tessera.css;
 import java.util.List;
 
 /// The tracks of `grid-template-columns` or `grid-template-rows`. Applied with
-/// [Styled#gridColumns(TrackList)] or [Styled#gridRows(TrackList)].
-public record TrackList(List<GridTrack> tracks) implements CssValue {
+/// [Styled#gridColumns(GridTracks)] or [Styled#gridRows(GridTracks)].
+public record TrackList(List<GridTrack> tracks) implements GridTracks {
 
   public TrackList {
     if (tracks.isEmpty()) {

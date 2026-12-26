@@ -194,6 +194,32 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
+## Place items by track name
+
+Use `NamedTracks` to describe one axis of a grid. For a release report, the summary covers
+the last two columns even if you change their sizes or insert a new column between them.
+
+```java
+var columns = NamedTracks.of("project", GridTrack.flexible())
+    .then("build", CssLength.rem(6))
+    .then("test", CssLength.rem(6));
+Elements.div().grid().gridColumns(columns).gap(Tokens.SPACE_2)
+    .children(
+        Elements.div().text("Release").gridColumn(columns.track("project")),
+        Elements.div().text("All checks passed").gridColumn(columns.span("build", "test")));
+```
+
+Each entry emits two CSS line names. Adjacent entries share a line, for example
+`[project-end build-start]`. The same API works with `gridRows` and `gridRow`.
+Names are case sensitive. Empty lists, duplicate or unknown names, reserved identifiers
+and reversed spans fail during authoring. A repeated track spans the whole repeat.
+For an existing stylesheet use `GridPlacement.at("start")` or
+`GridPlacement.between("start", "end")`. These check syntax only.
+
+Continue using `TrackList` for numeric grids, automatic repetition and subgrid.
+The parameter type of `gridRows` and `gridColumns` is now `GridTracks`. Recompile
+consumers when upgrading.
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:

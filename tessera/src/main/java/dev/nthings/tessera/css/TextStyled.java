@@ -131,13 +131,13 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return self();
   }
 
-  /// `font-stretch` in percent of the normal width, such as 75 for condensed. It has an effect only
-  /// on a font with a width axis or with faces of that width.
-  default SELF fontStretch(int percent) {
-    if (percent < 1) {
-      throw new IllegalArgumentException("Font stretch must be positive: " + percent);
+  /// `font-stretch` as a finite, nonnegative percentage of normal width, such as 87.5 for
+  /// semi-condensed. The font needs a width axis or faces of different widths.
+  default SELF fontStretch(double percent) {
+    if (!Double.isFinite(percent) || percent < 0) {
+      throw new IllegalArgumentException("Font stretch must be finite and nonnegative: " + percent);
     }
-    return put(this, CssProperty.FONT_STRETCH, percent + "%");
+    return put(this, CssProperty.FONT_STRETCH, CssLength.pct(percent));
   }
 
   /// `letter-spacing`, the space added between characters. Negative values tighten large type.

@@ -39,6 +39,18 @@ import org.jspecify.annotations.Nullable;
 /// Without a [#scopeId(String)], the compiler numbers instances `code-block-<n>`.
 public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
+  /// Selector for the filename and language bar inside this component's scope.
+  public static final String HEADER = ":scope > .code-header";
+
+  /// Selector for the focusable source area inside this component's scope.
+  public static final String PRE = ":scope > .code-pre";
+
+  /// Selector for each line of code inside this component's scope.
+  public static final String LINE = ":scope .code-line";
+
+  /// Selector for lines marked with [#highlightLines(int...)] inside this component's scope.
+  public static final String HIGHLIGHTED_LINE = LINE + ".is-highlighted";
+
   private static final Counter LINE_COUNTER = Counter.named("code-line");
 
   private final List<String> lines;
@@ -172,7 +184,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                 .bg(Tokens.SURFACE_CARD)
                 .overflow(Overflow.CLIP))
         .select(
-            ":scope > .code-header",
+            HEADER,
             s ->
                 s.flex()
                     .justifyEnd()
@@ -186,12 +198,10 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope > .code-header > .code-filename",
             s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY).me(CssLength.auto()))
-        .select(
-            ":scope > .code-pre",
-            s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
+        .select(PRE, s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
         .select(":scope .code-lines", s -> s.block())
         .select(
-            ":scope .code-line",
+            LINE,
             s ->
                 s.block()
                     .counterIncrement(LINE_COUNTER)
@@ -219,8 +229,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope .code-line > [role=\"tooltip\"]",
             s -> s.fontFamily(Tokens.FONT_BODY).whiteSpace(WhiteSpace.NORMAL))
-        .select(
-            ":scope .code-line.is-highlighted", s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
+        .select(HIGHLIGHTED_LINE, s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
             ":scope .code-line.is-add",
             s ->

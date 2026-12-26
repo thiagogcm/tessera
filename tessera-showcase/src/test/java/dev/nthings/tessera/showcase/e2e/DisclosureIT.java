@@ -14,6 +14,37 @@ import org.junit.jupiter.api.DisplayName;
 class DisclosureIT {
 
   @BrowserTest
+  @DisplayName("scoped tab styles follow keyboard selection and stop at nested components")
+  void compactTabs(Session session) {
+    var page = session.open("/fixtures/compact/");
+    var first = tab(session, "Init");
+    assertThat(first).hasCSS("font-size", "17px");
+    assertThat(first).hasCSS("font-weight", "800");
+    assertThat(session.role(AriaRole.TABPANEL, "Init")).hasCSS("padding-top", "3px");
+    assertThat(page.locator(".code-line")).hasCSS("padding-left", "9px");
+    first.press("ArrowRight");
+    assertThat(tab(session, "More")).hasCSS("font-weight", "800");
+    assertThat(first).hasCSS("font-weight", "500");
+    first.click();
+    tab(session, "More").locator("svg").click();
+    assertThat(tab(session, "Read")).not().hasCSS("font-size", "17px");
+    assertThat(session.role(AriaRole.TABPANEL, "Read")).not().hasCSS("padding-top", "3px");
+  }
+
+  @BrowserTest
+  @DisplayName("a collapsed outline opens with the keyboard and an icon alone enables search")
+  void compactNavigation(Session session) {
+    var page = session.open("/fixtures/compact/");
+    var outline = session.role(AriaRole.NAVIGATION, "Contents");
+    var link = Session.link(outline, "Setup");
+    assertThat(link).isHidden();
+    outline.locator("summary").press("Enter");
+    assertThat(link).isVisible();
+    page.keyboard().press("Control+K");
+    assertThat(page.getByRole(AriaRole.SEARCHBOX)).isFocused();
+  }
+
+  @BrowserTest
   @DisplayName("content tabs switch panels by click and keyboard, with one tab stop")
   void contentTabs(Session session) {
     var page = session.open("/navigation/");

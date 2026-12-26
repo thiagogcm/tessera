@@ -162,6 +162,9 @@ class CssValueTest {
             "fill:none;stroke:#000000;stroke-width:1.5px;stroke-dasharray:4px 3px;"
                 + "stroke-dashoffset:2px"),
         argumentSet(
+            "fractional font width", (StyleBlock) s -> s.fontStretch(87.5), "font-stretch:87.5%"),
+        argumentSet("zero font width", (StyleBlock) s -> s.fontStretch(0), "font-stretch:0%"),
+        argumentSet(
             "font width and tracking",
             (StyleBlock) s -> s.fontStretch(114).letterSpacing(CssLength.em(-0.02)),
             "font-stretch:114%;letter-spacing:-0.02em"),
@@ -236,7 +239,9 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0x1d4ed8, Double.NaN));
     assertThatIllegalArgumentException().isThrownBy(() -> CssDuration.ms(-1));
     assertThatIllegalArgumentException().isThrownBy(() -> new TrackList(List.of()));
-    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontStretch(0));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Declarations().fontStretch(-1));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new Declarations().fontStretch(Double.NaN));
   }
 
   static Stream<Arguments> validHexColors() {

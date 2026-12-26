@@ -19,10 +19,12 @@ import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Carousel;
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -35,6 +37,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.components.TableOfContents;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +57,7 @@ final class Fixtures {
     var sites = new LinkedHashMap<String, CompiledSite>();
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
+    sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
@@ -74,6 +78,29 @@ final class Fixtures {
     return Compiler.forSite()
         .withTheme(theme)
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
+  }
+
+  private static DocumentElement compactPage() {
+    var search = SearchPalette.of().triggerLabel("Quick search").item("Guide", "#setup", "Setup");
+    var command =
+        CodeBlock.of("tool init")
+            .plain()
+            .scopeStyles(scope -> scope.select(CodeBlock.LINE, s -> s.px(CssLength.px(9))));
+    var inner = ContentTabs.of("Inner").tab("read", "Read", p("Details"));
+    var tabs =
+        ContentTabs.of("Outer")
+            .scopeStyles(scope ->
+                scope
+                    .select(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
+                    .select(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
+                    .select(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
+                    .select(CodeBlock.LINE, s -> s.px(CssLength.px(44))))
+            .tab("init", "Init", command)
+            .tab("more", "More", Icon.stroked(16, Icon.circle(12, 12, 8)), inner);
+    return DocumentElement.of(main().children(h1("Compact controls"), search.triggerIcon()))
+        .child(TableOfContents.of("Contents").initiallyCollapsed())
+        .child(Section.of("setup", "Setup").child(tabs))
+        .child(Documents.deferred(search, 10));
   }
 
   private static CompiledSite indexedSearch() {

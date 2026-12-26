@@ -167,7 +167,7 @@ var theme = Theme.defaults()
     .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI));
 ```
 
-A variable font with a width axis declares the widths it covers with `withStretch(62, 125)`, in percent of the normal width. Elements then choose one with `fontStretch(80)`.
+For a variable font with a width axis, declare the available range with `withStretch(62.5, 125)` and select a width on an element with `fontStretch(87.5)`. Both take finite, nonnegative percentages of normal width. Use the range supported by the font file. The compiler accepts widths below 50% and above 200%.
 
 Preload only the faces the first screen draws with; each preload competes with the page for bandwidth.
 
@@ -255,7 +255,7 @@ DocumentElement.of(Elements.main().child(search.triggerButton()))
     .child(Documents.deferred(search, 10));
 ```
 
-In a bar too narrow for the button, place `triggerIcon()` instead: a search icon named by the trigger label.
+For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It advertises the same shortcuts as `triggerButton()` and leaves out the visible key hint.
 
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 

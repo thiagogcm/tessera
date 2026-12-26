@@ -1,0 +1,47 @@
+package dev.nthings.tessera.components;
+
+import dev.nthings.tessera.css.Condition;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.foundation.KotlinReceiver;
+
+/// The scoped CSS of a built-in component of type `C`. A callback on `ContentTabs`, for example,
+/// accepts [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
+public final class ComponentStyle<C> {
+  /// A reusable refinement for instances of one component type.
+  @FunctionalInterface
+  @KotlinReceiver
+  public interface Block<C> {
+    /// Adds rules after the built-in rules for this instance.
+    void configure(ComponentStyle<C> style);
+  }
+
+  private final ScopeStyle scope;
+
+  ComponentStyle(ScopeStyle scope) {
+    this.scope = scope;
+  }
+
+  /// Styles the host.
+  public ComponentStyle<C> root(StyleBlock styles) {
+    scope.root(styles);
+    return this;
+  }
+
+  /// Styles a part of this component.
+  public ComponentStyle<C> part(ComponentPart<C> part, StyleBlock styles) {
+    return select(part.selector(), styles);
+  }
+
+  /// Uses a trusted CSS selector for markup without a published part.
+  public ComponentStyle<C> select(String selector, StyleBlock styles) {
+    scope.select(selector, styles);
+    return this;
+  }
+
+  /// Keeps the component type inside a media or container query.
+  public ComponentStyle<C> on(Condition.Query query, Block<C> rules) {
+    scope.on(query, nested -> rules.configure(new ComponentStyle<>(nested)));
+    return this;
+  }
+}

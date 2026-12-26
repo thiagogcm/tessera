@@ -94,6 +94,16 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName(
+      "local density recomputes padding inside a section and stops at a nested theme or sibling")
+  void localDensity(Session session) {
+    session.open("/fixtures/density-regular/");
+    var regular = Session.box(session.button("Cancel")).height;
+    assertThat(Session.box(session.button("Preview")).height).isLessThan(regular);
+    assertThat(Session.box(session.button("Reset density")).height).isEqualTo(regular);
+  }
+
+  @BrowserTest
   @DisplayName("compact density tightens spacing and keeps text the same size")
   void compactDensityTightensSpacing(Session session) {
     var page = session.open("/fixtures/density-regular/");

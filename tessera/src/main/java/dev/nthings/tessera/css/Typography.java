@@ -1,32 +1,118 @@
 package dev.nthings.tessera.css;
 
-/// Font family, size, weight, line height, and tracking, applied with
-/// [Styled#typography(Typography)]. Every field is a design token except `weight`, a plain font
-/// weight.
-public record Typography(
-    DesignToken.FontFamily family,
-    DesignToken.Length size,
-    int weight,
-    DesignToken.Number lineHeight,
-    DesignToken.Length tracking) {
+import com.google.errorprone.annotations.CheckReturnValue;
+import org.jspecify.annotations.Nullable;
 
-  /// Label text for form fields and switches, buttons, and callout titles: the control font tokens
-  /// at weight 600.
+/// An immutable text style. Start with [#of(FontStack)] or [#empty()] and keep the result of each
+/// call. Unspecified properties follow the cascade. Styles that set the same values are equal. Use
+/// [Styled#typography(Typography)] or pass the style directly wherever a [StyleBlock] is accepted.
+@CheckReturnValue
+public final class Typography implements StyleBlock {
+  private static final Typography EMPTY = new Typography(new Declarations());
+
+  /// The label style for controls and callout titles.
   public static final Typography LABEL =
-      new Typography(
-          Tokens.CONTROL_FAMILY,
-          Tokens.CONTROL_FONT_SIZE,
-          600,
-          Tokens.CONTROL_LINE_HEIGHT,
-          Tokens.CONTROL_TRACKING);
+      of(Tokens.CONTROL_FAMILY)
+          .size(Tokens.CONTROL_FONT_SIZE)
+          .weight(600)
+          .lineHeight(Tokens.CONTROL_LINE_HEIGHT)
+          .tracking(Tokens.CONTROL_TRACKING);
 
-  /// Writes the five declarations to `style`; [Styled#typography(Typography)] calls it.
-  void writeTo(Declarations style) {
-    style
-        .put(CssProperty.FONT_FAMILY, family)
-        .put(CssProperty.FONT_SIZE, size)
-        .put(CssProperty.FONT_WEIGHT, Integer.toString(weight))
-        .put(CssProperty.LINE_HEIGHT, lineHeight)
-        .put(CssProperty.LETTER_SPACING, tracking);
+  private final Declarations settings;
+
+  private Typography(Declarations settings) {
+    this.settings = settings;
+  }
+
+  /// A style that leaves all properties alone.
+  public static Typography empty() {
+    return EMPTY;
+  }
+
+  /// A style that sets just the font family.
+  public static Typography of(FontStack family) {
+    return empty().family(family);
+  }
+
+  private Typography with(StyleBlock change) {
+    var next = new Declarations().mergeFrom(settings);
+    change.configure(next);
+    return new Typography(next);
+  }
+
+  /// Sets a fallback stack or a family token.
+  public Typography family(FontStack family) {
+    return with(s -> s.fontFamily(family));
+  }
+
+  /// Sets the font size, including fluid sizes and tokens.
+  public Typography size(CssLength size) {
+    return with(s -> s.fontSize(size));
+  }
+
+  /// Sets the numeric font weight, between 1 and 1000.
+  public Typography weight(int weight) {
+    return with(s -> s.fontWeight(weight));
+  }
+
+  /// Sets the width as a percentage of normal width.
+  public Typography stretch(double percent) {
+    return with(s -> s.fontStretch(percent));
+  }
+
+  /// Sets unitless line height, a finite, nonnegative multiple of the font size.
+  public Typography lineHeight(double multiple) {
+    return with(s -> s.lineHeight(multiple));
+  }
+
+  /// Sets unitless line height from a number or token.
+  public Typography lineHeight(CssNumber multiple) {
+    return with(s -> s.lineHeight(multiple));
+  }
+
+  /// Sets the space added between characters.
+  public Typography tracking(CssLength spacing) {
+    return with(s -> s.letterSpacing(spacing));
+  }
+
+  /// Chooses how to break lines.
+  public Typography wrap(TextWrap wrap) {
+    return with(s -> s.textWrap(wrap));
+  }
+
+  /// Controls automatic optical sizing.
+  public Typography opticalSizing(OpticalSizing sizing) {
+    return with(s -> s.opticalSizing(sizing));
+  }
+
+  /// Replaces the complete list of variation axes.
+  public Typography axes(OpenType.Axis first, OpenType.Axis... rest) {
+    return with(s -> s.fontAxes(first, rest));
+  }
+
+  /// Replaces the complete list of OpenType features.
+  public Typography features(OpenType.Feature first, OpenType.Feature... rest) {
+    return with(s -> s.fontFeatures(first, rest));
+  }
+
+  @Override
+  public void configure(Declarations style) {
+    style.mergeFrom(settings);
+  }
+
+  @Override
+  public boolean equals(@Nullable Object other) {
+    return other instanceof Typography typography && typography.toString().equals(toString());
+  }
+
+  @Override
+  public int hashCode() {
+    return toString().hashCode();
+  }
+
+  /// The declarations this style writes, as CSS.
+  @Override
+  public String toString() {
+    return settings.toCssBlockBody();
   }
 }

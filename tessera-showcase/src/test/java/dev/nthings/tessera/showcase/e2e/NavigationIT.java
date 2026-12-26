@@ -6,8 +6,11 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -198,6 +201,28 @@ class NavigationIT {
     page.goBack();
     assertThat(page).hasURL(session.url("/"));
     assertThat(revealedWithTransition(page)).as("back").isTrue();
+  }
+
+  @BrowserTest(Engine.CHROMIUM)
+  @DisplayName("a stylesheet that arrives late keeps the view transition")
+  void lateStylesheetKeepsPageTransition(Session session) {
+    session.context().addInitScript(RECORD_REVEAL);
+    var page = session.open("/");
+    var held = new ArrayList<Route>();
+    page.route("**/assets/styles-*.css", held::add);
+
+    // Chromium loses the race between modules and stylesheet on most navigations, not on all.
+    for (var name : List.of("Docs", "Forms", "Motion")) {
+      // A click without a pointer, which would prerender the page before it opens.
+      Session.link(nav(session, "Primary navigation"), name).evaluate("el => el.click()");
+      assertThat(page).hasURL(session.url("/" + name.toLowerCase(Locale.ROOT) + "/"));
+      page.waitForTimeout(500);
+      assertThat(held).as("stylesheet requests of %s", name).isNotEmpty();
+      held.forEach(Route::resume);
+      held.clear();
+
+      assertThat(revealedWithTransition(page)).as(name).isTrue();
+    }
   }
 
   @BrowserTest(Engine.CHROMIUM)

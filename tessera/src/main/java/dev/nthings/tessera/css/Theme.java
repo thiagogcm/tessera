@@ -84,6 +84,18 @@ public final class Theme {
     return computed;
   }
 
+  /// Emit the entire theme on one element, including aliases and density-dependent lengths.
+  void writeTo(Declarations style) {
+    var failures = contrastDiagnostics();
+    if (!failures.isEmpty()) {
+      var report = new StringBuilder("Theme fails WCAG AA text contrast:");
+      failures.forEach(failure -> report.append('\n').append(failure.format()));
+      throw new IllegalArgumentException(report.toString());
+    }
+    entries.forEach(
+        (name, entry) -> style.customProperty(CustomProperty.named(name), entry.value()));
+  }
+
   /// The value this theme gives the token named `name`, or null if it does not define one.
   @Nullable CssValue value(String name) {
     var entry = entries.get(name);

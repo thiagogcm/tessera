@@ -179,11 +179,12 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   }
 
   /// A search icon that opens the palette, named by the trigger label, for a bar too narrow for
-  /// [#triggerButton()].
+  /// [#triggerButton()]. It advertises the same shortcuts without showing a key hint.
   public TagElement triggerIcon() {
-    return Button.icon(triggerLabel, Icons.search())
-        .command(dialog, BuiltinCommand.SHOW_MODAL)
-        .toTagElement();
+    return withShortcuts(
+        Button.icon(triggerLabel, Icons.search())
+            .command(dialog, BuiltinCommand.SHOW_MODAL)
+            .toTagElement());
   }
 
   /// Creates a button that opens the palette with `command="show-modal"`, showing the trigger label
@@ -206,15 +207,20 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
       }
       content.add(hint.ariaHidden(true));
     }
-    return Button.showing(content.toArray(IntoElement[]::new))
-        .tone(Tone.NEUTRAL)
-        .variant(Variant.OUTLINE)
-        .command(dialog, BuiltinCommand.SHOW_MODAL)
-        .toTagElement()
-        .justifyStart()
-        .bg(Tokens.SURFACE_CARD)
-        .textColor(Tokens.TEXT_MUTED)
-        .fontWeight(400)
+    return withShortcuts(
+        Button.showing(content.toArray(IntoElement[]::new))
+            .tone(Tone.NEUTRAL)
+            .variant(Variant.OUTLINE)
+            .command(dialog, BuiltinCommand.SHOW_MODAL)
+            .toTagElement()
+            .justifyStart()
+            .bg(Tokens.SURFACE_CARD)
+            .textColor(Tokens.TEXT_MUTED)
+            .fontWeight(400));
+  }
+
+  private TagElement withShortcuts(TagElement trigger) {
+    return trigger
         .onlyIf(
             !shortcuts.isEmpty(),
             button ->

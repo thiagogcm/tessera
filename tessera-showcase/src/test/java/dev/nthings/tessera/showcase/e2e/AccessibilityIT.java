@@ -132,6 +132,21 @@ class AccessibilityIT {
   }
 
   @BrowserTest
+  @DisplayName("in forced colors, the selected pill stays underlined as selection moves")
+  void pillSelectionSurvivesForcedColors(Session session) {
+    forcedColors(session).open("/");
+    var expand = session.role(AriaRole.TAB, "1. Expand");
+    var link = session.role(AriaRole.TAB, "2. Link");
+    assertThat(expand).hasCSS("text-decoration-line", "underline");
+    assertThat(link).hasCSS("text-decoration-line", "none");
+
+    expand.press("ArrowRight");
+
+    assertThat(link).hasCSS("text-decoration-line", "underline");
+    assertThat(expand).hasCSS("text-decoration-line", "none");
+  }
+
+  @BrowserTest
   @DisplayName("in forced colors, the focused search result is visibly focused")
   void searchFocusSurvivesForcedColors(Session session) {
     var page = forcedColors(session).open("/");

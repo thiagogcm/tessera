@@ -78,6 +78,8 @@ Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
 
 `TableOfContents.of(title)` uses a late callback to render the page's collected outline in document order, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
 
+For a compact outline, use `TableOfContents.of("On this page").initiallyCollapsed()`. The built-in disclosure starts closed and opens with a click or the keyboard. Omit the call to start open. Use [`scopeStyles`](components.md#customize-a-scoped-component) to adjust the navigation and its links, including when the compiler collects the headings later.
+
 ## Place footnotes
 
 A `Footnote` defines one note; `reference()` places an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.

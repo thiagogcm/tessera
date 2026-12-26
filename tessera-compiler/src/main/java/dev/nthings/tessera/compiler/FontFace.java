@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Styled;
 import java.util.List;
@@ -98,16 +99,15 @@ public final class FontFace {
     }
   }
 
-  /// The same face covering widths `min` to `max`, in percent of the normal width, for a variable
-  /// font with a width axis; elements choose one with [Styled#fontStretch(int)]. Throws
-  /// IllegalArgumentException outside 50 to 200, the range a font can declare, or when `min` is
-  /// above `max`.
-  public FontFace withStretch(int min, int max) {
-    if (min < 50 || max > 200 || min > max) {
-      throw new IllegalArgumentException(
-          "Font stretch range " + min + "% " + max + "% is not an ascending range in 50% to 200%");
+  /// The width range of a variable font, as percentages of normal width. Elements can request a
+  /// width with [Styled#fontStretch(double)]. Both bounds must be finite and nonnegative, and `min`
+  /// must not exceed `max`.
+  public FontFace withStretch(double min, double max) {
+    if (!Double.isFinite(min) || !Double.isFinite(max) || min < 0 || min > max) {
+      throw new IllegalArgumentException("Invalid font stretch range: " + min + "% " + max + "%");
     }
-    return new FontFace(family, file, weight, style, min + "% " + max + "%", preloaded);
+    var range = CssLength.pct(min).toCss() + " " + CssLength.pct(max).toCss();
+    return new FontFace(family, file, weight, style, range, preloaded);
   }
 
   /// The same face as the italic style.

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -34,6 +35,18 @@ class FormsIT {
     email.fill("ada@example.com");
     email.press("Tab");
     assertThat(error).isHidden();
+  }
+
+  @BrowserTest
+  @DisplayName("buttons and fields inherit the font settings of the surrounding text")
+  void controlsInheritFontSettings(Session session) {
+    session.open("/fixtures/font-settings/");
+    for (var control : List.of(session.role(AriaRole.BUTTON, "Save"), session.field("Name"))) {
+      assertThat(control).hasCSS("font-stretch", "90%");
+      assertThat(control).hasCSS("font-optical-sizing", "none");
+      assertThat(control).hasCSS("font-variation-settings", "\"GRAD\" 50");
+      assertThat(control).hasCSS("font-feature-settings", "\"ss01\"");
+    }
   }
 
   @BrowserTest

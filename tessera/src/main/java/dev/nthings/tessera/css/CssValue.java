@@ -6,6 +6,7 @@ package dev.nthings.tessera.css;
 /// where a length belongs. Keyword sets are enums ([CssKeyword]); compounds are records.
 public sealed interface CssValue
     permits CssLength,
+        OpenType,
         CssColor,
         CssNumber,
         CssDuration,

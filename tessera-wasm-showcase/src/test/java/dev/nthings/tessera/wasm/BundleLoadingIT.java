@@ -17,7 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 @DisplayName("Bundle loading")
 class BundleLoadingIT {
   private static final String POLICY =
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'";
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'"
+          + " 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='; object-src 'none'";
 
   @BothEngines
   @DisplayName("both entries mount and work under the full policy at root and nested asset bases")

@@ -67,7 +67,7 @@ sequenceDiagram
 Follow these deployment rules when publishing pages with mounts:
 
 - Publish every asset in `page.assets()` (or `site.assets()`) at its path with matching media types (`.wasm` as `application/wasm`).
-- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'`.
+- Apply `page.headers()` (or `site.headers()`) to the HTML response. External output uses this Content Security Policy: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='; object-src 'none'`. The hash allows the [page transition rule](sites.md#allow-the-page-transition-rule) in the page's head.
 - To get the whole application in one HTML document, compile the page with `OutputMode.inline()`. The page holds each launcher and image once, as compressed text, `page.assets()` is empty, and the bootstrap checks the same SHA-384 integrity after decompressing. This mode needs a [more permissive policy](sites.md#hold-everything-in-one-document).
 - See [Sites](sites.md#publish-and-preview) for `SiteWriter` and `SitePreviewServer`, which apply compiled headers automatically.
 
@@ -344,7 +344,7 @@ final class Discard {
 
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
-- **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed.
+- **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
 - **Clipboard**: `copyText(text, copied, failed)`, inside a user event handler. The browser refuses it elsewhere.

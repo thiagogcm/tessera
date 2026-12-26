@@ -59,6 +59,29 @@ document.select(
 
 `Tone` supplies semantic roles (`NEUTRAL`, `ACCENT`, `INFO`, `SUCCESS`, `WARNING`, `DANGER`). Components map each tone to surface, border, and foreground tokens: `color()` paints fills, borders, and icons, `textColor()` paints text on the page, cards, and tints, and `onSolid()` paints labels on a solid fill. Tinted surfaces, such as tinted badges, callouts, and `highlight(tone)`, mix `color()` into the surface at fixed strengths that the [theme contrast check](diagnostics.md#theme-contrast) measures. `Callout.Kind` also picks a matching default icon and title.
 
+### Change the theme inside a section
+
+Derive a theme from the one you pass to the compiler or browser root. Apply it on the
+container whose descendants should inherit the values:
+
+```java
+var compact = siteTheme.with(Tokens.DENSITY, CssNumber.of(0.75));
+Elements.section().theme(compact).child(Button.of("Run"));
+scope.root(s -> s.theme(compact));
+```
+
+`theme` checks the theme's contrast before writing any declarations. A failure throws
+`IllegalArgumentException` with the diagnostics. The rule sets all tokens in the supplied
+theme so aliases and spacing formulas resolve on this container. Nested components inherit
+the values. Siblings keep the surrounding theme. Reuse the same theme for repeated panels.
+As with other styles, identical finished rules share CSS.
+
+For a single property, `Elements.section().token(Tokens.RADIUS_MD, CssLength.px(2))`
+writes only `--radius-md`. The value must match the token's category. This low-level
+override does not check contrast or recompute aliases inherited from an ancestor.
+Use a complete theme for density, color palettes and other changes with dependent tokens.
+Neither operation paints a background or selects a color scheme by itself.
+
 ### Style what no component owns
 
 `Compiler.withDocumentStyles(styles)` adds rules to every page for the `<html>` element, `body`, and pseudo-elements such as `::selection`:
@@ -101,9 +124,62 @@ Elements.div()
 | Keyword properties | Enums such as `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
 | Single-purpose helpers | Methods such as `listStyleNone()` and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
-| Grouped typography | `Typography` sets family, size, weight, line height, and tracking together |
+| Grouped typography | `Typography` composes reusable text styles |
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
+
+### Derive a text style
+
+Start with `Typography.empty()` to inherit the surrounding font, or choose a family.
+Keep the result of each call. For example, both headings below share a variable font,
+but the smaller heading uses a fixed size:
+
+```java
+var display = Typography.of(Tokens.FONT_BODY)
+    .weight(680).stretch(114)
+    .size(CssLength.fluid(CssLength.rem(2), CssLength.cqi(7.5), CssLength.rem(6)))
+    .lineHeight(1.05).tracking(CssLength.em(-0.025))
+    .wrap(TextWrap.BALANCE)
+    .axes(new OpenType.Axis("GRAD", -15))
+    .opticalSizing(OpticalSizing.AUTO);
+var headline = display.size(CssLength.rem(2)).lineHeight(1.15);
+
+Elements.h1("Overview").typography(display);
+scope.select(":scope h2", headline);
+```
+
+A text style is a `StyleBlock`. It writes only the properties you set, and later calls
+on the element can refine them. To migrate from the five-argument constructor, use
+`Typography.of(family).size(size).weight(weight).lineHeight(height).tracking(tracking)`.
+
+### Set variable font axes and OpenType features
+
+Use `fontWeight` and `fontStretch` to select a face by weight and width. For a font with a
+grade axis and stylistic alternates, you can also write:
+
+```java
+Elements.div()
+    .opticalSizing(OpticalSizing.AUTO)
+    .fontAxes(new OpenType.Axis("GRAD", -12.5))
+    .fontFeatures(new OpenType.Feature("liga", 0), new OpenType.Feature("ss01", 1));
+```
+
+Each call replaces the corresponding list. Tags are case-sensitive, four printable ASCII
+characters long. An explicit axis such as `"wght"` overrides its high-level property.
+Choose tags and ranges supported by your font. Browsers ignore unsupported settings.
+
+Buttons and form fields inherit the family, width, optical sizing, axes and features of the
+surrounding text. To animate axes, transition `Animatable.FONT_VARIATION_SETTINGS` and list the
+same tags in both states:
+
+```java
+Elements.a("/guide/", "Guide")
+    .fontAxes(new OpenType.Axis("GRAD", 0))
+    .transition(
+        Transition.of(
+            CssDuration.ms(150), Easing.ease(), Animatable.FONT_VARIATION_SETTINGS))
+    .on(State.HOVER, s -> s.fontAxes(new OpenType.Axis("GRAD", 100)));
+```
 
 ### Shorthand and longhand precedence
 

@@ -15,6 +15,9 @@ public enum Animatable implements CssKeyword {
   CLIP_PATH,
   FONT_WEIGHT,
   FONT_STRETCH,
+  /// The axes set with [Styled#fontAxes]. The browser interpolates them when both states list the
+  /// same tags; otherwise the change is discrete.
+  FONT_VARIATION_SETTINGS,
   LETTER_SPACING,
   OPACITY,
   TRANSFORM,

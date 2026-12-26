@@ -363,7 +363,41 @@ Elements.div()
     .child(Elements.article().on(cards.atLeast(CssLength.rem(30)), s -> s.flexRow()));
 ```
 
-Size queries support `atLeast(length)` and `below(length)`. A `SCROLL_STATE` container supports `stuck(edge)` and `snapped(axis)`. An unnamed handle targets the nearest ancestor container of the matching type; `containerNone()` clears a container declaration.
+Size queries support `atLeast(length)`, `below(length)` and `between(minimum, limit)` (inclusive minimum, exclusive limit). A `SCROLL_STATE` container supports `stuck(edge)` and `snapped(axis)`. An unnamed handle targets the nearest ancestor container of the matching type; `containerNone()` clears a container declaration.
+
+### Share breakpoints across a component
+
+Give each layout a name when several parts change together. Declare the container on an ancestor of the elements that use the queries.
+
+```java
+enum View { STACKED, SIDE, FULL }
+var frame = Container.named("guide", Container.Type.INLINE_SIZE);
+var sizes = Breakpoints.of(frame, View.STACKED)
+    .at(CssLength.rem(36), View.SIDE)
+    .at(CssLength.rem(60), View.FULL);
+
+Elements.div().container(frame).child(
+    Elements.div().grid()
+        .responsive(sizes, (mode, s) -> s.gridColumns(TrackList.equal(switch (mode) {
+          case STACKED -> 1;
+          case SIDE -> 2;
+          case FULL -> 3;
+        })))
+        .children(title, summary, details.on(sizes.below(View.SIDE), s -> s.hidden())));
+```
+
+Tessera calls the callback once per registered mode when building styles. The browser selects one range using native container queries. At exactly 36rem the middle range begins, and at 60rem it ends. The middle condition is a single `@container guide (36rem <= inline-size < 60rem)`. No JavaScript runs on resize. Put shared styles outside the callback so they also apply without a matching ancestor.
+
+The same `responsive` callback is available on scopes and typed component styles. Use `sizes.only(View.SIDE)`, `sizes.atLeast(View.SIDE)` or `sizes.below(View.FULL)` with `on` for individual changes.
+
+```java
+Callout.of(Callout.Kind.NOTE, "Details")
+    .scopeStyles(scope -> scope.responsive(sizes, (mode, view) ->
+        view.part(Callout.ICON, s ->
+            s.inlineSize(mode == View.FULL ? CssLength.px(28) : CssLength.px(20)))));
+```
+
+Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 
 ## Add transitions and animations
 

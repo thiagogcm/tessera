@@ -17,6 +17,22 @@ import org.junit.jupiter.api.DisplayName;
 class LayoutIT {
 
   @BrowserTest
+  @DisplayName("container breakpoints switch at exact widths without changing the viewport")
+  void breakpointEdges(Session session) {
+    session.open("/layout/");
+    var first = session.text("Draft copy");
+    var second = session.text("Review edits");
+    var third = session.text("Publish issue");
+    var frame = first.locator("xpath=../..");
+    for (double width : new double[] {359.5, 360, 539.5, 540, 359.5}) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      var start = Session.box(first);
+      assertThat(Session.box(second).x > start.x).as("second column at %s",width).isEqualTo(width >= 360);
+      assertThat(Session.box(third).y == start.y).as("third column at %s",width).isEqualTo(width >= 540);
+    }
+  }
+
+  @BrowserTest
   @DisplayName("grids put tiles side by side on wide screens and stack them on phones")
   void gridsReflowWithWidth(Session session) {
     session.open("/layout/");

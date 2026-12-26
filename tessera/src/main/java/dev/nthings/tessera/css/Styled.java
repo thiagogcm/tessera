@@ -1,6 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.core.TagElement;
+import java.util.function.BiConsumer;
 
 /// Fluent, typed styling shared by element builders and [Declarations]. Each method writes one
 /// declaration (or a small fixed group) and returns the receiver; it takes the value category its
@@ -92,6 +93,16 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// in the order they were written.
   default SELF on(Condition condition, StyleBlock styles) {
     styles.configure(StyleTarget.declarations(this).nested(condition));
+    return self();
+  }
+
+  /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
+  /// Each block uses the exclusive query from [Breakpoints#only].
+  default <M extends Enum<M>> SELF responsive(
+      Breakpoints<M> sizes, BiConsumer<M, Declarations> rules) {
+    for (var mode : sizes.modes()) {
+      on(sizes.only(mode), nested -> rules.accept(mode, nested));
+    }
     return self();
   }
 

@@ -20,6 +20,10 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
@@ -30,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Marketing homepage body: hero through sponsors.
 final class HomePage implements DocumentComponent {
+  private static final Container PAGE = Container.named("astro", Container.Type.INLINE_SIZE);
   private final Ui ui;
   private final Chrome chrome;
 
@@ -46,7 +51,7 @@ final class HomePage implements DocumentComponent {
     return Documents.fragment(
         chrome.skipLink(),
         chrome.siteHeader(),
-        DocumentElement.of(main().id(ElementRef.page("main")))
+        DocumentElement.of(main().id(ElementRef.page("main")).container(PAGE))
             .children(
                 hero(),
                 intro(),
@@ -67,7 +72,12 @@ final class HomePage implements DocumentComponent {
                 ui.decorative("/assets/hero-background.png", 2353, 1969)
                     .element(el -> el.attr("class", "hero-bg"))),
             div()
-                .attr("class", "hero-copy").flex().flexCol().itemsCenter()
+                .attr("class", "hero-copy")
+                .styles(Layout.center(CssLength.rem(46)))
+                .styles(Layout.stack(CssLength.rem(1.25)))
+                .itemsCenter()
+                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(1.5)))
+                .on(PAGE.atLeast(CssLength.rem(64)), s -> s.gap(CssLength.rem(2)))
                 .children(
                     a("https://astro.build/blog/astro-750/")
                         .attr("class", "announce")
@@ -83,12 +93,15 @@ final class HomePage implements DocumentComponent {
                                 .text(
                                     "Astro powers the world's fastest marketing sites, blogs,"
                                         + " e-commerce websites, and more.")),
-                    div()
-                        .attr("class", "cta-stack")
-                        .children(
-                            ui.primaryCta("https://docs.astro.build/", "Get Started"),
-                            ui.installChip())),
+                    getStarted()),
             logoWall());
+  }
+
+  private TagElement getStarted() {
+    return div()
+        .styles(Layout.stack(CssLength.rem(0.5)))
+        .styles(Layout.center(CssLength.rem(17.375)))
+        .children(ui.primaryCta("https://docs.astro.build/", "Get Started"), ui.installChip());
   }
 
   private TagElement logoWall() {
@@ -119,6 +132,12 @@ final class HomePage implements DocumentComponent {
         .children(p("Used by the largest companies around the world:"), row);
   }
 
+  private static TagElement cardGrid(CssLength gap) {
+    return div().grid().gridColumns(TrackList.equal(1)).gap(gap)
+        .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gridColumns(TrackList.equal(2)))
+        .on(PAGE.atLeast(CssLength.rem(64)), s -> s.gridColumns(TrackList.equal(3)));
+  }
+
   private TagElement intro() {
     return section()
         .attr("class", "section intro")
@@ -129,8 +148,10 @@ final class HomePage implements DocumentComponent {
                     Elements.text(
                         " is a JavaScript web framework optimized for building fast, content-driven"
                             + " websites.")),
-            div()
+            cardGrid(CssLength.rem(2))
                 .attr("class", "intro-grid")
+                .mt(CssLength.rem(2))
+                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(3)).mt(CssLength.rem(3)))
                 .children(
                     introPoint(
                         "gem-blue",
@@ -299,8 +320,9 @@ final class HomePage implements DocumentComponent {
                 "Fully Featured",
                 "Astro comes with everything you need to build a modern website. Need more? Extend"
                     + " Astro with integrations."),
-            div()
-                .attr("class", "feature-grid")
+            cardGrid(CssLength.rem(0.5))
+                .mt(CssLength.rem(1))
+                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(1)))
                 .children(
                     feature(
                         "tall",
@@ -418,11 +440,22 @@ final class HomePage implements DocumentComponent {
   private TagElement feature(
       String layout, String title, String href, String description, IntoElement media) {
     return article()
-        .attr("class", layout.isBlank() ? "feature-card" : "feature-card " + layout)
+        .attr("class", "feature-card")
+        .styles(Layout.stack(CssLength.zero()))
+        .onlyIf(layout.equals("tall"), card -> card.rowSpan(2).justifyBetween())
+        .onlyIf(layout.equals("wide"), card -> card.on(PAGE.atLeast(CssLength.rem(48)),
+            s -> s.colSpan(2).grid().gridColumns(TrackList.equal(2))))
         .children(
             div()
-                .attr("class", "feature-body")
-                .children(h3().child(a(href).text(title)), p(description)),
+                .p(CssLength.rem(1))
+                .on(PAGE.atLeast(CssLength.rem(48)), body -> body.p(CssLength.rem(1.5)))
+                .children(
+                    h3().child(a(href).text(title)),
+                    p(description)
+                        .fontSize(CssLength.rem(0.875))
+                        .lineHeight(1.43)
+                        .on(PAGE.atLeast(CssLength.rem(64)),
+                            text -> text.fontSize(CssLength.rem(1)).lineHeight(1.5))),
             media);
   }
 
@@ -732,7 +765,7 @@ final class HomePage implements DocumentComponent {
       @Nullable String moreFile,
       @Nullable String moreTitle,
       @Nullable String moreHref) {
-    var grid = div().attr("class", "theme-grid");
+    var grid = cardGrid(CssLength.rem(1));
     for (var theme : themes) {
       grid.child(
           a("https://astro.build" + theme[3])
@@ -804,11 +837,7 @@ final class HomePage implements DocumentComponent {
                         .attr("class", "final-cta-inner")
                         .children(
                             h2("Start building with Astro today"),
-                            div()
-                                .attr("class", "cta-stack")
-                                .children(
-                                    ui.primaryCta("https://docs.astro.build/", "Get Started"),
-                                    ui.installChip()))));
+                            getStarted())));
   }
 
   private TagElement sponsors() {

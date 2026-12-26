@@ -26,6 +26,7 @@ final class Palette {
         FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF))
         .weight(475).wrap(TextWrap.BALANCE);
     document
+        .root(s -> s.css("scrollbar-gutter", "auto"))
         .select(".hero h1", display.lineHeight(1.1))
         .select(".section h2", display.lineHeight(1.2))
         .select(".section.intro > h2", display.weight(290).lineHeight(1.12))

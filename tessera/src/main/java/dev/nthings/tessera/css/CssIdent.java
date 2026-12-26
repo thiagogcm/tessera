@@ -34,6 +34,12 @@ final class CssIdent {
     require(CUSTOM, name);
   }
 
+  static void requireFontTag(String tag) {
+    if (tag.length() != 4 || tag.chars().anyMatch(c -> c < 32 || c > 126)) {
+      throw new IllegalArgumentException("Expected four printable ASCII characters in a font tag");
+    }
+  }
+
   private static void require(Pattern pattern, String name) {
     if (name.startsWith("--")) {
       throw new IllegalArgumentException("Pass the name without a leading '--': '" + name + "'");

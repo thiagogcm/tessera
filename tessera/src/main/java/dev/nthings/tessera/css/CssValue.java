@@ -14,7 +14,7 @@ public sealed interface CssValue
         Shadow,
         Border,
         Background,
-        TrackList,
+        GridTracks,
         GridPlacement,
         Transform,
         Translation,

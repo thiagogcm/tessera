@@ -27,6 +27,8 @@ import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -45,6 +47,7 @@ final class LayoutPage {
         "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
             + "callouts, badges, and inline formatting.",
         grid(),
+        namedTracks(),
         cards(),
         prose(),
         lists(),
@@ -79,6 +82,34 @@ final class LayoutPage {
         .code(
             "Grid.autoFit(rem(10), a, b, c, d).gap(rem(0.75));",
             "Grid.columns(3, Grid.cell(2, 1, wide), Grid.cell(1, 2, tall), c, d).gap(rem(0.75));");
+  }
+
+  private static Demo namedTracks() {
+    var columns =
+        NamedTracks.of("project", GridTrack.flexible())
+            .then("build", GridTrack.flexible())
+            .then("test", GridTrack.flexible());
+    return Demo.of("named-tracks", "Named tracks")
+        .summary(
+            "The result spans both checks. The columns share a boundary even as the grid resizes.")
+        .features("named grid lines", "grid-column")
+        .example(
+            div()
+                .grid()
+                .gridColumns(columns)
+                .gap(Tokens.SPACE_2)
+                .overflowWrapAnywhere()
+                .children(
+                    Demo.tile("Project").gridColumn(columns.track("project")),
+                    Demo.tile("Build").gridColumn(columns.track("build")),
+                    Demo.tile("Test").gridColumn(columns.track("test")),
+                    Demo.tile("Release").gridColumn(columns.track("project")),
+                    Demo.tile("All checks passed").gridColumn(columns.span("build", "test"))))
+        .code(
+            "var columns = NamedTracks.of(\"project\", GridTrack.flexible())",
+            "    .then(\"build\", GridTrack.flexible()).then(\"test\", GridTrack.flexible());",
+            "grid.gridColumns(columns);",
+            "result.gridColumn(columns.span(\"build\", \"test\"));");
   }
 
   private static Demo cards() {

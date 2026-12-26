@@ -194,12 +194,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   }
 
   /// `grid-template-columns`.
-  default SELF gridColumns(TrackList tracks) {
+  default SELF gridColumns(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_COLUMNS, tracks);
   }
 
   /// `grid-template-rows`.
-  default SELF gridRows(TrackList tracks) {
+  default SELF gridRows(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);
   }
 

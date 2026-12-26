@@ -19,6 +19,7 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
@@ -59,7 +60,7 @@ final class MealieHome {
             .children(
                 h1()
                     .typography(MealieTheme.DISPLAY)
-                    .on(PAGE.below(CssLength.px(380)), s -> s.fontSize(CssLength.px(38)))
+                    .fontSize(CssLength.min(CssLength.px(48.2), CssLength.cqi(13)))
                     .mb(CssLength.px(15))
                     .text("Mealie documentation"),
                 p()
@@ -72,15 +73,13 @@ final class MealieHome {
                 p()
                     .textColor(Tokens.TEXT_MUTED)
                     .typography(MealieTheme.BODY)
-                    .maxInlineSize(CssLength.px(510))
+                    .fontSize(CssLength.px(16.4))
                     .mb(CssLength.px(32))
                     .text(
                         "Find instructions for installing, configuring, and using Mealie, along"
                             + " with the API reference and contributor guides."),
                 div()
-                    .flex()
-                    .flexWrap()
-                    .gap(CssLength.px(12))
+                    .styles(Layout.cluster(CssLength.px(12)))
                     .children(
                         heroButton(MealieNav.INTRO, "Read the introduction", true),
                         heroButton("https://demo.mealie.io", "View demo", false)
@@ -90,11 +89,10 @@ final class MealieHome {
         .child(
             DocumentElement.of(
                     div()
-                        .maxInlineSize(MealieTheme.CONTENT)
-                        .mx(CssLength.auto())
+                        .styles(Layout.center(MealieTheme.CONTENT))
                         .px(CssLength.px(24))
                         .grid()
-                        .gap(CssLength.px(50))
+                        .gap(CssLength.px(52))
                         .itemsCenter()
                         .on(
                             PAGE.atLeast(CssLength.px(960)),
@@ -539,7 +537,7 @@ final class MealieHome {
   }
 
   private static TagElement inner() {
-    return div().maxInlineSize(MealieTheme.CONTENT).mx(CssLength.auto()).px(CssLength.px(24));
+    return div().styles(Layout.center(MealieTheme.CONTENT)).px(CssLength.px(24));
   }
 
   private static TagElement sectionHead(String title) {

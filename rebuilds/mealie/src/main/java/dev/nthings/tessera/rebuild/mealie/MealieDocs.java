@@ -14,9 +14,10 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.PageScript;
@@ -42,34 +43,34 @@ final class MealieDocs {
         """));
     try {
       var markdown = Markdown.of().parse(MealiePaths.resource("content/introduction.md"));
+      var columns = NamedTracks.of("navigation", CssLength.px(220))
+          .then("article", GridTrack.flexible())
+          .then("outline", CssLength.px(220));
+      var desktop = PAGE.atLeast(CssLength.px(960));
       var layout =
           div()
               .grid()
-              .gap(CssLength.px(36))
-              .on(
-                  PAGE.atLeast(CssLength.px(960)),
-                  s ->
-                      s.gridColumns(
-                              TrackList.of(
-                                  CssLength.px(220), GridTrack.flexible(), CssLength.px(220)))
-                          .itemsStart());
+              .gap(CssLength.px(30))
+              .pt(CssLength.px(8))
+              .on(desktop, s -> s.gridColumns(columns).itemsStart().pt(CssLength.zero()));
       var frame =
           Elements.main()
               .id(ElementRef.page("content"))
               .container(PAGE)
-              .maxInlineSize(MealieTheme.GRID)
-              .mx(CssLength.auto())
+              .styles(Layout.center(MealieTheme.GRID))
               .px(CssLength.px(16))
-              .py(CssLength.px(50));
+              .py(CssLength.px(45));
       var sidebar =
           aside()
               .ariaLabel("Documentation")
+              .on(desktop, s -> s.gridColumn(columns.track("navigation")))
               .on(PAGE.below(CssLength.px(960)), s -> s.hidden())
               .child(MealieChrome.sidebar(address));
       var toc =
           DocumentElement.of(
                   aside()
                       .ariaLabel("On this page")
+                      .on(desktop, s -> s.gridColumn(columns.track("outline")))
                       .on(PAGE.below(CssLength.px(960)), s -> s.hidden()))
               .child(TableOfContents.of("On this page").levels(2, 3));
       var outline = ElementRef.page("mobile-outline");
@@ -93,7 +94,9 @@ final class MealieDocs {
           DocumentElement.of(
                   article()
                       .attr("class", "introduction")
+                      .on(desktop, s -> s.gridColumn(columns.track("article")))
                       .typography(MealieTheme.ARTICLE)
+                      .letterSpacing(CssLength.em(-0.01))
                       .textColor(Tokens.TEXT_PRIMARY))
               .child(markdown.body());
       return DocumentElement.of(frame)

@@ -121,6 +121,19 @@ Each call replaces the corresponding list. Tags are case-sensitive, four printab
 characters long. An explicit axis such as `"wght"` overrides its high-level property.
 Choose tags and ranges supported by your font. Browsers ignore unsupported settings.
 
+Buttons and form fields inherit the family, width, optical sizing, axes and features of the
+surrounding text. To animate axes, transition `Animatable.FONT_VARIATION_SETTINGS` and list the
+same tags in both states:
+
+```java
+Elements.a("/guide/", "Guide")
+    .fontAxes(new OpenType.Axis("GRAD", 0))
+    .transition(
+        Transition.of(
+            CssDuration.ms(150), Easing.ease(), Animatable.FONT_VARIATION_SETTINGS))
+    .on(State.HOVER, s -> s.fontAxes(new OpenType.Axis("GRAD", 100)));
+```
+
 ### Shorthand and longhand precedence
 
 Later writes replace earlier declarations for the same property. A shorthand clears earlier longhands it covers, while a later longhand refines the shorthand:

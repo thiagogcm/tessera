@@ -284,7 +284,9 @@ public final class StyleSheet {
         + "background:var(--surface-canvas);color:var(--text-primary);"
         + "line-height:var(--line-height-body)}"
         + within(host, "button,input,select,textarea")
-        + "{font-family:inherit}"
+        // Browsers reset the font of form controls. Size and weight stay with each component.
+        + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"
+        + "font-variation-settings:inherit;font-feature-settings:inherit}"
         + within(host, "code,kbd,samp,pre")
         + "{font-family:var(--font-mono);font-size:1em}"
         + within(host, "dialog")

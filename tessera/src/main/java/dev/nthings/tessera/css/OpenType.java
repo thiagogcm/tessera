@@ -10,7 +10,7 @@ public sealed interface OpenType extends CssValue {
     public Axis {
       CssIdent.requireFontTag(tag);
       if (!Double.isFinite(coordinate)) {
-        throw new IllegalArgumentException("Font axis coordinate must be finite");
+        throw new IllegalArgumentException("Font axis coordinate must be finite: " + coordinate);
       }
     }
 
@@ -26,7 +26,7 @@ public sealed interface OpenType extends CssValue {
     public Feature {
       CssIdent.requireFontTag(tag);
       if (value < 0) {
-        throw new IllegalArgumentException("Font feature value must be nonnegative");
+        throw new IllegalArgumentException("Font feature value must be nonnegative: " + value);
       }
     }
 

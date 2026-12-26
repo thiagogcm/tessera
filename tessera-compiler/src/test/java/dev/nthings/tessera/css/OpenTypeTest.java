@@ -36,10 +36,24 @@ class OpenTypeTest {
         .isThrownBy(() -> new OpenType.Axis("opsz", Double.POSITIVE_INFINITY));
   }
 
+  @Test
+  void transitionsAxes() {
+    var page =
+        renderMain(
+            div()
+                .transition(
+                    Transition.of(
+                        CssDuration.ms(150), Easing.ease(), Animatable.FONT_VARIATION_SETTINGS)));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("transition-property:font-variation-settings");
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"abc", "abcde", "abc\n", "abcé"})
   void validatesTags(String tag) {
-    assertThatIllegalArgumentException().isThrownBy(() -> new OpenType.Axis(tag, 1));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new OpenType.Axis(tag, 1))
+        .withMessageContaining("'" + tag + "'");
     assertThatIllegalArgumentException().isThrownBy(() -> new OpenType.Feature(tag, 1));
   }
 }

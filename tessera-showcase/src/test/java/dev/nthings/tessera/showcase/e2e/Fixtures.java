@@ -33,6 +33,8 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.OpenType;
+import dev.nthings.tessera.css.OpticalSizing;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
@@ -43,8 +45,9 @@ import java.util.List;
 import java.util.Map;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
-/// right-to-left content, fragment ids with unusual characters, and two densities of one theme.
-/// Each is published at `/fixtures/<name>/`, with its stylesheet and scripts under `/assets/`.
+/// right-to-left content, fragment ids with unusual characters, inherited font settings, and two
+/// densities of one theme. Each is published at `/fixtures/<name>/`, with its stylesheet and
+/// scripts under `/assets/`.
 final class Fixtures {
 
   /// Names of the fragment targets on the `ids` fixture, as authored.
@@ -60,6 +63,7 @@ final class Fixtures {
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
+    sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
     sites.put(
         "density-compact",
@@ -101,6 +105,19 @@ final class Fixtures {
         .child(TableOfContents.of("Contents").initiallyCollapsed())
         .child(Section.of("setup", "Setup").child(tabs))
         .child(Documents.deferred(search, 10));
+  }
+
+  private static DocumentElement fontSettingsPage() {
+    return DocumentElement.of(
+        main()
+            .fontStretch(90)
+            .opticalSizing(OpticalSizing.NONE)
+            .fontAxes(new OpenType.Axis("GRAD", 50))
+            .fontFeatures(new OpenType.Feature("ss01", 1))
+            .children(
+                h1("Font settings"),
+                Button.of("Save"),
+                Field.of("Name", Forms.input("name", InputType.TEXT))));
   }
 
   private static CompiledSite indexedSearch() {

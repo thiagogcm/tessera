@@ -69,6 +69,15 @@ public sealed interface Styled<SELF extends Styled<SELF>>
     return self();
   }
 
+  /// Sets one CSS declaration from trusted author code, for example `css("text-box-trim",
+  /// "trim-both")`. Pass a plain property name and a value without a trailing semicolon or
+  /// `!important`. Never pass user input. Known properties share the typed setters' precedence.
+  /// Other names are emitted after them in first-use order.
+  default SELF css(String property, String value) {
+    StyleTarget.declarations(this).authored(property, value);
+    return self();
+  }
+
   /// Runs `styles` on declarations that apply only while `condition` holds: a [State] such as
   /// [State#HOVER] (a nested `&:hover:not(:where(:disabled))` rule), a state of an enclosing
   /// [Group] such as `row.state(State.HOVER)`, a [Media] feature such as [Media#MOTION_SAFE], or a

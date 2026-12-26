@@ -495,7 +495,7 @@ public final class OtlpBench {
               ":scope .controls", s -> s.flex().flexWrap().colGap(rem(2)).rowGap(rem(1)).mb(rem(2)))
           .select(
               ":scope .group .name",
-              s -> s.block().styles(Look.label()).textColor(Tokens.TEXT_MUTED).mb(rem(0.375)))
+              s -> s.block().typography(Look.LABEL).textColor(Tokens.TEXT_MUTED).mb(rem(0.375)))
           .select(":scope .keys", s -> s.flex().flexWrap())
           .select(":scope .keys button", s -> s.me(px(-1)))
           .select(
@@ -645,7 +645,7 @@ public final class OtlpBench {
                       .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
           .select(
               ":scope thead th",
-              s -> s.styles(Look.label()).fontSize(rem(0.8125)).textColor(Tokens.TEXT_MUTED))
+              s -> s.typography(Look.LABEL).fontSize(rem(0.8125)).textColor(Tokens.TEXT_MUTED))
           .select(":scope tbody th", s -> s.fontWeight(560))
           .select(":scope td", s -> s.tabularNums())
           .select(":scope .rates :is(th, td)", s -> s.whiteSpace(WhiteSpace.NOWRAP))

@@ -50,7 +50,13 @@ public record Types(List<Group> groups) implements DocumentScope {
         .root(s -> s.container(FRAME))
         .select(
             ":scope .filter:not([hidden])",
-            s -> s.flex().itemsCenter().flexWrap().gap(rem(0.75)).mb(rem(1.5)).styles(Look.label()))
+            s ->
+                s.flex()
+                    .itemsCenter()
+                    .flexWrap()
+                    .gap(rem(0.75))
+                    .mb(rem(1.5))
+                    .typography(Look.LABEL))
         .select(
             ":scope input",
             s ->
@@ -66,7 +72,7 @@ public record Types(List<Group> groups) implements DocumentScope {
             ":scope .filter button",
             s -> s.styles(Look.button()).py(rem(0.375)).px(rem(0.75)).bg(Tokens.SURFACE_CARD))
         .select(":scope .filter [role=status]", s -> s.me(CssLength.auto()).tabularNums())
-        .select(":scope .permalink", s -> s.inlineBlock().mt(rem(0.75)).styles(Look.label()))
+        .select(":scope .permalink", s -> s.inlineBlock().mt(rem(0.75)).typography(Look.LABEL))
         .select(
             ":scope li.match",
             s ->
@@ -125,7 +131,7 @@ public record Types(List<Group> groups) implements DocumentScope {
         .select(
             ":scope summary .kind",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .fontSize(Tokens.FONT_SIZE_XS)
                     .textColor(Tokens.TEXT_MUTED)
                     .textAlign(TextAlign.END))
@@ -152,7 +158,7 @@ public record Types(List<Group> groups) implements DocumentScope {
                     .colGap(rem(1))
                     .rowGap(rem(0.125))
                     .py(rem(0.3125)))
-        .select(":scope dt", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+        .select(":scope dt", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         .select(":scope dd", s -> s.flex().flexWrap().colGap(rem(1)).rowGap(rem(0.125)))
         .select(
             ":scope ul",

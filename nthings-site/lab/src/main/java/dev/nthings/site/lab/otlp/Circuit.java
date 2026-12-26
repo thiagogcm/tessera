@@ -162,7 +162,7 @@ record Circuit(Station.Counts counts, boolean up, Settings settings, Map<Wire, I
         .select(
             ":scope p",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .fontSize(rem(0.8125))
                     .textColor(Tokens.TEXT_MUTED)
                     .tabularNums())

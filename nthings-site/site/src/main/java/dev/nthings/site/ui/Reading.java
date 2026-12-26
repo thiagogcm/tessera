@@ -88,12 +88,12 @@ public record Reading(
         .select(
             ":scope .index > summary",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .cursor(Cursor.POINTER)
                     .border(Border.solid(px(2), Look.RULE))
                     .px(rem(0.875))
                     .py(rem(0.625)))
-        .select(":scope .index ul", s -> s.listStyleNone().styles(Look.label()).py(rem(0.5)))
+        .select(":scope .index ul", s -> s.listStyleNone().typography(Look.LABEL).py(rem(0.5)))
         .select(
             ":scope .index a",
             s ->
@@ -131,7 +131,7 @@ public record Reading(
                         ":scope .index > nav > strong",
                         s ->
                             s.block()
-                                .styles(Look.label())
+                                .typography(Look.LABEL)
                                 .px(rem(0.75))
                                 .mb(rem(0.75))
                                 .fontWeight(680))

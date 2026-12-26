@@ -6,6 +6,7 @@ import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
@@ -43,9 +44,9 @@ public final class BenchFrame {
   }
 
   /// The size of code blocks beside other things: small, and without the space around the code.
-  public static ScopeBlock compactCode() {
+  public static ComponentStyle.Block<CodeBlock> compactCode() {
     return scope ->
-        scope.root(s -> s.my(CssLength.zero())).select(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)));
+        scope.root(s -> s.my(CssLength.zero())).part(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)));
   }
 
   /// The look of the parts above, in the scope of a bench.
@@ -82,7 +83,7 @@ public final class BenchFrame {
         .select(
             ":scope .status",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .flex()
                     .flexWrap()
                     .itemsCenter()

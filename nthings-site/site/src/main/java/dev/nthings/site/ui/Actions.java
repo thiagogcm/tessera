@@ -25,7 +25,7 @@ public record Actions(List<TagElement> links) implements Scope {
         .select(
             ":scope a",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .fontSize(rem(1))
                     .fontWeight(660)
                     .px(rem(1.125))

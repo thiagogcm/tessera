@@ -492,7 +492,7 @@ final class Pages {
             opening(post.title(), post.description()),
             p(Look.DAY.format(post.date()) + ", " + post.minutes() + " min read")
                 .mt(rem(1))
-                .styles(Look.label())
+                .typography(Look.LABEL)
                 .textColor(Tokens.TEXT_MUTED));
     var reading =
         new Reading(

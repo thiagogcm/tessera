@@ -103,14 +103,14 @@ public record Trial(
     public void configureScope(ScopeStyle scope) {
       scope
           .root(s -> s.flex().flexWrap().itemsCenter().gap(rem(0.875)))
-          .select(":scope p", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+          .select(":scope p", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
           .select(
               ":scope:not([data-tessera-loading] *) .busy, :scope:is([data-tessera-loading] *) .idle",
               s -> s.hidden())
           .select(
               ":scope button",
               s ->
-                  s.styles(Look.label())
+                  s.typography(Look.LABEL)
                       .fontSize(rem(1))
                       .fontWeight(680)
                       .px(rem(1.125))

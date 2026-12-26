@@ -84,7 +84,7 @@ public record Listing(
         .select(
             ":scope .facts",
             s ->
-                s.styles(Look.label())
+                s.typography(Look.LABEL)
                     .flex()
                     .flexWrap()
                     .colGap(rem(1))

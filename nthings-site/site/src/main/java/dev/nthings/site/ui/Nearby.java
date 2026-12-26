@@ -29,7 +29,7 @@ public record Nearby(List<Related> sections) implements Scope {
         .root(s -> s.mt(rem(4)))
         .select(
             ":scope .label",
-            s -> s.styles(Look.label()).fontWeight(660).textColor(Tokens.TEXT_PRIMARY))
+            s -> s.typography(Look.LABEL).fontWeight(660).textColor(Tokens.TEXT_PRIMARY))
         .select(
             ":scope ul",
             s -> s.listStyleNone().mt(rem(0.75)).borderBlockStart(Border.solid(px(3), Look.RULE)))
@@ -49,11 +49,13 @@ public record Nearby(List<Related> sections) implements Scope {
         // The whole row leads to the section.
         .select(":scope a::after", s -> s.content(CssContent.empty()).absolute().inset(zero()))
         .select(":scope li:hover a", s -> s.underline(UnderlineStyle.SOLID, Look.TRACE))
-        .select(":scope .place", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+        .select(":scope .place", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         .select(
             ":scope .why",
             s ->
-                s.styles(Look.label()).inlineSize(CssLength.pct(100)).textColor(Tokens.TEXT_MUTED));
+                s.typography(Look.LABEL)
+                    .inlineSize(CssLength.pct(100))
+                    .textColor(Tokens.TEXT_MUTED));
   }
 
   @Override

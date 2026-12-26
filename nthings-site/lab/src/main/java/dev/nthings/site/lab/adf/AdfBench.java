@@ -274,7 +274,7 @@ public final class AdfBench {
             .scopeId(language)
             .scopeStyles(BenchFrame.compactCode())
             .scopeStyles(scope ->
-                scope.select(CodeBlock.PRE, s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO)));
+                scope.part(CodeBlock.PRE, s -> s.maxBlockSize(rem(18)).overflowY(Overflow.AUTO)));
     return div(
             div(
                     h3(title),
@@ -441,7 +441,7 @@ public final class AdfBench {
               s ->
                   s.mt(rem(1.5)).pt(rem(1)).borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
           .select(":scope .opener > div", s -> s.flex().flexWrap().itemsCenter().gap(rem(0.625)))
-          .select(":scope .opener label", s -> s.styles(Look.label()))
+          .select(":scope .opener label", s -> s.typography(Look.LABEL))
           .select(
               ":scope .opener input",
               s ->

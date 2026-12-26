@@ -531,7 +531,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                 .select(":scope ol li", s -> s.py(rem(0.375)))
                 .select(
                     ":scope ol strong",
-                    s -> s.block().styles(Look.label()).textColor(Tokens.TEXT_MUTED)));
+                    s -> s.block().typography(Look.LABEL).textColor(Tokens.TEXT_MUTED)));
   }
 
   @Override

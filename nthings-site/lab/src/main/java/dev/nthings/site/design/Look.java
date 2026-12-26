@@ -30,6 +30,7 @@ import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Typography;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -197,28 +198,26 @@ public final class Look {
             ":where(a,button,summary,input,textarea,[tabindex])",
             s -> s.on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
         .select(":where(code,kbd,pre,samp)", s -> s.fontStretch(80))
-        .select(":where(h1,h2,h3,h4)", heading());
+        .select(":where(h1,h2,h3,h4)", HEADING);
   }
 
   /// Expanded and heavy, like the marking on a package.
-  public static StyleBlock heading() {
-    return s ->
-        s.fontWeight(680)
-            .fontStretch(114)
-            .letterSpacing(CssLength.em(-0.018))
-            .lineHeight(1.15)
-            .textWrap(TextWrap.BALANCE);
-  }
+  public static final Typography HEADING =
+      Typography.empty()
+          .weight(680)
+          .stretch(114)
+          .tracking(CssLength.em(-0.018))
+          .lineHeight(1.15)
+          .wrap(TextWrap.BALANCE);
 
   /// A small label, condensed so that it stays on one line.
-  public static StyleBlock label() {
-    return s -> s.fontSize(Tokens.FONT_SIZE_SM).fontStretch(94).fontWeight(560).lineHeight(1.3);
-  }
+  public static final Typography LABEL =
+      Typography.empty().size(Tokens.FONT_SIZE_SM).stretch(94).weight(560).lineHeight(1.3);
 
   /// A quiet control. Its padding and background are up to where it sits.
   public static StyleBlock button() {
     return s ->
-        s.styles(label())
+        s.typography(LABEL)
             .textColor(Tokens.TEXT_MUTED)
             .border(Border.hairline(Tokens.BORDER_SUBTLE))
             .cursor(Cursor.POINTER)

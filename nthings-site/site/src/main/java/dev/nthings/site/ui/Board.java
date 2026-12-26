@@ -223,7 +223,7 @@ public record Board(
             s -> s.listStyleNone().mt(rem(1.5)).flex().flexCol().gap(rem(0.5)))
         .select(
             ":scope .package > ul > li",
-            s -> s.relative().styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+            s -> s.relative().typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         // The input pins sit on the package's edge and their wires leave the page.
         .select(
             ":scope .package > ul > li::before",
@@ -299,7 +299,7 @@ public record Board(
                     .zIndex(1)
                     .inlineBlock()
                     .mt(rem(0.75))
-                    .styles(Look.label())
+                    .typography(Look.LABEL)
                     .px(rem(0.625))
                     .py(rem(0.4375))
                     .textColor(Tokens.TEXT_PRIMARY)

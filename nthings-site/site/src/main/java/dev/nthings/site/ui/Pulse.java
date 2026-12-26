@@ -76,7 +76,7 @@ public record Pulse(List<Channel> channels, LocalDate today) implements Scope {
   @Override
   public void configureScope(ScopeStyle scope) {
     scope
-        .root(s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+        .root(s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         .select(":scope > div", s -> s.grid().rowGap(rem(0.375)))
         .select(
             ":scope > div > div",

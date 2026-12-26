@@ -54,7 +54,7 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                     .px(rem(0.75))
                     .bg(Tokens.SURFACE_SUBTLE)
                     .border(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .styles(Look.label()))
+                    .typography(Look.LABEL))
         .select(
             ":scope .language",
             s ->
@@ -84,7 +84,12 @@ public record Code(String language, String code, @Nullable Compiled compiled)
         .select(
             ":scope .api",
             s ->
-                s.styles(Look.label()).flex().flexWrap().itemsCenter().gap(rem(0.5)).mt(rem(0.625)))
+                s.typography(Look.LABEL)
+                    .flex()
+                    .flexWrap()
+                    .itemsCenter()
+                    .gap(rem(0.5))
+                    .mt(rem(0.625)))
         .select(
             ":scope .api a",
             s ->
@@ -120,8 +125,8 @@ public record Code(String language, String code, @Nullable Compiled compiled)
                         s.my(CssLength.zero())
                             .rounded(CssLength.zero())
                             .borderBlockStart(Border.none()))
-                    .select(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)))
-                    .select(CodeBlock.LINE, s -> s.px(rem(0.875))));
+                    .part(CodeBlock.PRE, s -> s.fontSize(rem(0.8125)))
+                    .part(CodeBlock.LINE, s -> s.px(rem(0.875))));
     var tools =
         div(
                 span(language.isBlank() ? "text" : language).attr("class", "language"),

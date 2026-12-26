@@ -61,7 +61,7 @@ public record Facts(List<Fact> facts) implements Scope {
                     .gap(rem(1))
                     .py(rem(0.4375))
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
-        .select(":scope dt", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+        .select(":scope dt", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
         .select(":scope dd", s -> s.overflowWrapAnywhere());
   }
 

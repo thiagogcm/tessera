@@ -411,7 +411,7 @@ public final class SearchBench {
           .select(":scope .field", s -> s.flexGrow(1).minInlineSize(rem(16)))
           .select(
               ":scope .field p",
-              s -> s.block().mb(rem(0.375)).styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+              s -> s.block().mb(rem(0.375)).typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
           .select(
               ":scope .field :is(input, button)",
               s ->
@@ -431,7 +431,7 @@ public final class SearchBench {
           .select(":scope .samples", s -> s.flex().flexWrap().itemsCenter().gap(rem(0.5)))
           .select(
               ":scope .samples > span",
-              s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED).me(rem(0.25)));
+              s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED).me(rem(0.25)));
     }
 
     /// Each word is a wire from what is typed to what the site has.
@@ -441,7 +441,7 @@ public final class SearchBench {
           .select(
               ":scope .path th",
               s ->
-                  s.styles(Look.label())
+                  s.typography(Look.LABEL)
                       .fontSize(Tokens.FONT_SIZE_XS)
                       .textColor(Tokens.TEXT_MUTED)
                       .textAlign(TextAlign.START)
@@ -541,7 +541,7 @@ public final class SearchBench {
           .select(
               ":scope .place",
               s ->
-                  s.styles(Look.label())
+                  s.typography(Look.LABEL)
                       .fontSize(Tokens.FONT_SIZE_XS)
                       .textColor(Tokens.TEXT_MUTED)
                       .overflowWrapAnywhere())
@@ -567,7 +567,7 @@ public final class SearchBench {
                       .textColor(Look.SIGNAL_INK)
                       .rounded(px(2))
                       .transition(Transition.controlFeedback()))
-          .select(":scope .score", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+          .select(":scope .score", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
           .select(
               ":scope .score strong",
               s -> s.fontSize(rem(1.25)).fontWeight(680).textColor(Tokens.TEXT_PRIMARY))

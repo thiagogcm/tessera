@@ -45,7 +45,7 @@ public final class Contents {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope
-          .root(s -> s.styles(Look.label()))
+          .root(s -> s.typography(Look.LABEL))
           .select(
               ":scope summary",
               s ->

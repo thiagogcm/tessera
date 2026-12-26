@@ -255,7 +255,7 @@ public final class Shell {
                                       GridTrack.fr(4),
                                       GridTrack.fr(4))))
                       .select(":scope > dl > div:last-child", s -> s.colSpan(1)))
-          .select(":scope dt", s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED))
+          .select(":scope dt", s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))
           .select(":scope dd", s -> s.fontWeight(560).flex().flexWrap().colGap(rem(1)));
     }
 

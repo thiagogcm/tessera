@@ -51,7 +51,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .borderBlockEnd(Border.solid(px(2), Look.RULE)))
         .select(
             ":scope legend",
-            s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED).p(zero()).mb(rem(0.625)))
+            s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED).p(zero()).mb(rem(0.625)))
         .select(
             ":scope label", s -> s.styles(Look.button()).relative().px(rem(0.75)).py(rem(0.4375)))
         // The label is the button. The input over it keeps the keys and the focus.
@@ -85,7 +85,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .fontSize(rem(1.1875)))
         .select(
             ":scope h3 span",
-            s -> s.styles(Look.label()).textColor(Tokens.TEXT_MUTED).letterSpacing(zero()))
+            s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED).letterSpacing(zero()))
         .select(":scope h3 .broken", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
         .select(":scope section + section", s -> s.mt(rem(2)))
         .select(":scope :is(ul,ol)", s -> s.listStyleNone())
@@ -100,7 +100,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .lineHeight(1.45))
         .select(
             ":scope .results li > :first-child",
-            s -> s.styles(Look.label()).lineHeight(1.65).textColor(Tokens.TEXT_MUTED))
+            s -> s.typography(Look.LABEL).lineHeight(1.65).textColor(Tokens.TEXT_MUTED))
         .select(
             ":scope .results .broken > :first-child",
             s -> s.fontWeight(720).textColor(Tokens.STATUS_DANGER_TEXT))
@@ -118,8 +118,12 @@ public record Loop(List<Rehearsal> runs) implements Scope {
         .select(":scope .record li > :not(.lanes)", s -> s.py(rem(0.4375)))
         .select(
             ":scope .number",
-            s -> s.styles(Look.label()).lineHeight(1.55).tabularNums().textColor(Tokens.TEXT_MUTED))
-        .select(":scope .who", s -> s.styles(Look.label()).block().textColor(Tokens.TEXT_MUTED))
+            s ->
+                s.typography(Look.LABEL)
+                    .lineHeight(1.55)
+                    .tabularNums()
+                    .textColor(Tokens.TEXT_MUTED))
+        .select(":scope .who", s -> s.typography(Look.LABEL).block().textColor(Tokens.TEXT_MUTED))
         .select(":scope .nested .call", s -> s.ps(rem(1)))
         .select(":scope .answer", s -> s.block().fontWeight(620).textColor(Tokens.TEXT_PRIMARY))
         .select(
@@ -149,7 +153,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                         ":scope .heads",
                         s ->
                             s.grid()
-                                .styles(Look.label())
+                                .typography(Look.LABEL)
                                 .fontSize(Tokens.FONT_SIZE_XS)
                                 .textColor(Tokens.TEXT_MUTED)
                                 .pb(rem(0.375)))

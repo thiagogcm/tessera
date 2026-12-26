@@ -13,7 +13,12 @@ public final class GridAreas implements CssValue {
   private final String css;
   private final Set<String> names;
 
-  private GridAreas(String css, Set<String> names) {
+  private final int rows;
+  private final int columns;
+
+  private GridAreas(String css, Set<String> names, int rows, int columns) {
+    this.rows = rows;
+    this.columns = columns;
     this.css = css;
     this.names = Set.copyOf(names);
   }
@@ -52,7 +57,19 @@ public final class GridAreas implements CssValue {
         throw new IllegalArgumentException("Grid area must be a rectangle: " + name);
       }
     });
-    return new GridAreas(template.toString(), bounds.keySet());
+    return new GridAreas(template.toString(), bounds.keySet(), rows.length, columns);
+  }
+
+  Set<String> names() {
+    return names;
+  }
+
+  int rowCount() {
+    return rows;
+  }
+
+  int columnCount() {
+    return columns;
   }
 
   /// Returns a new map of the same names. Throws if a name is added or missing, so every previous

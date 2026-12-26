@@ -28,12 +28,12 @@ public record TrackList(List<GridTrack> tracks) implements GridTracks {
   /// `minWidth` and never wider than the container.
   public static TrackList autoFit(CssLength minWidth) {
     var track = GridTrack.minmax(CssLength.min(CssLength.pct(100), minWidth), GridTrack.fr(1));
-    return of(new CssText("repeat(auto-fit, " + track.toCss() + ")"));
+    return of(new TrackPattern("repeat(auto-fit, " + track.toCss() + ")", 0));
   }
 
   /// `subgrid`: inherits the tracks of the parent grid.
   public static TrackList subgrid() {
-    return of(new CssText("subgrid"));
+    return of(new TrackPattern("subgrid", 0));
   }
 
   @Override

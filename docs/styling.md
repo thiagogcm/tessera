@@ -251,6 +251,48 @@ or `gridRows`, update those declarations too when the track counts change.
 Keep explicit line names distinct from the generated `name-start` and
 `name-end` lines.
 
+### Change tracks and optional panels together
+
+Use `ResponsiveGrid` when the shape of the grid, the sizes of its tracks
+and the set of visible panels change together. Build the children once and
+put the query container above the grid so both the grid and its children
+measure the same ancestor.
+
+```java
+enum Edition { COMPACT, SPLIT, FULL }
+var frame = Container.named("report", Container.Type.INLINE_SIZE);
+var sizes = Breakpoints.of(frame, Edition.COMPACT)
+    .at(CssLength.px(360), Edition.SPLIT)
+    .at(CssLength.px(580), Edition.FULL);
+var layout = ResponsiveGrid.of(sizes, mode -> switch (mode) {
+  case COMPACT -> GridTemplate.of("story", "notes").omit("more");
+  case SPLIT -> GridTemplate.of("story notes")
+      .columns(GridTrack.flexible(), CssLength.px(128)).omit("more");
+  case FULL -> GridTemplate.of("story more", "notes more")
+      .columns(GridTrack.flexible(), CssLength.px(168))
+      .rows(CssLength.px(96), CssLength.auto());
+});
+
+Elements.div().container(frame).child(
+    Elements.div().styles(layout).gap(Tokens.SPACE_2).children(
+        story.styles(layout.area("story")),
+        notes.styles(layout.area("notes")),
+        more.flex().styles(layout.area("more"))));
+```
+
+Each template uses the rectangle rules of `GridAreas`. The default column
+size is `minmax(0px, 1fr)` and the default row size is `auto`. Explicit
+sizes must match the map after expanding fixed repeats. Use a standalone
+`TrackList` for auto-fit and subgrid, where the track count depends on the
+browser.
+
+Every area must appear somewhere and each mode must place or explicitly
+omit it. Tessera checks this when constructing the grid. An omitted child
+gets `display: none` only in the specified modes. This also removes it from
+the accessibility tree, so reserve omissions for optional content. At
+580px the example's related stories panel returns with its own flex
+layout. The DOM and keyboard order follow the children passed to the grid.
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:

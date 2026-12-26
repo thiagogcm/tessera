@@ -9,6 +9,11 @@ import static dev.nthings.tessera.core.Elements.s;
 import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.text;
 import static dev.nthings.tessera.core.Elements.u;
+import static dev.nthings.tessera.css.Layout.center;
+import static dev.nthings.tessera.css.Layout.cluster;
+import static dev.nthings.tessera.css.Layout.sidebar;
+import static dev.nthings.tessera.css.Layout.stack;
+import static dev.nthings.tessera.css.Layout.switcher;
 
 import dev.nthings.tessera.components.Badge;
 import dev.nthings.tessera.components.Button;
@@ -50,6 +55,7 @@ final class LayoutPage {
         lists(),
         callouts(),
         badges(),
+        intrinsic(),
         formatting());
   }
 
@@ -229,7 +235,37 @@ final class LayoutPage {
   }
 
   private static TagElement badgeRow(IntoElement... badges) {
-    return div().flex().flexWrap().itemsCenter().gap(CssLength.rem(0.5)).children(badges);
+    return div().styles(cluster(CssLength.rem(0.5))).children(badges);
+  }
+
+  private static Demo intrinsic() {
+    var gap = CssLength.px(12);
+    var frame = sidebar(CssLength.px(144), CssLength.px(268), gap);
+    var steps = switcher(CssLength.px(424), gap);
+    return Demo.of("intrinsic", "Intrinsic layouts")
+        .summary("Both rows stack when the space inside this example falls below 424 pixels.")
+        .features("flex-basis", "flex-wrap", "round()")
+        .example(
+            div()
+                .styles(center(CssLength.rem(42)))
+                .styles(stack(gap))
+                .children(
+                    div()
+                        .styles(frame)
+                        .children(
+                            Demo.tile("Outline").styles(frame.side()),
+                            Demo.tile("Chapter notes").styles(frame.content())),
+                    div()
+                        .styles(steps)
+                        .children(
+                            Demo.tile("Draft").styles(steps.item()),
+                            Demo.tile("Edit").styles(steps.item()),
+                            Demo.tile("Print").styles(steps.item()))))
+        .code(
+            "var frame = Layout.sidebar(px(144), px(268), px(12));",
+            "div().styles(frame).children(outline.styles(frame.side()), notes.styles(frame.content()));",
+            "var steps = Layout.switcher(px(424), px(12));",
+            "div().styles(steps).children(a.styles(steps.item()), b.styles(steps.item()), c.styles(steps.item()));");
   }
 
   private static Demo formatting() {

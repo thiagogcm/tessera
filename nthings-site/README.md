@@ -53,6 +53,12 @@ Four things make Lucene work in a browser image, all in `dev.nthings.site.lab.se
 
 `lab/pom.xml` also initializes Lucene while the image is built. The tests run the same search on the JVM and hold the reasons for a result to its score.
 
+## Related sections
+
+A page of the documentation ends with up to three sections of other pages that are about the same things, and the words that both mention. `Related` finds them with Lucene's `MoreLikeThis` between the two compilations of the site, so a visitor downloads only the links.
+
+It compares a page with the sections of its own project. Between projects, and for the few posts there are, the words in common said nothing. A page without a close match shows no sections.
+
 ## The examples in the documentation
 
 The site compiles the Java examples of a documentation and stops when one does not compile, with the file and line of each error. Every name in them then shows its type, its declaration and the first sentence of its documentation, and leads to the page that explains it or to the line that declares it. All of this happens while the site is built.

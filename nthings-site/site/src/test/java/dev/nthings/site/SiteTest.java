@@ -89,11 +89,14 @@ class SiteTest {
         gateway,
         "core/src/main/java/module-info.java",
         "module org.gate {\n  exports org.gate;\n}\n");
-    write(gateway, "docs/gates.md", "# Gates\n\n## Open\n\n```java\ngate.open();\n```\n");
+    write(
+        gateway,
+        "docs/gates.md",
+        "# Gates\n\n## Open\n\n```java\ngate.open();\n```\n\nA latch keeps it shut.\n");
     write(
         gateway,
         "docs/start.md",
-        "---\ntitle: Start\n---\n\n```java\nGate.of(1).open();\ngate.open();\n```\n\n```java does-not-compile\ngate.open(1);\n```\n");
+        "---\ntitle: Start\n---\n\nLift the latch, and the latch stays up.\n\n```java\nGate.of(1).open();\ngate.open();\n```\n\n```java does-not-compile\ngate.open(1);\n```\n");
     write(
         gateway,
         "core/src/main/java/org/gate/Gate.java",
@@ -325,6 +328,19 @@ class SiteTest {
     assertThat(bench.select("button:not([disabled])").eachText())
         .containsExactly("sampled traces", "Run Lucene here");
     assertThat(page("/projects/website")).contains("href=\"/search/\"");
+  }
+
+  @Test
+  @DisplayName("a page leads to sections of other pages that are about the same things")
+  void relatesSections() {
+    var start = Jsoup.parse(page("/projects/otlp4j/start"));
+    var related =
+        Objects.requireNonNull(start.selectFirst("nav[data-search-ignore] .why")).parent();
+
+    assertThat(related.select("a").eachAttr("href"))
+        .containsExactly("/projects/otlp4j/gates/#open");
+    assertThat(related.text()).isEqualTo("Open in Gates Both mention latch");
+    assertThat(page("/projects/website")).doesNotContain("Related sections");
   }
 
   private static Element card(Document page, Element name) {

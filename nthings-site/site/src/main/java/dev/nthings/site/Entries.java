@@ -1,6 +1,7 @@
 package dev.nthings.site;
 
 import dev.nthings.site.content.Library;
+import dev.nthings.site.content.Project;
 import dev.nthings.site.lab.adf.JsonText;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.lab.search.Entry.Kind;
@@ -47,6 +48,13 @@ final class Entries {
       entries.addAll(new PublicTypes(project).entries());
     }
     return List.copyOf(entries);
+  }
+
+  /// Those of `entries` that are in the documentation of `project`.
+  static List<Entry> docs(List<Entry> entries, Project project) {
+    return entries.stream()
+        .filter(entry -> entry.kind() == Kind.DOCS && entry.url().startsWith(project.path()))
+        .toList();
   }
 
   private static String string(JsonText json, String pointer) {

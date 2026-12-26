@@ -11,6 +11,7 @@ import dev.nthings.site.diagram.Diagram;
 import dev.nthings.site.ecosystem.Rehearsal;
 import dev.nthings.site.examples.Card;
 import dev.nthings.site.examples.Mark;
+import dev.nthings.site.lab.search.Related;
 import dev.nthings.site.ui.Actions;
 import dev.nthings.site.ui.Article;
 import dev.nthings.site.ui.Board;
@@ -18,6 +19,7 @@ import dev.nthings.site.ui.Code;
 import dev.nthings.site.ui.Facts;
 import dev.nthings.site.ui.Listing;
 import dev.nthings.site.ui.Loop;
+import dev.nthings.site.ui.Nearby;
 import dev.nthings.site.ui.Pulse;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Section;
@@ -99,14 +101,20 @@ final class Pages {
   private final Shell shell;
 
   private final Trial.Labs labs;
-  private final @Nullable String index;
+  private final @Nullable Findings findings;
 
   /// The benches by the slug of their project.
   private final Map<String, Bench> benches;
 
-  /// `index` is what the search page searches. Without one, that page has only its heading.
-  Pages(Library library, Shell shell, Trial.Labs labs, @Nullable String index) {
-    this.index = index;
+  /// What Lucene made of the text of all pages.
+  ///
+  /// @param index what the search page searches
+  /// @param related sections to read next, by the path of the page they are for
+  record Findings(String index, Map<String, List<Related>> related) {}
+
+  /// Without `findings`, the search page has only its heading, and no page has related sections.
+  Pages(Library library, Shell shell, Trial.Labs labs, @Nullable Findings findings) {
+    this.findings = findings;
     this.library = library;
     this.shell = shell;
     this.labs = labs;
@@ -389,7 +397,10 @@ final class Pages {
   /// A page of the documentation of `project` between the others.
   private Reading reading(Project project, Project.Doc page, IntoElement title) {
     return new Reading(
-        title, index(project, project.path(page)), markdown(project, page), pager(project, page));
+        title,
+        index(project, project.path(page)),
+        markdown(project, page),
+        fragment(nearby(project.path(page)), pager(project, page)));
   }
 
   private SiteRoute doc(Project project, Project.Doc doc) {
@@ -426,10 +437,16 @@ final class Pages {
         .withSearch(search("Public types", project.title(), lead));
   }
 
+  private IntoElement nearby(String path) {
+    var related =
+        findings == null ? List.<Related>of() : findings.related().getOrDefault(path, List.of());
+    return related.isEmpty() ? empty() : new Nearby(related);
+  }
+
   /// Links to the pages before and after `page` of `project`.
-  private static @Nullable IntoElement pager(Project project, Project.Doc page) {
+  private static IntoElement pager(Project project, Project.Doc page) {
     if (project.docs().isEmpty()) {
-      return null;
+      return empty();
     }
     var pages = project.pages();
     var at = pages.indexOf(page);
@@ -501,7 +518,9 @@ final class Pages {
                 path,
                 SEARCH_TITLE,
                 LUCENE,
-                index == null ? heading : Documents.fragment(heading, Trial.lucene(labs, index))))
+                findings == null
+                    ? heading
+                    : Documents.fragment(heading, Trial.lucene(labs, findings.index()))))
         .withSearch(search(SEARCH_TITLE, "Pages", "See why each result is there"));
   }
 

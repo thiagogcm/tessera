@@ -2,6 +2,7 @@ package dev.nthings.site;
 
 import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.search.Related;
 import dev.nthings.site.lab.search.SearchBench;
 import dev.nthings.site.lab.search.SearchIndex;
 import dev.nthings.site.ui.Reading;
@@ -22,6 +23,7 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
@@ -76,21 +78,25 @@ public final class Site {
     return sink.size();
   }
 
-  /// Compiles the site twice: the search page needs an index of the text of all other pages.
+  /// Compiles the site twice: the search and the related sections need the text of all pages.
   static CompiledSite compile(Library library, Trial.Labs labs) throws IOException {
-    var others = compile(library, labs, null);
-    return compile(library, labs, SearchIndex.write(Entries.of(library, others)));
+    var entries = Entries.of(library, compile(library, labs, null));
+    var related = new HashMap<String, List<Related>>();
+    for (var project : library.projects()) {
+      related.putAll(Related.of(Entries.docs(entries, project)));
+    }
+    return compile(library, labs, new Pages.Findings(SearchIndex.write(entries), related));
   }
 
-  private static CompiledSite compile(Library library, Trial.Labs labs, @Nullable String index)
-      throws IOException {
+  private static CompiledSite compile(
+      Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
-    if (index != null) {
-      assets.add(Asset.text(SearchBench.INDEX, index));
+    if (findings != null) {
+      assets.add(Asset.text(SearchBench.INDEX, findings.index()));
     }
     var site =
-        SiteDefinition.of(new Pages(library, shell, labs, index).routes())
+        SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
             .withBaseUrl(URI.create("https://nthings.dev"))
             .withAssets(assets)
             .withFonts(fonts())

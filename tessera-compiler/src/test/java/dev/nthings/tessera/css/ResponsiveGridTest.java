@@ -3,11 +3,13 @@ package dev.nthings.tessera.css;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.GridTrack.flexible;
+import static dev.nthings.tessera.css.GridTrack.fr;
 import static dev.nthings.tessera.css.GridTrack.repeat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.components.Card;
 import org.junit.jupiter.api.Test;
 
 class ResponsiveGridTest {
@@ -91,5 +93,43 @@ class ResponsiveGridTest {
     assertThatIllegalArgumentException().isThrownBy(() -> repeat(2, repeat(2, flexible())));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> GridTrack.minmax(px(0), repeat(2, flexible())));
+  }
+
+  @Test
+  void rejectsMinmaxBoundsThatCssDrops() {
+    assertThatIllegalArgumentException().isThrownBy(() -> GridTrack.minmax(px(0), flexible()));
+    assertThatIllegalArgumentException().isThrownBy(() -> GridTrack.minmax(flexible(), px(80)));
+    assertThatIllegalArgumentException().isThrownBy(() -> GridTrack.minmax(fr(1), px(80)));
+    assertThat(GridTrack.minmax(px(80), fr(1)).toCss()).isEqualTo("minmax(80px, 1fr)");
+  }
+
+  @Test
+  void placesComponentsAndKeepsThemHiddenAfterTheirOwnDisplayStyles() {
+    var grid =
+        ResponsiveGrid.of(
+            SIZES,
+            mode ->
+                switch (mode) {
+                  case NARROW -> GridTemplate.of("body").omit("rail");
+                  case WIDE -> GridTemplate.of("body rail");
+                });
+    var page =
+        renderMain(
+            div()
+                .container(SIZES.container())
+                .child(
+                    div()
+                        .styles(grid)
+                        .children(
+                            div().responsive(SIZES, (_, s) -> s.flex()).styles(grid.area("body")),
+                            Card.of("More stories")
+                                .scopeStyles(s ->
+                                    s.root(root ->
+                                        root.responsive(SIZES, (_, r) -> r.flex())
+                                            .styles(grid.area("rail")))))));
+    var card = page.scopeBody(page.element("[data-scope]"));
+    assertThat(card).contains("grid-column:rail-start / rail-end");
+    assertThat(card.lastIndexOf("@container guide (inline-size < 640px){display:none}"))
+        .isGreaterThan(card.lastIndexOf("@container guide (inline-size < 640px){display:flex}"));
   }
 }

@@ -293,6 +293,16 @@ the accessibility tree, so reserve omissions for optional content. At
 580px the example's related stories panel returns with its own flex
 layout. The DOM and keyboard order follow the children passed to the grid.
 
+If a child sets `display` in its own container queries, apply `layout.area`
+after them. Overlapping container queries apply in the order you write them,
+so a later `display` would show an omitted panel again.
+
+Place a built-in component through the root of its scoped styles:
+
+```java
+Card.of("More stories").scopeStyles(s -> s.root(layout.area("more")));
+```
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:

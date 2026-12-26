@@ -41,6 +41,21 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
   }
 
+  /// `font-optical-sizing`, for fonts with an optical size axis.
+  default SELF opticalSizing(OpticalSizing sizing) {
+    return put(this, CssProperty.FONT_OPTICAL_SIZING, sizing);
+  }
+
+  /// Sets the complete `font-variation-settings` list, replacing any earlier axes.
+  default SELF fontAxes(OpenType.Axis first, OpenType.Axis... rest) {
+    return put(this, CssProperty.FONT_VARIATION_SETTINGS, first, rest);
+  }
+
+  /// Sets the complete `font-feature-settings` list, replacing any earlier features.
+  default SELF fontFeatures(OpenType.Feature first, OpenType.Feature... rest) {
+    return put(this, CssProperty.FONT_FEATURE_SETTINGS, first, rest);
+  }
+
   /// `font-variant-numeric: tabular-nums`: equal-width digits, so columns of numbers line up.
   default SELF tabularNums() {
     return put(this, CssProperty.FONT_VARIANT_NUMERIC, "tabular-nums");

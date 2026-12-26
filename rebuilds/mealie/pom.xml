@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>dev.nthings</groupId>
+        <artifactId>tessera-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>tessera-rebuild-mealie</artifactId>
+    <name>Mealie documentation rebuild</name>
+    <description>Self-contained Tessera rebuild of mealie.io homepage and introduction.</description>
+
+    <properties>
+        <exec.skip>false</exec.skip>
+        <exec.mainClass>dev.nthings.tessera.rebuild.mealie.MealieSite</exec.mainClass>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-compiler</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings</groupId>
+            <artifactId>tessera-markdown</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+</project>

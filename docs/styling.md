@@ -101,9 +101,33 @@ Elements.div()
 | Keyword properties | Enums such as `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
 | Single-purpose helpers | Methods such as `listStyleNone()` and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
-| Grouped typography | `Typography` sets family, size, weight, line height, and tracking together |
+| Grouped typography | `Typography` composes reusable text styles |
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
+
+### Derive a text style
+
+Start with `Typography.empty()` to inherit the surrounding font, or choose a family.
+Keep the result of each call. For example, both headings below share a variable font,
+but the smaller heading uses a fixed size:
+
+```java
+var display = Typography.of(Tokens.FONT_BODY)
+    .weight(680).stretch(114)
+    .size(CssLength.fluid(CssLength.rem(2), CssLength.cqi(7.5), CssLength.rem(6)))
+    .lineHeight(1.05).tracking(CssLength.em(-0.025))
+    .wrap(TextWrap.BALANCE)
+    .axes(new OpenType.Axis("GRAD", -15))
+    .opticalSizing(OpticalSizing.AUTO);
+var headline = display.size(CssLength.rem(2)).lineHeight(1.15);
+
+Elements.h1("Overview").typography(display);
+scope.select(":scope h2", headline);
+```
+
+A text style is a `StyleBlock`. It writes only the properties you set, and later calls
+on the element can refine them. To migrate from the five-argument constructor, use
+`Typography.of(family).size(size).weight(weight).lineHeight(height).tracking(tracking)`.
 
 ### Set variable font axes and OpenType features
 

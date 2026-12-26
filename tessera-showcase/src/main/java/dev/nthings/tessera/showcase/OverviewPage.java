@@ -24,6 +24,7 @@ import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
@@ -83,7 +84,8 @@ final class OverviewPage {
                         s ->
                             s.bg(Tokens.SURFACE_CARD)
                                 .borderColor(Tokens.ACCENT_TEXT)
-                                .textColor(Tokens.ACCENT_TEXT))
+                                .textColor(Tokens.ACCENT_TEXT)
+                                .on(Media.FORCED_COLORS, f -> f.underline()))
                     .select(ContentTabs.UNDERLINE, s -> s.hidden()))
             .tab(
                 "expand",

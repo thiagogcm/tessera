@@ -27,8 +27,12 @@ class LayoutIT {
     for (double width : new double[] {359.5, 360, 539.5, 540, 359.5}) {
       frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
       var start = Session.box(first);
-      assertThat(Session.box(second).x > start.x).as("second column at %s",width).isEqualTo(width >= 360);
-      assertThat(Session.box(third).y == start.y).as("third column at %s",width).isEqualTo(width >= 540);
+      assertThat(Session.box(second).x > start.x)
+          .as("second column at %s", width)
+          .isEqualTo(width >= 360);
+      assertThat(Session.box(third).y == start.y)
+          .as("third column at %s", width)
+          .isEqualTo(width >= 540);
     }
   }
 

@@ -49,6 +49,22 @@ class CardTest {
             "Three-pass static pipeline", "Separates layout expansion, validation, and paint.");
   }
 
+  @Test
+  void raisesSecondaryControlsOnlyWhenTheOverlayIsRendered() {
+    var page =
+        renderMain(
+            Card.of("Read").stretchedLink("/read").actions(Button.of("Save")),
+            Card.of("").stretchedLink("/missing").actions(Button.of("Copy")),
+            Card.of("Plain").actions(Button.of("Edit")),
+            Card.of("Choose").stretchedLink("/unused").radio("plan", "pro"));
+    assertThat(page.dom().select("main > [data-stretched-link]"))
+        .singleElement()
+        .satisfies(card -> assertThat(card.selectFirst("button")).hasText("Save"));
+    assertThat(page.css())
+        .contains(
+            ":scope[data-stretched-link] :is(a:not(.card-link),button,input,select,textarea){position:relative;z-index:1}");
+  }
+
   static Stream<Arguments> choices() {
     return Stream.of(
         argumentSet("checked radio", Card.of("Pro").radio("plan", "pro").checked(), "radio", true),

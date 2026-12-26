@@ -231,7 +231,13 @@ final class Fixtures {
                     .headingLevel(2)
                     .bodyText("Ready to publish.")
                     .actions(Button.of("Publish")),
-                Field.of("Release name", Forms.input("release", InputType.TEXT))));
+                Field.of("Release name", Forms.input("release", InputType.TEXT)),
+                section()
+                    .theme(Theme.defaults().with(Tokens.DENSITY, CssNumber.of(0.5)))
+                    .children(
+                        Button.of("Preview"),
+                        section().theme(Theme.defaults()).child(Button.of("Reset density"))),
+                Button.of("Cancel")));
   }
 
   private static TagElement tallSection(ElementRef ref, String title) {

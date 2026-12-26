@@ -59,6 +59,29 @@ document.select(
 
 `Tone` supplies semantic roles (`NEUTRAL`, `ACCENT`, `INFO`, `SUCCESS`, `WARNING`, `DANGER`). Components map each tone to surface, border, and foreground tokens: `color()` paints fills, borders, and icons, `textColor()` paints text on the page, cards, and tints, and `onSolid()` paints labels on a solid fill. Tinted surfaces, such as tinted badges, callouts, and `highlight(tone)`, mix `color()` into the surface at fixed strengths that the [theme contrast check](diagnostics.md#theme-contrast) measures. `Callout.Kind` also picks a matching default icon and title.
 
+### Change the theme inside a section
+
+Derive a theme from the one you pass to the compiler or browser root. Apply it on the
+container whose descendants should inherit the values:
+
+```java
+var compact = siteTheme.with(Tokens.DENSITY, CssNumber.of(0.75));
+Elements.section().theme(compact).child(Button.of("Run"));
+scope.root(s -> s.theme(compact));
+```
+
+`theme` checks the theme's contrast before writing any declarations. A failure throws
+`IllegalArgumentException` with the diagnostics. The rule sets all tokens in the supplied
+theme so aliases and spacing formulas resolve on this container. Nested components inherit
+the values. Siblings keep the surrounding theme. Reuse the same theme for repeated panels.
+As with other styles, identical finished rules share CSS.
+
+For a single property, `Elements.section().token(Tokens.RADIUS_MD, CssLength.px(2))`
+writes only `--radius-md`. The value must match the token's category. This low-level
+override does not check contrast or recompute aliases inherited from an ancestor.
+Use a complete theme for density, color palettes and other changes with dependent tokens.
+Neither operation paints a background or selects a color scheme by itself.
+
 ### Style what no component owns
 
 `Compiler.withDocumentStyles(styles)` adds rules to every page for the `<html>` element, `body`, and pseudo-elements such as `::selection`:

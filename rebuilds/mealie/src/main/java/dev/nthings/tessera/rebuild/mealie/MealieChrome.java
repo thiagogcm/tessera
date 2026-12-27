@@ -157,7 +157,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                             .fontSize(CssLength.px(20)).textColor(CssColor.srgb(0x221509))
                             .border(Border.none()).rounded(Tokens.RADIUS_FULL)
                             .bg(CssColor.transparent()).cursor(Cursor.POINTER)
-                            .on(State.HOVER, hover -> hover.bg(CssColor.srgb(0, 0.08)))
+                            .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
+                                hover -> hover.bg(CssColor.srgb(0, 0.08)))
                             .on(State.FOCUS_VISIBLE, focus ->
                                 focus.focusRing(CssColor.srgb(0x221509))))),
                     div()
@@ -234,11 +235,11 @@ record MealieChrome(boolean docsPage, DocumentContent body)
               .fontWeight(500)
               .textDecorationNone()
               .py(CssLength.px(12))
-              .opacity(current ? 1 : 0.7)
-              .on(State.HOVER, s -> s.opacity(1));
+              .opacity(0.7)
+              .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT), s -> s.opacity(1))
+              .on(State.CURRENT, s -> s.borderBlockEnd(Border.solid(CssLength.px(2), MealieTheme.ORANGE_DARK)));
       if (current) {
-        link.ariaCurrent(AriaCurrent.PAGE)
-            .borderBlockEnd(Border.solid(CssLength.px(2), MealieTheme.ORANGE_DARK));
+        link.ariaCurrent(AriaCurrent.PAGE);
       }
       list.child(link);
     }
@@ -407,14 +408,12 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .py(CssLength.px(5))
             .minBlockSize(CssLength.px(32))
             .rounded(CssLength.px(8))
-            .textColor(
-                current
-                    ? MealieTheme.ORANGE
-                    : CssColor.lightDark(
-                        CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xffffff, 0.82)))
-            .bg(current ? MealieTheme.ORANGE.mixTransparent(12) : CssColor.transparent())
-            .fontWeight(current ? 500 : 400)
-            .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE));
+            .textColor(CssColor.lightDark(
+                CssColor.srgb(0x000000, 0.87), CssColor.srgb(0xffffff, 0.82)))
+            .bg(CssColor.transparent())
+            .fontWeight(400)
+            .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT), s -> s.textColor(MealieTheme.ORANGE))
+            .on(State.CURRENT, s -> s.bg(MealieTheme.ORANGE.mixTransparent(12)).fontWeight(500));
     if (current) {
       link.ariaCurrent(AriaCurrent.PAGE);
     }

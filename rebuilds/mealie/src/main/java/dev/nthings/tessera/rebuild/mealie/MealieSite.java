@@ -4,7 +4,7 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.FontFace;
 import dev.nthings.tessera.compiler.NavigationMetadata;

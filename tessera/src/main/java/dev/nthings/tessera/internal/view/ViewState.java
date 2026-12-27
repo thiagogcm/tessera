@@ -1,10 +1,10 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;

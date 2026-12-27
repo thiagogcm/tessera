@@ -1,8 +1,8 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.view.ControlSemantics;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import java.util.Collection;

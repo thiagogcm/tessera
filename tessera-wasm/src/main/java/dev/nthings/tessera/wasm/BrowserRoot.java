@@ -1,9 +1,9 @@
 package dev.nthings.tessera.wasm;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.view.ViewException;
 import dev.nthings.tessera.view.ViewRenderer;

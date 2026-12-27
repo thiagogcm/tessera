@@ -7,6 +7,7 @@ import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Styled;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;

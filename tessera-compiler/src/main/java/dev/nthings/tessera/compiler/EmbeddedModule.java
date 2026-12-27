@@ -1,6 +1,6 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import java.nio.charset.StandardCharsets;

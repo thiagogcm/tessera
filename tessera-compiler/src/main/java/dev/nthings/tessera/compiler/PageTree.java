@@ -1,6 +1,6 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import java.util.ArrayList;
 import java.util.Collections;

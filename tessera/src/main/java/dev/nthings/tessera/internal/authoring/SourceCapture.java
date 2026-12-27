@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.authoring;
 
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /// Compiler-facing: captures the authoring call site of an element. Supplied by

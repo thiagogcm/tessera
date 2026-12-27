@@ -123,8 +123,7 @@ final class LayoutPage {
                             .opacity(0.12)))
                 .styles(
                     Layout.overlay(s ->
-                        s.rounded(Tokens.RADIUS_XL)
-                            .p(CssLength.px(3))
+                        s.p(CssLength.px(3))
                             .backgroundImage(rim)
                             .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)
                             .maskComposite(MaskComposite.EXCLUDE)))

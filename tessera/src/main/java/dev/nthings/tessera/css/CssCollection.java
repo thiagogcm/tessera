@@ -58,6 +58,16 @@ final class CssCollection extends CssAccess {
   }
 
   @Override
+  public boolean stretchesToRatio(Declarations style) {
+    return style.stretchesToRatio();
+  }
+
+  @Override
+  public boolean hasGeneratedBox(Declarations style) {
+    return style.hasGeneratedBox();
+  }
+
+  @Override
   public boolean isContentFrame(Declarations style) {
     return style.isContentFrame();
   }

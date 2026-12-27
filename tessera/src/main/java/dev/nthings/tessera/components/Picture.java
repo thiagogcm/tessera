@@ -12,7 +12,12 @@ import java.util.List;
 /// A portable `<picture>` for different compositions of one subject. The fallback [Image] supplies
 /// the smallest composition, alt text, styles and loading behavior. Add larger compositions in
 /// increasing order of viewport width in CSS pixels. Each may have its own aspect ratio and
-/// resolution candidates. Wrap in `HeroImage.of(picture)` for matching document preloads.
+/// resolution candidates.
+///
+/// The fallback's styles apply to every composition. Give it [Image#dimensions(int, int)] rather
+/// than a CSS `aspect-ratio`, which would stretch the others: the compiler reports `picture-ratio`
+/// unless an `object-fit` crops them. Wrap the picture in `HeroImage.of(picture)` for matching
+/// document preloads.
 ///
 /// ```java
 /// var cover = Picture.of(Image.of("/detail.webp", "The harbor").dimensions(600, 600))

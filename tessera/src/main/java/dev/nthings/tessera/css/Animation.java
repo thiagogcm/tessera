@@ -1,156 +1,295 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.internal.foundation.Decimals;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.StringJoiner;
 
-/// Plays [Keyframes] on an element, applied with [Styled#animation(Animation)]. Every animation
-/// applies only under `prefers-reduced-motion: no-preference` ([Media#MOTION_SAFE]), and using one
-/// registers its keyframes in the stylesheet. The value is immutable: [#along],
-/// [#staggerBySiblingIndex] and the other modifiers return a new one.
-///
-/// Timelines:
-///
-/// - [#of]: plays once over a duration when the style applies.
-/// - [#enterViewport]: progress into the viewport. Scrolling back reverses it.
-/// - [#leaveViewport]: follows the element's progress out of the viewport, and keeps the end state.
-/// - [#revealOnce]: plays once, over 0.5s, the first time the element scrolls into view.
-/// - [#scrollProgress]: follows the scroll position of the whole page.
-/// - [#ownScroll]: follows the scroll position of the element itself.
+/// Plays [Keyframes] on an element under [Media#MOTION_SAFE]. Chain timed animations with [#then],
+/// or pass several to [Styled#animation(Animation, Animation...)] to play them together. Each
+/// modifier returns a new value. Keep the resting state visible even without animations.
 @CheckReturnValue
 public final class Animation {
 
+  /// Which endpoint styles apply outside the active interval.
+  public enum Fill implements CssKeyword {
+    NONE,
+    BACKWARDS,
+    FORWARDS,
+    BOTH
+  }
+
+  /// The part of a view timeline over which the keyframes play.
+  public enum ViewPhase implements CssKeyword {
+    ENTRY,
+    EXIT,
+    COVER,
+    CONTAIN,
+    ENTRY_CROSSING,
+    EXIT_CROSSING
+  }
+
   private enum Timeline {
     TIME,
-    VIEW_ENTRY,
-    VIEW_EXIT,
+    VIEW,
+    NEAREST_SCROLL,
     ONCE_IN_VIEW,
     ROOT_SCROLL,
     OWN_SCROLL
   }
 
-  private final Keyframes keyframes;
+  private record Step(
+      Keyframes keyframes, String duration, String easing, Fill fill, String delay) {
+    Step {
+      if (keyframes.isEmpty()) {
+        throw new IllegalArgumentException("Keyframes '" + keyframes.name() + "' have no steps");
+      }
+    }
+
+    String shorthand() {
+      return keyframes.name()
+          + " "
+          + duration
+          + " "
+          + easing
+          + (fill == Fill.NONE ? "" : " " + fill.toCss());
+    }
+  }
+
+  private final List<Step> steps;
   private final Timeline timeline;
-
-  /// The duration, easing and fill mode, as the `animation` shorthand takes them.
-  private final String timing;
-
+  private final String range;
   private final TimelineAxis axis;
   private final int staggerMilliseconds;
 
   private Animation(
-      Keyframes keyframes,
+      List<Step> steps,
       Timeline timeline,
-      String timing,
+      String range,
       TimelineAxis axis,
       int staggerMilliseconds) {
-    if (keyframes.isEmpty()) {
-      throw new IllegalArgumentException("Keyframes '" + keyframes.name() + "' have no steps");
-    }
-    this.keyframes = keyframes;
+    this.steps = steps;
     this.timeline = timeline;
-    this.timing = timing;
+    this.range = range;
     this.axis = axis;
     this.staggerMilliseconds = staggerMilliseconds;
   }
 
-  private static Animation on(Keyframes keyframes, Timeline timeline, String timing) {
-    return new Animation(keyframes, timeline, timing, TimelineAxis.BLOCK, 0);
+  private static Animation on(
+      Keyframes keyframes, Timeline timeline, String duration, String easing, Fill fill) {
+    return new Animation(
+        List.of(new Step(keyframes, duration, easing, fill, "")),
+        timeline,
+        "normal",
+        TimelineAxis.BLOCK,
+        0);
   }
 
-  /// Plays `keyframes` once over `duration` with `easing`, starting when the style applies. Throws
-  /// IllegalArgumentException if `keyframes` has no steps.
+  /// Plays once when the style applies. Throws IllegalArgumentException for empty keyframes.
   public static Animation of(Keyframes keyframes, CssDuration duration, Easing easing) {
-    return on(keyframes, Timeline.TIME, duration.toCss() + " " + easing.toCss());
+    return on(keyframes, Timeline.TIME, duration.toCss(), easing.toCss(), Fill.NONE);
   }
 
-  /// Drives `keyframes` by the element's progress into the viewport along the block axis
-  /// (`animation-timeline: view()`, entry range). Before the element arrives it holds the first
-  /// keyframe, and scrolling back reverses the animation. Throws IllegalArgumentException if
-  /// `keyframes` has no steps.
+  /// Follows viewport entry along the block axis and holds the first frame before entry.
   public static Animation enterViewport(Keyframes keyframes) {
-    return on(keyframes, Timeline.VIEW_ENTRY, "auto linear backwards");
+    return viewProgress(keyframes, ViewPhase.ENTRY, 0, 100).fill(Fill.BACKWARDS);
   }
 
-  /// Drives `keyframes` by the element's progress out of the viewport along the block axis (exit
-  /// range), holding the last keyframe after it leaves. Throws IllegalArgumentException if
-  /// `keyframes` has no steps.
+  /// Follows viewport exit along the block axis and holds the last frame after exit.
   public static Animation leaveViewport(Keyframes keyframes) {
-    return on(keyframes, Timeline.VIEW_EXIT, "auto linear forwards");
+    return viewProgress(keyframes, ViewPhase.EXIT, 0, 100).fill(Fill.FORWARDS);
   }
 
-  /// Plays `keyframes` once, over 0.5s with `ease-out`, the first time any part of the element
-  /// scrolls into view (a CSS scroll trigger; an element visible on load plays immediately). It is
-  /// time-based, so it does not follow or reverse with the scroll position. Throws
-  /// IllegalArgumentException if `keyframes` has no steps.
+  /// Follows a percentage interval within a view phase, holding both endpoints. Use [#fill] to
+  /// release either endpoint. Percentages must increase within 0..100 at CSS precision.
+  public static Animation viewProgress(
+      Keyframes keyframes, ViewPhase phase, double start, double end) {
+    var animation = on(keyframes, Timeline.VIEW, "auto", "linear", Fill.BOTH);
+    return new Animation(
+        animation.steps,
+        Timeline.VIEW,
+        interval(phase.toCss() + " ", start, end),
+        TimelineAxis.BLOCK,
+        0);
+  }
+
+  /// Plays once over 0.5s with ease-out when any part of the element first comes into view.
   public static Animation revealOnce(Keyframes keyframes) {
-    return on(keyframes, Timeline.ONCE_IN_VIEW, "0.5s ease-out both");
+    return on(keyframes, Timeline.ONCE_IN_VIEW, "0.5s", "ease-out", Fill.BOTH);
   }
 
-  /// Drives `keyframes` by the scroll position of the page along the block axis
-  /// (`animation-timeline: scroll(root)`), from the top to the bottom. Throws
-  /// IllegalArgumentException if `keyframes` has no steps.
+  /// Tracks the page's scroll position along the block axis.
   public static Animation scrollProgress(Keyframes keyframes) {
-    return on(keyframes, Timeline.ROOT_SCROLL, "auto linear");
+    return on(keyframes, Timeline.ROOT_SCROLL, "auto", "linear", Fill.NONE);
   }
 
-  /// Drives `keyframes` by the scroll position of the animated element itself along the block axis
-  /// (`animation-timeline: scroll(self)`), such as a shadow that leaves at the end of a wide table.
-  /// While the element has nothing to scroll, the animation has no effect. Throws
-  /// IllegalArgumentException if `keyframes` has no steps.
+  /// Tracks the animated element's own scroll position along the block axis.
   public static Animation ownScroll(Keyframes keyframes) {
-    return on(keyframes, Timeline.OWN_SCROLL, "auto linear");
+    return on(keyframes, Timeline.OWN_SCROLL, "auto", "linear", Fill.NONE);
   }
 
-  /// The same animation tracking `timelineAxis` instead of the block axis. Throws
-  /// IllegalStateException for a time-based animation from [#of], which has no scroll axis.
+  /// Follows the nearest ancestor scroll container along the block axis.
+  public static Animation nearestScroll(Keyframes keyframes) {
+    return on(keyframes, Timeline.NEAREST_SCROLL, "auto", "linear", Fill.NONE);
+  }
+
+  /// Maps an increasing percentage interval within 0..100 of a root, nearest or self scroll
+  /// timeline to the entire animation. Use [#fill] to hold the endpoints outside the interval.
+  public Animation range(double start, double end) {
+    if (timeline != Timeline.ROOT_SCROLL
+        && timeline != Timeline.NEAREST_SCROLL
+        && timeline != Timeline.OWN_SCROLL) {
+      throw new IllegalStateException(
+          "Use range on a scroll timeline or viewProgress for a view phase");
+    }
+    return new Animation(steps, timeline, interval("", start, end), axis, staggerMilliseconds);
+  }
+
+  private static String interval(String prefix, double start, double end) {
+    if (!(start >= 0 && start < end && end <= 100)
+        || Decimals.format(start).equals(Decimals.format(end))) {
+      throw new IllegalArgumentException(
+          "Expected an increasing range within 0..100 at CSS precision");
+    }
+    return prefix + Decimals.format(start) + "% " + prefix + Decimals.format(end) + "%";
+  }
+
+  /// Plays the next sequence after this one finishes, including each step's delay. Steps retain
+  /// their fill modes. Apply a sibling stagger to the finished sequence. Scroll timelines and
+  /// staggered inputs have no fixed end time and throw IllegalStateException.
+  public Animation then(Animation next) {
+    if (timeline != Timeline.TIME
+        || next.timeline != Timeline.TIME
+        || staggerMilliseconds != 0
+        || next.staggerMilliseconds != 0) {
+      throw new IllegalStateException("Sequence timed animations before applying a stagger");
+    }
+    var sequence = new ArrayList<>(steps);
+    sequence.addAll(next.steps);
+    return new Animation(List.copyOf(sequence), timeline, range, axis, 0);
+  }
+
+  /// Sets the wait before the first step of a timed sequence or a one-shot reveal.
+  public Animation delay(CssDuration delay) {
+    if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
+      throw new IllegalStateException("Scroll-driven animations use progress instead of delays");
+    }
+    var first = steps.getFirst();
+    var result = new ArrayList<>(steps);
+    result.set(
+        0, new Step(first.keyframes, first.duration, first.easing, first.fill, delay.toCss()));
+    return new Animation(List.copyOf(result), timeline, range, axis, staggerMilliseconds);
+  }
+
+  /// Sets the fill mode of each step. A later backwards fill can mask an earlier animation of the
+  /// same property.
+  public Animation fill(Fill fill) {
+    return new Animation(
+        steps.stream()
+            .map(s -> new Step(s.keyframes, s.duration, s.easing, fill, s.delay))
+            .toList(),
+        timeline,
+        range,
+        axis,
+        staggerMilliseconds);
+  }
+
+  /// Follows the supplied scroll axis. Throws IllegalStateException for timed sequences.
   public Animation along(TimelineAxis timelineAxis) {
     if (timeline == Timeline.TIME) {
       throw new IllegalStateException("A time-based animation has no scroll axis");
     }
-    return new Animation(keyframes, timeline, timing, timelineAxis, staggerMilliseconds);
+    return new Animation(steps, timeline, range, timelineAxis, staggerMilliseconds);
   }
 
-  /// The same animation delayed by `stepMilliseconds` times the element's position among its
-  /// siblings, so the first sibling starts at once and later ones cascade. Throws
-  /// IllegalArgumentException if `stepMilliseconds` is negative.
+  /// Offsets the whole sequence by the zero-based sibling index times a nonnegative step.
   public Animation staggerBySiblingIndex(int stepMilliseconds) {
     if (stepMilliseconds < 0) {
       throw new IllegalArgumentException("stepMilliseconds must be >= 0");
     }
-    return new Animation(keyframes, timeline, timing, axis, stepMilliseconds);
+    return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 
-  Keyframes keyframes() {
-    return keyframes;
+  Animation forSnapshot() {
+    if (timeline != Timeline.TIME || staggerMilliseconds != 0) {
+      throw new IllegalArgumentException(
+          "A view transition snapshot requires a timed animation without a sibling stagger");
+    }
+    return this;
   }
 
-  /// Writes the animation declarations to `style`, without the reduced-motion guard.
-  void writeTo(Declarations style) {
-    style.put(CssProperty.ANIMATION, keyframes.name() + " " + timing);
-    switch (timeline) {
-      case TIME -> {}
-      case VIEW_ENTRY -> viewRange(style, "entry");
-      case VIEW_EXIT -> viewRange(style, "exit");
-      case ONCE_IN_VIEW -> {
-        var view = axis == TimelineAxis.BLOCK ? "view()" : "view(" + axis.toCss() + ")";
-        style
-            .put(CssProperty.TIMELINE_TRIGGER, "--tessera-reveal " + view + " cover 0% cover 100%")
-            .put(CssProperty.ANIMATION_TRIGGER, "--tessera-reveal play-once");
+  private String timelineCss() {
+    return switch (timeline) {
+      case TIME, ONCE_IN_VIEW -> "auto";
+      case NEAREST_SCROLL -> "scroll(nearest " + axis.toCss() + ")";
+      case VIEW -> "view(" + axis.toCss() + ")";
+      case ROOT_SCROLL -> "scroll(root " + axis.toCss() + ")";
+      case OWN_SCROLL -> "scroll(self " + axis.toCss() + ")";
+    };
+  }
+
+  /// CSS repeats short lists cyclically. Keep every column aligned, even for default values.
+  static void writeTo(Declarations style, Animation first, Animation... others) {
+    var columns = new Columns();
+    columns.add(style, first);
+    for (var animation : others) {
+      columns.add(style, animation);
+    }
+    columns.writeTo(style.nested(Media.MOTION_SAFE));
+  }
+
+  private static final class Columns {
+    private final StringJoiner animations = new StringJoiner(", ");
+    private final List<String> delays = new ArrayList<>();
+    private final List<String> timelines = new ArrayList<>();
+    private final List<String> ranges = new ArrayList<>();
+    private final LinkedHashSet<String> triggers = new LinkedHashSet<>();
+    private final List<String> actions = new ArrayList<>();
+
+    void add(Declarations style, Animation animation) {
+      var elapsed = new ArrayList<String>();
+      if (animation.staggerMilliseconds > 0) {
+        elapsed.add("(sibling-index() - 1) * " + animation.staggerMilliseconds + "ms");
       }
-      case ROOT_SCROLL ->
-          style.put(CssProperty.ANIMATION_TIMELINE, "scroll(root " + axis.toCss() + ")");
-      case OWN_SCROLL ->
-          style.put(CssProperty.ANIMATION_TIMELINE, "scroll(self " + axis.toCss() + ")");
+      for (var step : animation.steps) {
+        style.register(step.keyframes);
+        animations.add(step.shorthand());
+        if (!step.delay.isEmpty()) {
+          elapsed.add(step.delay);
+        }
+        delays.add(elapsed.isEmpty() ? "0ms" : "calc(" + String.join(" + ", elapsed) + ")");
+        elapsed.add(step.duration);
+        timelines.add(animation.timelineCss());
+        ranges.add(animation.range);
+        if (animation.timeline == Timeline.ONCE_IN_VIEW) {
+          var block = animation.axis == TimelineAxis.BLOCK;
+          var name = block ? "--tessera-reveal" : "--tessera-reveal-inline";
+          triggers.add(name + (block ? " view()" : " view(inline)") + " cover 0% cover 100%");
+          actions.add(name + " play-once");
+        } else {
+          actions.add("none");
+        }
+      }
     }
-    if (staggerMilliseconds > 0) {
-      style.put(
-          CssProperty.ANIMATION_DELAY,
-          "calc((sibling-index() - 1) * " + staggerMilliseconds + "ms)");
-    }
-  }
 
-  private void viewRange(Declarations style, String phase) {
-    style
-        .put(CssProperty.ANIMATION_TIMELINE, "view(" + axis.toCss() + ")")
-        .put(CssProperty.ANIMATION_RANGE, phase + " 0% " + phase + " 100%");
+    void writeTo(Declarations target) {
+      target.put(CssProperty.ANIMATION, animations.toString());
+      if (!delays.stream().allMatch("0ms"::equals)) {
+        target.put(CssProperty.ANIMATION_DELAY, String.join(", ", delays));
+      }
+      if (!timelines.stream().allMatch("auto"::equals)) {
+        target.put(CssProperty.ANIMATION_TIMELINE, String.join(", ", timelines));
+      }
+      if (!ranges.stream().allMatch("normal"::equals)) {
+        target.put(CssProperty.ANIMATION_RANGE, String.join(", ", ranges));
+      }
+      if (!triggers.isEmpty()) {
+        target
+            .put(CssProperty.TIMELINE_TRIGGER, String.join(", ", triggers))
+            .put(CssProperty.ANIMATION_TRIGGER, String.join(", ", actions));
+      }
+    }
   }
 }

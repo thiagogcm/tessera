@@ -5,6 +5,8 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.ImageFocus;
 import dev.nthings.tessera.document.components.HeroImage;
 import dev.nthings.tessera.support.Diagnostics;
 import org.junit.jupiter.api.Test;
@@ -69,6 +71,30 @@ class PictureTest {
         .containsExactly("duplicate-hero-image");
     picture.at(640, 640, 400, ImageSources.single("javascript:alert(1)"));
     assertThat(Diagnostics.rules(() -> renderMain(picture))).containsExactly("script-url");
+  }
+
+  @Test
+  void reportsAFixedRatioThatWouldStretchTheSources() {
+    var ratio = fallback().element(img -> img.aspectRatio(1, 1));
+    var files = ImageSources.single("/wide.png");
+    var stretched = Picture.of(ratio).at(640, 1200, 300, files);
+    assertThat(Diagnostics.rules(() -> renderMain(stretched))).containsExactly("picture-ratio");
+    assertThat(Diagnostics.rules(() -> renderDocumentMain(HeroImage.of(stretched))))
+        .containsExactly("picture-ratio");
+    var raw =
+        Elements.picture()
+            .children(Elements.source().attr("srcset", "/wide.png"), ratio.toTagElement());
+    assertThat(Diagnostics.rules(() -> renderMain(raw))).containsExactly("picture-ratio");
+
+    var cropped =
+        fallback().element(img -> img.styles(new ImageFocus(500, 500, 250, 250).crop(1, 1)));
+    var automatic = fallback().element(img -> img.css("aspect-ratio", "auto 1 / 1"));
+    var page =
+        renderMain(
+            Picture.of(ratio),
+            Picture.of(cropped).at(640, 1200, 300, files),
+            Picture.of(automatic).at(640, 1200, 300, files));
+    assertThat(page.elements("picture")).hasSize(3);
   }
 
   @Test

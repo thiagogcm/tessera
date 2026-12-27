@@ -50,9 +50,8 @@ Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks 
 `ColorSchemeToggle.animated()` changes the scheme in a view transition of type `color-scheme`, unless the reader prefers reduced motion. The page fades as one picture by default. Style the transition in the [document styles](#style-what-no-component-owns) for another effect:
 
 ```java
-document.select(
-    ":root:active-view-transition-type(color-scheme)::view-transition-new(root)",
-    s -> s.animation(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
+document.viewTransition(ViewTransition.root().during("color-scheme")
+    .incoming(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
 ```
 
 `Typography.LABEL` combines the control typography tokens used by field labels and callout titles alongside `CONTROL_FG`. Overriding `CONTROL_FONT_SIZE` changes those labels directly; overriding `FONT_SIZE_SM` also changes them while `CONTROL_FONT_SIZE` aliases `FONT_SIZE_SM`.
@@ -272,9 +271,13 @@ link.after(s -> s.content(CssContent.decorative("↗")).opacity(0.65))
 Keep meaningful text in the DOM. Use `Layout.backdrop` for decoration behind ordinary content
 and `Layout.overlay` for decoration above it. Both set the host to relative positioning and
 isolate its stacking context. Each uses one generated box with empty content, absolute positioning,
-zero insets and disabled pointer events. The backdrop uses stack level −1 and the overlay uses 1.
-For a host that must remain sticky or absolute, keep its position and use `isolate()` and
-`before` or `after` directly.
+zero insets, the host's corner radius and disabled pointer events. The backdrop uses stack level −1
+and the overlay uses 1. For a host that must remain sticky or absolute, keep its position and use
+`isolate()` and `before` or `after` directly.
+
+Browsers generate no boxes for an image. To tint a photo, apply the overlay to an element around
+it. The compiler reports [`image-generated-box`](diagnostics.md#identity-markup-and-security) for
+decorations on the image itself.
 
 ```java
 var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
@@ -552,10 +555,11 @@ Elements.li()
     .group(row)
     .child(Elements.button()
         .opacity(0)
-        .on(row.state(State.HOVER), s -> s.opacity(1))
-        .on(row.state(State.FOCUS_WITHIN), s -> s.opacity(1))
+        .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN), s -> s.opacity(1))
         .text("Rename"));
 ```
+
+`row.anyOf(...)` combines states in one selector. Reordering or repeating states reuses the same rule, ranked by its last state in declaration order. Use the same condition on several descendants to coordinate their response.
 
 `group(row)` adds the class `g-row`, and `row.state(State.HOVER)` emits `:where(.g-row:hover:not(:where(:disabled))) &`, so it works the same in static pages and live roots. A descendant matches while *any* enclosing element marked with the group is in the state, not only the nearest, so give nested groups distinct names. To style an element by the state of its descendants instead, use a `:has()` selector in a `ScopeStyle` rule.
 
@@ -641,6 +645,20 @@ sanitize CSS, validate property grammars or limit URLs.
   A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.
   The surrounding layer and scope still apply. In document styles the rules are global.
 
+### Coordinate properties
+
+Pass transitions in one call to keep separate durations, delays, and easings for each property.
+
+```java
+var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
+var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
+label.transition(ink, shift)
+    .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN),
+        s -> s.textColor(Tokens.ACCENT_TEXT).translate(Translation.x(CssLength.rem(0.375))));
+```
+
+Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
+
 ### Use spring transitions
 
 A `Spring` describes motion by feel: a perceptual duration and a bounce from `-0.5` to `0.7`. Tessera solves the spring in closed form and compiles it to a CSS `linear()` easing, so the browser plays the motion natively without script.
@@ -695,16 +713,57 @@ Elements.div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease())
 Elements.div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 ```
 
+Use `then` for consecutive steps and a single `animation` call for parallel tracks.
+
+```java
+var lift = Keyframes.named("lift").start(s -> s.translate(Translation.y(CssLength.zero())))
+    .end(s -> s.translate(Translation.y(CssLength.rem(-1))));
+var land = lift.reversed("land");
+var jump = Animation.of(lift, CssDuration.ms(300), Easing.easeOut())
+    .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
+Elements.button().on(State.HOVER,
+    s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
+```
+
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+
+Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
+
 | Effect | API |
 | --- | --- |
 | Animate through viewport entry or exit | `Animation.enterViewport(...)`, `Animation.leaveViewport(...)` |
 | Reveal once with sibling stagger | `Animation.revealOnce(...).staggerBySiblingIndex(60)` |
 | Track page scroll progress | `Animation.scrollProgress(...)` |
 | Track the element's own scroll position | `Animation.ownScroll(...)` |
+| Animate the middle half of a panel | `Animation.nearestScroll(progress).range(25, 75).fill(Animation.Fill.BOTH)` |
+| Finish a reveal early | `Animation.viewProgress(Keyframes.FADE_IN, Animation.ViewPhase.ENTRY, 0, 70)` |
 | Follow the inline scroll axis | `.along(TimelineAxis.INLINE)` |
 | Built-in keyframe presets | `Keyframes.FADE_IN`, `FADE_UP`, `SCALE_IN`, `SLIDE_INLINE`, `FADE_OUT` |
 
+A scroll range measures the available scroll distance of the root, element itself, or nearest scrolling ancestor. A view range measures progress through one phase of the animated element's passage through its scrollport. Use `COVER` for the entire passage, `CONTAIN` while one box fits inside the other, or `ENTRY_CROSSING` and `EXIT_CROSSING` for passage across a single edge. Both bounds must increase within 0–100 after rounding to three decimal places.
+
+`viewProgress` holds both endpoints by default. For scroll ranges, set `fill` explicitly if the resting style differs from the endpoints. Keep essential information in the resting style so it remains available with reduced motion.
+
 For values that change on every frame in a browser root, use [`live(...)`](browser-rendering.md#animate-values-without-new-rules) so CSS rules stay bounded. Check engine availability for scroll-state and scroll-triggered features in [Browser support](browser-support.md#platform-features).
+
+### Time shared elements across routes
+
+Attach the same `TransitionKey` to a counterpart on each page. Use document styles to set the native morph's duration and easing, or to replace the animation of either snapshot.
+
+```java
+var hero = TransitionKey.of("docs-hero", "hero-morph");
+var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut())
+    .fill(Animation.Fill.BOTH);
+var compiler = Compiler.forSite().withDocumentStyles(document -> document
+    .viewTransition(ViewTransition.forKey(hero)
+        .timing(CssDuration.ms(420), Easing.easeInOut())
+        .incoming(fade))
+    .viewTransition(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
+```
+
+Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index.
+
+`during("color-scheme")` limits a rule to a transition type. For a diagonal wipe, use `mixBlendMode(BlendMode.NORMAL)` on both snapshots and `backdrop(color)` on the root to paint the gap between their clipping paths. Timing, paint and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts.
 
 ## Skip rendering far-off content
 

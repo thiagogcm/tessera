@@ -8,19 +8,24 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
 import dev.nthings.tessera.components.Grid;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
 import dev.nthings.tessera.css.Spring;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Translation;
 import java.util.List;
@@ -46,8 +51,10 @@ final class MotionPage {
             + "container instead of the viewport, and page-to-page transitions. All motion respects "
             + "prefers-reduced-motion.",
         scrollReveal(),
+        localScroll(),
         revealOnce(),
         stagger(),
+        sequence(),
         springs(),
         groupStates(),
         containerQueries(),
@@ -74,6 +81,41 @@ final class MotionPage {
         .code(
             "div().animation(Animation.enterViewport(Keyframes.FADE_UP));",
             "ScrollProgressBar.of(); // Animation.scrollProgress(...)");
+  }
+
+  private static Demo localScroll() {
+    var progress =
+        Keyframes.named("panel-progress")
+            .start(s -> s.inlineSize(CssLength.pct(0)))
+            .end(s -> s.inlineSize(CssLength.pct(100)));
+    var bar =
+        div()
+            .ariaHidden(true)
+            .sticky()
+            .insetBlockStart(CssLength.zero())
+            .blockSize(CssLength.rem(0.375))
+            .bg(Tokens.ACCENT_PRIMARY)
+            .animation(Animation.nearestScroll(progress).range(25, 75).fill(Animation.Fill.BOTH));
+    var panel =
+        Demo.surface(div(), CssLength.rem(0.75))
+            .role(Role.REGION)
+            .ariaLabel("Chapter preview")
+            .tabIndex(0)
+            .blockSize(CssLength.rem(9))
+            .overflowY(Overflow.AUTO)
+            .child(bar);
+    for (var title :
+        List.of("Preface", "Chapter one", "Chapter two", "Chapter three", "Epilogue")) {
+      panel.child(div().p(CssLength.rem(1)).blockSize(CssLength.rem(8)).text(title));
+    }
+    return Demo.of("local-scroll", "Local scroll progress")
+        .summary(
+            "Scroll inside the chapter preview. The line fills between 25% and 75% of this panel’s scroll range and reverses on the way back.")
+        .features("scroll(nearest block)", "animation-range", "animation-fill-mode")
+        .example(panel)
+        .code(
+            "bar.animation(Animation.nearestScroll(progress)",
+            "    .range(25, 75).fill(Animation.Fill.BOTH));");
   }
 
   private static Demo revealOnce() {
@@ -108,6 +150,34 @@ final class MotionPage {
         .code("chip.animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60));");
   }
 
+  private static Demo sequence() {
+    var lift =
+        Keyframes.named("lift")
+            .start(s -> s.transform(Transform.translateY(CssLength.zero())))
+            .end(s -> s.transform(Transform.translateY(CssLength.rem(-0.75))));
+    var land = lift.reversed("land");
+    var dip =
+        Keyframes.named("dip")
+            .start(s -> s.opacity(1))
+            .at(50, s -> s.opacity(0.6))
+            .end(s -> s.opacity(1));
+    var jump =
+        Animation.of(lift, CssDuration.ms(300), Easing.easeOut())
+            .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
+    StyleBlock play =
+        s -> s.animation(jump, Animation.of(dip, CssDuration.ms(800), Easing.linear()));
+    return Demo.of("animation-sequence", "Animation sequences")
+        .summary(
+            "Hover or focus the button to lift it, then bring it back down. The fade runs across both steps.")
+        .features("animation-delay", "parallel animations")
+        .example(button().on(State.HOVER, play).on(State.FOCUS_WITHIN, play).text("Lift and land"))
+        .code(
+            "var land = lift.reversed(\"land\");",
+            "var jump = Animation.of(lift, CssDuration.ms(300), Easing.easeOut())",
+            "    .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));",
+            "button().on(State.HOVER, s -> s.animation(jump, fade));");
+  }
+
   private static Demo springs() {
     var row = div().flex().flexWrap().gap(CssLength.rem(1));
     for (var spring :
@@ -136,6 +206,9 @@ final class MotionPage {
   }
 
   private static Demo groupStates() {
+    var engaged = FILE.anyOf(State.HOVER, State.FOCUS_WITHIN);
+    var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
+    var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
     var rows = div().flex().flexCol().gap(CssLength.rem(0.5)).maxInlineSize(CssLength.rem(28));
     for (var name : List.of("notes.md", "draft.md", "archive.zip")) {
       rows.child(
@@ -150,26 +223,32 @@ final class MotionPage {
                       .py(CssLength.rem(0.5)),
                   CssLength.rem(0.75))
               .children(
-                  span().text(name),
+                  span()
+                      .transition(ink, shift)
+                      .on(
+                          engaged,
+                          s ->
+                              s.textColor(Tokens.ACCENT_TEXT)
+                                  .translate(Translation.x(CssLength.rem(0.375))))
+                      .text(name),
                   button()
                       .ariaLabel("Rename " + name)
                       .opacity(0)
-                      .on(FILE.state(State.HOVER), s -> s.opacity(1))
-                      .on(FILE.state(State.FOCUS_WITHIN), s -> s.opacity(1))
+                      .on(engaged, s -> s.opacity(1))
                       .text("Rename")));
     }
     return Demo.of("group-states", "Group states")
         .summary(
             "Hover a row, or tab into it: its Rename button appears. The button is styled by the "
                 + "state of the row it sits in, with plain CSS and no script.")
-        .features(":where(.g-file:hover) &", ":focus-within")
+        .features(":where()", ":is()", ":focus-within", "transition-delay")
         .example(rows)
         .code(
             "var file = Group.named(\"file\");",
+            "var engaged = file.anyOf(State.HOVER, State.FOCUS_WITHIN);",
             "row.group(file);",
-            "rename.opacity(0)",
-            "    .on(file.state(State.HOVER), s -> s.opacity(1))",
-            "    .on(file.state(State.FOCUS_WITHIN), s -> s.opacity(1));");
+            "label.transition(ink, shift).on(engaged, highlight);",
+            "rename.opacity(0).on(engaged, s -> s.opacity(1));");
   }
 
   private static Demo containerQueries() {
@@ -243,7 +322,9 @@ final class MotionPage {
                     a("/").text("overview"),
                     text(", then click the Docs card.")))
         .code(
-            "heroImage.element(img -> img.transitionKey(TransitionKey.of(\"docs-hero\", \"hero-morph\")));",
-            "SiteDefinition.of(routes); // prerenders same-site links by default");
+            "var hero = TransitionKey.of(\"docs-hero\", \"hero-morph\");",
+            "heroImage.element(img -> img.transitionKey(hero));",
+            "Compiler.forSite().withDocumentStyles(ViewTransition.forKey(hero)",
+            "    .timing(CssDuration.ms(420), Easing.easeInOut()).incoming(fade));");
   }
 }

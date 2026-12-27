@@ -202,7 +202,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated _ -> -2;
       case ContainerQuery _ -> -1;
       case State state -> state.ordinal();
-      case GroupState group -> STATE_COUNT + group.state().ordinal();
+      case GroupState group -> STATE_COUNT + group.states().getLast().ordinal();
       case Media media -> 2 * STATE_COUNT + media.ordinal();
       case EntryCondition _ -> Integer.MAX_VALUE;
     };
@@ -220,11 +220,8 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     };
   }
 
-  /// Records `animation`'s keyframes for registration and writes it under [Media#MOTION_SAFE].
-  Declarations animate(Animation animation) {
-    keyframes.add(animation.keyframes().rule());
-    animation.writeTo(nested(Media.MOTION_SAFE));
-    return this;
+  void register(Keyframes frames) {
+    keyframes.add(frames.rule());
   }
 
   /// Compiler-facing: sets `view-transition-name` to `name` and, when `transitionClass` is not
@@ -269,6 +266,22 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// in place of `width` and `height` attributes.
   boolean hasAspectRatio() {
     return declarations.containsKey(CssProperty.ASPECT_RATIO);
+  }
+
+  /// Compiler-facing: whether an image with this style stretches to a fixed `aspect-ratio` whatever
+  /// the ratio of its file. An `object-fit` other than `fill` crops or fits the file instead, and
+  /// `auto` prefers the ratio of the file.
+  boolean stretchesToRatio() {
+    var ratio = declarations.get(CssProperty.ASPECT_RATIO);
+    return ratio != null
+        && !ratio.contains("auto")
+        && "fill".equals(declarations.getOrDefault(CssProperty.OBJECT_FIT, "fill"));
+  }
+
+  /// Compiler-facing: whether this style, in any condition, writes a `::before` or `::after`.
+  boolean hasGeneratedBox() {
+    return nested.stream()
+        .anyMatch(rule -> rule.condition() instanceof Generated || rule.style().hasGeneratedBox());
   }
 
   /// Marks the `grid-template-columns` just written as those of a [ContentFrame], until another

@@ -81,7 +81,8 @@ public sealed interface Styled<SELF extends Styled<SELF>>
 
   /// Style the host's `::before`. Set [#content] to generate the box. Repeated calls extend the
   /// same rule. Apply states to the host first, as in `on(State.HOVER, h -> h.before(...))`. A
-  /// generated box can contain queries but cannot nest another selector.
+  /// generated box can contain queries but cannot nest another selector. Images have no generated
+  /// boxes, so the compiler reports `image-generated-box` for an `<img>`.
   default SELF before(StyleBlock styles) {
     return on(Declarations.Generated.BEFORE, styles);
   }

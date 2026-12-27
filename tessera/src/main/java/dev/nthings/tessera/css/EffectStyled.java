@@ -14,14 +14,26 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   /// Animatable...)]) is written under [Media#MOTION_SAFE], where it overrides a plain transition
   /// on the same style; keep the visible end state outside it.
   default SELF transition(Transition transition) {
-    transition.writeTo(declarations(this));
+    return transition(transition, new Transition[0]);
+  }
+
+  /// Applies separate timings to distinct properties. Plain transitions remain active with reduced
+  /// motion. Throws IllegalArgumentException if a property occurs twice in the list.
+  default SELF transition(Transition transition, Transition... others) {
+    Transition.writeTo(declarations(this), transition, others);
     return self();
   }
 
   /// Plays `animation`, under `prefers-reduced-motion: no-preference` only, and registers its
   /// keyframes in the stylesheet. A later animation on the same style replaces it.
   default SELF animation(Animation animation) {
-    declarations(this).animate(animation);
+    return animation(animation, new Animation[0]);
+  }
+
+  /// Plays the animations together under [Media#MOTION_SAFE], replacing any previous list. When
+  /// several animate the same property, the last active animation wins.
+  default SELF animation(Animation animation, Animation... others) {
+    Animation.writeTo(declarations(this), animation, others);
     return self();
   }
 

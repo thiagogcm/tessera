@@ -49,6 +49,9 @@ class FluidRangeTest {
         }) {
       assertThatIllegalArgumentException().isThrownBy(() -> FluidRange.container(px(10), stop));
     }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> FluidRange.container(CssLength.em(20), CssLength.em(40)))
+        .withMessageContaining("font size");
     var range = FluidRange.container(px(0), px(2));
     assertThatIllegalArgumentException().isThrownBy(() -> range.scale(px(10)));
     assertThatIllegalArgumentException().isThrownBy(() -> range.scale(px(10), px(20), px(30)));

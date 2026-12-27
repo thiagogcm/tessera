@@ -151,10 +151,11 @@ follows the dynamic viewport width, use `FluidRange.viewport` instead.
 
 Each interval contributes a clamped linear change. Values stay at the
 endpoints beyond the range. Widths must be nonnegative and strictly increasing
-after CSS rounding. Use one unit for widths and values (`px`, `rem` or `em`).
-Use `rem` to follow the reader's root font size. An `em` depends on the property
-being set. For arbitrary expressions or tokens, `CssLength.fluid` accepts the
-three arguments of a CSS `clamp()` directly.
+after CSS rounding. Use either `px` or `rem` for all widths and values. Use
+`rem` to follow the reader's root font size. A range rejects `em` because the
+reference widths would change with each element's font size. For arbitrary
+expressions or tokens, `CssLength.fluid` accepts the three arguments of a CSS
+`clamp()` directly.
 
 ### Derive a text style
 

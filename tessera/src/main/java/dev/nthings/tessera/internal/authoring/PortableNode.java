@@ -3,7 +3,7 @@ package dev.nthings.tessera.internal.authoring;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import org.jspecify.annotations.Nullable;
 
 /// Closed portable placements that do not expose a builder API.

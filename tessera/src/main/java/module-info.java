@@ -6,6 +6,7 @@ module dev.nthings.tessera {
   exports dev.nthings.tessera.components;
   exports dev.nthings.tessera.core;
   exports dev.nthings.tessera.css;
+  exports dev.nthings.tessera.diagnostic;
   exports dev.nthings.tessera.foundation;
   exports dev.nthings.tessera.internal.authoring to
       dev.nthings.tessera.compiler,

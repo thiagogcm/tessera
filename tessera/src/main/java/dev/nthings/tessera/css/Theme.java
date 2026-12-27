@@ -1,7 +1,7 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.LinkedHashMap;
 import java.util.List;

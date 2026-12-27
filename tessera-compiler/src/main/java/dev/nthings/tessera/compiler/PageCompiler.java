@@ -1,11 +1,11 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;

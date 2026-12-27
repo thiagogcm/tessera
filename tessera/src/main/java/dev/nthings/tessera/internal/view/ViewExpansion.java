@@ -1,18 +1,18 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.ScopeDefinition;
-import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.ClassNames;
 import dev.nthings.tessera.internal.authoring.Composition;

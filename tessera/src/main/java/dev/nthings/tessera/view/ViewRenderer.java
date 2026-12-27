@@ -1,10 +1,10 @@
 package dev.nthings.tessera.view;
 
-import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.ExpansionContext;

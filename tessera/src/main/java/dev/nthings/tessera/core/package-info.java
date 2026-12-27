@@ -1,4 +1,4 @@
-/// Portable element builders, component contracts, identities and diagnostics.
+/// Portable element builders, component contracts and identities.
 ///
 /// Portable content works in static pages and browser roots. Build trees with [Elements], write
 /// reusable content as a [Component] or [Scope], and bind and link element identities with

@@ -2,9 +2,9 @@ package dev.nthings.tessera.view;
 
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ScopeDefinition;
-import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import java.util.List;

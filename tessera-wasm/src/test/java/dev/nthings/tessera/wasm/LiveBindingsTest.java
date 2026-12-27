@@ -6,10 +6,10 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.view.ViewException;

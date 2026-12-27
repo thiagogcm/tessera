@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.diagnostic.Location;
 
 /// Internal sink where shared expansion and validation report authoring problems as diagnostics.
 @FunctionalInterface

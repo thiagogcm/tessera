@@ -1,12 +1,12 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.compiler.BundlePublication.File;
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;

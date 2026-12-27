@@ -1,7 +1,6 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.core.TransitionKey;
 import org.jspecify.annotations.Nullable;
 
 /// Document styles for a native view transition. Change the timing of the browser's morph, or

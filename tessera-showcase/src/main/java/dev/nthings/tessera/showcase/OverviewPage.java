@@ -20,13 +20,13 @@ import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.TransitionKey;
 import java.util.ArrayList;
 import java.util.List;
 

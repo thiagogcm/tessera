@@ -1,6 +1,6 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.TransitionKey;
+import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;

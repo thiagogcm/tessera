@@ -30,7 +30,7 @@ The reactor defines four library artifacts and JPMS modules, plus two showcase p
 | --- | --- | --- |
 | `dev.nthings.tessera` (`tessera`) | `foundation` | Public fluent composition traits and `@KotlinReceiver` marker |
 | `dev.nthings.tessera` | `diagnostic` | Public `Diagnostic`, `Location`, and `SourceLocation`, shared by every package that reports authoring problems |
-| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, and `ScopeStyle`; serialization stays package-private |
+| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, `ScopeStyle`, and `TransitionKey`; serialization stays package-private |
 | `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, and the `DocumentContent` type that portable content extends |
 | `dev.nthings.tessera` | `components` | Public portable widgets |
 | `dev.nthings.tessera` | `internal.authoring`, `internal.foundation` | Closed builder data, source capture, and deterministic hashing; `internal.authoring` is qualified-exported to `dev.nthings.tessera.compiler`, `dev.nthings.tessera.markdown`, and `dev.nthings.tessera.wasm`, `internal.foundation` only to `dev.nthings.tessera.compiler` |

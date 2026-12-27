@@ -59,7 +59,7 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
 
   /// Changes the scheme in a view transition of type `color-scheme`, unless the visitor prefers
   /// reduced motion. The whole page takes part as one picture, without the elements a
-  /// [dev.nthings.tessera.core.TransitionKey] pairs between pages, and fades by default. A site can
+  /// [dev.nthings.tessera.css.TransitionKey] pairs between pages, and fades by default. A site can
   /// style `:active-view-transition-type(color-scheme)::view-transition-new(root)` in its document
   /// styles for another effect.
   public ColorSchemeToggle animated() {

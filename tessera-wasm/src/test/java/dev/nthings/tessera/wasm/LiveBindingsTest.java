@@ -29,8 +29,12 @@ class LiveBindingsTest {
 
   /// Renders `content` as a mounted view with page-level ids, outside a browser.
   private static ViewSnapshot<LiveBehavior> render(LiveContent content) {
-    return ViewRenderer.render(
-        _ -> LiveTree.capture(content), "", new StyleSheet(), base -> base, LiveBehavior::validate);
+    return ViewRenderer.<LiveContext, LiveBehavior>render(
+        _ -> LiveTree.capture(content),
+        "",
+        new StyleSheet(),
+        base -> new RootContext(base, null),
+        LiveBehavior::validate);
   }
 
   /// The rules a render of `content` reports; fails if it renders.

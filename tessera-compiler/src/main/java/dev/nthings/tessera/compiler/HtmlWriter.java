@@ -6,7 +6,7 @@ import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -216,7 +216,7 @@ final class HtmlWriter {
   }
 
   private static void writeScript(String source, String type, StringBuilder out) {
-    out.append(DocumentNode.Raw.script(type, source).html()).append('\n');
+    out.append(DocumentTree.Raw.script(type, source).html()).append('\n');
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.

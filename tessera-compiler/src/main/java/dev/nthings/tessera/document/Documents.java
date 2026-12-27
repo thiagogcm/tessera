@@ -4,7 +4,8 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.internal.authoring.Composition;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.view.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -17,12 +18,16 @@ public final class Documents {
 
   private Documents() {}
 
+  private static DocumentContent place(Placement<DocumentContext, String> node) {
+    return new DocumentTree(node);
+  }
+
   /// Creates a node for pre-sanitized HTML or inline SVG, emitted verbatim without escaping,
   /// parsing or validation. Ids, links and ARIA inside it are not checked by `duplicate-id`,
   /// `missing-fragment`, site link validation or the accessibility rules, so never pass
   /// user-controlled text. Browser roots do not accept raw HTML.
   public static DocumentContent rawHtml(String trustedHtml) {
-    return new DocumentNode.Raw(trustedHtml);
+    return place(new DocumentTree.Raw(trustedHtml));
   }
 
   /// Creates a `<script>` element of `type`, such as `module` or `speculationrules`, whose body is
@@ -34,7 +39,7 @@ public final class Documents {
     if (type.isBlank()) {
       throw new IllegalArgumentException("A script type must not be blank");
     }
-    return DocumentNode.Raw.script(type, source);
+    return place(DocumentTree.Raw.script(type, source));
   }
 
   /// Moves `child` to the end of `<body>` at priority 0, for content that cannot sit in its
@@ -47,7 +52,7 @@ public final class Documents {
   /// Moves `child` to the end of `<body>` with `priority`. Lower priorities are placed first, and
   /// equal priorities keep placement order. The child keeps its id scope and DOM ids.
   public static DocumentContent deferred(DocumentContent child, int priority) {
-    return new DocumentNode.Deferred(DocumentNode.capture(child), priority);
+    return place(new DocumentTree.Deferred(DocumentTree.capture(child), priority));
   }
 
   /// Creates content resolved after the rest of the page body is expanded, in the context where it
@@ -55,7 +60,7 @@ public final class Documents {
   /// Late content resolves first in, first out, before document-end sections and head
   /// contributions.
   public static DocumentContent late(Function<DocumentContext, ? extends DocumentContent> content) {
-    return new DocumentNode.Late(content);
+    return place(new DocumentTree.Late(content));
   }
 
   /// Declares a host for `view` from an already built `bundle`. The compiler validates and
@@ -87,7 +92,8 @@ public final class Documents {
     if (view.isBlank() || view.indexOf(0) >= 0) {
       throw new IllegalArgumentException("A Wasm mount needs a nonblank view name");
     }
-    return new DocumentNode.Mount(id, view, bundle, activation, DocumentNode.capture(fallback));
+    return place(
+        new DocumentTree.Mount(id, view, bundle, activation, DocumentTree.capture(fallback)));
   }
 
   /// Places document content inside portable components, which accept only portable children: a
@@ -100,7 +106,7 @@ public final class Documents {
   /// ```
   public static DocumentContent compose(
       Function<Placer<DocumentContent>, ? extends IntoElement> layout) {
-    return new DocumentNode.Composed(Composition.of(layout, DocumentNode::capture));
+    return place(new Placement.Composed<>(Composition.of(layout, DocumentTree::capture)));
   }
 
   /// Groups document `children` as siblings without wrapper markup.
@@ -110,11 +116,11 @@ public final class Documents {
 
   /// Groups document `children` as siblings without wrapper markup, in iteration order.
   public static DocumentContent fragment(Collection<? extends DocumentContent> children) {
-    var nodes = new ArrayList<DocumentNode>(children.size());
+    var nodes = new ArrayList<Placement<DocumentContext, String>>(children.size());
     for (var child : children) {
-      nodes.add(DocumentNode.capture(child));
+      nodes.add(DocumentTree.capture(child));
     }
-    return new DocumentNode.Fragment(nodes);
+    return place(new Placement.Fragment<>(nodes));
   }
 
   /// Groups document children from `stream` as siblings without wrapper markup. The stream is

@@ -297,8 +297,8 @@ public final class BrowserRoot implements AutoCloseable {
       ViewSnapshot<LiveBehavior> snapshot;
       try {
         snapshot =
-            ViewRenderer.render(
-                context -> LiveTree.capture(content.expand((LiveContext) context)),
+            ViewRenderer.<LiveContext, LiveBehavior>render(
+                context -> LiveTree.capture(content.expand(context)),
                 hostId,
                 renderedStyles,
                 base -> new RootContext(base, this),

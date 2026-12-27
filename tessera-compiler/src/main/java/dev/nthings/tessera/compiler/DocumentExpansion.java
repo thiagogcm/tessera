@@ -13,10 +13,10 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.document.DocumentAccess;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.view.ExpansionContext;
 import dev.nthings.tessera.internal.view.LinkedNode;
+import dev.nthings.tessera.internal.view.Placement;
 import dev.nthings.tessera.internal.view.ViewExpansion;
 import dev.nthings.tessera.internal.view.ViewNode;
 import dev.nthings.tessera.internal.view.ViewScope;
@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 
 /// Lowers document placements into shared expansion. The static compiler controls when document
 /// contributions are evaluated; the only backend-specific leaf payload is trusted HTML.
-final class DocumentExpansion extends ViewExpansion<String> {
+final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
 
   private static final Map<String, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
 
@@ -40,43 +40,43 @@ final class DocumentExpansion extends ViewExpansion<String> {
     this.assembly = assembly;
   }
 
-  ViewNode<String> expandDocument(Location placedBy, DocumentNode content) {
-    return expandDocument(content, root.withPlacement(placedBy));
+  ViewNode<String> expandDocument(Location placedBy, Placement<DocumentContext, String> content) {
+    return expand(content, root.withPlacement(placedBy));
   }
 
   ViewNode<String> expandDocument(
       Location placedBy,
       String phase,
       Function<DocumentContext, ? extends DocumentContent> content) {
-    return callback(root.withPlacement(placedBy), phase, content);
+    return expand(phase, content, root.withPlacement(placedBy));
   }
 
-  private ViewNode<String> callback(
-      ExpansionContext context,
+  private ViewNode<String> expand(
       String phase,
-      Function<DocumentContext, ? extends DocumentContent> expand) {
-    var content =
-        callback(
-            context,
-            phase,
-            () -> DocumentNode.capture(expand.apply(new DocumentView(context, assembly))));
-    return expandDocument(content, context);
+      Function<DocumentContext, ? extends DocumentContent> content,
+      ExpansionContext context) {
+    return expandWith(phase, document -> DocumentTree.capture(content.apply(document)), context);
   }
 
-  private ViewNode<String> expandDocument(DocumentNode content, ExpansionContext context) {
-    return switch (content) {
-      case DocumentNode.Portable(var element) -> expandPortable(element, context);
-      case DocumentNode.Raw(var html) -> new LinkedNode.Special<>(html, !html.isBlank());
-      case DocumentNode.Deferred deferred ->
+  @Override
+  protected DocumentContext context(ExpansionContext context) {
+    return new DocumentView(context, assembly);
+  }
+
+  @Override
+  protected ViewNode<String> extension(
+      Placement.Extension<DocumentContext, String> content, ExpansionContext context) {
+    return switch ((DocumentTree.Special) content) {
+      case DocumentTree.Raw(var html) -> new LinkedNode.Special<>(html, !html.isBlank());
+      case DocumentTree.Deferred deferred ->
           assembly.defer(
               () ->
-                  expandDocument(
+                  expand(
                       deferred.child(),
                       context.withNamespace(TagName.Namespace.HTML).withFrame(null)),
               deferred.priority());
-      case DocumentNode.Late(var expand) -> assembly.late(() -> callback(context, "Late", expand));
-      case DocumentNode.Host host -> documentHost(host, context);
-      case DocumentNode.Mount mount -> {
+      case DocumentTree.Late(var late) -> assembly.late(() -> expand("Late", late, context));
+      case DocumentTree.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
         assembly.contributeBundle(mount.bundle()).forEach(host::attr);
         host.attr("data-tessera-view", mount.view());
@@ -89,40 +89,11 @@ final class DocumentExpansion extends ViewExpansion<String> {
         var fallbackScope = ViewScope.host(mount.id());
         yield tag(
             host,
-            child -> List.of(expandDocument(mount.fallback(), child.withRootScope(fallbackScope))),
+            child -> List.of(expand(mount.fallback(), child.withRootScope(fallbackScope))),
             null,
             context);
       }
-      case DocumentNode.Composed(var composition) ->
-          compose(composition, context, this::expandDocument);
-      case DocumentNode.Fragment(var children) ->
-          ViewNode.fragment(context.location(), children(children, context, this::expandDocument));
-      case DocumentNode.Keyed(var key, var child) ->
-          keyed(key, context, inner -> expandDocument(child, inner));
-      case DocumentNode.ComponentPlacement(var type, var source, var expand) ->
-          component(type, source, context, child -> callback(child, "Expand", expand));
-      case DocumentNode.ScopePlacement(var scope, var source) ->
-          scope(
-              scope,
-              source,
-              context,
-              child ->
-                  documentHost(
-                      callback(
-                          child,
-                          "Expand",
-                          () ->
-                              DocumentAccess.host(scope.expand(new DocumentView(child, assembly)))),
-                      child));
     };
-  }
-
-  private ViewNode.Tag<String> documentHost(DocumentNode.Host host, ExpansionContext context) {
-    return tag(
-        host.host(),
-        child -> children(host.children(), child, this::expandDocument),
-        null,
-        context);
   }
 
   @Override

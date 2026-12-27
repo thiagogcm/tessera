@@ -1,36 +1,40 @@
 package dev.nthings.tessera.internal.document;
 
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.internal.foundation.Registration;
+import dev.nthings.tessera.internal.view.Placement;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Access to document builder data across packages in this module.
 public final class DocumentAccess {
-  private static final Registration<Function<DocumentElement, DocumentNode.Host>> HOSTS =
-      new Registration<>("Document host accessor");
+  private static final Registration<
+          Function<DocumentElement, Placement.Host<DocumentContext, String>>>
+      HOSTS = new Registration<>("Document host accessor");
 
-  private static volatile Function<DocumentContent, @Nullable DocumentNode> builtins =
+  private static volatile Function<DocumentContent, @Nullable DocumentTree> builtins =
       content -> null;
 
   private DocumentAccess() {}
 
   /// Registers the lowering of built-in document components, which keep `expand` package-private.
-  public static void registerBuiltin(Function<DocumentContent, @Nullable DocumentNode> lowering) {
+  public static void registerBuiltin(Function<DocumentContent, @Nullable DocumentTree> lowering) {
     builtins = lowering;
   }
 
   /// Lowers a built-in document component, or returns null for any other content.
-  public static @Nullable DocumentNode builtin(DocumentContent content) {
+  public static @Nullable DocumentTree builtin(DocumentContent content) {
     return builtins.apply(content);
   }
 
-  public static void registerHost(Function<DocumentElement, DocumentNode.Host> accessor) {
+  public static void registerHost(
+      Function<DocumentElement, Placement.Host<DocumentContext, String>> accessor) {
     HOSTS.register(accessor);
   }
 
-  public static DocumentNode.Host host(DocumentElement element) {
+  public static Placement.Host<DocumentContext, String> host(DocumentElement element) {
     return HOSTS.get().apply(element);
   }
 }

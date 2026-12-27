@@ -16,8 +16,9 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.view.LinkedNode;
+import dev.nthings.tessera.internal.view.Placement;
 import dev.nthings.tessera.internal.view.ViewNode;
 import java.net.URI;
 import java.util.ArrayDeque;
@@ -46,7 +47,8 @@ final class DocumentPass {
 
   private final ArrayDeque<Runnable> late = new ArrayDeque<>();
   private final List<Deferred> deferred = new ArrayList<>();
-  private final ArrayDeque<Contribution<DocumentNode>> heads = new ArrayDeque<>();
+  private final ArrayDeque<Contribution<Placement<DocumentContext, String>>> heads =
+      new ArrayDeque<>();
   private final ArrayDeque<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
       endSections = new ArrayDeque<>();
   // ElementRef keeps identity equality, so targets are told apart by handle.
@@ -84,7 +86,7 @@ final class DocumentPass {
     var root =
         social == null ? document.bodyRoot() : Documents.fragment(social, document.bodyRoot());
     var bodyNodes = new ArrayList<ViewNode<String>>();
-    bodyNodes.add(expansion.expandDocument(Location.ROOT, DocumentNode.capture(root)));
+    bodyNodes.add(expansion.expandDocument(Location.ROOT, DocumentTree.capture(root)));
     resolveLate();
     var headNodes = new ArrayList<ViewNode<String>>();
     // Sections and head content may register further sections and head content in either direction.
@@ -94,7 +96,7 @@ final class DocumentPass {
         var section = next;
         defer(() -> expandSection(section), Integer.MAX_VALUE);
       }
-      for (Contribution<DocumentNode> head; (head = heads.poll()) != null; ) {
+      for (Contribution<Placement<DocumentContext, String>> head; (head = heads.poll()) != null; ) {
         headNodes.add(expansion.expandDocument(head.placedBy(), head.content()));
         resolveLate();
       }
@@ -167,7 +169,7 @@ final class DocumentPass {
     return headings.values().stream().map(Contribution::content).toList();
   }
 
-  void contributeHead(DocumentNode content, Location placedBy) {
+  void contributeHead(Placement<DocumentContext, String> content, Location placedBy) {
     heads.add(new Contribution<>(content, placedBy));
   }
 

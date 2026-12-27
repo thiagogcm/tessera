@@ -382,6 +382,26 @@ class PageOutputTest {
     assertThat(page.element("style[data-own]").data()).isEqualTo(css);
   }
 
+  @Test
+  @DisplayName("style text stays intact when a closing sequence spans a fragment")
+  void styleTextAcrossFragments() {
+    DocumentComponent styled =
+        context -> {
+          context.contributeHead(
+              el(HtmlTag.STYLE)
+                  .attr("data-own", "")
+                  .text("p::after{content:\"</St")
+                  .child(Elements.fragment(Elements.text("Yl")))
+                  .text("e>\"}"));
+          return main().child(p().text("Body"));
+        };
+
+    var page = RenderedPage.of(PageDocument.of("Styled", styled));
+
+    assertThat(page.element("style[data-own]").data())
+        .isEqualTo("p::after{content:\"<\\/StYle>\"}");
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"\nindented", "\n\nblank first line"})
   @DisplayName("preformatted text keeps a leading line feed")

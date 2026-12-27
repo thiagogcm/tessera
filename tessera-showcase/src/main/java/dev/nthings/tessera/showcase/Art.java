@@ -25,12 +25,20 @@ final class Art {
         Asset.text(MEDIA_BANNER, banner("Media card", 600, 240)));
   }
 
-  // Keep the lantern centered on (720, 210) in the source coordinate system.
-  private static String coast(int width, int height) {
+  private static String openSvg(int viewWidth, int viewHeight, int width, int height) {
     return String.format(
         Locale.ROOT,
-        """
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 600" width="%d" height="%d">
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 %d %d' width='%d' height='%d'>",
+        viewWidth,
+        viewHeight,
+        width,
+        height);
+  }
+
+  // Keep the lantern centered on (720, 210) in the source coordinate system.
+  private static String coast(int width, int height) {
+    return openSvg(1080, 600, width, height)
+        + """
           <defs>
             <linearGradient id="sky" x2="0" y2="1">
               <stop stop-color="#142c58"/><stop offset="1" stop-color="#ee9182"/>
@@ -49,20 +57,13 @@ final class Art {
           <path fill="#172741" d="M1080 352L850 367l-66 34-112-4-65 63-114 42-86 98h673z"/>
           <path fill="#31526d" d="M1080 482l-226-35-121 81-123 17-66 55h536z"/>
         </svg>
-        """,
-        width,
-        height);
+        """;
   }
 
   /// Wide gradient banner with a tessellated tile motif.
   private static String banner(String label, int width, int height) {
     var svg = new StringBuilder();
-    svg.append(
-            String.format(
-                Locale.ROOT,
-                "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 480' width='%d' height='%d'>",
-                width,
-                height))
+    svg.append(openSvg(1200, 480, width, height))
         .append("<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>")
         .append("<stop offset='0' stop-color='oklch(55% 0.2 265)'/>")
         .append("<stop offset='1' stop-color='oklch(70% 0.15 200)'/>")

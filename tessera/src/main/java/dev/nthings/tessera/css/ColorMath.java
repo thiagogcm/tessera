@@ -1,8 +1,8 @@
 package dev.nthings.tessera.css;
 
-/// Deterministic color arithmetic behind [Theme#contrastDiagnostics()]: OKLCH and sRGB to OKLab,
-/// `color-mix()` interpolation, source-over compositing and WCAG 2.x relative luminance. It uses
-/// [StrictMath] throughout, so a theme reports the same ratios on every platform.
+/// Deterministic color arithmetic behind [ContrastCheck]: OKLCH and sRGB to OKLab, `color-mix()`
+/// interpolation, source-over compositing and WCAG 2.x relative luminance. It uses [StrictMath]
+/// throughout, so a theme reports the same ratios on every platform.
 ///
 /// Colors outside the sRGB gamut are clipped per channel, as browsers paint them on sRGB displays.
 final class ColorMath {

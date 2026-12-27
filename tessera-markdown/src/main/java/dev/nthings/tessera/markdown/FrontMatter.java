@@ -1,8 +1,8 @@
 package dev.nthings.tessera.markdown;
 
-import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;

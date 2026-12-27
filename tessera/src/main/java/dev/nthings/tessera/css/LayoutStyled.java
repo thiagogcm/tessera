@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-import static dev.nthings.tessera.css.StyleTarget.declarations;
 import static dev.nthings.tessera.css.StyleTarget.put;
 
 /// Display, positioning, flex and grid layout, sizing, overflow, and containers. Part of [Styled].
@@ -317,10 +316,10 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// positioned descendants. Its inline size comes from its container, so use it on block-level
   /// sections stacked in the block direction rather than on shrink-to-fit items.
   default SELF contentVisibilityAuto(CssLength intrinsicBlockSize) {
-    declarations(this)
-        .put(CssProperty.CONTENT_VISIBILITY, "auto")
-        .put(CssProperty.CONTAIN_INTRINSIC_BLOCK_SIZE, "auto " + intrinsicBlockSize.toCss());
-    return self();
+    return styles(style ->
+        style
+            .put(CssProperty.CONTENT_VISIBILITY, "auto")
+            .put(CssProperty.CONTAIN_INTRINSIC_BLOCK_SIZE, "auto " + intrinsicBlockSize.toCss()));
   }
 
   /// `content-visibility: visible`, which shows the `::details-content` of a closed `<details>`,

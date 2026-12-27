@@ -2,32 +2,29 @@ const KEY = "tessera-color-scheme";
 const ORDER = ["system", "light", "dark"];
 const root = document.documentElement;
 
-const current = () => {
-  const scheme = root.dataset.colorScheme;
-  return scheme === "light" || scheme === "dark" ? scheme : "system";
-};
+const choice = (value) => (value === "light" || value === "dark" ? value : "system");
+const current = () => choice(root.dataset.colorScheme);
 
 const show = (scheme) => {
   if (scheme === "system") delete root.dataset.colorScheme;
   else root.dataset.colorScheme = scheme;
-  for (const toggle of document.querySelectorAll("tessera-color-scheme")) toggle.sync();
+  for (const toggle of document.querySelectorAll("tessera-color-scheme:defined")) toggle.sync();
 };
 
-// Changes the scheme with the page as one picture: elements paired between pages stay in it.
+// The page holds its first paint for this script, so a saved choice never flashes the system scheme.
+try {
+  show(choice(localStorage.getItem(KEY)));
+} catch {
+  // Storage can be unavailable; the page then follows the system.
+}
+
+// A change of scheme moves the page as one picture: elements paired between pages stay in it.
 const whole = new CSSStyleSheet();
 whole.replaceSync(
-  ":root{view-transition-name:root!important}:root *{view-transition-name:none!important}",
+  ":root:active-view-transition-type(color-scheme){view-transition-name:root!important}" +
+    ":root:active-view-transition-type(color-scheme) *{view-transition-name:none!important}",
 );
-
-const animate = (scheme) => {
-  document.adoptedStyleSheets.push(whole);
-  document
-    .startViewTransition({ update: () => show(scheme), types: ["color-scheme"] })
-    .finished.finally(() => {
-      const at = document.adoptedStyleSheets.lastIndexOf(whole);
-      if (at >= 0) document.adoptedStyleSheets.splice(at, 1);
-    });
-};
+document.adoptedStyleSheets.push(whole);
 
 const moves = matchMedia("(prefers-reduced-motion: no-preference)");
 
@@ -51,8 +48,10 @@ class TesseraColorScheme extends HTMLElement {
     } catch {
       // Storage can be unavailable; the choice then lasts for this page only.
     }
-    if ("animated" in this.dataset && moves.matches) animate(next);
-    else show(next);
+    const update = () => show(next);
+    if ("animated" in this.dataset && moves.matches) {
+      document.startViewTransition({ update, types: ["color-scheme"] });
+    } else update();
   }
 
   connectedCallback() {
@@ -66,11 +65,13 @@ class TesseraColorScheme extends HTMLElement {
   }
 }
 
-customElements.define("tessera-color-scheme", TesseraColorScheme);
+// The script runs before the body is parsed, and an element needs its control to connect.
+const define = () => customElements.define("tessera-color-scheme", TesseraColorScheme);
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", define, { once: true });
+} else define();
 
 // Another tab of the site changed the scheme.
 addEventListener("storage", (event) => {
-  if (event.key === KEY || event.key === null) {
-    show(event.newValue === "light" || event.newValue === "dark" ? event.newValue : "system");
-  }
+  if (event.key === KEY || event.key === null) show(choice(event.newValue));
 });

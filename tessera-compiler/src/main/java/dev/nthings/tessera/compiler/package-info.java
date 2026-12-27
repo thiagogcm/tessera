@@ -16,4 +16,5 @@
 @NullMarked
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
 import org.jspecify.annotations.NullMarked;

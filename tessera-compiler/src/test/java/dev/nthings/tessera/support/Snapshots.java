@@ -1,9 +1,11 @@
 package dev.nthings.tessera.support;
 
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
-import dev.nthings.tessera.view.LiveNode;
+import dev.nthings.tessera.internal.view.Placement;
 import dev.nthings.tessera.view.ViewRenderer;
 import dev.nthings.tessera.view.ViewSnapshot;
 import java.util.List;
@@ -24,8 +26,9 @@ public final class Snapshots {
 
   /// Renders `content` like a root turn after one that rendered `previous`.
   public static ViewSnapshot<Void> render(IntoElement content, String scope, StyleSheet previous) {
-    var node = new LiveNode.Portable<Void>(content.intoElement());
-    return ViewRenderer.render(_ -> node, scope, previous, base -> base, (_, _, _, _, _) -> {});
+    var node = new Placement.Portable<ViewContext, Void>(content.intoElement());
+    return ViewRenderer.render(
+        _ -> node, scope, previous, base -> base, (_, _, _, _, _) -> {}, ThemeContrast::check);
   }
 
   /// The text of each embedded style rule of `snapshot`, in order.

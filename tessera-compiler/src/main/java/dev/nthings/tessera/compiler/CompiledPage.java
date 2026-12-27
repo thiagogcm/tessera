@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

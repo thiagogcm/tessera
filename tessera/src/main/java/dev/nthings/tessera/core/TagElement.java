@@ -7,8 +7,9 @@ import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Styled;
+import dev.nthings.tessera.css.TransitionKey;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.foundation.Decimals;
@@ -46,11 +47,7 @@ public final class TagElement
         ParentElement<TagElement>,
         FluentBuilder<TagElement> {
 
-  static {
-    AuthoringAccess.registerTag(element -> element.data);
-  }
-
-  private final TagData data;
+  final TagData data;
 
   TagElement(TagName tag) {
     this(tag, SourceProvenance.capture());
@@ -84,6 +81,12 @@ public final class TagElement
     copy.data.behavior = data.behavior;
     copy.data.initial = data.initial;
     return copy;
+  }
+
+  @Override
+  public TagElement styles(StyleBlock block) {
+    block.configure(data.style);
+    return this;
   }
 
   @Override

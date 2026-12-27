@@ -6,7 +6,7 @@ import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.NavigationMetadata;
 import dev.nthings.tessera.compiler.PageDocument;

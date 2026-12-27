@@ -19,6 +19,11 @@ import org.assertj.core.api.Assertions;
 /// Policy violation. After the test, any it did not expect fails the test: a scenario that provokes
 /// a failure declares it with [#expectError] or waits for it with [#awaitError].
 final class Session {
+  /// Firefox logs this on the page that a view transition leaves, after the transition took its
+  /// snapshot of the page: https://github.com/w3c/csswg-drafts/issues/13726.
+  private static final String LEFT_BY_TRANSITION =
+      "InvalidStateError: Skipped ViewTransition due to document being hidden";
+
   private final String engine;
   private final Page page;
   private final String origin;
@@ -39,7 +44,7 @@ final class Session {
     this.origin = fixture.server().baseUrl();
     page.onPageError(errors::add);
     page.onConsoleMessage(message -> {
-      if (message.type().equals("error")) {
+      if (message.type().equals("error") && !message.text().contains(LEFT_BY_TRANSITION)) {
         errors.add(describe(message));
       }
     });

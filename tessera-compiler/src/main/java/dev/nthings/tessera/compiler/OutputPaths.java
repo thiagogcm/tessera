@@ -1,7 +1,9 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;

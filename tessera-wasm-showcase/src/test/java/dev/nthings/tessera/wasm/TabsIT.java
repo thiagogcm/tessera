@@ -21,13 +21,16 @@ class TabsIT {
     var drafts = tab(mailboxes, "Drafts");
     var sent = tab(mailboxes, "Sent");
     assertSelected(drafts);
+    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
     assertThat(drafts.locator("[data-mailbox=Drafts]")).hasText("Drafts");
     assertThat(session.text("Sent messages")).isHidden();
     drafts.focus();
 
     page.keyboard().press("ArrowRight");
+    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "400");
     assertThat(sent).isFocused();
     assertSelected(sent);
+    assertThat(sent.locator("[data-mailbox]")).hasCSS("font-weight", "700");
     assertThat(session.text("Sent messages")).isVisible();
     page.keyboard().press("Home");
     assertThat(tab(mailboxes, "Inbox")).isFocused();
@@ -36,6 +39,7 @@ class TabsIT {
     page.keyboard().press("ArrowLeft");
     assertThat(drafts).isFocused();
     assertSelected(drafts);
+    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
 
     // The sync archives the inbox and adds a spam folder while the user stays on Drafts.
     page.clock().runFor(60_000);
@@ -43,11 +47,13 @@ class TabsIT {
     assertThat(tab(mailboxes, "Inbox")).hasCount(0);
     assertThat(drafts).isFocused();
     assertSelected(drafts);
+    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
 
     page.keyboard().press("Delete");
     assertThat(drafts).hasCount(0);
     assertThat(sent).isFocused();
     assertSelected(sent);
+    assertThat(sent.locator("[data-mailbox]")).hasCSS("font-weight", "700");
     assertThat(session.text("Sent messages")).isVisible();
   }
 

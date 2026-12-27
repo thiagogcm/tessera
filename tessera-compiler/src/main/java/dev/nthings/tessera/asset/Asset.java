@@ -1,4 +1,4 @@
-package dev.nthings.tessera.compiler;
+package dev.nthings.tessera.asset;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// A file published at `path`: a static file registered on a site, or a stylesheet, script or
-/// bundle resource produced under [OutputMode#external(String)].
+/// bundle resource produced under `OutputMode.external`.
 ///
 /// The path is an [OutputPath] that does not end in `/`; the content type must not be blank.
 /// Violations throw IllegalArgumentException. Site compilation checks local `href`, `src` and
@@ -86,12 +86,7 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
         + "]";
   }
 
-  /// Owned bytes, not a defensive copy.
-  byte[] contentView() {
-    return content;
-  }
-
-  static String contentTypeFor(String path) {
+  private static String contentTypeFor(String path) {
     var name = path.toLowerCase(Locale.ROOT);
     var dot = name.lastIndexOf('.');
     var ext = dot >= 0 ? name.substring(dot + 1) : "";

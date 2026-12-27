@@ -1,14 +1,16 @@
 package dev.nthings.tessera.view;
 
-import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.ExpansionContext;
 import dev.nthings.tessera.internal.view.LinkedNode;
+import dev.nthings.tessera.internal.view.Placement;
 import dev.nthings.tessera.internal.view.ViewExpansion;
 import dev.nthings.tessera.internal.view.ViewNode;
 import dev.nthings.tessera.internal.view.ViewScope;
@@ -16,7 +18,6 @@ import dev.nthings.tessera.internal.view.ViewValidation;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
 /// Renders one turn of a live root. The caller owns the type of its bindings and effect payloads.
 public final class ViewRenderer {
@@ -36,15 +37,17 @@ public final class ViewRenderer {
   /// Renders into a linked snapshot with embedded CSS. `previous` is the [ViewSnapshot#styles()] of
   /// the root's previous render, or an empty stylesheet, so rules that render already serialized
   /// are not serialized again. Generated and scoped DOM ids are prefixed with `scope`, so roots on
-  /// one page keep distinct ids. Authoring errors are reported together in a [ViewException].
-  public static <M> ViewSnapshot<M> render(
-      Function<ViewContext, LiveNode<M>> content,
+  /// one page keep distinct ids. `themeCheck` returns the contrast failures of a theme that an
+  /// element or scope sets. Authoring errors are reported together in a [ViewException].
+  public static <C extends ViewContext, M> ViewSnapshot<M> render(
+      Function<C, Placement<C, M>> content,
       String scope,
       StyleSheet previous,
-      UnaryOperator<ViewContext> liveContext,
-      HostValidator<M> validator) {
+      Function<ViewContext, C> liveContext,
+      HostValidator<M> validator,
+      Function<Theme, List<Diagnostic>> themeCheck) {
     var styles = new StyleSheet(previous);
-    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator);
+    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator, themeCheck);
     var nodes = expansion.link(expansion.expandRoot(content));
     var state = expansion.state();
     ViewValidation.check(nodes, state);
@@ -55,67 +58,41 @@ public final class ViewRenderer {
     return new ViewSnapshot<>(nodes, styles, state.references(), state.ids());
   }
 
-  private static final class LiveExpansion<M> extends ViewExpansion<M> {
-    private final UnaryOperator<ViewContext> liveContext;
+  private static final class LiveExpansion<C extends ViewContext, M> extends ViewExpansion<C, M> {
+    private final Function<ViewContext, C> liveContext;
     private final HostValidator<M> validator;
 
     LiveExpansion(
         StyleSheet styles,
         String scope,
-        UnaryOperator<ViewContext> liveContext,
-        HostValidator<M> validator) {
-      super(styles, ViewScope.host(scope));
+        Function<ViewContext, C> liveContext,
+        HostValidator<M> validator,
+        Function<Theme, List<Diagnostic>> themeCheck) {
+      super(styles, ViewScope.host(scope), themeCheck);
       this.liveContext = liveContext;
       this.validator = validator;
     }
 
-    ViewNode<M> expandRoot(Function<ViewContext, LiveNode<M>> content) {
-      return expandLive(
-          callback(root, "Expand", () -> content.apply(liveContext.apply(root))), root);
+    ViewNode<M> expandRoot(Function<C, Placement<C, M>> content) {
+      return expandWith("Expand", content, root);
     }
 
-    private ViewNode<M> expandLive(LiveNode<M> content, ExpansionContext context) {
-      return switch (content) {
-        case LiveNode.Portable<M>(var element) -> expandPortable(element, context);
-        case LiveNode.Host<M> host -> liveHost(host, context);
-        case LiveNode.Composed<M>(var composition) ->
-            compose(composition, context, this::expandLive);
-        case LiveNode.Fragment<M>(var children) ->
-            ViewNode.fragment(context.location(), children(children, context, this::expandLive));
-        case LiveNode.Keyed<M>(var key, var child) ->
-            keyed(key, context, inner -> expandLive(child, inner));
-        case LiveNode.ComponentPlacement<M>(var type, var source, var expand) ->
-            component(
-                type,
-                source,
-                context,
-                child ->
-                    expandLive(
-                        callback(child, "Expand", () -> expand.apply(liveContext.apply(child))),
-                        child));
-        case LiveNode.ScopePlacement<M>(var scope, var source, var expand) ->
-            scope(
-                scope,
-                source,
-                context,
-                child ->
-                    liveHost(
-                        callback(child, "Expand", () -> expand.apply(liveContext.apply(child))),
-                        child));
-        case LiveNode.EffectPlacement<M>(var payload) -> new LinkedNode.Special<>(payload, false);
-      };
+    @Override
+    protected C context(ExpansionContext context) {
+      return liveContext.apply(context);
     }
 
-    private ViewNode.Tag<M> liveHost(LiveNode.Host<M> host, ExpansionContext context) {
+    @Override
+    protected ViewNode<M> extension(Placement.Extension<C, M> content, ExpansionContext context) {
+      return new LinkedNode.Special<>(((EffectPlacement<C, M>) content).payload(), false);
+    }
+
+    @Override
+    protected void checkHost(ViewNode.Tag<M> host) {
       var payload = host.payload();
-      var tag =
-          tag(
-              host.host(),
-              child -> children(host.children(), child, this::expandLive),
-              payload,
-              context);
-      validator.validate(payload, tag.tag(), tag.attributes(), tag.location(), state);
-      return tag;
+      if (payload != null) {
+        validator.validate(payload, host.tag(), host.attributes(), host.location(), state);
+      }
     }
 
     @Override

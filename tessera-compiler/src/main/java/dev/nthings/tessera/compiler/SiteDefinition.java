@@ -1,6 +1,8 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.document.PageAddress;
 import java.net.URI;
 import java.util.Collection;

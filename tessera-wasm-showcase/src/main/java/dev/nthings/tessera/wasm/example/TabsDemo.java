@@ -6,6 +6,7 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.ContentTabs.Activation;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.Events;
@@ -95,8 +96,10 @@ public final class TabsDemo {
             .scopeStyles(s ->
                 s.part(ContentTabs.TAB_LIST, row -> row.flex().flexWrap().gap(Tokens.SPACE_2))
                     .part(ContentTabs.TAB, button -> button.p(Tokens.SPACE_2))
+                    .part(ContentTabs.LABEL, label -> label.fontWeight(400))
                     .part(
-                        ContentTabs.SELECTED_TAB, selected -> selected.underline().fontWeight(700))
+                        ContentTabs.LABEL.whenParent(State.SELECTED),
+                        selected -> selected.underline().fontWeight(700))
                     .part(ContentTabs.PANEL, panel -> panel.grid().py(Tokens.SPACE_3)));
     for (var mailbox : mailboxes) {
       if (mailbox.equals("Archive")) {

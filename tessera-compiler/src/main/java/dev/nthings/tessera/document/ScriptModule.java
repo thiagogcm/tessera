@@ -1,7 +1,7 @@
 package dev.nthings.tessera.document;
 
-import dev.nthings.tessera.compiler.Asset;
-import dev.nthings.tessera.compiler.OutputPath;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;

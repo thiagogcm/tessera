@@ -13,7 +13,7 @@ import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.compiler.SourceTracking;
 import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.io.IOException;

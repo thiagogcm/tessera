@@ -6,7 +6,7 @@ import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.view.ExpansionContext;
 import java.util.List;
 import java.util.Optional;
@@ -37,7 +37,7 @@ final class DocumentView implements DocumentContext {
 
   @Override
   public void contributeHead(DocumentContent content) {
-    backend.contributeHead(DocumentNode.capture(content), context.location());
+    backend.contributeHead(DocumentTree.capture(content), context.location());
   }
 
   @Override

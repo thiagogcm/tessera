@@ -1,6 +1,5 @@
 package dev.nthings.tessera.core;
 
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess.Ref;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import org.jspecify.annotations.Nullable;
@@ -20,11 +19,7 @@ import org.jspecify.annotations.Nullable;
 /// collapse to one. Page names are kept as written. An empty name throws IllegalArgumentException.
 public final class ElementRef {
 
-  static {
-    AuthoringAccess.registerRef(ref -> ref.data);
-  }
-
-  private final Ref data;
+  final Ref data;
 
   private ElementRef(@Nullable String name, boolean pageLevel) {
     data = new Ref(name, pageLevel);

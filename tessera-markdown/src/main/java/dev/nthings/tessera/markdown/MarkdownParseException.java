@@ -1,6 +1,6 @@
 package dev.nthings.tessera.markdown;
 
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 
 /// A parse failure before a page is available for compilation.
 public final class MarkdownParseException extends IllegalArgumentException {

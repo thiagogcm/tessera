@@ -67,11 +67,13 @@ class BundleDistributionIT {
       }
     }
     Assertions.assertThat(problems).isEmpty();
-    // Deployment metadata, and what views request at run time, are not linked from the HTML.
+    // The writer's marker, deployment metadata, and what views request at run time are not linked
+    // from the HTML.
     var headers = site.resolve("_headers");
     var index = site.resolve("search-index.json");
     var unlinked =
         Set.of(
+            site.resolve(".tessera-site"),
             headers,
             index,
             site.resolve("greeting.txt"),

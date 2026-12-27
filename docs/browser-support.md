@@ -14,10 +14,11 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 | `appearance: base-select` | Native `<select>` presentation applies |
 | Scroll-state container queries | Rules inside unsupported queries are skipped; sticky headers keep their default surface |
 | `:target-current` | Table of contents remains navigable without active-section highlighting |
-| Cross-document view transitions | Navigation succeeds without cross-fade or morph animation |
 | Scroll-triggered animations (`animation-trigger`) | Reveal-once tiles render immediately without entry motion |
 
-At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), and `content-visibility: auto` work in both engines.
+At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), cross-document view transitions, scripts that block rendering, and `content-visibility: auto` work in both engines.
+
+When a reader follows a link to another page of the site, Firefox logs `Skipped ViewTransition due to document being hidden` in the console. The browser reports the [page it leaves](https://github.com/w3c/csswg-drafts/issues/13726), and the transition still runs.
 
 Firefox ignores `::details-content` in the scope of a component. `Accordion` therefore opens there without its height transition. To style that pseudo-element yourself, select it in the [document styles](styling.md#style-what-no-component-owns) instead.
 
@@ -27,7 +28,7 @@ Verify pages that rely on progressive enhancements in both Chromium and Firefox 
 
 Static pages load JavaScript only when a page includes a component that requires a script. Built-in portable widgets declare their bundled ES modules automatically during static compilation; custom components can register additional scripts via [`DocumentContext.contributeScript`](documents.md#contribute-a-page-script).
 
-A bundled script adds behavior that HTML does not define. It never imitates a browser API that an engine lacks.
+A bundled script adds behavior that Chromium and Firefox do not both provide. When both ship a native equivalent, the script gives way to it. For now `ContentTabs` and tooltips need theirs, because Firefox has neither `focusgroup` nor `interestfor`.
 
 Modules are deduplicated once per page and packaged according to the page's [output mode](sites.md#choose-an-output-mode). Browser roots do not load static component modules; use [adaptive widget adapters](browser-rendering.md#adapt-portable-widgets) inside live views instead.
 
@@ -35,7 +36,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | --- | --- | --- |
 | `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; manage Arrow Left, Arrow Right, Home, and End focus |
 | `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
-| `ColorSchemeToggle` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Cycle the root's `data-color-scheme` through system, light, and dark; save the choice in `localStorage` and follow other tabs; change the scheme in a view transition when `animated()` |
+| `ColorSchemeToggle`, `ColorSchemeSelect` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Restore the choice saved in `localStorage` before the first paint; cycle the root's `data-color-scheme` through system, light, and dark; follow other tabs; change the scheme in a view transition when `animated()` |
 | `Dropdown` with command items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 

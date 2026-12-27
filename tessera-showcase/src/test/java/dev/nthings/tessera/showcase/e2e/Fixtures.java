@@ -29,6 +29,7 @@ import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -89,6 +90,7 @@ final class Fixtures {
                         ColorSchemeToggle.of()
                             .unstyled()
                             .choiceContent(choice -> span(choice.name()))))));
+    sites.put("dialogs", site("Dialog layouts", dialogsPage()));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
@@ -112,6 +114,20 @@ final class Fixtures {
     return Compiler.forSite()
         .withTheme(theme)
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
+  }
+
+  /// Dialogs whose root lays out its content, which must not show them while closed.
+  private static DocumentElement dialogsPage() {
+    var modal = Modal.of("Deploy").unstyled().scopeStyles(s -> s.root(root -> root.grid()));
+    var drawer = Drawer.of("Filters").scopeStyles(s -> s.root(root -> root.flex()));
+    return DocumentElement.of(
+        main()
+            .children(
+                h1("Dialog layouts"),
+                modal.triggerButton("Open modal"),
+                modal,
+                drawer.triggerButton("Open drawer"),
+                drawer));
   }
 
   private static DocumentElement compactPage() {
@@ -215,7 +231,8 @@ final class Fixtures {
             .resultContent(result -> span("Decorated " + result.item().title()))
             .emptyContent(message -> span("No matches"))
             .footerContent(span("Search articles"))
-            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, style -> style.grid()))
+            .scopeStyles(scope ->
+                scope.root(style -> style.grid()).part(SearchPalette.RESULT, style -> style.grid()))
             .item("Guides", SearchPalette.Item.of("#cafe", "Café guide").description("Espresso"))
             .item("Guides", "#tea", "Tea notes");
     var guides =

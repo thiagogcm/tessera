@@ -439,6 +439,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
 
   @Override
   void configureBehavior(ScopeStyle scope) {
+    Overlays.hideClosed(scope);
     scope
         .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
         .select(":scope .palette-item[hidden], :scope .palette-empty[hidden]", s -> s.hidden());

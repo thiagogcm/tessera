@@ -32,6 +32,25 @@ class OverlaysIT {
   }
 
   @BrowserTest
+  @DisplayName("a display on a dialog's root applies only while it is open")
+  void rootDisplayKeepsClosedDialogsHidden(Session session) {
+    var page = session.open("/fixtures/dialogs/");
+    assertThat(page.getByRole(AriaRole.DIALOG)).hasCount(0);
+
+    session.button("Open modal").click();
+    var modal = session.dialog("Deploy");
+    assertThat(modal).hasCSS("display", "grid");
+    page.keyboard().press("Escape");
+    assertThat(modal).isHidden();
+
+    session.button("Open drawer").click();
+    var drawer = session.dialog("Filters");
+    assertThat(drawer).hasCSS("display", "flex");
+    page.keyboard().press("Escape");
+    assertThat(drawer).isHidden();
+  }
+
+  @BrowserTest
   @DisplayName("a modal opens from the keyboard, keeps focus inside, and gives it back")
   void modalKeepsAndReturnsFocus(Session session) {
     var page = session.open("/overlays/");

@@ -182,7 +182,7 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
-Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
+Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
 
 ### Offer a native color scheme picker
 

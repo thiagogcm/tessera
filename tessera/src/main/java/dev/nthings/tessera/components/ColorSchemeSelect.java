@@ -1,0 +1,67 @@
+package dev.nthings.tessera.components;
+
+import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.option;
+import static dev.nthings.tessera.core.Elements.select;
+
+import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.BundledBehavior;
+
+/// Native scheme picker for a static page. Shares the saved preference, first-paint restoration and
+/// cross-tab updates with [ColorSchemeToggle]. The browser supplies the default appearance. Use
+/// [#CONTROL] to style the select inside its own scope.
+public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
+  /// The native select.
+  public static final ComponentPart<ColorSchemeSelect> CONTROL =
+      new ComponentPart<>(":scope > select");
+
+  private final String label;
+  private String system = "System";
+  private String light = "Light";
+  private String dark = "Dark";
+  private boolean animated;
+
+  private ColorSchemeSelect(String label) {
+    this.label = label;
+  }
+
+  /// Creates a native picker with the supplied accessible name.
+  public static ColorSchemeSelect of(String label) {
+    return new ColorSchemeSelect(label);
+  }
+
+  /// Localizes the option text. The stored values stay independent of the labels.
+  public ColorSchemeSelect labels(String system, String light, String dark) {
+    this.system = system;
+    this.light = light;
+    this.dark = dark;
+    return this;
+  }
+
+  /// Changes the scheme in a view transition as in [ColorSchemeToggle#animated()].
+  public ColorSchemeSelect animated() {
+    animated = true;
+    return this;
+  }
+
+  @Override
+  public ColorSchemeSelect self() {
+    return this;
+  }
+
+  @Override
+  TagElement expand(ViewContext context) {
+    var root =
+        div()
+            .onlyIf(animated, el -> el.attr("data-animated", ""))
+            .child(
+                select()
+                    .ariaLabel(label)
+                    .children(
+                        option("system", system), option("light", light), option("dark", dark)));
+    AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
+    return root;
+  }
+}

@@ -14,6 +14,21 @@ import org.junit.jupiter.api.DisplayName;
 class DisclosureIT {
 
   @BrowserTest
+  @DisplayName("custom summary content keeps native disclosure and the supplied name")
+  void summarySlot(Session session) {
+    session.open("/navigation/");
+    var summary = session.page().locator("summary[aria-label='Keyboard controls']");
+    assertThat(summary).hasAccessibleName("Keyboard controls");
+    var answer = session.text("Press Enter or Space to open and close this section.");
+    assertThat(answer).isHidden();
+    summary.press("Enter");
+    assertThat(answer).isVisible();
+    assertThat(summary).hasCSS("font-weight", "700");
+    summary.press("Space");
+    assertThat(answer).isHidden();
+  }
+
+  @BrowserTest
   @DisplayName("scoped tab styles follow keyboard selection and stop at nested components")
   void compactTabs(Session session) {
     var page = session.open("/fixtures/compact/");

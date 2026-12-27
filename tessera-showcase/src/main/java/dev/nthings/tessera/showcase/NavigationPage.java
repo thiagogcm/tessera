@@ -2,6 +2,7 @@ package dev.nthings.tessera.showcase;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.components.Accordion;
 import dev.nthings.tessera.components.Breadcrumbs;
@@ -12,11 +13,13 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.DocPager;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Grid;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.NavTabs;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.Tokens;
 import java.util.List;
 
 /// Breadcrumbs, tabs, accordions, carousels, dropdown menus, and pagers.
@@ -34,6 +37,7 @@ final class NavigationPage {
         breadcrumbs(),
         navTabs(),
         contentTabs(),
+        customDisclosure(),
         accordion(),
         carousel(),
         dropdown(),
@@ -99,6 +103,37 @@ final class NavigationPage {
             "ContentTabs.of(\"Pipeline stages\")",
             "    .tab(\"java\", \"Java\", p().text(\"…\"))",
             "    .tab(\"html\", \"HTML\", p().text(\"…\"));");
+  }
+
+  private static Demo customDisclosure() {
+    return Demo.of("custom-summary", "Custom disclosure")
+        .summary(
+            "This unstyled accordion keeps the native marker and keyboard behavior. A slot adds a keyboard icon beside the title.")
+        .features("Slot<String>", "unstyled", ":open")
+        .example(
+            Accordion.of()
+                .unstyled()
+                .summaryContent(title ->
+                    span()
+                        .children(
+                            Icon.stroked(
+                                    18,
+                                    Icon.rect(2, 5, 20, 14, 2),
+                                    Icon.path(
+                                        "M6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M9 15h6"))
+                                .ariaHidden(true)
+                                .textColor(Tokens.TEXT_MUTED)
+                                .me(Tokens.SPACE_3),
+                            span(title)))
+                .scopeStyles(s ->
+                    s.part(Accordion.SUMMARY, el -> el.py(Tokens.SPACE_2))
+                        .part(Accordion.OPEN_SUMMARY, el -> el.fontWeight(700))
+                        .part(Accordion.BODY, el -> el.p(Tokens.SPACE_3).bg(Tokens.SURFACE_SUBTLE)))
+                .item("Keyboard controls", "Press Enter or Space to open and close this section."))
+        .code(
+            "Accordion.of().unstyled()",
+            "    .summaryContent(title -> span().children(keyboardIcon(), span(title)))",
+            "    .scopeStyles(s -> s.part(Accordion.OPEN_SUMMARY, el -> el.fontWeight(700)));");
   }
 
   private static Demo accordion() {

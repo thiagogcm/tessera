@@ -125,7 +125,9 @@ class SpringTest {
     var page =
         renderMain(
             div()
-                .transition(Transition.of(CssDuration.ms(150), Easing.ease(), Animatable.OPACITY))
+                .transition(
+                    Transition.of(CssDuration.ms(150), Easing.ease(), Animatable.OPACITY)
+                        .delay(CssDuration.ms(25)))
                 .transition(
                     Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE, Animatable.OPACITY))
                 .text("Panel"));
@@ -134,13 +136,14 @@ class SpringTest {
     assertThat(rule)
         .startsWith(
             "transition-property:opacity;transition-duration:150ms;"
-                + "transition-timing-function:ease;"
+                + "transition-timing-function:ease;transition-delay:25ms;transition-behavior:normal;"
                 + MOTION_OK);
     assertThat(CssBlocks.block(rule, MOTION_OK))
         .isEqualTo(
             "transition-property:translate, opacity;transition-duration:697ms;"
                 + "transition-timing-function:"
-                + Spring.SNAPPY.easing().toCss());
+                + Spring.SNAPPY.easing().toCss()
+                + ";transition-delay:0ms;transition-behavior:normal");
   }
 
   @Test

@@ -30,16 +30,41 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
   /// The conditions the enclosing blocks already require.
   private final List<Condition> enclosing;
 
+  /// Whether these are the styles of the whole document instead of an id scope.
+  private final boolean document;
+
   ScopeStyle() {
-    this(List.of());
+    this(List.of(), false);
   }
 
-  private ScopeStyle(List<Condition> enclosing) {
+  private ScopeStyle(List<Condition> enclosing, boolean document) {
     this.enclosing = enclosing;
+    this.document = document;
+  }
+
+  /// The styles of a whole document, whose rules no `@scope` block limits.
+  static ScopeStyle document() {
+    return new ScopeStyle(List.of(), true);
+  }
+
+  /// Throws IllegalStateException inside an id scope, where a selector cannot reach the
+  /// pseudo-elements of the document's root.
+  void requireDocument() {
+    if (!document) {
+      throw new IllegalStateException(
+          "A view transition belongs to the document: pass it to Compiler.withDocumentStyles");
+    }
   }
 
   @Override
   public ScopeStyle self() {
+    return this;
+  }
+
+  /// Adds a [ViewTransition] to the compiler's document styles. Throws IllegalStateException in a
+  /// component's scope, whose selectors cannot reach the snapshots.
+  public ScopeStyle viewTransition(ViewTransition transition) {
+    transition.configure(this);
     return this;
   }
 
@@ -79,7 +104,8 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
 
   private ScopeStyle block(Condition.Query query) {
     if (queryBlocks.isEmpty() || !queryBlocks.getLast().query().equals(query)) {
-      queryBlocks.add(new QueryBlock(query, new ScopeStyle(Declarations.inside(enclosing, query))));
+      queryBlocks.add(
+          new QueryBlock(query, new ScopeStyle(Declarations.inside(enclosing, query), document)));
     }
     return queryBlocks.getLast().rules();
   }

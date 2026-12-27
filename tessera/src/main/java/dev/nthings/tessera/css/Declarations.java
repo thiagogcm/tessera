@@ -39,6 +39,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The `@keyframes` rules of the animations written here.
   private final Set<String> keyframes = new LinkedHashSet<>(0);
 
+  /// The themes set here, which the backend checks.
+  private final List<Theme> themes = new ArrayList<>(0);
+
   /// The conditions the enclosing rules already require.
   private final List<Condition> enclosing;
 
@@ -146,10 +149,11 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return this;
   }
 
-  /// Writes `other`'s conditional styles and keyframes into this one.
+  /// Writes `other`'s conditional styles, and the keyframes and themes it uses, into this one.
   private void mergeConditionalFrom(Declarations other) {
     other.nested.forEach(rule -> nested(rule.condition()).mergeFrom(rule.style()));
     keyframes.addAll(other.keyframes);
+    themes.addAll(other.themes);
   }
 
   /// The refinement holding the styles for `condition`, created on first use. Container queries can
@@ -228,6 +232,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   void register(Keyframes frames) {
     keyframes.add(frames.rule());
+  }
+
+  void use(Theme theme) {
+    themes.add(theme);
   }
 
   /// Compiler-facing: sets `view-transition-name` to `name` and, when `transitionClass` is not
@@ -336,10 +344,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   /// Writes everything this style emits inside its rule into `sink`: the declarations, then the
-  /// conditional rules. Reports the keyframes this style and its conditional rules use.
+  /// conditional rules. Reports the keyframes and themes this style and its conditional rules use.
   void writeBody(CssSink sink) {
     writeDeclarations(sink);
-    sink.uses(keyframes);
+    sink.uses(keyframes, themes);
     for (var rule : nested) {
       sink.open(prelude(rule.condition()));
       rule.style().writeBody(sink);

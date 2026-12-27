@@ -6,6 +6,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
@@ -34,7 +35,8 @@ class LiveBindingsTest {
         "",
         new StyleSheet(),
         base -> new RootContext(base, null),
-        LiveBehavior::validate);
+        LiveBehavior::validate,
+        ThemeContrast::check);
   }
 
   /// The rules a render of `content` reports; fails if it renders.

@@ -1,6 +1,6 @@
 # Diagnostics
 
-Tessera validates theme contrast, markup, references, form controls, accessibility semantics, and site links before returning output. Static `Compiler` methods throw `CompilationException` on authoring errors; live browser renders reject invalid candidates with `ViewException` and keep the last valid DOM. A theme is checked once, where a backend accepts it: see [Theme contrast](#theme-contrast).
+Tessera validates theme contrast, markup, references, form controls, accessibility semantics, and site links before returning output. Static `Compiler` methods throw `CompilationException` on authoring errors; live browser renders reject invalid candidates with `ViewException` and keep the last valid DOM. A theme is checked where a backend accepts it and where content sets it: see [Theme contrast](#theme-contrast).
 
 ## Read a diagnostic
 
@@ -107,12 +107,13 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 
 ### Theme contrast
 
-A backend checks a `Theme` once, where it accepts it, before anything renders:
+A backend checks each `Theme` it receives, before anything renders, and each one that content sets:
 
 | Backend | Entry point | A failing theme |
 | --- | --- | --- |
 | Static compiler | `Compiler.forSite().withTheme(theme)` or `Compiler.forPage().withTheme(theme)` | Throws `CompilationException` with one `theme-contrast` diagnostic per failing pair and scheme. |
 | Browser root | `BrowserRoot.mount(host, view, theme)` | Throws `IllegalArgumentException` listing the same diagnostics. Inside a `BrowserEntry` mount it is reported as a failed mount in the browser console, and the host keeps its fallback content. |
+| Either | `theme(theme)` on an element or scope | Reports the same diagnostics once per theme, at the element or scope, together with the other problems of the page or live render. |
 
 ```text
 [theme-contrast] the solid accent label color (#ffffff) on --accent-primary (#008c2f) has a contrast ratio of 4.36:1 in the light scheme, below the WCAG AA minimum of 4.5:1 for text in accent solid buttons and badges
@@ -153,7 +154,7 @@ Non-text indicators such as focus rings and switch tracks use `ACCENT_PRIMARY`, 
 
 Colors resolve the way the browser computes them: token aliases follow the theme, `light-dark()` picks the scheme's branch, and `sameHue`, `color-mix()`, and `contrast-color()` are evaluated in OKLab, OKLCH, and sRGB. Translucent colors composite over the layers beneath them, and colors outside the sRGB gamut clip per channel. Ratios use WCAG 2.x relative luminance and print truncated to two decimals, so a failing pair never prints as `4.50:1`. The check skips a pair, rather than guessing, when a color depends on the page: `currentColor`, a token the theme does not define, a cycle of token aliases (or a token that follows one), or a `color-mix()` weight that is not a plain percentage.
 
-Fix a failure by adjusting the named token for the reported scheme. Use `CssColor.lightDark(light, dark)` for a token whose light and dark values need different lightness, because a single value rarely reads on both a near-white and a near-black surface. Call `theme.contrastDiagnostics()` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so it computes its diagnostics once and returns the same list on every call.
+Fix a failure by adjusting the named token for the reported scheme. Use `CssColor.lightDark(light, dark)` for a token whose light and dark values need different lightness, because a single value rarely reads on both a near-white and a near-black surface. Call `ThemeContrast.check(theme)` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so checking it again returns the same list.
 
 ### Accessibility rules
 

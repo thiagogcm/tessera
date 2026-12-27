@@ -1,5 +1,6 @@
 package dev.nthings.tessera.wasm;
 
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -113,10 +114,10 @@ public final class BrowserRoot implements AutoCloseable {
   /// and a later invalidation retries. Other roots mount independently.
   ///
   /// Throws IllegalArgumentException, listing the `theme-contrast` diagnostics, if `theme` fails
-  /// [Theme#contrastDiagnostics()], the check the static compiler applies. Inside a [BrowserEntry]
+  /// [ThemeContrast#check(Theme)], the check the static compiler applies. Inside a [BrowserEntry]
   /// mount, the failure is reported and the host keeps its fallback content.
   public static BrowserRoot mount(String hostId, LiveComponent view, Theme theme) {
-    var failures = theme.contrastDiagnostics();
+    var failures = ThemeContrast.check(theme);
     if (!failures.isEmpty()) {
       var report = new StringBuilder("Theme fails WCAG AA text contrast:");
       failures.forEach(failure -> report.append('\n').append(failure.format()));
@@ -302,7 +303,8 @@ public final class BrowserRoot implements AutoCloseable {
                 hostId,
                 renderedStyles,
                 base -> new RootContext(base, this),
-                LiveBehavior::validate);
+                LiveBehavior::validate,
+                ThemeContrast::check);
       } catch (RuntimeException rejected) {
         reject(
             rejected instanceof ViewException

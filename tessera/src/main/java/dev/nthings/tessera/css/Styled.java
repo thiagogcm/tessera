@@ -46,8 +46,9 @@ public interface Styled<SELF extends Styled<SELF>>
         AnchorStyled<SELF> {
 
   /// Sets every token of `theme` here so derived values, including spacing, resolve locally.
-  /// Descendants inherit the result. Throws IllegalArgumentException for a theme that fails
-  /// [Theme#contrastDiagnostics()]. Derive the theme from the site's theme to retain its values.
+  /// Descendants inherit the result. The page or live render reports a theme that fails the
+  /// contrast check of `components.ThemeContrast`, at the element or scope that sets it. Derive the
+  /// theme from the site's theme to retain its values.
   default SELF theme(Theme theme) {
     return styles(theme::emitTokens);
   }

@@ -11,6 +11,7 @@ import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
@@ -23,13 +24,16 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -43,12 +47,20 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected final ExpansionContext root;
   protected final StyleSheet styles;
 
+  /// The contrast failures of a theme, over what the components of this backend draw.
+  private final Function<Theme, List<Diagnostic>> themeCheck;
+
+  /// The failing themes already reported.
+  private final Set<Theme> failingThemes = new HashSet<>();
+
   /// The content of every composition being expanded, by the identity of its place.
   private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
       new IdentityHashMap<>();
 
-  protected ViewExpansion(StyleSheet styles, ViewScope scope) {
+  protected ViewExpansion(
+      StyleSheet styles, ViewScope scope, Function<Theme, List<Diagnostic>> themeCheck) {
     this.styles = styles;
+    this.themeCheck = themeCheck;
     this.root =
         new ExpansionContext(
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
@@ -223,7 +235,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                     () -> {
                       scope.configureScope(block);
                       return block;
-                    }));
+                    }),
+            themesAt(child.location()));
     var hosted = child.withScopedColumns(registered.placesContent());
     var tag = host.apply(registered.placesRoot() ? hosted.withFrame(null) : hosted);
     var attributes = new LinkedHashMap<>(tag.attributes());
@@ -362,7 +375,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
 
     var classes = new ArrayList<String>();
     element.groups.forEach(group -> classes.add(group.className()));
-    var styleClass = styles.registerElement(style);
+    var styleClass = styles.registerElement(style, themesAt(location));
     if (styleClass != null) {
       classes.add(styleClass);
     }
@@ -411,6 +424,17 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       ViewValidation.checkPicture(location, element.children, state);
     }
     return node;
+  }
+
+  /// Reports the contrast failures of each theme set at `location`, once per theme.
+  private Consumer<Theme> themesAt(Location location) {
+    return theme -> {
+      var failures = themeCheck.apply(theme);
+      if (!failures.isEmpty() && failingThemes.add(theme)) {
+        failures.forEach(
+            failure -> state.report(location, failure.rule(), failure.message(), failure.fix()));
+      }
+    };
   }
 
   private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {

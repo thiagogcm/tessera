@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -84,9 +85,9 @@ public final class StyleSheet {
   /// its conditional ones, so their order inside it settles the cascade. The class is named by a
   /// structural hash of the style, and the rule is serialized only the first time this stylesheet
   /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
-  /// too.
-  public @Nullable String registerElement(Declarations style) {
-    var body = CssAccess.get().element(style, this::registerKeyframes);
+  /// too, and `themes` receives each theme it sets, for the backend to check.
+  public @Nullable String registerElement(Declarations style, Consumer<Theme> themes) {
+    var body = CssAccess.get().element(style, uses(themes));
     if (body == null) {
       return null;
     }
@@ -104,10 +105,11 @@ public final class StyleSheet {
   /// scope already registered here is not serialized again. Identical scopes share one `@scope`
   /// block, and stylesheets from different pages merge without conflicts. A scope without scoped
   /// styles keeps the bare (sanitized) name as its scope boundary. Throws IllegalArgumentException
-  /// if `scopeName` is empty.
-  public RegisteredScope registerScope(String scopeName, ScopeBlock configure) {
+  /// if `scopeName` is empty. `themes` receives each theme the styles set.
+  public RegisteredScope registerScope(
+      String scopeName, ScopeBlock configure, Consumer<Theme> themes) {
     var safeType = Fnv1a64.sanitizeIdentifier(scopeName);
-    var scope = CssAccess.get().scope(configure, this::registerKeyframes);
+    var scope = CssAccess.get().scope(configure, uses(themes));
     var body = scope.body();
     if (body == null) {
       return new RegisteredScope(safeType, false, false);
@@ -123,16 +125,28 @@ public final class StyleSheet {
 
   /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a
   /// fresh `ScopeStyle` whose root is the `<html>` element. They stay outside every scope, in the
-  /// base layer, so component and element styles win over them.
-  public void registerDocument(ScopeBlock configure) {
-    var body = CssAccess.get().document(configure, this::registerKeyframes);
+  /// base layer, so component and element styles win over them. `themes` receives each theme they
+  /// set.
+  public void registerDocument(ScopeBlock configure, Consumer<Theme> themes) {
+    var body = CssAccess.get().document(configure, uses(themes));
     if (body != null) {
       register("document-" + body.hash(), BASE, body.css());
     }
   }
 
-  private void registerKeyframes(String rule) {
-    register(rule, BASE, () -> rule);
+  /// Registers the keyframes a style uses, and passes on its themes.
+  private CssAccess.Uses uses(Consumer<Theme> themes) {
+    return new CssAccess.Uses() {
+      @Override
+      public void keyframes(String rule) {
+        register(rule, BASE, () -> rule);
+      }
+
+      @Override
+      public void theme(Theme theme) {
+        themes.accept(theme);
+      }
+    };
   }
 
   /// Compiler-facing: records a view transition class whose group uses the shared 0.35s timing. The

@@ -5,7 +5,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 
 /// Surface style shared by [Button] and [Badge], painted in the component's tone:
 ///
@@ -30,8 +30,8 @@ public enum Variant {
       case SOLID -> style.bg(fill).textColor(tone.onSolid());
       case TINTED ->
           style
-              .bg(neutral ? Tokens.SURFACE_SUBTLE : Tint.BADGE.fill(tone))
-              .textColor(neutral ? text : Tint.BADGE.text(tone));
+              .bg(neutral ? Tokens.SURFACE_SUBTLE : Tints.BADGE.fill(tone))
+              .textColor(neutral ? text : Tints.BADGE.text(tone));
       case OUTLINE ->
           style
               .bg(CssColor.transparent())

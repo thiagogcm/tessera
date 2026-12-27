@@ -1,10 +1,21 @@
 package dev.nthings.tessera.css;
 
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.components.ThemeContrast;
+import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Scope;
+import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.support.Diagnostics;
+import dev.nthings.tessera.support.Snapshots;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class LocalThemeTest {
@@ -38,12 +49,59 @@ class LocalThemeTest {
   }
 
   @Test
-  void rejectsLowContrastBeforeChangingTheStyle() {
+  void reportsLowContrastOnceWhereTheThemeIsSet() {
     var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
-    var style = new Declarations();
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> style.theme(invalid))
-        .withMessageContaining("theme-contrast");
-    assertThat(style.toCssBlockBody()).isEmpty();
+    var expected = ThemeContrast.check(invalid);
+    var content = main().children(section().theme(invalid), div().theme(invalid));
+
+    assertThat(Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))
+        .hasSameSizeAs(expected)
+        .allSatisfy(failure -> {
+          assertThat(failure.rule()).isEqualTo("theme-contrast");
+          assertThat(failure.tag()).isEqualTo("section");
+        });
+  }
+
+  @Test
+  void reportsLowContrastInsideConditionsScopesAndDocumentStyles() {
+    var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
+    Scope panel =
+        new Scope() {
+          @Override
+          public String scopeName() {
+            return "panel";
+          }
+
+          @Override
+          public void configureScope(ScopeStyle scope) {
+            scope.on(Media.MOTION_SAFE, rules -> rules.root(s -> s.theme(invalid)));
+          }
+
+          @Override
+          public TagElement expand(ViewContext context) {
+            return div();
+          }
+        };
+
+    for (IntoElement content :
+        List.of(div().on(State.HOVER, s -> s.theme(invalid)), main().child(panel))) {
+      assertThat(
+              Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))
+          .isNotEmpty()
+          .containsOnly("theme-contrast");
+    }
+    var styled = Compiler.forPage().withDocumentStyles(scope -> scope.root(s -> s.theme(invalid)));
+    assertThat(Diagnostics.rules(() -> styled.compile(PageDocument.of("Page", main()))))
+        .isNotEmpty()
+        .containsOnly("theme-contrast");
+  }
+
+  @Test
+  void rejectsLowContrastInALiveRender() {
+    var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
+
+    assertThat(Diagnostics.rules(() -> Snapshots.render(div().theme(invalid))))
+        .isNotEmpty()
+        .containsOnly("theme-contrast");
   }
 }

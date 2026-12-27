@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
@@ -12,7 +13,7 @@ import java.util.Objects;
 /// `/assets`), refine with [#withTheme(Theme)] and [#withOutputMode(OutputMode)], and compile pages
 /// or sites.
 ///
-/// A compiler accepts only a theme that passes [Theme#contrastDiagnostics()]: creating one with any
+/// A compiler accepts only a theme that passes [ThemeContrast#check(Theme)]: creating one with any
 /// other theme, as [#withTheme(Theme)] does, throws [CompilationException] with the theme's
 /// `theme-contrast` diagnostics, before any page is compiled.
 ///
@@ -31,13 +32,18 @@ public final class Compiler {
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
   private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles) {
-    var failures = theme.contrastDiagnostics();
-    if (!failures.isEmpty()) {
-      throw new CompilationException(failures);
-    }
+    requireContrast(theme);
     this.theme = Objects.requireNonNull(theme);
     this.outputMode = Objects.requireNonNull(outputMode);
     this.documentStyles = Objects.requireNonNull(documentStyles);
+  }
+
+  /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
+  static void requireContrast(Theme theme) {
+    var failures = ThemeContrast.check(theme);
+    if (!failures.isEmpty()) {
+      throw new CompilationException(failures);
+    }
   }
 
   /// Compiler configured for a standalone page: [Theme#defaults()] and [OutputMode#inline()].

@@ -33,6 +33,22 @@ class MotionIT {
       List.of("Fade in", "Fade up", "Scale in", "Slide in", "Item 1", "Item 8");
 
   @BrowserTest
+  @DisplayName("reduced motion drops the delayed spring and keeps the color feedback")
+  void groupFeedback(Session session) {
+    session.open("/motion/");
+    var label = session.text("notes.md");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionProperty"))
+        .isEqualTo("color, translate");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionDelay")).isEqualTo("0s, 0.04s");
+    session.reducedMotion();
+    session.button("Rename notes.md").focus();
+    Session.waitUntil(label, "el => getComputedStyle(el).transitionProperty === 'color'");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionDelay")).isEqualTo("0s");
+    assertThat(translate(label)).isEqualTo("6px");
+    assertThat(opacity(session.button("Rename notes.md"))).isEqualTo(1);
+  }
+
+  @BrowserTest
   @DisplayName("the panel tracks its own middle half in either direction")
   void localScroll(Session session) {
     session.open("/motion/");

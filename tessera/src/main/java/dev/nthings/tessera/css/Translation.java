@@ -14,6 +14,11 @@ public record Translation(CssLength x, CssLength y) implements CssValue {
     return new Translation(CssLength.zero(), CssLength.zero());
   }
 
+  /// `<x> 0`: a horizontal offset only.
+  public static Translation x(CssLength x) {
+    return new Translation(x, CssLength.zero());
+  }
+
   /// `0 <y>`: a vertical offset only.
   public static Translation y(CssLength y) {
     return new Translation(CssLength.zero(), y);

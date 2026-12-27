@@ -202,7 +202,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated _ -> -2;
       case ContainerQuery _ -> -1;
       case State state -> state.ordinal();
-      case GroupState group -> STATE_COUNT + group.state().ordinal();
+      case GroupState group -> STATE_COUNT + group.states().getLast().ordinal();
       case Media media -> 2 * STATE_COUNT + media.ordinal();
       case EntryCondition _ -> Integer.MAX_VALUE;
     };

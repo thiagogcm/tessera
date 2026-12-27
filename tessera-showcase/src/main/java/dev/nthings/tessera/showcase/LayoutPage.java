@@ -25,6 +25,7 @@ import dev.nthings.tessera.components.DescriptionList;
 import dev.nthings.tessera.components.Formatting;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.components.Lists;
 import dev.nthings.tessera.components.Prose;
 import dev.nthings.tessera.components.Section;
@@ -168,9 +169,15 @@ final class LayoutPage {
                 .maxInlineSize(CssLength.pct(100))
                 .pb(Tokens.SPACE_4)
                 .child(
-                    img(Art.COAST, "Lighthouse at dusk")
-                        .styles(lantern.crop(1, 1))
-                        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1))))
+                    Image.of(Art.COAST, "Lighthouse at dusk")
+                        .sources(
+                            ImageSources.widths(
+                                "auto, 100vw",
+                                new ImageSources.Width(Art.COAST_SMALL, 540),
+                                new ImageSources.Width(Art.COAST, 1080)))
+                        .element(img ->
+                            img.styles(lantern.crop(1, 1))
+                                .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)))))
         .code(
             "var lantern = new ImageFocus(1080, 600, 720, 210);",
             "img(src, alt).styles(lantern.crop(1, 1))",

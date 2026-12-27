@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.css.Border;
@@ -42,6 +43,11 @@ final class DocsPage {
         HeroImage.of(
             Image.of(Art.DOCS_BANNER, "Tessera documentation banner")
                 .dimensions(1200, 480)
+                .sources(
+                    ImageSources.widths(
+                        "(min-width: 60rem) 45vw, 100vw",
+                        new ImageSources.Width(Art.DOCS_SMALL, 480),
+                        new ImageSources.Width(Art.DOCS_BANNER, 1200)))
                 .element(img ->
                     img.transitionKey(OverviewPage.DOCS_HERO)
                         .inlineSize(CssLength.pct(100))
@@ -67,6 +73,8 @@ final class DocsPage {
                         + "images that would cause layout shift. One hero per page is enforced."))
         .code(
             "HeroImage.of(Image.of(src, \"Docs banner\").dimensions(1200, 480)",
+            "    .sources(ImageSources.widths(\"(min-width: 60rem) 45vw, 100vw\",",
+            "        new ImageSources.Width(small, 480), new ImageSources.Width(src, 1200)))",
             "    .element(img -> img.transitionKey(TransitionKey.of(\"docs-hero\", \"hero-morph\"))));");
   }
 

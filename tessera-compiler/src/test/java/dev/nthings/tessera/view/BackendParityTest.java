@@ -22,6 +22,7 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
@@ -71,7 +72,11 @@ class BackendParityTest {
                 Button.of("Save"),
                 Field.of("Name", Forms.input("name", InputType.TEXT)).hint("Full name"),
                 fragment().children(p().text("Visible"), p().text("Details")),
-                Image.of("https://example.com/photo.png", "External").unknownDimensions(),
+                Image.of("https://example.com/photo.png", "External")
+                    .unknownDimensions()
+                    .sources(
+                        ImageSources.densities(
+                            new ImageSources.Density("https://example.com/photo@2x.png", 2))),
                 ul().role(Role.LIST)
                     .child(fragment().child(li().role(Role.LISTITEM).text("Entry"))));
     var live = render(content);

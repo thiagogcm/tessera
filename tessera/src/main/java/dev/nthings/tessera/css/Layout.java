@@ -8,7 +8,10 @@ public final class Layout {
   private Layout() {}
 
   /// Paint a decorative `::before` behind the content of a relatively positioned, isolated host.
-  /// The decoration fills the padding box, ignores presses and adds no layout space.
+  /// The decoration fills the padding box, takes the host's `border-radius`, ignores presses and
+  /// adds no layout space. Call `rounded` in `paint` for other corners, such as the tighter inner
+  /// curve of a host with a thick border. An image has no generated boxes: decorate an element
+  /// around it.
   public static StyleBlock backdrop(StyleBlock paint) {
     return s -> s.relative().isolate().before(decoration(-1, paint));
   }
@@ -25,6 +28,7 @@ public final class Layout {
             .absolute()
             .inset(CssLength.zero())
             .zIndex(level)
+            .css("border-radius", "inherit")
             .pointerEventsNone()
             .styles(paint);
   }

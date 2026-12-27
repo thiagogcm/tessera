@@ -93,7 +93,7 @@ Built-in portable components are final classes with static factories for require
 | Navigation | `Breadcrumbs`, `NavTabs`, `DocPager`, `StickyHeader` |
 | Dialogs and popovers | `Modal`, `Drawer`, `Dropdown` |
 | Forms and search | `Forms`, `Field`, `Select`, `SearchPalette` |
-| Actions | `Button`, `ColorSchemeToggle` |
+| Actions | `Button`, `ColorSchemeToggle`, `ColorSchemeSelect` |
 | Data and cards | `DataTable`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
@@ -183,6 +183,10 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
 Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
+
+### Offer a native color scheme picker
+
+Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The system option clears the saved choice. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
 
 ### Customize search results
 

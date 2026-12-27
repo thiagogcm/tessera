@@ -22,6 +22,8 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Carousel;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.ColorSchemeSelect;
+import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
@@ -71,6 +73,22 @@ final class Fixtures {
     var sites = new LinkedHashMap<String, CompiledSite>();
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
+    sites.put(
+        "scheme",
+        site(
+            "Theme controls",
+            DocumentElement.of(
+                main()
+                    .children(
+                        h1("Theme controls"),
+                        ColorSchemeSelect.of("Theme")
+                            .labels("Auto", "Light", "Dark")
+                            .scopeStyles(scope ->
+                                scope.part(
+                                    ColorSchemeSelect.CONTROL, s -> s.fontSize(CssLength.px(18)))),
+                        ColorSchemeToggle.of()
+                            .unstyled()
+                            .choiceContent(choice -> span(choice.name()))))));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));

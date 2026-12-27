@@ -19,9 +19,9 @@ import org.jspecify.annotations.Nullable;
 /// The choice is the `data-color-scheme` attribute of `<html>`, `light` or `dark`, or none for the
 /// system preference; the stylesheet sets `color-scheme` from it, so every token follows. In a
 /// static document the toggle's script switches the scheme, and a short inline script in `<head>`
-/// restores the saved choice before first paint, so a page without the toggle keeps the system
-/// scheme. The button shows a monitor, sun or moon for the current choice and is named for it, as
-/// in `Color scheme: dark`.
+/// restores the saved choice before first paint, so a page with neither this toggle nor a
+/// [ColorSchemeSelect] keeps the system scheme. The button shows a monitor, sun or moon for the
+/// current choice and is named for it, as in `Color scheme: dark`.
 public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle> {
 
   /// Control of this ColorSchemeToggle.

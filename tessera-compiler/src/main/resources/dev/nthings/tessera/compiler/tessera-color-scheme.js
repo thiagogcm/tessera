@@ -34,17 +34,25 @@ const moves = matchMedia("(prefers-reduced-motion: no-preference)");
 class TesseraColorScheme extends HTMLElement {
   constructor() {
     super();
-    this.addEventListener("click", () => {
-      const next = ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length];
-      try {
-        if (next === "system") localStorage.removeItem(KEY);
-        else localStorage.setItem(KEY, next);
-      } catch {
-        // Storage can be unavailable; the choice then lasts for this page only.
+    this.addEventListener("click", (event) => {
+      if (event.target.closest("button")) {
+        this.#choose(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length]);
       }
-      if ("animated" in this.dataset && moves.matches) animate(next);
-      else show(next);
     });
+    this.addEventListener("change", (event) => {
+      if (event.target.matches("select")) this.#choose(event.target.value);
+    });
+  }
+
+  #choose(next) {
+    try {
+      if (next === "system") localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, next);
+    } catch {
+      // Storage can be unavailable; the choice then lasts for this page only.
+    }
+    if ("animated" in this.dataset && moves.matches) animate(next);
+    else show(next);
   }
 
   connectedCallback() {
@@ -52,7 +60,9 @@ class TesseraColorScheme extends HTMLElement {
   }
 
   sync() {
-    this.querySelector("button").ariaLabel = `Color scheme: ${current()}`;
+    const select = this.querySelector("select");
+    if (select) select.value = current();
+    else this.querySelector("button").ariaLabel = `Color scheme: ${current()}`;
   }
 }
 

@@ -26,6 +26,10 @@ public record ImageFocus(int width, int height, int x, int y) {
   /// the focus on the cropped axis as far as the edges allow. Apply the initial crop directly to
   /// reserve space before loading. Put borders and padding on a parent so the image content box
   /// keeps the target ratio.
+  ///
+  /// A crop narrower in proportion than the source draws the image wider than its box, by the
+  /// source ratio divided by the crop ratio. Multiply the slot width by that factor in the `sizes`
+  /// of [dev.nthings.tessera.components.ImageSources#widths].
   public StyleBlock crop(int across, int down) {
     if (across < 1 || down < 1) {
       throw new IllegalArgumentException("Crop ratio terms must be positive");

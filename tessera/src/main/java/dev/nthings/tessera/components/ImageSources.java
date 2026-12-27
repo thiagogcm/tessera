@@ -50,7 +50,8 @@ public final class ImageSources {
   }
 
   /// Width descriptors with an authored HTML `sizes` expression. Supply one candidate per distinct
-  /// width. The sizes describe the expected slot width in the layout.
+  /// width. The sizes describe the width at which the browser draws the whole image: the slot
+  /// width, or more when a crop such as [dev.nthings.tessera.css.ImageFocus#crop] hides the sides.
   public static ImageSources widths(String sizes, Width... candidates) {
     if (sizes.isBlank()) {
       throw new IllegalArgumentException("Width candidates need a sizes expression");

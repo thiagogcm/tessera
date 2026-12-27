@@ -148,6 +148,32 @@ Image.of("/assets/divider.svg", "")
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
 
+### Keep a subject in view across crops
+
+Use the original artwork's coordinate system. In this example the lantern
+sits at (720, 210) measured from the upper left of a 1080 by 600 illustration.
+The same point drives both crops.
+
+```java
+var frame = Container.named("headland", Container.Type.INLINE_SIZE);
+var lantern = new ImageFocus(1080, 600, 720, 210);
+Elements.div().container(frame).child(
+    Image.of("/assets/coast.svg", "Lighthouse at dusk").element(image ->
+        image.styles(lantern.crop(1, 1))
+            .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1))));
+```
+
+The initial crop reserves space with `aspect-ratio`. The image fills its
+parent's inline size and uses `object-fit: cover`. Tessera computes
+`object-position` for each ratio so the subject is centered on the cropped
+axis as far as the image edges allow. The other axis remains fully visible.
+Put padding and borders on a surrounding element to keep the ratio exact.
+
+For direct control, `objectPosition(CssLength.pct(25), CssLength.pct(50))`
+aligns the image's quarter point with the box's quarter point horizontally
+and centers it vertically. These percentages describe alignment, which
+differs from centering a particular source pixel.
+
 ### Self-host fonts
 
 Register each font file as a `FontFace`. The site publishes the file, the stylesheet declares its `@font-face` rule with `font-display: swap`, and a preloaded face gets a `<link rel="preload" as="font">` on every page. Point a font token at the family to use it:

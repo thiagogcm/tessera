@@ -17,6 +17,29 @@ import org.junit.jupiter.api.DisplayName;
 class LayoutIT {
 
   @BrowserTest
+  @DisplayName("the lantern stays centered on the cropped axis when the frame changes shape")
+  void focusAcrossCrops(Session session) {
+    var page = session.open("/layout/");
+    var image = page.getByAltText("Lighthouse at dusk");
+    image.scrollIntoViewIfNeeded();
+    image.evaluate("el => el.decode()");
+    for (int width : new int[] {320, 479, 480, 555, 300}) {
+      image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
+      image.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})");
+      var box = Session.box(image);
+      boolean wide = width >= 480;
+      assertThat(box.width).isCloseTo(width, within(0.1));
+      assertThat(box.height).isCloseTo(wide ? width / 3.0 : width, within(0.1));
+      var x = box.x + box.width * (wide ? 2.0 / 3 : 0.5);
+      var y = box.y + box.height * (wide ? 0.5 : 0.35);
+      var color = Screenshots.meanColor(page, x - 2, y - 2, 4, 4);
+      assertThat(Screenshots.difference(color, new double[] {255, 223, 114}))
+          .as("lantern at %s", width)
+          .isLessThan(5);
+    }
+  }
+
+  @BrowserTest
   @DisplayName("content frames align full, wide and nested content in both directions")
   void frameAlignment(Session session) {
     session.open("/layout/");

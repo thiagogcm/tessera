@@ -335,6 +335,16 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.OBJECT_FIT, fit);
   }
 
+  /// Sets the horizontal and vertical offsets of replaced content inside its box. Percentages align
+  /// a point in the image with the same point in the box. For a subject specified in source
+  /// coordinates use [ImageFocus#crop].
+  default SELF objectPosition(CssLength horizontal, CssLength vertical) {
+    if (horizontal.toCss().equals("auto") || vertical.toCss().equals("auto")) {
+      throw new IllegalArgumentException("Object position needs two lengths or percentages");
+    }
+    return put(this, CssProperty.OBJECT_POSITION, horizontal.toCss() + " " + vertical.toCss());
+  }
+
   /// Makes this element `container`: sets the `container` shorthand to its name, if any, and its
   /// types, replacing any other container declared on the same style. Descendants then match the
   /// container's queries, such as `on(container.atLeast(rem(36)), ...)`. Containment changes layout

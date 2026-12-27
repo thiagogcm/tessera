@@ -68,6 +68,7 @@ final class SiteCompiler {
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
     sharedStyles.registerDocument(documentStyles);
+    var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
@@ -94,6 +95,7 @@ final class SiteCompiler {
       hashedFiles.add(asset.path().value());
     }
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
+    SiteValidator.validateStyleImages(site, documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);

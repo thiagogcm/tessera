@@ -1,6 +1,5 @@
 package dev.nthings.tessera.internal.authoring;
 
-import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
@@ -30,10 +29,6 @@ public final class AuthoringAccess {
       new Registration<>("ElementRef accessor");
   private static final Registration<StateAccess> STATE =
       new Registration<>("ViewKey state accessor");
-
-  // Reading takes a Picture, so its class is initialized.
-  private static final Registration<Function<Picture, String>> FALLBACK_MEDIA =
-      new Registration<>("Picture accessor");
 
   public record Ref(@Nullable String name, boolean pageLevel) {}
 
@@ -65,15 +60,6 @@ public final class AuthoringAccess {
 
   public static TagData tag(TagElement element) {
     return TAGS.get().apply(element);
-  }
-
-  public static void registerPicture(Function<Picture, String> fallbackMedia) {
-    FALLBACK_MEDIA.register(fallbackMedia);
-  }
-
-  /// The viewport range in which `picture` shows its fallback image, as a media query.
-  public static String fallbackMedia(Picture picture) {
-    return FALLBACK_MEDIA.get().apply(picture);
   }
 
   public static void registerFragment(Function<FragmentElement, List<Element>> accessor) {

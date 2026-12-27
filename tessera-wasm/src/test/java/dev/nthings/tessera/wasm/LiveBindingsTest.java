@@ -43,6 +43,10 @@ class LiveBindingsTest {
     throw new AssertionError("Expected reported diagnostics but the render succeeded");
   }
 
+  private static LiveElement labelled(LiveElement control) {
+    return LiveElement.of(Elements.label()).text("Field").child(control);
+  }
+
   static Stream<Arguments> incompatibleHosts() {
     return Stream.of(
         argumentSet("value on a div", LiveElement.of(div()).bindValue("text"), "control-value"),
@@ -84,7 +88,7 @@ class LiveBindingsTest {
   @MethodSource("incompatibleHosts")
   @DisplayName("controlled properties on an incompatible native host are reported")
   void controlledPropertiesRejectIncompatibleHosts(LiveElement control, String rule) {
-    assertThat(rules(control)).containsExactly(rule);
+    assertThat(rules(labelled(control))).containsExactly(rule);
   }
 
   static Stream<LiveElement> compatibleHosts() {
@@ -101,7 +105,7 @@ class LiveBindingsTest {
   @MethodSource("compatibleHosts")
   @DisplayName("controlled properties on a compatible native host render")
   void controlledPropertiesRenderOnCompatibleHosts(LiveElement control) {
-    render(control);
+    render(labelled(control));
   }
 
   @Test

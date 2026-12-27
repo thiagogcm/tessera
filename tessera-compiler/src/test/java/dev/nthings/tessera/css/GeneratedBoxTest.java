@@ -1,0 +1,61 @@
+package dev.nthings.tessera.css;
+
+import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
+
+import org.junit.jupiter.api.Test;
+
+class GeneratedBoxTest {
+  @Test
+  void combinesRulesAndKeepsHostConditionsOutsideSelectors() {
+    var query = Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(40));
+    var page =
+        renderMain(
+            div()
+                .on(State.HOVER, h -> h.before(s -> s.opacity(1)))
+                .on(query, wide -> wide.before(s -> s.opacity(0.8)))
+                .before(s -> s.content(CssContent.empty()))
+                .after(s -> s.content(CssContent.decorative("!")))
+                .before(s -> s.opacity(0.4))
+                .on(query, wide -> wide.after(s -> s.hidden())));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains(
+            "&::before{content:\"\";opacity:0.4}",
+            "&::after{content:\"!\" / \"\"}",
+            "&::before{opacity:0.8}&::after{display:none}",
+            "&:hover:not(:where(:disabled)){&::before{opacity:1}}");
+  }
+
+  @Test
+  void keepsDecorationsInTheLiveStyleWithoutPlacingTheHost() {
+    var preset =
+        new Declarations()
+            .styles(Layout.backdrop(s -> s.gridColumn(GridPlacement.at(1))))
+            .styles(Layout.overlay(s -> s.on(Media.FORCED_COLORS, h -> h.hidden())));
+    assertThat(preset.needsColumn()).isTrue();
+    var shape = new Declarations();
+    preset.writeLiveShape(shape, new java.util.LinkedHashMap<>(), _ -> {});
+    var sink = new CssSink.Text();
+    shape.writeBody(sink);
+    assertThat(sink.toString())
+        .contains(
+            "&::before",
+            "&::after",
+            "z-index:-1",
+            "z-index:1",
+            "pointer-events:none",
+            "isolation:var(--tl-isolation)",
+            "@media (forced-colors: active)");
+  }
+
+  @Test
+  void rejectsSelectorsNestedInsideGeneratedBoxesEvenWhenMerged() {
+    var hover = new Declarations().on(State.HOVER, s -> s.opacity(1));
+    assertThatIllegalArgumentException().isThrownBy(() -> div().before(s -> s.mergeFrom(hover)));
+    assertThatIllegalArgumentException()
+        .isThrownBy(
+            () -> div().after(s -> s.on(Media.FORCED_COLORS, m -> m.after(h -> h.hidden()))));
+  }
+}

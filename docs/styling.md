@@ -258,6 +258,31 @@ var fade = CssImage.linearGradient(180,
 div().mask(ImageLayer.of(fade)).on(Media.FORCED_COLORS, s -> s.noMask());
 ```
 
+## Decorate a host
+
+`before` and `after` style generated boxes on elements, scoped selectors and component parts.
+Set `content` once to create the box. Further calls refine the same rule. Put state selectors
+on the host so the browser can match them before it selects the pseudo-element.
+
+```java
+link.after(s -> s.content(CssContent.decorative("↗")).opacity(0.65))
+    .on(State.HOVER, h -> h.after(s -> s.opacity(1)));
+```
+
+Keep meaningful text in the DOM. Use `Layout.backdrop` for decoration behind ordinary content
+and `Layout.overlay` for decoration above it. Both set the host to relative positioning and
+isolate its stacking context. Each uses one generated box with empty content, absolute positioning,
+zero insets and disabled pointer events. The backdrop uses stack level −1 and the overlay uses 1.
+For a host that must remain sticky or absolute, keep its position and use `isolate()` and
+`before` or `after` directly.
+
+```java
+var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
+link.styles(Layout.overlay(s -> s.p(CssLength.px(3)).backgroundImage(rim)
+    .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)
+    .maskComposite(MaskComposite.EXCLUDE)));
+```
+
 ## Place items by track name
 
 Use `NamedTracks` to describe one axis of a grid. For a release report, the summary covers

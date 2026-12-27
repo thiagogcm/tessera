@@ -170,10 +170,9 @@ public final class Card extends BuiltinScope<Card> {
             ":scope .card-link",
             s ->
                 s.textDecorationNone()
+                    .after(
+                        box -> box.content(CssContent.empty()).absolute().inset(CssLength.zero()))
                     .on(State.HOVER, h -> h.textDecorationUnderline(CssLength.em(0.2))))
-        .select(
-            ":scope .card-link::after",
-            s -> s.content(CssContent.empty()).absolute().inset(CssLength.zero()))
         .select(":scope .card-link:focus-visible", s -> s.outline(Border.none()))
         .select(":scope:has(.card-link:focus-visible)", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
         .select(":scope:has(.card-link:hover)", s -> s.bg(Tokens.SURFACE_SUBTLE))

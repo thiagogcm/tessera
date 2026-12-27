@@ -114,6 +114,25 @@ class SiteWriterTest {
   }
 
   @Test
+  void publicationMarkerCannotBeSuppliedByTheSite() throws IOException {
+    var home = SiteRoute.of("/", PageDocument.of("Home", main().text("Home")));
+    Files.writeString(out.resolve("notes.txt"), "mine");
+    for (var path : List.of("/.tessera-site", "/.tessera-site/sub")) {
+      var definition = SiteDefinition.of(home).withAssets(List.of(Asset.text(path, "data")));
+      assertThatThrownBy(
+              () -> {
+                var site = Compiler.forSite().compile(definition);
+                SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE);
+              })
+          .isInstanceOf(CompilationException.class)
+          .hasMessageContaining("file-path-collision")
+          .hasMessageContaining("/.tessera-site");
+      assertThat(out.resolve(".tessera-site")).doesNotExist();
+      assertThat(out.resolve("notes.txt")).hasContent("mine");
+    }
+  }
+
+  @Test
   @DisplayName("a directory holding only dot entries, such as a fresh checkout, is published into")
   void publishesBesideDotEntries() throws IOException {
     var site = Compiler.forSite().compile(docsSite());

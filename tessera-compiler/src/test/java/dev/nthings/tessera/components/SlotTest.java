@@ -1,13 +1,17 @@
 package dev.nthings.tessera.components;
 
+import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.support.Diagnostics;
+import dev.nthings.tessera.support.Diagnostics.Found;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -123,6 +127,15 @@ class SlotTest {
         .hasAttribute("aria-label", "Coffee Espresso New")
         .hasAttribute("data-search-text", "Guides Coffee Espresso New")
         .hasText("Coffee");
+  }
+
+  @Test
+  void slotsRejectNestedControls() {
+    var tabs = ContentTabs.of("Inbox").tab("all", "All", p("Messages"));
+    tabs.tabLabel(tab -> a("https://example.com").text(tab.label()));
+    assertThat(Diagnostics.of(() -> renderMain(tabs)))
+        .extracting(Found::rule, Found::tag)
+        .containsExactly(tuple("nested-interactive", "a"));
   }
 
   @Test

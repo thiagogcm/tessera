@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Accessibility contracts on the linked tree: role requirements, landmark and heading structure,
-/// focus order and label targets.
+/// focus order, label targets and controls nested in links and buttons.
 ///
 /// Role rules apply to elements that declare a role; native elements are checked where their
 /// semantics are unambiguous (`<dialog>`, headings, landmarks, `<label for>`).
@@ -128,9 +128,11 @@ final class AccessibilityRules {
 
   /// What the surrounding elements imply for a node: `labelled` inside a `<label>`; `hidden` inside
   /// an `aria-hidden` subtree, which has no accessibility tree; `detached` inside a dialog or
-  /// popover too, whose landmarks and headings are no part of the page's outline.
-  private record Context(boolean labelled, boolean hidden, boolean detached) {
-    static final Context ROOT = new Context(false, false, false);
+  /// popover too, whose landmarks and headings are no part of the page's outline. `control` is the
+  /// nearest link or button around the node.
+  private record Context(
+      boolean labelled, boolean hidden, boolean detached, @Nullable Tag<?> control) {
+    static final Context ROOT = new Context(false, false, false, null);
 
     Context within(Tag<?> tag) {
       var ariaHidden = hidden || isAriaHidden(tag);
@@ -140,7 +142,8 @@ final class AccessibilityRules {
           detached
               || ariaHidden
               || tag.tag() == HtmlTag.DIALOG
-              || tag.attributes().containsKey("popover"));
+              || tag.attributes().containsKey("popover"),
+          tag.tag() == HtmlTag.A || tag.tag() == HtmlTag.BUTTON ? tag : control);
     }
   }
 
@@ -163,6 +166,9 @@ final class AccessibilityRules {
 
   private void checkTag(Tag<?> tag, Context context) {
     checkTabIndex(tag);
+    if (context.control() != null) {
+      checkNesting(tag, context.control());
+    }
     if (tag.tag() == HtmlTag.LABEL) {
       checkLabelTarget(tag);
     }
@@ -603,6 +609,40 @@ final class AccessibilityRules {
     } catch (NumberFormatException invalid) {
       return Integer.MIN_VALUE;
     }
+  }
+
+  /// HTML allows no interactive content inside a link or a button: the parser splits some of it
+  /// out, and assistive technology flattens the rest.
+  private void checkNesting(Tag<?> tag, Tag<?> control) {
+    if (isInteractive(tag) || (tag.tag() == HtmlTag.A && control.tag() == HtmlTag.A)) {
+      state.report(
+          tag.location(),
+          "nested-interactive",
+          describe(tag) + " is interactive content inside " + describe(control),
+          "Place it beside the outer control, or use non-interactive content such as a <span>.");
+    }
+  }
+
+  /// Whether HTML counts `tag` as interactive content, or it declares a `tabindex`.
+  private static boolean isInteractive(Tag<?> tag) {
+    var attrs = tag.attributes();
+    if (attrs.containsKey("tabindex")) {
+      return true;
+    }
+    return switch (tag.tag()) {
+      case HtmlTag.BUTTON,
+          HtmlTag.DETAILS,
+          HtmlTag.IFRAME,
+          HtmlTag.LABEL,
+          HtmlTag.SELECT,
+          HtmlTag.TEXTAREA ->
+          true;
+      case HtmlTag.A -> attrs.containsKey("href");
+      case HtmlTag.AUDIO, HtmlTag.VIDEO -> attrs.containsKey("controls");
+      case HtmlTag.IMG -> attrs.containsKey("usemap");
+      case HtmlTag.INPUT -> !ControlSemantics.inputType(attrs).equals("hidden");
+      default -> false;
+    };
   }
 
   private void checkLabelTarget(Tag<?> label) {

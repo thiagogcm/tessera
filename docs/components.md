@@ -169,7 +169,7 @@ var inbox = ContentTabs.of("Mailbox")
     .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
 ```
 
-A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link. Include the original label in the visible wording when the host uses it as its accessible name.
+A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link; the compiler reports [`nested-interactive`](diagnostics.md#accessibility-rules) otherwise. Include the original label in the visible wording when the host uses it as its accessible name.
 
 | Component | Slot input | What stays under component control |
 | --- | --- | --- |

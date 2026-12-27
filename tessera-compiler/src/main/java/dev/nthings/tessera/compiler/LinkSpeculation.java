@@ -1,10 +1,14 @@
 package dev.nthings.tessera.compiler;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// Same-site speculation through declarative Speculation Rules. Links are prefetched or prerendered
-/// on hover or pointer-down (`moderate` eagerness).
+/// on hover or pointer-down (`moderate` eagerness). Links to the endpoints of
+/// [SiteDefinition#withDynamicRoutes(String...)] are left out, because requesting one may have an
+/// effect, such as signing the visitor out.
 public enum LinkSpeculation {
   /// Emits no speculation rules.
   NONE(null),
@@ -13,29 +17,38 @@ public enum LinkSpeculation {
   /// Prerenders same-site links with `moderate` eagerness.
   PRERENDER("prerender");
 
-  private final @Nullable String rulesJson;
+  private final @Nullable String action;
 
   LinkSpeculation(@Nullable String action) {
-    this.rulesJson =
-        action == null
-            ? null
-            : "{\""
-                + action
-                + "\":[{\"where\":{\"href_matches\":\"/*\"},\"eagerness\":\"moderate\"}]}";
+    this.action = action;
   }
 
-  @Nullable String inlineRules() {
-    return rulesJson;
-  }
-
-  @Nullable Asset externalRules(String assetBase) {
-    var json = rulesJson;
-    if (json == null) {
+  /// The rules of `site` as JSON, or null for none.
+  @Nullable String rules(SiteDefinition site) {
+    if (action == null) {
       return null;
     }
+    var where = "{\"href_matches\":\"/*\"}";
+    var excluded = new LinkedHashSet<>(site.dynamicRoutes());
+    site.redirects()
+        .forEach((from, to) -> {
+          if (site.dynamicRoutes().contains(to)) {
+            excluded.add(from);
+          }
+        });
+    if (!excluded.isEmpty()) {
+      // Host paths have no URL pattern syntax, and a pattern without a query matches every query.
+      var paths = excluded.stream().map(SiteArtifacts::json).collect(Collectors.joining(","));
+      where = "{\"and\":[" + where + ",{\"not\":{\"href_matches\":[" + paths + "]}}]}";
+    }
+    return "{\"" + action + "\":[{\"where\":" + where + ",\"eagerness\":\"moderate\"}]}";
+  }
+
+  /// `rules` as a file for a `Speculation-Rules` header to name.
+  static Asset asset(String rules, String assetBase) {
     return new Asset(
-        OutputPath.of(HtmlWriter.hashedPath(assetBase, "speculation", json, ".json")),
+        OutputPath.of(HtmlWriter.hashedPath(assetBase, "speculation", rules, ".json")),
         "application/speculationrules+json",
-        json.getBytes(StandardCharsets.UTF_8));
+        rules.getBytes(StandardCharsets.UTF_8));
   }
 }

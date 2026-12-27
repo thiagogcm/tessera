@@ -78,10 +78,11 @@ final class SiteCompiler {
     // One stylesheet and one file per distinct module, hashed and encoded once for every page.
     var resources = HtmlWriter.Resources.external(css, output, behaviors);
     // A page with a bundle has a policy that allows no inline rules, so a header names them.
-    var speculation = site.linkSpeculation();
+    var speculationRules = site.linkSpeculation().rules(site);
     var externalRules =
-        pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
-            ? speculation.externalRules(output.assetBase())
+        speculationRules != null
+                && pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
+            ? LinkSpeculation.asset(speculationRules, output.assetBase())
             : null;
     // Content-hashed resources the pages link, each published once.
     var linked = new ArrayList<>(resources.assets());
@@ -111,7 +112,7 @@ final class SiteCompiler {
                     resources,
                     icon,
                     preloads,
-                    page.prepared().bundleBootstrap() == null ? speculation.inlineRules() : null));
+                    page.prepared().bundleBootstrap() == null ? speculationRules : null));
     var html = new LinkedHashMap<String, String>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {

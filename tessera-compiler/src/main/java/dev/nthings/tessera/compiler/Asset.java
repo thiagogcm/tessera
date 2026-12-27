@@ -14,9 +14,9 @@ import org.jspecify.annotations.Nullable;
 /// bundle resource produced under [OutputMode#external(String)].
 ///
 /// The path is an [OutputPath] that does not end in `/`; the content type must not be blank.
-/// Violations throw IllegalArgumentException. Site compilation validates internal `href`, `src` and
-/// `poster` URLs against registered assets, as it does routes. The record holds its own copy of the
-/// bytes.
+/// Violations throw IllegalArgumentException. Site compilation checks local `href`, `src` and
+/// `poster` URLs and candidates in `srcset` and `imagesrcset` against routes and registered assets.
+/// The record holds its own copy of the bytes.
 public record Asset(OutputPath path, String contentType, byte[] content) {
 
   public Asset {

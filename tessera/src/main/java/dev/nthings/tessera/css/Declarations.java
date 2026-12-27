@@ -32,8 +32,8 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// The conditional rules in emission order: container queries, then states (in [State] order),
   /// then group states (in order of their [State]), then media features (in [Media] order), then
-  /// the starting style, with equal ranks in first-use order. So a later one wins over an earlier
-  /// one at equal specificity.
+  /// the starting style. Container queries keep the order they were written in, and other equal
+  /// ranks first-use order. So a later one wins over an earlier one at equal specificity.
   private final List<Nested> nested = new ArrayList<>(0);
 
   /// The `@keyframes` rules of the animations written here.
@@ -41,6 +41,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// The conditions the enclosing rules already require.
   private final List<Condition> enclosing;
+
+  /// Whether the current `grid-template-columns` are those of a [ContentFrame] or one of its bands.
+  private boolean frameColumns;
 
   /// A conditional rule: the styles that apply while `condition` holds.
   private record Nested(Condition condition, Declarations style) {}
@@ -69,6 +72,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   Declarations put(CssProperty property, String value) {
     property.longhands().forEach(declarations::remove);
     declarations.put(property, value);
+    if (property == CssProperty.GRID_TEMPLATE_COLUMNS) {
+      frameColumns = false;
+    }
     return this;
   }
 
@@ -115,6 +121,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       return this;
     }
     other.declarations.forEach(this::put);
+    frameColumns |= other.frameColumns;
     namedProperties.putAll(other.namedProperties);
     mergeConditionalFrom(other);
     return this;
@@ -126,7 +133,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     keyframes.addAll(other.keyframes);
   }
 
-  /// The refinement holding the styles for `condition`, created on first use. A condition an
+  /// The refinement holding the styles for `condition`, created on first use. Container queries can
+  /// overlap, so one extends its earlier rule only while no other container query follows it. A
+  /// repeated query after another one opens a new rule, which wins over both. A condition an
   /// enclosing rule already requires adds nothing, so this refinement holds those styles itself:
   /// `on(State.HOVER, s -> s.on(State.HOVER, ...))` emits one `&:hover` rule, and a motion-safe
   /// transition inside `on(Media.MOTION_SAFE, ...)` one `@media` block.
@@ -134,7 +143,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (enclosing.contains(condition)) {
       return this;
     }
-    for (var rule : nested) {
+    for (var rule : condition instanceof ContainerQuery ? lastContainerRule() : nested) {
       if (rule.condition().equals(condition)) {
         return rule.style();
       }
@@ -143,6 +152,15 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     nested.add(new Nested(condition, style));
     nested.sort(Comparator.comparingInt(rule -> rank(rule.condition())));
     return style;
+  }
+
+  /// The container rule written last, or an empty list without one. Container rules rank first.
+  private List<Nested> lastContainerRule() {
+    int end = 0;
+    while (end < nested.size() && nested.get(end).condition() instanceof ContainerQuery) {
+      end++;
+    }
+    return nested.subList(Math.max(0, end - 1), end);
   }
 
   /// The conditions in force inside a rule for `condition` nested in rules requiring `enclosing`.
@@ -224,6 +242,43 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// in place of `width` and `height` attributes.
   boolean hasAspectRatio() {
     return declarations.containsKey(CssProperty.ASPECT_RATIO);
+  }
+
+  /// Marks the `grid-template-columns` just written as those of a [ContentFrame], until another
+  /// value replaces them.
+  Declarations markFrameColumns() {
+    frameColumns = true;
+    return this;
+  }
+
+  /// Compiler-facing: whether this style, outside its conditional rules, lays out children on the
+  /// columns of a [ContentFrame].
+  boolean isContentFrame() {
+    return frameColumns && "grid".equals(declarations.get(CssProperty.DISPLAY));
+  }
+
+  /// Compiler-facing: whether an element with this style takes a grid cell without choosing its
+  /// column, so the browser places it in the first free one.
+  boolean needsColumn() {
+    return takesCell() && !placesColumn();
+  }
+
+  private boolean takesCell() {
+    var display = declarations.get(CssProperty.DISPLAY);
+    var position = declarations.get(CssProperty.POSITION);
+    return !("none".equals(display)
+        || "contents".equals(display)
+        || "absolute".equals(position)
+        || "fixed".equals(position));
+  }
+
+  /// Whether a column placement is declared here or in a conditional rule.
+  boolean placesColumn() {
+    return declarations.containsKey(CssProperty.GRID_COLUMN)
+        || namedProperties.containsKey("grid-column-start")
+        || namedProperties.containsKey("grid-column-end")
+        || namedProperties.containsKey("grid-area")
+        || nested.stream().anyMatch(rule -> rule.style().placesColumn());
   }
 
   /// Writes the plain declarations and custom properties into `sink`.

@@ -153,6 +153,31 @@ To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, .
 
 `Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
+### Own the presentation
+
+Use `unstyled()` when your design supplies a component's entire visual treatment. It skips the default theme, including decorative effects. Browser defaults, document styles, structural rules and your own children and `scopeStyles` still apply. Supply visible focus and selected states. Use `andThen` to combine reusable styles in order.
+
+```java
+ComponentStyle.Block<ContentTabs> row = s -> s
+    .part(ContentTabs.TAB_LIST, b -> b.flex())
+    .part(ContentTabs.SELECTED_TAB, b -> b.underline());
+var inbox = ContentTabs.of("Mailbox")
+    .unstyled()
+    .scopeStyles(row.andThen(compact))
+    .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
+    .tab("sent", "Sent", Elements.p("Sent messages"))
+    .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
+```
+
+A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link. Include the original label in the visible wording when the host uses it as its accessible name.
+
+| Component | Slot input | What stays under component control |
+| --- | --- | --- |
+| `ContentTabs.tabLabel` | Key, label and disabled flag | Tab buttons, panels, keyboard handling and fallback before upgrade. Style live selection via `SELECTED_TAB` and disabled buttons via `DISABLED_TAB`. |
+| `Accordion.summaryContent` | Title | Native details and named summary. The slot replaces the chevron too. |
+| `NavTabs.linkContent` | Link and current flag | Destination, accessible name and current page marker |
+| `DocPager.linkContent` | Link and next flag | Destination and direction. Include the localized direction and link name in your content. |
+
 ## Set form defaults
 
 Declare initial form state directly on portable controls. Static pages emit matching HTML defaults, browser roots initialize native defaults on first mount, and native form reset returns each control to those defaults.

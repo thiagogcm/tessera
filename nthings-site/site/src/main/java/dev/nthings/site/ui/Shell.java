@@ -59,7 +59,16 @@ public final class Shell {
             .scopeId("search")
             .index("/search-index.json")
             .placeholder("Search projects, docs and posts")
-            .triggerLabel("Search");
+            .triggerLabel("Search")
+            .resultContent(result ->
+                fragment(
+                    span(result.item().title()).fontWeight(600),
+                    span(result.item().href())
+                        .ariaHidden(true)
+                        .fontFamily(Tokens.FONT_MONO)
+                        .fontSize(Tokens.FONT_SIZE_XS)
+                        .textColor(Tokens.TEXT_MUTED)))
+            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, row -> row.gap(rem(1))));
     NAV.forEach(entry -> search.item("Pages", entry.path(), entry.label()));
     search.item("Pages", "/search/", "Search with Lucene");
     var root =

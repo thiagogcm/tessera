@@ -80,6 +80,15 @@ class PublishedIT {
           assertThat(text.x + text.width).isLessThan(contents.x);
         }
       }
+      var pager = page.locator("nav[aria-label$='documentation navigation']");
+      assertThat(pager.locator("a")).hasCount(2);
+      assertThat(pager.locator("a").first()).containsText("← Previous");
+      assertThat(pager.locator("a").last()).containsText("Next →");
+      page.keyboard().press("Control+k");
+      var projectsLink = page.locator("dialog[open] a[href='/projects/']");
+      assertThat(projectsLink).hasAccessibleName("Projects");
+      assertThat(projectsLink).containsText("/projects/");
+      page.keyboard().press("Escape");
       var outline = page.locator("details.outline");
       outline.locator("summary").press("Enter");
       var destination = outline.locator("a").first();

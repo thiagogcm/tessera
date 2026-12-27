@@ -457,7 +457,23 @@ final class Pages {
     }
     var pages = project.pages();
     var at = pages.indexOf(page);
-    var pager = DocPager.of();
+    var pager =
+        DocPager.of()
+            .label(project.title() + " documentation navigation")
+            .scopeStyles(
+                scope -> scope.part(DocPager.CARD, card -> card.minInlineSize(CssLength.zero())))
+            .linkContent(destination -> {
+              var number = at + (destination.next() ? 2 : 0);
+              var direction = destination.next() ? "Next →" : "← Previous";
+              return fragment(
+                  span(direction + " · " + number + " of " + pages.size())
+                      .fontFamily(Tokens.FONT_MONO)
+                      .fontSize(Tokens.FONT_SIZE_XS)
+                      .textColor(Tokens.TEXT_MUTED),
+                  span(destination.link().label())
+                      .textColor(Tokens.ACCENT_PRIMARY)
+                      .fontWeight(600));
+            });
     if (at > 0) {
       pager.previous(project.link(pages.get(at - 1)));
     }

@@ -737,7 +737,7 @@ Elements.button().on(State.HOVER,
     s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
 ```
 
-Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
 
 Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
 

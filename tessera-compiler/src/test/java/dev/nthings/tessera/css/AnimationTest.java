@@ -88,5 +88,7 @@ class AnimationTest {
     assertThatIllegalStateException().isThrownBy(() -> FADE.staggerBySiblingIndex(20).then(FADE));
     assertThatIllegalStateException()
         .isThrownBy(() -> Animation.scrollProgress(Keyframes.FADE_IN).delay(CssDuration.ms(20)));
+    assertThatIllegalStateException()
+        .isThrownBy(() -> Animation.enterViewport(Keyframes.FADE_IN).staggerBySiblingIndex(20));
   }
 }

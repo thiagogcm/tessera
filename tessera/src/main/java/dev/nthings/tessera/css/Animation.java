@@ -173,14 +173,18 @@ public final class Animation {
 
   /// Sets the wait before the first step of a timed sequence or a one-shot reveal.
   public Animation delay(CssDuration delay) {
-    if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
-      throw new IllegalStateException("Scroll-driven animations use progress instead of delays");
-    }
+    requireDelay();
     var first = steps.getFirst();
     var result = new ArrayList<>(steps);
     result.set(
         0, new Step(first.keyframes, first.duration, first.easing, first.fill, delay.toCss()));
     return new Animation(List.copyOf(result), timeline, range, axis, staggerMilliseconds);
+  }
+
+  private void requireDelay() {
+    if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
+      throw new IllegalStateException("Scroll-driven animations use progress instead of delays");
+    }
   }
 
   /// Sets the fill mode of each step. A later backwards fill can mask an earlier animation of the
@@ -204,11 +208,13 @@ public final class Animation {
     return new Animation(steps, timeline, range, timelineAxis, staggerMilliseconds);
   }
 
-  /// Offsets the whole sequence by the zero-based sibling index times a nonnegative step.
+  /// Offsets the whole sequence by the zero-based sibling index times a nonnegative step. Throws
+  /// IllegalStateException for a scroll-driven animation, which has no delay to offset.
   public Animation staggerBySiblingIndex(int stepMilliseconds) {
     if (stepMilliseconds < 0) {
       throw new IllegalArgumentException("stepMilliseconds must be >= 0");
     }
+    requireDelay();
     return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 

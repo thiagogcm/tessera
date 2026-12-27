@@ -80,6 +80,21 @@ enum CssProperty {
   BACKGROUND,
   BACKGROUND_IMAGE,
   BACKGROUND_SIZE,
+  BACKGROUND_POSITION,
+  BACKGROUND_REPEAT,
+  BACKGROUND_ORIGIN,
+  BACKGROUND_CLIP,
+  BACKGROUND_ATTACHMENT,
+  BACKGROUND_COLOR,
+  MASK,
+  MASK_IMAGE,
+  MASK_POSITION,
+  MASK_SIZE,
+  MASK_REPEAT,
+  MASK_ORIGIN,
+  MASK_CLIP,
+  MASK_MODE,
+  MASK_COMPOSITE,
   CLIP_PATH,
   MIX_BLEND_MODE,
   BACKDROP_FILTER,
@@ -183,7 +198,26 @@ enum CssProperty {
       case PADDING_BLOCK -> List.of(PADDING_BLOCK_START, PADDING_BLOCK_END);
       case MARGIN_INLINE -> List.of(MARGIN_INLINE_START, MARGIN_INLINE_END);
       case MARGIN_BLOCK -> List.of(MARGIN_BLOCK_START, MARGIN_BLOCK_END);
-      case BACKGROUND -> List.of(BACKGROUND_IMAGE, BACKGROUND_SIZE);
+      case BACKGROUND ->
+          List.of(
+              BACKGROUND_IMAGE,
+              BACKGROUND_SIZE,
+              BACKGROUND_POSITION,
+              BACKGROUND_REPEAT,
+              BACKGROUND_ORIGIN,
+              BACKGROUND_CLIP,
+              BACKGROUND_ATTACHMENT,
+              BACKGROUND_COLOR);
+      case MASK ->
+          List.of(
+              MASK_IMAGE,
+              MASK_POSITION,
+              MASK_SIZE,
+              MASK_REPEAT,
+              MASK_ORIGIN,
+              MASK_CLIP,
+              MASK_MODE,
+              MASK_COMPOSITE);
       case BORDER ->
           List.of(
               BORDER_COLOR,

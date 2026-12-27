@@ -223,6 +223,41 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
+## Compose backgrounds and masks
+
+Give each image its own position, size, repeat mode and box. The first layer paints on top.
+For a gradient border that follows the corners, let the bottom layer show through a transparent
+border. The surface above it stops at the padding box.
+
+```java
+var rim = CssImage.linearGradient(120,
+    new CssImage.Stop(CssColor.srgb(0x645bff), CssLength.pct(0)),
+    new CssImage.Stop(CssColor.srgb(0x2ad9c2), CssLength.pct(100)));
+var surface = ImageLayer.of(CssImage.solid(Tokens.SURFACE_CARD));
+div().rounded(CssLength.rem(1))
+    .border(Border.solid(CssLength.px(2), CssColor.transparent()))
+    .background(Background.over(Tokens.SURFACE_CARD,
+        surface.box(ImageLayer.Box.PADDING_BOX),
+        ImageLayer.of(rim).box(ImageLayer.Box.BORDER_BOX)))
+    .shadow(Shadow.ring(CssLength.px(1), Tokens.BORDER_SUBTLE));
+```
+
+`ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
+`cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
+use `CssImage.radialGradient` with two stops and position that layer over the track color.
+`CssImage.url` takes a trusted URL relative to the stylesheet. Register the file separately.
+
+A mask fades the entire box including its content. Apply it to decorative artwork and keep
+interactive controls outside. Use `maskComposite` after `mask` to combine layers. Calling
+`mask` again resets the operators.
+
+```java
+var fade = CssImage.linearGradient(180,
+    new CssImage.Stop(CssColor.white(), CssLength.pct(55)),
+    new CssImage.Stop(CssColor.transparent(), CssLength.pct(100)));
+div().mask(ImageLayer.of(fade)).on(Media.FORCED_COLORS, s -> s.noMask());
+```
+
 ## Place items by track name
 
 Use `NamedTracks` to describe one axis of a grid. For a release report, the summary covers

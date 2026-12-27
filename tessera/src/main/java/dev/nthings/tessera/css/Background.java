@@ -1,36 +1,24 @@
 package dev.nthings.tessera.css;
 
-/// A `background` of one soft-edged dot, positioned and sized, over a fill color. Set it with
-/// [Styled#background].
-public record Background(
-    Dot dot, CssLength x, CssLength y, CssLength width, CssLength height, CssColor fill)
-    implements CssValue {
+import java.util.List;
 
-  /// `radial-gradient(circle closest-side, center solid%, transparent edge%)`.
-  public record Dot(CssColor center, int solidPercent, int edgePercent) {
-    String toCss() {
-      return "radial-gradient(circle closest-side, "
-          + center.toCss()
-          + " "
-          + solidPercent
-          + "%, transparent "
-          + edgePercent
-          + "%)";
+/// A stack of independently positioned images over a fill. The fill is clipped to the last layer's
+/// clip box, as defined by CSS. Apply with [Styled#background].
+public record Background(CssColor fill, List<ImageLayer> layers) implements CssValue {
+  public Background {
+    layers = List.copyOf(layers);
+    if (layers.isEmpty()) {
+      throw new IllegalArgumentException("A background needs at least one image layer");
     }
+  }
+
+  /// Paint the layers in front-to-back order over `fill`.
+  public static Background over(CssColor fill, ImageLayer... layers) {
+    return new Background(fill, List.of(layers));
   }
 
   @Override
   public String toCss() {
-    return dot.toCss()
-        + " "
-        + x.toCss()
-        + " "
-        + y.toCss()
-        + " / "
-        + width.toCss()
-        + " "
-        + height.toCss()
-        + " no-repeat "
-        + fill.toCss();
+    return CssText.joined(", ", layers) + " " + fill.toCss();
   }
 }

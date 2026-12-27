@@ -7,11 +7,17 @@ import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// Names authored styles by structural hashes and serializes them on demand, so the stylesheet
 /// serializes each distinct rule once however many elements and scopes register it.
 final class CssCollection extends CssAccess {
+
+  @Override
+  public <T> T inspect(Supplier<T> work) {
+    return StyleHistory.inspect(work);
+  }
 
   @Override
   public @Nullable Body element(Declarations style, Uses uses) {
@@ -40,13 +46,19 @@ final class CssCollection extends CssAccess {
     if (hash.isEmpty()) {
       return null;
     }
+    var history = StyleHistory.current();
+    var inspection = history == null ? null : new InspectionSink(history);
+    if (inspection != null) {
+      styles.accept(inspection);
+    }
     return new Body(
         Fnv1a64.toBase36Hash(hash.value()),
         () -> {
           var text = new CssSink.Text();
           styles.accept(text);
           return text.toString();
-        });
+        },
+        inspection == null ? List.of() : inspection.snapshot());
   }
 
   @Override

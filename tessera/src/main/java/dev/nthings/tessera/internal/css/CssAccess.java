@@ -4,6 +4,7 @@ import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,10 @@ public abstract class CssAccess {
   /// serializes: equal styles get equal hashes without serializing them. `css` serializes the body
   /// from those styles, so the stylesheet calls it only for a hash it does not hold yet, before the
   /// styles can change.
-  public record Body(String hash, Supplier<String> css) {}
+  public record Body(String hash, Supplier<String> css, List<StyleRule> rules) {}
+
+  /// Collects declaration history and structured rules only within this callback.
+  public abstract <T> T inspect(Supplier<T> work);
 
   /// The rules of one id scope. `body` is null when the scope has none. `placesRoot` tells whether
   /// they settle the grid column of the scope's root, and `placesContent` whether they may do so

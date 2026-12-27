@@ -23,13 +23,18 @@ public abstract class CssAccess {
   /// styles can change.
   public record Body(String hash, Supplier<String> css) {}
 
+  /// The rules of one id scope. `body` is null when the scope has none. `placesRoot` tells whether
+  /// they settle the grid column of the scope's root, and `placesContent` whether they may do so
+  /// for elements below it.
+  public record ScopeRules(@Nullable Body body, boolean placesRoot, boolean placesContent) {}
+
   /// Everything `style` emits, or null when it emits nothing. `keyframes` receives each
   /// `@keyframes` rule it uses.
   public abstract @Nullable Body element(Declarations style, Consumer<String> keyframes);
 
-  /// The rules `configure` writes into a fresh id scope, or null when it writes none. `keyframes`
-  /// receives each `@keyframes` rule they use.
-  public abstract @Nullable Body scope(ScopeBlock configure, Consumer<String> keyframes);
+  /// The rules `configure` writes into a fresh id scope. `keyframes` receives each `@keyframes`
+  /// rule they use.
+  public abstract ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes);
 
   public abstract String tokens(Theme theme);
 
@@ -37,6 +42,12 @@ public abstract class CssAccess {
       Declarations live, Declarations into, Map<String, String> values, Consumer<String> register);
 
   public abstract boolean hasAspectRatio(Declarations style);
+
+  /// Whether `style` lays out children on the columns of a content frame or one of its bands.
+  public abstract boolean isContentFrame(Declarations style);
+
+  /// Whether an element with `style` takes a grid cell without choosing its column.
+  public abstract boolean needsColumn(Declarations style);
 
   public abstract void viewTransition(
       Declarations style, String name, @Nullable String transitionClass);

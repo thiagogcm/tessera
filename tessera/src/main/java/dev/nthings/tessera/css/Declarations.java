@@ -42,6 +42,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The conditions the enclosing rules already require.
   private final List<Condition> enclosing;
 
+  /// Whether the current `grid-template-columns` are those of a [ContentFrame] or one of its bands.
+  private boolean frameColumns;
+
   /// A conditional rule: the styles that apply while `condition` holds.
   private record Nested(Condition condition, Declarations style) {}
 
@@ -69,6 +72,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   Declarations put(CssProperty property, String value) {
     property.longhands().forEach(declarations::remove);
     declarations.put(property, value);
+    if (property == CssProperty.GRID_TEMPLATE_COLUMNS) {
+      frameColumns = false;
+    }
     return this;
   }
 
@@ -115,6 +121,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       return this;
     }
     other.declarations.forEach(this::put);
+    frameColumns |= other.frameColumns;
     namedProperties.putAll(other.namedProperties);
     mergeConditionalFrom(other);
     return this;
@@ -235,6 +242,43 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// in place of `width` and `height` attributes.
   boolean hasAspectRatio() {
     return declarations.containsKey(CssProperty.ASPECT_RATIO);
+  }
+
+  /// Marks the `grid-template-columns` just written as those of a [ContentFrame], until another
+  /// value replaces them.
+  Declarations markFrameColumns() {
+    frameColumns = true;
+    return this;
+  }
+
+  /// Compiler-facing: whether this style, outside its conditional rules, lays out children on the
+  /// columns of a [ContentFrame].
+  boolean isContentFrame() {
+    return frameColumns && "grid".equals(declarations.get(CssProperty.DISPLAY));
+  }
+
+  /// Compiler-facing: whether an element with this style takes a grid cell without choosing its
+  /// column, so the browser places it in the first free one.
+  boolean needsColumn() {
+    return takesCell() && !placesColumn();
+  }
+
+  private boolean takesCell() {
+    var display = declarations.get(CssProperty.DISPLAY);
+    var position = declarations.get(CssProperty.POSITION);
+    return !("none".equals(display)
+        || "contents".equals(display)
+        || "absolute".equals(position)
+        || "fixed".equals(position));
+  }
+
+  /// Whether a column placement is declared here or in a conditional rule.
+  boolean placesColumn() {
+    return declarations.containsKey(CssProperty.GRID_COLUMN)
+        || namedProperties.containsKey("grid-column-start")
+        || namedProperties.containsKey("grid-column-end")
+        || namedProperties.containsKey("grid-area")
+        || nested.stream().anyMatch(rule -> rule.style().placesColumn());
   }
 
   /// Writes the plain declarations and custom properties into `sink`.

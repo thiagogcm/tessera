@@ -411,7 +411,31 @@ Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
             .child(quote.styles(page.content()))));
 ```
 
-Give every direct child a placement. `content()` and `wide()` center the item.
+#### Place every child
+
+Give every direct child of a frame or band a placement. Without one, the browser
+puts the child in the next free column, which is usually a gutter. Both the
+compiler and browser roots reject the child with
+[`frame-placement`](diagnostics.md#identity-markup-and-security). Wrap text in an
+element, because text alone cannot have a placement.
+
+The check covers frames applied to an element with `styles`. It accepts:
+
+- a placement on the child, including one inside a condition such as `on(...)`
+- a placement on a component's root, such as
+  `Card.of("Tides").scopeStyles(s -> s.root(page.content()))`
+- a scope around the frame with any rule that sets a grid column, because Tessera
+  does not work out which children a selector matches
+- a child that takes no grid cell, such as a dialog, a popover, or a hidden or
+  absolutely positioned element
+
+It does not cover a frame applied in a condition or a scope rule. It also cannot
+see placements from document styles or an external stylesheet, so place those
+children on the element instead.
+
+#### Choose a placement
+
+`content()` and `wide()` center the item.
 `full()` goes to both edges of the frame, even inside a sidebar. With `span`
 choose a separate edge at inline start and inline end. The panorama above
 starts with the text and extends right in left-to-right writing or left in

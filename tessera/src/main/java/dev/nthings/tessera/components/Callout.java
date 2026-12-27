@@ -34,8 +34,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
       new ComponentPart<>(":scope > .callout-header");
 
   /// Decorative icon.
-  public static final ComponentPart<Callout> ICON =
-      new ComponentPart<>(":scope > .callout-header > .callout-icon");
+  public static final ComponentPart.Child<Callout> ICON = HEADER.child(".callout-icon");
 
   /// Body of the callout.
   public static final ComponentPart<Callout> CONTENT =

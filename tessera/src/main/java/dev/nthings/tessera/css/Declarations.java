@@ -165,7 +165,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   Declarations nested(Condition condition) {
     if ((condition instanceof Generated
             || condition instanceof State
-            || condition instanceof GroupState)
+            || condition instanceof StateMatch)
         && enclosing.stream().anyMatch(Generated.class::isInstance)) {
       throw new IllegalArgumentException(
           "Apply states to the host before selecting a single pseudo-element");
@@ -212,7 +212,8 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated _ -> -2;
       case ContainerQuery _ -> -1;
       case State state -> state.ordinal();
-      case GroupState group -> STATE_COUNT + group.states().getLast().ordinal();
+      case StateMatch match ->
+          (match.group() == null ? 0 : STATE_COUNT) + match.states().getLast().ordinal();
       case Media media -> 2 * STATE_COUNT + media.ordinal();
       case EntryCondition _ -> Integer.MAX_VALUE;
     };
@@ -224,7 +225,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated box -> box.selector;
       case ContainerQuery query -> query.prelude();
       case State state -> state.prelude();
-      case GroupState group -> group.prelude();
+      case StateMatch match -> match.prelude();
       case Media media -> media.prelude();
       case EntryCondition _ -> "@starting-style";
     };

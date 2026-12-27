@@ -48,12 +48,13 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
       new ComponentPart<>(":scope > .tab-bar");
 
   /// Each tab button inside this component's scope.
-  public static final ComponentPart<ContentTabs> TAB =
-      new ComponentPart<>(TAB_LIST.selector() + " > [role=\"tab\"]");
+  public static final ComponentPart.Child<ContentTabs> TAB = TAB_LIST.child("[role=\"tab\"]");
 
   /// A tab's decorative icon.
-  public static final ComponentPart<ContentTabs> ICON =
-      new ComponentPart<>(TAB.selector() + " > .tab-icon");
+  public static final ComponentPart.Child<ContentTabs> ICON = TAB.child(".tab-icon");
+
+  /// Direct element roots returned by the custom tab label slot. Plain text has no element box.
+  public static final ComponentPart.Child<ContentTabs> LABEL = TAB.child(":not(.tab-icon)");
 
   /// The selected tab button inside this component's scope.
   public static final ComponentPart<ContentTabs> SELECTED_TAB =

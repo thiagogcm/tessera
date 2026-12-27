@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.CssLength;
 import java.util.List;
@@ -64,5 +65,69 @@ class SlotTest {
         .hasAttribute("aria-label", "Second")
         .hasText("Here");
     assertThat(page.element(".pager-card")).hasText("Next First").hasAttribute("href", "#first");
+  }
+
+  @Test
+  void customMenuAndDialogKeepTheirCommands() {
+    var dialog =
+        Modal.of("Deploy")
+            .scopeId("deploy")
+            .bodyText("Proceed?")
+            .closeContent(name -> span(name + " ×"))
+            .closeLabel("Cancel")
+            .titleContent(name -> span(name + "!"))
+            .unstyled();
+    var menu =
+        Dropdown.of("Tools")
+            .scopeId("tools")
+            .item(
+                Dropdown.Item.command(
+                        "deploy", dialog.dialogRef(), BuiltinCommand.SHOW_MODAL, "Deploy")
+                    .shortcut("D"))
+            .separator()
+            .item(Dropdown.Item.link("/logs", "Logs"))
+            .triggerContent(name -> span(name + " +"))
+            .itemContent(item -> span(item.label() + (item.command() ? "!" : " →")))
+            .unstyled();
+    var page = renderMain(menu, dialog);
+    assertThat(page.element("#tools--trigger"))
+        .hasAttribute("aria-label", "Tools")
+        .hasText("Tools +");
+    assertThat(page.element("#tools--deploy"))
+        .hasAttribute("commandfor", "deploy--dialog")
+        .hasAttribute("aria-label", "Deploy");
+    assertThat(page.element(".dropdown-hint")).hasAttribute("aria-hidden", "true");
+    assertThat(page.element(".dropdown-item[href]")).hasText("Logs →");
+    assertThat(page.element("#deploy--title"))
+        .hasAttribute("aria-label", "Deploy")
+        .hasText("Deploy!");
+    assertThat(page.element("#deploy--close"))
+        .hasAttribute("command", "close")
+        .hasAttribute("aria-label", "Cancel")
+        .hasText("Cancel ×");
+    assertThat(page.elements("button[class]:not(.dropdown-item), hr[class]")).isEmpty();
+    assertThat(page.scopeBody(page.element("[data-scope-id=tools]")))
+        .contains("position-area")
+        .doesNotContain("border-radius");
+  }
+
+  @Test
+  void unstyledChoicesAndDrawerKeepStructuralRules() {
+    var drawer = Drawer.of("Menu").scopeId("side").unstyled().side(Drawer.Side.INLINE_START);
+    var page =
+        renderMain(
+            drawer.triggerButton("Open"),
+            drawer,
+            ColorSchemeToggle.of().unstyled().choiceContent(choice -> span(choice.name())),
+            Button.icon("Save", span("S")).busy().unstyled());
+    assertThat(
+            page.elements(
+                "button[class], button > span[aria-hidden=true]:not(.scheme-icon)[class]"))
+        .isEmpty();
+    assertThat(page.element(".scheme-dark")).hasText("DARK");
+    assertThat(page.element("[aria-busy]")).hasAttribute("aria-label", "Save");
+    assertThat(page.scopeBody(page.element("dialog")))
+        .contains("100dvh")
+        .doesNotContain("border-radius");
   }
 }

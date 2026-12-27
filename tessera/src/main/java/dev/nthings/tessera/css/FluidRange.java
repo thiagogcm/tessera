@@ -14,8 +14,9 @@ import java.util.List;
 ///     .px(range.scale(px(12), px(20), px(32)));
 /// ```
 ///
-/// Use one unit throughout (`px`, `rem` or `em`). Prefer `rem` for type that scales with the root
-/// font. An `em` resolves in the context of the styled property.
+/// Use one unit throughout, `px` or `rem`. Prefer `rem` for type that scales with the root font. An
+/// `em` is rejected because it would move the reference widths with each element's font size, so
+/// properties sharing a range would drift apart.
 @CheckReturnValue
 public final class FluidRange {
   private final CssLength source;
@@ -27,7 +28,7 @@ public final class FluidRange {
     }
     var parsed = new ArrayList<LengthLiteral>();
     for (var stop : stops) {
-      var width = LengthLiteral.of(stop);
+      var width = literal(stop);
       if (width.value().signum() < 0) {
         throw new IllegalArgumentException("Negative reference width: " + stop.toCss());
       }
@@ -80,8 +81,18 @@ public final class FluidRange {
     return result;
   }
 
-  private LengthLiteral checked(CssLength length) {
+  private static LengthLiteral literal(CssLength length) {
     var literal = LengthLiteral.of(length);
+    if (literal.unit().equals("em")) {
+      throw new IllegalArgumentException(
+          "A fluid range needs px or rem, which do not depend on the element's font size: "
+              + length.toCss());
+    }
+    return literal;
+  }
+
+  private LengthLiteral checked(CssLength length) {
+    var literal = literal(length);
     var unit = widths.getFirst().unit();
     if (!unit.equals(literal.unit())) {
       throw new IllegalArgumentException("Expected a " + unit + " value, got " + length.toCss());

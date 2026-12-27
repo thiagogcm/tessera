@@ -12,7 +12,8 @@ record LengthLiteral(CssLength length, BigDecimal value, String unit) {
   static LengthLiteral of(CssLength length) {
     var matcher = LENGTH.matcher(length.toCss());
     if (!matcher.matches()) {
-      throw new IllegalArgumentException("Expected a px, em or rem literal: " + length.toCss());
+      throw new IllegalArgumentException(
+          "Expected a literal length such as 20rem: " + length.toCss());
     }
     return new LengthLiteral(
         length,

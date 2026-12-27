@@ -16,8 +16,8 @@ import java.util.function.BiConsumer;
 ///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
-///   [#overflow(Overflow)] (and `overflowX`/`overflowY`), [#container(Container)] and
-///   `containerNone`, [#contentVisibilityAuto(CssLength)].
+///   [#objectPosition], [#overflow(Overflow)] (and `overflowX`/`overflowY`),
+///   [#container(Container)] and `containerNone`, [#contentVisibilityAuto(CssLength)].
 /// - Box: padding `p`/`px`/`py`/`pt`/`pb`/`ps`/`pe`, margin `m`/`mx`/`my`/`mt`/`mb`/`ms`/`me`,
 ///   `bg`/`background`, [#border(Border)] and its sides (`borderBlockStart`, `borderBlockEnd`,
 ///   `borderInlineStart`, `borderInlineEnd`), `borderColor`, `rounded`, `shadow`, `outline`,

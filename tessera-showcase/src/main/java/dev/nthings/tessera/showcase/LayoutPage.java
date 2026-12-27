@@ -40,6 +40,7 @@ import dev.nthings.tessera.css.FluidRange;
 import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.ImageFocus;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
@@ -70,6 +71,7 @@ final class LayoutPage {
         responsiveGrid(),
         fluidRange(),
         contentFrame(),
+        imageFocus(),
         cards(),
         prose(),
         lists(),
@@ -148,6 +150,31 @@ final class LayoutPage {
             "    intro.styles(page.content()), map.styles(page.wide()),",
             "    photo.styles(page.span(Edge.CONTENT, Edge.FULL)).inlineSize(pct(100)),",
             "    section().styles(page.band()).child(caption.styles(page.content())));");
+  }
+
+  private static Demo imageFocus() {
+    var frame = Container.named("headland", Container.Type.INLINE_SIZE);
+    var lantern = new ImageFocus(1080, 600, 720, 210);
+    return Demo.of("image-focus", "Image focus")
+        .summary(
+            "Drag the corner across 480px. The lantern stays in view as the image switches between a square and a panorama.")
+        .features("aspect-ratio", "object-fit", "object-position")
+        .example(
+            div()
+                .container(frame)
+                .resize(Resize.HORIZONTAL)
+                .overflow(Overflow.HIDDEN)
+                .minInlineSize(CssLength.px(180))
+                .maxInlineSize(CssLength.pct(100))
+                .pb(Tokens.SPACE_4)
+                .child(
+                    img(Art.COAST, "Lighthouse at dusk")
+                        .styles(lantern.crop(1, 1))
+                        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1))))
+        .code(
+            "var lantern = new ImageFocus(1080, 600, 720, 210);",
+            "img(src, alt).styles(lantern.crop(1, 1))",
+            "    .on(frame.atLeast(px(480)), lantern.crop(3, 1));");
   }
 
   private static Demo grid() {

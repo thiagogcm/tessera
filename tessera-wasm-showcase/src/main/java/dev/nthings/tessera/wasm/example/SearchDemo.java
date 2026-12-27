@@ -21,11 +21,17 @@ final class SearchDemo {
   }
 
   private LiveContent view(LiveContext context) {
-    var palette = SearchPalette.of().triggerLabel("Find pages");
+    var palette =
+        SearchPalette.of()
+            .triggerLabel("Find pages")
+            .unstyled()
+            .triggerContent(Elements::span)
+            .resultContent(result -> Elements.span("Decorated " + result.item().title()))
+            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, style -> style.grid()));
     if (synced) {
       palette.item("Guides", "#cafe-three", "Café three");
     }
-    palette.item("Guides", "#cafe-one", "Café one");
+    palette.item("Guides", SearchPalette.Item.of("#cafe-one", "Café one").description("Espresso"));
     if (!synced) {
       palette.item("Guides", "#cafe-two", "Café two");
     }

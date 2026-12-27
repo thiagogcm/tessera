@@ -13,7 +13,10 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// Internal bridge exposing portable component internals to document decorators and the built-in
@@ -62,7 +65,14 @@ public final class WidgetBridge {
   public record SearchResult(ElementRef ref, SearchLink link) {}
 
   /// What a result shows, compared by value: a result that changes position keeps its identity.
-  public record SearchLink(String group, SearchPalette.Item item) {}
+  public record SearchLink(String group, SearchPalette.Item item) {
+    /// Match the model even when a custom result omits or decorates a field.
+    public String searchText() {
+      return Stream.of(group, item.title(), item.description(), item.badge())
+          .filter(Objects::nonNull)
+          .collect(Collectors.joining(" "));
+    }
+  }
 
   public record SectionParts(TagElement section, TagElement body) {}
 

@@ -9,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
+import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.compiler.CompiledSite;
@@ -191,7 +192,13 @@ final class Fixtures {
     var articles =
         SearchPalette.of()
             .triggerLabel("Find articles")
-            .item("Guides", "#cafe", "Café guide")
+            .unstyled()
+            .triggerContent(label -> span(label))
+            .resultContent(result -> span("Decorated " + result.item().title()))
+            .emptyContent(message -> span("No matches"))
+            .footerContent(span("Search articles"))
+            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, style -> style.grid()))
+            .item("Guides", SearchPalette.Item.of("#cafe", "Café guide").description("Espresso"))
             .item("Guides", "#tea", "Tea notes");
     var guides =
         SearchPalette.of()

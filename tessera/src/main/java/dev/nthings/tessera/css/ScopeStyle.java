@@ -18,6 +18,8 @@ import java.util.function.BiConsumer;
 /// query.
 public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
 
+  private static final String ROOT = ":scope";
+
   private final Map<String, Declarations> selectorRules = new LinkedHashMap<>();
   private final List<String> stylesheets = new ArrayList<>(0);
   private final List<QueryBlock> queryBlocks = new ArrayList<>(0);
@@ -43,7 +45,7 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
 
   /// Styles the scope's root element, `:scope`.
   public ScopeStyle root(StyleBlock styles) {
-    return select(":scope", styles);
+    return select(ROOT, styles);
   }
 
   /// Styles the elements matching `selector` inside the id scope. The selector is a raw CSS
@@ -90,6 +92,28 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
       on(sizes.only(mode), nested -> rules.accept(mode, nested));
     }
     return this;
+  }
+
+  /// Compiler-facing: whether these rules give the scope's root a grid column or take it out of the
+  /// grid. Only [#root(StyleBlock)] and authored rules count: other selectors are not parsed.
+  boolean placesRoot() {
+    var root = selectorRules.get(ROOT);
+    return (root != null && !root.needsColumn())
+        || stylesheets.stream().anyMatch(ScopeStyle::mentionsColumn)
+        || queryBlocks.stream().anyMatch(block -> block.rules().placesRoot());
+  }
+
+  /// Compiler-facing: whether these rules may give a grid column to elements below the scope's
+  /// root. Selectors are not parsed, so a rule for any of them counts.
+  boolean placesContent() {
+    return selectorRules.entrySet().stream()
+            .anyMatch(rule -> !rule.getKey().equals(ROOT) && rule.getValue().placesColumn())
+        || stylesheets.stream().anyMatch(ScopeStyle::mentionsColumn)
+        || queryBlocks.stream().anyMatch(block -> block.rules().placesContent());
+  }
+
+  private static boolean mentionsColumn(String rules) {
+    return rules.contains("grid-column") || rules.contains("grid-area");
   }
 
   /// Writes the rules of the id scope's `@scope` block, without the block, into `sink`.

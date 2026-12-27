@@ -8,8 +8,9 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 
-/// A page or section grid built with [Layout#frame]. Give every direct child a placement. A band
-/// spans the frame and passes all five tracks through to its own children.
+/// A page or section grid built with [Layout#frame]. Give every direct child a placement, or the
+/// compiler reports `frame-placement`. A band spans the frame and passes all five tracks through to
+/// its own children.
 ///
 /// ```java
 /// var page = Layout.frame(ch(64), rem(70), rem(1));
@@ -66,7 +67,7 @@ public final class ContentFrame implements StyleBlock {
 
   @Override
   public void configure(Declarations style) {
-    style.grid().gridColumns(columns).colGap(zero()).minInlineSize(zero());
+    style.grid().gridColumns(columns).markFrameColumns().colGap(zero()).minInlineSize(zero());
   }
 
   /// Aligns both sides with the reading column.
@@ -94,6 +95,6 @@ public final class ContentFrame implements StyleBlock {
   /// A full-width column subgrid. Use this frame's placements again inside the band.
   public StyleBlock band() {
     var placement = columns.span(Edge.FULL.first, Edge.FULL.last);
-    return s -> s.subgridColumns(placement).colGap(zero()).minInlineSize(zero());
+    return s -> s.subgridColumns(placement).markFrameColumns().colGap(zero()).minInlineSize(zero());
   }
 }

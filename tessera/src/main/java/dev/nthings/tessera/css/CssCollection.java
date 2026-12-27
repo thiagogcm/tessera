@@ -16,10 +16,10 @@ final class CssCollection extends CssAccess {
   }
 
   @Override
-  public @Nullable Body scope(ScopeBlock configure, Consumer<String> keyframes) {
+  public ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes) {
     var scope = new ScopeStyle();
     configure.configure(scope);
-    return body(scope::write, keyframes);
+    return new ScopeRules(body(scope::write, keyframes), scope.placesRoot(), scope.placesContent());
   }
 
   /// The body `styles` writes, or null when it writes nothing. The hash and the text come from the
@@ -55,6 +55,16 @@ final class CssCollection extends CssAccess {
   @Override
   public boolean hasAspectRatio(Declarations style) {
     return style.hasAspectRatio();
+  }
+
+  @Override
+  public boolean isContentFrame(Declarations style) {
+    return style.isContentFrame();
+  }
+
+  @Override
+  public boolean needsColumn(Declarations style) {
+    return style.needsColumn();
   }
 
   @Override

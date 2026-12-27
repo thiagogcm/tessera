@@ -1,5 +1,7 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.stream.Collectors;

@@ -15,6 +15,7 @@ import static dev.nthings.tessera.support.SiteFixtures.logo;
 import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;

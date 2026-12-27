@@ -10,6 +10,7 @@ import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.Diagnostics;

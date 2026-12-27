@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.document.PageAddress;
 import java.util.HashSet;
 import java.util.LinkedHashSet;

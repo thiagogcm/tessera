@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Location;

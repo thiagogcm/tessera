@@ -1,5 +1,7 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.compiler.BundlePublication.File;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;

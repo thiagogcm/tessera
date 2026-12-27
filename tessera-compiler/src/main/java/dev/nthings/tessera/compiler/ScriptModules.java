@@ -22,7 +22,7 @@ final class ScriptModules {
     for (var file : module.files()) {
       hash = Fnv1a64.updateText(hash, file.path().value());
       hash = Fnv1a64.updateText(hash, file.contentType());
-      var bytes = file.contentView();
+      var bytes = file.content();
       hash = Fnv1a64.updateInt(hash, bytes.length);
       for (var value : bytes) {
         hash = Fnv1a64.updateByte(hash, value);

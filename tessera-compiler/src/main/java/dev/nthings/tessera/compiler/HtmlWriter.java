@@ -1,5 +1,7 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
@@ -63,7 +65,7 @@ final class HtmlWriter {
         for (var file : module.files()) {
           resources.vendored.add(
               new Asset(
-                  OutputPath.of(directory + file.path()), file.contentType(), file.contentView()));
+                  OutputPath.of(directory + file.path()), file.contentType(), file.content()));
         }
       }
       for (var behavior : behaviors) {
@@ -224,7 +226,7 @@ final class HtmlWriter {
         .append("\" data-tessera-type=\"")
         .append(Encode.forHtmlAttribute(resource.contentType()))
         .append("\">")
-        .append(Base64.getEncoder().encodeToString(gzip(resource.contentView())))
+        .append(Base64.getEncoder().encodeToString(gzip(resource.content())))
         .append("</script>");
   }
 

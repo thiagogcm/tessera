@@ -721,8 +721,14 @@ Timed steps release their properties when they finish. Use `fill(Animation.Fill.
 | Reveal once with sibling stagger | `Animation.revealOnce(...).staggerBySiblingIndex(60)` |
 | Track page scroll progress | `Animation.scrollProgress(...)` |
 | Track the element's own scroll position | `Animation.ownScroll(...)` |
+| Animate the middle half of a panel | `Animation.nearestScroll(progress).range(25, 75).fill(Animation.Fill.BOTH)` |
+| Finish a reveal early | `Animation.viewProgress(Keyframes.FADE_IN, Animation.ViewPhase.ENTRY, 0, 70)` |
 | Follow the inline scroll axis | `.along(TimelineAxis.INLINE)` |
 | Built-in keyframe presets | `Keyframes.FADE_IN`, `FADE_UP`, `SCALE_IN`, `SLIDE_INLINE`, `FADE_OUT` |
+
+A scroll range measures the available scroll distance of the root, element itself, or nearest scrolling ancestor. A view range measures progress through one phase of the animated element's passage through its scrollport. Use `COVER` for the entire passage, `CONTAIN` while one box fits inside the other, or `ENTRY_CROSSING` and `EXIT_CROSSING` for passage across a single edge. Both bounds must increase within 0–100 after rounding to three decimal places.
+
+`viewProgress` holds both endpoints by default. For scroll ranges, set `fill` explicitly if the resting style differs from the endpoints. Keep essential information in the resting style so it remains available with reduced motion.
 
 For values that change on every frame in a browser root, use [`live(...)`](browser-rendering.md#animate-values-without-new-rules) so CSS rules stay bounded. Check engine availability for scroll-state and scroll-triggered features in [Browser support](browser-support.md#platform-features).
 

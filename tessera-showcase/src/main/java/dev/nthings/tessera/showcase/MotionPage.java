@@ -8,6 +8,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
 import dev.nthings.tessera.components.Grid;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
@@ -50,6 +51,7 @@ final class MotionPage {
             + "container instead of the viewport, and page-to-page transitions. All motion respects "
             + "prefers-reduced-motion.",
         scrollReveal(),
+        localScroll(),
         revealOnce(),
         stagger(),
         sequence(),
@@ -79,6 +81,41 @@ final class MotionPage {
         .code(
             "div().animation(Animation.enterViewport(Keyframes.FADE_UP));",
             "ScrollProgressBar.of(); // Animation.scrollProgress(...)");
+  }
+
+  private static Demo localScroll() {
+    var progress =
+        Keyframes.named("panel-progress")
+            .start(s -> s.inlineSize(CssLength.pct(0)))
+            .end(s -> s.inlineSize(CssLength.pct(100)));
+    var bar =
+        div()
+            .ariaHidden(true)
+            .sticky()
+            .insetBlockStart(CssLength.zero())
+            .blockSize(CssLength.rem(0.375))
+            .bg(Tokens.ACCENT_PRIMARY)
+            .animation(Animation.nearestScroll(progress).range(25, 75).fill(Animation.Fill.BOTH));
+    var panel =
+        Demo.surface(div(), CssLength.rem(0.75))
+            .role(Role.REGION)
+            .ariaLabel("Chapter preview")
+            .tabIndex(0)
+            .blockSize(CssLength.rem(9))
+            .overflowY(Overflow.AUTO)
+            .child(bar);
+    for (var title :
+        List.of("Preface", "Chapter one", "Chapter two", "Chapter three", "Epilogue")) {
+      panel.child(div().p(CssLength.rem(1)).blockSize(CssLength.rem(8)).text(title));
+    }
+    return Demo.of("local-scroll", "Local scroll progress")
+        .summary(
+            "Scroll inside the chapter preview. The line fills between 25% and 75% of this panel’s scroll range and reverses on the way back.")
+        .features("scroll(nearest block)", "animation-range", "animation-fill-mode")
+        .example(panel)
+        .code(
+            "bar.animation(Animation.nearestScroll(progress)",
+            "    .range(25, 75).fill(Animation.Fill.BOTH));");
   }
 
   private static Demo revealOnce() {

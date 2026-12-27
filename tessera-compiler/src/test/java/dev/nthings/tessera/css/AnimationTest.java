@@ -2,6 +2,7 @@ package dev.nthings.tessera.css;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
@@ -10,6 +11,33 @@ import org.junit.jupiter.api.Test;
 class AnimationTest {
   private static final Animation FADE =
       Animation.of(Keyframes.FADE_IN, CssDuration.ms(200), Easing.ease());
+
+  @Test
+  void boundsStayWithTheirTimeline() {
+    var panel =
+        Animation.nearestScroll(Keyframes.FADE_IN)
+            .range(12.5, 75)
+            .along(TimelineAxis.INLINE)
+            .fill(Animation.Fill.BOTH);
+    var view =
+        Animation.viewProgress(Keyframes.FADE_OUT, Animation.ViewPhase.EXIT_CROSSING, 20, 95);
+    var page = renderMain(div().animation(panel, FADE, view));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("animation-timeline:scroll(nearest inline), auto, view(block)")
+        .contains("animation-range:12.5% 75%, normal, exit-crossing 20% exit-crossing 95%");
+  }
+
+  @Test
+  void boundsMustSurviveCssRoundingAndNeedAScrollTimeline() {
+    var root = Animation.scrollProgress(Keyframes.FADE_IN);
+    assertThatIllegalArgumentException().isThrownBy(() -> root.range(51, 50));
+    assertThatIllegalArgumentException().isThrownBy(() -> root.range(12, 12.0001));
+    assertThatIllegalArgumentException().isThrownBy(() -> root.range(Double.NaN, 50));
+    assertThatIllegalArgumentException()
+        .isThrownBy(
+            () -> Animation.viewProgress(Keyframes.FADE_UP, Animation.ViewPhase.ENTRY, 0, 110));
+    assertThatIllegalStateException().isThrownBy(() -> FADE.range(0, 70));
+  }
 
   @Test
   void returnJourneyMirrorsIntermediateOffsetsAndKeepsTheOriginal() {

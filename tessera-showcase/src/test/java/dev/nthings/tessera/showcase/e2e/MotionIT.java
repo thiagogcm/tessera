@@ -33,6 +33,29 @@ class MotionIT {
       List.of("Fade in", "Fade up", "Scale in", "Slide in", "Item 1", "Item 8");
 
   @BrowserTest
+  @DisplayName("the panel tracks its own middle half in either direction")
+  void localScroll(Session session) {
+    session.open("/motion/");
+    var panel = session.role(AriaRole.REGION, "Chapter preview");
+    panel.scrollIntoViewIfNeeded();
+    assertProgress(panel, 0.1, 0);
+    assertProgress(panel, 0.5, 0.5);
+    assertProgress(panel, 0.9, 1);
+    assertProgress(panel, 0.375, 0.25);
+    session.reducedMotion();
+    assertProgress(panel, 0, 1);
+  }
+
+  private static void assertProgress(Locator panel, double at, double expected) {
+    panel.evaluate("(el, at) => el.scrollTop = at * (el.scrollHeight - el.clientHeight)", at);
+    Session.waitUntil(
+        panel,
+        "el => Math.abs(el.firstElementChild.offsetWidth / el.clientWidth - "
+            + expected
+            + ") < 0.015");
+  }
+
+  @BrowserTest
   @DisplayName("the landing starts at the top of the jump while the fade spans both steps")
   void sequence(Session session) {
     session.open("/motion/");

@@ -171,6 +171,7 @@ Use [typed roles and states](components.md#declare-roles-and-accessibility-state
 | `tabindex-positive` | A positive `tabindex` disrupts natural keyboard focus order |
 | `label-target` | A `<label>` targets a non-labellable element |
 | `aria-hidden-focusable` | An `aria-hidden="true"` subtree contains a focusable control in the tab order |
+| `nested-interactive` | A link or `<button>` contains interactive content, such as another link, a form control or an element with a `tabindex` |
 
 ## Trace Markdown diagnostics
 

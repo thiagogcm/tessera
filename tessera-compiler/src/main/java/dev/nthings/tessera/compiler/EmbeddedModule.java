@@ -1,6 +1,7 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import java.nio.charset.StandardCharsets;
@@ -63,7 +64,7 @@ final class EmbeddedModule {
 
   private String embed(Asset file) {
     if (!script(file)) {
-      return dataUrl(file.contentType(), file.contentView());
+      return dataUrl(file.contentType(), file.content());
     }
     var source = file.textContent();
     var out = new StringBuilder(source.length());
@@ -105,7 +106,7 @@ final class EmbeddedModule {
             .anyMatch(reference -> !ABSOLUTE.matcher(reference.specifier()).matches())) {
       report(file, "is loaded by URL and loads other files, which its own document must resolve");
     }
-    return dataUrl(file.contentType(), file.contentView());
+    return dataUrl(file.contentType(), file.content());
   }
 
   private static boolean script(Asset file) {

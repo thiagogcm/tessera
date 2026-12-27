@@ -79,7 +79,7 @@ public final class Image extends BuiltinComponent implements TagHost, FluentBuil
   @Override
   public TagElement toTagElement() {
     var element = img.copy();
-    var attributes = AuthoringAccess.tag(element).attributes;
+    var attributes = AuthoringAccess.get().tag(element).attributes;
     attributes.putIfAbsent("loading", "lazy");
     attributes.putIfAbsent("decoding", "async");
     return element;

@@ -37,7 +37,7 @@ sequenceDiagram
 | Collaborator | Responsibility |
 | --- | --- |
 | `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
-| `DocumentExpansion` | Lowers `DocumentNode` placements, collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
+| `DocumentExpansion` | Lowers the placements only documents have (raw HTML, deferred and late content, Wasm mounts), collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
 | `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles, and preserves origins |
 | `ViewState` | Tracks `ViewKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |
@@ -84,7 +84,7 @@ stateDiagram-v2
     Compiled --> [*]
 ```
 
-- **Theme contrast**: The `Compiler` constructor rejects a theme with contrast diagnostics, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. The checked pairs come from `ThemeContrast` and the `internal.css.Tint` recipes the components paint with. See [Theme contrast](diagnostics.md#theme-contrast).
+- **Theme contrast**: The `Compiler` constructor rejects a theme with contrast diagnostics, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. `components.ThemeContrast` owns the checked pairs: it lists them, with the `internal.components.Tints` recipes the components paint with, and the `css` package measures them. Expansion runs the same check on a theme that an element or scope sets. See [Theme contrast](diagnostics.md#theme-contrast).
 - **Concurrency and determinism**: Route preparation and page emission run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), preserving route declaration order for diagnostics, CSS merging, search entries, sitemap entries, and returned `pages()`.
 - **Cross-route validation**: `SiteValidator` resolves local URLs against each route's `documentUri()`, decodes percent-encoding, ignores queries, follows declared redirects, looks each path up in the path registry (which holds the `index.html` aliases), validates fragments against target page IDs, and verifies that every `TransitionKey` spans at least two routes.
 - **Path registry**: `OutputPaths` claims every URL a compilation publishes or serves: route paths with their document URLs and output files, registered and generated files, endpoints and redirect sources. A second claim on a path, or a written file where another written file needs a directory, is reported as it is claimed. Declared paths are claimed before any page renders; the content-hashed resources pages link are claimed after preparation, and identical ones are published once.

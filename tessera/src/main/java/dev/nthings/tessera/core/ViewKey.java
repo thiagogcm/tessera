@@ -1,7 +1,5 @@
 package dev.nthings.tessera.core;
 
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import java.util.Map;
 import java.util.function.Supplier;
 
 /// Typed state for one expansion, created on first use by [ViewContext#state(ViewKey)]. An
@@ -18,19 +16,9 @@ import java.util.function.Supplier;
 /// ```
 public final class ViewKey<T> {
 
-  static {
-    AuthoringAccess.registerState(
-        new AuthoringAccess.StateAccess() {
-          @Override
-          public <V> V getOrCreate(ViewKey<V> key, Map<ViewKey<?>, Object> values) {
-            return key.type.cast(values.computeIfAbsent(key, _ -> key.initial.get()));
-          }
-        });
-  }
-
   private final String name;
-  private final Class<T> type;
-  private final Supplier<? extends T> initial;
+  final Class<T> type;
+  final Supplier<? extends T> initial;
 
   private ViewKey(String name, Class<T> type, Supplier<? extends T> initial) {
     this.name = name;

@@ -1,6 +1,6 @@
 package dev.nthings.tessera.view;
 
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import java.util.List;
 import java.util.stream.Collectors;
 

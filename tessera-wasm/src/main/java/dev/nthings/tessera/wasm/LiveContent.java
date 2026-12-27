@@ -1,7 +1,7 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.view.LiveNode;
+import dev.nthings.tessera.internal.view.Placement;
 
 /// Content that only a browser root places: elements with Java event handlers or controlled form
 /// properties ([LiveElement]), effects ([Live#effect]), live components and scopes, custom live
@@ -14,7 +14,7 @@ public interface LiveContent {
 
   /// Portable `content` placed as live content. It is lowered when this method is called.
   static LiveTree of(IntoElement content) {
-    return new LiveTree(new LiveNode.Portable<>(content.intoElement()));
+    return new LiveTree(new Placement.Portable<>(content.intoElement()));
   }
 
   /// Gives this content a stable identity among its siblings, so a browser root keeps its DOM,

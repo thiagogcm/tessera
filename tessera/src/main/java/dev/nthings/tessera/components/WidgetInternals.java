@@ -1,0 +1,35 @@
+package dev.nthings.tessera.components;
+
+import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.internal.components.WidgetBridge;
+import org.jspecify.annotations.Nullable;
+
+/// Opens the parts of this package's widgets to the library.
+final class WidgetInternals extends WidgetBridge {
+
+  @Override
+  public TabsParts tabs(
+      ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection) {
+    return tabs.parts(context, controlled, selection);
+  }
+
+  @Override
+  public FieldParts field(Field field) {
+    return field.parts();
+  }
+
+  @Override
+  public SearchParts search(SearchPalette palette) {
+    return palette.parts();
+  }
+
+  @Override
+  public SectionParts section(Section section) {
+    return section.render();
+  }
+
+  @Override
+  public String fallbackMedia(Picture picture) {
+    return picture.fallbackMedia();
+  }
+}

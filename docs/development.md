@@ -73,7 +73,7 @@ Read existing tests before changing test fixtures or adding coverage. Focus test
 
 `PublishedSite` compiles the showcase once per JVM through `Compiler`, writes it via `SiteWriter`, and serves the directory over HTTP. Focused edge-case fixtures (such as right-to-left layouts or multiple search palettes) are served under `/fixtures/<name>/`.
 
-Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engine for an engine-specific feature (such as cross-document view transitions or `::scroll-button()`). Each test receives a fresh `Session` (1440x900 viewport) whose `open(path)` helper waits for custom elements to define and fails automatically on any uncaught page error, `console.error`, failed request, or same-origin HTTP error.
+Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engine for an engine-specific feature (such as `::scroll-button()`). Each test receives a fresh `Session` (1440x900 viewport) whose `open(path)` helper waits for custom elements to define and fails automatically on any uncaught page error, `console.error`, failed request, or same-origin HTTP error.
 
 | Test class | Covered visitor behavior |
 | --- | --- |

@@ -11,6 +11,8 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -20,9 +22,10 @@ import org.jspecify.annotations.Nullable;
 /// Compact label such as a status or a count. Create one with [#of(String)]; it is a neutral,
 /// tinted, medium badge until [#tone(Tone)], [#variant(Variant)] or [#size(Size)] change it. It
 /// renders a `<span>`, or an `<a>` when given an [#href(String)].
-public final class Badge extends BuiltinComponent implements FluentBuilder<Badge> {
+public final class Badge extends BuiltinComponent implements Styled<Badge>, FluentBuilder<Badge> {
 
   private final String text;
+  private @Nullable Declarations refinements;
   private Tone tone = Tone.NEUTRAL;
   private Variant variant = Variant.TINTED;
   private Size size = Size.MD;
@@ -42,6 +45,16 @@ public final class Badge extends BuiltinComponent implements FluentBuilder<Badge
 
   @Override
   public Badge self() {
+    return this;
+  }
+
+  /// Applies additional declarations to the control after its built-in styles, in call order.
+  @Override
+  public Badge styles(StyleBlock block) {
+    if (refinements == null) {
+      refinements = new Declarations();
+    }
+    refinements.styles(block);
     return this;
   }
 
@@ -101,6 +114,7 @@ public final class Badge extends BuiltinComponent implements FluentBuilder<Badge
             .textDecorationNone()
             .styles(this::box)
             .styles(s -> variant.paint(s, tone));
+    badge.ifPresent(refinements, (target, rules) -> target.styles(s -> s.mergeFrom(rules)));
     if (dot) {
       badge.child(
           span()

@@ -31,6 +31,11 @@ final class Session {
   private static final Set<String> CANCELLED =
       Set.of("net::ERR_ABORTED", "NS_BINDING_ABORTED", "NS_ERROR_ABORT");
 
+  /// Firefox logs this on the page that a view transition leaves, after the transition took its
+  /// snapshot of the page: https://github.com/w3c/csswg-drafts/issues/13726.
+  private static final String LEFT_BY_TRANSITION =
+      "InvalidStateError: Skipped ViewTransition due to document being hidden";
+
   static final int DESKTOP_WIDTH = 1440;
   static final int PHONE_WIDTH = 390;
   static final int HEIGHT = 900;
@@ -49,7 +54,7 @@ final class Session {
     context.tracing().start(new Tracing.StartOptions().setScreenshots(true).setSnapshots(true));
     context.onWebError(error -> problems.add("uncaught error: " + error.error()));
     context.onConsoleMessage(message -> {
-      if (message.type().equals("error")) {
+      if (message.type().equals("error") && !message.text().contains(LEFT_BY_TRANSITION)) {
         problems.add("console.error: " + message.text() + " (" + message.location() + ")");
       }
     });

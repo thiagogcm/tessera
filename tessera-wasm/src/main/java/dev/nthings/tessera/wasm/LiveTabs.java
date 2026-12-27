@@ -54,7 +54,7 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
     return new WidgetScope(
         WidgetBridge.scope(tabs),
         scope -> {
-          var parts = WidgetBridge.tabs(tabs, scope, controlled, selected);
+          var parts = WidgetBridge.get().tabs(tabs, scope, controlled, selected);
           return LiveElement.of(parts.host()).widget(new Binding(parts, controlled, request));
         });
   }

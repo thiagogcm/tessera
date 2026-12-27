@@ -1,9 +1,9 @@
 package dev.nthings.tessera.css;
 
-/// An element state for [Styled#on(Condition, StyleBlock)], emitted as a nested `&:pseudo-class`
-/// rule. [Group#state(State)] applies the same state to an ancestor group instead. Every state adds
-/// the specificity of one pseudo-class: the not-disabled guard of `HOVER` and `ACTIVE` is wrapped
-/// in `:where()`, which adds none. Rules are emitted in constant order, not call order, so when two
+/// An element state for [Styled#on(Condition, StyleBlock)], emitted as a nested selector rule.
+/// [Group#state(State)] applies the same state to an ancestor group instead. Every state adds the
+/// specificity of one pseudo-class: the not-disabled guard of `HOVER` and `ACTIVE` is wrapped in
+/// `:where()`, which adds none. Rules are emitted in constant order, not call order, so when two
 /// states match at once the later constant wins: `ACTIVE` overrides `HOVER`, and `DISABLED`
 /// overrides every other state. A state rule nested in a [ScopeStyle] rule is as specific as the
 /// raw selector with the pseudo-class appended, so `select(":scope a", s -> s.on(State.HOVER,
@@ -21,12 +21,37 @@ public enum State implements Condition {
   CHECKED(":checked"),
   /// `:open`, for an open `<details>`, `<dialog>` or `<select>` picker.
   OPEN(":open"),
+  /// A visible popover, including an open dropdown.
+  POPOVER_OPEN(":popover-open"),
+  /// An ARIA tab or option selected by the user.
+  SELECTED("[aria-selected=\"true\"]"),
+  /// A current page, step, location or other non-false ARIA current item.
+  CURRENT("[aria-current]:not(:where([aria-current=\"false\" i],[aria-current=\"\"]))"),
+  /// A toggle button with `aria-pressed="true"`.
+  PRESSED("[aria-pressed=\"true\"]"),
+  /// A control with `aria-expanded="true"`.
+  EXPANDED("[aria-expanded=\"true\"]"),
+  /// An element with `aria-busy="true"`, such as a busy button.
+  BUSY("[aria-busy=\"true\"]"),
   /// `:user-invalid`: the user changed the control to an invalid value.
   USER_INVALID(":user-invalid"),
   /// `:user-valid`: the user changed the control to a valid value.
   USER_VALID(":user-valid"),
   /// `:disabled`.
   DISABLED(":disabled");
+
+  /// Matches any of the supplied states. Equivalent sets share one rule. Its position in the
+  /// cascade follows the last supplied constant in declaration order. Nest `on` calls to require
+  /// several states at the same time.
+  public static Condition anyOf(State first, State... others) {
+    var states = StateMatch.ordered(first, others);
+    return states.size() == 1 ? states.getFirst() : new StateMatch(null, states);
+  }
+
+  /// The CSS suffix for an element matching any supplied state, with one unit of specificity.
+  public static String selector(State first, State... others) {
+    return StateMatch.selector(StateMatch.ordered(first, others));
+  }
 
   private final String pseudoClasses;
 

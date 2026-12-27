@@ -103,8 +103,9 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private @Nullable Slot<String> emptySlot;
   private @Nullable IntoElement footerContent;
 
-  /// Replaces the inside of each authored result link. Its title remains its accessible name.
-  /// Results fetched from an index use the browser renderer and can be styled via [#RESULT].
+  /// Replaces the inside of each authored result link. The title, description and badge remain its
+  /// accessible name, including those the slot omits. Results fetched from an index use the browser
+  /// renderer and can be styled via [#RESULT].
   public SearchPalette resultContent(Slot<Result> slot) {
     resultSlot = slot;
     return this;
@@ -129,7 +130,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   static {
-    WidgetBridge.registerSearch(SearchPalette::parts);
+    WidgetBridge.register(new WidgetInternals());
   }
 
   /// One link of a [SearchPalette], added with [SearchPalette#item(String, Item)]. The value is
@@ -339,11 +340,11 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                       ranking.title(), ranking.keywords(), ranking.description(), ranking.body()));
     }
     // Portable expansion marks the host `is="tessera-search"` so static pages load its script.
-    AuthoringAccess.tag(host).behavior = BundledBehavior.SEARCH;
+    AuthoringAccess.get().tag(host).behavior = BundledBehavior.SEARCH;
     return host;
   }
 
-  private SearchParts parts() {
+  SearchParts parts() {
     var input = ElementRef.scoped("input");
     var empty = ElementRef.scoped("empty");
     var results = new ArrayList<SearchResult>();
@@ -410,7 +411,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var anchor = a(item.href()).attr("class", "palette-item");
     if (resultSlot != null) {
       return anchor
-          .ariaLabel(item.title())
+          .ariaLabel(link.name())
           .attr("data-search-text", link.searchText())
           .child(resultSlot.render(new Result(link.group(), item)));
     }
@@ -439,6 +440,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
 
   @Override
   void configureBehavior(ScopeStyle scope) {
+    Overlays.hideClosed(scope);
     scope
         .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
         .select(":scope .palette-item[hidden], :scope .palette-empty[hidden]", s -> s.hidden());

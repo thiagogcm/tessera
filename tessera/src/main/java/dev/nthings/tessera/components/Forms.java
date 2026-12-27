@@ -24,7 +24,7 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 
 /// Form control functions: styled inputs, a textarea and a switch, returned as plain elements you
 /// can refine further. The controls are bare: wrap one with [Field#of(String, TagElement)] to add a
@@ -121,7 +121,7 @@ public final class Forms {
             State.USER_INVALID,
             s ->
                 // A tint of the field's own surface, so the text stays legible in dark mode.
-                s.borderColor(Tokens.STATUS_DANGER).bg(Tint.INVALID_FIELD.fill(Tone.DANGER)))
+                s.borderColor(Tokens.STATUS_DANGER).bg(Tints.INVALID_FIELD.fill(Tone.DANGER)))
         .on(State.USER_VALID, s -> s.borderColor(Tokens.STATUS_SUCCESS));
   }
 

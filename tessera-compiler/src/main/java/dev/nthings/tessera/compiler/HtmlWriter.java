@@ -1,10 +1,12 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -28,7 +30,7 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 final class HtmlWriter {
 
-  private static final Pattern STYLE_CLOSE = Pattern.compile("</style", Pattern.CASE_INSENSITIVE);
+  private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
 
@@ -63,7 +65,7 @@ final class HtmlWriter {
         for (var file : module.files()) {
           resources.vendored.add(
               new Asset(
-                  OutputPath.of(directory + file.path()), file.contentType(), file.contentView()));
+                  OutputPath.of(directory + file.path()), file.contentType(), file.content()));
         }
       }
       for (var behavior : behaviors) {
@@ -151,7 +153,11 @@ final class HtmlWriter {
     if (speculationRules != null) {
       writeScript(speculationRules, "speculationrules", out);
     }
-    page.inlineScripts(resources).forEach((source, type) -> writeScript(source, type, out));
+    // Before every module script, which it resolves the imports of.
+    var importMap = resources.importMap(behaviors);
+    if (importMap != null) {
+      writeScript(importMap, "importmap", out);
+    }
     for (var head : page.headNodes()) {
       writeNode(head, out);
       out.append('\n');
@@ -170,10 +176,11 @@ final class HtmlWriter {
     var stylesheet = resources.stylesheet;
     if (stylesheet == null) {
       out.append("<style>\n");
-      out.append(resources.css);
+      out.append(escapeStyle(resources.css));
       out.append("</style>\n");
       for (var behavior : behaviors) {
-        writeScript(behavior.module(), "module", out);
+        openModule(behavior, out).append('>');
+        out.append(DocumentTree.Raw.escapeScript(behavior.module())).append("</script>\n");
       }
       if (bootstrap != null) {
         writeScript(bootstrap.asset().textContent(), "module", out);
@@ -185,7 +192,7 @@ final class HtmlWriter {
       out.append(Encode.forHtmlAttribute(stylesheet.path().value()));
       out.append("\">\n");
       for (var behavior : behaviors) {
-        out.append("<script type=\"module\" src=\"");
+        openModule(behavior, out).append(" src=\"");
         out.append(Encode.forHtmlAttribute(resources.moduleHref(behavior)));
         out.append("\"></script>\n");
       }
@@ -213,8 +220,15 @@ final class HtmlWriter {
     return out.toString();
   }
 
+  /// Writes the start of `behavior`'s script tag, up to its `src`. A module runs after parsing by
+  /// default, so one that blocks rendering is also `async`, which runs it once it loads.
+  private static StringBuilder openModule(PageScript behavior, StringBuilder out) {
+    return out.append("<script type=\"module\"")
+        .append(behavior.blocksRendering() ? " async blocking=\"render\"" : "");
+  }
+
   private static void writeScript(String source, String type, StringBuilder out) {
-    out.append(DocumentNode.Raw.script(type, source).html()).append('\n');
+    out.append(DocumentTree.Raw.script(type, source).html()).append('\n');
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
@@ -224,7 +238,7 @@ final class HtmlWriter {
         .append("\" data-tessera-type=\"")
         .append(Encode.forHtmlAttribute(resource.contentType()))
         .append("\">")
-        .append(Base64.getEncoder().encodeToString(gzip(resource.contentView())))
+        .append(Base64.getEncoder().encodeToString(gzip(resource.content())))
         .append("</script>");
   }
 
@@ -285,7 +299,10 @@ final class HtmlWriter {
             out.append('\n');
           }
           if (tag.tag() == HtmlTag.STYLE) {
-            writeStyleText(tag.children(), out);
+            // The closing sequence may span text nodes or fragments.
+            var css = new StringBuilder();
+            writeStyleText(tag.children(), css);
+            out.append(escapeStyle(css.toString()));
           } else {
             for (var child : tag.children()) {
               writeNode(child, out);
@@ -312,13 +329,17 @@ final class HtmlWriter {
     return null;
   }
 
-  /// Writes the text of a `<style>` element unencoded, escaping only a literal end tag that would
-  /// close the element.
+  /// `css` for the text of a `<style>` element, which holds it unencoded: only a literal end tag,
+  /// which would close the element, is escaped.
+  private static String escapeStyle(String css) {
+    return STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1");
+  }
+
+  /// Writes the text of a `<style>` element.
   private static void writeStyleText(List<LinkedNode<String>> nodes, StringBuilder out) {
     for (var node : nodes) {
       switch (node) {
-        case Text(var content) ->
-            out.append(STYLE_CLOSE.matcher(content).replaceAll("<\\\\/style"));
+        case Text(var content) -> out.append(content);
         case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
         default -> writeNode(node, out);
       }

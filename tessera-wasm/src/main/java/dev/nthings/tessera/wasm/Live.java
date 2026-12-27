@@ -3,7 +3,8 @@ package dev.nthings.tessera.wasm;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.internal.authoring.Composition;
-import dev.nthings.tessera.view.LiveNode;
+import dev.nthings.tessera.internal.view.Placement;
+import dev.nthings.tessera.view.EffectPlacement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -25,8 +26,8 @@ public final class Live {
   /// Throws IllegalArgumentException if `key` is blank.
   public static LiveContent effect(String key, Effect effect) {
     var node =
-        new LiveNode.Keyed<LiveBehavior>(
-            key, new LiveNode.EffectPlacement<>(new LiveBehavior.Reaction(effect)));
+        new Placement.Keyed<LiveContext, LiveBehavior>(
+            key, new EffectPlacement<>(new LiveBehavior.Reaction(effect)));
     return new LiveTree(node);
   }
 
@@ -41,7 +42,7 @@ public final class Live {
   ///             .actions(at.place(LiveElement.of(Button.of("Cancel")).onClick(cancel))));
   /// ```
   public static LiveContent compose(Function<Placer<LiveContent>, ? extends IntoElement> layout) {
-    return new LiveTree(new LiveNode.Composed<>(Composition.of(layout, LiveTree::capture)));
+    return new LiveTree(new Placement.Composed<>(Composition.of(layout, LiveTree::capture)));
   }
 
   /// Groups live `children` as siblings without wrapper markup.
@@ -51,11 +52,11 @@ public final class Live {
 
   /// Groups live `children` as siblings without wrapper markup, in iteration order.
   public static LiveContent fragment(Collection<? extends LiveContent> children) {
-    var nodes = new ArrayList<LiveNode<LiveBehavior>>(children.size());
+    var nodes = new ArrayList<Placement<LiveContext, LiveBehavior>>(children.size());
     for (var child : children) {
       nodes.add(LiveTree.capture(child));
     }
-    var node = new LiveNode.Fragment<>(nodes);
+    var node = new Placement.Fragment<>(nodes);
     return new LiveTree(node);
   }
 

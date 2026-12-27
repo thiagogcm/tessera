@@ -69,8 +69,8 @@ Elements.section().theme(compact).child(Button.of("Run"));
 scope.root(s -> s.theme(compact));
 ```
 
-`theme` checks the theme's contrast before writing any declarations. A failure throws
-`IllegalArgumentException` with the diagnostics. The rule sets all tokens in the supplied
+The page or live render that uses the theme checks its contrast and reports a failure at
+the element or scope that sets it. The rule sets all tokens in the supplied
 theme so aliases and spacing formulas resolve on this container. Nested components inherit
 the values. Siblings keep the surrounding theme. Reuse the same theme for repeated panels.
 As with other styles, identical finished rules share CSS.
@@ -545,11 +545,15 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Condition, in emission order | Matches |
 | --- | --- |
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
-| `State` | A pseudo-class, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
+| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
 Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
+
+Use `on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline())` for a shared pointer and keyboard treatment. Alternatives share one rule regardless of order or duplicates. Its rank follows the last supplied state in the table. Ties retain first-use order. Nest two `on` calls to require both states.
+
+`SELECTED`, `PRESSED`, `EXPANDED` and `BUSY` match the corresponding ARIA attribute set to `true`. `CURRENT` matches a nonempty `aria-current` other than `false`. These rules follow existing semantics and never set an attribute. Use `CHECKED` for native checkboxes and `POPOVER_OPEN` for open popovers.
 
 Mark an element with a `Group` to style its descendants by its state. A group state adds no specificity, so a descendant's own states still override its group states:
 

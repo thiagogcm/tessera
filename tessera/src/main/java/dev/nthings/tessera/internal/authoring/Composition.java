@@ -23,7 +23,7 @@ public record Composition<N>(Element layout, Map<Object, N> placed) {
         layout.apply(content -> {
           var identity = new Object();
           placed.put(identity, capture.apply(content));
-          return AuthoringAccess.place(identity);
+          return AuthoringAccess.get().place(new PortableNode.Place(identity));
         });
     return new Composition<>(root.intoElement(), placed);
   }

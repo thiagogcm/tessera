@@ -51,7 +51,7 @@ class TesseraTabs extends HTMLElement {
     this.#tabStop(selected);
     for (const tab of this.#tabs) {
       tab.ariaSelected = String(tab === selected);
-      document.getElementById(tab.getAttribute("aria-controls")).hidden = tab !== selected;
+      tab.ariaControlsElements[0].hidden = tab !== selected;
     }
   }
 }

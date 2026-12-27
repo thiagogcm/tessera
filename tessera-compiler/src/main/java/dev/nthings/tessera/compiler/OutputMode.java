@@ -1,5 +1,7 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import java.util.regex.Pattern;
 
 /// How a compilation packages the files it generates: stylesheet, page scripts, vendored modules

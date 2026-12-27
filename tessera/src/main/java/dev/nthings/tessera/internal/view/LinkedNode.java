@@ -1,7 +1,7 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.diagnostic.Location;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;

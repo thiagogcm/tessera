@@ -33,7 +33,7 @@ public final class LiveField extends BuiltinLiveComponent implements FluentBuild
     return new WidgetScope(
         WidgetBridge.scope(field),
         _ -> {
-          var parts = WidgetBridge.field(field);
+          var parts = WidgetBridge.get().field(field);
           var host = LiveElement.of(parts.host());
           var control = LiveElement.of(parts.control());
           bindControl.accept(control);

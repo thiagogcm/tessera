@@ -70,6 +70,7 @@ public final class Drawer extends DialogView<Drawer> {
 
   @Override
   void configureBehavior(ScopeStyle scope) {
+    super.configureBehavior(scope);
     var start = side == Side.INLINE_START;
     scope.root(s ->
         s.my(CssLength.px(0))

@@ -153,6 +153,9 @@ class SitePreviewServerTest {
           if (text.equals("broken")) {
             throw new IllegalStateException("broken content");
           }
+          if (text.equals("error")) {
+            throw new AssertionError("broken invariant");
+          }
           return Compiler.forSite()
               .compile(
                   SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text(text)))));
@@ -165,6 +168,11 @@ class SitePreviewServerTest {
       Files.writeString(content, "broken");
       await(() -> builds.get() > 1);
       assertThat(fetch(watching, "/_tessera/version")).isEqualTo("1");
+      assertThat(fetch(watching, "/")).contains("first");
+
+      var failedBuilds = builds.get();
+      Files.writeString(content, "error");
+      await(() -> builds.get() > failedBuilds);
       assertThat(fetch(watching, "/")).contains("first");
 
       Files.writeString(content, "second");

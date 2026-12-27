@@ -212,12 +212,21 @@ public final class Animation {
     return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 
+  /// This animation for a view transition snapshot, which has no resting style to return to. It
+  /// holds the first frame until it starts and every end frame until the transition ends. Later
+  /// steps fill backwards only on request, because that masks the earlier ones.
   Animation forSnapshot() {
     if (timeline != Timeline.TIME || staggerMilliseconds != 0) {
       throw new IllegalArgumentException(
           "A view transition snapshot requires a timed animation without a sibling stagger");
     }
-    return this;
+    var held = new ArrayList<Step>();
+    for (var step : steps) {
+      var backwards = held.isEmpty() || step.fill == Fill.BACKWARDS || step.fill == Fill.BOTH;
+      var fill = backwards ? Fill.BOTH : Fill.FORWARDS;
+      held.add(new Step(step.keyframes, step.duration, step.easing, fill, step.delay));
+    }
+    return new Animation(List.copyOf(held), timeline, range, axis, 0);
   }
 
   private String timelineCss() {

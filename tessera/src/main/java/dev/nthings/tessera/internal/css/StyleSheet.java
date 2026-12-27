@@ -125,7 +125,7 @@ public final class StyleSheet {
   /// fresh `ScopeStyle` whose root is the `<html>` element. They stay outside every scope, in the
   /// base layer, so component and element styles win over them.
   public void registerDocument(ScopeBlock configure) {
-    var body = CssAccess.get().scope(configure, this::registerKeyframes).body();
+    var body = CssAccess.get().document(configure, this::registerKeyframes);
     if (body != null) {
       register("document-" + body.hash(), BASE, body.css());
     }

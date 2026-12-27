@@ -22,6 +22,8 @@ class LayoutIT {
     var page = session.open("/layout/");
     var image = page.getByAltText("Lighthouse at dusk");
     image.scrollIntoViewIfNeeded();
+    // Firefox rejects decode() on a lazy image whose request has not started.
+    Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
     image.evaluate("el => el.decode()");
     for (int width : new int[] {320, 479, 480, 555, 300}) {
       image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);

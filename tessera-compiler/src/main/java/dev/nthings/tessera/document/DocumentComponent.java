@@ -1,7 +1,7 @@
 package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 
 /// Component that needs document assembly: head contributions, page scripts, late or document-end
 /// content, the collected outline, or document children such as raw HTML. It receives a
@@ -16,6 +16,6 @@ public interface DocumentComponent extends DocumentContent {
 
   @Override
   default DocumentContent key(String key) {
-    return DocumentNode.capture(this).key(key);
+    return DocumentTree.of(this).key(key);
   }
 }

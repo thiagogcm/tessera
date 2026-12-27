@@ -8,6 +8,7 @@ import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -36,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 /// Shared expansion for one page or one live render. It expands portable authoring, establishes
 /// component and ID scopes, collects styles, and links the result. Each backend lowers its own
 /// placements using the same operations.
-public abstract class ViewExpansion<M> {
+public abstract class ViewExpansion<C extends ViewContext, M> {
 
   protected final ViewState state = new ViewState();
   protected final ExpansionContext root;
@@ -51,6 +52,54 @@ public abstract class ViewExpansion<M> {
     this.root =
         new ExpansionContext(
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
+  }
+
+  /// The context that callbacks of this backend's family receive.
+  protected abstract C context(ExpansionContext context);
+
+  /// Lowers a placement only this backend knows.
+  protected abstract ViewNode<M> extension(
+      Placement.Extension<C, M> content, ExpansionContext context);
+
+  /// Checks the metadata of an expanded family host.
+  protected void checkHost(ViewNode.Tag<M> host) {}
+
+  protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
+    return switch (content) {
+      case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
+      case Placement.Host<C, M> host -> host(host, context);
+      case Placement.Composed<C, M>(var composition) -> compose(composition, context, this::expand);
+      case Placement.Fragment<C, M>(var children) ->
+          ViewNode.fragment(context.location(), children(children, context, this::expand));
+      case Placement.Keyed<C, M>(var key, var child) ->
+          keyed(key, context, inner -> expand(child, inner));
+      case Placement.OfComponent<C, M>(var type, var source, var expand) ->
+          component(type, source, context, child -> expandWith("Expand", expand, child));
+      case Placement.OfScope<C, M>(var scope, var source, var expand) ->
+          scope(
+              scope,
+              source,
+              context,
+              child -> host(callback(child, "Expand", () -> expand.apply(context(child))), child));
+      case Placement.Extension<C, M> extension -> extension(extension, context);
+    };
+  }
+
+  /// Runs an authoring callback of the family and expands what it returns.
+  protected final ViewNode<M> expandWith(
+      String phase, Function<C, Placement<C, M>> content, ExpansionContext context) {
+    return expand(callback(context, phase, () -> content.apply(context(context))), context);
+  }
+
+  private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
+    var tag =
+        tag(
+            host.host(),
+            child -> children(host.children(), child, this::expand),
+            host.payload(),
+            context);
+    checkHost(tag);
+    return tag;
   }
 
   protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
@@ -90,7 +139,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Expands the layout of `composition`, lowering the content placed in it with `expand`.
-  protected final <N> ViewNode<M> compose(
+  private <N> ViewNode<M> compose(
       Composition<N> composition,
       ExpansionContext context,
       BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
@@ -119,7 +168,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Expands a component of the authoring class `type` with `body`, in the component's own context.
-  protected final ViewNode<M> component(
+  private ViewNode<M> component(
       Class<?> type,
       @Nullable SourceLocation source,
       ExpansionContext context,
@@ -135,7 +184,7 @@ public abstract class ViewExpansion<M> {
 
   /// Opens the id scope of `scope`, registers its styles and marks the explicit host that `host`
   /// expands in the scope's context with `data-scope` and `data-scope-id`.
-  protected final ViewNode<M> scope(
+  private ViewNode<M> scope(
       ScopeDefinition scope,
       @Nullable SourceLocation source,
       ExpansionContext context,
@@ -187,7 +236,7 @@ public abstract class ViewExpansion<M> {
   /// Expands keyed `content` in an id scope of its own, named after its key and the nearest
   /// enclosing element with a named ref. The key is written as hexadecimal UTF-16, so distinct keys
   /// always give distinct scopes.
-  protected final ViewNode<M> keyed(
+  private ViewNode<M> keyed(
       String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
     var owner = context.keyOwner();
     var slug =
@@ -240,7 +289,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Lays out `nodes` in order, dropping those that emit nothing.
-  protected final <N> List<ViewNode<M>> children(
+  private <N> List<ViewNode<M>> children(
       List<N> nodes,
       ExpansionContext context,
       BiFunction<N, ExpansionContext, ViewNode<M>> expand) {

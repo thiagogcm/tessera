@@ -9,7 +9,7 @@ import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,13 +33,13 @@ public final class HeroImage {
   /// Places `image` as the page's hero image. Configure `image` (dimensions, element styles, ARIA)
   /// before expanding the page.
   public static DocumentContent of(Image image) {
-    return DocumentNode.component(
+    return DocumentTree.component(
         HeroImage.class, context -> expand(image.toTagElement(), null, context));
   }
 
   /// Preload one composition per exclusive viewport range, sharing a single hero slot.
   public static DocumentContent of(Picture picture) {
-    return DocumentNode.component(
+    return DocumentTree.component(
         HeroImage.class,
         context -> expand(picture.toTagElement(), WidgetBridge.fallbackMedia(picture), context));
   }

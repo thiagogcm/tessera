@@ -37,7 +37,7 @@ sequenceDiagram
 | Collaborator | Responsibility |
 | --- | --- |
 | `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
-| `DocumentExpansion` | Lowers `DocumentNode` placements, collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
+| `DocumentExpansion` | Lowers the placements only documents have (raw HTML, deferred and late content, Wasm mounts), collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
 | `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles, and preserves origins |
 | `ViewState` | Tracks `ViewKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |

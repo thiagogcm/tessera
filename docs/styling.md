@@ -272,9 +272,9 @@ link.after(s -> s.content(CssContent.decorative("↗")).opacity(0.65))
 Keep meaningful text in the DOM. Use `Layout.backdrop` for decoration behind ordinary content
 and `Layout.overlay` for decoration above it. Both set the host to relative positioning and
 isolate its stacking context. Each uses one generated box with empty content, absolute positioning,
-zero insets and disabled pointer events. The backdrop uses stack level −1 and the overlay uses 1.
-For a host that must remain sticky or absolute, keep its position and use `isolate()` and
-`before` or `after` directly.
+zero insets, the host's corner radius and disabled pointer events. The backdrop uses stack level −1
+and the overlay uses 1. For a host that must remain sticky or absolute, keep its position and use
+`isolate()` and `before` or `after` directly.
 
 ```java
 var solid = ImageLayer.of(CssImage.solid(CssColor.white()));

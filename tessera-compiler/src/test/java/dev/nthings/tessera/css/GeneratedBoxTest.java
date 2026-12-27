@@ -51,6 +51,18 @@ class GeneratedBoxTest {
   }
 
   @Test
+  void decorationsFollowTheHostCornersUnlessPaintSetsThem() {
+    var host = div().rounded(CssLength.px(24)).styles(Layout.backdrop(s -> s.opacity(0.5)));
+    var tighter = div().styles(Layout.overlay(s -> s.rounded(CssLength.px(8))));
+    var page = renderMain(host, tighter);
+    assertThat(page.ruleOf(page.element("main > div:first-child")))
+        .contains("border-radius:inherit");
+    assertThat(page.ruleOf(page.element("main > div:last-child")))
+        .contains("border-radius:8px")
+        .doesNotContain("inherit");
+  }
+
+  @Test
   void rejectsSelectorsNestedInsideGeneratedBoxesEvenWhenMerged() {
     var hover = new Declarations().on(State.HOVER, s -> s.opacity(1));
     assertThatIllegalArgumentException().isThrownBy(() -> div().before(s -> s.mergeFrom(hover)));

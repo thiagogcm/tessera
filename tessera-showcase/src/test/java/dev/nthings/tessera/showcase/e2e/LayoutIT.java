@@ -11,6 +11,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 
@@ -26,6 +27,14 @@ class LayoutIT {
             new Page.GetByRoleOptions().setName("Open documentation").setExact(true));
     link.scrollIntoViewIfNeeded();
     assertThat(link).hasCSS("isolation", "isolate");
+    for (var box : List.of("::before", "::after")) {
+      assertThat(
+              link.evaluate(
+                  "(el, box) => getComputedStyle(el, box).borderRadius"
+                      + " === getComputedStyle(el).borderRadius",
+                  box))
+          .isEqualTo(true);
+    }
     assertThat(link.evaluate("el => getComputedStyle(el,'::before').backgroundImage.toString()"))
         .asString()
         .contains("radial-gradient");

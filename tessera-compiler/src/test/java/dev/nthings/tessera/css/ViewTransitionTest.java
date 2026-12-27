@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateException;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.PageDocument;
@@ -11,6 +12,34 @@ import dev.nthings.tessera.core.TransitionKey;
 import org.junit.jupiter.api.Test;
 
 class ViewTransitionTest {
+  @Test
+  void clippedSnapshotsShareABlendModeAndExposeTheRootBackdrop() {
+    var scheme =
+        ViewTransition.root()
+            .during("color-scheme")
+            .backdrop(CssColor.srgb(0xc6e96b))
+            .mixBlendMode(BlendMode.NORMAL);
+    var css =
+        Compiler.forPage()
+            .withDocumentStyles(scheme)
+            .compile(PageDocument.of("Home", main(p("Home"))))
+            .css();
+    var prefix = ":root:active-view-transition-type(color-scheme)::view-transition";
+    assertThat(css)
+        .contains(
+            Media.MOTION_SAFE.prelude()
+                + "{"
+                + prefix
+                + "{background:#c6e96b}"
+                + prefix
+                + "-old(root){mix-blend-mode:normal}"
+                + prefix
+                + "-new(root){mix-blend-mode:normal}}");
+    assertThatIllegalStateException()
+        .isThrownBy(
+            () -> ViewTransition.forKey(TransitionKey.of("hero")).backdrop(CssColor.white()));
+  }
+
   @Test
   void snapshotRulesUseTheMotionGuardAndRegisterTheirKeyframes() {
     var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(180), Easing.ease());

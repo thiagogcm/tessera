@@ -21,6 +21,8 @@ public final class ViewTransition implements ScopeBlock {
 
   private final String name;
   private final String selector;
+  private final @Nullable CssColor backdrop;
+  private final @Nullable BlendMode blend;
   private final @Nullable Timing timing;
   private final @Nullable Animation incoming;
   private final @Nullable Animation outgoing;
@@ -28,11 +30,15 @@ public final class ViewTransition implements ScopeBlock {
   private ViewTransition(
       String name,
       String selector,
+      @Nullable CssColor backdrop,
+      @Nullable BlendMode blend,
       @Nullable Timing timing,
       @Nullable Animation incoming,
       @Nullable Animation outgoing) {
     this.name = name;
     this.selector = selector;
+    this.backdrop = backdrop;
+    this.blend = blend;
     this.timing = timing;
     this.incoming = incoming;
     this.outgoing = outgoing;
@@ -40,12 +46,12 @@ public final class ViewTransition implements ScopeBlock {
 
   /// Targets the document snapshot.
   public static ViewTransition root() {
-    return new ViewTransition("root", ":root", null, null, null);
+    return new ViewTransition("root", ":root", null, null, null, null, null);
   }
 
   /// Targets the shared element with this key, overriding its class timing.
   public static ViewTransition forKey(TransitionKey key) {
-    return new ViewTransition(key.name(), ":root", null, null, null);
+    return new ViewTransition(key.name(), ":root", null, null, null, null, null);
   }
 
   /// Limits the rules to an active view transition type, such as `color-scheme`.
@@ -55,22 +61,46 @@ public final class ViewTransition implements ScopeBlock {
       throw new IllegalArgumentException("Reserved view transition type: " + type);
     }
     return new ViewTransition(
-        name, ":root:active-view-transition-type(" + type + ")", timing, incoming, outgoing);
+        name,
+        ":root:active-view-transition-type(" + type + ")",
+        backdrop,
+        blend,
+        timing,
+        incoming,
+        outgoing);
+  }
+
+  /// Paints the backdrop behind all snapshots, visible through gaps between clipped images. The
+  /// backdrop belongs to the root transition, so a shared element cannot set it.
+  public ViewTransition backdrop(CssColor color) {
+    if (!name.equals("root")) {
+      throw new IllegalStateException("Only the root view transition has a backdrop");
+    }
+    return new ViewTransition(name, selector, color, blend, timing, incoming, outgoing);
+  }
+
+  /// Sets the blend mode of both snapshots. Use [BlendMode#NORMAL] for a wipe where the old and new
+  /// images have independent clipping paths.
+  public ViewTransition mixBlendMode(BlendMode mode) {
+    return new ViewTransition(name, selector, backdrop, mode, timing, incoming, outgoing);
   }
 
   /// Adjusts the native transform and fades. Explicit snapshot animations keep their own timing.
   public ViewTransition timing(CssDuration duration, Easing easing) {
-    return new ViewTransition(name, selector, new Timing(duration, easing), incoming, outgoing);
+    return new ViewTransition(
+        name, selector, backdrop, blend, new Timing(duration, easing), incoming, outgoing);
   }
 
   /// Replaces the native fade of the new snapshot with a timed animation or sequence.
   public ViewTransition incoming(Animation animation) {
-    return new ViewTransition(name, selector, timing, animation.forSnapshot(), outgoing);
+    return new ViewTransition(
+        name, selector, backdrop, blend, timing, animation.forSnapshot(), outgoing);
   }
 
   /// Replaces the native fade of the old snapshot with a timed animation or sequence.
   public ViewTransition outgoing(Animation animation) {
-    return new ViewTransition(name, selector, timing, incoming, animation.forSnapshot());
+    return new ViewTransition(
+        name, selector, backdrop, blend, timing, incoming, animation.forSnapshot());
   }
 
   @Override
@@ -81,6 +111,13 @@ public final class ViewTransition implements ScopeBlock {
           var group = selector + "::view-transition-group(" + name + ")";
           var oldView = selector + "::view-transition-old(" + name + ")";
           var newView = selector + "::view-transition-new(" + name + ")";
+          if (backdrop != null) {
+            rules.select(selector + "::view-transition", s -> s.bg(backdrop));
+          }
+          if (blend != null) {
+            rules.select(oldView, s -> s.mixBlendMode(blend));
+            rules.select(newView, s -> s.mixBlendMode(blend));
+          }
           if (timing != null) {
             rules.select(group, timing::apply);
             if (incoming == null) {

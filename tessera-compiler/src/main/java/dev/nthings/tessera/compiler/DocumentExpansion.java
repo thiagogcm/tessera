@@ -116,7 +116,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
       @Nullable String payload,
       ExpansionContext context) {
     var node = super.tag(host, extra, payload, context);
-    var element = AuthoringAccess.tag(host);
+    var element = AuthoringAccess.get().tag(host);
     var heading = element.navigationHeading;
     if (heading != null) {
       assembly.registerHeading(heading, node.location());

@@ -27,7 +27,7 @@ public final class DocumentSection {
     return DocumentTree.component(
         DocumentSection.class,
         _ -> {
-          var parts = WidgetBridge.section(section);
+          var parts = WidgetBridge.get().section(section);
           return DocumentElement.of(parts.section())
               .child(DocumentElement.of(parts.body()).children(items));
         });

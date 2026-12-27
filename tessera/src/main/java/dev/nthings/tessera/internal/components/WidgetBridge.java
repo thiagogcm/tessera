@@ -15,7 +15,6 @@ import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -25,34 +24,12 @@ import org.jspecify.annotations.Nullable;
 /// adapter receives its component's host together with a typed model of the parts it drives, bound
 /// to [ElementRef]s, so a browser controller never rediscovers structure from class names,
 /// attributes or child order.
-public final class WidgetBridge {
-  private static final Registration<TabsRenderer> TABS = new Registration<>("Tabs widget accessor");
-  private static final Registration<Function<Field, FieldParts>> FIELDS =
-      new Registration<>("Field widget accessor");
-  private static final Registration<Function<SearchPalette, SearchParts>> SEARCH =
-      new Registration<>("SearchPalette widget accessor");
-  private static final Registration<Function<Section, SectionParts>> SECTIONS =
-      new Registration<>("Section accessor");
+public abstract class WidgetBridge {
+  // Initializing SearchPalette installs the accessor of the components package.
+  private static final Registration<WidgetBridge> REGISTERED =
+      new Registration<>("Component accessor", SearchPalette::of);
 
-  private static final Registration<Function<Picture, String>> FALLBACK_MEDIA =
-      new Registration<>("Picture accessor");
-
-  private WidgetBridge() {}
-
-  public static void registerPicture(Function<Picture, String> fallbackMedia) {
-    FALLBACK_MEDIA.register(fallbackMedia);
-  }
-
-  /// The viewport range in which `picture` shows its fallback image, as a media query.
-  public static String fallbackMedia(Picture picture) {
-    return FALLBACK_MEDIA.get().apply(picture);
-  }
-
-  @FunctionalInterface
-  public interface TabsRenderer {
-    TabsParts render(
-        ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection);
-  }
+  protected WidgetBridge() {}
 
   /// A field's host, holding its label and hint, the wired control with the scope of a `Select`,
   /// and the error message, which follows the control.
@@ -94,41 +71,30 @@ public final class WidgetBridge {
 
   public record SectionParts(TagElement section, TagElement body) {}
 
-  public static void registerTabs(TabsRenderer renderer) {
-    TABS.register(renderer);
-  }
+  /// The parts of `tabs`. Controlled tabs render `selection` instead of their own.
+  public abstract TabsParts tabs(
+      ContentTabs tabs, ViewContext context, boolean controlled, @Nullable String selection);
 
-  public static TabsParts tabs(
-      ContentTabs source, ViewContext context, boolean controlled, @Nullable String selection) {
-    return TABS.get().render(source, context, controlled, selection);
-  }
+  public abstract FieldParts field(Field field);
 
-  public static void registerField(Function<Field, FieldParts> renderer) {
-    FIELDS.register(renderer);
-  }
+  public abstract SearchParts search(SearchPalette palette);
 
-  public static FieldParts field(Field source) {
-    return FIELDS.get().apply(source);
-  }
+  public abstract SectionParts section(Section section);
+
+  /// The viewport range in which `picture` shows its fallback image, as a media query.
+  public abstract String fallbackMedia(Picture picture);
 
   /// The scope of a portable built-in scope such as a dialog, field, tabs or search palette.
   public static Scope scope(IntoElement source) {
-    return ((PortableNode.ScopePlacement) AuthoringAccess.portable(source.intoElement())).scope();
+    var placement = AuthoringAccess.get().portable(source.intoElement());
+    return ((PortableNode.ScopePlacement) placement).scope();
   }
 
-  public static void registerSearch(Function<SearchPalette, SearchParts> renderer) {
-    SEARCH.register(renderer);
+  public static void register(WidgetBridge bridge) {
+    REGISTERED.register(bridge);
   }
 
-  public static SearchParts search(SearchPalette palette) {
-    return SEARCH.get().apply(palette);
-  }
-
-  public static void registerSection(Function<Section, SectionParts> renderer) {
-    SECTIONS.register(renderer);
-  }
-
-  public static SectionParts section(Section section) {
-    return SECTIONS.get().apply(section);
+  public static WidgetBridge get() {
+    return REGISTERED.get();
   }
 }

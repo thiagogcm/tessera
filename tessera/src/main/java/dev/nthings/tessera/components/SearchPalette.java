@@ -130,7 +130,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   static {
-    WidgetBridge.registerSearch(SearchPalette::parts);
+    WidgetBridge.register(new WidgetInternals());
   }
 
   /// One link of a [SearchPalette], added with [SearchPalette#item(String, Item)]. The value is
@@ -340,11 +340,11 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                       ranking.title(), ranking.keywords(), ranking.description(), ranking.body()));
     }
     // Portable expansion marks the host `is="tessera-search"` so static pages load its script.
-    AuthoringAccess.tag(host).behavior = BundledBehavior.SEARCH;
+    AuthoringAccess.get().tag(host).behavior = BundledBehavior.SEARCH;
     return host;
   }
 
-  private SearchParts parts() {
+  SearchParts parts() {
     var input = ElementRef.scoped("input");
     var empty = ElementRef.scoped("empty");
     var results = new ArrayList<SearchResult>();

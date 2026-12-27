@@ -73,7 +73,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
                     .attr("autocomplete", "off")
                     .children(
                         option("system", system), option("light", light), option("dark", dark)));
-    AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }
 }

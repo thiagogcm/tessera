@@ -92,7 +92,7 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
     if (animated) {
       root.attr("data-animated", "");
     }
-    AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }
 

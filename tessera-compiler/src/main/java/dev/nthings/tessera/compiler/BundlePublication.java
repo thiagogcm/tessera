@@ -7,13 +7,13 @@ import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 /// Resolves one compilation's bundle resources to immutable URLs. External output publishes each
 /// one at its URL; inline output embeds it in the document under that name.
@@ -52,15 +52,11 @@ final class BundlePublication {
     bootstrap = file(BOOTSTRAP, Integrity.of("SHA-384", BOOTSTRAP), ".js");
   }
 
-  /// The policy of an external page with a bundle, which allows each of `inlineScripts` and the
-  /// page transition rule by hash.
-  static String policy(Collection<String> inlineScripts) {
-    var scripts = new StringBuilder();
-    for (var script : inlineScripts) {
-      scripts.append(hashSource(script));
-    }
+  /// The policy of an external page with a bundle, which allows the page transition rule and the
+  /// page's `importMap`, if any, by hash.
+  static String policy(@Nullable String importMap) {
     return "default-src 'self'; script-src 'self'"
-        + scripts
+        + (importMap == null ? "" : hashSource(importMap))
         + " 'wasm-unsafe-eval'; style-src 'self'"
         + hashSource(StyleSheet.PAGE_TRANSITION)
         + "; object-src 'none'";

@@ -68,15 +68,20 @@ public record DocumentTree(Placement<DocumentContext, String> node) implements D
     private static final Pattern SCRIPT_CLOSE =
         Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
 
-    /// A `<script>` element of `type` with the trusted `source`, whose literal end tags are escaped
-    /// so they cannot close the element.
+    /// A `<script>` element of `type` with the trusted `source`, escaped by
+    /// [#escapeScript(String)].
     public static Raw script(String type, String source) {
       return new Raw(
           "<script type=\""
               + Encode.forHtmlAttribute(type)
               + "\">"
-              + SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script")
+              + escapeScript(source)
               + "</script>");
+    }
+
+    /// `source` with its literal `</script` escaped, so it cannot close its element.
+    public static String escapeScript(String source) {
+      return SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script");
     }
   }
 

@@ -153,7 +153,11 @@ final class HtmlWriter {
     if (speculationRules != null) {
       writeScript(speculationRules, "speculationrules", out);
     }
-    page.inlineScripts(resources).forEach((source, type) -> writeScript(source, type, out));
+    // Before every module script, which it resolves the imports of.
+    var importMap = resources.importMap(behaviors);
+    if (importMap != null) {
+      writeScript(importMap, "importmap", out);
+    }
     for (var head : page.headNodes()) {
       writeNode(head, out);
       out.append('\n');
@@ -175,7 +179,8 @@ final class HtmlWriter {
       out.append(escapeStyle(resources.css));
       out.append("</style>\n");
       for (var behavior : behaviors) {
-        writeScript(behavior.module(), "module", out);
+        openModule(behavior, out).append('>');
+        out.append(DocumentTree.Raw.escapeScript(behavior.module())).append("</script>\n");
       }
       if (bootstrap != null) {
         writeScript(bootstrap.asset().textContent(), "module", out);
@@ -187,7 +192,7 @@ final class HtmlWriter {
       out.append(Encode.forHtmlAttribute(stylesheet.path().value()));
       out.append("\">\n");
       for (var behavior : behaviors) {
-        out.append("<script type=\"module\" src=\"");
+        openModule(behavior, out).append(" src=\"");
         out.append(Encode.forHtmlAttribute(resources.moduleHref(behavior)));
         out.append("\"></script>\n");
       }
@@ -213,6 +218,13 @@ final class HtmlWriter {
     }
     out.append("\n</body>\n</html>\n");
     return out.toString();
+  }
+
+  /// Writes the start of `behavior`'s script tag, up to its `src`. A module runs after parsing by
+  /// default, so one that blocks rendering is also `async`, which runs it once it loads.
+  private static StringBuilder openModule(PageScript behavior, StringBuilder out) {
+    return out.append("<script type=\"module\"")
+        .append(behavior.blocksRendering() ? " async blocking=\"render\"" : "");
   }
 
   private static void writeScript(String source, String type, StringBuilder out) {

@@ -326,6 +326,23 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("only a script that blocks rendering holds the first paint, under either output")
+  void blocksRenderingOnRequest() {
+    var scripts =
+        withScripts(PageScript.of("late", WIDGET), PageScript.of("early", WIDGET).blockingRender());
+    for (var mode : List.of(OutputMode.inline(), OutputMode.external("/assets"))) {
+      var modules =
+          RenderedPage.of(Compiler.forPage().withOutputMode(mode).compile(scripts))
+              .elements("script[type=module]");
+
+      assertThat(modules.eachAttr("blocking")).containsExactly("render");
+      assertThat(modules)
+          .extracting(module -> module.hasAttr("async"))
+          .containsExactly(false, true);
+    }
+  }
+
+  @Test
   @DisplayName("an inline page script cannot close its script element early")
   void inlinePageScriptKeepsItsBodyInsideOneScriptElement() {
     var module = "document.body.innerHTML = '<script></script><b>x</b>';";

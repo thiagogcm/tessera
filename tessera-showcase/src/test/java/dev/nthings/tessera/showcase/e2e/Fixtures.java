@@ -1,6 +1,7 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
@@ -31,12 +32,21 @@ import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.Animation;
+import dev.nthings.tessera.css.BlendMode;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.Easing;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.OpenType;
 import dev.nthings.tessera.css.OpticalSizing;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transition;
+import dev.nthings.tessera.css.ViewTransition;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.TableOfContents;
@@ -45,9 +55,9 @@ import java.util.List;
 import java.util.Map;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
-/// right-to-left content, fragment ids with unusual characters, inherited font settings, and two
-/// densities of one theme. Each is published at `/fixtures/<name>/`, with its stylesheet and
-/// scripts under `/assets/`.
+/// right-to-left content, fragment ids with unusual characters, inherited font settings,
+/// transitions and view snapshots with unusual timing, and two densities of one theme. Each is
+/// published at `/fixtures/<name>/`, with its stylesheet and scripts under `/assets/`.
 final class Fixtures {
 
   /// Names of the fragment targets on the `ids` fixture, as authored.
@@ -64,6 +74,7 @@ final class Fixtures {
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
+    sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
     sites.put(
         "density-compact",
@@ -118,6 +129,39 @@ final class Fixtures {
                 h1("Font settings"),
                 Button.of("Save"),
                 Field.of("Name", Forms.input("name", InputType.TEXT))));
+  }
+
+  /// A button that fades back only after a wait, and view transitions of the whole page. Without a
+  /// type, the old snapshot fades out early in the transition. The `late` type delays the new one.
+  private static CompiledSite motion() {
+    var fade = Transition.of(CssDuration.ms(5000), Easing.linear(), Animatable.OPACITY);
+    var button =
+        button()
+            .opacity(0.5)
+            .transition(fade.delay(CssDuration.ms(5000)))
+            .on(State.HOVER, s -> s.opacity(1).transition(fade))
+            .text("Wait to leave");
+    var native1s = ViewTransition.root().timing(CssDuration.ms(1000), Easing.linear());
+    return Compiler.forSite()
+        .withDocumentStyles(document ->
+            document
+                .viewTransition(
+                    native1s
+                        .mixBlendMode(BlendMode.NORMAL)
+                        .outgoing(
+                            Animation.of(Keyframes.FADE_OUT, CssDuration.ms(150), Easing.linear())))
+                .viewTransition(
+                    native1s
+                        .during("late")
+                        .incoming(
+                            Animation.of(Keyframes.FADE_IN, CssDuration.ms(150), Easing.linear())
+                                .delay(CssDuration.ms(400)))))
+        .compile(
+            SiteDefinition.of(
+                SiteRoute.of(
+                    "/",
+                    PageDocument.of(
+                        "Motion timing", main().children(h1("Motion timing"), button)))));
   }
 
   private static CompiledSite indexedSearch() {

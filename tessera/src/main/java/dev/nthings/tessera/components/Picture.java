@@ -6,6 +6,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +25,10 @@ import java.util.List;
 ///     .at(720, 1200, 480, ImageSources.single("/panorama.webp"));
 /// ```
 public final class Picture extends BuiltinComponent implements TagHost, FluentBuilder<Picture> {
+  static {
+    AuthoringAccess.registerPicture(Picture::fallbackMedia);
+  }
+
   private record Source(int minimum, int width, int height, ImageSources files) {}
 
   private final Image fallback;
@@ -57,7 +62,7 @@ public final class Picture extends BuiltinComponent implements TagHost, FluentBu
   }
 
   /// Exclusive viewport range for preloading the fallback image.
-  public String fallbackMedia() {
+  private String fallbackMedia() {
     return sources.isEmpty() ? "all" : below(sources.getFirst());
   }
 

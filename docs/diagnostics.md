@@ -61,7 +61,7 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 | `cross-root-id` | A browser root introduces a DOM ID already owned by the host element or external document markup |
 | `svg-namespace` | An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>` |
 | `script-url` | A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively) |
-| `invalid-url` | A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset` cannot be parsed |
+| `invalid-url` | A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed |
 | `missing-fragment` | A same-page `#fragment` link does not match any DOM ID on the page |
 | `missing-command-target`, `incompatible-command-target` | A `commandfor` target is missing, or a built-in dialog/popover command targets an incompatible element |
 | `foreign-placement` | A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition |
@@ -102,7 +102,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 | `duplicate-route` | Two `SiteRoute` entries declare the same normalized path |
 | `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory |
 | `not-found-relative-link` | The page at `/404.html` links relative to its own URL instead of from `/` |
-| `missing-route-or-asset`, `missing-route-fragment` | A local site link targets a missing route, asset, or target-page fragment |
+| `missing-route-or-asset`, `missing-route-fragment` | A local site link targets a missing route, asset, or target-page fragment, or a style loads an unregistered root-relative image through `CssImage.url` |
 | `duplicate-transition-key`, `unshared-transition-key` | A `TransitionKey` appears twice on one page or on fewer than two site routes |
 
 ### Theme contrast

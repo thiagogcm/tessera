@@ -168,17 +168,15 @@ public record Transition(
         .put(CssProperty.TRANSITION_PROPERTY, properties)
         .put(CssProperty.TRANSITION_DURATION, durations)
         .put(CssProperty.TRANSITION_TIMING_FUNCTION, easings);
-    // Override any delay or discrete behavior inherited from a plain fallback rule.
-    boolean guarded = transitions.stream().anyMatch(Transition::motionSafe);
-    if (!delays.stream().allMatch(IMMEDIATE::equals)) {
-      target.put(CssProperty.TRANSITION_DELAY, delays);
-    } else if (guarded) {
+    // Written even at their initial values: another rule for the element, such as its resting style
+    // under a state, may set a delay or discrete behavior that would otherwise still apply.
+    if (delays.stream().allMatch(IMMEDIATE::equals)) {
       target.put(CssProperty.TRANSITION_DELAY, IMMEDIATE);
+    } else {
+      target.put(CssProperty.TRANSITION_DELAY, delays);
     }
-    if (behaviors.contains("allow-discrete")) {
-      target.put(CssProperty.TRANSITION_BEHAVIOR, String.join(", ", behaviors));
-    } else if (guarded) {
-      target.put(CssProperty.TRANSITION_BEHAVIOR, "normal");
-    }
+    target.put(
+        CssProperty.TRANSITION_BEHAVIOR,
+        behaviors.contains("allow-discrete") ? String.join(", ", behaviors) : "normal");
   }
 }

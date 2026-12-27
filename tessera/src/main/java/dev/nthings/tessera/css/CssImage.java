@@ -1,22 +1,24 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.internal.css.CssUrls;
 import dev.nthings.tessera.internal.foundation.Decimals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.owasp.encoder.Encode;
 
 /// An image for [Styled#backgroundImage(CssImage, CssImage...)]. Build values with the static
 /// factories.
 public sealed interface CssImage extends CssValue permits CssText {
 
-  /// A trusted image URL escaped for a quoted CSS string. Relative URLs resolve against the
-  /// stylesheet, so prefer root-relative paths. This does not register a site asset.
+  /// A trusted image URL escaped for a quoted CSS string. Prefer a root-relative path such as
+  /// `/assets/tile.svg`: site compilation reports one that no asset, route or endpoint answers.
+  /// Other relative URLs resolve against the stylesheet and are not checked. This does not register
+  /// a site asset.
   static CssImage url(String url) {
     if (url.isBlank()) {
       throw new IllegalArgumentException("Image URL cannot be blank");
     }
-    return new CssText("url(\"" + Encode.forCssString(url) + "\")");
+    return new CssText(CssUrls.write(url));
   }
 
   /// A flat color as an image, for a mask or a clipped layer above another image.

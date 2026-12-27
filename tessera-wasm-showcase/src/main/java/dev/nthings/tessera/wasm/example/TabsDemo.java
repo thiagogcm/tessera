@@ -6,6 +6,7 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.ContentTabs.Activation;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.wasm.BrowserRoot;
 import dev.nthings.tessera.wasm.Events;
 import dev.nthings.tessera.wasm.Live;
@@ -85,7 +86,18 @@ public final class TabsDemo {
   /// The mailbox tabs, browser-owned with Drafts selected first; the static tabs route compiles
   /// them as the live root renders them.
   public static ContentTabs mailboxes(List<String> mailboxes) {
-    var tabs = ContentTabs.of("Mailboxes").scopeId("mailboxes").initialSelected("Drafts");
+    var tabs =
+        ContentTabs.of("Mailboxes")
+            .scopeId("mailboxes")
+            .initialSelected("Drafts")
+            .unstyled()
+            .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
+            .scopeStyles(s ->
+                s.part(ContentTabs.TAB_LIST, row -> row.flex().flexWrap().gap(Tokens.SPACE_2))
+                    .part(ContentTabs.TAB, button -> button.p(Tokens.SPACE_2))
+                    .part(
+                        ContentTabs.SELECTED_TAB, selected -> selected.underline().fontWeight(700))
+                    .part(ContentTabs.PANEL, panel -> panel.grid().py(Tokens.SPACE_3)));
     for (var mailbox : mailboxes) {
       if (mailbox.equals("Archive")) {
         tabs.disabledTab(mailbox, mailbox, p().text("The archive is read-only"));

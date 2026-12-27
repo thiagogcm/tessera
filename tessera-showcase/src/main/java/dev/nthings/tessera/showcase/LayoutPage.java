@@ -172,7 +172,7 @@ final class LayoutPage {
                     Image.of(Art.COAST, "Lighthouse at dusk")
                         .sources(
                             ImageSources.widths(
-                                "auto, 100vw",
+                                "min(180vw - 250px, 864px)",
                                 new ImageSources.Width(Art.COAST_SMALL, 540),
                                 new ImageSources.Width(Art.COAST, 1080)))
                         .element(img ->
@@ -180,8 +180,12 @@ final class LayoutPage {
                                 .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)))))
         .code(
             "var lantern = new ImageFocus(1080, 600, 720, 210);",
-            "img(src, alt).styles(lantern.crop(1, 1))",
-            "    .on(frame.atLeast(px(480)), lantern.crop(3, 1));");
+            "// The square crop draws the 1080 by 600 source 1.8 times wider than its box.",
+            "Image.of(src, alt)",
+            "    .sources(ImageSources.widths(\"min(180vw - 250px, 864px)\",",
+            "        new ImageSources.Width(small, 540), new ImageSources.Width(src, 1080)))",
+            "    .element(img -> img.styles(lantern.crop(1, 1))",
+            "        .on(frame.atLeast(px(480)), lantern.crop(3, 1)));");
   }
 
   private static Demo grid() {

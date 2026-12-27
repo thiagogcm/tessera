@@ -46,6 +46,29 @@ class LayoutIT {
   }
 
   @BrowserTest
+  @DisplayName("a crop drawn wider than the small file loads the full image")
+  void largeCrop(Session session) {
+    assertCropFile(session, 479, "/assets/coast.svg");
+  }
+
+  @BrowserTest
+  @DisplayName("a crop that the small file covers loads only the small file")
+  void smallCrop(Session session) {
+    session.width(Session.PHONE_WIDTH);
+    assertCropFile(session, 250, "/assets/coast-small.svg");
+  }
+
+  private static void assertCropFile(Session session, int width, String path) {
+    var image = session.open("/layout/").getByAltText("Lighthouse at dusk");
+    image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
+    image.scrollIntoViewIfNeeded();
+    Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
+    assertThat(image.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    double fileWidth = path.endsWith("-small.svg") ? 540 : 1080;
+    assertThat(Session.box(image).height * 1.8).isLessThanOrEqualTo(fileWidth);
+  }
+
+  @BrowserTest
   @DisplayName("the lantern stays centered on the cropped axis when the frame changes shape")
   void focusAcrossCrops(Session session) {
     var page = session.open("/layout/");

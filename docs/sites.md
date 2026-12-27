@@ -165,6 +165,7 @@ var photo = Image.of("/assets/coast.webp", "Lighthouse at dusk")
 The width descriptor is the intrinsic width of each file in pixels.
 For lazy images sized by their container, `"auto, 100vw"` lets supporting
 browsers use the rendered width and supplies a fallback for other browsers.
+[Cropped images](#choose-sizes-for-a-crop) need a different expression.
 Use a viewport-based expression for an eager hero. Tessera checks that
 `sizes` is nonblank. The browser interprets the expression.
 
@@ -209,6 +210,22 @@ For direct control, `objectPosition(CssLength.pct(25), CssLength.pct(50))`
 aligns the image's quarter point with the box's quarter point horizontally
 and centers it vertically. These percentages describe alignment, which
 differs from centering a particular source pixel.
+
+#### Choose sizes for a crop
+
+`sizes` must describe the width at which the browser draws the whole image,
+including the part that the crop hides. A crop that is narrower in proportion
+than the source draws the image wider than its box. Multiply the slot width by
+the source ratio divided by the crop ratio:
+
+| Source | Crop | Factor | `sizes` for a slot of `100vw` |
+| --- | --- | --- | --- |
+| 1080 by 600 | 1 to 1 | 1.8 / 1 = 1.8 | `180vw` |
+| 1080 by 600 | 3 to 1 | none: the sides are not cropped | `100vw` |
+
+When one image switches between crops, use the largest drawn width. Do not use
+`auto` for a crop narrower than the source: Chromium measures the box and can
+choose a file that is too small.
 
 ### Self-host fonts
 

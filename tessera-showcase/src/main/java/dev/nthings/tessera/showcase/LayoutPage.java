@@ -34,6 +34,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.FluidRange;
 import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
@@ -64,6 +65,7 @@ final class LayoutPage {
         areas(),
         breakpoints(),
         responsiveGrid(),
+        fluidRange(),
         cards(),
         prose(),
         lists(),
@@ -71,6 +73,34 @@ final class LayoutPage {
         badges(),
         intrinsic(),
         formatting());
+  }
+
+  private static Demo fluidRange() {
+    var range = FluidRange.container(CssLength.px(320), CssLength.px(440), CssLength.px(560));
+    var viewport = FluidRange.viewport(CssLength.px(600), CssLength.px(1200));
+    return Demo.of("fluid-range", "Fluid type and spacing")
+        .summary(
+            "Drag the corner to resize the headline and its padding together. The caption follows the window width.")
+        .features("clamp()", "cqi", "dvw")
+        .example(
+            div()
+                .container(Container.unnamed(Container.Type.INLINE_SIZE))
+                .resize(Resize.HORIZONTAL)
+                .overflow(Overflow.HIDDEN)
+                .minInlineSize(CssLength.px(220))
+                .maxInlineSize(CssLength.pct(100))
+                .pb(Tokens.SPACE_4)
+                .children(
+                    Demo.tile("Coastal light")
+                        .fontSize(range.scale(CssLength.px(20), CssLength.px(32), CssLength.px(38)))
+                        .px(range.scale(CssLength.px(12), CssLength.px(24), CssLength.px(18))),
+                    p().text("Notes from the shore")
+                        .fontSize(viewport.scale(CssLength.px(14), CssLength.px(18)))))
+        .code(
+            "var range = FluidRange.container(px(320), px(440), px(560));",
+            "title.fontSize(range.scale(px(20), px(32), px(38)))",
+            "    .px(range.scale(px(12), px(24), px(18)));",
+            "caption.fontSize(FluidRange.viewport(px(600), px(1200)).scale(px(14), px(18)));");
   }
 
   private static Demo grid() {

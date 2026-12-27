@@ -18,6 +18,35 @@ class LayoutIT {
 
   @BrowserTest
   @DisplayName(
+      "fluid sizes hit their anchors and interpolate separately for container and viewport")
+  void fluidSizes(Session session) {
+    session.open("/layout/");
+    var title = session.text("Coastal light");
+    var caption = session.text("Notes from the shore");
+    var frame = title.locator("..");
+    for (var sample :
+        new double[][] {
+          {280, 20, 12}, {320, 20, 12}, {380.5, 26.05, 18.05}, {440, 32, 24},
+          {500, 35, 21}, {560, 38, 18}, {600, 38, 18}, {320, 20, 12}
+        }) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+      assertThat(fontSize(title))
+          .as("headline at %s", sample[0])
+          .isCloseTo(sample[1], within(0.05));
+      var padding =
+          Session.number(
+              title.evaluate("el => parseFloat(getComputedStyle(el).paddingInlineStart)"));
+      assertThat(padding).as("inset at %s", sample[0]).isCloseTo(sample[2], within(0.05));
+      assertThat(fontSize(caption)).isCloseTo(18, within(0.05));
+    }
+    session.width(900);
+    assertThat(fontSize(caption)).isCloseTo(16, within(0.05));
+    session.width(Session.PHONE_WIDTH);
+    assertThat(fontSize(caption)).isCloseTo(14, within(0.05));
+  }
+
+  @BrowserTest
+  @DisplayName(
       "a responsive grid keeps the same panels and restores their own display after resizing")
   void responsiveGrid(Session session) {
     session.open("/layout/");

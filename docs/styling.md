@@ -128,6 +128,34 @@ Elements.div()
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
 
+### Match sizes at reference widths
+
+When matching a design at several widths, give `FluidRange` the widths once.
+Call `scale` with one value per width for each property. At a 30rem container
+width the headline below is 2rem and each side has 1.5rem of padding.
+Halfway from 30rem to 50rem the headline reaches 2.25rem while the padding
+decreases to 1.25rem.
+
+```java
+var range = FluidRange.container(rem(20), rem(30), rem(50));
+Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE))
+    .child(Elements.h2("Coastal light")
+        .fontSize(range.scale(rem(1.25), rem(2), rem(2.5)))
+        .px(range.scale(rem(0.75), rem(1.5), rem(1))));
+```
+
+`container` measures the nearest eligible ancestor using `100cqi`. A named
+container farther up the tree cannot override a nearer eligible container.
+Without one, CSS uses the small viewport inline size. For a size that always
+follows the dynamic viewport width, use `FluidRange.viewport` instead.
+
+Each interval contributes a clamped linear change. Values stay at the
+endpoints beyond the range. Widths must be nonnegative and strictly increasing
+after CSS rounding. Use one unit for widths and values (`px`, `rem` or `em`).
+Use `rem` to follow the reader's root font size. An `em` depends on the property
+being set. For arbitrary expressions or tokens, `CssLength.fluid` accepts the
+three arguments of a CSS `clamp()` directly.
+
 ### Derive a text style
 
 Start with `Typography.empty()` to inherit the surrounding font, or choose a family.

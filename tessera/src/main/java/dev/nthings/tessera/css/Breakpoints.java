@@ -1,11 +1,9 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /// A reusable partition of one container's inline size into named modes. Each boundary belongs to
 /// the mode that starts there, including at fractional widths. The order is the order of [#at]
@@ -29,12 +27,11 @@ import java.util.regex.Pattern;
 /// container. Put shared declarations outside the responsive callback.
 @CheckReturnValue
 public final class Breakpoints<M extends Enum<M>> {
-  private static final Pattern LENGTH = Pattern.compile("([0-9]+(?:\\.[0-9]+)?)(px|em|rem)");
   private final Container container;
   private final List<M> modes;
-  private final List<Boundary> boundaries;
+  private final List<LengthLiteral> boundaries;
 
-  private Breakpoints(Container container, List<M> modes, List<Boundary> boundaries) {
+  private Breakpoints(Container container, List<M> modes, List<LengthLiteral> boundaries) {
     this.container = container;
     this.modes = List.copyOf(modes);
     this.boundaries = List.copyOf(boundaries);
@@ -56,16 +53,12 @@ public final class Breakpoints<M extends Enum<M>> {
     if (modes.contains(Objects.requireNonNull(mode))) {
       throw new IllegalArgumentException("Duplicate breakpoint mode: " + mode);
     }
-    var next = Boundary.of(minimum);
+    var next = LengthLiteral.of(minimum);
+    if (next.value().signum() <= 0) {
+      throw new IllegalArgumentException("Expected a positive breakpoint: " + minimum.toCss());
+    }
     if (!boundaries.isEmpty()) {
-      var last = boundaries.getLast();
-      if (!last.unit.equals(next.unit) || last.value.compareTo(next.value) >= 0) {
-        throw new IllegalArgumentException(
-            "Breakpoints must increase in the same unit: "
-                + last.length.toCss()
-                + " then "
-                + minimum.toCss());
-      }
+      next.requireAfter(boundaries.getLast());
     }
     var names = new ArrayList<>(modes);
     names.add(mode);
@@ -91,14 +84,14 @@ public final class Breakpoints<M extends Enum<M>> {
       return atLeast(mode);
     }
     return index == 0
-        ? container.below(boundaries.getFirst().length)
-        : container.between(boundaries.get(index - 1).length, boundaries.get(index).length);
+        ? container.below(boundaries.getFirst().length())
+        : container.between(boundaries.get(index - 1).length(), boundaries.get(index).length());
   }
 
   /// Matches this mode and all wider modes.
   public Condition.Query atLeast(M mode) {
     int index = indexOf(mode);
-    return container.atLeast(index == 0 ? CssLength.zero() : boundaries.get(index - 1).length);
+    return container.atLeast(index == 0 ? CssLength.zero() : boundaries.get(index - 1).length());
   }
 
   /// Matches all narrower modes. Throws for the first mode, which has no narrower range.
@@ -107,7 +100,7 @@ public final class Breakpoints<M extends Enum<M>> {
     if (index == 0) {
       throw new IllegalArgumentException("No mode below " + mode);
     }
-    return container.below(boundaries.get(index - 1).length);
+    return container.below(boundaries.get(index - 1).length());
   }
 
   private int indexOf(M mode) {
@@ -116,19 +109,5 @@ public final class Breakpoints<M extends Enum<M>> {
       throw new IllegalArgumentException("Unknown breakpoint mode: " + mode);
     }
     return index;
-  }
-
-  private record Boundary(CssLength length, BigDecimal value, String unit) {
-    static Boundary of(CssLength length) {
-      var matcher = LENGTH.matcher(length.toCss());
-      if (matcher.matches()) {
-        var value = new BigDecimal(Objects.requireNonNull(matcher.group(1)));
-        if (value.signum() > 0) {
-          return new Boundary(length, value, Objects.requireNonNull(matcher.group(2)));
-        }
-      }
-      throw new IllegalArgumentException(
-          "Expected a positive px, em or rem breakpoint: " + length.toCss());
-    }
   }
 }

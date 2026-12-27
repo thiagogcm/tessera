@@ -69,8 +69,8 @@ Elements.section().theme(compact).child(Button.of("Run"));
 scope.root(s -> s.theme(compact));
 ```
 
-`theme` checks the theme's contrast before writing any declarations. A failure throws
-`IllegalArgumentException` with the diagnostics. The rule sets all tokens in the supplied
+The page or live render that uses the theme checks its contrast and reports a failure at
+the element or scope that sets it. The rule sets all tokens in the supplied
 theme so aliases and spacing formulas resolve on this container. Nested components inherit
 the values. Siblings keep the surrounding theme. Reuse the same theme for repeated panels.
 As with other styles, identical finished rules share CSS.

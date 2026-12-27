@@ -39,7 +39,7 @@ final class PageCompiler {
       PageDocument document, Theme theme, ScopeBlock documentStyles, OutputMode outputMode) {
     var page =
         prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
-    page.styles().registerDocument(documentStyles);
+    page.styles().registerDocument(documentStyles, Compiler::requireContrast);
     var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();
     var assets = List.<Asset>of();

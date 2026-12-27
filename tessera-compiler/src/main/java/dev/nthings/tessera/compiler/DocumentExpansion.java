@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -37,7 +38,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
   private final DocumentPass assembly;
 
   DocumentExpansion(DocumentPass assembly, StyleSheet styles) {
-    super(styles, ViewScope.ROOT);
+    super(styles, ViewScope.ROOT, ThemeContrast::check);
     this.assembly = assembly;
   }
 

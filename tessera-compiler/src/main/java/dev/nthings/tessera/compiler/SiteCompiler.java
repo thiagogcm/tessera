@@ -69,7 +69,7 @@ final class SiteCompiler {
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
-    sharedStyles.registerDocument(documentStyles);
+    sharedStyles.registerDocument(documentStyles, Compiler::requireContrast);
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
     for (var page : pages) {

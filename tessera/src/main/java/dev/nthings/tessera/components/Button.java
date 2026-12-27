@@ -22,7 +22,7 @@ import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 import org.jspecify.annotations.Nullable;
 
 /// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, IntoElement...)]
@@ -234,7 +234,7 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
     switch (variant) {
       case SOLID, TINTED -> style.opacity(0.92);
       case OUTLINE, GHOST ->
-          style.bg(tone == Tone.NEUTRAL ? Tokens.SURFACE_SUBTLE : Tint.BUTTON_HOVER.fill(tone));
+          style.bg(tone == Tone.NEUTRAL ? Tokens.SURFACE_SUBTLE : Tints.BUTTON_HOVER.fill(tone));
     }
   }
 }

@@ -18,9 +18,9 @@ import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
+import dev.nthings.tessera.internal.components.Tints;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
-import dev.nthings.tessera.internal.css.Tint;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -180,7 +180,7 @@ public final class Section extends BuiltinComponent
           sectionEl
               .p(Tokens.SPACE_6)
               .rounded(Tokens.RADIUS_XL)
-              .bg(Tint.SECTION.fill(Tone.ACCENT))
+              .bg(Tints.SECTION.fill(Tone.ACCENT))
               .border(Border.hairline(Tokens.ACCENT_PRIMARY));
     }
 

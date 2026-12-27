@@ -1,6 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.core.TagElement;
+import java.util.function.BiConsumer;
 
 /// Fluent, typed styling shared by element builders and [Declarations]. Each method writes one
 /// declaration (or a small fixed group) and returns the receiver; it takes the value category its
@@ -15,8 +16,8 @@ import dev.nthings.tessera.core.TagElement;
 ///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
-///   [#overflow(Overflow)] (and `overflowX`/`overflowY`), [#container(Container)] and
-///   `containerNone`, [#contentVisibilityAuto(CssLength)].
+///   [#objectPosition], [#overflow(Overflow)] (and `overflowX`/`overflowY`),
+///   [#container(Container)] and `containerNone`, [#contentVisibilityAuto(CssLength)].
 /// - Box: padding `p`/`px`/`py`/`pt`/`pb`/`ps`/`pe`, margin `m`/`mx`/`my`/`mt`/`mb`/`ms`/`me`,
 ///   `bg`/`background`, [#border(Border)] and its sides (`borderBlockStart`, `borderBlockEnd`,
 ///   `borderInlineStart`, `borderInlineEnd`), `borderColor`, `rounded`, `shadow`, `outline`,
@@ -81,17 +82,28 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// Runs `styles` on declarations that apply only while `condition` holds: a [State] such as
   /// [State#HOVER] (a nested `&:hover:not(:where(:disabled))` rule), a state of an enclosing
   /// [Group] such as `row.state(State.HOVER)`, a [Media] feature such as [Media#MOTION_SAFE], or a
-  /// query of a [Container]. Calling again with an equal condition extends the same rules, and
-  /// `styles` may call `on` again to nest conditions.
+  /// query of a [Container]. Calling again with an equal condition extends the same rules, except
+  /// for a container query with another one written in between. `styles` may call `on` again to
+  /// nest conditions.
   ///
   /// Conditional rules nest in the rule of the style they are written on, after its plain
   /// declarations, in a fixed order whatever the call order: container queries, states in [State]
   /// order, group states in the same order, media features, then the starting style. So `ACTIVE`
   /// beats `HOVER`, and a state, which adds the specificity of its pseudo-class, beats every
   /// container query, group state and media feature. Two container queries that hold at once apply
-  /// in the order they were written.
+  /// in the order they were written, including after [#responsive].
   default SELF on(Condition condition, StyleBlock styles) {
     styles.configure(StyleTarget.declarations(this).nested(condition));
+    return self();
+  }
+
+  /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
+  /// Each block uses the exclusive query from [Breakpoints#only].
+  default <M extends Enum<M>> SELF responsive(
+      Breakpoints<M> sizes, BiConsumer<M, Declarations> rules) {
+    for (var mode : sizes.modes()) {
+      on(sizes.only(mode), nested -> rules.accept(mode, nested));
+    }
     return self();
   }
 

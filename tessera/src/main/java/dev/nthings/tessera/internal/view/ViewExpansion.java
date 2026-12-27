@@ -48,7 +48,9 @@ public abstract class ViewExpansion<M> {
 
   protected ViewExpansion(StyleSheet styles, ViewScope scope) {
     this.styles = styles;
-    this.root = new ExpansionContext(scope, state, Location.ROOT, null, TagName.Namespace.HTML);
+    this.root =
+        new ExpansionContext(
+            scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
   }
 
   protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
@@ -61,7 +63,10 @@ public abstract class ViewExpansion<M> {
       default ->
           switch (AuthoringAccess.portable(node)) {
             case PortableNode.Empty _ -> new ViewNode.Empty<>();
-            case PortableNode.Text(var text) -> new LinkedNode.Text<>(text);
+            case PortableNode.Text(var text) -> {
+              ViewValidation.checkFrameText(text, context.frame(), state);
+              yield new LinkedNode.Text<>(text);
+            }
             case PortableNode.Place(var identity) -> placed(identity, context);
             case PortableNode.Keyed(var key, var content) ->
                 keyed(key, context, child -> expandPortable(content, child));
@@ -159,7 +164,7 @@ public abstract class ViewExpansion<M> {
               + " builds",
           "Implement the scope as a named class or record, or override scopeName().");
     }
-    var scopeKey =
+    var registered =
         styles.registerScope(
             name,
             block ->
@@ -170,9 +175,10 @@ public abstract class ViewExpansion<M> {
                       scope.configureScope(block);
                       return block;
                     }));
-    var tag = host.apply(child);
+    var hosted = child.withScopedColumns(registered.placesContent());
+    var tag = host.apply(registered.placesRoot() ? hosted.withFrame(null) : hosted);
     var attributes = new LinkedHashMap<>(tag.attributes());
-    attributes.put("data-scope", scopeKey);
+    attributes.put("data-scope", registered.key());
     attributes.put("data-scope-id", scopeId);
     return new ViewNode.Group<>(
         null, name, child.location(), List.of(tag.withAttributes(attributes)));
@@ -325,7 +331,12 @@ public abstract class ViewExpansion<M> {
     var references = element.idReferences;
     var owner = keyOwner(refs);
     var childContext =
-        (owner == null ? context : context.withKeyOwner(owner)).withNamespace(tagName.namespace());
+        (owner == null ? context : context.withKeyOwner(owner))
+            .withNamespace(tagName.namespace())
+            .withFrame(
+                !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
+                    ? location
+                    : null);
     var children = children(element.children, childContext, this::expandPortable);
     children.addAll(extra.apply(childContext));
     var node =
@@ -339,6 +350,9 @@ public abstract class ViewExpansion<M> {
             live,
             element.initial,
             companion);
+    if (context.frame() != null) {
+      ViewValidation.checkFrameChild(node, style, state);
+    }
     if (tagName == HtmlTag.IMG) {
       ViewValidation.checkImage(node, style, element.unknownDimensions, state);
     }

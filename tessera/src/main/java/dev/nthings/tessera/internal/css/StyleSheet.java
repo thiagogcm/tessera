@@ -95,17 +95,22 @@ public final class StyleSheet {
     return className;
   }
 
+  /// Compiler-facing: a registered scope. `key` is its `data-scope` value, and `placesRoot` and
+  /// `placesContent` are those of its [CssAccess.ScopeRules].
+  public record RegisteredScope(String key, boolean placesRoot, boolean placesContent) {}
+
   /// Compiler-facing: registers the styles of a scope named `scopeName`, which `configure` writes
-  /// into a fresh `ScopeStyle`, and returns its `data-scope` value, `<scopeName>-<hash>`, where the
-  /// hash is structural, so a scope already registered here is not serialized again. Identical
-  /// scopes share one `@scope` block, and stylesheets from different pages merge without conflicts.
-  /// A scope without scoped styles keeps the bare (sanitized) name as its scope boundary. Throws
-  /// IllegalArgumentException if `scopeName` is empty.
-  public String registerScope(String scopeName, ScopeBlock configure) {
+  /// into a fresh `ScopeStyle`. Its key is `<scopeName>-<hash>`, where the hash is structural, so a
+  /// scope already registered here is not serialized again. Identical scopes share one `@scope`
+  /// block, and stylesheets from different pages merge without conflicts. A scope without scoped
+  /// styles keeps the bare (sanitized) name as its scope boundary. Throws IllegalArgumentException
+  /// if `scopeName` is empty.
+  public RegisteredScope registerScope(String scopeName, ScopeBlock configure) {
     var safeType = Fnv1a64.sanitizeIdentifier(scopeName);
-    var body = CssAccess.get().scope(configure, this::registerKeyframes);
+    var scope = CssAccess.get().scope(configure, this::registerKeyframes);
+    var body = scope.body();
     if (body == null) {
-      return safeType;
+      return new RegisteredScope(safeType, false, false);
     }
     var scopeKey = safeType + "-" + body.hash();
     var selector = "[data-scope=\"" + scopeKey + "\"]";
@@ -113,14 +118,14 @@ public final class StyleSheet {
         selector,
         COMPONENTS,
         () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
-    return scopeKey;
+    return new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
   }
 
   /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a
   /// fresh `ScopeStyle` whose root is the `<html>` element. They stay outside every scope, in the
   /// base layer, so component and element styles win over them.
   public void registerDocument(ScopeBlock configure) {
-    var body = CssAccess.get().scope(configure, this::registerKeyframes);
+    var body = CssAccess.get().scope(configure, this::registerKeyframes).body();
     if (body != null) {
       register("document-" + body.hash(), BASE, body.css());
     }

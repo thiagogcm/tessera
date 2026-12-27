@@ -21,7 +21,16 @@ public final class TagData {
   /// Attributes whose URL a browser navigates to or loads: a script URL there runs, and an id
   /// written there would become a URL that skips the URL checks.
   public static final Set<String> URL_ATTRIBUTES =
-      Set.of("href", "xlink:href", "src", "action", "formaction", "poster", "data");
+      Set.of(
+          "href",
+          "xlink:href",
+          "src",
+          "srcset",
+          "imagesrcset",
+          "action",
+          "formaction",
+          "poster",
+          "data");
 
   public final TagName tag;
   public final @Nullable SourceLocation source;

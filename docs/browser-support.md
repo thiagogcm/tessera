@@ -18,6 +18,8 @@ Where an enhancement is not yet available in an engine, output degrades to usabl
 
 At the Playwright browser builds pinned in [pom.xml](../pom.xml), Firefox lacks the features above. Scroll-driven animations, `field-sizing`, `sibling-index()`, anchor positioning, `@starting-style`, invoker commands, `linear()` easings (compiled springs), cross-document view transitions, scripts that block rendering, and `content-visibility: auto` work in both engines.
 
+When a reader follows a link to another page of the site, Firefox logs `Skipped ViewTransition due to document being hidden` in the console. The browser reports the [page it leaves](https://github.com/w3c/csswg-drafts/issues/13726), and the transition still runs.
+
 Firefox ignores `::details-content` in the scope of a component. `Accordion` therefore opens there without its height transition. To style that pseudo-element yourself, select it in the [document styles](styling.md#style-what-no-component-owns) instead.
 
 Verify pages that rely on progressive enhancements in both Chromium and Firefox using the [browser verification suite](development.md#browser-verification).

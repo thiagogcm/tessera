@@ -101,6 +101,20 @@ public final class Shell {
 
   private record Bar(String path, SearchPalette search) implements Scope {
     private static final Container FRAME = Container.named("bar", Container.Type.INLINE_SIZE);
+
+    private enum Header {
+      WRAPPED,
+      TIGHT,
+      COMPACT,
+      FULL
+    }
+
+    private static final Breakpoints<Header> WIDTHS =
+        Breakpoints.of(FRAME, Header.WRAPPED)
+            .at(rem(20), Header.TIGHT)
+            .at(rem(24), Header.COMPACT)
+            .at(rem(42), Header.FULL);
+
     private static final GridAreas COMPACT = GridAreas.of("brand tools", "links links");
 
     @Override
@@ -154,9 +168,9 @@ public final class Shell {
                               new CssImage.Stop(CssColor.transparent(), rem(0.5)),
                               new CssImage.Stop(CssColor.transparent(), CssLength.pct(100)))))
           .select(":scope .tools", s -> s.flex().itemsCenter().gap(rem(0.5)).ms(CssLength.auto()))
-          .on(FRAME.below(rem(42)), narrow -> narrow.select(":scope .roomy", s -> s.hidden()))
+          .on(WIDTHS.below(Header.FULL), narrow -> narrow.select(":scope .roomy", s -> s.hidden()))
           .on(
-              FRAME.below(rem(24)),
+              WIDTHS.below(Header.COMPACT),
               phone ->
                   phone
                       .select(":scope > div", s -> s.gap(rem(0.625)))
@@ -166,7 +180,7 @@ public final class Shell {
                       .select(":scope .tools", s -> s.gap(zero())))
           // The links get a line of their own.
           .on(
-              FRAME.below(rem(20)),
+              WIDTHS.only(Header.WRAPPED),
               small ->
                   small
                       .select(
@@ -180,7 +194,7 @@ public final class Shell {
                       .select(":scope .brand", COMPACT.area("brand"))
                       .select(":scope .tools", COMPACT.area("tools"))
                       .select(":scope nav", COMPACT.area("links")))
-          .on(FRAME.atLeast(rem(42)), roomy -> roomy.select(":scope .narrow", s -> s.hidden()));
+          .on(WIDTHS.only(Header.FULL), roomy -> roomy.select(":scope .narrow", s -> s.hidden()));
     }
 
     @Override

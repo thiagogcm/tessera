@@ -41,6 +41,32 @@ public record Reading(
   private static final CssLength INDEX_WIDTH = rem(52);
   static final CssLength OUTLINE_WIDTH = rem(68);
 
+  private enum Columns {
+    STACKED,
+    INDEX,
+    BOTH
+  }
+
+  private static final Breakpoints<Columns> WIDTHS =
+      Breakpoints.of(FRAME, Columns.STACKED)
+          .at(INDEX_WIDTH, Columns.INDEX)
+          .at(OUTLINE_WIDTH, Columns.BOTH);
+  private static final CssLength GAP =
+      FluidRange.container(rem(50), rem(100)).scale(rem(2), rem(4));
+  private static final ResponsiveGrid GUIDE =
+      ResponsiveGrid.of(
+          WIDTHS,
+          mode ->
+              switch (mode) {
+                case STACKED -> GridTemplate.of("index", "outline", "article");
+                case INDEX ->
+                    GridTemplate.of("index outline", "index article")
+                        .columns(rem(12.5), GridTrack.flexible());
+                case BOTH ->
+                    GridTemplate.of("index article outline")
+                        .columns(rem(12.5), GridTrack.flexible(), rem(14));
+              });
+
   /// Firefox ignores ::details-content in @scope. Each disclosure becomes a visible sidebar when
   /// its column fits, without losing its native open state on a narrow screen.
   public static void document(ScopeStyle document) {
@@ -60,8 +86,6 @@ public record Reading(
 
   @Override
   public void configureScope(ScopeStyle scope) {
-    var guide = GridAreas.of("index outline", "index article");
-    var spread = guide.reflow("index article outline");
     scope
         .root(s ->
             s.container(FRAME)
@@ -74,15 +98,21 @@ public record Reading(
                     .gridColumns(TrackList.of(GridTrack.flexible()))
                     .rowGap(rem(1.5))
                     .styles(Look.column()))
+        .select(":scope > .frame.indexed", s -> s.styles(GUIDE).colGap(GAP))
+        .select(":scope .index", GUIDE.area("index"))
+        .select(":scope .frame.indexed .text", GUIDE.area("article"))
+        .select(":scope .frame.indexed .contents", GUIDE.area("outline"))
         .select(":scope .text", s -> s.minInlineSize(zero()))
         .select(":scope .title", s -> s.mb(rem(2.25)).maxInlineSize(rem(46)).overflowWrapAnywhere())
         .select(":scope > .frame:not(.indexed) .text", s -> s.fontSize(rem(1.125)).lineHeight(1.65))
         .select(":scope .contents:not(:has(nav))", s -> s.hidden())
         .on(
-            FRAME.below(INDEX_WIDTH),
+            WIDTHS.only(Columns.STACKED),
             small ->
                 small
-                    .select(":scope .index:has(+ .contents nav)", s -> s.mb(rem(-0.875)))
+                    .select(":scope > .frame.indexed", s -> s.rowGap(zero()))
+                    .select(":scope .frame.indexed .text", s -> s.mt(rem(1.5)))
+                    .select(":scope .index:has(+ .contents nav)", s -> s.mb(rem(0.625)))
                     .select(
                         ":scope .index > nav",
                         s -> s.maxBlockSize(CssLength.dvh(55)).overflowY(Overflow.AUTO)))
@@ -113,15 +143,9 @@ public record Reading(
                     .fontWeight(680)
                     .shadow(Shadow.inset(zero(), zero(), zero(), Look.SIGNAL_LINE).offsetX(px(3))))
         .on(
-            FRAME.atLeast(INDEX_WIDTH),
+            WIDTHS.atLeast(Columns.INDEX),
             medium ->
                 medium
-                    .select(
-                        ":scope > .frame.indexed",
-                        s ->
-                            s.gridAreas(guide)
-                                .gridColumns(TrackList.of(rem(12.5), GridTrack.flexible()))
-                                .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
                     .select(
                         ":scope .index",
                         s ->
@@ -138,25 +162,16 @@ public record Reading(
                                 .px(rem(0.75))
                                 .mb(rem(0.75))
                                 .fontWeight(680))
-                    .select(":scope .index", guide.area("index"))
-                    .select(":scope .frame.indexed .text", guide.area("article"))
-                    .select(":scope .frame.indexed .contents", guide.area("outline"))
                     .select(":scope .index ul", s -> s.pt(zero())))
         .on(
-            FRAME.atLeast(OUTLINE_WIDTH),
+            WIDTHS.only(Columns.BOTH),
             wide ->
                 wide.select(
-                        ":scope > .frame",
+                        ":scope > .frame:not(.indexed)",
                         s ->
                             s.gridColumns(TrackList.of(GridTrack.minmax(zero(), rem(45)), rem(14)))
                                 .justifyCenter()
-                                .colGap(CssLength.fluid(rem(2), CssLength.cqi(4), rem(4))))
-                    .select(
-                        ":scope > .frame.indexed",
-                        s ->
-                            s.gridAreas(spread)
-                                .gridColumns(
-                                    TrackList.of(rem(12.5), GridTrack.flexible(), rem(14))))
+                                .colGap(GAP))
                     .select(
                         ":scope > .frame:not(:has(.contents nav)):not(.indexed)",
                         s -> s.gridColumns(TrackList.of(GridTrack.minmax(zero(), rem(45)))))

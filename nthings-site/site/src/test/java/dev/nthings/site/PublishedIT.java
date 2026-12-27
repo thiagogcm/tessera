@@ -62,6 +62,22 @@ class PublishedIT {
       assertThat(week.getAttribute("aria-valuetext")).contains("adf4j", "otlp4j");
 
       page.navigate(base + "/projects/otlp4j/transport/");
+      for (int width : new int[] {390, 980, 1440, 390}) {
+        page.setViewportSize(width, 844);
+        var index = page.locator(".frame.indexed > .index").boundingBox();
+        var contents = page.locator(".frame.indexed > .contents").boundingBox();
+        var text = page.locator(".frame.indexed > .text").boundingBox();
+        if (width == 390) {
+          assertThat(index.y + index.height).isLessThanOrEqualTo(contents.y);
+        } else {
+          assertThat(index.x + index.width).isLessThan(text.x);
+        }
+        if (width < 1440) {
+          assertThat(contents.y + contents.height).isLessThan(text.y);
+        } else {
+          assertThat(text.x + text.width).isLessThan(contents.x);
+        }
+      }
       var outline = page.locator("details.outline");
       outline.locator("summary").press("Enter");
       var destination = outline.locator("a").first();

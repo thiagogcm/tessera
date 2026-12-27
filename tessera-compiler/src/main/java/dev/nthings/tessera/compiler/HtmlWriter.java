@@ -299,7 +299,10 @@ final class HtmlWriter {
             out.append('\n');
           }
           if (tag.tag() == HtmlTag.STYLE) {
-            writeStyleText(tag.children(), out);
+            // The closing sequence may span text nodes or fragments.
+            var css = new StringBuilder();
+            writeStyleText(tag.children(), css);
+            out.append(escapeStyle(css.toString()));
           } else {
             for (var child : tag.children()) {
               writeNode(child, out);
@@ -336,7 +339,7 @@ final class HtmlWriter {
   private static void writeStyleText(List<LinkedNode<String>> nodes, StringBuilder out) {
     for (var node : nodes) {
       switch (node) {
-        case Text(var content) -> out.append(escapeStyle(content));
+        case Text(var content) -> out.append(content);
         case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
         default -> writeNode(node, out);
       }

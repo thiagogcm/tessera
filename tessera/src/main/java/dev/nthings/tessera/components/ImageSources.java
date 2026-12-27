@@ -49,6 +49,12 @@ public final class ImageSources {
     this.sizes = sizes;
   }
 
+  /// One file for a picture source without resolution variants.
+  public static ImageSources single(String src) {
+    checkUrl(src);
+    return new ImageSources(new StringJoiner(", ").add(src), null);
+  }
+
   /// Width descriptors with an authored HTML `sizes` expression. Supply one candidate per distinct
   /// width. The sizes describe the width at which the browser draws the whole image: the slot
   /// width, or more when a crop such as [dev.nthings.tessera.css.ImageFocus#crop] hides the sides.

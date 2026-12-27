@@ -53,8 +53,15 @@ final class Palette {
 
   static void frameworks(ComponentStyle<ContentTabs> scope) {
     tabs(scope);
-    scope.part(ContentTabs.TAB, s -> s
-        .flexCol().itemsCenter().gap(CssLength.rem(0.625)).inlineSize(CssLength.rem(5)));
+    scope
+        .part(ContentTabs.TAB_LIST, s -> s.css("flex-wrap", "nowrap")
+            .px(CssLength.zero()).gap(CssLength.rem(1.5)))
+        .part(ContentTabs.TAB, s -> s.flexCol().itemsCenter()
+            .fontSize(CssLength.rem(1)).lineHeight(1.5)
+            .gap(CssLength.rem(0.75)).inlineSize(CssLength.rem(4.5)))
+        .on(HomePage.WIDTHS.only(HomePage.Width.PHONE), phone -> phone
+            .part(ContentTabs.TAB_LIST, s -> s.gap(CssLength.rem(1)))
+            .part(ContentTabs.TAB, s -> s.inlineSize(CssLength.rem(3.25))));
   }
 
   static void categories(ComponentStyle<ContentTabs> scope) {

@@ -20,9 +20,13 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridTemplate;
+import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
@@ -35,6 +39,18 @@ import org.jspecify.annotations.Nullable;
 /// Marketing homepage body: hero through sponsors.
 final class HomePage implements DocumentComponent {
   private static final Container PAGE = Container.named("astro", Container.Type.INLINE_SIZE);
+  enum Width { PHONE, TABLET, DESKTOP }
+
+  static final Breakpoints<Width> WIDTHS = Breakpoints.of(PAGE, Width.PHONE)
+      .at(CssLength.rem(48), Width.TABLET)
+      .at(CssLength.rem(64), Width.DESKTOP);
+
+  private static final ResponsiveGrid EXAMPLE = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
+    case PHONE -> GridTemplate.of("preview", "source");
+    case TABLET, DESKTOP -> GridTemplate.of("source preview")
+        .columns(GridTrack.minmax(CssLength.zero(), GridTrack.fr(2)), GridTrack.flexible());
+  });
+
   private final Ui ui;
   private final Chrome chrome;
 
@@ -76,8 +92,8 @@ final class HomePage implements DocumentComponent {
                 .styles(Layout.center(CssLength.rem(46)))
                 .styles(Layout.stack(CssLength.rem(1.25)))
                 .itemsCenter()
-                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(1.5)))
-                .on(PAGE.atLeast(CssLength.rem(64)), s -> s.gap(CssLength.rem(2)))
+                .on(WIDTHS.atLeast(Width.TABLET), s -> s.gap(CssLength.rem(1.5)))
+                .on(WIDTHS.only(Width.DESKTOP), s -> s.gap(CssLength.rem(2)))
                 .children(
                     a("https://astro.build/blog/astro-750/")
                         .attr("class", "announce")
@@ -133,9 +149,12 @@ final class HomePage implements DocumentComponent {
   }
 
   private static TagElement cardGrid(CssLength gap) {
-    return div().grid().gridColumns(TrackList.equal(1)).gap(gap)
-        .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gridColumns(TrackList.equal(2)))
-        .on(PAGE.atLeast(CssLength.rem(64)), s -> s.gridColumns(TrackList.equal(3)));
+    return div().grid().gap(gap)
+        .responsive(WIDTHS, (width, style) -> style.gridColumns(TrackList.equal(switch (width) {
+          case PHONE -> 1;
+          case TABLET -> 2;
+          case DESKTOP -> 3;
+        })));
   }
 
   private TagElement intro() {
@@ -151,7 +170,7 @@ final class HomePage implements DocumentComponent {
             cardGrid(CssLength.rem(2))
                 .attr("class", "intro-grid")
                 .mt(CssLength.rem(2))
-                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(3)).mt(CssLength.rem(3)))
+                .on(WIDTHS.atLeast(Width.TABLET), s -> s.gap(CssLength.rem(3)).mt(CssLength.rem(3)))
                 .children(
                     introPoint(
                         "gem-blue",
@@ -281,10 +300,16 @@ final class HomePage implements DocumentComponent {
             + "  <BuyButton id={product.id} client:load />\n"
             + "</ProductPageLayout>";
     return div()
-        .attr("class", "lockin-panel")
+        .styles(EXAMPLE)
+        .gap(CssLength.rem(1))
+        .mt(CssLength.rem(2.5))
+        .on(WIDTHS.only(Width.PHONE), s -> s.mt(CssLength.rem(0.5)))
         .children(
-            div().attr("class", "code-pane").child(CodeBlock.of(source).language("html").highlightLines(2, 12).plain()),
+            div().styles(EXAMPLE.area("source"))
+                .attr("class", "code-pane")
+                .child(CodeBlock.of(source).language("html").highlightLines(2, 12).plain()),
             div()
+                .styles(EXAMPLE.area("preview"))
                 .attr("class", "browser-frame")
                 .children(
                     div().attr("class", "browser-bar").children(span(), span(), span()),
@@ -322,7 +347,7 @@ final class HomePage implements DocumentComponent {
                     + " Astro with integrations."),
             cardGrid(CssLength.rem(0.5))
                 .mt(CssLength.rem(1))
-                .on(PAGE.atLeast(CssLength.rem(48)), s -> s.gap(CssLength.rem(1)))
+                .on(WIDTHS.atLeast(Width.TABLET), s -> s.gap(CssLength.rem(1)))
                 .children(
                     feature(
                         "tall",
@@ -443,18 +468,18 @@ final class HomePage implements DocumentComponent {
         .attr("class", "feature-card")
         .styles(Layout.stack(CssLength.zero()))
         .onlyIf(layout.equals("tall"), card -> card.rowSpan(2).justifyBetween())
-        .onlyIf(layout.equals("wide"), card -> card.on(PAGE.atLeast(CssLength.rem(48)),
+        .onlyIf(layout.equals("wide"), card -> card.on(WIDTHS.atLeast(Width.TABLET),
             s -> s.colSpan(2).grid().gridColumns(TrackList.equal(2))))
         .children(
             div()
                 .p(CssLength.rem(1))
-                .on(PAGE.atLeast(CssLength.rem(48)), body -> body.p(CssLength.rem(1.5)))
+                .on(WIDTHS.atLeast(Width.TABLET), body -> body.p(CssLength.rem(1.5)))
                 .children(
                     h3().child(a(href).text(title)),
                     p(description)
                         .fontSize(CssLength.rem(0.875))
                         .lineHeight(1.43)
-                        .on(PAGE.atLeast(CssLength.rem(64)),
+                        .on(WIDTHS.only(Width.DESKTOP),
                             text -> text.fontSize(CssLength.rem(1)).lineHeight(1.5))),
             media);
   }

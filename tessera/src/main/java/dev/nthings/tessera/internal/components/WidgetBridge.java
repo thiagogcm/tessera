@@ -66,11 +66,16 @@ public final class WidgetBridge {
 
   /// What a result shows, compared by value: a result that changes position keeps its identity.
   public record SearchLink(String group, SearchPalette.Item item) {
-    /// Match the model even when a custom result omits or decorates a field.
-    public String searchText() {
-      return Stream.of(group, item.title(), item.description(), item.badge())
+    /// The accessible name, the same whether the default layout or a slot renders the result.
+    public String name() {
+      return Stream.of(item.title(), item.description(), item.badge())
           .filter(Objects::nonNull)
           .collect(Collectors.joining(" "));
+    }
+
+    /// Match the model even when a custom result omits or decorates a field.
+    public String searchText() {
+      return group + " " + name();
     }
   }
 

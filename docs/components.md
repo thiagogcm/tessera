@@ -200,7 +200,7 @@ var palette = SearchPalette.of()
     .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
 ```
 
-Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link retains its title as its accessible name. Searchable text is public in the generated page.
+Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
 `resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 

@@ -1,6 +1,8 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import java.util.EnumSet;
+import java.util.List;
 
 /// A named group whose state its descendants style themselves by: mark an element with
 /// `TagElement.group(Group)`, then give a descendant styles for one of its states, such as
@@ -27,7 +29,14 @@ public record Group(String name) {
   /// Matches while an enclosing element marked with this group is in `state`, such as
   /// `:where(.g-row:hover:not(:where(:disabled))) &` for [State#HOVER].
   public Condition state(State state) {
-    return new GroupState(this, state);
+    return new GroupState(this, List.of(state));
+  }
+
+  /// Matches when any listed state holds on this group. Equivalent sets share one rule, ordered by
+  /// the last state in [State] declaration order. For example, `row.anyOf(State.HOVER,
+  /// State.FOCUS_WITHIN)` covers pointer and keyboard interaction.
+  public Condition anyOf(State first, State... others) {
+    return new GroupState(this, List.copyOf(EnumSet.of(first, others)));
   }
 
   /// The class that marks an element as part of this group, such as `g-row`.

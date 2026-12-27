@@ -556,10 +556,11 @@ Elements.li()
     .group(row)
     .child(Elements.button()
         .opacity(0)
-        .on(row.state(State.HOVER), s -> s.opacity(1))
-        .on(row.state(State.FOCUS_WITHIN), s -> s.opacity(1))
+        .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN), s -> s.opacity(1))
         .text("Rename"));
 ```
+
+`row.anyOf(...)` combines states in one selector. Reordering or repeating states reuses the same rule, ranked by its last state in declaration order. Use the same condition on several descendants to coordinate their response.
 
 `group(row)` adds the class `g-row`, and `row.state(State.HOVER)` emits `:where(.g-row:hover:not(:where(:disabled))) &`, so it works the same in static pages and live roots. A descendant matches while *any* enclosing element marked with the group is in the state, not only the nearest, so give nested groups distinct names. To style an element by the state of its descendants instead, use a `:has()` selector in a `ScopeStyle` rule.
 
@@ -644,6 +645,20 @@ sanitize CSS, validate property grammars or limit URLs.
 - `stylesheet` appends rules verbatim after typed selectors and before grouped queries.
   A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.
   The surrounding layer and scope still apply. In document styles the rules are global.
+
+### Coordinate properties
+
+Pass transitions in one call to keep separate durations, delays, and easings for each property.
+
+```java
+var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
+var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
+label.transition(ink, shift)
+    .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN),
+        s -> s.textColor(Tokens.ACCENT_TEXT).translate(Translation.x(CssLength.rem(0.375))));
+```
+
+Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
 
 ### Use spring transitions
 

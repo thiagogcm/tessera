@@ -206,6 +206,9 @@ final class MotionPage {
   }
 
   private static Demo groupStates() {
+    var engaged = FILE.anyOf(State.HOVER, State.FOCUS_WITHIN);
+    var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
+    var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
     var rows = div().flex().flexCol().gap(CssLength.rem(0.5)).maxInlineSize(CssLength.rem(28));
     for (var name : List.of("notes.md", "draft.md", "archive.zip")) {
       rows.child(
@@ -220,26 +223,32 @@ final class MotionPage {
                       .py(CssLength.rem(0.5)),
                   CssLength.rem(0.75))
               .children(
-                  span().text(name),
+                  span()
+                      .transition(ink, shift)
+                      .on(
+                          engaged,
+                          s ->
+                              s.textColor(Tokens.ACCENT_TEXT)
+                                  .translate(Translation.x(CssLength.rem(0.375))))
+                      .text(name),
                   button()
                       .ariaLabel("Rename " + name)
                       .opacity(0)
-                      .on(FILE.state(State.HOVER), s -> s.opacity(1))
-                      .on(FILE.state(State.FOCUS_WITHIN), s -> s.opacity(1))
+                      .on(engaged, s -> s.opacity(1))
                       .text("Rename")));
     }
     return Demo.of("group-states", "Group states")
         .summary(
             "Hover a row, or tab into it: its Rename button appears. The button is styled by the "
                 + "state of the row it sits in, with plain CSS and no script.")
-        .features(":where(.g-file:hover) &", ":focus-within")
+        .features(":where()", ":is()", ":focus-within", "transition-delay")
         .example(rows)
         .code(
             "var file = Group.named(\"file\");",
+            "var engaged = file.anyOf(State.HOVER, State.FOCUS_WITHIN);",
             "row.group(file);",
-            "rename.opacity(0)",
-            "    .on(file.state(State.HOVER), s -> s.opacity(1))",
-            "    .on(file.state(State.FOCUS_WITHIN), s -> s.opacity(1));");
+            "label.transition(ink, shift).on(engaged, highlight);",
+            "rename.opacity(0).on(engaged, s -> s.opacity(1));");
   }
 
   private static Demo containerQueries() {

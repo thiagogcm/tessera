@@ -213,6 +213,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);
   }
 
+  /// A nested grid inheriting the selected parent columns and their line names. Only lines inside
+  /// the placement are available to its children.
+  default SELF subgridColumns(GridPlacement placement) {
+    return grid().gridColumn(placement).gridColumns(TrackList.subgrid());
+  }
+
   /// Sets `display: grid` with rows inherited from the parent grid (`subgrid`), spanning
   /// `trackSpan` of the parent's rows. Throws IllegalArgumentException if `trackSpan` is below 1.
   default SELF subgridRows(int trackSpan) {

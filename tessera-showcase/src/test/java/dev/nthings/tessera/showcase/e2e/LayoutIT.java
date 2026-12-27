@@ -17,6 +17,42 @@ import org.junit.jupiter.api.DisplayName;
 class LayoutIT {
 
   @BrowserTest
+  @DisplayName("content frames align full, wide and nested content in both directions")
+  void frameAlignment(Session session) {
+    session.open("/layout/");
+    var intro = session.text("Opening paragraph");
+    var map = session.text("Trail map");
+    var photo = session.text("Ridge panorama");
+    var caption = session.text("Inset caption");
+    var frame = intro.locator("xpath=../..");
+    for (var direction : new String[] {"ltr", "rtl"}) {
+      frame.evaluate("(el, dir) => el.dir = dir", direction);
+      // Container width, reading measure and wide measure with a 16 to 28px fluid gutter.
+      for (var sample :
+          new double[][] {
+            {600, 260, 460}, {440, 260, 396}, {240, 208, 208}, {500.5, 260, 450.45}
+          }) {
+        frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+        var outer = Session.box(frame);
+        var start = outer.x + (outer.width - sample[1]) / 2;
+        assertInlineBox(intro, start, sample[1]);
+        assertInlineBox(caption, start, sample[1]);
+        assertInlineBox(caption.locator(".."), outer.x, outer.width);
+        assertInlineBox(map, outer.x + (outer.width - sample[2]) / 2, sample[2]);
+        assertInlineBox(
+            photo, direction.equals("ltr") ? start : outer.x, (outer.width + sample[1]) / 2);
+        assertThat(frame.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
+      }
+    }
+  }
+
+  private static void assertInlineBox(Locator item, double x, double width) {
+    var box = Session.box(item);
+    assertThat(box.x).as("left edge of %s", item).isCloseTo(x, within(0.1));
+    assertThat(box.width).as("width of %s", item).isCloseTo(width, within(0.1));
+  }
+
+  @BrowserTest
   @DisplayName(
       "fluid sizes hit their anchors and interpolate separately for container and viewport")
   void fluidSizes(Session session) {

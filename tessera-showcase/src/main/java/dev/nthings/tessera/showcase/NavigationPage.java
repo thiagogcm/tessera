@@ -13,6 +13,7 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.DocPager;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Grid;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.components.NavTabs;
 import dev.nthings.tessera.css.CssContent;
@@ -107,7 +108,7 @@ final class NavigationPage {
   private static Demo customDisclosure() {
     return Demo.of("custom-summary", "Custom disclosure")
         .summary(
-            "This unstyled accordion keeps the native marker and keyboard behavior. A slot adds the section code beside the title.")
+            "This unstyled accordion keeps the native marker and keyboard behavior. A slot adds a keyboard icon beside the title.")
         .features("Slot<String>", "unstyled", ":open")
         .example(
             Accordion.of()
@@ -115,7 +116,11 @@ final class NavigationPage {
                 .summaryContent(title ->
                     span()
                         .children(
-                            span("§ 01")
+                            Icon.stroked(
+                                    18,
+                                    Icon.rect(2, 5, 20, 14, 2),
+                                    Icon.path(
+                                        "M6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M9 15h6"))
                                 .ariaHidden(true)
                                 .textColor(Tokens.TEXT_MUTED)
                                 .me(Tokens.SPACE_3),
@@ -127,7 +132,7 @@ final class NavigationPage {
                 .item("Keyboard controls", "Press Enter or Space to open and close this section."))
         .code(
             "Accordion.of().unstyled()",
-            "    .summaryContent(title -> span().children(code, span(title)))",
+            "    .summaryContent(title -> span().children(keyboardIcon(), span(title)))",
             "    .scopeStyles(s -> s.part(Accordion.OPEN_SUMMARY, el -> el.fontWeight(700)));");
   }
 

@@ -213,6 +213,12 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.GRID_TEMPLATE_ROWS, tracks);
   }
 
+  /// A nested grid inheriting the selected parent columns and their line names. Only lines inside
+  /// the placement are available to its children.
+  default SELF subgridColumns(GridPlacement placement) {
+    return grid().gridColumn(placement).gridColumns(TrackList.subgrid());
+  }
+
   /// Sets `display: grid` with rows inherited from the parent grid (`subgrid`), spanning
   /// `trackSpan` of the parent's rows. Throws IllegalArgumentException if `trackSpan` is below 1.
   default SELF subgridRows(int trackSpan) {
@@ -327,6 +333,16 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// `object-fit`, for images and other replaced content.
   default SELF objectFit(ObjectFit fit) {
     return put(this, CssProperty.OBJECT_FIT, fit);
+  }
+
+  /// Sets the horizontal and vertical offsets of replaced content inside its box. Percentages align
+  /// a point in the image with the same point in the box. For a subject specified in source
+  /// coordinates use [ImageFocus#crop].
+  default SELF objectPosition(CssLength horizontal, CssLength vertical) {
+    if (horizontal.toCss().equals("auto") || vertical.toCss().equals("auto")) {
+      throw new IllegalArgumentException("Object position needs two lengths or percentages");
+    }
+    return put(this, CssProperty.OBJECT_POSITION, horizontal.toCss() + " " + vertical.toCss());
   }
 
   /// Makes this element `container`: sets the `container` shorthand to its name, if any, and its

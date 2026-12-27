@@ -7,6 +7,7 @@ import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentNode;
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -50,12 +51,22 @@ public final class HeroImage {
       return hero;
     }
     slot.src = src;
-    context.contributeHead(
-        Elements.link()
-            .attr("rel", "preload")
-            .attr("as", "image")
-            .attr("href", src)
-            .attr("fetchpriority", "high"));
+    var preload = Elements.link().attr("rel", "preload").attr("as", "image").attr("href", src);
+    for (var name : List.of("fetchpriority", "crossorigin", "referrerpolicy")) {
+      var value = attributes.get(name);
+      if (value != null) {
+        preload.attr(name, value);
+      }
+    }
+    var candidates = attributes.get("srcset");
+    if (candidates != null) {
+      preload.attr("imagesrcset", candidates);
+      var sizes = attributes.get("sizes");
+      if (sizes != null) {
+        preload.attr("imagesizes", sizes);
+      }
+    }
+    context.contributeHead(preload);
     return hero;
   }
 }

@@ -69,7 +69,10 @@ final class DocumentExpansion extends ViewExpansion<String> {
       case DocumentNode.Raw(var html) -> new LinkedNode.Special<>(html, !html.isBlank());
       case DocumentNode.Deferred deferred ->
           assembly.defer(
-              () -> expandDocument(deferred.child(), context.withNamespace(TagName.Namespace.HTML)),
+              () ->
+                  expandDocument(
+                      deferred.child(),
+                      context.withNamespace(TagName.Namespace.HTML).withFrame(null)),
               deferred.priority());
       case DocumentNode.Late(var expand) -> assembly.late(() -> callback(context, "Late", expand));
       case DocumentNode.Host host -> documentHost(host, context);

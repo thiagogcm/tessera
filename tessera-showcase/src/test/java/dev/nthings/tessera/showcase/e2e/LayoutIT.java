@@ -10,11 +10,212 @@ import com.microsoft.playwright.Mouse;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
+import java.util.ArrayList;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Layout and content")
 class LayoutIT {
+
+  @BrowserTest
+  @DisplayName("a small viewport requests only the smaller preloaded hero")
+  void smallHero(Session session) {
+    session.width(Session.PHONE_WIDTH);
+    assertHeroRequest(session, "/assets/docs-banner-small.svg");
+  }
+
+  @BrowserTest
+  @DisplayName("a large viewport requests the full preloaded hero once")
+  void largeHero(Session session) {
+    assertHeroRequest(session, "/assets/docs-banner.svg");
+  }
+
+  private static void assertHeroRequest(Session session, String path) {
+    var requests = new ArrayList<String>();
+    session
+        .page()
+        .onRequest(request -> {
+          if (request.url().contains("/assets/docs-banner")) {
+            requests.add(request.url());
+          }
+        });
+    var hero = session.open("/docs/").getByAltText("Tessera documentation banner");
+    hero.evaluate("el => el.decode()");
+    assertThat(hero.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    assertThat(requests).containsExactly(session.url(path));
+  }
+
+  @BrowserTest
+  @DisplayName("a crop drawn wider than the small file loads the full image")
+  void largeCrop(Session session) {
+    assertCropFile(session, 479, "/assets/coast.svg");
+  }
+
+  @BrowserTest
+  @DisplayName("a crop that the small file covers loads only the small file")
+  void smallCrop(Session session) {
+    session.width(Session.PHONE_WIDTH);
+    assertCropFile(session, 250, "/assets/coast-small.svg");
+  }
+
+  private static void assertCropFile(Session session, int width, String path) {
+    var image = session.open("/layout/").getByAltText("Lighthouse at dusk");
+    image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
+    image.scrollIntoViewIfNeeded();
+    Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
+    assertThat(image.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    double fileWidth = path.endsWith("-small.svg") ? 540 : 1080;
+    assertThat(Session.box(image).height * 1.8).isLessThanOrEqualTo(fileWidth);
+  }
+
+  @BrowserTest
+  @DisplayName("the lantern stays centered on the cropped axis when the frame changes shape")
+  void focusAcrossCrops(Session session) {
+    var page = session.open("/layout/");
+    var image = page.getByAltText("Lighthouse at dusk");
+    image.scrollIntoViewIfNeeded();
+    // Firefox rejects decode() on a lazy image whose request has not started.
+    Session.waitUntil(image, "el => el.complete && el.naturalWidth > 0");
+    image.evaluate("el => el.decode()");
+    for (int width : new int[] {320, 479, 480, 555, 300}) {
+      image.locator("..").evaluate("(el, w) => el.style.inlineSize = w + 'px'", width);
+      image.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})");
+      var box = Session.box(image);
+      boolean wide = width >= 480;
+      assertThat(box.width).isCloseTo(width, within(0.1));
+      assertThat(box.height).isCloseTo(wide ? width / 3.0 : width, within(0.1));
+      var x = box.x + box.width * (wide ? 2.0 / 3 : 0.5);
+      var y = box.y + box.height * (wide ? 0.5 : 0.35);
+      var color = Screenshots.meanColor(page, x - 2, y - 2, 4, 4);
+      assertThat(Screenshots.difference(color, new double[] {255, 223, 114}))
+          .as("lantern at %s", width)
+          .isLessThan(5);
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("content frames align full, wide and nested content in both directions")
+  void frameAlignment(Session session) {
+    session.open("/layout/");
+    var intro = session.text("Opening paragraph");
+    var map = session.text("Trail map");
+    var panorama = session.text("Ridge panorama");
+    var photo = session.page().getByAltText("Wide banner");
+    var caption = session.text("Inset caption");
+    var frame = intro.locator("xpath=../..");
+    for (var direction : new String[] {"ltr", "rtl"}) {
+      frame.evaluate("(el, dir) => el.dir = dir", direction);
+      // Container width, reading measure and wide measure with a 16 to 28px fluid gutter.
+      for (var sample :
+          new double[][] {
+            {600, 260, 460}, {440, 260, 396}, {240, 208, 208}, {500.5, 260, 450.45}
+          }) {
+        frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+        var outer = Session.box(frame);
+        var start = outer.x + (outer.width - sample[1]) / 2;
+        assertInlineBox(intro, start, sample[1]);
+        assertInlineBox(caption, start, sample[1]);
+        assertInlineBox(caption.locator(".."), outer.x, outer.width);
+        assertInlineBox(map, outer.x + (outer.width - sample[2]) / 2, sample[2]);
+        var spanStart = direction.equals("ltr") ? start : outer.x;
+        var spanWidth = (outer.width + sample[1]) / 2;
+        assertInlineBox(panorama, spanStart, spanWidth);
+        // The image is 200px wide, so it reaches the frame's edge only by filling its placement.
+        assertInlineBox(photo, spanStart, spanWidth);
+        assertThat(frame.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
+      }
+    }
+  }
+
+  private static void assertInlineBox(Locator item, double x, double width) {
+    var box = Session.box(item);
+    assertThat(box.x).as("left edge of %s", item).isCloseTo(x, within(0.1));
+    assertThat(box.width).as("width of %s", item).isCloseTo(width, within(0.1));
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "fluid sizes hit their anchors and interpolate separately for container and viewport")
+  void fluidSizes(Session session) {
+    session.open("/layout/");
+    var title = session.text("Coastal light");
+    var caption = session.text("Notes from the shore");
+    var frame = title.locator("..");
+    for (var sample :
+        new double[][] {
+          {280, 20, 12}, {320, 20, 12}, {380.5, 26.05, 18.05}, {440, 32, 24},
+          {500, 35, 21}, {560, 38, 18}, {600, 38, 18}, {320, 20, 12}
+        }) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", sample[0]);
+      assertThat(fontSize(title))
+          .as("headline at %s", sample[0])
+          .isCloseTo(sample[1], within(0.05));
+      var padding =
+          Session.number(
+              title.evaluate("el => parseFloat(getComputedStyle(el).paddingInlineStart)"));
+      assertThat(padding).as("inset at %s", sample[0]).isCloseTo(sample[2], within(0.05));
+      assertThat(fontSize(caption)).isCloseTo(18, within(0.05));
+    }
+    session.width(900);
+    assertThat(fontSize(caption)).isCloseTo(16, within(0.05));
+    session.width(Session.PHONE_WIDTH);
+    assertThat(fontSize(caption)).isCloseTo(14, within(0.05));
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "a responsive grid keeps the same panels and restores their own display after resizing")
+  void responsiveGrid(Session session) {
+    session.open("/layout/");
+    var story = session.text("Field report");
+    var notes = session.text("Photo notes");
+    var more = session.text("More stories");
+    var frame = story.locator("xpath=../..");
+    var panel = Objects.requireNonNull(more.elementHandle());
+    for (int width : new int[] {580, 360, 320, 620}) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      var lead = Session.box(story);
+      var caption = Session.box(notes);
+      assertThat(panel.evaluate("el => el.isConnected")).isEqualTo(true);
+      if (width >= 580) {
+        assertThat(more).hasCSS("display", "flex");
+        var rail = Session.box(more);
+        assertThat(rail.x).isGreaterThan(lead.x + lead.width);
+        assertThat(rail.width).isCloseTo(168, within(0.1));
+        assertThat(lead.height).isCloseTo(96, within(0.1));
+        assertThat(rail.y + rail.height).isCloseTo(caption.y + caption.height, within(0.1));
+      } else {
+        assertThat(more).isHidden();
+        if (width >= 360) {
+          assertThat(caption.width).isCloseTo(128, within(0.1));
+          assertThat(caption.x).isGreaterThan(lead.x + lead.width);
+        } else {
+          assertThat(caption.x).isCloseTo(lead.x, within(0.1));
+          assertThat(caption.y).isGreaterThan(lead.y + lead.height);
+        }
+      }
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("container breakpoints switch at exact widths without changing the viewport")
+  void breakpointEdges(Session session) {
+    session.open("/layout/");
+    var first = session.text("Draft copy");
+    var second = session.text("Review edits");
+    var third = session.text("Publish issue");
+    var frame = first.locator("xpath=../..");
+    for (double width : new double[] {359.5, 360, 539.5, 540, 359.5}) {
+      frame.evaluate("(el, width) => el.style.inlineSize = width + 'px'", width);
+      var start = Session.box(first);
+      assertThat(Session.box(second).x > start.x)
+          .as("second column at %s", width)
+          .isEqualTo(width >= 360);
+      assertThat(Session.box(third).y == start.y)
+          .as("third column at %s", width)
+          .isEqualTo(width >= 540);
+    }
+  }
 
   @BrowserTest
   @DisplayName("grids put tiles side by side on wide screens and stack them on phones")

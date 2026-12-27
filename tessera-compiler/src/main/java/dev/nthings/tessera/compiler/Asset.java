@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
 ///
 /// The path is an [OutputPath] that does not end in `/`; the content type must not be blank.
 /// Violations throw IllegalArgumentException. Site compilation checks local `href`, `src` and
-/// `poster` URLs and candidates in `srcset` and `imagesrcset` against routes and registered assets.
-/// The record holds its own copy of the bytes.
+/// `poster` URLs, candidates in `srcset` and `imagesrcset`, and root-relative `CssImage.url` images
+/// against routes and registered assets. The record holds its own copy of the bytes.
 public record Asset(OutputPath path, String contentType, byte[] content) {
 
   public Asset {

@@ -244,7 +244,11 @@ div().rounded(CssLength.rem(1))
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
 `cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
-`CssImage.url` takes a trusted URL relative to the stylesheet. Register the file separately.
+`CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
+the file as a site asset. The site compiler reports
+[`missing-route-or-asset`](diagnostics.md#widgets-mounts-and-sites) for a root-relative image that
+nothing serves. It does not check other relative URLs, which the browser resolves against the
+stylesheet, or URLs in authored CSS text.
 
 A mask fades the entire box including its content. Apply it to decorative artwork and keep
 interactive controls outside. Use `maskComposite` after `mask` to combine layers. Calling

@@ -186,6 +186,16 @@ public final class StyleSheet {
         });
   }
 
+  /// Compiler-facing: the root-relative image URLs these rules load, each with the first rule that
+  /// names it. URLs in authored CSS text are not included.
+  public Map<String, Rule> imageUrls() {
+    var urls = new LinkedHashMap<String, Rule>();
+    for (var rule : rules.values()) {
+      CssUrls.rootRelative(rule.text()).forEach(url -> urls.putIfAbsent(url, rule));
+    }
+    return urls;
+  }
+
   /// Compiler-facing: merges another stylesheet's rules into this one, keeping first-registration
   /// order.
   public void mergeFrom(StyleSheet other) {

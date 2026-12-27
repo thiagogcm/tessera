@@ -43,6 +43,13 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
     return this;
   }
 
+  /// Adds a [ViewTransition] to the compiler's document styles. Use at document level so the
+  /// selectors can reach the root pseudo-elements.
+  public ScopeStyle viewTransition(ViewTransition transition) {
+    transition.configure(this);
+    return this;
+  }
+
   /// Styles the scope's root element, `:scope`.
   public ScopeStyle root(StyleBlock styles) {
     return select(ROOT, styles);

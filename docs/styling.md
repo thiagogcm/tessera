@@ -50,9 +50,8 @@ Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks 
 `ColorSchemeToggle.animated()` changes the scheme in a view transition of type `color-scheme`, unless the reader prefers reduced motion. The page fades as one picture by default. Style the transition in the [document styles](#style-what-no-component-owns) for another effect:
 
 ```java
-document.select(
-    ":root:active-view-transition-type(color-scheme)::view-transition-new(root)",
-    s -> s.animation(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
+document.viewTransition(ViewTransition.root().during("color-scheme")
+    .incoming(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
 ```
 
 `Typography.LABEL` combines the control typography tokens used by field labels and callout titles alongside `CONTROL_FG`. Overriding `CONTROL_FONT_SIZE` changes those labels directly; overriding `FONT_SIZE_SM` also changes them while `CONTROL_FONT_SIZE` aliases `FONT_SIZE_SM`.
@@ -746,6 +745,25 @@ A scroll range measures the available scroll distance of the root, element itsel
 `viewProgress` holds both endpoints by default. For scroll ranges, set `fill` explicitly if the resting style differs from the endpoints. Keep essential information in the resting style so it remains available with reduced motion.
 
 For values that change on every frame in a browser root, use [`live(...)`](browser-rendering.md#animate-values-without-new-rules) so CSS rules stay bounded. Check engine availability for scroll-state and scroll-triggered features in [Browser support](browser-support.md#platform-features).
+
+### Time shared elements across routes
+
+Attach the same `TransitionKey` to a counterpart on each page. Use document styles to set the native morph's duration and easing, or to replace the animation of either snapshot.
+
+```java
+var hero = TransitionKey.of("docs-hero", "hero-morph");
+var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut())
+    .fill(Animation.Fill.BOTH);
+var compiler = Compiler.forSite().withDocumentStyles(document -> document
+    .viewTransition(ViewTransition.forKey(hero)
+        .timing(CssDuration.ms(420), Easing.easeInOut())
+        .incoming(fade))
+    .viewTransition(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
+```
+
+Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index.
+
+`during("color-scheme")` limits a rule to a transition type. Timing and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts.
 
 ## Skip rendering far-off content
 

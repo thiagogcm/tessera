@@ -212,6 +212,14 @@ public final class Animation {
     return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 
+  Animation forSnapshot() {
+    if (timeline != Timeline.TIME || staggerMilliseconds != 0) {
+      throw new IllegalArgumentException(
+          "A view transition snapshot requires a timed animation without a sibling stagger");
+    }
+    return this;
+  }
+
   private String timelineCss() {
     return switch (timeline) {
       case TIME, ONCE_IN_VIEW -> "auto";

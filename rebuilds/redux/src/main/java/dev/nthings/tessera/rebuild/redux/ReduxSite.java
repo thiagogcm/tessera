@@ -15,6 +15,7 @@ import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.ImageFocus;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import java.nio.file.Path;
@@ -113,17 +114,25 @@ public final class ReduxSite {
                         .select("body", s -> s.m(CssLength.zero()))
                         .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.rem(1.25)))
                         .select("article > ul, article > ol", s -> s.ps(CssLength.rem(2)))
+                        .select("article > ul > li + li", s -> s.mt(CssLength.em(0.25)))
                         .select("article h2", s -> s.typography(ReduxTheme.SECTION)
                             .mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
                         .select("article h3", s -> s.typography(ReduxTheme.SUBSECTION)
                             .mt(CssLength.rem(2)).mb(CssLength.rem(1)))
                         .select("article img", s -> s.maxInlineSize(CssLength.pct(100)).blockSize(CssLength.auto()))
+                        // The 480 × 360 thumbnail includes black bars around a 16:9 frame.
+                        .select("article img[src$='learn-modern-redux.jpg']",
+                            new ImageFocus(480, 360, 240, 180).crop(16, 9))
                         .select("article a", s -> s.textDecorationNone())
                         .select("article a:hover, article a:focus-visible", s -> s.underline())
                         .select("article nav", s -> s.fontSize(CssLength.rem(0.8)))
-                        .on(Chrome.PAGE.below(CssLength.px(997)), q -> q
+                        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), q -> q
                             .select("article nav", s -> s.fontSize(CssLength.rem(0.7)))
-                            .select("article h2", ReduxTheme.SUBSECTION))
+                            .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.em(1.25)))
+                            .select("article h2", s -> s.fontSize(CssLength.px(22.5))
+                                .mt(CssLength.px(37.5)).mb(CssLength.px(18.75)))
+                            .select("article h3", s -> s.fontSize(CssLength.px(18.75))
+                                .mt(CssLength.px(30)).mb(CssLength.px(18.75))))
                         .select(
                             "a",
                             s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT)))

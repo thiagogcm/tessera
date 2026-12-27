@@ -8,26 +8,25 @@ import static dev.nthings.tessera.core.Elements.nav;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
+import dev.nthings.tessera.compiler.SiteNavigation;
+import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.compiler.SiteNavigation;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.components.StickyHeader;
+import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
@@ -38,6 +37,12 @@ import java.util.List;
 
 record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentComponent {
   static final Container PAGE = Container.named("redux-page", Container.Type.INLINE_SIZE);
+  enum Width { PHONE, DESKTOP, FULL_NAV }
+
+  static final Breakpoints<Width> WIDTHS = Breakpoints.of(PAGE, Width.PHONE)
+      .at(CssLength.px(997), Width.DESKTOP)
+      .at(CssLength.px(1160), Width.FULL_NAV);
+
   static final CssLength NAV = CssLength.rem(3.75);
 
   @Override
@@ -61,7 +66,7 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                     .itemsCenter()
                     .justifyBetween()
                     .gap(CssLength.rem(0.75))
-                    .on(PAGE.below(CssLength.px(997)), s -> s.minBlockSize(CssLength.px(55)))
+                    .on(WIDTHS.only(Width.PHONE), s -> s.minBlockSize(CssLength.px(55)))
                     .children(
                         div()
                             .flex()
@@ -69,18 +74,18 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                             .gap(CssLength.rem(0.75))
                             .children(
                                 div()
-                                    .on(PAGE.atLeast(CssLength.px(1160)), s -> s.hidden())
+                                    .on(WIDTHS.only(Width.FULL_NAV), s -> s.hidden())
                                     .child(Button.icon("Toggle navigation bar", FeatureIcons.menu())
                                         .command(menu.dialogRef(), BuiltinCommand.SHOW_MODAL)),
                                 brand(),
-                                div().on(PAGE.below(CssLength.px(1160)), s -> s.hidden())
+                                div().on(WIDTHS.below(Width.FULL_NAV), s -> s.hidden())
                                     .child(libraries("library-switcher"))),
                         div()
                             .flex()
                             .itemsCenter()
                             .ms(CssLength.auto())
                             .gap(CssLength.rem(0.15))
-                            .on(PAGE.below(CssLength.px(1160)), s -> s.hidden())
+                            .on(WIDTHS.below(Width.FULL_NAV), s -> s.hidden())
                             .children(desktopLinks(here)),
                         div()
                             .flex()
@@ -252,6 +257,8 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
         .px(CssLength.rem(2))
         .fontSize(CssLength.rem(1.125))
         .py(CssLength.rem(0.5))
+        .on(WIDTHS.only(Width.PHONE), s -> s
+            .px(CssLength.px(30)).py(CssLength.px(7.5)).fontSize(CssLength.px(16.875)))
         .rounded(CssLength.px(4))
         .bg(Tokens.SURFACE_SUBTLE)
         .textColor(Tokens.TEXT_PRIMARY)

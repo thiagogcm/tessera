@@ -45,20 +45,21 @@ final class HomePage {
         .textColor(CssColor.white())
         .textAlign(TextAlign.CENTER)
         .py(CssLength.rem(4))
-        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.py(CssLength.px(30)))
+        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.py(CssLength.px(30)))
         .px(CssLength.rem(1))
         .children(
             h1("Redux").styles(Layout.center(MEASURE)).typography(ReduxTheme.TITLE.weight(700))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(45))
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(45))
                     .maxInlineSize(CssLength.px(300))).my(CssLength.zero()),
             p("A JS library for predictable and maintainable global state management")
                 .styles(Layout.center(MEASURE))
                 .fontSize(CssLength.rem(1.5))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(22.5))
                     .maxInlineSize(CssLength.px(300)))
                 .mt(CssLength.rem(1)),
             div()
                 .mt(CssLength.rem(1.25))
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.mt(CssLength.px(18.75)))
                 .flex()
                 .justifyCenter()
                 .child(Chrome.pillLink(Catalog.href(Catalog.GETTING_STARTED), "Get Started")));
@@ -66,13 +67,14 @@ final class HomePage {
 
   private static TagElement features() {
     return section()
-        .py(CssLength.rem(2))
+        .pt(CssLength.rem(2)).pb(CssLength.rem(3.25))
         .px(CssLength.px(15))
-        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.pt(CssLength.px(18)))
+        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.pt(CssLength.px(25)).pb(CssLength.rem(2.875)))
         .child(
             div()
                 .styles(Layout.center(MEASURE))
                 .styles(FEATURES)
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.rowGap(CssLength.px(15)))
                 .children(
                     feature(
                         FeatureIcons.predictable(),
@@ -117,50 +119,47 @@ final class HomePage {
   private static TagElement feature(TagElement icon, String title, TagElement content) {
     return div()
         .styles(FEATURES.item())
-        .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(15)))
+        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(15)))
         .children(
             div().flex().justifyCenter().child(icon),
             h2(title).typography(ReduxTheme.SUBSECTION).textAlign(TextAlign.CENTER)
                 .mt(CssLength.rem(1.5)).mb(CssLength.rem(1))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(22.5))),
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(22.5)).mb(CssLength.px(15))),
             content);
   }
 
   private static TagElement libraries() {
+    var page = Layout.frame(MEASURE, MEASURE, CssLength.px(15));
     return section()
+        .styles(page)
         .py(CssLength.rem(2))
-        .px(CssLength.rem(1))
-        .child(
-            div()
-                .styles(Layout.center(MEASURE))
+        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.py(CssLength.px(30)).fontSize(CssLength.px(15)))
+        .children(
+            h2("Other Libraries from the Redux Team")
+                .styles(page.content()).textAlign(TextAlign.CENTER)
+                .fontSize(CssLength.em(1.5)).lineHeight(1.25).mb(CssLength.em(0.667)),
+            div().styles(page.content()).grid()
+                .gridColumns(TrackList.equal(3)).gap(CssLength.rem(2))
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.gridColumns(TrackList.equal(1)).gap(CssLength.px(18.75)))
                 .children(
-                    h2("Other Libraries from the Redux Team")
-                        .textAlign(TextAlign.CENTER)
-                        .mb(CssLength.rem(1.5)),
-                    div()
-                        .grid()
-                        .gridColumns(TrackList.autoFit(CssLength.rem(16)))
-                        .gap(CssLength.rem(1))
-                        .children(
-                            library(
-                                Catalog.href("/toolkit"),
-                                "Redux Toolkit",
-                                "The official, opinionated, batteries-included toolset for efficient Redux development"),
-                            library(
-                                Catalog.href("/react-redux"),
-                                "React Redux",
-                                "Official React bindings for Redux"),
-                            library(
-                                Catalog.href("/reselect"),
-                                "Reselect",
-                                "A memoized selector library for Redux"))));
+                    library(
+                        Catalog.href("/toolkit"),
+                        "Redux Toolkit",
+                        "The official, opinionated, batteries-included toolset for efficient Redux development"),
+                    library(
+                        Catalog.href("/react-redux"),
+                        "React Redux",
+                        "Official React bindings for Redux"),
+                    library(
+                        Catalog.href("/reselect"),
+                        "Reselect",
+                        "A memoized selector library for Redux")));
   }
 
   private static TagElement library(String href, String title, String text) {
     return div()
-        .p(CssLength.rem(0.75))
         .children(
-            h2().textAlign(TextAlign.CENTER)
+            h2().textAlign(TextAlign.CENTER).fontSize(CssLength.em(1.5)).lineHeight(1.25).mb(CssLength.em(0.667))
                 .child(a(href, title).textColor(Tokens.ACCENT_TEXT).textDecorationNone()),
             p(text).textAlign(TextAlign.CENTER));
   }

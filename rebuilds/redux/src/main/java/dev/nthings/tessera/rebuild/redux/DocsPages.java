@@ -7,17 +7,18 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.components.Breadcrumbs;
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
-import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.markdown.Markdown;
@@ -30,6 +31,18 @@ final class DocsPages {
     var markdown =
         Markdown.of()
             .withHeadingPermalinks()
+            .withCode(fence -> {
+              var block = CodeBlock.of(fence.code());
+              if (!fence.language().isEmpty()) {
+                block.language(fence.language());
+              }
+              return block.scopeStyles(scope -> scope
+                  .root(s -> s.my(CssLength.em(1.25))
+                      .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), phone -> phone.my(CssLength.em(1))))
+                  .part(CodeBlock.HEADER, s -> s.hidden())
+                  .part(CodeBlock.PRE, s -> s.fontSize(CssLength.em(0.875))
+                      .py(CssLength.em(1.125)).lineHeight(1.58)));
+            })
             .withUrlResolver(MarkdownLinks::resolve);
     var page = markdown.parse("getting-started.md", Resources.text("/content/getting-started.md"));
     return layout(Catalog.BY_PATH.get(Catalog.GETTING_STARTED), page.body(), true, pager);
@@ -67,19 +80,21 @@ final class DocsPages {
   }
 
   private static DocumentContent layout(Catalog.Page page, DocumentContent articleBody, boolean full, DocumentContent pager) {
-    var desktop = Chrome.PAGE.atLeast(CssLength.px(997));
-    var columns = NamedTracks.of("navigation", CssLength.px(300))
-        .then("article", GridTrack.flexible())
-        .then("outline", CssLength.pct(19.8));
+    var desktop = Chrome.WIDTHS.atLeast(Chrome.Width.DESKTOP);
+    var layout = ResponsiveGrid.of(Chrome.WIDTHS, width -> switch (width) {
+      case PHONE -> GridTemplate.of("article").omit("navigation", "outline");
+      case DESKTOP, FULL_NAV -> GridTemplate.of("navigation article outline")
+          .columns(CssLength.px(300), GridTrack.flexible(), CssLength.pct(19.8));
+    });
     var crumbs = breadcrumbs(page);
     var article =
         DocumentElement.of(
                 article()
-                    .on(desktop, s -> s.gridColumn(columns.track("article")))
+                    .styles(layout.area("article"))
                     .minInlineSize(CssLength.zero())
                     .px(CssLength.rem(1))
                     .py(CssLength.rem(1))
-                    .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(15)).px(CssLength.px(15))))
+                    .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(15)).px(CssLength.px(15))))
             .child(crumbs);
     if (full) {
       article.child(DocumentElement.of(div()
@@ -96,8 +111,8 @@ final class DocsPages {
     article
             .child(h1(page.heading()).typography(ReduxTheme.TITLE)
                 .mt(CssLength.rem(1.125)).mb(CssLength.rem(1.5))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.fontSize(CssLength.px(30))
-                    .mt(CssLength.rem(1.25)).mb(CssLength.px(22.5))))
+                .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(30))
+                    .mt(CssLength.px(26)).mb(CssLength.px(22.5))))
             .child(articleBody);
     if (full) {
       article
@@ -120,21 +135,14 @@ final class DocsPages {
     var toc =
         DocumentElement.of(
                 div().sticky().insetBlockStart(Chrome.NAV).p(CssLength.rem(1))
-                    .on(desktop, s -> s.gridColumn(columns.track("outline")))
-                    .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.hidden()))
+                    .styles(layout.area("outline")))
             .child(full ? TableOfContents.of("Page outline").levels(2, 4).scopeId("docs-toc") : div());
 
     return DocumentElement.of(
-            Elements.main()
-                .grid().itemsStart()
-                .gridColumns(columns)
-                .on(
-                    Chrome.PAGE.below(CssLength.px(997)),
-                    s -> s.gridColumns(TrackList.of(GridTrack.flexible()))))
+            Elements.main().styles(layout).itemsStart())
         .child(
             div()
-                .on(desktop, s -> s.gridColumn(columns.track("navigation")))
-                .on(Chrome.PAGE.below(CssLength.px(997)), s -> s.hidden())
+                .styles(layout.area("navigation"))
                 .sticky()
                 .insetBlockStart(Chrome.NAV)
                 .blockSize(CssLength.dvh(100).minus(Chrome.NAV))

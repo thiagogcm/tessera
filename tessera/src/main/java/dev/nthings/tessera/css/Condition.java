@@ -6,7 +6,11 @@ package dev.nthings.tessera.css;
 /// styles written inside one `on` callback can call `on` again, and apply only while every
 /// enclosing condition holds.
 public sealed interface Condition
-    permits State, GroupState, Condition.Query, Declarations.EntryCondition {
+    permits State,
+        GroupState,
+        Condition.Query,
+        Declarations.EntryCondition,
+        Declarations.Generated {
 
   /// A condition evaluated outside the element, as an `@media` or `@container` rule. Only these can
   /// group whole selector rules, with `ScopeStyle.on(Query, ScopeBlock)`.

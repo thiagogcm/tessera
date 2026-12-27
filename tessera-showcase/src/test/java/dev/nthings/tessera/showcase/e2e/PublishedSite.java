@@ -2,7 +2,6 @@ package dev.nthings.tessera.showcase.e2e;
 
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.SimpleFileServer;
-import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.io.IOException;
@@ -47,7 +46,7 @@ final class PublishedSite implements AutoCloseable {
     try {
       var root = Files.createTempDirectory("tessera-showcase");
       SiteWriter.writeToDirectory(
-          Compiler.forSite().compile(ShowcaseSite.createDefinition()), root);
+          ShowcaseSite.compiler().compile(ShowcaseSite.createDefinition()), root);
       for (var fixture : Fixtures.all().entrySet()) {
         SiteWriter.writeToDirectory(
             fixture.getValue(), root.resolve(Path.of("fixtures", fixture.getKey())));

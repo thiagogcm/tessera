@@ -14,6 +14,7 @@ public sealed interface CssValue
         Shadow,
         Border,
         Background,
+        ImageLayer,
         GridTracks,
         GridAreas,
         GridPlacement,

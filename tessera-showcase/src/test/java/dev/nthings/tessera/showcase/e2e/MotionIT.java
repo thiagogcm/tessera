@@ -33,6 +33,70 @@ class MotionIT {
       List.of("Fade in", "Fade up", "Scale in", "Slide in", "Item 1", "Item 8");
 
   @BrowserTest
+  @DisplayName("reduced motion drops the delayed spring and keeps the color feedback")
+  void groupFeedback(Session session) {
+    session.open("/motion/");
+    var label = session.text("notes.md");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionProperty"))
+        .isEqualTo("color, translate");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionDelay")).isEqualTo("0s, 0.04s");
+    session.reducedMotion();
+    session.button("Rename notes.md").focus();
+    Session.waitUntil(label, "el => getComputedStyle(el).transitionProperty === 'color'");
+    assertThat(label.evaluate("el => getComputedStyle(el).transitionDelay")).isEqualTo("0s");
+    assertThat(translate(label)).isEqualTo("6px");
+    assertThat(opacity(session.button("Rename notes.md"))).isEqualTo(1);
+  }
+
+  @BrowserTest
+  @DisplayName("the panel tracks its own middle half in either direction")
+  void localScroll(Session session) {
+    session.open("/motion/");
+    var panel = session.role(AriaRole.REGION, "Chapter preview");
+    panel.scrollIntoViewIfNeeded();
+    assertProgress(panel, 0.1, 0);
+    assertProgress(panel, 0.5, 0.5);
+    assertProgress(panel, 0.9, 1);
+    assertProgress(panel, 0.375, 0.25);
+    session.reducedMotion();
+    assertProgress(panel, 0, 1);
+  }
+
+  private static void assertProgress(Locator panel, double at, double expected) {
+    panel.evaluate("(el, at) => el.scrollTop = at * (el.scrollHeight - el.clientHeight)", at);
+    Session.waitUntil(
+        panel,
+        "el => Math.abs(el.firstElementChild.offsetWidth / el.clientWidth - "
+            + expected
+            + ") < 0.015");
+  }
+
+  @BrowserTest
+  @DisplayName("the landing starts at the top of the jump while the fade spans both steps")
+  void sequence(Session session) {
+    session.open("/motion/");
+    var jump = session.button("Lift and land");
+    var sample =
+        jump.evaluate(
+            """
+            el => {
+              el.focus();
+              const animations = el.getAnimations();
+              for (const a of animations) {
+                a.pause();
+                a.currentTime = 300;
+              }
+              const style = getComputedStyle(el);
+              return [animations.length, new DOMMatrix(style.transform).m42, +style.opacity];
+            }
+            """);
+    assertThat(sample).isEqualTo(List.of(3, -12, 0.7));
+    session.reducedMotion();
+    Session.waitUntil(jump, "el => el.getAnimations().length === 0");
+    assertThat(opacity(jump)).isEqualTo(1);
+  }
+
+  @BrowserTest
   @DisplayName("with reduced motion, opening and toggling controls moves nothing")
   void reducedMotionMovesNothing(Session session) {
     var page = session.page();

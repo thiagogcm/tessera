@@ -66,6 +66,8 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 | `missing-command-target`, `incompatible-command-target` | A `commandfor` target is missing, or a built-in dialog/popover command targets an incompatible element |
 | `foreign-placement` | A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition |
 | `image-alt`, `decorative-image`, `image-dimensions` | An image lacks `alt` text, mixes empty `alt` without decorative ARIA, or lacks dimensions, an aspect ratio, or `.unknownDimensions()` |
+| `picture-ratio` | The fallback of a `<picture>` with sources has a CSS `aspect-ratio` without an `object-fit` that crops or fits the artwork. See [Change composition with the viewport](sites.md#change-composition-with-the-viewport) |
+| `image-generated-box` | An `<img>` has `before` or `after` styles, including those of `Layout.backdrop` and `Layout.overlay`. See [Decorate a host](styling.md#decorate-a-host) |
 | `frame-placement` | A direct child of a `Layout.frame` or its band has no placement, or text sits there without an element. See [Place every child](styling.md#place-every-child) |
 | `duplicate-hero-image` | More than one `HeroImage` is placed on the same page |
 | `social-meta-url` | A `SocialMeta` image is not a valid URL, or is relative on a page without an absolute URL |

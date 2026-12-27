@@ -79,6 +79,18 @@ public sealed interface Styled<SELF extends Styled<SELF>>
     return self();
   }
 
+  /// Style the host's `::before`. Set [#content] to generate the box. Repeated calls extend the
+  /// same rule. Apply states to the host first, as in `on(State.HOVER, h -> h.before(...))`. A
+  /// generated box can contain queries but cannot nest another selector.
+  default SELF before(StyleBlock styles) {
+    return on(Declarations.Generated.BEFORE, styles);
+  }
+
+  /// Style the host's `::after`. The same rules apply as for [#before].
+  default SELF after(StyleBlock styles) {
+    return on(Declarations.Generated.AFTER, styles);
+  }
+
   /// Runs `styles` on declarations that apply only while `condition` holds: a [State] such as
   /// [State#HOVER] (a nested `&:hover:not(:where(:disabled))` rule), a state of an enclosing
   /// [Group] such as `row.state(State.HOVER)`, a [Media] feature such as [Media#MOTION_SAFE], or a

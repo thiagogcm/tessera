@@ -30,10 +30,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Custom properties (with --) and authored properties outside CssProperty.
   private final Map<String, String> namedProperties = new LinkedHashMap<>();
 
-  /// The conditional rules in emission order: container queries, then states (in [State] order),
-  /// then group states (in order of their [State]), then media features (in [Media] order), then
-  /// the starting style. Container queries keep the order they were written in, and other equal
-  /// ranks first-use order. So a later one wins over an earlier one at equal specificity.
+  /// Nested rules in emission order: generated boxes, container queries, then states (in [State]
+  /// order), then group states (in order of their [State]), then media features (in [Media] order),
+  /// then the starting style. Container queries keep the order they were written in, and other
+  /// equal ranks first-use order. So a later one wins over an earlier one at equal specificity.
   private final List<Nested> nested = new ArrayList<>(0);
 
   /// The `@keyframes` rules of the animations written here.
@@ -47,6 +47,19 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// A conditional rule: the styles that apply while `condition` holds.
   private record Nested(Condition condition, Declarations style) {}
+
+  /// Generated boxes use the same nesting and hashing as conditions. They target a different box,
+  /// so they cannot contribute a grid placement for the host.
+  enum Generated implements Condition {
+    BEFORE("&::before"),
+    AFTER("&::after");
+
+    private final String selector;
+
+    Generated(String selector) {
+      this.selector = selector;
+    }
+  }
 
   /// The condition of a [#startingStyle(StyleBlock)] block.
   enum EntryCondition implements Condition {
@@ -140,6 +153,13 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// `on(State.HOVER, s -> s.on(State.HOVER, ...))` emits one `&:hover` rule, and a motion-safe
   /// transition inside `on(Media.MOTION_SAFE, ...)` one `@media` block.
   Declarations nested(Condition condition) {
+    if ((condition instanceof Generated
+            || condition instanceof State
+            || condition instanceof GroupState)
+        && enclosing.stream().anyMatch(Generated.class::isInstance)) {
+      throw new IllegalArgumentException(
+          "Apply states to the host before selecting a single pseudo-element");
+    }
     if (enclosing.contains(condition)) {
       return this;
     }
@@ -154,13 +174,18 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return style;
   }
 
-  /// The container rule written last, or an empty list without one. Container rules rank first.
+  /// The container rule written last, or an empty list without one. Only generated boxes precede
+  /// the container rules.
   private List<Nested> lastContainerRule() {
-    int end = 0;
+    int start = 0;
+    while (start < nested.size() && nested.get(start).condition() instanceof Generated) {
+      start++;
+    }
+    int end = start;
     while (end < nested.size() && nested.get(end).condition() instanceof ContainerQuery) {
       end++;
     }
-    return nested.subList(Math.max(0, end - 1), end);
+    return nested.subList(Math.max(start, end - 1), end);
   }
 
   /// The conditions in force inside a rule for `condition` nested in rules requiring `enclosing`.
@@ -174,6 +199,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The emission rank of `condition`: equal ranks keep first-use order.
   private static int rank(Condition condition) {
     return switch (condition) {
+      case Generated _ -> -2;
       case ContainerQuery _ -> -1;
       case State state -> state.ordinal();
       case GroupState group -> STATE_COUNT + group.state().ordinal();
@@ -185,6 +211,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The prelude that opens a condition's nested rule.
   static String prelude(Condition condition) {
     return switch (condition) {
+      case Generated box -> box.selector;
       case ContainerQuery query -> query.prelude();
       case State state -> state.prelude();
       case GroupState group -> group.prelude();
@@ -278,7 +305,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
         || namedProperties.containsKey("grid-column-start")
         || namedProperties.containsKey("grid-column-end")
         || namedProperties.containsKey("grid-area")
-        || nested.stream().anyMatch(rule -> rule.style().placesColumn());
+        || nested.stream()
+            .anyMatch(
+                rule -> !(rule.condition() instanceof Generated) && rule.style().placesColumn());
   }
 
   /// Writes the plain declarations and custom properties into `sink`.

@@ -223,6 +223,66 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
+## Compose backgrounds and masks
+
+Give each image its own position, size, repeat mode and box. The first layer paints on top.
+For a gradient border that follows the corners, let the bottom layer show through a transparent
+border. The surface above it stops at the padding box.
+
+```java
+var rim = CssImage.linearGradient(120,
+    new CssImage.Stop(CssColor.srgb(0x645bff), CssLength.pct(0)),
+    new CssImage.Stop(CssColor.srgb(0x2ad9c2), CssLength.pct(100)));
+var surface = ImageLayer.of(CssImage.solid(Tokens.SURFACE_CARD));
+div().rounded(CssLength.rem(1))
+    .border(Border.solid(CssLength.px(2), CssColor.transparent()))
+    .background(Background.over(Tokens.SURFACE_CARD,
+        surface.box(ImageLayer.Box.PADDING_BOX),
+        ImageLayer.of(rim).box(ImageLayer.Box.BORDER_BOX)))
+    .shadow(Shadow.ring(CssLength.px(1), Tokens.BORDER_SUBTLE));
+```
+
+`ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
+`cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
+use `CssImage.radialGradient` with two stops and position that layer over the track color.
+`CssImage.url` takes a trusted URL relative to the stylesheet. Register the file separately.
+
+A mask fades the entire box including its content. Apply it to decorative artwork and keep
+interactive controls outside. Use `maskComposite` after `mask` to combine layers. Calling
+`mask` again resets the operators.
+
+```java
+var fade = CssImage.linearGradient(180,
+    new CssImage.Stop(CssColor.white(), CssLength.pct(55)),
+    new CssImage.Stop(CssColor.transparent(), CssLength.pct(100)));
+div().mask(ImageLayer.of(fade)).on(Media.FORCED_COLORS, s -> s.noMask());
+```
+
+## Decorate a host
+
+`before` and `after` style generated boxes on elements, scoped selectors and component parts.
+Set `content` once to create the box. Further calls refine the same rule. Put state selectors
+on the host so the browser can match them before it selects the pseudo-element.
+
+```java
+link.after(s -> s.content(CssContent.decorative("↗")).opacity(0.65))
+    .on(State.HOVER, h -> h.after(s -> s.opacity(1)));
+```
+
+Keep meaningful text in the DOM. Use `Layout.backdrop` for decoration behind ordinary content
+and `Layout.overlay` for decoration above it. Both set the host to relative positioning and
+isolate its stacking context. Each uses one generated box with empty content, absolute positioning,
+zero insets and disabled pointer events. The backdrop uses stack level −1 and the overlay uses 1.
+For a host that must remain sticky or absolute, keep its position and use `isolate()` and
+`before` or `after` directly.
+
+```java
+var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
+link.styles(Layout.overlay(s -> s.p(CssLength.px(3)).backgroundImage(rim)
+    .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)
+    .maskComposite(MaskComposite.EXCLUDE)));
+```
+
 ## Place items by track name
 
 Use `NamedTracks` to describe one axis of a grid. For a release report, the summary covers

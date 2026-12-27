@@ -45,6 +45,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.CURSOR, cursor);
   }
 
+  /// Create a local stacking context. Blending descendants see only this group's backdrop.
+  default SELF isolate() {
+    return put(this, CssProperty.ISOLATION, "isolate");
+  }
+
   /// `mix-blend-mode`: how the element combines with what is painted behind it.
   default SELF mixBlendMode(BlendMode mode) {
     return put(this, CssProperty.MIX_BLEND_MODE, mode);

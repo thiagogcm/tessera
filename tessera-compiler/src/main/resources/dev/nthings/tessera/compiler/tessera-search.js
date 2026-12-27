@@ -211,8 +211,7 @@ const matches = (event, shortcut) => {
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.repeat) return;
   for (const trigger of document.querySelectorAll("button[aria-keyshortcuts][commandfor]")) {
-    const dialog = document.getElementById(trigger.getAttribute("commandfor"));
-    if (!(dialog instanceof TesseraSearch)) continue;
+    if (!(trigger.commandForElement instanceof TesseraSearch)) continue;
     const shortcuts = trigger.getAttribute("aria-keyshortcuts").split(/\s+/).filter(Boolean);
     if (!shortcuts.some((shortcut) => matches(event, shortcut))) continue;
     event.preventDefault();

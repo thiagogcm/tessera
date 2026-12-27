@@ -7,7 +7,7 @@ package dev.nthings.tessera.css;
 /// enclosing condition holds.
 public sealed interface Condition
     permits State,
-        GroupState,
+        StateMatch,
         Condition.Query,
         Declarations.EntryCondition,
         Declarations.Generated {

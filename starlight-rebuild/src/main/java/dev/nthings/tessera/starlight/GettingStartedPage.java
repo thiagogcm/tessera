@@ -195,7 +195,7 @@ final class GettingStartedPage {
   private static CodeBlock terminal(String command) {
     return CodeBlock.of(command).language("shell").filename("Terminal window").plain()
         .scopeStyles(scope -> scope
-            .root(s -> s.rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
+            .root(s -> s.my(CssLength.zero()).rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
             .part(CodeBlock.HEADER, s -> s.py(CssLength.rem(0.25)))
             .part(CodeBlock.PRE, s -> s.p(CssLength.rem(1))));
   }

@@ -1,17 +1,19 @@
 package dev.nthings.tessera.starlight;
 
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridPlacement;
+import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TextWrap;
@@ -24,6 +26,12 @@ final class StarlightStyles {
 
   private static final Container PAGE = Container.named("starlight", Container.Type.INLINE_SIZE);
 
+  private enum Width { PHONE, TABLET, DESKTOP }
+
+  private static final Breakpoints<Width> WIDTHS = Breakpoints.of(PAGE, Width.PHONE)
+      .at(CssLength.rem(50), Width.TABLET)
+      .at(CssLength.rem(75), Width.DESKTOP);
+
   private static final Typography HEADING = Typography.empty().weight(600).lineHeight(1.2);
   private static final Typography DISPLAY = HEADING.size(CssLength.rem(4)).wrap(TextWrap.BALANCE);
   private static final Typography DOC_TITLE = HEADING.size(CssLength.rem(2.625));
@@ -32,8 +40,11 @@ final class StarlightStyles {
   private StarlightStyles() {}
 
   static void apply(ScopeStyle document) {
-    var hero = GridAreas.of("copy star");
-    var compact = hero.reflow("star", "copy");
+    var hero = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
+      case PHONE -> GridTemplate.of("star", "copy");
+      case TABLET, DESKTOP -> GridTemplate.of("copy star")
+          .columns(GridTrack.fr(1.75), GridTrack.fr(1));
+    });
     document
         .root(s -> s.css("scrollbar-gutter", "auto").scrollPaddingBlockStart(CssLength.rem(5)))
         .select(
@@ -120,7 +131,7 @@ final class StarlightStyles {
         .select(
             ".hero",
             s ->
-                s.grid()
+                s.styles(hero)
                     .itemsCenter()
                     .gap(CssLength.rem(2))
                     .styles(Layout.center(CssLength.rem(67.5)))
@@ -293,30 +304,29 @@ final class StarlightStyles {
             .bg(Tokens.SURFACE_CARD).border(Border.hairline(Tokens.BORDER_SUBTLE))
             .rounded(Tokens.RADIUS_SM).px(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS));
 
-    document.on(PAGE.atLeast(CssLength.rem(50)), q -> q
-        .select(".hero", s -> s.gridAreas(hero).gridColumns(TrackList.of(GridTrack.fr(1.75), GridTrack.fr(1))))
+    document.on(WIDTHS.atLeast(Width.TABLET), q -> q
         .select(".feature-grid, .testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))
         .select(".feature-grid > :nth-child(even)", s -> s.relative().insetBlockStart(CssLength.rem(5)))
         .select(".feature-grid", s -> s.pb(CssLength.rem(5)))
         .select(".docs-frame:has(.sidebar)", s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.flexible())))
         .select(".docs .wide-search", s -> s.ms(CssLength.rem(8.4))));
-    document.on(PAGE.atLeast(CssLength.rem(75)), q -> q
+    document.on(WIDTHS.atLeast(Width.DESKTOP), q -> q
         .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(21.75))))
         .select(".doc-article", s -> s.styles(Layout.center(CssLength.rem(49.5))).pt(CssLength.rem(2.5))));
-    document.on(PAGE.below(CssLength.rem(75)), q -> q
+    document.on(WIDTHS.below(Width.DESKTOP), q -> q
         .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75)))
         .select(".toc-rail", s -> s.hidden())
         .select(".mobile-toc", s -> s.block().gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
             .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(Tokens.FONT_SIZE_SM))
         .select(".doc-article", s -> s.p(CssLength.rem(1))));
-    document.on(PAGE.below(CssLength.rem(50)), q -> q
+    document.on(WIDTHS.below(Width.TABLET), q -> q
         .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
         .select(".site-title img", s -> s.inlineSize(CssLength.rem(8.0625)))
         .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
         .select(".compact-search", s -> s.block().ms(CssLength.auto()))
         .select(".menu-button", s -> s.block())
         .select(".starlight-home", s -> s.gap(CssLength.rem(1)))
-        .select(".hero", s -> s.gridAreas(compact).gridColumns(TrackList.equal(1)).py(CssLength.rem(1.5))
+        .select(".hero", s -> s.py(CssLength.rem(1.5))
             .gap(CssLength.rem(1)).textAlign(TextAlign.CENTER))
         .select(".hero-star", s -> s.inlineSize(CssLength.rem(15.75)))
         .select(".hero-copy", s -> s.itemsCenter())

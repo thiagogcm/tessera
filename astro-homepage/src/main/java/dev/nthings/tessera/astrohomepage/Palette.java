@@ -69,7 +69,9 @@ final class Palette {
     var pill = CssColor.srgb(0xffffff, 0.05);
     var ink = CssColor.srgb(0x6021ab);
     scope
-        .part(ContentTabs.TAB, s -> s
+        .part(ContentTabs.TAB_LIST, s -> s.css("flex-wrap", "nowrap").px(CssLength.zero()))
+        .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(2)))
+        .part(ContentTabs.TAB, s -> s.fontSize(CssLength.rem(1)).lineHeight(1.5)
             .py(CssLength.rem(0.5)).px(CssLength.rem(1.5))
             .rounded(Tokens.RADIUS_FULL).bg(pill)
             .on(State.HOVER, h -> h.bg(pill)))

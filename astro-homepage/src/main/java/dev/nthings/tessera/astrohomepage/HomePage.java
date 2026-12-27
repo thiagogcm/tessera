@@ -22,6 +22,7 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
@@ -209,9 +210,8 @@ final class HomePage implements DocumentComponent {
   private TagElement islands() {
     return section()
         .attr("class", "section")
-        .styles(s -> s.relative())
+        .styles(Artwork.stardust())
         .children(
-            div().attr("class", "stardust stardust-green"),
             sectionCopy(
                 "Best-In-Class Performance",
                 "Astro Islands",
@@ -346,7 +346,7 @@ final class HomePage implements DocumentComponent {
                 "Astro comes with everything you need to build a modern website. Need more? Extend"
                     + " Astro with integrations."),
             cardGrid(CssLength.rem(0.5))
-                .mt(CssLength.rem(1))
+                .mt(CssLength.rem(2))
                 .on(WIDTHS.atLeast(Width.TABLET), s -> s.gap(CssLength.rem(1)))
                 .children(
                     feature(
@@ -355,8 +355,7 @@ final class HomePage implements DocumentComponent {
                         "https://docs.astro.build/en/guides/content-collections/",
                         "Organize your Markdown and MDX with built-in TypeScript type-safety and"
                             + " frontmatter validation.",
-                        div().attr("class", "collection-files").ariaHidden(true)
-                            .children(span(), span(), span(), span())),
+                        Artwork.files()),
                     feature(
                         "tall",
                         "Zero JavaScript, By Default",
@@ -378,8 +377,7 @@ final class HomePage implements DocumentComponent {
                         "https://docs.astro.build/en/guides/images/#astro-components-for-images",
                         "Eliminate layout shift and serve optimized, modern image formats with"
                             + " Astro’s built-in components and utilities.",
-                        div().attr("class", "image-preview").ariaHidden(true)
-                            .children(span("800px • WEBP"), span("3600px • PNG"))),
+                        Artwork.images()),
                     feature(
                         "",
                         "UI Integrations",
@@ -402,7 +400,8 @@ final class HomePage implements DocumentComponent {
                                     Elements.li("blog / [slug].astro"),
                                     Elements.li("404.astro"),
                                     Elements.li("about.astro"),
-                                    Elements.li("index.astro")))),
+                                    Elements.li("index.astro"))
+                                    .styles(Layout.stack(CssLength.rem(0.375))))),
                     feature(
                         "",
                         "Middleware",
@@ -431,7 +430,14 @@ final class HomePage implements DocumentComponent {
                         "If you know HTML, you already know enough to write your first Astro"
                             + " component. Build powerful server components everyone on your team"
                             + " understands.",
-                        CodeBlock.of("<h1>Hello, Astronaut!</h1>").language("html").plain()),
+                        CodeBlock.ofLines(
+                            "---",
+                            "const { name } = Astro.props;",
+                            "---",
+                            "",
+                            "<article>",
+                            "  <h1>Hello, {name}!</h1>",
+                            "</article>").language("html").plain()),
                     feature(
                         "",
                         "Instant Page Loads",
@@ -465,9 +471,10 @@ final class HomePage implements DocumentComponent {
   private TagElement feature(
       String layout, String title, String href, String description, IntoElement media) {
     return article()
-        .attr("class", "feature-card")
+        .attr("class", "feature-card").isolate()
         .styles(Layout.stack(CssLength.zero()))
-        .onlyIf(layout.equals("tall"), card -> card.rowSpan(2).justifyBetween())
+        .onlyIf(layout.equals("tall"), card -> card.justifyBetween()
+            .on(WIDTHS.atLeast(Width.TABLET), s -> s.rowSpan(2)))
         .onlyIf(layout.equals("wide"), card -> card.on(WIDTHS.atLeast(Width.TABLET),
             s -> s.colSpan(2).grid().gridColumns(TrackList.equal(2))))
         .children(
@@ -475,7 +482,8 @@ final class HomePage implements DocumentComponent {
                 .p(CssLength.rem(1))
                 .on(WIDTHS.atLeast(Width.TABLET), body -> body.p(CssLength.rem(1.5)))
                 .children(
-                    h3().child(a(href).text(title)),
+                    h3().child(a(href).text(title)
+                        .after(s -> s.content(CssContent.empty()).absolute().inset(CssLength.zero()).zIndex(1))),
                     p(description)
                         .fontSize(CssLength.rem(0.875))
                         .lineHeight(1.43)
@@ -790,10 +798,14 @@ final class HomePage implements DocumentComponent {
       @Nullable String moreFile,
       @Nullable String moreTitle,
       @Nullable String moreHref) {
-    var grid = cardGrid(CssLength.rem(1));
-    for (var theme : themes) {
+    var grid = cardGrid(CssLength.rem(0.5));
+    for (int index = 0; index < themes.length; index++) {
+      var theme = themes[index];
+      // The compact gallery keeps four previews plus the link to the full catalog.
+      boolean compactOmission = moreFile != null && themes.length == 5 && index == 3;
       grid.child(
           a("https://astro.build" + theme[3])
+              .onlyIf(compactOmission, link -> link.on(WIDTHS.only(Width.PHONE), s -> s.hidden()))
               .attr("class", "theme-card")
               .children(
                   ui.img(

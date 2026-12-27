@@ -404,7 +404,8 @@ Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
     Elements.article().styles(page).rowGap(rem(2)).children(
         intro.styles(page.content()),
         map.styles(page.wide()),
-        panorama.styles(page.span(ContentFrame.Edge.CONTENT, ContentFrame.Edge.FULL)),
+        panorama.styles(page.span(ContentFrame.Edge.CONTENT, ContentFrame.Edge.FULL))
+            .inlineSize(pct(100)),
         divider.styles(page.full()),
         Elements.section().styles(page.band()).bg(Tokens.SURFACE_SUBTLE).py(rem(2))
             .child(quote.styles(page.content()))));
@@ -416,13 +417,20 @@ choose a separate edge at inline start and inline end. The panorama above
 starts with the text and extends right in left-to-right writing or left in
 right-to-left writing.
 
+A placement sets the space available to an item. Text and block elements fill
+it. An image shrinks to fit but keeps its own width when it is smaller, aligned
+to the start. Add `inlineSize(pct(100))`, as on the panorama, to enlarge a small
+image to the full placement.
+
 A `band()` spans the full width and inherits the columns and their names via
 CSS subgrid. Put the background on the band and inline padding on its children
 to preserve alignment. For other grids, `subgridColumns(placement)` inherits
 the tracks and names covered by any column placement.
 
 Use a container with a definite inline size. Set `rowGap` for spacing between
-rows and leave the column gap at zero. The wide column contracts to the
+rows. Avoid `gap`, which also separates the frame's five columns. The four extra
+gaps push content past the edge of a narrow frame and move text inside a band
+out of line with the text around it. The wide column contracts to the
 reading column when space is tight or its limit is smaller. Each gutter is
 clamped between zero and 25% of the frame so at least half the space remains
 available on narrow screens. Use lengths or percentages that can participate

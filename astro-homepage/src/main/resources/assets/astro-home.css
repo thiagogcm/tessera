@@ -730,8 +730,6 @@ main {
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--logo) center / 45% no-repeat, rgb(255 255 255 / 0.13);
-  border: 2px solid var(--astro-gray-300);
-  filter: grayscale(1);
 }
 
 [data-framework="react"]  { --logo: url("./integrations/react.svg"); --accent: #61dafb; }
@@ -739,15 +737,6 @@ main {
 [data-framework="preact"] { --logo: url("./integrations/preact.svg"); --accent: #b599f5; }
 [data-framework="svelte"] { --logo: url("./integrations/svelte.svg"); --accent: #ff6536; }
 [data-framework="solid"]  { --logo: url("./integrations/solid.svg"); --accent: #8fbafb; }
-
-[aria-selected="true"] > .framework-label {
-  color: var(--accent);
-}
-
-[aria-selected="true"] > .framework-label::before {
-  border-color: currentColor;
-  filter: none;
-}
 
 .feature-card {
   position: relative;

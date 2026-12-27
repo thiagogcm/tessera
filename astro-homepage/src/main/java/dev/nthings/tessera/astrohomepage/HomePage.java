@@ -14,6 +14,7 @@ import static dev.nthings.tessera.core.Elements.strong;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
@@ -279,7 +280,7 @@ final class HomePage implements DocumentComponent {
             .unstyled()
             .tabLabel(tab -> span(tab.label()).attr("class", "framework-label")
                 .attr("data-framework", tab.key()))
-            .scopeStyles(Palette.TABS.andThen(Palette::frameworks))
+            .scopeStyles(Palette.TABS.defaults())
             .tab("react", "React", lockinPanel("jsx"))
             .tab("vue", "Vue", lockinPanel("vue"))
             .tab("preact", "Preact", lockinPanel("jsx"))
@@ -548,7 +549,7 @@ final class HomePage implements DocumentComponent {
         ContentTabs.of("Theme categories")
             .scopeId("theme-tabs")
             .unstyled()
-            .scopeStyles(Palette.TABS.andThen(Palette::categories))
+            .scopeStyles(Palette.TABS.resolve(Palette.Treatment.PILLS, Size.LG))
             .tab(
                 "trending",
                 "Trending",

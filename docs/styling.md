@@ -763,7 +763,7 @@ var compiler = Compiler.forSite().withDocumentStyles(document -> document
 
 Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index.
 
-`during("color-scheme")` limits a rule to a transition type. Timing and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts.
+`during("color-scheme")` limits a rule to a transition type. For a diagonal wipe, use `mixBlendMode(BlendMode.NORMAL)` on both snapshots and `backdrop(color)` on the root to paint the gap between their clipping paths. Timing, paint and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts.
 
 ## Skip rendering far-off content
 

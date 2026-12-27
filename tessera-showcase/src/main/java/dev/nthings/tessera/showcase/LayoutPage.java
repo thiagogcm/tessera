@@ -33,11 +33,13 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.ContentFrame.Edge;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FluidRange;
 import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
@@ -66,6 +68,7 @@ final class LayoutPage {
         breakpoints(),
         responsiveGrid(),
         fluidRange(),
+        contentFrame(),
         cards(),
         prose(),
         lists(),
@@ -101,6 +104,45 @@ final class LayoutPage {
             "title.fontSize(range.scale(px(20), px(32), px(38)))",
             "    .px(range.scale(px(12), px(24), px(18)));",
             "caption.fontSize(FluidRange.viewport(px(600), px(1200)).scale(px(14), px(18)));");
+  }
+
+  private static Demo contentFrame() {
+    var inset =
+        FluidRange.container(CssLength.px(320), CssLength.px(560))
+            .scale(CssLength.px(16), CssLength.px(28));
+    var page = Layout.frame(CssLength.px(260), CssLength.px(460), inset);
+    return Demo.of("content-frame", "Content frame")
+        .summary(
+            "Resize the frame. The map widens beyond the text, the panorama reaches the end edge and the inset caption stays aligned with the opening.")
+        .features("named grid lines", "subgrid", "cqi")
+        .example(
+            div()
+                .container(Container.unnamed(Container.Type.INLINE_SIZE))
+                .resize(Resize.HORIZONTAL)
+                .overflow(Overflow.HIDDEN)
+                .minInlineSize(CssLength.px(220))
+                .maxInlineSize(CssLength.pct(100))
+                .pb(Tokens.SPACE_4)
+                .child(
+                    div()
+                        .styles(page)
+                        .rowGap(Tokens.SPACE_2)
+                        .children(
+                            Demo.tile("Opening paragraph").styles(page.content()),
+                            Demo.tile("Trail map").styles(page.wide()),
+                            Demo.tile("Ridge panorama").styles(page.span(Edge.CONTENT, Edge.FULL)),
+                            div()
+                                .styles(page.band())
+                                .bg(Tokens.SURFACE_SUBTLE)
+                                .py(Tokens.SPACE_2)
+                                .child(Demo.tile("Inset caption").styles(page.content())))))
+        .code(
+            "var inset = FluidRange.container(px(320), px(560)).scale(px(16), px(28));",
+            "var page = Layout.frame(px(260), px(460), inset);",
+            "article().styles(page).rowGap(Tokens.SPACE_2).children(",
+            "    intro.styles(page.content()), map.styles(page.wide()),",
+            "    photo.styles(page.span(Edge.CONTENT, Edge.FULL)),",
+            "    section().styles(page.band()).child(caption.styles(page.content())));");
   }
 
   private static Demo grid() {

@@ -390,6 +390,44 @@ Choose a threshold that fits the items' padding, borders and gaps. Use equal
 padding and borders for equal switcher columns. If you change the sidebar gap,
 build a new sidebar so the content calculation includes the new gap.
 
+### Align text, wider figures and full-width sections
+
+A `Layout.frame` shares one set of edges across a page or an embedded article.
+The first two arguments cap the reading column and the wider column. The
+third gives the minimum gutter at each side. Here the gutter grows with the
+space the article receives from its parent.
+
+```java
+var gutter = FluidRange.container(rem(20), rem(60)).scale(rem(1), rem(2));
+var page = Layout.frame(ch(64), rem(72), gutter);
+Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
+    Elements.article().styles(page).rowGap(rem(2)).children(
+        intro.styles(page.content()),
+        map.styles(page.wide()),
+        panorama.styles(page.span(ContentFrame.Edge.CONTENT, ContentFrame.Edge.FULL)),
+        divider.styles(page.full()),
+        Elements.section().styles(page.band()).bg(Tokens.SURFACE_SUBTLE).py(rem(2))
+            .child(quote.styles(page.content()))));
+```
+
+Give every direct child a placement. `content()` and `wide()` center the item.
+`full()` goes to both edges of the frame, even inside a sidebar. With `span`
+choose a separate edge at inline start and inline end. The panorama above
+starts with the text and extends right in left-to-right writing or left in
+right-to-left writing.
+
+A `band()` spans the full width and inherits the columns and their names via
+CSS subgrid. Put the background on the band and inline padding on its children
+to preserve alignment. For other grids, `subgridColumns(placement)` inherits
+the tracks and names covered by any column placement.
+
+Use a container with a definite inline size. Set `rowGap` for spacing between
+rows and leave the column gap at zero. The wide column contracts to the
+reading column when space is tight or its limit is smaller. Each gutter is
+clamped between zero and 25% of the frame so at least half the space remains
+available on narrow screens. Use lengths or percentages that can participate
+in CSS math.
+
 ## Apply conditional styles and cascade layers
 
 Tessera orders generated rules into explicit CSS cascade layers so overrides stay predictable without specificity escalation:

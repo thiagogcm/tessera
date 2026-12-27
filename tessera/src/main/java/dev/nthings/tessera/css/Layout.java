@@ -22,6 +22,13 @@ public final class Layout {
     return s -> s.inlineSize(FULL).maxInlineSize(measure).mx(CssLength.auto());
   }
 
+  /// A centered reading column, a wider column for figures and full-width bands sharing the same
+  /// grid lines. Use a definite inline size and [Styled#rowGap] for vertical rhythm. The gutter is
+  /// the minimum inset on each side, capped at a quarter of the available width.
+  public static ContentFrame frame(CssLength measure, CssLength wide, CssLength gutter) {
+    return new ContentFrame(measure, wide, gutter);
+  }
+
   /// Two children that share a row when both preferred widths and the gap fit. Apply [Sidebar#side]
   /// and [Sidebar#content] to the direct children in either source order.
   public static Sidebar sidebar(CssLength sideWidth, CssLength contentMin, CssLength gap) {

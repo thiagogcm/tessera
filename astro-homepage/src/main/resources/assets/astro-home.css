@@ -251,7 +251,6 @@ main {
   border-radius: 999px;
   border: 1px solid transparent;
   font-size: 1rem;
-  transition: 0.5s ease-in-out;
 }
 
 .btn-primary {
@@ -266,7 +265,7 @@ main {
   color: transparent;
 }
 
-.btn-primary:hover span {
+.btn-primary:is(:hover, :focus-visible) span {
   background: none;
   color: var(--astro-blue);
 }
@@ -277,7 +276,7 @@ main {
   color: var(--astro-gray-200);
 }
 
-.btn-secondary:hover {
+.btn-secondary:is(:hover, :focus-visible) {
   border-color: rgb(133 139 152 / 0.6);
   color: var(--astro-gray-100);
 }
@@ -847,36 +846,6 @@ main {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-
-.theme-card {
-  position: relative;
-  padding: 0.25rem;
-  overflow: hidden;
-  border: 1px solid rgb(133 139 152 / 0.2);
-  border-radius: 0.75rem;
-}
-
-.theme-card img {
-  display: block;
-  border-radius: 0.5rem;
-  width: 100%;
-  height: auto;
-}
-
-.theme-overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(rgb(6 9 19 / 0.5), rgb(6 9 19 / 0.9));
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.theme-card:hover .theme-overlay,
-.theme-card:focus-within .theme-overlay {
-  opacity: 1;
 }
 
 .agency-grid {

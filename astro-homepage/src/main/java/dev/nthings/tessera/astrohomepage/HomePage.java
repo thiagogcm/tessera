@@ -14,21 +14,33 @@ import static dev.nthings.tessera.core.Elements.strong;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
+import dev.nthings.tessera.css.CssDuration;
+import dev.nthings.tessera.css.CssImage;
+import dev.nthings.tessera.css.CssImage.Stop;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
@@ -793,6 +805,33 @@ final class HomePage implements DocumentComponent {
             div().attr("class", "tabs-wrap").child(tabs));
   }
 
+  private static final Group THEME = Group.named("theme-preview");
+  private static final CssImage SHADE = CssImage.linearGradient(180,
+      new Stop(CssColor.srgb(0x060913, 0.5), CssLength.pct(0)),
+      new Stop(CssColor.srgb(0x060913, 0.9), CssLength.pct(100)));
+  private static final Transition FADE = Transition.of(
+      CssDuration.ms(300), Easing.ease(), Animatable.OPACITY).whenMotionSafe();
+
+  private static TagElement themeCard(String href, Image image, TagElement label) {
+    return a(href)
+        .attr("class", "theme-card")
+        .group(THEME)
+        .relative()
+        .p(CssLength.rem(0.25))
+        .overflow(Overflow.HIDDEN)
+        .border(Border.hairline(CssColor.srgb(0x858b98, 0.2)))
+        .rounded(CssLength.rem(0.75))
+        .children(
+            image.element(img -> img.block().rounded(CssLength.rem(0.5))
+                .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto())),
+            div().absolute().inset(CssLength.zero()).flex().itemsCenter().justifyCenter()
+                .backgroundImage(SHADE)
+                .opacity(0)
+                .transition(FADE)
+                .on(THEME.anyOf(State.HOVER, State.FOCUS_WITHIN), s -> s.opacity(1))
+                .child(label));
+  }
+
   private TagElement themeGrid(
       String[][] themes,
       @Nullable String moreFile,
@@ -803,27 +842,17 @@ final class HomePage implements DocumentComponent {
       var theme = themes[index];
       // The compact gallery keeps four previews plus the link to the full catalog.
       boolean compactOmission = moreFile != null && themes.length == 5 && index == 3;
+      var preview = ui.img(
+          "/assets/themes/" + theme[0], theme[1] + " theme by " + theme[2],
+          Integer.parseInt(theme[4]), Integer.parseInt(theme[5]));
       grid.child(
-          a("https://astro.build" + theme[3])
-              .onlyIf(compactOmission, link -> link.on(WIDTHS.only(Width.PHONE), s -> s.hidden()))
-              .attr("class", "theme-card")
-              .children(
-                  ui.img(
-                      "/assets/themes/" + theme[0],
-                      theme[1] + " theme by " + theme[2],
-                      Integer.parseInt(theme[4]),
-                      Integer.parseInt(theme[5])),
-                  div()
-                      .attr("class", "theme-overlay")
-                      .child(span().attr("class", "btn-secondary").text("View Theme"))));
+          themeCard("https://astro.build" + theme[3], preview,
+              span().attr("class", "btn-secondary").text("View Theme"))
+              .onlyIf(compactOmission, link -> link.on(WIDTHS.only(Width.PHONE), s -> s.hidden())));
     }
     if (moreFile != null && moreTitle != null && moreHref != null) {
-      grid.child(
-          a(moreHref)
-              .attr("class", "theme-card")
-              .children(
-                  ui.decorative("/assets/themes/" + moreFile, 1296, 822),
-                  div().attr("class", "theme-overlay").child(span().text(moreTitle))));
+      grid.child(themeCard(moreHref, ui.decorative("/assets/themes/" + moreFile, 1296, 822),
+          span().text(moreTitle)));
     }
     return grid;
   }

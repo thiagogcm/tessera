@@ -41,7 +41,7 @@ public final class AstroHomepageSite {
     SiteWriter.writeToDirectory(
         Compiler.forSite()
             .withTheme(Palette.theme())
-            .withDocumentStyles(Palette::headings)
+            .withDocumentStyles(Palette::documentStyles)
             .compile(site),
         output.toAbsolutePath());
     System.out.println("Wrote Astro homepage to " + output.toAbsolutePath());

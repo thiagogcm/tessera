@@ -2,9 +2,12 @@ package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
@@ -13,6 +16,7 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 
 /// Homepage fonts and the two tab treatments on the dark canvas.
@@ -21,12 +25,15 @@ final class Palette {
 
   /// The bundled Obviously face varies only in weight. The responsive page stylesheet
   /// controls the measure and size of each heading at the page breakpoints.
-  static void headings(ScopeStyle document) {
+  static void documentStyles(ScopeStyle document) {
     var display = Typography.of(FontStack.of(FontStack.named("Obviously"),
         FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF))
         .weight(475).wrap(TextWrap.BALANCE);
     document
         .root(s -> s.css("scrollbar-gutter", "auto"))
+        .select(".btn-primary, .btn-secondary", s -> s.transition(
+            Transition.of(CssDuration.ms(500), Easing.easeInOut(), Animatable.COLOR,
+                Animatable.BORDER_COLOR, Animatable.BACKGROUND_COLOR).whenMotionSafe()))
         .select(".hero h1", display.lineHeight(1.1))
         .select(".section h2", display.lineHeight(1.2))
         .select(".section.intro > h2", display.weight(290).lineHeight(1.12))

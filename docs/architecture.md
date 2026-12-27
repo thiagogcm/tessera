@@ -24,7 +24,7 @@ flowchart LR
 
 ## Module and package boundaries
 
-The reactor defines four library artifacts and JPMS modules, plus two showcase projects. Tessera publishes `tessera`, `tessera-compiler`, and `tessera-markdown` to Maven Central. The experimental `tessera-wasm` backend builds from source. Both backends require `dev.nthings.tessera` transitively.
+The reactor defines four library artifacts and JPMS modules, plus two showcase projects. The release workflow publishes `tessera`, `tessera-compiler`, and `tessera-markdown` to Maven Central. The experimental `tessera-wasm` backend builds from source. Both backends require `dev.nthings.tessera` transitively.
 
 | Module and artifact | Package | Visibility and responsibility |
 | --- | --- | --- |

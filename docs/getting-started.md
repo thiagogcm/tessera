@@ -23,7 +23,13 @@ The source lives in [GuideSite.java](../tessera-showcase/src/main/java/dev/nthin
 
 ## Add Tessera to a Maven project
 
-Tessera 1.0.0 provides a static compiler and a portable component library through Maven Central. Add the compiler dependency and Java settings to your application's `pom.xml`:
+Tessera is not on Maven Central yet. From the repository root, install the static compiler and the portable component library in your local Maven repository:
+
+```sh
+./mvnw install -DskipTests -pl tessera-compiler -am
+```
+
+Then add the compiler dependency and Java settings to your application's `pom.xml`:
 
 ```xml
 <properties>
@@ -35,7 +41,7 @@ Tessera 1.0.0 provides a static compiler and a portable component library throug
     <dependency>
         <groupId>dev.nthings</groupId>
         <artifactId>tessera-compiler</artifactId>
-        <version>1.0.0</version>
+        <version>1.0.0-SNAPSHOT</version>
     </dependency>
 </dependencies>
 

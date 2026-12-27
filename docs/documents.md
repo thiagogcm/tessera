@@ -103,6 +103,12 @@ copies `srcset` and `sizes` to `imagesrcset` and `imagesizes` and uses the same
 fetch priority, CORS mode and referrer policy as the image. Configure these
 on the image before wrapping it.
 
+For a [picture with different compositions](sites.md#change-composition-with-the-viewport),
+`HeroImage.of(picture)` contributes one preload per viewport range, including the range of
+the fallback. The ranges are mutually exclusive. Each source preload uses its own
+`imagesrcset` and optional `imagesizes`. Only the fallback preload carries the fallback
+`href`. The whole picture occupies one hero slot.
+
 ## Add link preview tags
 
 Place `SocialMeta` from `dev.nthings.tessera.document.components` in a page or a shared layout to add Open Graph and Twitter card tags to `<head>`:

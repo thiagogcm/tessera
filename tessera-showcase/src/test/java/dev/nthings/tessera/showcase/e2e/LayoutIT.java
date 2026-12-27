@@ -44,13 +44,26 @@ class LayoutIT {
   @DisplayName("a small viewport requests only the smaller preloaded hero")
   void smallHero(Session session) {
     session.width(Session.PHONE_WIDTH);
-    assertHeroRequest(session, "/assets/docs-banner-small.svg");
+    assertHeroRequest(session, "/assets/docs-banner-compact.svg");
   }
 
   @BrowserTest
   @DisplayName("a large viewport requests the full preloaded hero once")
   void largeHero(Session session) {
     assertHeroRequest(session, "/assets/docs-banner.svg");
+  }
+
+  @BrowserTest
+  @DisplayName("at the breakpoint the wide hero loads once and changes aspect ratio on resize")
+  void heroBoundary(Session session) {
+    session.width(640);
+    assertHeroRequest(session, "/assets/docs-banner.svg");
+    var hero = session.page().getByAltText("Tessera documentation banner");
+    assertThat(Session.box(hero).width / Session.box(hero).height).isCloseTo(2.5, within(0.03));
+    session.width(639);
+    Session.waitUntil(
+        hero, "el => el.currentSrc.endsWith('docs-banner-compact.svg') && el.complete");
+    assertThat(Session.box(hero).width / Session.box(hero).height).isCloseTo(1.5, within(0.03));
   }
 
   private static void assertHeroRequest(Session session, String path) {

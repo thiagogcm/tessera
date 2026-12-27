@@ -185,6 +185,34 @@ the URLs in `srcset` and `imagesrcset`, including on raw elements. It does
 not generate files or inspect their dimensions. Use the same composition
 and aspect ratio across resolutions to preserve focal points.
 
+### Change composition with the viewport
+
+Use `Picture` when the artwork itself changes. The example starts with a square detail,
+switches to a landscape at 640 CSS pixels, and offers two resolutions of a panorama from
+1024 CSS pixels up.
+
+```java
+var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
+    .dimensions(480, 480)
+    .element(img -> img.inlineSize(CssLength.pct(100)).blockSize(CssLength.auto()));
+var panorama = ImageSources.widths("100vw",
+    new ImageSources.Width("/assets/harbor.jpg", 1280),
+    new ImageSources.Width("/assets/harbor-large.jpg", 2560));
+var cover = Picture.of(detail)
+    .at(640, 960, 640, ImageSources.single("/assets/boats.jpg"))
+    .at(1024, 1280, 480, panorama);
+```
+
+The first argument to `at` is the minimum **viewport** width. The next two give the intrinsic
+dimensions of that composition. Use positive, increasing breakpoints. Each range includes
+its lower boundary and ends just before the next one, with no gap at fractional widths.
+The browser can choose artwork before measuring the container.
+
+Keep the same subject across the images. They share one alt text, one set of styles and
+one loading policy on the fallback `img`. A `source` has no implicit 1x file, so include one
+when using density descriptors. For a primary image use [HeroImage.of(cover)](documents.md#preload-a-hero-image).
+Register every local file with the site.
+
 ### Keep a subject in view across crops
 
 Use the original artwork's coordinate system. In this example the lantern

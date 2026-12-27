@@ -113,6 +113,7 @@ Open `http://localhost:8082/` and follow the link to the guide page. The output 
 | `guide/index.html`         | Guide page                                |
 | `assets/styles-<hash>.css` | Shared, content-hashed stylesheet         |
 | `search-index.json`        | Page and section search text and metadata |
+| `.tessera-site`            | Lets the next build replace the directory |
 
 Upload the entire output directory to your static host. These examples assume hosting at the origin root; enable directory indexes and redirect `/guide` to `/guide/` so relative URLs resolve consistently. See [Sites](sites.md#publish-and-preview) for preview server APIs and hosting details.
 

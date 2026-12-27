@@ -91,8 +91,12 @@ final class StarlightStyles {
                     .minBlockSize(CssLength.rem(4)))
         .select(".site-title", s -> s.inlineFlex().itemsCenter().textDecorationNone())
         .select(".logo-light", s -> s.hidden())
-        .select(":root[data-resolved-theme=\"light\"] .logo-dark", s -> s.hidden())
-        .select(":root[data-resolved-theme=\"light\"] .logo-light", s -> s.block())
+        .stylesheet("""
+            @media (prefers-color-scheme: light) {
+              :root:not([data-color-scheme]) .logo-dark { display: none }
+              :root:not([data-color-scheme]) .logo-light { display: block }
+            }
+            """)
         .select(":root[data-color-scheme=\"light\"] .logo-dark", s -> s.hidden())
         .select(":root[data-color-scheme=\"light\"] .logo-light", s -> s.block())
         .select(
@@ -121,7 +125,7 @@ final class StarlightStyles {
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(
-            ".theme-select select, .lang-select select",
+            ".lang-select select",
             s ->
                 s.bg(CssColor.transparent())
                     .border(Border.none())

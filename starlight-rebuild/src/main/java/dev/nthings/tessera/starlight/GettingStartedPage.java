@@ -16,6 +16,8 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocumentSection;
@@ -181,12 +183,20 @@ final class GettingStartedPage {
   private static ContentTabs pkgTabs(String id, String npm, String pnpm, String yarn) {
     return ContentTabs.of("Package manager")
         .scopeId(id)
+        .unstyled()
         .scopeStyles(scope -> scope
-            .root(s -> s.bg(CssColor.transparent()).border(Border.none()).rounded(CssLength.zero()))
-            .part(ContentTabs.TAB_LIST, s -> s.bg(CssColor.transparent()).p(CssLength.zero()))
-            .part(ContentTabs.TAB, s -> s.fontSize(CssLength.rem(1)).py(CssLength.rem(0.25)))
-            .part(ContentTabs.SELECTED_TAB, s -> s.textColor(Tokens.TEXT_PRIMARY))
-            .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()).pt(CssLength.rem(1))))
+            .part(ContentTabs.TAB_LIST, s -> s.flex().flexWrap()
+                .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+            .part(ContentTabs.TAB, s -> s
+                .border(Border.none())
+                .borderBlockEnd(Border.solid(CssLength.px(2), CssColor.transparent()))
+                .bg(CssColor.transparent()).textColor(Tokens.TEXT_MUTED)
+                .fontSize(CssLength.rem(1)).fontWeight(500)
+                .px(CssLength.rem(1)).py(CssLength.rem(0.5)).cursor(Cursor.POINTER)
+                .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY)))
+            .part(ContentTabs.SELECTED_TAB, s -> s.textColor(Tokens.TEXT_PRIMARY)
+                .fontWeight(700).borderBlockEnd(Border.solid(CssLength.px(2), Tokens.ACCENT_PRIMARY)))
+            .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(1))))
         .tab("npm", "npm", terminal(npm))
         .tab("pnpm", "pnpm", terminal(pnpm))
         .tab("yarn", "Yarn", terminal(yarn));

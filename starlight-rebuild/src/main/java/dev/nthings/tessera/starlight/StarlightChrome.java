@@ -11,9 +11,9 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
-import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.compiler.SiteNavigation;
 import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.SearchPalette;
@@ -24,6 +24,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -169,8 +170,7 @@ record StarlightChrome(
                     .ariaLabel("Discord")
                     .child(StarlightIcons.discord()))
             .child(themeSelect())
-            .child(language)
-            .child(span().hidden().child(ColorSchemeToggle.of()));
+            .child(language);
 
     var bar =
         div().attr("class", "header-bar").child(brand)
@@ -187,17 +187,17 @@ record StarlightChrome(
   }
 
   private static TagElement themeSelect() {
-    return label()
-            .attr("class", "theme-select")
-            .child(span().visuallyHidden().text("Select theme"))
-            .child(StarlightIcons.moon())
-            .child(
-                Elements.select()
-                    .attr("data-starlight-theme", "")
-                    .ariaLabel("Select theme")
-                    .child(option("dark", "Dark"))
-                    .child(option("light", "Light"))
-                    .child(option("auto", "Auto").boolAttr("selected")));
+    return div()
+        .attr("class", "theme-select")
+        .child(StarlightIcons.moon())
+        .child(
+            ColorSchemeSelect.of("Select theme")
+                .labels("Auto", "Light", "Dark")
+                .scopeStyles(scope -> scope.part(ColorSchemeSelect.CONTROL, control -> control
+                    .bg(CssColor.transparent())
+                    .border(Border.none())
+                    .textColor(Tokens.TEXT_MUTED)
+                    .fontSize(Tokens.FONT_SIZE_SM))));
   }
 
   private TagElement sidebar(DocumentContext context, boolean drawer) {

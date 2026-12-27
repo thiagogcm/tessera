@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.PageAddress;
 
@@ -32,7 +33,9 @@ final class Links {
   static TagElement nav(PageAddress here, String href, String text) {
     var link =
         a(href, text)
-            .textColor(here.isCurrent(href) ? Tokens.ACCENT_TEXT : Tokens.TEXT_PRIMARY)
+            .textColor(Tokens.TEXT_PRIMARY)
+            .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT),
+                s -> s.textColor(Tokens.ACCENT_TEXT))
             .textDecorationNone()
             .fontSize(CssLength.rem(0.9))
             .px(CssLength.rem(0.6))

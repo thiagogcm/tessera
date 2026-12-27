@@ -127,7 +127,7 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                     .bg(CssColor.transparent()).border(Border.none())
                     .textColor(Tokens.TEXT_PRIMARY).fontSize(CssLength.rem(1)).fontWeight(500)
                     .px(CssLength.rem(0.5)).py(CssLength.rem(0.6)).cursor(Cursor.POINTER)
-                    .on(State.HOVER, hover -> hover.textColor(Tokens.ACCENT_TEXT))
+                    .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), hover -> hover.textColor(Tokens.ACCENT_TEXT))
                     .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY)))
                 .part(Dropdown.PANEL, panel -> panel
                     .bg(Tokens.SURFACE_CARD).p(CssLength.rem(0.5))
@@ -137,7 +137,7 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                 .part(Dropdown.ITEM, item -> item
                     .block().textColor(Tokens.TEXT_PRIMARY).textDecorationNone()
                     .px(CssLength.rem(0.75)).py(CssLength.rem(0.45)).rounded(Tokens.RADIUS_MD)
-                    .on(State.HOVER, hover -> hover.bg(Tokens.SURFACE_SUBTLE))
+                    .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), hover -> hover.bg(Tokens.SURFACE_SUBTLE))
                     .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))))
             .item(Dropdown.Item.link(Catalog.href(Catalog.GETTING_STARTED), "Redux"))
             .item(

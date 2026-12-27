@@ -322,7 +322,9 @@ final class MotionPage {
                     a("/").text("overview"),
                     text(", then click the Docs card.")))
         .code(
-            "heroImage.element(img -> img.transitionKey(TransitionKey.of(\"docs-hero\", \"hero-morph\")));",
-            "SiteDefinition.of(routes); // prerenders same-site links by default");
+            "var hero = TransitionKey.of(\"docs-hero\", \"hero-morph\");",
+            "heroImage.element(img -> img.transitionKey(hero));",
+            "Compiler.forSite().withDocumentStyles(ViewTransition.forKey(hero)",
+            "    .timing(CssDuration.ms(420), Easing.easeInOut()).incoming(fade));");
   }
 }

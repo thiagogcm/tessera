@@ -24,7 +24,7 @@ class TransitionTest {
     var rule = page.ruleOf(page.element("main > div"));
     assertThat(rule)
         .startsWith(
-            "transition-property:color, opacity, display;transition-duration:120ms, 120ms, 120ms;transition-timing-function:ease, ease, ease-out;transition-behavior:normal, normal, allow-discrete;");
+            "transition-property:color, opacity, display;transition-duration:120ms, 120ms, 120ms;transition-timing-function:ease, ease, ease-out;transition-delay:0ms;transition-behavior:normal, normal, allow-discrete;");
     assertThat(CssBlocks.block(rule, Media.MOTION_SAFE.prelude() + "{"))
         .isEqualTo(
             "transition-property:color, opacity, translate, display;transition-duration:120ms, 120ms, 350ms, 120ms;transition-timing-function:ease, ease, linear, ease-out;transition-delay:0ms, 0ms, 40ms, 0ms;transition-behavior:normal, normal, normal, allow-discrete");
@@ -34,9 +34,18 @@ class TransitionTest {
   void replacementClearsDelaysAndRejectsDuplicateProperties() {
     var page =
         renderMain(div().transition(FEEDBACK.delay(CssDuration.ms(50))).transition(FEEDBACK));
-    assertThat(page.ruleOf(page.element("main > div"))).doesNotContain("transition-delay");
+    assertThat(page.ruleOf(page.element("main > div"))).contains("transition-delay:0ms");
     assertThatIllegalArgumentException()
         .isThrownBy(() -> div().transition(FEEDBACK, FEEDBACK.whenMotionSafe()));
+  }
+
+  @Test
+  void aStateDropsTheDelayAndDiscreteBehaviorOfTheRestingStyle() {
+    var resting = FEEDBACK.delay(CssDuration.ms(50)).allowingDiscrete();
+    var page = renderMain(div().transition(resting).on(State.HOVER, s -> s.transition(FEEDBACK)));
+    var hover =
+        CssBlocks.block(page.ruleOf(page.element("main > div")), State.HOVER.prelude() + "{");
+    assertThat(hover).endsWith("transition-delay:0ms;transition-behavior:normal");
   }
 
   @Test

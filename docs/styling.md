@@ -663,6 +663,14 @@ label.transition(ink, shift)
 
 Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
 
+Each transition sets its own delay, so a state can drop the delay of the resting style. This panel waits 200 ms before it fades out and appears at once on hover:
+
+```java
+var fade = Transition.of(CssDuration.ms(150), Easing.ease(), Animatable.OPACITY);
+panel.opacity(0).transition(fade.delay(CssDuration.ms(200)))
+    .on(row.state(State.HOVER), s -> s.opacity(1).transition(fade));
+```
+
 ### Use spring transitions
 
 A `Spring` describes motion by feel: a perceptual duration and a bounce from `-0.5` to `0.7`. Tessera solves the spring in closed form and compiles it to a CSS `linear()` easing, so the browser plays the motion natively without script.

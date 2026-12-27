@@ -136,7 +136,7 @@ class SpringTest {
     assertThat(rule)
         .startsWith(
             "transition-property:opacity;transition-duration:150ms;"
-                + "transition-timing-function:ease;transition-delay:25ms;"
+                + "transition-timing-function:ease;transition-delay:25ms;transition-behavior:normal;"
                 + MOTION_OK);
     assertThat(CssBlocks.block(rule, MOTION_OK))
         .isEqualTo(

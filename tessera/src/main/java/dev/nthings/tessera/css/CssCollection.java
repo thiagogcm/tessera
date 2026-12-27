@@ -22,6 +22,13 @@ final class CssCollection extends CssAccess {
     return new ScopeRules(body(scope::write, keyframes), scope.placesRoot(), scope.placesContent());
   }
 
+  @Override
+  public @Nullable Body document(ScopeBlock configure, Consumer<String> keyframes) {
+    var document = ScopeStyle.document();
+    configure.configure(document);
+    return body(document::write, keyframes);
+  }
+
   /// The body `styles` writes, or null when it writes nothing. The hash and the text come from the
   /// same walk, so equal hashes mean equal text.
   private static @Nullable Body body(Consumer<CssSink> styles, Consumer<String> keyframes) {

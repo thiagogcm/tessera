@@ -54,7 +54,7 @@ Linked tags own copies of their attribute maps and child lists. `TagElement.copy
 
 ### Validation and prepared pages
 
-Image and [content frame](styling.md#place-every-child) checks run during expansion while authored CSS is available. Linked-tree validation then checks fragment targets, invoker commands, URLs (in both `<head>` and `<body>`), and body accessibility rules. Ambiguous ID bindings and unresolved references are flagged so dependent checks do not emit secondary errors.
+Image, picture and [content frame](styling.md#place-every-child) checks run during expansion while authored CSS is available. Linked-tree validation then checks fragment targets, invoker commands, URLs (in both `<head>` and `<body>`), and body accessibility rules. Ambiguous ID bindings and unresolved references are flagged so dependent checks do not emit secondary errors.
 
 `PreparedPage` retains its own `StyleSheet`, which `SiteCompiler` merges into the site stylesheet, and keeps only the first location for each outgoing URL and `TransitionKey`. Diagnostics gain the page's route and title when they are reported. Emission reads `PreparedPage` without ever calling application callbacks a second time.
 

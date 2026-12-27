@@ -276,6 +276,10 @@ zero insets, the host's corner radius and disabled pointer events. The backdrop 
 and the overlay uses 1. For a host that must remain sticky or absolute, keep its position and use
 `isolate()` and `before` or `after` directly.
 
+Browsers generate no boxes for an image. To tint a photo, apply the overlay to an element around
+it. The compiler reports [`image-generated-box`](diagnostics.md#identity-markup-and-security) for
+decorations on the image itself.
+
 ```java
 var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
 link.styles(Layout.overlay(s -> s.p(CssLength.px(3)).backgroundImage(rim)

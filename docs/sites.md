@@ -209,7 +209,17 @@ its lower boundary and ends just before the next one, with no gap at fractional 
 The browser can choose artwork before measuring the container.
 
 Keep the same subject across the images. They share one alt text, one set of styles and
-one loading policy on the fallback `img`. A `source` has no implicit 1x file, so include one
+one loading policy on the fallback `img`:
+
+- **Ratio:** set `dimensions` on the fallback. A CSS `aspect-ratio` would stretch the other
+  compositions, so the compiler reports
+  [`picture-ratio`](diagnostics.md#identity-markup-and-security). To crop every composition
+  to one ratio, add `objectFit(ObjectFit.COVER)`.
+- **Focus:** `ImageFocus.crop` computes one position from the fallback's coordinates and
+  applies it to every source. Use it only when the subject sits at the same relative point
+  in artwork of the same ratio. Otherwise prepare each file with the crop you want.
+
+A `source` has no implicit 1x file, so include one
 when using density descriptors. For a primary image use [HeroImage.of(cover)](documents.md#preload-a-hero-image).
 Register every local file with the site.
 

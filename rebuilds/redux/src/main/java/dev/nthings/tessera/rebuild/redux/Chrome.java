@@ -14,17 +14,22 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.StickyHeader;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -93,7 +98,7 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                             .gap(CssLength.rem(0.35))
                             .children(
                                 ColorSchemeToggle.of(),
-                                search.triggerIcon().ariaKeyShortcuts("Control+K Meta+K /"))))
+                                search.triggerIcon())))
             .scopeId("site-header");
 
     return DocumentElement.of(
@@ -114,6 +119,26 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
   private static Dropdown libraries(String id) {
     return Dropdown.of("Library: Redux")
             .scopeId(id)
+            .unstyled()
+            .triggerContent(label -> span().inlineFlex().itemsCenter().gap(CssLength.rem(0.4))
+                .children(span(label), Icon.stroked(14, Icon.path("M5 9l7 7 7-7"))))
+            .scopeStyles(scope -> scope
+                .part(Dropdown.TRIGGER, trigger -> trigger
+                    .bg(CssColor.transparent()).border(Border.none())
+                    .textColor(Tokens.TEXT_PRIMARY).fontSize(CssLength.rem(1)).fontWeight(500)
+                    .px(CssLength.rem(0.5)).py(CssLength.rem(0.6)).cursor(Cursor.POINTER)
+                    .on(State.HOVER, hover -> hover.textColor(Tokens.ACCENT_TEXT))
+                    .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY)))
+                .part(Dropdown.PANEL, panel -> panel
+                    .bg(Tokens.SURFACE_CARD).p(CssLength.rem(0.5))
+                    .minInlineSize(CssLength.rem(12)).mt(CssLength.rem(0.25))
+                    .border(Border.hairline(Tokens.BORDER_SUBTLE)).rounded(Tokens.RADIUS_MD)
+                    .shadow(Shadow.drop(CssLength.px(6), CssLength.px(18), CssColor.srgb(0, 0.15))))
+                .part(Dropdown.ITEM, item -> item
+                    .block().textColor(Tokens.TEXT_PRIMARY).textDecorationNone()
+                    .px(CssLength.rem(0.75)).py(CssLength.rem(0.45)).rounded(Tokens.RADIUS_MD)
+                    .on(State.HOVER, hover -> hover.bg(Tokens.SURFACE_SUBTLE))
+                    .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))))
             .item(Dropdown.Item.link(Catalog.href(Catalog.GETTING_STARTED), "Redux"))
             .item(
                 Dropdown.Item.link(

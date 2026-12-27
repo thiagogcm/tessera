@@ -1,5 +1,6 @@
 package dev.nthings.tessera.showcase;
 
+import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
@@ -33,20 +34,27 @@ import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.ContentFrame.Edge;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FluidRange;
 import dev.nthings.tessera.css.GridAreas;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.ImageFocus;
+import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.MaskComposite;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.NamedTracks;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
 import dev.nthings.tessera.css.ResponsiveGrid;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -73,6 +81,7 @@ final class LayoutPage {
         fluidRange(),
         contentFrame(),
         imageFocus(),
+        decoration(),
         cards(),
         prose(),
         lists(),
@@ -80,6 +89,52 @@ final class LayoutPage {
         badges(),
         intrinsic(),
         formatting());
+  }
+
+  private static Demo decoration() {
+    var dots =
+        CssImage.radialGradient(
+            new CssImage.Stop(CssColor.currentColor(), CssLength.px(1)),
+            new CssImage.Stop(CssColor.transparent(), CssLength.px(1.5)));
+    var pattern =
+        ImageLayer.of(dots)
+            .size(CssLength.rem(1), CssLength.rem(1))
+            .repeat(ImageLayer.Repeat.REPEAT);
+    var indigo = CssColor.srgb(0x7557e8);
+    var rim =
+        CssImage.conicGradient(
+            45,
+            new CssImage.AngularStop(indigo, 0),
+            new CssImage.AngularStop(CssColor.srgb(0x24cfad), 180),
+            new CssImage.AngularStop(indigo, 360));
+    var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
+    return Demo.of("decorations", "Decorative layers")
+        .summary(
+            "The link has a dotted backdrop and a masked gradient rim. Hover or focus the link to strengthen the pattern.")
+        .features("::before", "::after", "mask-composite", "isolation")
+        .example(
+            a("/docs/", "Open documentation")
+                .block()
+                .p(Tokens.SPACE_5)
+                .rounded(Tokens.RADIUS_XL)
+                .styles(
+                    Layout.backdrop(s ->
+                        s.background(Background.over(CssColor.transparent(), pattern))
+                            .opacity(0.12)))
+                .styles(
+                    Layout.overlay(s ->
+                        s.p(CssLength.px(3))
+                            .backgroundImage(rim)
+                            .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)
+                            .maskComposite(MaskComposite.EXCLUDE)))
+                .on(State.HOVER, h -> h.before(s -> s.opacity(0.25)))
+                .on(State.FOCUS_VISIBLE, h -> h.before(s -> s.opacity(0.25)))
+                .on(Media.FORCED_COLORS, h -> h.after(s -> s.hidden())))
+        .code(
+            "link.styles(Layout.backdrop(s -> s.background(Background.over(clear, pattern))))",
+            "    .styles(Layout.overlay(s -> s.p(px(3)).backgroundImage(rim)",
+            "        .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)",
+            "        .maskComposite(MaskComposite.EXCLUDE)));");
   }
 
   private static Demo fluidRange() {

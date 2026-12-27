@@ -11,10 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
@@ -59,17 +56,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   /// A resolved result and its normalized search text.
   private record Entry(SearchLink link, JSObject node, String text) {
     Entry(SearchLink link, JSObject node) {
-      this(
-          link,
-          node,
-          normalize(
-              Stream.of(
-                      link.group(),
-                      link.item().title(),
-                      link.item().description(),
-                      link.item().badge())
-                  .filter(Objects::nonNull)
-                  .collect(Collectors.joining(" "))));
+      this(link, node, normalize(link.searchText()));
     }
   }
 

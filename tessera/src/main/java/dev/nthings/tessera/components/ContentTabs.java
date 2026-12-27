@@ -42,7 +42,7 @@ import org.jspecify.annotations.Nullable;
 /// tab does not rename the others. Characters outside `[A-Za-z0-9_-]` become `-` and runs of `-`
 /// collapse to one, so `c++` and `c#` collide. Without a [#scopeId(String)], the compiler numbers
 /// instances `content-tabs-<n>`.
-public final class ContentTabs extends BuiltinScope<ContentTabs> {
+public final class ContentTabs extends CustomizableScope<ContentTabs> {
 
   /// The row of tab buttons inside this component's scope.
   public static final ComponentPart<ContentTabs> TAB_LIST =
@@ -80,6 +80,23 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
     AUTOMATIC,
     MANUAL
   }
+
+  /// Stable label data. Style the current selection with [#SELECTED_TAB] so it changes immediately
+  /// on both static pages and live roots.
+  public record TabLabel(String key, String label, boolean disabled) {}
+
+  private @Nullable Slot<TabLabel> labelSlot;
+
+  /// Replaces the label inside each tab button, after any decorative icon. The original label still
+  /// names the button and panel. Use non-interactive phrasing content.
+  public ContentTabs tabLabel(Slot<TabLabel> slot) {
+    labelSlot = slot;
+    return this;
+  }
+
+  /// A disabled tab button.
+  public static final ComponentPart<ContentTabs> DISABLED_TAB =
+      new ComponentPart<>(TAB.selector() + ":disabled");
 
   private record Panel(
       String key, String label, @Nullable Element icon, Element content, boolean disabled) {}
@@ -147,7 +164,7 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureTheme(ScopeStyle scope) {
     scope
         .root(s ->
             s.flex()
@@ -189,11 +206,17 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
         .select(
             SELECTED_TAB.selector(),
             s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600))
-        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5))
-        // Before `tessera-tabs` upgrades, show every panel rather than hiding all but the first.
-        .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
-        .select(":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block());
+        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5));
     TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
+  }
+
+  @Override
+  void configureBehavior(ScopeStyle scope) {
+    // A panel layout such as display:grid must not expose an inactive panel after upgrade.
+    scope
+        .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())
+        .select(":scope:not(:defined) > [role=\"tabpanel\"][hidden]", s -> s.block())
+        .select(":scope:defined > [role=\"tabpanel\"][hidden]", s -> s.hidden());
   }
 
   @Override
@@ -280,7 +303,12 @@ public final class ContentTabs extends BuiltinScope<ContentTabs> {
       if (icon != null) {
         tab.child(Elements.span().attr("class", "tab-icon").ariaHidden(true).child(icon));
       }
-      tab.text(panel.label());
+      if (labelSlot == null) {
+        tab.text(panel.label());
+      } else {
+        tab.ariaLabel(panel.label())
+            .child(labelSlot.render(new TabLabel(panel.key(), panel.label(), panel.disabled())));
+      }
       var contents =
           div()
               .id(panelRef)

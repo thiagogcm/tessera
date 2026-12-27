@@ -20,6 +20,24 @@ import dev.nthings.tessera.css.Translation;
 /// id, the compiler numbers instances `drawer-<n>`.
 public final class Drawer extends DialogView<Drawer> {
 
+  /// Title of this Drawer.
+  public static final ComponentPart<Drawer> TITLE =
+      new ComponentPart<>(":scope > div > header > .dialog-titles > h2");
+
+  /// Body of this Drawer.
+  public static final ComponentPart<Drawer> BODY =
+      new ComponentPart<>(":scope > div > .dialog-body");
+
+  /// Close of this Drawer.
+  public static final ComponentPart<Drawer> CLOSE =
+      new ComponentPart<>(":scope > div > header > button[command=close]:last-child");
+
+  /// Backdrop of this Drawer.
+  public static final ComponentPart<Drawer> BACKDROP = new ComponentPart<>(":scope::backdrop");
+
+  /// Header of this Drawer.
+  public static final ComponentPart<Drawer> HEADER = new ComponentPart<>(":scope > div > header");
+
   /// Edge a drawer docks to and slides in from. `INLINE_START` is the left edge in left-to-right
   /// text and the right edge in right-to-left text.
   public enum Side {
@@ -51,15 +69,21 @@ public final class Drawer extends DialogView<Drawer> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureBehavior(ScopeStyle scope) {
     var start = side == Side.INLINE_START;
     scope.root(s ->
-        s.styles(Overlays.PANEL)
-            .my(CssLength.px(0))
+        s.my(CssLength.px(0))
             .ms(start ? CssLength.px(0) : CssLength.auto())
             .me(start ? CssLength.auto() : CssLength.px(0))
             .blockSize(CssLength.dvh(100))
-            .maxBlockSize(CssLength.dvh(100))
+            .maxBlockSize(CssLength.dvh(100)));
+  }
+
+  @Override
+  void configureTheme(ScopeStyle scope) {
+    var start = side == Side.INLINE_START;
+    scope.root(s ->
+        s.styles(Overlays.PANEL)
             .inlineSize(CssLength.min(CssLength.rem(24), CssLength.dvw(85)))
             .p(Tokens.SPACE_6));
     // The start edge is the left one in left-to-right text and the right one in right-to-left.
@@ -75,20 +99,24 @@ public final class Drawer extends DialogView<Drawer> {
   @Override
   TagElement content(TagElement titles) {
     return div()
-        .flex()
-        .flexCol()
-        .blockSize(CssLength.pct(100))
+        .onlyIf(styled(), el -> el.flex().flexCol().blockSize(CssLength.pct(100)))
         .children(
             header()
-                .flex()
-                .itemsCenter()
-                .justifyBetween()
-                .gap(Tokens.SPACE_4)
-                .py(Tokens.SPACE_2)
-                .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
+                .onlyIf(
+                    styled(),
+                    el ->
+                        el.flex()
+                            .itemsCenter()
+                            .justifyBetween()
+                            .gap(Tokens.SPACE_4)
+                            .py(Tokens.SPACE_2)
+                            .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
                 .children(
                     titles,
                     closeButton().tone(Tone.NEUTRAL).variant(Variant.OUTLINE).size(Size.SM)),
-            div().flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4).children(body));
+            div()
+                .attr("class", "dialog-body")
+                .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4))
+                .children(body));
   }
 }

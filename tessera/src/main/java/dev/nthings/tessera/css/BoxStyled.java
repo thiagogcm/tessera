@@ -86,9 +86,25 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.BACKGROUND, color);
   }
 
-  /// Sets the background to a single soft-edged dot over a fill color.
+  /// Replaces the entire background, including prior image and size declarations.
   default SELF background(Background background) {
     return put(this, CssProperty.BACKGROUND, background);
+  }
+
+  /// A stack of masks, first on top. Transparent areas hide the element and its content. A new mask
+  /// resets [#maskComposite]. Masking does not change hit testing.
+  default SELF mask(ImageLayer first, ImageLayer... rest) {
+    return put(this, CssProperty.MASK, first, rest);
+  }
+
+  /// Combine each mask with those below it. CSS repeats a short list of operations.
+  default SELF maskComposite(MaskComposite first, MaskComposite... rest) {
+    return put(this, CssProperty.MASK_COMPOSITE, first, rest);
+  }
+
+  /// Clear masking, for example when switching to forced colors.
+  default SELF noMask() {
+    return put(this, CssProperty.MASK, "none");
   }
 
   /// Sets the border on all four sides; [Border#none()] removes it and [Border#hairline(CssColor)]

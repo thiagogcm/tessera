@@ -3,13 +3,20 @@ package dev.nthings.tessera.compiler;
 import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TransitionKey;
+import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.view.LinkedNode;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /// Cross-route contracts over prepared page metadata.
 final class SiteValidator {
@@ -125,6 +132,100 @@ final class SiteValidator {
         }
       }
     }
+  }
+
+  /// Reports each root-relative image URL that the document styles or the styles of a page load and
+  /// nothing answers. A URL reported for the document styles is not repeated for the pages.
+  static void validateStyleImages(
+      SiteDefinition site,
+      Set<String> documentImages,
+      List<SitePage> pages,
+      OutputPaths paths,
+      List<Diagnostic> diagnostics) {
+    for (var url : documentImages) {
+      // Every page shares the document styles, and any address resolves a root-relative URL alike.
+      checkStyleImage(
+              site,
+              url,
+              pages.getFirst().address(),
+              paths,
+              "The document styles",
+              () -> Location.ROOT)
+          .ifPresent(diagnostics::add);
+    }
+    for (var page : pages) {
+      var prepared = page.prepared();
+      prepared
+          .styles()
+          .imageUrls()
+          .forEach((url, rule) -> {
+            if (!documentImages.contains(url)) {
+              checkStyleImage(
+                      site,
+                      url,
+                      page.address(),
+                      paths,
+                      "A style on route \"" + page.path() + "\"",
+                      () -> prepared.locate(styledElement(prepared, rule)))
+                  .ifPresent(diagnostics::add);
+            }
+          });
+    }
+  }
+
+  private static Optional<Diagnostic> checkStyleImage(
+      SiteDefinition site,
+      String url,
+      PageAddress address,
+      OutputPaths paths,
+      String source,
+      Supplier<Location> location) {
+    URI reference;
+    try {
+      reference = new URI(url);
+    } catch (URISyntaxException invalid) {
+      return Optional.of(
+          new Diagnostic(
+              "invalid-url",
+              source + " loads \"" + url + "\", which is not a valid URI: " + invalid.getReason(),
+              "Correct the URL syntax and percent-encode spaces and literal percent signs.",
+              location.get()));
+    }
+    return address
+        .resolvePath(reference)
+        .map(local -> site.redirects().getOrDefault(local, local))
+        .filter(path -> !paths.claimed().contains(path))
+        .map(_ ->
+            new Diagnostic(
+                "missing-route-or-asset",
+                source + " loads unregistered image \"" + url + "\"",
+                "Register the image as a site asset, or correct the URL passed to CssImage.url.",
+                location.get()));
+  }
+
+  /// The first element of `page` that `rule` styles directly or as the root of its scope, or the
+  /// page itself for a rule no element names, such as keyframes.
+  private static Location styledElement(PreparedPage page, StyleSheet.Rule rule) {
+    return Stream.of(page.bodyNodes(), page.headNodes())
+        .flatMap(List::stream)
+        .flatMap(SiteValidator::tags)
+        .filter(tag -> {
+          var attributes = tag.attributes();
+          return List.of(attributes.getOrDefault("class", "").split(" ")).contains(rule.key())
+              || rule.key().equals("[data-scope=\"" + attributes.get("data-scope") + "\"]");
+        })
+        .findFirst()
+        .map(LinkedNode.Tag::location)
+        .orElse(Location.ROOT);
+  }
+
+  private static Stream<LinkedNode.Tag<String>> tags(LinkedNode<String> node) {
+    return switch (node) {
+      case LinkedNode.Tag<String> tag ->
+          Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SiteValidator::tags));
+      case LinkedNode.Group<String> group -> group.children().stream().flatMap(SiteValidator::tags);
+      case LinkedNode.Text<String> _, LinkedNode.Special<String> _ -> Stream.empty();
+    };
   }
 
   private static boolean hasRelativePath(URI reference) {

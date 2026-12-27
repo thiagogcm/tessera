@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
+import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.css.Border;
@@ -39,20 +40,21 @@ final class DocsPage {
   }
 
   private static DocumentContent content(List<Demo> demos) {
-    var hero =
-        HeroImage.of(
-            Image.of(Art.DOCS_BANNER, "Tessera documentation banner")
-                .dimensions(1200, 480)
-                .sources(
-                    ImageSources.widths(
-                        "(min-width: 60rem) 45vw, 100vw",
-                        new ImageSources.Width(Art.DOCS_SMALL, 480),
-                        new ImageSources.Width(Art.DOCS_BANNER, 1200)))
-                .element(img ->
-                    img.transitionKey(OverviewPage.DOCS_HERO)
-                        .inlineSize(CssLength.pct(100))
-                        .rounded(CssLength.rem(0.75))
-                        .border(Border.hairline(Tokens.BORDER_SUBTLE))));
+    var compact =
+        Image.of(Art.DOCS_COMPACT, "Tessera documentation banner")
+            .dimensions(480, 320)
+            .element(img ->
+                img.transitionKey(OverviewPage.DOCS_HERO)
+                    .inlineSize(CssLength.pct(100))
+                    .blockSize(CssLength.auto())
+                    .rounded(CssLength.rem(0.75))
+                    .border(Border.hairline(Tokens.BORDER_SUBTLE)));
+    var wide =
+        ImageSources.widths(
+            "(min-width: 60rem) 45vw, 100vw",
+            new ImageSources.Width(Art.DOCS_SMALL, 480),
+            new ImageSources.Width(Art.DOCS_BANNER, 1200));
+    var hero = HeroImage.of(Picture.of(compact).at(640, 1200, 480, wide));
     var sections = new ArrayList<DocumentContent>(demos);
     sections.add(Footnotes.of().title("Notes"));
     return DocumentElement.of(div().flex().flexCol().gap(CssLength.rem(2)))
@@ -63,7 +65,7 @@ final class DocsPage {
     return Demo.of("hero-image", "Hero image")
         .summary(
             "The banner above is the page's Largest Contentful Paint candidate: it gets "
-                + "fetchpriority=\"high\", a <link rel=\"preload\"> in <head>, and it morphs from "
+                + "fetchpriority=\"high\", a matching preload per viewport range, and it morphs from "
                 + "the Docs card on the overview page through a cross-document view transition.")
         .features("fetchpriority", "<link rel=preload>", "view-transition-name", "@view-transition")
         .example(
@@ -72,10 +74,10 @@ final class DocsPage {
                     "Images must declare dimensions or an aspect-ratio — the compiler rejects "
                         + "images that would cause layout shift. One hero per page is enforced."))
         .code(
-            "HeroImage.of(Image.of(src, \"Docs banner\").dimensions(1200, 480)",
-            "    .sources(ImageSources.widths(\"(min-width: 60rem) 45vw, 100vw\",",
-            "        new ImageSources.Width(small, 480), new ImageSources.Width(src, 1200)))",
-            "    .element(img -> img.transitionKey(TransitionKey.of(\"docs-hero\", \"hero-morph\"))));");
+            "var compact = Image.of(detail, \"Docs banner\").dimensions(480, 320);",
+            "var wide = ImageSources.widths(\"(min-width: 60rem) 45vw, 100vw\",",
+            "    new ImageSources.Width(small, 480), new ImageSources.Width(src, 1200));",
+            "HeroImage.of(Picture.of(compact).at(640, 1200, 480, wide));");
   }
 
   private static Demo tableOfContents() {

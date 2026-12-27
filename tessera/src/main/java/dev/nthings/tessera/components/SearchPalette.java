@@ -49,7 +49,84 @@ import org.jspecify.annotations.Nullable;
 /// The dialog, input, no-results status and result ids are prefixed with its [#scopeId(String)], as
 /// in `<id>--dialog`, `<id>--input`, `<id>--empty` and `<id>--result-<n>`, numbering results from 1
 /// in order. Without a scope id, the compiler numbers instances `search-palette-<n>`.
-public final class SearchPalette extends BuiltinScope<SearchPalette> {
+public final class SearchPalette extends CustomizableScope<SearchPalette> {
+
+  /// Header of this SearchPalette.
+  public static final ComponentPart<SearchPalette> HEADER =
+      new ComponentPart<>(":scope .palette-header");
+
+  /// Input of this SearchPalette.
+  public static final ComponentPart<SearchPalette> INPUT =
+      new ComponentPart<>(":scope .palette-input");
+
+  /// Results of this SearchPalette.
+  public static final ComponentPart<SearchPalette> RESULTS =
+      new ComponentPart<>(":scope .palette-results");
+
+  /// Group of this SearchPalette.
+  public static final ComponentPart<SearchPalette> GROUP =
+      new ComponentPart<>(":scope .palette-group");
+
+  /// Group title of this SearchPalette.
+  public static final ComponentPart<SearchPalette> GROUP_TITLE =
+      new ComponentPart<>(":scope .palette-group-title");
+
+  /// Empty of this SearchPalette.
+  public static final ComponentPart<SearchPalette> EMPTY =
+      new ComponentPart<>(":scope .palette-empty");
+
+  /// Footer of this SearchPalette.
+  public static final ComponentPart<SearchPalette> FOOTER =
+      new ComponentPart<>(":scope .palette-footer");
+
+  /// Result of this SearchPalette.
+  public static final ComponentPart<SearchPalette> RESULT =
+      new ComponentPart<>(":scope .palette-item");
+
+  /// Result title of this SearchPalette.
+  public static final ComponentPart<SearchPalette> RESULT_TITLE =
+      new ComponentPart<>(":scope .palette-item-title");
+
+  /// Description of this SearchPalette.
+  public static final ComponentPart<SearchPalette> DESCRIPTION =
+      new ComponentPart<>(":scope .palette-item-desc");
+
+  /// Close of this SearchPalette.
+  public static final ComponentPart<SearchPalette> CLOSE =
+      new ComponentPart<>(":scope .palette-header > button[command=close]");
+
+  /// An authored search result with its containing group.
+  public record Result(String group, Item item) {}
+
+  private @Nullable Slot<Result> resultSlot;
+  private @Nullable Slot<String> triggerSlot;
+  private @Nullable Slot<String> emptySlot;
+  private @Nullable IntoElement footerContent;
+
+  /// Replaces the inside of each authored result link. Its title remains its accessible name.
+  /// Results fetched from an index use the browser renderer and can be styled via [#RESULT].
+  public SearchPalette resultContent(Slot<Result> slot) {
+    resultSlot = slot;
+    return this;
+  }
+
+  /// Replaces the icon, label and hints of [#triggerButton()]. Configure before creating triggers.
+  public SearchPalette triggerContent(Slot<String> slot) {
+    triggerSlot = slot;
+    return this;
+  }
+
+  /// Replaces the default no-match message inside the live status region.
+  public SearchPalette emptyContent(Slot<String> slot) {
+    emptySlot = slot;
+    return this;
+  }
+
+  /// Replaces the keyboard hints at the bottom of the palette.
+  public SearchPalette footerContent(IntoElement content) {
+    footerContent = content;
+    return this;
+  }
 
   static {
     WidgetBridge.registerSearch(SearchPalette::parts);
@@ -183,6 +260,7 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   public TagElement triggerIcon() {
     return withShortcuts(
         Button.icon(triggerLabel, Icons.search())
+            .onlyIf(!styled(), Button::unstyled)
             .command(dialog, BuiltinCommand.SHOW_MODAL)
             .toTagElement());
   }
@@ -192,6 +270,19 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   /// lists every shortcut, and in a static document the palette's script opens the first palette
   /// whose trigger advertises the chord pressed. Returns a plain [TagElement].
   public TagElement triggerButton() {
+    if (triggerSlot != null || !styled()) {
+      var trigger =
+          triggerSlot == null
+              ? Button.of(triggerLabel)
+              : Button.of(triggerLabel, triggerSlot.render(triggerLabel));
+      return withShortcuts(
+          trigger
+              .tone(Tone.NEUTRAL)
+              .variant(Variant.OUTLINE)
+              .onlyIf(!styled(), Button::unstyled)
+              .command(dialog, BuiltinCommand.SHOW_MODAL)
+              .toTagElement());
+    }
     var content = new ArrayList<IntoElement>();
     content.add(Icons.search());
     content.add(span().text(triggerLabel));
@@ -268,18 +359,23 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
               .child(div().attr("class", "palette-group-title").text(title));
       for (var item : items) {
         var ref = ElementRef.scoped("result-" + (results.size() + 1));
-        results.add(new SearchResult(ref, new SearchLink(title, item)));
-        group.child(resultLink(item).id(ref));
+        var link = new SearchLink(title, item);
+        results.add(new SearchResult(ref, link));
+        group.child(resultLink(link).id(ref));
       }
       list.child(group);
     });
-    list.child(
-        Elements.p()
-            .id(empty)
-            .attr("class", "palette-empty")
-            .boolAttr("hidden")
-            .role(Role.STATUS)
-            .text("No results found. Try another search."));
+    var message = "No results found. Try another search.";
+    var status =
+        Elements.p().id(empty).attr("class", "palette-empty").boolAttr("hidden").role(Role.STATUS);
+    list.child(emptySlot == null ? status.text(message) : status.child(emptySlot.render(message)));
+    var close = "Esc, close search palette";
+    var footer = footer().attr("class", "palette-footer");
+    if (footerContent != null) {
+      footer.child(footerContent);
+    } else if (styled()) {
+      footer.children(hint("↑ ↓", "navigate"), hint("↵", "select"), hint("Esc", "close"));
+    }
     var host =
         Elements.dialog()
             .id(dialog)
@@ -288,8 +384,8 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
             .children(
                 Elements.search()
                     .attr("class", "palette-header")
+                    .onlyIf(styled(), el -> el.child(Icons.search()))
                     .children(
-                        Icons.search(),
                         input(InputType.SEARCH)
                             .id(input)
                             .attr("class", "palette-input")
@@ -297,19 +393,27 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
                             .attr("autocomplete", "off")
                             .boolAttr("autofocus")
                             .ariaLabel("Search query"),
-                        Button.of("Esc, close search palette", Formatting.keybinding("Esc"))
+                        (styled()
+                                ? Button.of(close, Formatting.keybinding("Esc"))
+                                : Button.of(close, span("Esc")).unstyled())
                             .tone(Tone.NEUTRAL)
                             .variant(Variant.GHOST)
                             .size(Size.SM)
                             .command(dialog, BuiltinCommand.CLOSE)),
-                list,
-                footer()
-                    .attr("class", "palette-footer")
-                    .children(hint("↑ ↓", "navigate"), hint("↵", "select"), hint("Esc", "close")));
+                list)
+            .onlyIf(styled() || footerContent != null, el -> el.child(footer));
     return new SearchParts(host, input, empty, results);
   }
 
-  private static TagElement resultLink(Item item) {
+  private TagElement resultLink(SearchLink link) {
+    var item = link.item();
+    var anchor = a(item.href()).attr("class", "palette-item");
+    if (resultSlot != null) {
+      return anchor
+          .ariaLabel(item.title())
+          .attr("data-search-text", link.searchText())
+          .child(resultSlot.render(new Result(link.group(), item)));
+    }
     var main =
         div()
             .attr("class", "palette-item-main")
@@ -317,10 +421,11 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
             .ifPresent(
                 item.description(),
                 (el, text) -> el.child(span().attr("class", "palette-item-desc").text(text)));
-    return a(item.href())
-        .attr("class", "palette-item")
+    return anchor
         .child(main)
-        .ifPresent(item.badge(), (link, text) -> link.child(Badge.of(text).size(Size.SM)));
+        .ifPresent(
+            item.badge(),
+            (el, text) -> el.child(styled() ? Badge.of(text).size(Size.SM) : span(text)));
   }
 
   /// One footer hint: `keys` followed by the `action` they perform.
@@ -333,7 +438,14 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureBehavior(ScopeStyle scope) {
+    scope
+        .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
+        .select(":scope .palette-item[hidden], :scope .palette-empty[hidden]", s -> s.hidden());
+  }
+
+  @Override
+  void configureTheme(ScopeStyle scope) {
     Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
     scope
         .root(s ->
@@ -366,7 +478,6 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
         .select(
             ":scope .palette-results",
             s -> s.maxBlockSize(CssLength.rem(24)).overflowY(Overflow.AUTO).p(Tokens.SPACE_3))
-        .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
         .select(
             ":scope .palette-group-title",
             s ->
@@ -419,7 +530,6 @@ public final class SearchPalette extends BuiltinScope<SearchPalette> {
                     .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .bg(Tokens.SURFACE_SUBTLE)
                     .textColor(Tokens.TEXT_MUTED)
-                    .fontSize(Tokens.FONT_SIZE_XS))
-        .select(":scope [hidden]", s -> s.hidden());
+                    .fontSize(Tokens.FONT_SIZE_XS));
   }
 }

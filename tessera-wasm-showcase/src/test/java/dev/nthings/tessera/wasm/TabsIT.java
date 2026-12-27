@@ -21,6 +21,8 @@ class TabsIT {
     var drafts = tab(mailboxes, "Drafts");
     var sent = tab(mailboxes, "Sent");
     assertSelected(drafts);
+    assertThat(drafts.locator("[data-mailbox=Drafts]")).hasText("Drafts");
+    assertThat(session.text("Sent messages")).isHidden();
     drafts.focus();
 
     page.keyboard().press("ArrowRight");
@@ -37,7 +39,7 @@ class TabsIT {
 
     // The sync archives the inbox and adds a spam folder while the user stays on Drafts.
     page.clock().runFor(60_000);
-    assertThat(tab(mailboxes, "Spam")).isVisible();
+    assertThat(tab(mailboxes, "Spam").locator("[data-mailbox=Spam]")).isVisible();
     assertThat(tab(mailboxes, "Inbox")).hasCount(0);
     assertThat(drafts).isFocused();
     assertSelected(drafts);

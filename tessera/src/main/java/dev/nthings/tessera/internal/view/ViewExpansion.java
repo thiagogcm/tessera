@@ -355,6 +355,8 @@ public abstract class ViewExpansion<M> {
     }
     if (tagName == HtmlTag.IMG) {
       ViewValidation.checkImage(node, style, element.unknownDimensions, state);
+    } else if (tagName == HtmlTag.PICTURE) {
+      ViewValidation.checkPicture(location, element.children, state);
     }
     return node;
   }

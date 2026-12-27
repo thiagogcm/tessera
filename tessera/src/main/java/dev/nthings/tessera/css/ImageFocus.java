@@ -4,7 +4,8 @@ import com.google.errorprone.annotations.CheckReturnValue;
 
 /// A point to keep in view when cropping a photo or illustration. Supply the source dimensions and
 /// the point measured from the top left in the same coordinate system. Reuse the point across
-/// component sizes. All resolutions must show the same composition.
+/// component sizes. All resolutions must show the same composition. On the fallback of a
+/// [dev.nthings.tessera.components.Picture], the point also positions the artwork of every source.
 ///
 /// ```java
 /// var lantern = new ImageFocus(1080, 600, 720, 210);

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
@@ -8,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
+import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.compiler.CompiledSite;
@@ -20,6 +22,8 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Carousel;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.ColorSchemeSelect;
+import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
@@ -31,12 +35,21 @@ import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.Animation;
+import dev.nthings.tessera.css.BlendMode;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.Easing;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.OpenType;
 import dev.nthings.tessera.css.OpticalSizing;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transition;
+import dev.nthings.tessera.css.ViewTransition;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.TableOfContents;
@@ -45,9 +58,9 @@ import java.util.List;
 import java.util.Map;
 
 /// Small sites for situations the showcase pages do not cover: two search palettes on one page,
-/// right-to-left content, fragment ids with unusual characters, inherited font settings, and two
-/// densities of one theme. Each is published at `/fixtures/<name>/`, with its stylesheet and
-/// scripts under `/assets/`.
+/// right-to-left content, fragment ids with unusual characters, inherited font settings,
+/// transitions and view snapshots with unusual timing, and two densities of one theme. Each is
+/// published at `/fixtures/<name>/`, with its stylesheet and scripts under `/assets/`.
 final class Fixtures {
 
   /// Names of the fragment targets on the `ids` fixture, as authored.
@@ -60,10 +73,27 @@ final class Fixtures {
     var sites = new LinkedHashMap<String, CompiledSite>();
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
+    sites.put(
+        "scheme",
+        site(
+            "Theme controls",
+            DocumentElement.of(
+                main()
+                    .children(
+                        h1("Theme controls"),
+                        ColorSchemeSelect.of("Theme")
+                            .labels("Auto", "Light", "Dark")
+                            .scopeStyles(scope ->
+                                scope.part(
+                                    ColorSchemeSelect.CONTROL, s -> s.fontSize(CssLength.px(18)))),
+                        ColorSchemeToggle.of()
+                            .unstyled()
+                            .choiceContent(choice -> span(choice.name()))))));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
+    sites.put("motion", motion());
     sites.put("density-regular", site(Theme.defaults(), "Regular density", densityPage()));
     sites.put(
         "density-compact",
@@ -120,6 +150,39 @@ final class Fixtures {
                 Field.of("Name", Forms.input("name", InputType.TEXT))));
   }
 
+  /// A button that fades back only after a wait, and view transitions of the whole page. Without a
+  /// type, the old snapshot fades out early in the transition. The `late` type delays the new one.
+  private static CompiledSite motion() {
+    var fade = Transition.of(CssDuration.ms(5000), Easing.linear(), Animatable.OPACITY);
+    var button =
+        button()
+            .opacity(0.5)
+            .transition(fade.delay(CssDuration.ms(5000)))
+            .on(State.HOVER, s -> s.opacity(1).transition(fade))
+            .text("Wait to leave");
+    var native1s = ViewTransition.root().timing(CssDuration.ms(1000), Easing.linear());
+    return Compiler.forSite()
+        .withDocumentStyles(document ->
+            document
+                .viewTransition(
+                    native1s
+                        .mixBlendMode(BlendMode.NORMAL)
+                        .outgoing(
+                            Animation.of(Keyframes.FADE_OUT, CssDuration.ms(150), Easing.linear())))
+                .viewTransition(
+                    native1s
+                        .during("late")
+                        .incoming(
+                            Animation.of(Keyframes.FADE_IN, CssDuration.ms(150), Easing.linear())
+                                .delay(CssDuration.ms(400)))))
+        .compile(
+            SiteDefinition.of(
+                SiteRoute.of(
+                    "/",
+                    PageDocument.of(
+                        "Motion timing", main().children(h1("Motion timing"), button)))));
+  }
+
   private static CompiledSite indexedSearch() {
     var palette =
         SearchPalette.of()
@@ -147,7 +210,13 @@ final class Fixtures {
     var articles =
         SearchPalette.of()
             .triggerLabel("Find articles")
-            .item("Guides", "#cafe", "Café guide")
+            .unstyled()
+            .triggerContent(label -> span(label))
+            .resultContent(result -> span("Decorated " + result.item().title()))
+            .emptyContent(message -> span("No matches"))
+            .footerContent(span("Search articles"))
+            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, style -> style.grid()))
+            .item("Guides", SearchPalette.Item.of("#cafe", "Café guide").description("Espresso"))
             .item("Guides", "#tea", "Tea notes");
     var guides =
         SearchPalette.of()

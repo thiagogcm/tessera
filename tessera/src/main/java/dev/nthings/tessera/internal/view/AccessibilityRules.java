@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 /// focus order, label targets and controls nested in links and buttons.
 ///
 /// Role rules apply to elements that declare a role; native elements are checked where their
-/// semantics are unambiguous (`<dialog>`, headings, landmarks, `<label for>`).
+/// semantics are unambiguous (`<dialog>`, headings, form fields, landmarks, `<label for>`).
 final class AccessibilityRules {
 
   private static final Map<String, Role> ROLES_BY_WIRE =
@@ -182,33 +182,60 @@ final class AccessibilityRules {
       checkDeclaredRole(tag, explicit);
     }
     var role = explicit != null ? explicit : implicitRole(tag);
-    if (role == null) {
-      return;
-    }
     if (!hidden
         && !context.hidden()
-        && NAME_REQUIRED.contains(role)
-        && (explicit != null || isNameChecked(tag))
+        && needsName(tag, explicit, role)
         && !hasName(tag, role, context)) {
       state.report(
           tag.location(),
           "role-name-required",
           describe(tag) + " has no accessible name",
-          "Add .ariaLabel(...) or .ariaLabelledBy(...)"
-              + (NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
-              + ".");
+          nameFix(tag, role));
     }
-    if (document && !context.detached()) {
+    if (role != null && document && !context.detached()) {
       recordStructure(tag, role);
     }
   }
 
-  /// Whether a native element must have an accessible name without declaring a role.
-  private static boolean isNameChecked(Tag<?> tag) {
-    return tag.tag() == HtmlTag.A
-        || tag.tag() == HtmlTag.BUTTON
-        || tag.tag() == HtmlTag.DIALOG
-        || tag.tag().headingLevel() > 0;
+  /// Whether `tag` must have an accessible name. `role` is the `explicit` one, or else the native
+  /// one, which counts only for the elements listed here.
+  private static boolean needsName(Tag<?> tag, @Nullable Role explicit, @Nullable Role role) {
+    if (tag.tag() == HtmlTag.IFRAME) {
+      // A frame has no native role, but is announced unless it is declared presentational.
+      return explicit != Role.NONE && explicit != Role.PRESENTATION;
+    }
+    return role != null
+        && NAME_REQUIRED.contains(role)
+        && (explicit != null
+            || tag.tag() == HtmlTag.A
+            || tag.tag() == HtmlTag.BUTTON
+            || tag.tag() == HtmlTag.DIALOG
+            || isField(tag)
+            || tag.tag().headingLevel() > 0);
+  }
+
+  private static boolean isField(Tag<?> tag) {
+    return tag.tag() == HtmlTag.INPUT
+        || tag.tag() == HtmlTag.SELECT
+        || tag.tag() == HtmlTag.TEXTAREA;
+  }
+
+  private static String nameFix(Tag<?> tag, @Nullable Role role) {
+    if (tag.tag() == HtmlTag.IFRAME) {
+      return "Add .title(...) saying what the frame shows.";
+    }
+    if (tag.tag() == HtmlTag.INPUT && role == Role.BUTTON) {
+      return ControlSemantics.inputType(tag.attributes()).equals("image")
+          ? "Add an alt attribute saying what the button does."
+          : "Add a value attribute with the button's text.";
+    }
+    if (isField(tag)) {
+      return "Wrap the field with Field.of(...), associate a <label> with it, or add"
+          + " .ariaLabel(...).";
+    }
+    return "Add .ariaLabel(...) or .ariaLabelledBy(...)"
+        + (role != null && NAMED_FROM_CONTENT.contains(role) ? ", or readable content" : "")
+        + ".";
   }
 
   // --- Declared roles ---
@@ -263,8 +290,9 @@ final class AccessibilityRules {
         + (declared == null ? "" : " with role=\"" + declared + "\"");
   }
 
-  /// Whether `tag` has an accessible name from an author label, native label, or content.
-  private boolean hasName(Tag<?> tag, Role role, Context context) {
+  /// Whether `tag` has an accessible name from an author label, native label, or content. A
+  /// placeholder is no name: it disappears as soon as the field has a value.
+  private boolean hasName(Tag<?> tag, @Nullable Role role, Context context) {
     if (ViewValidation.hasAuthorName(tag)) {
       return true;
     }
@@ -275,16 +303,25 @@ final class AccessibilityRules {
         var id = attrs.get("id");
         yield context.labelled()
             || (id != null && state.labelledControlIds.contains(id))
-            || (tag.tag() == HtmlTag.INPUT && isButtonInput(attrs) && attrs.containsKey("value"));
+            || (tag.tag() == HtmlTag.INPUT && isNamedButton(attrs));
       }
       default ->
-          NAMED_FROM_CONTENT.contains(role) && ViewValidation.containsReadableText(tag.children());
+          role != null
+              && NAMED_FROM_CONTENT.contains(role)
+              && ViewValidation.containsReadableText(tag.children());
     };
   }
 
-  private static boolean isButtonInput(Map<String, String> attrs) {
-    var type = ControlSemantics.inputType(attrs);
-    return type.equals("button") || type.equals("submit") || type.equals("reset");
+  /// Whether an `<input>` is a button with text of its own. A submit or reset button without a
+  /// `value` shows the browser's default text.
+  private static boolean isNamedButton(Map<String, String> attrs) {
+    var value = attrs.get("value");
+    return switch (ControlSemantics.inputType(attrs)) {
+      case "submit", "reset" -> value == null || !value.isBlank();
+      case "button" -> ViewValidation.isNonBlank(value);
+      case "image" -> ViewValidation.isNonBlank(attrs.get("alt"));
+      default -> false;
+    };
   }
 
   private static boolean ownsAny(List<? extends LinkedNode<?>> children, Set<Role> roles) {

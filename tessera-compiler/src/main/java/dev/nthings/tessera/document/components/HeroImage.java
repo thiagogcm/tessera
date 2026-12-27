@@ -8,6 +8,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.document.DocumentNode;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ public final class HeroImage {
   public static DocumentContent of(Picture picture) {
     return DocumentNode.component(
         HeroImage.class,
-        context -> expand(picture.toTagElement(), AuthoringAccess.fallbackMedia(picture), context));
+        context -> expand(picture.toTagElement(), WidgetBridge.fallbackMedia(picture), context));
   }
 
   private static DocumentContent expand(

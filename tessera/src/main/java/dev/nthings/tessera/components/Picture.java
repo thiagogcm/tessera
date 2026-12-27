@@ -6,7 +6,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.components.WidgetBridge;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +26,7 @@ import java.util.List;
 /// ```
 public final class Picture extends BuiltinComponent implements TagHost, FluentBuilder<Picture> {
   static {
-    AuthoringAccess.registerPicture(Picture::fallbackMedia);
+    WidgetBridge.registerPicture(Picture::fallbackMedia);
   }
 
   private record Source(int minimum, int width, int height, ImageSources files) {}

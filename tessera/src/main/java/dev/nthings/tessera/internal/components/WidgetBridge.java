@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.components;
 
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Field;
+import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
@@ -33,7 +34,19 @@ public final class WidgetBridge {
   private static final Registration<Function<Section, SectionParts>> SECTIONS =
       new Registration<>("Section accessor");
 
+  private static final Registration<Function<Picture, String>> FALLBACK_MEDIA =
+      new Registration<>("Picture accessor");
+
   private WidgetBridge() {}
+
+  public static void registerPicture(Function<Picture, String> fallbackMedia) {
+    FALLBACK_MEDIA.register(fallbackMedia);
+  }
+
+  /// The viewport range in which `picture` shows its fallback image, as a media query.
+  public static String fallbackMedia(Picture picture) {
+    return FALLBACK_MEDIA.get().apply(picture);
+  }
 
   @FunctionalInterface
   public interface TabsRenderer {

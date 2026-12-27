@@ -308,6 +308,27 @@ class SiteCompilationTest {
   }
 
   @Test
+  @DisplayName("speculation rules leave out dynamic routes and the redirects that lead to them")
+  void neverSpeculatesOnDynamicRoutes() {
+    var site =
+        Compiler.forSite()
+            .compile(
+                docsSite()
+                    .withDynamicRoutes("/logout", "/api/activity.json")
+                    .withRedirect("/sign-out", "/logout")
+                    .withRedirect("/old-guide", "/guide/"));
+    var rules = RenderedPage.of(site, "/").element("script[type=speculationrules]");
+
+    var where =
+        Json.parse(rules.data()).get("prerender").list().getFirst().get("where").get("and").list();
+    assertThat(where).hasSize(2);
+    assertThat(where.getFirst().get("href_matches").string()).isEqualTo("/*");
+    assertThat(where.getLast().get("not").get("href_matches").list())
+        .extracting(Json.Node::string)
+        .containsExactly("/logout", "/api/activity.json", "/sign-out");
+  }
+
+  @Test
   @DisplayName("a registered asset is published with its bytes and inferred content type")
   void publishesRegisteredAsset() {
     var file = Compiler.forSite().compile(docsSite()).assets().get(logo().path().value());

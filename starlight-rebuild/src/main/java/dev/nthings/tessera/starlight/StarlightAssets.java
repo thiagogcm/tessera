@@ -1,6 +1,6 @@
 package dev.nthings.tessera.starlight;
 
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.document.Documents;
 import java.io.IOException;
 import java.io.UncheckedIOException;

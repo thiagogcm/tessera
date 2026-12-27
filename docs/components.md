@@ -180,8 +180,25 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `Dropdown.triggerContent`, `itemContent` | Trigger label, or item label and command flag | Popover positioning, commands, links, names and shortcut hints |
 | `Modal` and `Drawer` · `titleContent`, `closeContent` | Title or final close label | Dialog naming, dismissal and drawer docking |
 | `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
+| `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
 Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
+
+### Customize search results
+
+```java
+var palette = SearchPalette.of()
+    .triggerLabel("Find articles")
+    .triggerContent(label -> Elements.span(label))
+    .resultContent(result -> Elements.span(result.item().title()))
+    .emptyContent(message -> Elements.span("No matching articles"))
+    .footerContent(Elements.span("Use the arrow keys to navigate"))
+    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
+```
+
+Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link retains its title as its accessible name. Searchable text is public in the generated page.
+
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Set form defaults
 

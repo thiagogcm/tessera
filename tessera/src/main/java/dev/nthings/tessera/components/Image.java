@@ -42,6 +42,13 @@ public final class Image extends BuiltinComponent implements TagHost, FluentBuil
     return this;
   }
 
+  /// Replaces the resolution candidates for this image, retaining its fallback source. Density
+  /// candidates clear any previous `sizes` attribute.
+  public Image sources(ImageSources sources) {
+    sources.apply(img);
+    return this;
+  }
+
   /// Sets the `width` and `height` attributes, which reserve the image's layout space. Throws
   /// IllegalArgumentException if either is not positive.
   public Image dimensions(int width, int height) {

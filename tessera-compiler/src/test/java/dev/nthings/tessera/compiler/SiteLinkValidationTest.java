@@ -198,6 +198,23 @@ class SiteLinkValidationTest {
             "missing-route-fragment",
             "a"),
         argumentSet(
+            "a missing second resolution behind an external fallback",
+            "/guide",
+            img("https://cdn.example.org/a", "Coast")
+                .dimensions(12, 12)
+                .attr("srcset", "https://cdn.example.org/a?size=1,2 1x, /missing.webp 2x"),
+            "missing-route-or-asset",
+            "img"),
+        argumentSet(
+            "a missing preloaded image candidate",
+            "/guide",
+            el(HtmlTag.LINK)
+                .attr("rel", "preload")
+                .attr("as", "image")
+                .attr("imagesrcset", "/guide 400w, /missing.webp 800w"),
+            "missing-route-or-asset",
+            "link"),
+        argumentSet(
             "an unregistered image",
             "/guide",
             img("/assets/logo.svg", "Logo").dimensions(1, 1),

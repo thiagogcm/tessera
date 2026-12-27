@@ -80,6 +80,16 @@ public final class Container {
     return query("(inline-size < " + maxInlineSize.toCss() + ")");
   }
 
+  /// Matches `minimum <= inline-size < limit` on a single ancestor. For a checked sequence of
+  /// adjacent ranges use [Breakpoints].
+  public Condition.Query between(CssLength minimum, CssLength limit) {
+    return query("(" + minimum.toCss() + " <= inline-size < " + limit.toCss() + ")");
+  }
+
+  boolean supportsInlineSize() {
+    return types.contains(Type.INLINE_SIZE) || types.contains(Type.SIZE);
+  }
+
   /// Matches while the sticky container is stuck to `edge`: `scroll-state(stuck: edge)`.
   public Condition.Query stuck(Edge edge) {
     return query("scroll-state(stuck: " + edge.toCss() + ")");

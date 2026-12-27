@@ -28,7 +28,7 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 final class HtmlWriter {
 
-  private static final Pattern STYLE_CLOSE = Pattern.compile("</style", Pattern.CASE_INSENSITIVE);
+  private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
 
@@ -170,7 +170,7 @@ final class HtmlWriter {
     var stylesheet = resources.stylesheet;
     if (stylesheet == null) {
       out.append("<style>\n");
-      out.append(resources.css);
+      out.append(escapeStyle(resources.css));
       out.append("</style>\n");
       for (var behavior : behaviors) {
         writeScript(behavior.module(), "module", out);
@@ -312,13 +312,17 @@ final class HtmlWriter {
     return null;
   }
 
-  /// Writes the text of a `<style>` element unencoded, escaping only a literal end tag that would
-  /// close the element.
+  /// `css` for the text of a `<style>` element, which holds it unencoded: only a literal end tag,
+  /// which would close the element, is escaped.
+  private static String escapeStyle(String css) {
+    return STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1");
+  }
+
+  /// Writes the text of a `<style>` element.
   private static void writeStyleText(List<LinkedNode<String>> nodes, StringBuilder out) {
     for (var node : nodes) {
       switch (node) {
-        case Text(var content) ->
-            out.append(STYLE_CLOSE.matcher(content).replaceAll("<\\\\/style"));
+        case Text(var content) -> out.append(escapeStyle(content));
         case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
         default -> writeNode(node, out);
       }

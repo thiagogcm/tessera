@@ -116,6 +116,22 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("authored CSS cannot close the inline style element early")
+  void inlineStylesheetStaysInsideOneStyleElement() {
+    var css = "p::before { content: \"</STYLE><script>alert(1)</script>\"; }";
+    var compiled =
+        Compiler.forPage()
+            .withDocumentStyles(sheet -> sheet.stylesheet(css))
+            .compile(PageDocument.of("Page", main(p("Hello"))));
+    var page = RenderedPage.of(compiled);
+
+    assertThat(page.elements("head > style")).hasSize(1);
+    assertThat(page.element("head > style").data())
+        .contains("content: \"<\\/STYLE><script>alert(1)</script>\"");
+    assertThat(page.elements("script")).isEmpty();
+  }
+
+  @Test
   @DisplayName("external output links one stylesheet asset under the base, without its slash")
   void externalOutputLinksTheStylesheetAsset() {
     var compiled =

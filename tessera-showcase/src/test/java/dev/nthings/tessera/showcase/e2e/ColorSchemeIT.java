@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ReducedMotion;
@@ -92,6 +93,48 @@ class ColorSchemeIT {
     picker.selectOption("system");
     assertThat(toggle(page)).hasAccessibleName("Color scheme: system");
     assertThat(page.evaluate("localStorage.getItem('tessera-color-scheme')")).isNull();
+  }
+
+  @BrowserTest
+  @DisplayName("going back shows the scheme chosen since, not the option left in the select")
+  void backShowsTheSavedChoice(Session session) {
+    var page = session.open("/fixtures/scheme/");
+    var picker = page.getByRole(AriaRole.COMBOBOX);
+    picker.selectOption("light");
+    session.open("/");
+    toggle(page).click();
+    assertThat(toggle(page)).hasAccessibleName("Color scheme: dark");
+
+    page.goBack();
+
+    assertThat(page.locator("html")).hasAttribute("data-color-scheme", "dark");
+    assertThat(toggle(page)).hasAccessibleName("Color scheme: dark");
+    assertThat(picker).hasValue("dark");
+  }
+
+  @BrowserTest
+  @DisplayName("the select stays hidden while it would contradict the restored scheme")
+  void selectWaitsForItsScript(Session session) {
+    var page = session.page();
+    var scripts = "**/*.js";
+    page.route(
+        scripts,
+        route ->
+            route.fulfill(
+                new Route.FulfillOptions().setContentType("text/javascript").setBody("")));
+    page.navigate(session.url("/fixtures/scheme/"));
+    var picker = page.locator("select");
+    assertThat(picker).isVisible();
+
+    page.evaluate("localStorage.setItem('tessera-color-scheme', 'dark')");
+    page.reload();
+    assertThat(page.locator("html")).hasAttribute("data-color-scheme", "dark");
+    assertThat(picker).isHidden();
+
+    page.unroute(scripts);
+    session.open("/fixtures/scheme/");
+    assertThat(picker).isVisible();
+    assertThat(picker).hasValue("dark");
   }
 
   private static Locator toggle(Page page) {

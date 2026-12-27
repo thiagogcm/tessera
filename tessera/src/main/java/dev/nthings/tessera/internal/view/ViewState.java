@@ -38,7 +38,7 @@ public final class ViewState implements DiagnosticSink {
   private record IdCounter(String domId, String prefix) {}
 
   <T> T value(ViewKey<T> key) {
-    return AuthoringAccess.state(key, values);
+    return AuthoringAccess.get().state(key, values);
   }
 
   @Override
@@ -75,7 +75,7 @@ public final class ViewState implements DiagnosticSink {
     String id = null;
     ElementRef named = null;
     for (var ref : refs) {
-      var data = AuthoringAccess.reference(ref);
+      var data = AuthoringAccess.get().reference(ref);
       var name = data.name();
       if (name == null) {
         continue;

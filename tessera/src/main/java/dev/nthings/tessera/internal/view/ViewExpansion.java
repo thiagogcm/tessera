@@ -119,10 +119,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       case FragmentElement fragment ->
           ViewNode.fragment(
               context.location(),
-              children(AuthoringAccess.fragment(fragment), context, this::expandPortable));
+              children(AuthoringAccess.get().fragment(fragment), context, this::expandPortable));
       case TagElement tag -> tag(tag, context);
       default ->
-          switch (AuthoringAccess.portable(node)) {
+          switch (AuthoringAccess.get().portable(node)) {
             case PortableNode.Empty _ -> new ViewNode.Empty<>();
             case PortableNode.Text(var text) -> {
               ViewValidation.checkFrameText(text, context.frame(), state);
@@ -326,7 +326,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       Function<ExpansionContext, List<ViewNode<M>>> extra,
       @Nullable M payload,
       ExpansionContext context) {
-    var element = AuthoringAccess.tag(host);
+    var element = AuthoringAccess.get().tag(host);
     var tagName = element.tag;
     var attrs = new LinkedHashMap<String, String>();
     var behavior = element.behavior;
@@ -491,7 +491,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// The first named ref of an element, which names the id scopes of the keyed content below it.
   private static @Nullable String keyOwner(List<ElementRef> refs) {
     for (var ref : refs) {
-      var name = AuthoringAccess.reference(ref).name();
+      var name = AuthoringAccess.get().reference(ref).name();
       if (name != null) {
         return name;
       }

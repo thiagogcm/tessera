@@ -294,7 +294,7 @@ public final class ViewValidation {
     var tags =
         children.stream()
             .filter(TagHost.class::isInstance)
-            .map(child -> AuthoringAccess.tag(((TagHost) child).toTagElement()))
+            .map(child -> AuthoringAccess.get().tag(((TagHost) child).toTagElement()))
             .toList();
     if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
         && tags.stream()

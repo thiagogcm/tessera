@@ -84,7 +84,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
   }
 
   private DocumentElement append(Placement<DocumentContext, String> child) {
-    AuthoringAccess.tag(host).requireChildren();
+    AuthoringAccess.get().tag(host).requireChildren();
     children.add(child);
     return this;
   }

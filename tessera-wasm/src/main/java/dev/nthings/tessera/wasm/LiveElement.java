@@ -172,7 +172,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   }
 
   private LiveElement append(Placement<LiveContext, LiveBehavior> child) {
-    AuthoringAccess.tag(host).requireChildren();
+    AuthoringAccess.get().tag(host).requireChildren();
     children.add(child);
     return this;
   }

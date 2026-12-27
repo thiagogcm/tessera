@@ -95,7 +95,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
         scope -> {
           var host = portable.expand(scope);
           // The controller opens a dialog authored open, so the host never carries the attribute.
-          var opened = AuthoringAccess.tag(host).attributes.remove("open") != null;
+          var opened = AuthoringAccess.get().tag(host).attributes.remove("open") != null;
           var openingMode = mode != null ? mode : opened ? Mode.NON_MODAL : Mode.MODAL;
           return LiveElement.of(host)
               .widget(new Binding(openingMode, open, opened, fallback, opening, dismissal));

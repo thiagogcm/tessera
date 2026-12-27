@@ -1,11 +1,12 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.view.DiagnosticSink;
 import dev.nthings.tessera.internal.view.LinkedNode;
@@ -38,7 +39,7 @@ final class PageCompiler {
       PageDocument document, Theme theme, ScopeBlock documentStyles, OutputMode outputMode) {
     var page =
         prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
-    page.styles().registerDocument(documentStyles);
+    page.styles().registerDocument(documentStyles, Compiler::requireContrast);
     var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();
     var assets = List.<Asset>of();

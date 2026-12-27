@@ -6,129 +6,35 @@ import dev.nthings.tessera.css.CssNumber;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 
-/// The tinted surfaces built-in components paint behind text from a [Tone]'s color, each with the
-/// text colors drawn on it. This is the only definition of each recipe: components paint with
-/// [#fill(Tone)] (a ramp with [#ramp(Tone, CssNumber, CssNumber)]) and [#text(Tone)], and
-/// `Theme.contrastDiagnostics()` measures every text of every tint for every tone it lists, over
-/// every surface it can sit on. A tint is checked as soon as it is declared here.
-public enum Tint {
-  /// Tinted badges, labelled in the tone's text color.
-  BADGE(
-      "tinted badges",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CANVAS, Tokens.SURFACE_CARD),
-      tonal(),
-      List.of(Tone::textColor),
-      14),
-
-  /// Outline and ghost buttons on hover, labelled in the tone's text color.
-  BUTTON_HOVER(
-      "outline and ghost buttons on hover",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CANVAS, Tokens.SURFACE_CARD),
-      tonal(),
-      List.of(Tone::textColor),
-      12),
-
+/// The recipe of a tinted surface painted behind text from a [Tone]'s color, with the text colors
+/// drawn on it. Whoever owns the surface declares the recipe once, paints with [#fill(Tone)] (a
+/// ramp with [#ramp(Tone, CssNumber, CssNumber)]) and [#text(Tone)], and hands [#pairs()] to the
+/// theme contrast check, so nothing is painted that the check does not measure.
+public final class Tint {
   /// `highlight(Tone)` behind inherited body text.
-  HIGHLIGHT(
-      "text highlights",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CANVAS, Tokens.SURFACE_CARD),
-      EnumSet.allOf(Tone.class),
-      List.of(tone -> Tokens.TEXT_PRIMARY),
-      24),
+  public static final Tint HIGHLIGHT =
+      new Tint(
+          "text highlights",
+          Blend.OVER,
+          List.of(Tokens.SURFACE_CANVAS, Tokens.SURFACE_CARD),
+          EnumSet.allOf(Tone.class),
+          List.of(tone -> Tokens.TEXT_PRIMARY),
+          24);
 
-  /// The table of contents entry for the section in view, in the accent text color.
-  CURRENT_ENTRY(
-      "the current table of contents entry",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CANVAS, Tokens.SURFACE_CARD),
-      EnumSet.of(Tone.ACCENT),
-      List.of(Tone::textColor),
-      24),
-
-  /// Callout panels, in the control text color.
-  CALLOUT(
-      "callouts",
-      Blend.INTO,
-      List.of(Tokens.SURFACE_CARD),
-      tonal(),
-      List.of(tone -> Tokens.CONTROL_FG),
-      14),
-
-  /// Inserted (success) and deleted (danger) code lines, in the tone's text color.
-  CODE_CHANGE(
-      "changed code lines",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CARD),
-      EnumSet.of(Tone.SUCCESS, Tone.DANGER),
-      List.of(Tone::textColor),
-      16),
-
-  /// Highlighted code lines behind inherited body text and its syntax colors.
-  CODE_HIGHLIGHT(
-      "highlighted code lines",
-      Blend.OVER,
-      List.of(Tokens.SURFACE_CARD),
-      EnumSet.of(Tone.ACCENT),
-      List.of(
-          tone -> Tokens.TEXT_PRIMARY,
-          tone -> Tokens.SYNTAX_COMMENT,
-          tone -> Tokens.SYNTAX_KEYWORD,
-          tone -> Tokens.SYNTAX_STRING,
-          tone -> Tokens.SYNTAX_CONSTANT,
-          tone -> Tokens.SYNTAX_TYPE,
-          tone -> Tokens.SYNTAX_FUNCTION,
-          tone -> Tokens.SYNTAX_PROPERTY,
-          tone -> Tokens.SYNTAX_TAG,
-          tone -> Tokens.SYNTAX_META),
-      15),
-
-  /// Form fields the user left invalid.
-  INVALID_FIELD(
-      "invalid form fields",
-      Blend.INTO,
-      List.of(Tokens.SURFACE_CARD),
-      EnumSet.of(Tone.DANGER),
-      List.of(tone -> Tokens.TEXT_PRIMARY),
-      8),
-
-  /// Highlight sections: body text, the description and the eyebrow.
-  SECTION(
-      "highlight sections",
-      Blend.INTO,
-      List.of(Tokens.SURFACE_CARD),
-      EnumSet.of(Tone.ACCENT),
-      List.of(
-          tone -> Tokens.TEXT_PRIMARY, tone -> Tokens.TEXT_MUTED, tone -> Tokens.ACCENT_PRIMARY),
-      6),
-
-  /// Step numbers, shading toward the accent from the first step to the last.
-  STEP(
-      "step numbers",
-      Blend.INTO,
-      List.of(Tokens.SURFACE_SUBTLE),
-      EnumSet.of(Tone.ACCENT),
-      List.of(tone -> Tokens.TEXT_PRIMARY),
-      20,
-      60);
-
-  /// How a tint combines the tone's color with its [#surfaces()].
+  /// How a tint combines the tone's color with its surfaces.
   public enum Blend {
-    /// The tone's color at the tint's opacity, showing whichever surface is beneath through it.
+    /// The tone's color at the tint's opacity, over whichever surface is beneath.
     OVER,
     /// The tone's color mixed in OKLab into the surface, an opaque surface of its own.
     INTO
   }
-
-  /// One fill the contrast check measures: the tint at `percent`, painted with `fill`.
-  public record Sample(int percent, CssColor fill) {}
 
   private final String use;
   private final Blend blend;
@@ -139,24 +45,23 @@ public enum Tint {
   /// The tone's share: one percentage, or the first and the last of a ramp.
   private final List<Integer> percents;
 
-  Tint(
+  /// A recipe named for the components that paint it, `use`, such as `tinted badges`. It mixes the
+  /// color of any of `tones` at `percents`, one percentage or the two ends of a ramp, and carries
+  /// `texts`, the first of which is the color the components set. `surfaces` are the opaque
+  /// surfaces the tint can sit on, or for [Blend#INTO] the one it is mixed into.
+  public Tint(
       String use,
       Blend blend,
       List<DesignToken.Color> surfaces,
-      EnumSet<Tone> tones,
+      Set<Tone> tones,
       List<Function<Tone, DesignToken.Color>> texts,
       Integer... percents) {
     this.use = use;
     this.blend = blend;
     this.surfaces = surfaces;
-    this.tones = List.copyOf(tones);
+    this.tones = tones.stream().sorted().toList();
     this.texts = texts;
     this.percents = List.of(percents);
-  }
-
-  /// Every tone but [Tone#NEUTRAL], whose components paint [Tokens#SURFACE_SUBTLE] instead.
-  private static EnumSet<Tone> tonal() {
-    return EnumSet.complementOf(EnumSet.of(Tone.NEUTRAL));
   }
 
   /// The background of this tint in `tone`. Throws IllegalArgumentException for a tone the tint
@@ -164,7 +69,7 @@ public enum Tint {
   /// IllegalStateException for a ramp.
   public CssColor fill(Tone tone) {
     if (percents.size() > 1) {
-      throw new IllegalStateException(name() + " tint is a ramp; paint it with ramp()");
+      throw new IllegalStateException("The tint of " + use + " is a ramp; paint it with ramp()");
     }
     return paint(tone, CssLength.pct(percents.getFirst()));
   }
@@ -178,11 +83,34 @@ public enum Tint {
     return paint(tone, CssLength.pct(first).plus(shading));
   }
 
-  /// The fills the contrast check measures in `tone`: the single fill, or both ends of a ramp.
-  public List<Sample> samples(Tone tone) {
-    return percents.stream()
-        .map(percent -> new Sample(percent, paint(tone, CssLength.pct(percent))))
-        .toList();
+  /// Every text of this tint over every surface it can sit on, in each tone it paints and at each
+  /// end of a ramp.
+  public List<ContrastPair> pairs() {
+    var pairs = new ArrayList<ContrastPair>();
+    for (var tone : tones) {
+      for (var percent : percents) {
+        for (var base : surfaces) {
+          var surface = surface(tone, percent, base);
+          texts(tone)
+              .forEach(text ->
+                  pairs.add(new ContrastPair(ContrastPair.Ink.of(text), surface, use(tone))));
+        }
+      }
+    }
+    return pairs;
+  }
+
+  private ContrastPair.Surface surface(Tone tone, int percent, DesignToken.Color base) {
+    var source = "--" + tone.color().name() + " ";
+    var fill = paint(tone, CssLength.pct(percent));
+    return switch (blend) {
+      case OVER ->
+          ContrastPair.Surface.of(base)
+              .under(fill, source + "at " + percent + "% over --" + base.name());
+      case INTO ->
+          ContrastPair.Surface.of(Tokens.SURFACE_CANVAS)
+              .under(fill, source + "mixed " + percent + "% into --" + base.name());
+    };
   }
 
   private CssColor paint(Tone tone, CssLength weight) {
@@ -211,16 +139,6 @@ public enum Tint {
     return tones;
   }
 
-  public Blend blend() {
-    return blend;
-  }
-
-  /// For [Blend#OVER], the opaque surfaces the tint can sit on; for [Blend#INTO], the one surface
-  /// the tone is mixed into.
-  public List<DesignToken.Color> surfaces() {
-    return surfaces;
-  }
-
   /// The components that paint this tint in `tone`, such as `info tinted badges`. A tint with one
   /// tone omits it.
   public String use(Tone tone) {
@@ -229,7 +147,8 @@ public enum Tint {
 
   private void requireTone(Tone tone) {
     if (!tones.contains(tone)) {
-      throw new IllegalArgumentException(name() + " tint does not paint the " + tone + " tone");
+      throw new IllegalArgumentException(
+          "The tint of " + use + " does not paint the " + tone + " tone");
     }
   }
 }

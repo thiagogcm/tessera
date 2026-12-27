@@ -21,7 +21,6 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
-import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.TabPart;
 import dev.nthings.tessera.internal.components.WidgetBridge.TabsParts;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
@@ -49,12 +48,13 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
       new ComponentPart<>(":scope > .tab-bar");
 
   /// Each tab button inside this component's scope.
-  public static final ComponentPart<ContentTabs> TAB =
-      new ComponentPart<>(TAB_LIST.selector() + " > [role=\"tab\"]");
+  public static final ComponentPart.Child<ContentTabs> TAB = TAB_LIST.child("[role=\"tab\"]");
 
   /// A tab's decorative icon.
-  public static final ComponentPart<ContentTabs> ICON =
-      new ComponentPart<>(TAB.selector() + " > .tab-icon");
+  public static final ComponentPart.Child<ContentTabs> ICON = TAB.child(".tab-icon");
+
+  /// Direct element roots returned by the custom tab label slot. Plain text has no element box.
+  public static final ComponentPart.Child<ContentTabs> LABEL = TAB.child(":not(.tab-icon)");
 
   /// The selected tab button inside this component's scope.
   public static final ComponentPart<ContentTabs> SELECTED_TAB =
@@ -70,10 +70,6 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
 
   /// The selected tab's anchor; each bar's underline is positioned inside its own tab bar.
   private static final Anchor ACTIVE = Anchor.named("tessera-active-tab");
-
-  static {
-    WidgetBridge.registerTabs(ContentTabs::parts);
-  }
 
   /// Whether navigating to a tab also selects it. In manual mode, Enter or Space selects it.
   public enum Activation {
@@ -236,7 +232,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   /// The live parts. A browser root owns the tab set over time, so it may have no tabs and a stale
   /// `initialSelected` falls back to the first enabled tab; only a bound selection must name an
   /// enabled tab.
-  private TabsParts parts(ViewContext context, boolean controlled, @Nullable String selection) {
+  TabsParts parts(ViewContext context, boolean controlled, @Nullable String selection) {
     var enabled = enabledKeys();
     if (controlled && (selection != null ? !enabled.contains(selection) : !enabled.isEmpty())) {
       reportSelection(context);
@@ -268,7 +264,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     if (!live) {
       // Portable expansion emits `<tessera-tabs>` so static pages upgrade it and raw browser
       // placement keeps the `:not(:defined)` readable fallback. Live adapters own the behavior.
-      AuthoringAccess.tag(root).behavior = BundledBehavior.TABS;
+      AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
     }
     var parts = new ArrayList<TabPart>(panels.size());
     if (panels.isEmpty()) {

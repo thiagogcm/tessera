@@ -2,7 +2,7 @@ package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.ScopeDefinition;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
-import dev.nthings.tessera.view.LiveNode;
+import dev.nthings.tessera.internal.view.Placement;
 
 /// Styled scope whose host carries live behavior, such as event handlers on the scope's own
 /// element. See [ScopeDefinition] for its id, name and styles. Its host comes from the live builder
@@ -15,7 +15,7 @@ public interface LiveScope extends ScopeDefinition, LiveContent {
   @Override
   default LiveTree intoLiveTree() {
     return new LiveTree(
-        new LiveNode.ScopePlacement<>(
-            this, SourceProvenance.capture(), context -> expand((LiveContext) context).capture()));
+        new Placement.OfScope<>(
+            this, SourceProvenance.capture(), context -> expand(context).capture()));
   }
 }

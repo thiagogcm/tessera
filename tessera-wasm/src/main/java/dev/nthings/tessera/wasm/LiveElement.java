@@ -6,7 +6,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.view.LiveNode;
+import dev.nthings.tessera.internal.view.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -31,7 +31,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
   private ControlProperties controls = ControlProperties.UNCONTROLLED;
   private @Nullable WidgetBinding widget;
-  private final List<LiveNode<LiveBehavior>> children = new ArrayList<>();
+  private final List<Placement<LiveContext, LiveBehavior>> children = new ArrayList<>();
 
   private LiveElement(TagElement host) {
     this.host = host;
@@ -127,7 +127,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
 
   /// Adds portable `child` as the next child. Throws IllegalStateException for a void host.
   public LiveElement child(IntoElement child) {
-    return append(new LiveNode.Portable<>(child.intoElement()));
+    return append(new Placement.Portable<>(child.intoElement()));
   }
 
   /// Adds live `child` as the next child. Throws IllegalStateException for a void host.
@@ -171,8 +171,8 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
     return this;
   }
 
-  private LiveElement append(LiveNode<LiveBehavior> child) {
-    AuthoringAccess.tag(host).requireChildren();
+  private LiveElement append(Placement<LiveContext, LiveBehavior> child) {
+    AuthoringAccess.get().tag(host).requireChildren();
     children.add(child);
     return this;
   }
@@ -187,7 +187,8 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
     return new LiveTree(capture());
   }
 
-  LiveNode.Host<LiveBehavior> capture() {
-    return new LiveNode.Host<>(host, children, new LiveBehavior.Bindings(events, controls, widget));
+  Placement.Host<LiveContext, LiveBehavior> capture() {
+    return new Placement.Host<>(
+        host, children, new LiveBehavior.Bindings(events, controls, widget));
   }
 }

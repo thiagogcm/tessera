@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.select;
 
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 
@@ -51,6 +52,15 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
     return this;
   }
 
+  /// Hides the select until its script runs when a saved scheme was restored, because it would show
+  /// the system option. It keeps its space, and stays visible on a page without scripts.
+  @Override
+  void configureScope(ScopeStyle scope) {
+    scope.select(
+        ":root[data-color-scheme] :scope:not(:defined) > select",
+        s -> s.css("visibility", "hidden"));
+  }
+
   @Override
   TagElement expand(ViewContext context) {
     var root =
@@ -59,9 +69,11 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
             .child(
                 select()
                     .ariaLabel(label)
+                    // Going back must not restore an option older than the saved choice.
+                    .attr("autocomplete", "off")
                     .children(
                         option("system", system), option("light", light), option("dark", dark)));
-    AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }
 }

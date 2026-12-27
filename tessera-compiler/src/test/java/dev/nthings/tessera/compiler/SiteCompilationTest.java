@@ -15,12 +15,13 @@ import static dev.nthings.tessera.support.SiteFixtures.logo;
 import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.Component;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.support.CssBlocks;
@@ -305,6 +306,27 @@ class SiteCompilationTest {
     var rule = declared.get(declared.keys().getFirst()).list().getFirst();
     assertThat(rule.get("where").get("href_matches").string()).isEqualTo("/*");
     assertThat(rule.get("eagerness").string()).isEqualTo("moderate");
+  }
+
+  @Test
+  @DisplayName("speculation rules leave out dynamic routes and the redirects that lead to them")
+  void neverSpeculatesOnDynamicRoutes() {
+    var site =
+        Compiler.forSite()
+            .compile(
+                docsSite()
+                    .withDynamicRoutes("/logout", "/api/activity.json")
+                    .withRedirect("/sign-out", "/logout")
+                    .withRedirect("/old-guide", "/guide/"));
+    var rules = RenderedPage.of(site, "/").element("script[type=speculationrules]");
+
+    var where =
+        Json.parse(rules.data()).get("prerender").list().getFirst().get("where").get("and").list();
+    assertThat(where).hasSize(2);
+    assertThat(where.getFirst().get("href_matches").string()).isEqualTo("/*");
+    assertThat(where.getLast().get("not").get("href_matches").list())
+        .extracting(Json.Node::string)
+        .containsExactly("/logout", "/api/activity.json", "/sign-out");
   }
 
   @Test

@@ -4,7 +4,7 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.internal.components.WidgetBridge;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.Collection;
 import java.util.List;
 
@@ -24,10 +24,10 @@ public final class DocumentSection {
   /// order.
   public static DocumentContent of(Section section, Collection<? extends DocumentContent> content) {
     var items = List.copyOf(content);
-    return DocumentNode.component(
+    return DocumentTree.component(
         DocumentSection.class,
         _ -> {
-          var parts = WidgetBridge.section(section);
+          var parts = WidgetBridge.get().section(section);
           return DocumentElement.of(parts.section())
               .child(DocumentElement.of(parts.body()).children(items));
         });

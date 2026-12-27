@@ -3,7 +3,9 @@ package dev.nthings.tessera.internal.css;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.internal.foundation.Registration;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -28,17 +30,26 @@ public abstract class CssAccess {
   /// for elements below it.
   public record ScopeRules(@Nullable Body body, boolean placesRoot, boolean placesContent) {}
 
-  /// Everything `style` emits, or null when it emits nothing. `keyframes` receives each
-  /// `@keyframes` rule it uses.
-  public abstract @Nullable Body element(Declarations style, Consumer<String> keyframes);
+  /// Receives what a style refers to beyond its own declarations.
+  public interface Uses {
+    /// An `@keyframes` rule of one of its animations.
+    void keyframes(String rule);
 
-  /// The rules `configure` writes into a fresh id scope. `keyframes` receives each `@keyframes`
-  /// rule they use.
-  public abstract ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes);
+    /// A theme whose tokens it sets.
+    void theme(Theme theme);
+  }
 
-  /// The rules `configure` writes for a whole document, or null when it writes none. `keyframes`
-  /// receives each `@keyframes` rule they use.
-  public abstract @Nullable Body document(ScopeBlock configure, Consumer<String> keyframes);
+  /// Everything `style` emits, or null when it emits nothing.
+  public abstract @Nullable Body element(Declarations style, Uses uses);
+
+  /// The rules `configure` writes into a fresh id scope.
+  public abstract ScopeRules scope(ScopeBlock configure, Uses uses);
+
+  /// The rules `configure` writes for a whole document, or null when it writes none.
+  public abstract @Nullable Body document(ScopeBlock configure, Uses uses);
+
+  /// The WCAG AA failures of `theme` over `pairs`, computed once for one theme and list.
+  public abstract List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs);
 
   public abstract String tokens(Theme theme);
 

@@ -154,7 +154,8 @@ public final class SitePreviewServer implements AutoCloseable {
         try {
           var site = build.get();
           snapshot.updateAndGet(current -> new Snapshot(site, current.version() + 1));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+          // An error, such as a failed assertion, must not end this thread and the watch with it.
           System.err.println("Tessera preview: rebuild failed, serving the last good site");
           e.printStackTrace();
         }
@@ -211,7 +212,7 @@ public final class SitePreviewServer implements AutoCloseable {
     }
     var file = site.assets().get(requestPath);
     if (file != null) {
-      sendBytes(exchange, 200, file.contentType(), file.contentView());
+      sendBytes(exchange, 200, file.contentType(), file.content());
       return;
     }
     var route = snapshot.routes().get(requestPath);

@@ -2,7 +2,7 @@ package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ScopeDefinition;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 
 /// Styled scope whose host holds document content, such as a layout around late or end-of-page
 /// sections. See [ScopeDefinition] for its id, name and styles. Its host comes from the document
@@ -14,6 +14,6 @@ public interface DocumentScope extends ScopeDefinition, DocumentContent {
 
   @Override
   default DocumentContent key(String key) {
-    return DocumentNode.capture(this).key(key);
+    return DocumentTree.of(this).key(key);
   }
 }

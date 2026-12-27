@@ -1,18 +1,20 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.ScopeDefinition;
-import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.ClassNames;
 import dev.nthings.tessera.internal.authoring.Composition;
@@ -22,13 +24,16 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -36,21 +41,77 @@ import org.jspecify.annotations.Nullable;
 /// Shared expansion for one page or one live render. It expands portable authoring, establishes
 /// component and ID scopes, collects styles, and links the result. Each backend lowers its own
 /// placements using the same operations.
-public abstract class ViewExpansion<M> {
+public abstract class ViewExpansion<C extends ViewContext, M> {
 
   protected final ViewState state = new ViewState();
   protected final ExpansionContext root;
   protected final StyleSheet styles;
 
+  /// The contrast failures of a theme, over what the components of this backend draw.
+  private final Function<Theme, List<Diagnostic>> themeCheck;
+
+  /// The failing themes already reported.
+  private final Set<Theme> failingThemes = new HashSet<>();
+
   /// The content of every composition being expanded, by the identity of its place.
   private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
       new IdentityHashMap<>();
 
-  protected ViewExpansion(StyleSheet styles, ViewScope scope) {
+  protected ViewExpansion(
+      StyleSheet styles, ViewScope scope, Function<Theme, List<Diagnostic>> themeCheck) {
     this.styles = styles;
+    this.themeCheck = themeCheck;
     this.root =
         new ExpansionContext(
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
+  }
+
+  /// The context that callbacks of this backend's family receive.
+  protected abstract C context(ExpansionContext context);
+
+  /// Lowers a placement only this backend knows.
+  protected abstract ViewNode<M> extension(
+      Placement.Extension<C, M> content, ExpansionContext context);
+
+  /// Checks the metadata of an expanded family host.
+  protected void checkHost(ViewNode.Tag<M> host) {}
+
+  protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
+    return switch (content) {
+      case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
+      case Placement.Host<C, M> host -> host(host, context);
+      case Placement.Composed<C, M>(var composition) -> compose(composition, context, this::expand);
+      case Placement.Fragment<C, M>(var children) ->
+          ViewNode.fragment(context.location(), children(children, context, this::expand));
+      case Placement.Keyed<C, M>(var key, var child) ->
+          keyed(key, context, inner -> expand(child, inner));
+      case Placement.OfComponent<C, M>(var type, var source, var expand) ->
+          component(type, source, context, child -> expandWith("Expand", expand, child));
+      case Placement.OfScope<C, M>(var scope, var source, var expand) ->
+          scope(
+              scope,
+              source,
+              context,
+              child -> host(callback(child, "Expand", () -> expand.apply(context(child))), child));
+      case Placement.Extension<C, M> extension -> extension(extension, context);
+    };
+  }
+
+  /// Runs an authoring callback of the family and expands what it returns.
+  protected final ViewNode<M> expandWith(
+      String phase, Function<C, Placement<C, M>> content, ExpansionContext context) {
+    return expand(callback(context, phase, () -> content.apply(context(context))), context);
+  }
+
+  private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
+    var tag =
+        tag(
+            host.host(),
+            child -> children(host.children(), child, this::expand),
+            host.payload(),
+            context);
+    checkHost(tag);
+    return tag;
   }
 
   protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
@@ -58,10 +119,10 @@ public abstract class ViewExpansion<M> {
       case FragmentElement fragment ->
           ViewNode.fragment(
               context.location(),
-              children(AuthoringAccess.fragment(fragment), context, this::expandPortable));
+              children(AuthoringAccess.get().fragment(fragment), context, this::expandPortable));
       case TagElement tag -> tag(tag, context);
       default ->
-          switch (AuthoringAccess.portable(node)) {
+          switch (AuthoringAccess.get().portable(node)) {
             case PortableNode.Empty _ -> new ViewNode.Empty<>();
             case PortableNode.Text(var text) -> {
               ViewValidation.checkFrameText(text, context.frame(), state);
@@ -90,7 +151,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Expands the layout of `composition`, lowering the content placed in it with `expand`.
-  protected final <N> ViewNode<M> compose(
+  private <N> ViewNode<M> compose(
       Composition<N> composition,
       ExpansionContext context,
       BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
@@ -119,7 +180,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Expands a component of the authoring class `type` with `body`, in the component's own context.
-  protected final ViewNode<M> component(
+  private ViewNode<M> component(
       Class<?> type,
       @Nullable SourceLocation source,
       ExpansionContext context,
@@ -135,7 +196,7 @@ public abstract class ViewExpansion<M> {
 
   /// Opens the id scope of `scope`, registers its styles and marks the explicit host that `host`
   /// expands in the scope's context with `data-scope` and `data-scope-id`.
-  protected final ViewNode<M> scope(
+  private ViewNode<M> scope(
       ScopeDefinition scope,
       @Nullable SourceLocation source,
       ExpansionContext context,
@@ -174,7 +235,8 @@ public abstract class ViewExpansion<M> {
                     () -> {
                       scope.configureScope(block);
                       return block;
-                    }));
+                    }),
+            themesAt(child.location()));
     var hosted = child.withScopedColumns(registered.placesContent());
     var tag = host.apply(registered.placesRoot() ? hosted.withFrame(null) : hosted);
     var attributes = new LinkedHashMap<>(tag.attributes());
@@ -187,7 +249,7 @@ public abstract class ViewExpansion<M> {
   /// Expands keyed `content` in an id scope of its own, named after its key and the nearest
   /// enclosing element with a named ref. The key is written as hexadecimal UTF-16, so distinct keys
   /// always give distinct scopes.
-  protected final ViewNode<M> keyed(
+  private ViewNode<M> keyed(
       String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
     var owner = context.keyOwner();
     var slug =
@@ -240,7 +302,7 @@ public abstract class ViewExpansion<M> {
   }
 
   /// Lays out `nodes` in order, dropping those that emit nothing.
-  protected final <N> List<ViewNode<M>> children(
+  private <N> List<ViewNode<M>> children(
       List<N> nodes,
       ExpansionContext context,
       BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
@@ -264,16 +326,19 @@ public abstract class ViewExpansion<M> {
       Function<ExpansionContext, List<ViewNode<M>>> extra,
       @Nullable M payload,
       ExpansionContext context) {
-    var element = AuthoringAccess.tag(host);
+    var element = AuthoringAccess.get().tag(host);
     var tagName = element.tag;
     var attrs = new LinkedHashMap<String, String>();
     var behavior = element.behavior;
     if (behavior != null) {
       // The host is the custom element its bundled script defines, defined or not.
-      if (behavior.customizesBuiltIn()) {
-        attrs.put("is", behavior.element().tagName());
-      } else {
-        tagName = behavior.element();
+      var replacement = behavior.element();
+      if (replacement != null) {
+        tagName = replacement;
+      }
+      var is = behavior.is();
+      if (is != null) {
+        attrs.put("is", is);
       }
     }
     attrs.putAll(element.attributes);
@@ -310,7 +375,7 @@ public abstract class ViewExpansion<M> {
 
     var classes = new ArrayList<String>();
     element.groups.forEach(group -> classes.add(group.className()));
-    var styleClass = styles.registerElement(style);
+    var styleClass = styles.registerElement(style, themesAt(location));
     if (styleClass != null) {
       classes.add(styleClass);
     }
@@ -359,6 +424,17 @@ public abstract class ViewExpansion<M> {
       ViewValidation.checkPicture(location, element.children, state);
     }
     return node;
+  }
+
+  /// Reports the contrast failures of each theme set at `location`, once per theme.
+  private Consumer<Theme> themesAt(Location location) {
+    return theme -> {
+      var failures = themeCheck.apply(theme);
+      if (!failures.isEmpty() && failingThemes.add(theme)) {
+        failures.forEach(
+            failure -> state.report(location, failure.rule(), failure.message(), failure.fix()));
+      }
+    };
   }
 
   private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {
@@ -415,7 +491,7 @@ public abstract class ViewExpansion<M> {
   /// The first named ref of an element, which names the id scopes of the keyed content below it.
   private static @Nullable String keyOwner(List<ElementRef> refs) {
     for (var ref : refs) {
-      var name = AuthoringAccess.reference(ref).name();
+      var name = AuthoringAccess.get().reference(ref).name();
       if (name != null) {
         return name;
       }

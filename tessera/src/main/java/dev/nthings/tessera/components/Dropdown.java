@@ -265,7 +265,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
     var root = div();
     if (hasCommands) {
       // The bundled behavior emits the host as `<tessera-menu>`.
-      AuthoringAccess.tag(root).behavior = BundledBehavior.MENU;
+      AuthoringAccess.get().tag(root).behavior = BundledBehavior.MENU;
     }
     var trigger =
         (triggerSlot == null ? Button.of(label) : Button.of(label, triggerSlot.render(label)))

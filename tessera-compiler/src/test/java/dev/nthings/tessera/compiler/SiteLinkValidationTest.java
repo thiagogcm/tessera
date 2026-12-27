@@ -14,6 +14,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;

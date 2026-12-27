@@ -1,4 +1,4 @@
-package dev.nthings.tessera.compiler;
+package dev.nthings.tessera.asset;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;

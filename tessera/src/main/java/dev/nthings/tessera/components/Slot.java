@@ -7,8 +7,9 @@ import dev.nthings.tessera.core.IntoElement;
 /// references and interactions. For example, a [ContentTabs#tabLabel] renders inside a button.
 ///
 /// Render fresh content without side effects. A slot can run again for another placement or live
-/// render. Inside a native control use non-interactive phrasing content and keep its visible
-/// wording consistent with the control's accessible name.
+/// render. Inside a native control use non-interactive phrasing content, because the compiler
+/// reports `nested-interactive` for a link or control there. Keep the visible wording consistent
+/// with the control's accessible name.
 @FunctionalInterface
 public interface Slot<T> {
   /// Renders the supplied value at this position.

@@ -149,6 +149,18 @@ class AuthoringDiagnosticsTest {
             "span",
             1),
         argumentSet(
+            "a link inside a button",
+            main().child(button().child(span().child(a("https://example.com").text("Go")))),
+            "nested-interactive",
+            "a",
+            1),
+        argumentSet(
+            "a focusable element inside a link",
+            main().child(a("https://example.com").child(span().tabIndex(-1).text("Go"))),
+            "nested-interactive",
+            "span",
+            1),
+        argumentSet(
             "two main landmarks",
             div().children(main().text("One"), main().text("Two")),
             "multiple-main",

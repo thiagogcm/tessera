@@ -7,8 +7,8 @@ class TesseraMenu extends HTMLElement {
       const item = event.target.closest("button[commandfor]");
       const panel = item?.closest("[popover]");
       if (!panel || !this.contains(panel)) return;
-      const dialog = document.getElementById(item.getAttribute("commandfor"));
-      const trigger = this.querySelector(`:scope > [commandfor="${CSS.escape(panel.id)}"]`);
+      const dialog = item.commandForElement;
+      const trigger = Array.from(this.children).find((child) => child.commandForElement === panel);
       if (!(dialog instanceof HTMLDialogElement) || dialog.open || !trigger) return;
       // Firefox still has focus inside the closed dialog when "close" fires; Chromium has already
       // dropped it to the body.

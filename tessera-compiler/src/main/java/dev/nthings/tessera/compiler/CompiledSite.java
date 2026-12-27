@@ -4,6 +4,7 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.HEADERS_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.document.PageAddress;
 import java.util.Collections;
 import java.util.List;

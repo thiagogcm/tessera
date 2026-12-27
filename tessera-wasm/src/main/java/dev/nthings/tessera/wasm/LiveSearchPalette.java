@@ -41,7 +41,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
     return new WidgetScope(
         WidgetBridge.scope(palette),
         _ -> {
-          var parts = WidgetBridge.search(palette);
+          var parts = WidgetBridge.get().search(palette);
           return LiveElement.of(parts.host()).widget(new Binding(parts));
         });
   }

@@ -23,7 +23,13 @@ The source lives in [GuideSite.java](../tessera-showcase/src/main/java/dev/nthin
 
 ## Add Tessera to a Maven project
 
-Tessera 1.0.0 provides a static compiler and a portable component library through Maven Central. Add the compiler dependency and Java settings to your application's `pom.xml`:
+Tessera is not on Maven Central yet. From the repository root, install the static compiler and the portable component library in your local Maven repository:
+
+```sh
+./mvnw install -DskipTests -pl tessera-compiler -am
+```
+
+Then add the compiler dependency and Java settings to your application's `pom.xml`:
 
 ```xml
 <properties>
@@ -35,7 +41,7 @@ Tessera 1.0.0 provides a static compiler and a portable component library throug
     <dependency>
         <groupId>dev.nthings</groupId>
         <artifactId>tessera-compiler</artifactId>
-        <version>1.0.0</version>
+        <version>1.0.0-SNAPSHOT</version>
     </dependency>
 </dependencies>
 
@@ -113,6 +119,7 @@ Open `http://localhost:8082/` and follow the link to the guide page. The output 
 | `guide/index.html`         | Guide page                                |
 | `assets/styles-<hash>.css` | Shared, content-hashed stylesheet         |
 | `search-index.json`        | Page and section search text and metadata |
+| `.tessera-site`            | Lets the next build replace the directory |
 
 Upload the entire output directory to your static host. These examples assume hosting at the origin root; enable directory indexes and redirect `/guide` to `/guide/` so relative URLs resolve consistently. See [Sites](sites.md#publish-and-preview) for preview server APIs and hosting details.
 

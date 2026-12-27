@@ -152,6 +152,35 @@ class CascadeTest {
   }
 
   @Test
+  void alternativesMergeInCanonicalOrderAndRemainDistinctFromGroups() {
+    var page =
+        renderMain(
+            div()
+                .group(Group.named("row"))
+                .child(
+                    button()
+                        .on(State.DISABLED, s -> s.opacity(0.4))
+                        .on(State.anyOf(State.FOCUS_VISIBLE, State.HOVER), s -> s.opacity(0.8))
+                        .on(
+                            State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.HOVER),
+                            s -> s.underline())
+                        .on(State.SELECTED, s -> s.fontWeight(700))
+                        .on(
+                            Group.named("row").anyOf(State.HOVER, State.FOCUS_VISIBLE),
+                            s -> s.opacity(1))
+                        .text("Save")));
+
+    var rule = page.ruleOf(page.element("button"));
+    var both = ":is(:hover:not(:where(:disabled)), :focus-visible)";
+    assertThat(rule)
+        .containsOnlyOnce("&" + both)
+        .contains("underline", "opacity:0.8")
+        .containsSubsequence(
+            "&" + both, "&[aria-selected=\"true\"]", "&:disabled", ":where(.g-row" + both + ") &");
+    assertThat(State.anyOf(State.ACTIVE, State.ACTIVE)).isEqualTo(State.ACTIVE);
+  }
+
+  @Test
   @DisplayName("group states follow the element's own states and nest under the marked group")
   void groupStatesStyleDescendants() {
     var row = Group.named("row");

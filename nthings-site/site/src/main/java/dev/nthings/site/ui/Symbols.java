@@ -44,8 +44,7 @@ public record Symbols(List<Symbol> symbols) implements DocumentScope {
       name.ariaDescribedBy(ref)
           .attr("data-name", "")
           .underline(UnderlineStyle.DOTTED, first ? Look.TRACE : CssColor.transparent())
-          .on(EXAMPLE.state(State.HOVER), marked)
-          .on(EXAMPLE.state(State.FOCUS_WITHIN), marked);
+          .on(EXAMPLE.anyOf(State.HOVER, State.FOCUS_WITHIN), marked);
       return href == null || !first ? name.tabIndex(first ? 0 : -1) : name;
     }
   }

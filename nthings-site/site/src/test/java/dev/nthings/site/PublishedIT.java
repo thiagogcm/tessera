@@ -58,6 +58,19 @@ class PublishedIT {
       var links = page.locator("header nav").boundingBox();
       assertThat(links.y).isGreaterThanOrEqualTo(brand.y + brand.height - 1);
       page.setViewportSize(390, 844);
+      // Keyboard users get the same signal on a board action as pointer users.
+      var action = page.locator(".action").first();
+      var paint = "link => getComputedStyle(link).backgroundColor";
+      var idle = action.evaluate(paint);
+      action.hover();
+      var hover = action.evaluate(paint);
+      assertThat(hover).isNotEqualTo(idle);
+      page.mouse().move(0, 0);
+      action.press("Shift+Tab");
+      page.keyboard().press("Tab");
+      assertThat(action).isFocused();
+      assertThat(action.evaluate(paint)).isEqualTo(hover);
+
       var week = page.locator("[data-weeks]");
       week.press("Home");
       assertThat(week).hasValue("0");
@@ -127,7 +140,9 @@ class PublishedIT {
 
       for (var path : List.of("/projects/adf4j/demo/", "/projects/otlp4j/demo/", "/search/")) {
         page.navigate(base + path);
-        page.locator("button#bench-state").click();
+        var launcher = page.locator("button#bench-state");
+        assertThat(launcher).hasCSS("font-weight", "680");
+        launcher.click();
         assertThat(page.locator("#bench-state strong"))
             .hasText(
                 "Java is running here",
@@ -149,6 +164,7 @@ class PublishedIT {
           const start = document.startViewTransition.bind(document);
           document.startViewTransition = options => {
             const transition = start(options);
+            window.wipeFinished = transition.finished;
             transition.ready.then(() => window.wipes.push(document.getAnimations()
               .filter(a => a.animationName?.startsWith('scheme-'))
               .map(a => {
@@ -169,7 +185,7 @@ class PublishedIT {
             List.of(
                 List.of("scheme-cover", 700, "both", "normal"),
                 List.of("scheme-uncover", 700, "both", "normal")));
-    page.waitForFunction("() => document.adoptedStyleSheets.length === 0");
+    page.evaluate("() => window.wipeFinished");
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
     toggle.click();
     assertThat(toggle).hasAccessibleName("Color scheme: dark");

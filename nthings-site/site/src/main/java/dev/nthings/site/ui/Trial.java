@@ -107,18 +107,7 @@ public record Trial(
           .select(
               ":scope:not([data-tessera-loading] *) .busy, :scope:is([data-tessera-loading] *) .idle",
               s -> s.hidden())
-          .select(
-              ":scope button",
-              s ->
-                  s.typography(Look.LABEL)
-                      .fontSize(rem(1))
-                      .fontWeight(680)
-                      .px(rem(1.125))
-                      .py(rem(0.625))
-                      .bg(Look.SIGNAL)
-                      .textColor(Look.SIGNAL_INK)
-                      .border(Border.none())
-                      .cursor(Cursor.POINTER))
+          .select(":scope button", Actions.PADS.forVariant(Actions.Finish.SIGNAL))
           .select(
               ":scope .line",
               s ->

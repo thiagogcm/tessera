@@ -8,11 +8,12 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.*;
+import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
@@ -299,13 +300,7 @@ public record Board(
                     .zIndex(1)
                     .inlineBlock()
                     .mt(rem(0.75))
-                    .typography(Look.LABEL)
-                    .px(rem(0.625))
-                    .py(rem(0.4375))
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .textDecorationNone()
-                    .border(Border.solid(px(2), Look.SIGNAL_LINE))
-                    .on(State.HOVER, h -> h.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK)))
+                    .styles(Actions.PADS.resolve(Actions.Finish.BOARD, Size.SM)))
         // The whole part is the target of its link.
         .select(":scope h2 a::after", s -> s.content(CssContent.empty()).absolute().inset(px(-2)))
         .select(":scope .body:has(a:hover, a:focus-visible)", s -> s.borderColor(Look.SIGNAL_LINE))

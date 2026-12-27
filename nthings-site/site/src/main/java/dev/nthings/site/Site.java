@@ -9,7 +9,7 @@ import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.FontFace;

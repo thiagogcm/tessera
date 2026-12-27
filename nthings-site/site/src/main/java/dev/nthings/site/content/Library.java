@@ -3,7 +3,7 @@ package dev.nthings.site.content;
 import dev.nthings.site.examples.Example;
 import dev.nthings.site.examples.Examples;
 import dev.nthings.site.examples.Surface;
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.FrontMatter;
 import dev.nthings.tessera.markdown.Markdown;

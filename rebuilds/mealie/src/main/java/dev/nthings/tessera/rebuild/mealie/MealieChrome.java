@@ -13,6 +13,7 @@ import static dev.nthings.tessera.core.Elements.summary;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -53,6 +54,10 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .index("/search-index.json")
             .placeholder("Search")
             .triggerLabel("Search")
+            .triggerContent(label -> span()
+                .inlineFlex().itemsCenter().gap(CssLength.px(14))
+                .children(Icon.stroked(20, Icon.circle(10, 10, 6.5), Icon.line(15, 15, 21, 21)),
+                    span(label)))
             .item("Pages", "/", "Home")
             .item("Pages", MealieNav.INTRO, "Introduction")
             .item("Introduction", MealieNav.INTRO + "#key-features", "Key Features")
@@ -144,13 +149,23 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                                 .child(MealieUi.logo()),
                             span().fontSize(CssLength.px(18)).fontWeight(700).text("Mealie")),
                     div().flexGrow(1),
-                    ColorSchemeToggle.of(),
+                    ColorSchemeToggle.of()
+                        .unstyled()
+                        .scopeStyles(scope -> scope.part(ColorSchemeToggle.CONTROL, control -> control
+                            .inlineFlex().itemsCenter().justifyCenter()
+                            .inlineSize(CssLength.px(40)).blockSize(CssLength.px(40))
+                            .fontSize(CssLength.px(20)).textColor(CssColor.srgb(0x221509))
+                            .border(Border.none()).rounded(Tokens.RADIUS_FULL)
+                            .bg(CssColor.transparent()).cursor(Cursor.POINTER)
+                            .on(State.HOVER, hover -> hover.bg(CssColor.srgb(0, 0.08)))
+                            .on(State.FOCUS_VISIBLE, focus ->
+                                focus.focusRing(CssColor.srgb(0x221509))))),
                     div()
                         .on(CHROME.atLeast(CssLength.px(960)), s -> s.hidden())
                         .child(
                             search
                                 .triggerIcon()
-                                .textColor(MealieTheme.WHITE)
+                                .textColor(CssColor.srgb(0x221509))
                                 .bg(CssColor.transparent())
                                 .border(Border.none())),
                     div()
@@ -159,6 +174,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                             search
                                 .triggerButton()
                                 .inlineSize(CssLength.px(172))
+                                .blockSize(CssLength.px(36)).justifyStart()
+                                .rounded(CssLength.px(3))
                                 .bg(CssColor.srgb(0x000000, 0.08))
                                 .textColor(CssColor.srgb(0x221509))
                                 .border(Border.none())

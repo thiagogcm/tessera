@@ -132,7 +132,7 @@ public final class SiteWriter {
           entry.getValue().getBytes(StandardCharsets.UTF_8));
     }
     for (var file : site.assets().values()) {
-      writeFile(root, file.path().value(), file.contentView());
+      writeFile(root, file.path().value(), file.content());
     }
   }
 

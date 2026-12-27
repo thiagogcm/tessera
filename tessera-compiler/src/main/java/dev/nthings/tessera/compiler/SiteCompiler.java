@@ -5,6 +5,8 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.NOT_FOUND_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;

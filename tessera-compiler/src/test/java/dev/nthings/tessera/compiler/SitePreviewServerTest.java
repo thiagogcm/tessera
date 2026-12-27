@@ -5,6 +5,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static dev.nthings.tessera.support.SiteFixtures.logo;
 
+import dev.nthings.tessera.asset.Asset;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;

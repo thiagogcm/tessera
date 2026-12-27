@@ -4,13 +4,13 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.compiler.CompiledPage;
 import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.GraalWebImage;
 import dev.nthings.tessera.compiler.OutputMode;
-import dev.nthings.tessera.compiler.OutputPath;
 import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.compiler.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteRoute;

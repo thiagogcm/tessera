@@ -212,7 +212,7 @@ public final class SitePreviewServer implements AutoCloseable {
     }
     var file = site.assets().get(requestPath);
     if (file != null) {
-      sendBytes(exchange, 200, file.contentType(), file.contentView());
+      sendBytes(exchange, 200, file.contentType(), file.content());
       return;
     }
     var route = snapshot.routes().get(requestPath);

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.compiler;
+package dev.nthings.tessera.asset;
 
 import java.util.ArrayList;
 import java.util.List;

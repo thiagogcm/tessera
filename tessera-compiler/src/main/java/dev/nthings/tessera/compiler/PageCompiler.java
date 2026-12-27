@@ -1,5 +1,6 @@
 package dev.nthings.tessera.compiler;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.css.ScopeBlock;

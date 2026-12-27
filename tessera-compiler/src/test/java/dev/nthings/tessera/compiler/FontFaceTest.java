@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import org.jsoup.Jsoup;

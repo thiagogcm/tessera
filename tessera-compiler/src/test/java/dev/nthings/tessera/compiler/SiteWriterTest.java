@@ -6,6 +6,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.nthings.tessera.asset.Asset;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;

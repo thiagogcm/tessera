@@ -4,6 +4,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.sun.net.httpserver.SimpleFileServer;
@@ -43,6 +44,7 @@ class PublishedIT {
       });
 
       page.navigate(base + "/");
+      checkSchemeTransition(page);
       for (int width : new int[] {900, 1186, 1440}) {
         page.setViewportSize(width, 900);
         var identity = page.locator(".frame > .package").boundingBox();
@@ -128,5 +130,42 @@ class PublishedIT {
     } finally {
       server.stop(0);
     }
+  }
+
+  private static void checkSchemeTransition(Page page) {
+    page.evaluate(
+        """
+        () => {
+          window.wipes = [];
+          const start = document.startViewTransition.bind(document);
+          document.startViewTransition = options => {
+            const transition = start(options);
+            transition.ready.then(() => window.wipes.push(document.getAnimations()
+              .filter(a => a.animationName?.startsWith('scheme-'))
+              .map(a => {
+                const { duration, fill } = a.effect.getTiming();
+                const snapshot = getComputedStyle(document.documentElement, a.effect.pseudoElement);
+                return [a.animationName, duration, fill, snapshot.mixBlendMode];
+              }).sort()));
+            return transition;
+          };
+        }
+        """);
+    var toggle = page.locator("button[aria-label^='Color scheme']");
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.NO_PREFERENCE));
+    toggle.click();
+    page.waitForFunction("() => window.wipes.length === 1");
+    assertThat(page.evaluate("window.wipes[0]"))
+        .isEqualTo(
+            List.of(
+                List.of("scheme-cover", 700, "both", "normal"),
+                List.of("scheme-uncover", 700, "both", "normal")));
+    page.waitForFunction("() => document.adoptedStyleSheets.length === 0");
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    toggle.click();
+    assertThat(toggle).hasAccessibleName("Color scheme: dark");
+    toggle.click();
+    assertThat(toggle).hasAccessibleName("Color scheme: system");
+    assertThat(page.evaluate("window.wipes.length")).isEqualTo(1);
   }
 }

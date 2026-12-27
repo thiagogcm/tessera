@@ -31,6 +31,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Typography;
+import dev.nthings.tessera.css.ViewTransition;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -91,7 +92,6 @@ public final class Look {
   public static final DateTimeFormatter DAY =
       DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
-  private static final String PICTURE = ":root:active-view-transition-type(color-scheme)";
   private static final CssDuration CHANGE = CssDuration.ms(700);
   private static final CssLength ACROSS = CssLength.dvw(100).plus(CssLength.dvh(100));
   private static final CssLength SLIT = px(10);
@@ -181,17 +181,13 @@ public final class Look {
                 .on(Media.MOTION_SAFE, m -> m.scrollBehaviorSmooth()))
         .select("body", s -> s.minBlockSize(CssLength.dvh(100)).flex().flexCol())
         // The scheme changes along a diagonal, like the edge of a mask pulled off a board.
-        .select(PICTURE + "::view-transition", s -> s.bg(SIGNAL))
-        .select(
-            PICTURE + "::view-transition-new(root)",
-            s ->
-                s.mixBlendMode(BlendMode.NORMAL)
-                    .animation(Animation.of(UNCOVER, CHANGE, Easing.easeInOut())))
-        .select(
-            PICTURE + "::view-transition-old(root)",
-            s ->
-                s.mixBlendMode(BlendMode.NORMAL)
-                    .animation(Animation.of(COVER, CHANGE, Easing.easeInOut())))
+        .viewTransition(
+            ViewTransition.root()
+                .during("color-scheme")
+                .backdrop(SIGNAL)
+                .mixBlendMode(BlendMode.NORMAL)
+                .incoming(Animation.of(UNCOVER, CHANGE, Easing.easeInOut()))
+                .outgoing(Animation.of(COVER, CHANGE, Easing.easeInOut())))
         .select("::selection", s -> s.bg(SIGNAL).textColor(SIGNAL_INK))
         .select(":where(a)", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(

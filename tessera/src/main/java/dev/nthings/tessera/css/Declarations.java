@@ -271,6 +271,22 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return declarations.containsKey(CssProperty.ASPECT_RATIO);
   }
 
+  /// Compiler-facing: whether an image with this style stretches to a fixed `aspect-ratio` whatever
+  /// the ratio of its file. An `object-fit` other than `fill` crops or fits the file instead, and
+  /// `auto` prefers the ratio of the file.
+  boolean stretchesToRatio() {
+    var ratio = declarations.get(CssProperty.ASPECT_RATIO);
+    return ratio != null
+        && !ratio.contains("auto")
+        && "fill".equals(declarations.getOrDefault(CssProperty.OBJECT_FIT, "fill"));
+  }
+
+  /// Compiler-facing: whether this style, in any condition, writes a `::before` or `::after`.
+  boolean hasGeneratedBox() {
+    return nested.stream()
+        .anyMatch(rule -> rule.condition() instanceof Generated || rule.style().hasGeneratedBox());
+  }
+
   /// Marks the `grid-template-columns` just written as those of a [ContentFrame], until another
   /// value replaces them.
   Declarations markFrameColumns() {

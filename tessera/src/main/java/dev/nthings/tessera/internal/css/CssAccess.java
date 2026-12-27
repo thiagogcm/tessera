@@ -43,6 +43,12 @@ public abstract class CssAccess {
 
   public abstract boolean hasAspectRatio(Declarations style);
 
+  /// Whether an image with `style` stretches to a fixed ratio whatever the ratio of its file.
+  public abstract boolean stretchesToRatio(Declarations style);
+
+  /// Whether `style` writes a `::before` or `::after`, in any condition.
+  public abstract boolean hasGeneratedBox(Declarations style);
+
   /// Whether `style` lays out children on the columns of a content frame or one of its bands.
   public abstract boolean isContentFrame(Declarations style);
 

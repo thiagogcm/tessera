@@ -1,10 +1,13 @@
 package dev.nthings.tessera.css;
 
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.support.Diagnostics;
 import org.junit.jupiter.api.Test;
 
 class GeneratedBoxTest {
@@ -60,6 +63,20 @@ class GeneratedBoxTest {
     assertThat(page.ruleOf(page.element("main > div:last-child")))
         .contains("border-radius:8px")
         .doesNotContain("inherit");
+  }
+
+  @Test
+  void reportsGeneratedBoxesOnImages() {
+    var overlaid = photo().styles(Layout.overlay(s -> s.opacity(0.5)));
+    var hovered = photo().on(State.HOVER, h -> h.before(s -> s.content(CssContent.empty())));
+    assertThat(Diagnostics.rules(() -> renderMain(overlaid, hovered)))
+        .containsExactly("image-generated-box", "image-generated-box");
+    var wrapped = div().styles(Layout.overlay(s -> s.opacity(0.5))).child(photo());
+    assertThat(renderMain(wrapped).elements("img")).hasSize(1);
+  }
+
+  private static TagElement photo() {
+    return img("/harbor.jpg", "Harbor").dimensions(4, 3);
   }
 
   @Test

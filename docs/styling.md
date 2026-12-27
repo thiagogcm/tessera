@@ -128,6 +128,35 @@ Elements.div()
 
 Selectors passed to `ScopeStyle.select(...)` are emitted verbatim; treat selectors and authored CSS resource names as trusted input.
 
+### Match sizes at reference widths
+
+When matching a design at several widths, give `FluidRange` the widths once.
+Call `scale` with one value per width for each property. At a 30rem container
+width the headline below is 2rem and each side has 1.5rem of padding.
+Halfway from 30rem to 50rem the headline reaches 2.25rem while the padding
+decreases to 1.25rem.
+
+```java
+var range = FluidRange.container(rem(20), rem(30), rem(50));
+Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE))
+    .child(Elements.h2("Coastal light")
+        .fontSize(range.scale(rem(1.25), rem(2), rem(2.5)))
+        .px(range.scale(rem(0.75), rem(1.5), rem(1))));
+```
+
+`container` measures the nearest eligible ancestor using `100cqi`. A named
+container farther up the tree cannot override a nearer eligible container.
+Without one, CSS uses the small viewport inline size. For a size that always
+follows the dynamic viewport width, use `FluidRange.viewport` instead.
+
+Each interval contributes a clamped linear change. Values stay at the
+endpoints beyond the range. Widths must be nonnegative and strictly increasing
+after CSS rounding. Use either `px` or `rem` for all widths and values. Use
+`rem` to follow the reader's root font size. A range rejects `em` because the
+reference widths would change with each element's font size. For arbitrary
+expressions or tokens, `CssLength.fluid` accepts the three arguments of a CSS
+`clamp()` directly.
+
 ### Derive a text style
 
 Start with `Typography.empty()` to inherit the surrounding font, or choose a family.
@@ -251,6 +280,58 @@ or `gridRows`, update those declarations too when the track counts change.
 Keep explicit line names distinct from the generated `name-start` and
 `name-end` lines.
 
+### Change tracks and optional panels together
+
+Use `ResponsiveGrid` when the shape of the grid, the sizes of its tracks
+and the set of visible panels change together. Build the children once and
+put the query container above the grid so both the grid and its children
+measure the same ancestor.
+
+```java
+enum Edition { COMPACT, SPLIT, FULL }
+var frame = Container.named("report", Container.Type.INLINE_SIZE);
+var sizes = Breakpoints.of(frame, Edition.COMPACT)
+    .at(CssLength.px(360), Edition.SPLIT)
+    .at(CssLength.px(580), Edition.FULL);
+var layout = ResponsiveGrid.of(sizes, mode -> switch (mode) {
+  case COMPACT -> GridTemplate.of("story", "notes").omit("more");
+  case SPLIT -> GridTemplate.of("story notes")
+      .columns(GridTrack.flexible(), CssLength.px(128)).omit("more");
+  case FULL -> GridTemplate.of("story more", "notes more")
+      .columns(GridTrack.flexible(), CssLength.px(168))
+      .rows(CssLength.px(96), CssLength.auto());
+});
+
+Elements.div().container(frame).child(
+    Elements.div().styles(layout).gap(Tokens.SPACE_2).children(
+        story.styles(layout.area("story")),
+        notes.styles(layout.area("notes")),
+        more.flex().styles(layout.area("more"))));
+```
+
+Each template uses the rectangle rules of `GridAreas`. The default column
+size is `minmax(0px, 1fr)` and the default row size is `auto`. Explicit
+sizes must match the map after expanding fixed repeats. Use a standalone
+`TrackList` for auto-fit and subgrid, where the track count depends on the
+browser.
+
+Every area must appear somewhere and each mode must place or explicitly
+omit it. Tessera checks this when constructing the grid. An omitted child
+gets `display: none` only in the specified modes. This also removes it from
+the accessibility tree, so reserve omissions for optional content. At
+580px the example's related stories panel returns with its own flex
+layout. The DOM and keyboard order follow the children passed to the grid.
+
+If a child sets `display` in its own container queries, apply `layout.area`
+after them. Overlapping container queries apply in the order you write them,
+so a later `display` would show an omitted panel again.
+
+Place a built-in component through the root of its scoped styles:
+
+```java
+Card.of("More stories").scopeStyles(s -> s.root(layout.area("more")));
+```
+
 ## Share rules
 
 Reuse declaration sets with `StyleBlock` across elements, conditional callbacks, scope rules, starting styles, and keyframe steps:
@@ -309,6 +390,76 @@ Choose a threshold that fits the items' padding, borders and gaps. Use equal
 padding and borders for equal switcher columns. If you change the sidebar gap,
 build a new sidebar so the content calculation includes the new gap.
 
+### Align text, wider figures and full-width sections
+
+A `Layout.frame` shares one set of edges across a page or an embedded article.
+The first two arguments cap the reading column and the wider column. The
+third gives the minimum gutter at each side. Here the gutter grows with the
+space the article receives from its parent.
+
+```java
+var gutter = FluidRange.container(rem(20), rem(60)).scale(rem(1), rem(2));
+var page = Layout.frame(ch(64), rem(72), gutter);
+Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
+    Elements.article().styles(page).rowGap(rem(2)).children(
+        intro.styles(page.content()),
+        map.styles(page.wide()),
+        panorama.styles(page.span(ContentFrame.Edge.CONTENT, ContentFrame.Edge.FULL))
+            .inlineSize(pct(100)),
+        divider.styles(page.full()),
+        Elements.section().styles(page.band()).bg(Tokens.SURFACE_SUBTLE).py(rem(2))
+            .child(quote.styles(page.content()))));
+```
+
+#### Place every child
+
+Give every direct child of a frame or band a placement. Without one, the browser
+puts the child in the next free column, which is usually a gutter. Both the
+compiler and browser roots reject the child with
+[`frame-placement`](diagnostics.md#identity-markup-and-security). Wrap text in an
+element, because text alone cannot have a placement.
+
+The check covers frames applied to an element with `styles`. It accepts:
+
+- a placement on the child, including one inside a condition such as `on(...)`
+- a placement on a component's root, such as
+  `Card.of("Tides").scopeStyles(s -> s.root(page.content()))`
+- a scope around the frame with any rule that sets a grid column, because Tessera
+  does not work out which children a selector matches
+- a child that takes no grid cell, such as a dialog, a popover, or a hidden or
+  absolutely positioned element
+
+It does not cover a frame applied in a condition or a scope rule. It also cannot
+see placements from document styles or an external stylesheet, so place those
+children on the element instead.
+
+#### Choose a placement
+
+`content()` and `wide()` center the item.
+`full()` goes to both edges of the frame, even inside a sidebar. With `span`
+choose a separate edge at inline start and inline end. The panorama above
+starts with the text and extends right in left-to-right writing or left in
+right-to-left writing.
+
+A placement sets the space available to an item. Text and block elements fill
+it. An image shrinks to fit but keeps its own width when it is smaller, aligned
+to the start. Add `inlineSize(pct(100))`, as on the panorama, to enlarge a small
+image to the full placement.
+
+A `band()` spans the full width and inherits the columns and their names via
+CSS subgrid. Put the background on the band and inline padding on its children
+to preserve alignment. For other grids, `subgridColumns(placement)` inherits
+the tracks and names covered by any column placement.
+
+Use a container with a definite inline size. Set `rowGap` for spacing between
+rows. Avoid `gap`, which also separates the frame's five columns. The four extra
+gaps push content past the edge of a narrow frame and move text inside a band
+out of line with the text around it. The wide column contracts to the
+reading column when space is tight or its limit is smaller. Each gutter is
+clamped between zero and 25% of the frame so at least half the space remains
+available on narrow screens. Use lengths or percentages that can participate
+in CSS math.
+
 ## Apply conditional styles and cascade layers
 
 Tessera orders generated rules into explicit CSS cascade layers so overrides stay predictable without specificity escalation:
@@ -331,7 +482,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
-Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
+Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 
 Mark an element with a `Group` to style its descendants by its state. A group state adds no specificity, so a descendant's own states still override its group states:
 
@@ -363,7 +514,41 @@ Elements.div()
     .child(Elements.article().on(cards.atLeast(CssLength.rem(30)), s -> s.flexRow()));
 ```
 
-Size queries support `atLeast(length)` and `below(length)`. A `SCROLL_STATE` container supports `stuck(edge)` and `snapped(axis)`. An unnamed handle targets the nearest ancestor container of the matching type; `containerNone()` clears a container declaration.
+Size queries support `atLeast(length)`, `below(length)` and `between(minimum, limit)` (inclusive minimum, exclusive limit). A `SCROLL_STATE` container supports `stuck(edge)` and `snapped(axis)`. An unnamed handle targets the nearest ancestor container of the matching type; `containerNone()` clears a container declaration.
+
+### Share breakpoints across a component
+
+Give each layout a name when several parts change together. Declare the container on an ancestor of the elements that use the queries.
+
+```java
+enum View { STACKED, SIDE, FULL }
+var frame = Container.named("guide", Container.Type.INLINE_SIZE);
+var sizes = Breakpoints.of(frame, View.STACKED)
+    .at(CssLength.rem(36), View.SIDE)
+    .at(CssLength.rem(60), View.FULL);
+
+Elements.div().container(frame).child(
+    Elements.div().grid()
+        .responsive(sizes, (mode, s) -> s.gridColumns(TrackList.equal(switch (mode) {
+          case STACKED -> 1;
+          case SIDE -> 2;
+          case FULL -> 3;
+        })))
+        .children(title, summary, details.on(sizes.below(View.SIDE), s -> s.hidden())));
+```
+
+Tessera calls the callback once per registered mode when building styles. The browser selects one range using native container queries. At exactly 36rem the middle range begins, and at 60rem it ends. The middle condition is a single `@container guide (36rem <= inline-size < 60rem)`. No JavaScript runs on resize. Put shared styles outside the callback so they also apply without a matching ancestor.
+
+The same `responsive` callback is available on scopes and typed component styles. Use `sizes.only(View.SIDE)`, `sizes.atLeast(View.SIDE)` or `sizes.below(View.FULL)` with `on` for individual changes. Changes written after `responsive` override it wherever both apply.
+
+```java
+Callout.of(Callout.Kind.NOTE, "Details")
+    .scopeStyles(scope -> scope.responsive(sizes, (mode, view) ->
+        view.part(Callout.ICON, s ->
+            s.inlineSize(mode == View.FULL ? CssLength.px(28) : CssLength.px(20)))));
+```
+
+Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 
 ## Add transitions and animations
 

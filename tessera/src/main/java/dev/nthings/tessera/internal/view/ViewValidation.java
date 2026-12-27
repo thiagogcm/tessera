@@ -33,6 +33,16 @@ public final class ViewValidation {
   /// The attributes whose URL must parse and, in a document, name a published target.
   private static final Set<String> LINK_ATTRIBUTES = Set.of("href", "src", "poster");
 
+  /// Elements that take no grid cell: those never rendered, and a dialog, which leaves the flow.
+  private static final Set<HtmlTag> CELLLESS_TAGS =
+      Set.of(
+          HtmlTag.DATALIST,
+          HtmlTag.DIALOG,
+          HtmlTag.LINK,
+          HtmlTag.META,
+          HtmlTag.STYLE,
+          HtmlTag.TEMPLATE);
+
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
   private final Map<String, Location> links = new LinkedHashMap<>();
@@ -98,7 +108,9 @@ public final class ViewValidation {
   private void checkTag(Tag<?> tag) {
     tag.attributes()
         .forEach((name, value) -> {
-          if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
+          if (name.equals("srcset") || name.equals("imagesrcset")) {
+            checkCandidates(tag, name, value);
+          } else if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
             checkScheme(tag, name, value);
             if (LINK_ATTRIBUTES.contains(name)) {
               checkLink(tag, name, value);
@@ -109,6 +121,47 @@ public final class ViewValidation {
     if (commandFor != null) {
       checkCommand(tag, commandFor);
     }
+  }
+
+  // HTML takes the whole non-whitespace token as the URL. A comma inside a
+  // URL (including a data URL) is significant. A trailing comma ends a bare candidate.
+  private void checkCandidates(Tag<?> tag, String name, String input) {
+    int index = 0;
+    while (index < input.length()) {
+      char first = input.charAt(index);
+      if (first == ',' || htmlSpace(first)) {
+        index++;
+        continue;
+      }
+      int start = index;
+      while (index < input.length() && !htmlSpace(input.charAt(index))) {
+        index++;
+      }
+      int end = index;
+      while (input.charAt(end - 1) == ',') {
+        end--;
+      }
+      var url = input.substring(start, end);
+      checkScheme(tag, name, url);
+      checkLink(tag, name, url);
+      if (end == index) {
+        // Skip descriptors to the next comma outside parentheses.
+        boolean inParens = false;
+        while (index < input.length()) {
+          char ch = input.charAt(index++);
+          if (ch == ',' && !inParens) {
+            break;
+          }
+          if (ch == '(' || ch == ')') {
+            inParens = ch == '(';
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean htmlSpace(char ch) {
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f';
   }
 
   private void checkLink(Tag<?> tag, String attribute, String url) {
@@ -219,6 +272,39 @@ public final class ViewValidation {
               + " prevent Cumulative Layout Shift (CLS)",
           "Set .dimensions(width, height) or a CSS aspect-ratio to reserve the image's layout"
               + " space, or call .unknownDimensions() when intrinsic dimensions are unavailable.");
+    }
+  }
+
+  /// Checks a direct child of a content frame while its authored declarations are at hand. A child
+  /// that the browser does not render, or renders in the top layer, takes no grid cell.
+  static void checkFrameChild(ViewNode.Tag<?> child, Declarations style, DiagnosticSink reporter) {
+    var attrs = child.attributes();
+    if (child.tag() instanceof HtmlTag tag && CELLLESS_TAGS.contains(tag)
+        || attrs.containsKey("hidden")
+        || attrs.containsKey("popover")
+        || !CssAccess.get().needsColumn(style)) {
+      return;
+    }
+    reporter.report(
+        child.location(),
+        "frame-placement",
+        "<"
+            + child.tag().tagName()
+            + "> is a direct child of a content frame without a placement, so the browser puts it in"
+            + " the next free column, usually a gutter",
+        "Add a placement from the same frame, such as .styles(frame.content()), to this element or"
+            + " to an element around it.");
+  }
+
+  /// Checks text whose parent is the content frame at `frame`, if any. The browser wraps such text
+  /// in a grid item that no style can place.
+  static void checkFrameText(String text, @Nullable Location frame, DiagnosticSink reporter) {
+    if (frame != null && !text.isBlank()) {
+      reporter.report(
+          frame,
+          "frame-placement",
+          "Text sits directly in a content frame, where it cannot have a placement",
+          "Wrap the text in an element with a placement, such as p().styles(frame.content()).");
     }
   }
 

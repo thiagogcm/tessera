@@ -1,9 +1,11 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.foundation.KotlinReceiver;
+import java.util.function.BiConsumer;
 
 /// The scoped CSS of a built-in component of type `C`. A callback on `ContentTabs`, for example,
 /// accepts [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
@@ -48,6 +50,14 @@ public final class ComponentStyle<C> {
   /// Keeps the component type inside a media or container query.
   public ComponentStyle<C> on(Condition.Query query, Block<C> rules) {
     scope.on(query, nested -> rules.configure(new ComponentStyle<>(nested)));
+    return this;
+  }
+
+  /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
+  /// Each block uses the exclusive query from [Breakpoints#only].
+  public <M extends Enum<M>> ComponentStyle<C> responsive(
+      Breakpoints<M> sizes, BiConsumer<M, ComponentStyle<C>> rules) {
+    scope.responsive(sizes, (mode, nested) -> rules.accept(mode, new ComponentStyle<>(nested)));
     return this;
   }
 }

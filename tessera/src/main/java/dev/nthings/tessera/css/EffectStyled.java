@@ -21,7 +21,13 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   /// Plays `animation`, under `prefers-reduced-motion: no-preference` only, and registers its
   /// keyframes in the stylesheet. A later animation on the same style replaces it.
   default SELF animation(Animation animation) {
-    declarations(this).animate(animation);
+    return animation(animation, new Animation[0]);
+  }
+
+  /// Plays the animations together under [Media#MOTION_SAFE], replacing any previous list. When
+  /// several animate the same property, the last active animation wins.
+  default SELF animation(Animation animation, Animation... others) {
+    Animation.writeTo(declarations(this), animation, others);
     return self();
   }
 

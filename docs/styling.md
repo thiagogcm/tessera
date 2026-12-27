@@ -699,6 +699,22 @@ Elements.div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease())
 Elements.div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 ```
 
+Use `then` for consecutive steps and a single `animation` call for parallel tracks.
+
+```java
+var lift = Keyframes.named("lift").start(s -> s.translate(Translation.y(CssLength.zero())))
+    .end(s -> s.translate(Translation.y(CssLength.rem(-1))));
+var land = lift.reversed("land");
+var jump = Animation.of(lift, CssDuration.ms(300), Easing.easeOut())
+    .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
+Elements.button().on(State.HOVER,
+    s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
+```
+
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+
+Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
+
 | Effect | API |
 | --- | --- |
 | Animate through viewport entry or exit | `Animation.enterViewport(...)`, `Animation.leaveViewport(...)` |

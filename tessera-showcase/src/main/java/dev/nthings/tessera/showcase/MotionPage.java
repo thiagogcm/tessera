@@ -12,15 +12,19 @@ import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
 import dev.nthings.tessera.css.Spring;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Translation;
 import java.util.List;
@@ -48,6 +52,7 @@ final class MotionPage {
         scrollReveal(),
         revealOnce(),
         stagger(),
+        sequence(),
         springs(),
         groupStates(),
         containerQueries(),
@@ -106,6 +111,34 @@ final class MotionPage {
         .features("sibling-index()", "animation-delay: calc()")
         .example(row)
         .code("chip.animation(Animation.revealOnce(Keyframes.FADE_UP).staggerBySiblingIndex(60));");
+  }
+
+  private static Demo sequence() {
+    var lift =
+        Keyframes.named("lift")
+            .start(s -> s.transform(Transform.translateY(CssLength.zero())))
+            .end(s -> s.transform(Transform.translateY(CssLength.rem(-0.75))));
+    var land = lift.reversed("land");
+    var dip =
+        Keyframes.named("dip")
+            .start(s -> s.opacity(1))
+            .at(50, s -> s.opacity(0.6))
+            .end(s -> s.opacity(1));
+    var jump =
+        Animation.of(lift, CssDuration.ms(300), Easing.easeOut())
+            .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
+    StyleBlock play =
+        s -> s.animation(jump, Animation.of(dip, CssDuration.ms(800), Easing.linear()));
+    return Demo.of("animation-sequence", "Animation sequences")
+        .summary(
+            "Hover or focus the button to lift it, then bring it back down. The fade runs across both steps.")
+        .features("animation-delay", "parallel animations")
+        .example(button().on(State.HOVER, play).on(State.FOCUS_WITHIN, play).text("Lift and land"))
+        .code(
+            "var land = lift.reversed(\"land\");",
+            "var jump = Animation.of(lift, CssDuration.ms(300), Easing.easeOut())",
+            "    .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));",
+            "button().on(State.HOVER, s -> s.animation(jump, fade));");
   }
 
   private static Demo springs() {

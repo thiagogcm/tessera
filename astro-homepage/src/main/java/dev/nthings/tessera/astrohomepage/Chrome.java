@@ -16,6 +16,7 @@ import static dev.nthings.tessera.core.Elements.ul;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Dropdown;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
@@ -40,7 +41,10 @@ final class Chrome {
 
   private record Group(String id, String label, List<Link> links) {
     Dropdown dropdown() {
-      var dropdown = Dropdown.of(label).scopeId(id);
+      var dropdown = Dropdown.of(label).scopeId(id).unstyled()
+          .triggerContent(name -> Elements.fragment(span(name),
+              Icon.stroked(14, Icon.path("M5 9l7 7 7-7"))))
+          .scopeStyles(Palette::menu);
       for (var link : links) {
         dropdown.item(Dropdown.Item.link(link.href(), link.label()));
       }

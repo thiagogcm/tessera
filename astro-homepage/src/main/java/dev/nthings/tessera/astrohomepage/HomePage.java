@@ -276,7 +276,10 @@ final class HomePage implements DocumentComponent {
     var tabs =
         ContentTabs.of("Ecosystem Tabs")
             .scopeId("framework-tabs")
-            .scopeStyles(Palette::frameworks)
+            .unstyled()
+            .tabLabel(tab -> span(tab.label()).attr("class", "framework-label")
+                .attr("data-framework", tab.key()))
+            .scopeStyles(Palette.TABS.andThen(Palette::frameworks))
             .tab("react", "React", lockinPanel("jsx"))
             .tab("vue", "Vue", lockinPanel("vue"))
             .tab("preact", "Preact", lockinPanel("jsx"))
@@ -544,7 +547,8 @@ final class HomePage implements DocumentComponent {
     var tabs =
         ContentTabs.of("Theme categories")
             .scopeId("theme-tabs")
-            .scopeStyles(Palette::categories)
+            .unstyled()
+            .scopeStyles(Palette.TABS.andThen(Palette::categories))
             .tab(
                 "trending",
                 "Trending",

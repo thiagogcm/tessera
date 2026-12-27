@@ -470,16 +470,6 @@ main {
   }
 }
 
-.desktop-nav [data-scope^="dropdown-"] button,
-.desktop-nav button {
-  background: transparent;
-  border: 0;
-  color: var(--astro-gray-200);
-  box-shadow: none;
-  padding: 0;
-  font: inherit;
-}
-
 .header-social img {
   width: 1.75rem;
   height: 1.75rem;
@@ -726,7 +716,15 @@ main {
 }
 
 /* Individual framework artwork is local to this site. Tessera owns the tab layout. */
-[data-scope-id="framework-tabs"] [role="tab"]::before {
+.framework-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.framework-label::before {
   content: "";
   width: 100%;
   aspect-ratio: 1;
@@ -736,17 +734,17 @@ main {
   filter: grayscale(1);
 }
 
-#framework-tabs--tab-react  { --logo: url("./integrations/react.svg"); --accent: #61dafb; }
-#framework-tabs--tab-vue    { --logo: url("./integrations/vue.svg"); --accent: #42b883; }
-#framework-tabs--tab-preact { --logo: url("./integrations/preact.svg"); --accent: #b599f5; }
-#framework-tabs--tab-svelte { --logo: url("./integrations/svelte.svg"); --accent: #ff6536; }
-#framework-tabs--tab-solid  { --logo: url("./integrations/solid.svg"); --accent: #8fbafb; }
+[data-framework="react"]  { --logo: url("./integrations/react.svg"); --accent: #61dafb; }
+[data-framework="vue"]    { --logo: url("./integrations/vue.svg"); --accent: #42b883; }
+[data-framework="preact"] { --logo: url("./integrations/preact.svg"); --accent: #b599f5; }
+[data-framework="svelte"] { --logo: url("./integrations/svelte.svg"); --accent: #ff6536; }
+[data-framework="solid"]  { --logo: url("./integrations/solid.svg"); --accent: #8fbafb; }
 
-[data-scope-id="framework-tabs"] [aria-selected="true"] {
+[aria-selected="true"] > .framework-label {
   color: var(--accent);
 }
 
-[data-scope-id="framework-tabs"] [aria-selected="true"]::before {
+[aria-selected="true"] > .framework-label::before {
   border-color: currentColor;
   filter: none;
 }

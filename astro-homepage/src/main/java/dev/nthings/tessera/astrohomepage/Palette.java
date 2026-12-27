@@ -2,11 +2,13 @@ package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Media;
@@ -18,6 +20,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
+import dev.nthings.tessera.css.WhiteSpace;
 
 /// Homepage fonts and the two tab treatments on the dark canvas.
 final class Palette {
@@ -40,43 +43,55 @@ final class Palette {
         .select(".intro h2 strong", s -> s.fontWeight(475));
   }
 
-  /// Keep tab spacing and typography local. The panel contents inherit the site palette.
-  private static void tabs(ComponentStyle<ContentTabs> scope) {
-    var clear = CssColor.transparent();
-    scope
-        .root(s -> s.bg(clear).border(Border.none()))
-        .part(ContentTabs.TAB_LIST, s -> s
-            .token(Tokens.TEXT_MUTED, CssColor.srgb(0xbfc1c9))
-            .gap(CssLength.rem(1)).overflowX(Overflow.AUTO).p(CssLength.rem(0.25))
-            .border(Border.none()).bg(clear))
-        .part(ContentTabs.UNDERLINE, s -> s.hidden())
-        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()).pt(CssLength.rem(1.5)))
-        .part(ContentTabs.TAB, s -> s
-            .flexShrink(0).p(CssLength.zero()).fontWeight(400)
-            .on(State.HOVER, h -> h.bg(clear).textColor(Tokens.TEXT_MUTED)))
-        .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(400)
-            .on(Media.FORCED_COLORS, forced -> forced.underline()));
+  private static final CssColor MUTED = CssColor.srgb(0xbfc1c9);
+
+  static void menu(ComponentStyle<Dropdown> scope) {
+    scope.part(Dropdown.TRIGGER, trigger -> trigger
+        .inlineFlex().itemsCenter().gap(CssLength.rem(0.5))
+        .bg(CssColor.transparent()).border(Border.none()).p(CssLength.zero())
+        .css("font", "inherit").textColor(MUTED).cursor(Cursor.POINTER)
+        .on(State.HOVER, hover -> hover.textColor(CssColor.white()))
+        .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(CssColor.white())))
+        .part(Dropdown.PANEL, panel -> panel
+            .bg(CssColor.srgb(0x17142a)).p(CssLength.rem(0.5))
+            .border(Border.hairline(CssColor.srgb(0xffffff, 0.16)))
+            .mt(CssLength.rem(0.75)).minInlineSize(CssLength.rem(13))
+            .rounded(CssLength.rem(0.75)))
+        .part(Dropdown.ITEM, item -> item.block().textDecorationNone().textColor(MUTED)
+            .px(CssLength.rem(1)).py(CssLength.rem(0.625)).rounded(CssLength.rem(0.5))
+            .on(State.HOVER, h -> h.textColor(CssColor.white()).bg(CssColor.srgb(0xffffff, 0.08)))
+            .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(CssColor.white())));
   }
 
+  static final ComponentStyle.Block<ContentTabs> TABS = scope -> scope
+      .root(s -> s.block().minInlineSize(CssLength.zero()))
+      .part(ContentTabs.TAB_LIST, s -> s.flex().itemsCenter().gap(CssLength.rem(1))
+          .overflowX(Overflow.AUTO).py(CssLength.rem(0.25)))
+      .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(1.5)))
+      .part(ContentTabs.TAB, s -> s.inlineFlex().itemsCenter().flexShrink(0)
+          .bg(CssColor.transparent()).border(Border.none()).textColor(MUTED)
+          .whiteSpace(WhiteSpace.NOWRAP).cursor(Cursor.POINTER)
+          .p(CssLength.zero()).fontWeight(400)
+          .on(State.FOCUS_VISIBLE, focus -> focus
+              .outline(Border.solid(CssLength.px(2), CssColor.white()))
+              .outlineOffset(CssLength.px(-2))))
+      .part(ContentTabs.SELECTED_TAB, s -> s
+          .on(Media.FORCED_COLORS, forced -> forced.underline()));
+
   static void frameworks(ComponentStyle<ContentTabs> scope) {
-    tabs(scope);
     scope
-        .part(ContentTabs.TAB_LIST, s -> s.css("flex-wrap", "nowrap")
-            .px(CssLength.zero()).gap(CssLength.rem(1.5)))
-        .part(ContentTabs.TAB, s -> s.flexCol().itemsCenter()
-            .fontSize(CssLength.rem(1)).lineHeight(1.5)
-            .gap(CssLength.rem(0.75)).inlineSize(CssLength.rem(4.5)))
+        .part(ContentTabs.TAB_LIST, s -> s.gap(CssLength.rem(1.5)))
+        .part(ContentTabs.TAB, s -> s.fontSize(CssLength.rem(1)).lineHeight(1.5)
+            .inlineSize(CssLength.rem(4.5)))
         .on(HomePage.WIDTHS.only(HomePage.Width.PHONE), phone -> phone
             .part(ContentTabs.TAB_LIST, s -> s.gap(CssLength.rem(1)))
             .part(ContentTabs.TAB, s -> s.inlineSize(CssLength.rem(3.25))));
   }
 
   static void categories(ComponentStyle<ContentTabs> scope) {
-    tabs(scope);
     var pill = CssColor.srgb(0xffffff, 0.05);
     var ink = CssColor.srgb(0x6021ab);
     scope
-        .part(ContentTabs.TAB_LIST, s -> s.css("flex-wrap", "nowrap").px(CssLength.zero()))
         .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(2)))
         .part(ContentTabs.TAB, s -> s.fontSize(CssLength.rem(1)).lineHeight(1.5)
             .py(CssLength.rem(0.5)).px(CssLength.rem(1.5))

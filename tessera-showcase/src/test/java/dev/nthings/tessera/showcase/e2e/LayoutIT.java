@@ -10,11 +10,40 @@ import com.microsoft.playwright.Mouse;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
+import java.util.ArrayList;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Layout and content")
 class LayoutIT {
+
+  @BrowserTest
+  @DisplayName("a small viewport requests only the smaller preloaded hero")
+  void smallHero(Session session) {
+    session.width(Session.PHONE_WIDTH);
+    assertHeroRequest(session, "/assets/docs-banner-small.svg");
+  }
+
+  @BrowserTest
+  @DisplayName("a large viewport requests the full preloaded hero once")
+  void largeHero(Session session) {
+    assertHeroRequest(session, "/assets/docs-banner.svg");
+  }
+
+  private static void assertHeroRequest(Session session, String path) {
+    var requests = new ArrayList<String>();
+    session
+        .page()
+        .onRequest(request -> {
+          if (request.url().contains("/assets/docs-banner")) {
+            requests.add(request.url());
+          }
+        });
+    var hero = session.open("/docs/").getByAltText("Tessera documentation banner");
+    hero.evaluate("el => el.decode()");
+    assertThat(hero.evaluate("el => el.currentSrc")).isEqualTo(session.url(path));
+    assertThat(requests).containsExactly(session.url(path));
+  }
 
   @BrowserTest
   @DisplayName("the lantern stays centered on the cropped axis when the frame changes shape")

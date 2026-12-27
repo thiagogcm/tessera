@@ -98,6 +98,11 @@ Footnotes.of().title("Notes");
 
 Wrap a portable [`Image`](sites.md#register-assets-and-images) with `HeroImage.of(image)` from `dev.nthings.tessera.document.components` to mark the primary above-the-fold image. It configures eager loading, `fetchpriority="high"`, and a `<head>` preload link. Placing more than one hero image on the same page reports `duplicate-hero-image`.
 
+For [multiple resolutions](sites.md#offer-multiple-resolutions), the preload
+copies `srcset` and `sizes` to `imagesrcset` and `imagesizes` and uses the same
+fetch priority, CORS mode and referrer policy as the image. Configure these
+on the image before wrapping it.
+
 ## Add link preview tags
 
 Place `SocialMeta` from `dev.nthings.tessera.document.components` in a page or a shared layout to add Open Graph and Twitter card tags to `<head>`:

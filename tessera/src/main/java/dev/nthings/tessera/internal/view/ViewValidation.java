@@ -108,7 +108,9 @@ public final class ViewValidation {
   private void checkTag(Tag<?> tag) {
     tag.attributes()
         .forEach((name, value) -> {
-          if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
+          if (name.equals("srcset") || name.equals("imagesrcset")) {
+            checkCandidates(tag, name, value);
+          } else if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
             checkScheme(tag, name, value);
             if (LINK_ATTRIBUTES.contains(name)) {
               checkLink(tag, name, value);
@@ -119,6 +121,47 @@ public final class ViewValidation {
     if (commandFor != null) {
       checkCommand(tag, commandFor);
     }
+  }
+
+  // HTML takes the whole non-whitespace token as the URL. A comma inside a
+  // URL (including a data URL) is significant. A trailing comma ends a bare candidate.
+  private void checkCandidates(Tag<?> tag, String name, String input) {
+    int index = 0;
+    while (index < input.length()) {
+      char first = input.charAt(index);
+      if (first == ',' || htmlSpace(first)) {
+        index++;
+        continue;
+      }
+      int start = index;
+      while (index < input.length() && !htmlSpace(input.charAt(index))) {
+        index++;
+      }
+      int end = index;
+      while (input.charAt(end - 1) == ',') {
+        end--;
+      }
+      var url = input.substring(start, end);
+      checkScheme(tag, name, url);
+      checkLink(tag, name, url);
+      if (end == index) {
+        // Skip descriptors to the next comma outside parentheses.
+        boolean inParens = false;
+        while (index < input.length()) {
+          char ch = input.charAt(index++);
+          if (ch == ',' && !inParens) {
+            break;
+          }
+          if (ch == '(' || ch == ')') {
+            inParens = ch == '(';
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean htmlSpace(char ch) {
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f';
   }
 
   private void checkLink(Tag<?> tag, String attribute, String url) {

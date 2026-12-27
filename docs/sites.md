@@ -148,6 +148,42 @@ Image.of("/assets/divider.svg", "")
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
 
+### Offer multiple resolutions
+
+Use width candidates for a variable-width image. The browser evaluates the
+HTML `sizes` expression against the viewport and uses the expected slot width
+and device pixel ratio to select a file.
+
+```java
+var photos = ImageSources.widths("(min-width: 60rem) 45vw, 100vw",
+    new ImageSources.Width("/assets/coast-small.webp", 540),
+    new ImageSources.Width("/assets/coast.webp", 1080));
+var photo = Image.of("/assets/coast.webp", "Lighthouse at dusk")
+    .dimensions(1080, 600).sources(photos);
+```
+
+The width descriptor is the intrinsic width of each file in pixels.
+For lazy images sized by their container, `"auto, 100vw"` lets supporting
+browsers use the rendered width and supplies a fallback for other browsers.
+Use a viewport-based expression for an eager hero. Tessera checks that
+`sizes` is nonblank. The browser interprets the expression.
+
+For an image with a fixed display size, specify density candidates instead.
+The original `src` supplies the 1x file unless you include a 1x candidate.
+
+```java
+Image.of("/assets/mark.png", "Trail guide").dimensions(48, 48)
+    .sources(ImageSources.densities(
+        new ImageSources.Density("/assets/mark@2x.png", 2),
+        new ImageSources.Density("/assets/mark@3x.png", 3)));
+```
+
+Each call to `sources` replaces the previous set. Descriptors must be positive
+and unique. Register every local variant as an asset. The compiler checks
+the URLs in `srcset` and `imagesrcset`, including on raw elements. It does
+not generate files or inspect their dimensions. Use the same composition
+and aspect ratio across resolutions to preserve focal points.
+
 ### Keep a subject in view across crops
 
 Use the original artwork's coordinate system. In this example the lantern
@@ -199,7 +235,7 @@ Preload only the faces the first screen draws with; each preload competes with t
 
 ## Write links as browser URLs
 
-Site validation resolves local `href`, `src`, and `poster` attributes against the source route's public `documentUri()`:
+Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
 
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).

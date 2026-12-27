@@ -96,11 +96,13 @@ final class NavigationPage {
         .example(
             ContentTabs.of("Pipeline stages")
                 .scopeId("demo-tabs")
+                .scopeStyles(ShowcaseTabs.RECIPE.defaults())
                 .tab("java", "Java", p().text("Components are plain Java records and builders."))
                 .tab("html", "HTML", p().text("Output is semantic, validated HTML."))
                 .tab("css", "CSS", p().text("Styles compile into one layered stylesheet.")))
         .code(
             "ContentTabs.of(\"Pipeline stages\")",
+            "    .scopeStyles(ShowcaseTabs.RECIPE.defaults())",
             "    .tab(\"java\", \"Java\", p().text(\"…\"))",
             "    .tab(\"html\", \"HTML\", p().text(\"…\"));");
   }

@@ -143,6 +143,8 @@ final class Fixtures {
                 scope
                     .part(ContentTabs.TAB, s -> s.fontSize(CssLength.px(17)))
                     .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(800))
+                    .part(ContentTabs.ICON, icon -> icon.opacity(0.5))
+                    .part(ContentTabs.ICON.whenParent(State.SELECTED), icon -> icon.opacity(1))
                     .part(ContentTabs.PANEL, s -> s.p(CssLength.px(3)))
                     .select(":scope .code-line", s -> s.px(CssLength.px(44))))
             .tab("init", "Init", command)

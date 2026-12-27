@@ -17,13 +17,11 @@ import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.DescriptionList;
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TransitionKey;
@@ -71,22 +69,7 @@ final class OverviewPage {
     var pipeline =
         ContentTabs.of("Compiler phases")
             .scopeId("pipeline")
-            .scopeStyles(scope ->
-                scope
-                    .part(ContentTabs.TAB_LIST, s -> s.p(Tokens.SPACE_2))
-                    .part(
-                        ContentTabs.TAB,
-                        s ->
-                            s.rounded(Tokens.RADIUS_FULL)
-                                .border(Border.solid(CssLength.px(1), CssColor.transparent())))
-                    .part(
-                        ContentTabs.SELECTED_TAB,
-                        s ->
-                            s.bg(Tokens.SURFACE_CARD)
-                                .borderColor(Tokens.ACCENT_TEXT)
-                                .textColor(Tokens.ACCENT_TEXT)
-                                .on(Media.FORCED_COLORS, f -> f.underline()))
-                    .part(ContentTabs.UNDERLINE, s -> s.hidden()))
+            .scopeStyles(ShowcaseTabs.RECIPE.resolve(ShowcaseTabs.Look.PILL, Size.SM))
             .tab(
                 "expand",
                 "1. Expand",

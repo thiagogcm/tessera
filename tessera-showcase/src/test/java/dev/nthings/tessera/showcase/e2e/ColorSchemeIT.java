@@ -72,6 +72,28 @@ class ColorSchemeIT {
     assertThat(page.evaluate("changes.length")).isEqualTo(1);
   }
 
+  @BrowserTest
+  @DisplayName("native choices and custom button content share one saved scheme")
+  void sharedPreference(Session session) {
+    var page = session.open("/fixtures/scheme/");
+    var picker = page.getByRole(AriaRole.COMBOBOX);
+    assertThat(picker).hasAccessibleName("Theme");
+    assertThat(picker).hasCSS("font-size", "18px");
+    assertThat(picker).hasValue("system");
+    assertThat(picker.locator("option:checked")).hasText("Auto");
+    picker.selectOption("light");
+    assertThat(toggle(page)).hasAccessibleName("Color scheme: light");
+    assertThat(toggle(page).locator("span:visible").last()).hasText("LIGHT");
+    toggle(page).click();
+    assertThat(picker).hasValue("dark");
+    session.open("/fixtures/scheme/");
+    assertThat(picker).hasValue("dark");
+    assertThat(page.locator("html")).hasAttribute("data-color-scheme", "dark");
+    picker.selectOption("system");
+    assertThat(toggle(page)).hasAccessibleName("Color scheme: system");
+    assertThat(page.evaluate("localStorage.getItem('tessera-color-scheme')")).isNull();
+  }
+
   private static Locator toggle(Page page) {
     return page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(TOGGLE));
   }

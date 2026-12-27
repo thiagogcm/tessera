@@ -16,6 +16,29 @@ import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Layout and content")
 class LayoutIT {
+  @BrowserTest
+  @DisplayName("generated layers paint independently and leave the link clickable")
+  void decorations(Session session) {
+    var page = session.open("/layout/");
+    var link =
+        page.getByRole(
+            AriaRole.LINK,
+            new Page.GetByRoleOptions().setName("Open documentation").setExact(true));
+    link.scrollIntoViewIfNeeded();
+    assertThat(link).hasCSS("isolation", "isolate");
+    assertThat(link.evaluate("el => getComputedStyle(el,'::before').backgroundImage.toString()"))
+        .asString()
+        .contains("radial-gradient");
+    assertThat(link.evaluate("el => getComputedStyle(el,'::after').maskComposite"))
+        .asString()
+        .startsWith("exclude");
+    assertThat(link.evaluate("el => getComputedStyle(el,'::after').pointerEvents"))
+        .isEqualTo("none");
+    link.hover();
+    assertThat(link.evaluate("el => getComputedStyle(el,'::before').opacity")).isEqualTo("0.25");
+    link.click();
+    assertThat(page).hasURL(session.url("/docs/"));
+  }
 
   @BrowserTest
   @DisplayName("a small viewport requests only the smaller preloaded hero")

@@ -7,6 +7,28 @@ public final class Layout {
 
   private Layout() {}
 
+  /// Paint a decorative `::before` behind the content of a relatively positioned, isolated host.
+  /// The decoration fills the padding box, ignores presses and adds no layout space.
+  public static StyleBlock backdrop(StyleBlock paint) {
+    return s -> s.relative().isolate().before(decoration(-1, paint));
+  }
+
+  /// Paint a decorative `::after` over ordinary content at stack level 1. Like [#backdrop], this
+  /// sets the host to relative positioning and isolates its descendants.
+  public static StyleBlock overlay(StyleBlock paint) {
+    return s -> s.relative().isolate().after(decoration(1, paint));
+  }
+
+  private static StyleBlock decoration(int level, StyleBlock paint) {
+    return s ->
+        s.content(CssContent.empty())
+            .absolute()
+            .inset(CssLength.zero())
+            .zIndex(level)
+            .pointerEventsNone()
+            .styles(paint);
+  }
+
   /// Places children in a column separated by `gap`. Child margins still apply.
   public static StyleBlock stack(CssLength gap) {
     return s -> s.flex().flexCol().gap(gap);

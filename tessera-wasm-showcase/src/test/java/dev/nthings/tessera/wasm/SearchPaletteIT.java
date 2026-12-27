@@ -26,7 +26,10 @@ class SearchPaletteIT {
     var palette = page.getByRole(AriaRole.DIALOG);
     var results = palette.getByRole(AriaRole.LINK);
 
-    query.fill("missing");
+    query.fill("espresso");
+    assertThat(results).hasCount(1);
+    assertThat(results.first()).containsText("Decorated Café one");
+    query.fill("decorated");
     assertThat(results).hasCount(0);
     assertThat(palette.getByRole(AriaRole.STATUS)).isVisible();
     query.fill("guides cafe");

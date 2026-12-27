@@ -121,7 +121,10 @@ class SearchIT {
     var dialog = page.getByRole(AriaRole.DIALOG);
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
 
-    query.fill("cafe");
+    query.fill("decorated");
+    assertThat(dialog.getByRole(AriaRole.STATUS)).hasText("No matches");
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(0);
+    query.fill("cafe espresso");
     assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(1);
     assertThat(result(dialog, "Café guide")).isVisible();
     query.press("Escape");

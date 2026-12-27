@@ -51,7 +51,41 @@ import org.jspecify.annotations.Nullable;
 ///
 /// The trigger, panel and command item ids are prefixed with its [#scopeId(String)]. Without a
 /// scope id, the compiler numbers instances `dropdown-<n>`.
-public final class Dropdown extends BuiltinScope<Dropdown> {
+public final class Dropdown extends CustomizableScope<Dropdown> {
+
+  /// Trigger of this Dropdown.
+  public static final ComponentPart<Dropdown> TRIGGER = new ComponentPart<>(":scope > button");
+
+  /// Panel of this Dropdown.
+  public static final ComponentPart<Dropdown> PANEL = new ComponentPart<>(":scope > [popover]");
+
+  /// Open panel of this Dropdown.
+  public static final ComponentPart<Dropdown> OPEN_PANEL =
+      new ComponentPart<>(":scope > [popover]:popover-open");
+
+  /// Item of this Dropdown.
+  public static final ComponentPart<Dropdown> ITEM = new ComponentPart<>(":scope .dropdown-item");
+
+  /// Hint of this Dropdown.
+  public static final ComponentPart<Dropdown> HINT = new ComponentPart<>(":scope .dropdown-hint");
+
+  /// Information for the visible label of an item. Shortcut hints are rendered separately.
+  public record Entry(String label, boolean command) {}
+
+  private @Nullable Slot<String> triggerSlot;
+  private @Nullable Slot<Entry> itemSlot;
+
+  /// Replaces the trigger contents, including the arrow. The label still names the trigger.
+  public Dropdown triggerContent(Slot<String> slot) {
+    triggerSlot = slot;
+    return this;
+  }
+
+  /// Replaces the label of built-in menu items, keeping their original accessible names.
+  public Dropdown itemContent(Slot<Entry> slot) {
+    itemSlot = slot;
+    return this;
+  }
 
   /// One link or command entry of a [Dropdown], added with [Dropdown#item(Item)]. The value is
   /// immutable: [#shortcut(String)] returns a new one.
@@ -96,8 +130,13 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
       return new Item(control, label, hint, command);
     }
 
-    TagElement toElement() {
-      var element = control.get().child(span().text(label));
+    TagElement toElement(@Nullable Slot<Entry> slot) {
+      var element = control.get();
+      if (slot == null) {
+        element.child(span().text(label));
+      } else {
+        element.ariaLabel(label).child(slot.render(new Entry(label, command)));
+      }
       if (shortcut != null) {
         element.child(span().attr("class", "dropdown-hint").ariaHidden(true).text(shortcut));
       }
@@ -108,7 +147,7 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
   private static final String ITEM_CLASS = "dropdown-item";
 
   private final String label;
-  private final List<Element> items = new ArrayList<>();
+  private final List<Supplier<Element>> items = new ArrayList<>();
   private boolean hasCommands;
   private ElementRef panel = ElementRef.scoped("panel");
 
@@ -123,23 +162,27 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
 
   /// Adds a link or command item built with [Item#link] or [Item#command].
   public Dropdown item(Item item) {
-    items.add(item.toElement());
+    items.add(() -> item.toElement(itemSlot));
     hasCommands |= item.command;
     return this;
   }
 
   /// Adds a custom item. Give it the `dropdown-item` class to get the menu item styling.
   public Dropdown item(IntoElement customItem) {
-    items.add(customItem.intoElement());
+    var element = customItem.intoElement();
+    items.add(() -> element);
     return this;
   }
 
   /// Adds a horizontal rule between items.
   public Dropdown separator() {
-    items.add(
-        hr().border(Border.none())
-            .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
-            .my(Tokens.SPACE_1));
+    items.add(() ->
+        hr().onlyIf(
+                styled(),
+                line ->
+                    line.border(Border.none())
+                        .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                        .my(Tokens.SPACE_1)));
     return this;
   }
 
@@ -149,21 +192,27 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureBehavior(ScopeStyle scope) {
+    scope.select(
+        PANEL.selector(),
+        s ->
+            s.positionArea(
+                    PositionArea.of(PositionArea.Part.BLOCK_END, PositionArea.Part.SPAN_INLINE_END))
+                .inset(CssLength.auto())
+                .positionTryFallbacks(
+                    PositionTry.flip(PositionTry.Flip.BLOCK),
+                    PositionTry.flip(PositionTry.Flip.INLINE),
+                    PositionTry.flip(PositionTry.Flip.BLOCK, PositionTry.Flip.INLINE)));
+  }
+
+  @Override
+  void configureTheme(ScopeStyle scope) {
     scope
         .root(s -> s.inlineFlex())
         .select(
             ":scope > [popover]",
             s ->
                 s.styles(Overlays.PANEL)
-                    .positionArea(
-                        PositionArea.of(
-                            PositionArea.Part.BLOCK_END, PositionArea.Part.SPAN_INLINE_END))
-                    .inset(CssLength.auto())
-                    .positionTryFallbacks(
-                        PositionTry.flip(PositionTry.Flip.BLOCK),
-                        PositionTry.flip(PositionTry.Flip.INLINE),
-                        PositionTry.flip(PositionTry.Flip.BLOCK, PositionTry.Flip.INLINE))
                     .mt(Tokens.SPACE_1_5)
                     .minInlineSize(CssLength.rem(14))
                     .p(Tokens.SPACE_1_5)
@@ -218,14 +267,19 @@ public final class Dropdown extends BuiltinScope<Dropdown> {
       // The bundled behavior emits the host as `<tessera-menu>`.
       AuthoringAccess.tag(root).behavior = BundledBehavior.MENU;
     }
-    return root.children(
-        Button.of(label)
+    var trigger =
+        (triggerSlot == null ? Button.of(label) : Button.of(label, triggerSlot.render(label)))
+            .onlyIf(!styled(), Button::unstyled)
             .tone(Tone.NEUTRAL)
             .variant(Variant.OUTLINE)
             .id(ElementRef.scoped("trigger"))
             .command(panel, BuiltinCommand.TOGGLE_POPOVER)
-            .toTagElement()
-            .child(span().ariaHidden(true).textColor(Tokens.TEXT_MUTED).text("▾")),
-        div().id(panel).popover(PopoverMode.AUTO).children(items));
+            .toTagElement();
+    if (styled() && triggerSlot == null) {
+      trigger.child(span().ariaHidden(true).textColor(Tokens.TEXT_MUTED).text("▾"));
+    }
+    var menu = div().id(panel).popover(PopoverMode.AUTO);
+    items.forEach(item -> menu.child(item.get()));
+    return root.children(trigger, menu);
   }
 }

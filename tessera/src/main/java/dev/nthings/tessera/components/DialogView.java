@@ -23,7 +23,22 @@ import org.jspecify.annotations.Nullable;
 /// a body and a close button. Each setter returns the same dialog, for chaining.
 ///
 /// @param <D> the concrete dialog type
-abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
+abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> {
+
+  private @Nullable Slot<String> titleSlot;
+  private @Nullable Slot<String> closeSlot;
+
+  /// Replaces the contents of the heading. The original title names the heading and dialog.
+  public D titleContent(Slot<String> slot) {
+    titleSlot = slot;
+    return self();
+  }
+
+  /// Replaces the contents of the close button. The final close label names the button.
+  public D closeContent(Slot<String> slot) {
+    closeSlot = slot;
+    return self();
+  }
 
   private final String title;
   private ElementRef dialog = ElementRef.scoped("dialog");
@@ -65,6 +80,7 @@ abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
   /// Creates a neutral, outlined button that opens this dialog with `command="show-modal"`.
   public Button triggerButton(String label) {
     return Button.of(label)
+        .onlyIf(!styled(), Button::unstyled)
         .tone(Tone.NEUTRAL)
         .variant(Variant.OUTLINE)
         .command(dialog, BuiltinCommand.SHOW_MODAL);
@@ -87,19 +103,23 @@ abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
   @Override
   final TagElement expand(ViewContext context) {
     var heading = ElementRef.scoped("title");
+    var name =
+        h2().id(heading)
+            .onlyIf(styled(), el -> el.fontSize(Tokens.FONT_SIZE_LG).textWrap(TextWrap.BALANCE));
+    if (titleSlot == null) {
+      name.text(title);
+    } else {
+      name.ariaLabel(title).child(titleSlot.render(title));
+    }
     var titles =
         div()
-            .flex()
-            .flexCol()
-            .gap(Tokens.SPACE_1)
-            .child(
-                h2().id(heading)
-                    .fontSize(Tokens.FONT_SIZE_LG)
-                    .textWrap(TextWrap.BALANCE)
-                    .text(title));
+            .attr("class", "dialog-titles")
+            .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_1))
+            .child(name);
     if (description != null) {
       titles.child(
-          p().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).text(description));
+          p().onlyIf(styled(), el -> el.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM))
+              .text(description));
     }
     return Elements.dialog()
         .id(dialog)
@@ -114,7 +134,10 @@ abstract class DialogView<D extends DialogView<D>> extends BuiltinScope<D> {
 
   /// The button that closes the dialog; its id is `<instance id>--close`.
   Button closeButton() {
-    return Button.of(closeLabel)
+    return (closeSlot == null
+            ? Button.of(closeLabel)
+            : Button.of(closeLabel, closeSlot.render(closeLabel)))
+        .onlyIf(!styled(), Button::unstyled)
         .id(ElementRef.scoped("close"))
         .command(dialog, BuiltinCommand.CLOSE);
   }

@@ -9,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.section;
+import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.compiler.CompiledSite;
@@ -21,6 +22,8 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Carousel;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.ColorSchemeSelect;
+import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
@@ -70,6 +73,22 @@ final class Fixtures {
     var sites = new LinkedHashMap<String, CompiledSite>();
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
+    sites.put(
+        "scheme",
+        site(
+            "Theme controls",
+            DocumentElement.of(
+                main()
+                    .children(
+                        h1("Theme controls"),
+                        ColorSchemeSelect.of("Theme")
+                            .labels("Auto", "Light", "Dark")
+                            .scopeStyles(scope ->
+                                scope.part(
+                                    ColorSchemeSelect.CONTROL, s -> s.fontSize(CssLength.px(18)))),
+                        ColorSchemeToggle.of()
+                            .unstyled()
+                            .choiceContent(choice -> span(choice.name()))))));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
     sites.put("ids", site("Fragment links", idsPage()));
@@ -191,7 +210,13 @@ final class Fixtures {
     var articles =
         SearchPalette.of()
             .triggerLabel("Find articles")
-            .item("Guides", "#cafe", "Café guide")
+            .unstyled()
+            .triggerContent(label -> span(label))
+            .resultContent(result -> span("Decorated " + result.item().title()))
+            .emptyContent(message -> span("No matches"))
+            .footerContent(span("Search articles"))
+            .scopeStyles(scope -> scope.part(SearchPalette.RESULT, style -> style.grid()))
+            .item("Guides", SearchPalette.Item.of("#cafe", "Café guide").description("Espresso"))
             .item("Guides", "#tea", "Tea notes");
     var guides =
         SearchPalette.of()

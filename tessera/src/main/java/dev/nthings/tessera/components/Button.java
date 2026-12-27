@@ -16,6 +16,8 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Transition;
@@ -31,12 +33,14 @@ import org.jspecify.annotations.Nullable;
 ///
 /// A button opens no id scope of its own, so the refs it binds and targets resolve in the enclosing
 /// scope. Each setter returns the same button, for chaining.
-public final class Button extends BuiltinComponent implements TagHost, FluentBuilder<Button> {
+public final class Button extends BuiltinComponent
+    implements Styled<Button>, TagHost, FluentBuilder<Button> {
 
   private final TagElement button = Elements.button().attr("type", "button");
   private boolean styled = true;
   private boolean busy;
   private @Nullable Element iconContent;
+  private @Nullable Declarations refinements;
   private Tone tone;
   private Variant variant;
   private Size size = Size.MD;
@@ -86,6 +90,16 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   /// Keeps the button, its name, state, command and tooltip without default visual styles.
   public Button unstyled() {
     styled = false;
+    return this;
+  }
+
+  /// Applies additional declarations to the control after its built-in styles, in call order.
+  @Override
+  public Button styles(StyleBlock block) {
+    if (refinements == null) {
+      refinements = new Declarations();
+    }
+    refinements.styles(block);
     return this;
   }
 
@@ -193,6 +207,7 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
           .on(State.DISABLED, s -> s.opacity(0.55).cursor(Cursor.NOT_ALLOWED))
           .on(Media.MOTION_SAFE, s -> s.transition(Transition.controlFeedback()));
     }
+    element.ifPresent(refinements, (target, rules) -> target.styles(s -> s.mergeFrom(rules)));
     if (commandTarget != null && command != null) {
       element.command(commandTarget, command);
     }

@@ -35,6 +35,12 @@ public final class ComponentStyle<C> {
     this.scope = scope;
   }
 
+  /// Applies a reusable block inside this scope, including inside a responsive query.
+  public ComponentStyle<C> styles(Block<C> block) {
+    block.configure(this);
+    return this;
+  }
+
   /// Styles the host.
   public ComponentStyle<C> root(StyleBlock styles) {
     scope.root(styles);

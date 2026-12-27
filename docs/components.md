@@ -177,6 +177,11 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `Accordion.summaryContent` | Title | Native details and named summary. The slot replaces the chevron too. |
 | `NavTabs.linkContent` | Link and current flag | Destination, accessible name and current page marker |
 | `DocPager.linkContent` | Link and next flag | Destination and direction. Include the localized direction and link name in your content. |
+| `Dropdown.triggerContent`, `itemContent` | Trigger label, or item label and command flag | Popover positioning, commands, links, names and shortcut hints |
+| `Modal` and `Drawer` · `titleContent`, `closeContent` | Title or final close label | Dialog naming, dismissal and drawer docking |
+| `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
+
+Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
 
 ## Set form defaults
 

@@ -3,6 +3,7 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.Command;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementBlock;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -32,8 +33,10 @@ import org.jspecify.annotations.Nullable;
 /// scope. Each setter returns the same button, for chaining.
 public final class Button extends BuiltinComponent implements TagHost, FluentBuilder<Button> {
 
-  private final TagElement button = Elements.button().attr("type", "button").cursor(Cursor.POINTER);
-  private final boolean icon;
+  private final TagElement button = Elements.button().attr("type", "button");
+  private boolean styled = true;
+  private boolean busy;
+  private @Nullable Element iconContent;
   private Tone tone;
   private Variant variant;
   private Size size = Size.MD;
@@ -41,8 +44,7 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   private @Nullable Command command;
   private @Nullable ElementBlock tooltip;
 
-  private Button(boolean icon, Tone tone, Variant variant) {
-    this.icon = icon;
+  private Button(Tone tone, Variant variant) {
     this.tone = tone;
     this.variant = variant;
   }
@@ -62,7 +64,7 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
 
   /// Creates a button that shows `content` and takes its accessible name from the content's text.
   static Button showing(IntoElement... content) {
-    var button = new Button(false, Tone.ACCENT, Variant.SOLID);
+    var button = new Button(Tone.ACCENT, Variant.SOLID);
     button.button.children(content);
     return button;
   }
@@ -70,25 +72,20 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   /// Creates a square button that shows only `icon`. The icon is decorative and hidden from
   /// assistive technology, so `label` is the button's only accessible name.
   public static Button icon(String label, IntoElement icon) {
-    var button = new Button(true, Tone.NEUTRAL, Variant.GHOST);
-    button
-        .button
-        .ariaLabel(label)
-        .child(
-            span()
-                .ariaHidden(true)
-                .inlineFlex()
-                .itemsCenter()
-                .justifyCenter()
-                .inlineSize(CssLength.em(1.25))
-                .blockSize(CssLength.em(1.25))
-                .flexShrink(0)
-                .child(icon));
+    var button = new Button(Tone.NEUTRAL, Variant.GHOST);
+    button.button.ariaLabel(label);
+    button.iconContent = icon.intoElement();
     return button;
   }
 
   @Override
   public Button self() {
+    return this;
+  }
+
+  /// Keeps the button, its name, state, command and tooltip without default visual styles.
+  public Button unstyled() {
+    styled = false;
     return this;
   }
 
@@ -145,7 +142,8 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   /// Sets `aria-busy="true"` and a progress cursor. The button stays enabled and clickable, so the
   /// application must guard the action itself.
   public Button busy() {
-    button.ariaBusy(true).cursor(Cursor.PROGRESS);
+    busy = true;
+    button.ariaBusy(true);
     return this;
   }
 
@@ -162,21 +160,39 @@ public final class Button extends BuiltinComponent implements TagHost, FluentBui
   @Override
   public TagElement toTagElement() {
     var element = button.copy();
-    element
-        .inlineFlex()
-        .itemsCenter()
-        .justifyCenter()
-        .gap(Tokens.SPACE_2)
-        .typography(Typography.LABEL)
-        .rounded(Tokens.RADIUS_MD)
-        .textDecorationNone()
-        .whiteSpace(WhiteSpace.NOWRAP)
-        .styles(icon ? this::iconBox : this::paddedBox)
-        .styles(s -> variant.paint(s, tone))
-        .on(State.HOVER, this::hover)
-        .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY))
-        .on(State.DISABLED, s -> s.opacity(0.55).cursor(Cursor.NOT_ALLOWED))
-        .on(Media.MOTION_SAFE, s -> s.transition(Transition.controlFeedback()));
+    if (iconContent != null) {
+      element.child(
+          span()
+              .ariaHidden(true)
+              .onlyIf(
+                  styled,
+                  box ->
+                      box.inlineFlex()
+                          .itemsCenter()
+                          .justifyCenter()
+                          .inlineSize(CssLength.em(1.25))
+                          .blockSize(CssLength.em(1.25))
+                          .flexShrink(0))
+              .child(iconContent));
+    }
+    if (styled) {
+      element
+          .cursor(busy ? Cursor.PROGRESS : Cursor.POINTER)
+          .inlineFlex()
+          .itemsCenter()
+          .justifyCenter()
+          .gap(Tokens.SPACE_2)
+          .typography(Typography.LABEL)
+          .rounded(Tokens.RADIUS_MD)
+          .textDecorationNone()
+          .whiteSpace(WhiteSpace.NOWRAP)
+          .styles(iconContent != null ? this::iconBox : this::paddedBox)
+          .styles(s -> variant.paint(s, tone))
+          .on(State.HOVER, this::hover)
+          .on(State.FOCUS_VISIBLE, s -> s.focusRing(Tokens.ACCENT_PRIMARY))
+          .on(State.DISABLED, s -> s.opacity(0.55).cursor(Cursor.NOT_ALLOWED))
+          .on(Media.MOTION_SAFE, s -> s.transition(Transition.controlFeedback()));
+    }
     if (commandTarget != null && command != null) {
       element.command(commandTarget, command);
     }

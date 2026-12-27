@@ -12,6 +12,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.view.ExpansionContext;
@@ -31,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 /// contributions are evaluated; the only backend-specific leaf payload is trusted HTML.
 final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
 
-  private static final Map<String, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
+  private static final Map<BundledBehavior, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
 
   private final DocumentPass assembly;
 
@@ -121,17 +122,22 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
     }
     var behavior = element.behavior;
     if (behavior != null) {
-      assembly.contributeScript(bundledScript(behavior.element().tagName()), context.location());
+      assembly.contributeScript(bundledScript(behavior), context.location());
     }
     if (node.companion() != null) {
-      assembly.contributeScript(bundledScript("tessera-tooltip"), context.location());
+      assembly.contributeScript(bundledScript(BundledBehavior.TOOLTIP), context.location());
     }
     return node;
   }
 
-  /// The script bundled as `<name>.js`, which registers as `name`.
-  private static PageScript bundledScript(String name) {
+  /// The script of `behavior`, bundled beside this class under its name.
+  private static PageScript bundledScript(BundledBehavior behavior) {
     return BUNDLED_SCRIPTS.computeIfAbsent(
-        name, id -> PageScript.fromResource(id, DocumentExpansion.class, id + ".js"));
+        behavior,
+        bundled -> {
+          var name = bundled.script();
+          var script = PageScript.fromResource(name, DocumentExpansion.class, name + ".js");
+          return bundled.blocksRendering() ? script.blockingRender() : script;
+        });
   }
 }

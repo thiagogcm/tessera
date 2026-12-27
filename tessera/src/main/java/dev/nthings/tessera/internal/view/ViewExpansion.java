@@ -319,10 +319,13 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var behavior = element.behavior;
     if (behavior != null) {
       // The host is the custom element its bundled script defines, defined or not.
-      if (behavior.customizesBuiltIn()) {
-        attrs.put("is", behavior.element().tagName());
-      } else {
-        tagName = behavior.element();
+      var replacement = behavior.element();
+      if (replacement != null) {
+        tagName = replacement;
+      }
+      var is = behavior.is();
+      if (is != null) {
+        attrs.put("is", is);
       }
     }
     attrs.putAll(element.attributes);

@@ -6,11 +6,9 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
-import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import java.net.URI;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,36 +42,14 @@ record PreparedPage(
     List<Asset> bundleAssets,
     @Nullable File bundleBootstrap) {
 
-  /// Restores the scheme `tessera-color-scheme.js` saved, before the body paints. A module script
-  /// runs only after parsing, too late to avoid a flash of the system scheme.
-  private static final String RESTORE_COLOR_SCHEME =
-      "try{var s=localStorage.getItem(\"tessera-color-scheme\");"
-          + "if(s===\"light\"||s===\"dark\")document.documentElement.dataset.colorScheme=s}"
-          + "catch(e){}";
-
   /// `location` of this page's expansion, with the page's route and title.
   Location locate(Location location) {
     return PageCompiler.locate(location, document, address);
   }
 
-  /// The inline scripts Tessera writes into the page's head under any output, by source, with their
-  /// types: the import map, which must precede every module script, and the saved color scheme.
-  Map<String, String> inlineScripts(HtmlWriter.Resources resources) {
-    var inline = new LinkedHashMap<String, String>();
-    var importMap = resources.importMap(scripts);
-    if (importMap != null) {
-      inline.put(importMap, "importmap");
-    }
-    var toggle = BundledBehavior.COLOR_SCHEME.element().tagName();
-    if (scripts.stream().anyMatch(script -> script.id().equals(toggle))) {
-      inline.put(RESTORE_COLOR_SCHEME, "text/javascript");
-    }
-    return inline;
-  }
-
   /// The deployment headers of this page. Under external output, a page with a bundle gets the
-  /// bundle policy, which allows its inline scripts by hash. Under inline output, a page that runs
-  /// any code gets the policy it needs.
+  /// bundle policy, which allows its import map by hash. Under inline output, a page that runs any
+  /// code gets the policy it needs.
   Map<String, String> responseHeaders(OutputMode mode, HtmlWriter.Resources resources) {
     var policy =
         switch (mode) {
@@ -82,7 +58,7 @@ record PreparedPage(
           case OutputMode.External _ ->
               bundleBootstrap == null
                   ? null
-                  : BundlePublication.policy(inlineScripts(resources).keySet());
+                  : BundlePublication.policy(resources.importMap(scripts));
         };
     return policy == null ? Map.of() : Map.of("Content-Security-Policy", policy);
   }

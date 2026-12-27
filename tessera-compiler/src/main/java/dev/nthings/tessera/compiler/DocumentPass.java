@@ -197,7 +197,7 @@ final class DocumentPass {
                     + script.id()
                     + "\" differs from its first registration at "
                     + (origin.isBlank() ? "the document root" : origin),
-                "Use identical source and imports for this ID, or choose a different ID.");
+                "Use identical source, imports and timing for this ID, or choose a different ID.");
       }
       return;
     }

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ReducedMotion;
@@ -16,6 +15,9 @@ import org.junit.jupiter.api.DisplayName;
 class ColorSchemeIT {
 
   private static final Pattern TOGGLE = Pattern.compile("^Color scheme");
+
+  private static final String FIRST_PAINT =
+      "performance.getEntriesByName('first-contentful-paint')[0]?.startTime";
 
   @BrowserTest
   @DisplayName("the toggle cycles system, light and dark, and the choice survives navigation")
@@ -65,7 +67,6 @@ class ColorSchemeIT {
     toggle(page).click();
     page.waitForCondition(() -> page.evaluate("changes.length").equals(1));
     assertThat(page.evaluate("changes[0]")).isEqualTo("color-scheme ::view-transition-group(root)");
-    page.waitForCondition(() -> page.evaluate("document.adoptedStyleSheets.length").equals(0));
 
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
     toggle(page).click();
@@ -113,15 +114,44 @@ class ColorSchemeIT {
   }
 
   @BrowserTest
+  @DisplayName("the page first paints once the saved scheme is restored, however late the script")
+  void restoresBeforeFirstPaint(Session session) {
+    var page = session.page();
+    session.open("/forms/");
+    page.evaluate("localStorage.setItem('tessera-color-scheme', 'dark')");
+    page.addInitScript(
+        """
+        new MutationObserver((_, observer) => {
+          if (!document.documentElement?.dataset.colorScheme) return;
+          globalThis.restoredAt = performance.now();
+          observer.disconnect();
+        }).observe(document, { attributes: true, childList: true, subtree: true });
+        """);
+    page.route(
+        "**/tessera-color-scheme-*.js",
+        route -> {
+          page.waitForTimeout(400);
+          route.resume();
+        });
+    session.open("/");
+    page.waitForCondition(() -> page.evaluate(FIRST_PAINT) != null);
+    var painted = ((Number) page.evaluate(FIRST_PAINT)).doubleValue();
+    var restored = ((Number) page.evaluate("restoredAt")).doubleValue();
+    assertThat(restored).isGreaterThan(400);
+    assertThat(painted).isGreaterThanOrEqualTo(restored);
+  }
+
+  @BrowserTest
   @DisplayName("the select stays hidden while it would contradict the restored scheme")
   void selectWaitsForItsScript(Session session) {
     var page = session.page();
-    var scripts = "**/*.js";
-    page.route(
-        scripts,
-        route ->
-            route.fulfill(
-                new Route.FulfillOptions().setContentType("text/javascript").setBody("")));
+    // The script restores the scheme before the body is parsed and upgrades the element after it.
+    page.addInitScript(
+        """
+        const define = customElements.define.bind(customElements);
+        globalThis.upgrades = [];
+        customElements.define = (...element) => upgrades.push(() => define(...element));
+        """);
     page.navigate(session.url("/fixtures/scheme/"));
     var picker = page.locator("select");
     assertThat(picker).isVisible();
@@ -131,8 +161,7 @@ class ColorSchemeIT {
     assertThat(page.locator("html")).hasAttribute("data-color-scheme", "dark");
     assertThat(picker).isHidden();
 
-    page.unroute(scripts);
-    session.open("/fixtures/scheme/");
+    page.evaluate("upgrades.forEach(upgrade => upgrade())");
     assertThat(picker).isVisible();
     assertThat(picker).hasValue("dark");
   }

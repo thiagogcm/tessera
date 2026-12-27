@@ -1,5 +1,6 @@
 package dev.nthings.tessera.css;
 
+import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.foundation.KotlinReceiver;
 
 /// Writes declarations into a [Declarations]: the callback taken by [Styled#on(Condition,
@@ -20,4 +21,13 @@ public interface StyleBlock {
 
   /// Writes this block's declarations into `style`.
   void configure(Declarations style);
+
+  /// Applies both blocks to the same declarations, in order.
+  @CheckReturnValue
+  default StyleBlock andThen(StyleBlock next) {
+    return style -> {
+      configure(style);
+      next.configure(style);
+    };
+  }
 }

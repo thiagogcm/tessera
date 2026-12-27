@@ -193,7 +193,7 @@ class NavigationIT {
     }
   }
 
-  @BrowserTest(Engine.CHROMIUM)
+  @BrowserTest
   @DisplayName("moving between pages animates with a view transition, both ways")
   void pagesTransitionBothWays(Session session) {
     session.context().addInitScript(RECORD_REVEAL);
@@ -225,7 +225,7 @@ class NavigationIT {
     assertThat(revealedWithTransition(page)).as("back").isTrue();
   }
 
-  @BrowserTest(Engine.CHROMIUM)
+  @BrowserTest
   @DisplayName("a stylesheet that arrives late keeps the view transition")
   void lateStylesheetKeepsPageTransition(Session session) {
     session.context().addInitScript(RECORD_REVEAL);
@@ -247,7 +247,7 @@ class NavigationIT {
     }
   }
 
-  @BrowserTest(Engine.CHROMIUM)
+  @BrowserTest
   @DisplayName("with reduced motion, moving between pages does not animate")
   void reducedMotionSkipsPageTransitions(Session session) {
     session.reducedMotion();

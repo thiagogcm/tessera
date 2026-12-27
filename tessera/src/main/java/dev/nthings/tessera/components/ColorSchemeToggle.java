@@ -18,10 +18,10 @@ import org.jspecify.annotations.Nullable;
 ///
 /// The choice is the `data-color-scheme` attribute of `<html>`, `light` or `dark`, or none for the
 /// system preference; the stylesheet sets `color-scheme` from it, so every token follows. In a
-/// static document the toggle's script switches the scheme, and a short inline script in `<head>`
-/// restores the saved choice before first paint, so a page with neither this toggle nor a
-/// [ColorSchemeSelect] keeps the system scheme. The button shows a monitor, sun or moon for the
-/// current choice and is named for it, as in `Color scheme: dark`.
+/// static document the toggle's script switches the scheme and restores the saved choice before the
+/// first paint, so a page with neither this toggle nor a [ColorSchemeSelect] keeps the system
+/// scheme. The button shows a monitor, sun or moon for the current choice and is named for it, as
+/// in `Color scheme: dark`.
 public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle> {
 
   /// Control of this ColorSchemeToggle.
@@ -59,7 +59,7 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
 
   /// Changes the scheme in a view transition of type `color-scheme`, unless the visitor prefers
   /// reduced motion. The whole page takes part as one picture, without the elements a
-  /// [dev.nthings.tessera.core.TransitionKey] pairs between pages, and fades by default. A site can
+  /// [dev.nthings.tessera.css.TransitionKey] pairs between pages, and fades by default. A site can
   /// style `:active-view-transition-type(color-scheme)::view-transition-new(root)` in its document
   /// styles for another effect.
   public ColorSchemeToggle animated() {
@@ -92,7 +92,7 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
     if (animated) {
       root.attr("data-animated", "");
     }
-    AuthoringAccess.tag(root).behavior = BundledBehavior.COLOR_SCHEME;
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }
 

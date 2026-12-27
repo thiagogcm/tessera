@@ -5,9 +5,11 @@ import static dev.nthings.tessera.compiler.SiteArtifacts.NOT_FOUND_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SEARCH_INDEX_PATH;
 import static dev.nthings.tessera.compiler.SiteArtifacts.SITEMAP_PATH;
 
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -67,7 +69,7 @@ final class SiteCompiler {
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
-    sharedStyles.registerDocument(documentStyles);
+    sharedStyles.registerDocument(documentStyles, Compiler::requireContrast);
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
     for (var page : pages) {
@@ -78,10 +80,11 @@ final class SiteCompiler {
     // One stylesheet and one file per distinct module, hashed and encoded once for every page.
     var resources = HtmlWriter.Resources.external(css, output, behaviors);
     // A page with a bundle has a policy that allows no inline rules, so a header names them.
-    var speculation = site.linkSpeculation();
+    var speculationRules = site.linkSpeculation().rules(site);
     var externalRules =
-        pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
-            ? speculation.externalRules(output.assetBase())
+        speculationRules != null
+                && pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
+            ? LinkSpeculation.asset(speculationRules, output.assetBase())
             : null;
     // Content-hashed resources the pages link, each published once.
     var linked = new ArrayList<>(resources.assets());
@@ -111,7 +114,7 @@ final class SiteCompiler {
                     resources,
                     icon,
                     preloads,
-                    page.prepared().bundleBootstrap() == null ? speculation.inlineRules() : null));
+                    page.prepared().bundleBootstrap() == null ? speculationRules : null));
     var html = new LinkedHashMap<String, String>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {

@@ -37,17 +37,17 @@ import org.jspecify.annotations.Nullable;
 /// different scopes. Without a scope id, the compiler numbers instances `accordion-<n>`.
 public final class Accordion extends CustomizableScope<Accordion> {
 
+  /// Each native disclosure.
+  public static final ComponentPart<Accordion> ITEM = new ComponentPart<>(":scope > details");
+
   /// The native disclosure control, with or without custom content.
-  public static final ComponentPart<Accordion> SUMMARY =
-      new ComponentPart<>(":scope > details > summary");
+  public static final ComponentPart.Child<Accordion> SUMMARY = ITEM.child("summary");
 
   /// The control while its disclosure is open.
-  public static final ComponentPart<Accordion> OPEN_SUMMARY =
-      new ComponentPart<>(":scope > details:open > summary");
+  public static final ComponentPart<Accordion> OPEN_SUMMARY = SUMMARY.whenParent(State.OPEN);
 
   /// The block below a summary.
-  public static final ComponentPart<Accordion> BODY =
-      new ComponentPart<>(":scope > details > .accordion-body");
+  public static final ComponentPart.Child<Accordion> BODY = ITEM.child(".accordion-body");
 
   private @Nullable Slot<String> summarySlot;
 

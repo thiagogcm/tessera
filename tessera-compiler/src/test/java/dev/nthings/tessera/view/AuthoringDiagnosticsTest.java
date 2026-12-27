@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
@@ -88,6 +89,67 @@ class AuthoringDiagnosticsTest {
     render(content);
   }
 
+  static Stream<Arguments> unnamedFields() {
+    return Stream.of(
+        argumentSet("text field", Elements.input(InputType.TEXT), "input"),
+        argumentSet("input without a type", Elements.el(HtmlTag.INPUT), "input"),
+        argumentSet(
+            "text field with only a placeholder",
+            Elements.input(InputType.EMAIL).attr("placeholder", "Email"),
+            "input"),
+        argumentSet("checkbox", Elements.input(InputType.CHECKBOX), "input"),
+        argumentSet(
+            "push button without a value",
+            Elements.el(HtmlTag.INPUT).attr("type", "button"),
+            "input"),
+        argumentSet(
+            "submit button with an empty value",
+            Elements.el(HtmlTag.INPUT).attr("type", "submit").attr("value", ""),
+            "input"),
+        argumentSet(
+            "image button without alt",
+            Elements.el(HtmlTag.INPUT).attr("type", "image").attr("src", "/go.png"),
+            "input"),
+        argumentSet("textarea", Elements.textarea(), "textarea"),
+        argumentSet("select", Elements.select().child(Elements.option("a", "A")), "select"),
+        argumentSet("iframe", Elements.iframe().attr("src", "/embed"), "iframe"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("unnamedFields")
+  @DisplayName("a native field or iframe without a label has no name")
+  void nativeFieldsNeedNames(TagElement field, String tag) {
+    assertBothReport(main().child(field), "role-name-required", tag);
+  }
+
+  @Test
+  @DisplayName("labels, titles and browser defaults name native fields and iframes")
+  void namedFieldsAreAccepted() {
+    var email = ElementRef.scoped("email");
+    var content =
+        main()
+            .children(
+                Elements.label().labelFor(email).text("Email"),
+                Elements.input(InputType.EMAIL).id(email),
+                Elements.label().text("Notes").child(Elements.textarea()),
+                Elements.select().ariaLabel("Plan").child(Elements.option("a", "A")),
+                Elements.input(InputType.SEARCH).title("Search"),
+                Elements.input(InputType.HIDDEN).attr("name", "token"),
+                Elements.el(HtmlTag.INPUT).attr("type", "submit"),
+                Elements.el(HtmlTag.INPUT).attr("type", "reset"),
+                Elements.el(HtmlTag.INPUT).attr("type", "button").attr("value", "Copy"),
+                Elements.el(HtmlTag.INPUT)
+                    .attr("type", "image")
+                    .attr("src", "/go.png")
+                    .attr("alt", "Go"),
+                Elements.iframe().attr("src", "/embed").title("Map"),
+                Elements.iframe().attr("src", "/frame").role(Role.PRESENTATION),
+                div().ariaHidden(true).child(Elements.iframe().attr("src", "/pixel")));
+
+    page(content);
+    render(content);
+  }
+
   static Stream<Arguments> invalidControlDefaults() {
     return Stream.of(
         argumentSet(
@@ -142,14 +204,14 @@ class AuthoringDiagnosticsTest {
   @MethodSource("invalidControlDefaults")
   @DisplayName("invalid or conflicting control defaults are reported at the authored control")
   void validatesControlDefaults(TagElement control, String rule, String tag) {
-    assertBothReport(main().child(control), rule, tag);
+    assertBothReport(main().child(control.ariaLabel("Field")), rule, tag);
   }
 
   @Test
   @DisplayName("a default matches options produced by late callbacks")
   void matchesLateOptions() {
     var select =
-        DocumentElement.of(Elements.select().initialValue("Blue sky"))
+        DocumentElement.of(Elements.select().ariaLabel("Color").initialValue("Blue sky"))
             .child(
                 Documents.late(_ ->
                     fragment()

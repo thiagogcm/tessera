@@ -3,7 +3,7 @@ package dev.nthings.tessera.document.components;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.document.DocumentAccess;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
 
 /// Base of built-in document components. Placing one wraps its [#expand(DocumentContext)] in a
 /// named document component placement, so `expand` stays off the public component types.
@@ -12,7 +12,7 @@ abstract class BuiltinDocumentComponent implements DocumentContent {
   static {
     DocumentAccess.registerBuiltin(content ->
         content instanceof BuiltinDocumentComponent builtin
-            ? DocumentNode.component(builtin.getClass(), builtin::expand)
+            ? DocumentTree.component(builtin.getClass(), builtin::expand)
             : null);
   }
 
@@ -21,6 +21,6 @@ abstract class BuiltinDocumentComponent implements DocumentContent {
 
   @Override
   public final DocumentContent key(String key) {
-    return DocumentNode.capture(this).key(key);
+    return DocumentTree.of(this).key(key);
   }
 }

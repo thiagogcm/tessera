@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-import static dev.nthings.tessera.css.StyleTarget.declarations;
 import static dev.nthings.tessera.css.StyleTarget.put;
 
 /// Transitions, animations, transforms, filters and cursors. Part of [Styled].
@@ -20,8 +19,7 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   /// Applies separate timings to distinct properties. Plain transitions remain active with reduced
   /// motion. Throws IllegalArgumentException if a property occurs twice in the list.
   default SELF transition(Transition transition, Transition... others) {
-    Transition.writeTo(declarations(this), transition, others);
-    return self();
+    return styles(style -> Transition.writeTo(style, transition, others));
   }
 
   /// Plays `animation`, under `prefers-reduced-motion: no-preference` only, and registers its
@@ -33,8 +31,7 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   /// Plays the animations together under [Media#MOTION_SAFE], replacing any previous list. When
   /// several animate the same property, the last active animation wins.
   default SELF animation(Animation animation, Animation... others) {
-    Animation.writeTo(declarations(this), animation, others);
-    return self();
+    return styles(style -> Animation.writeTo(style, animation, others));
   }
 
   /// `transform`.

@@ -17,7 +17,7 @@ import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -34,8 +34,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
       new ComponentPart<>(":scope > .callout-header");
 
   /// Decorative icon.
-  public static final ComponentPart<Callout> ICON =
-      new ComponentPart<>(":scope > .callout-header > .callout-icon");
+  public static final ComponentPart.Child<Callout> ICON = HEADER.child(".callout-icon");
 
   /// Body of the callout.
   public static final ComponentPart<Callout> CONTENT =
@@ -165,7 +164,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     return aside()
         .role(Role.NOTE)
         .attr("class", "callout callout--" + CssNames.of(kind))
-        .bg(Tint.CALLOUT.fill(kind.tone))
+        .bg(Tints.CALLOUT.fill(kind.tone))
         .borderInlineStart(Border.solid(CssLength.px(4), kind.tone.color()))
         .children(header, content);
   }

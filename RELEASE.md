@@ -59,6 +59,7 @@ find target/staging-deploy/dev/nthings -type f | sort
 
 - Confirm `v1.0.0` points to the release-version commit, the GitHub release has the expected notes, and `main` is at `1.1.0-SNAPSHOT`.
 - Resolve `dev.nthings:tessera-compiler:1.0.0` in a fresh Maven repository and confirm its transitive `dev.nthings:tessera:1.0.0` dependency resolves. Build the [consumer example](docs/getting-started.md) with the published artifacts.
+- After the first release, make [Getting started](docs/getting-started.md) and the [README](README.md) depend on the published version instead of a source install.
 - If a run fails, inspect the JReleaser diagnostics, the Central Portal deployment, and the GitHub tag and release before retrying. When no artifact has been published and no tag exists, correct the failure and dispatch again.
 - If Central published successfully but GitHub release creation failed, ensure `v1.0.0` points to the exact release commit and run `jreleaser release --exclude-deployer-name=sonatype` from that commit with the release credentials and `JRELEASER_PROJECT_VERSION=1.0.0`. If only the final snapshot push failed, update the current `main` to the next development version with `just set-version` and push the version commit.
 - Central releases are immutable. Publish a new patch version to correct an artifact that reached Central.

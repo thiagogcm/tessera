@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.authoring;
 
-import dev.nthings.tessera.core.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 

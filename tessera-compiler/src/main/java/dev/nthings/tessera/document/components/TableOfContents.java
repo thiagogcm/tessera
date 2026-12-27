@@ -31,7 +31,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.Icons;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -207,10 +207,10 @@ public final class TableOfContents extends BuiltinDocumentComponent
           .select(
               ":scope a:target-current",
               s ->
-                  s.textColor(Tint.CURRENT_ENTRY.text(Tone.ACCENT))
+                  s.textColor(Tints.CURRENT_ENTRY.text(Tone.ACCENT))
                       .fontWeight(600)
                       .borderInlineStart(Border.solid(CssLength.px(3), Tokens.ACCENT_PRIMARY))
-                      .bg(Tint.CURRENT_ENTRY.fill(Tone.ACCENT)));
+                      .bg(Tints.CURRENT_ENTRY.fill(Tone.ACCENT)));
       refinements.forEach(block -> block.configure(scope));
     }
 

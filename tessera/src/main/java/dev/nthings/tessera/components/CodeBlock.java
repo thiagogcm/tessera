@@ -20,7 +20,7 @@ import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.internal.components.Tints;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -232,17 +232,17 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope .code-line > [role=\"tooltip\"]",
             s -> s.fontFamily(Tokens.FONT_BODY).whiteSpace(WhiteSpace.NORMAL))
-        .select(HIGHLIGHTED_LINE.selector(), s -> s.bg(Tint.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
+        .select(HIGHLIGHTED_LINE.selector(), s -> s.bg(Tints.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
             ":scope .code-line.is-add",
             s ->
-                s.bg(Tint.CODE_CHANGE.fill(Tone.SUCCESS))
-                    .textColor(Tint.CODE_CHANGE.text(Tone.SUCCESS)))
+                s.bg(Tints.CODE_CHANGE.fill(Tone.SUCCESS))
+                    .textColor(Tints.CODE_CHANGE.text(Tone.SUCCESS)))
         .select(
             ":scope .code-line.is-del",
             s ->
-                s.bg(Tint.CODE_CHANGE.fill(Tone.DANGER))
-                    .textColor(Tint.CODE_CHANGE.text(Tone.DANGER)));
+                s.bg(Tints.CODE_CHANGE.fill(Tone.DANGER))
+                    .textColor(Tints.CODE_CHANGE.text(Tone.DANGER)));
     for (var kind : Syntax.Kind.values()) {
       scope.select(":scope ." + kind.cssClass(), s -> s.textColor(kind.color()));
     }

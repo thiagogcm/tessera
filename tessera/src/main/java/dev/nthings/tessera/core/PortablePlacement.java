@@ -8,8 +8,7 @@ record PortablePlacement(PortableNode node) implements Element {
   static final Element EMPTY = new PortablePlacement(PortableNode.Empty.INSTANCE);
 
   static {
-    AuthoringAccess.registerPortable(
-        element -> ((PortablePlacement) element).node(), PortablePlacement::new);
+    AuthoringAccess.register(new ElementInternals());
   }
 
   @Override

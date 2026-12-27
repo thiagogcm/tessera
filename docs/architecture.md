@@ -24,20 +24,22 @@ flowchart LR
 
 ## Module and package boundaries
 
-The reactor defines four library artifacts and JPMS modules, plus two showcase projects. Tessera publishes `tessera`, `tessera-compiler`, and `tessera-markdown` to Maven Central. The experimental `tessera-wasm` backend builds from source. Both backends require `dev.nthings.tessera` transitively.
+The reactor defines four library artifacts and JPMS modules, plus two showcase projects. The release workflow publishes `tessera`, `tessera-compiler`, and `tessera-markdown` to Maven Central. The experimental `tessera-wasm` backend builds from source. Both backends require `dev.nthings.tessera` transitively.
 
 | Module and artifact | Package | Visibility and responsibility |
 | --- | --- | --- |
 | `dev.nthings.tessera` (`tessera`) | `foundation` | Public fluent composition traits and `@KotlinReceiver` marker |
-| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, and `ScopeStyle`; serialization stays package-private |
-| `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, `Diagnostic`, and the `DocumentContent` type that portable content extends |
-| `dev.nthings.tessera` | `components` | Public portable widgets |
+| `dev.nthings.tessera` | `diagnostic` | Public `Diagnostic`, `Location`, and `SourceLocation`, shared by every package that reports authoring problems |
+| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, `ScopeStyle`, and `TransitionKey`; serialization stays package-private |
+| `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, and the `DocumentContent` type that portable content extends |
+| `dev.nthings.tessera` | `components` | Public portable widgets, and `ThemeContrast`, the contrast check of the color pairs they draw |
 | `dev.nthings.tessera` | `internal.authoring`, `internal.foundation` | Closed builder data, source capture, and deterministic hashing; `internal.authoring` is qualified-exported to `dev.nthings.tessera.compiler`, `dev.nthings.tessera.markdown`, and `dev.nthings.tessera.wasm`, `internal.foundation` only to `dev.nthings.tessera.compiler` |
-| `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.view` | Shared `StyleSheet`, structured SVG icons, widget bridges, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.wasm` |
-| `dev.nthings.tessera` | `view` | Live rendering entry point (`ViewRenderer`, `LiveNode`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.wasm` |
-| `dev.nthings.tessera.compiler` (`tessera-compiler`) | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
+| `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.view` | Shared `StyleSheet`, structured SVG icons, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.wasm` |
+| `dev.nthings.tessera` | `view` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.wasm` |
+| `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset` and `OutputPath`: published files and their paths |
+| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
 | `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, `SiteDefinition`, route-derived `SiteNavigation`, `GraalWebImage`, `SiteWriter`, `SitePreviewServer`, and `SourceTracking`; pass coordinators stay package-private |
-| `dev.nthings.tessera.compiler` | `internal.document` | Unexported document node data and cross-package builder access |
+| `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.wasm` (`tessera-wasm`) | `wasm` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `Host`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
 | `tessera-showcase`, `tessera-wasm-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
@@ -95,8 +97,8 @@ classDiagram
     LiveElement ..> IntoElement : wraps or accepts
 ```
 
-- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage accessed by `internal.authoring` accessors registered at class load, keeping public builders free of inspection escape hatches.
-- **Parameterized backend payloads**: Document lowering (`DocumentExpansion`) and live lowering (`ViewRenderer`) both feed `ViewExpansion<M>` and `ReferenceLinker<M>` with a single internal type parameter `M` for backend-owned data. Document leaves carry trusted HTML; live hosts carry event/control/widget bindings and live leaves carry effects.
+- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, and `WidgetBridge`. Public builders stay free of inspection escape hatches.
+- **Parameterized backend payloads**: Document lowering (`DocumentExpansion`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML; live hosts carry event/control/widget bindings and live leaves carry effects.
 - **Composition across families**: `Live.compose` and `Documents.compose` place content of their family in a portable layout. The layout holds only an opaque `PortableNode.Place`, and `internal.authoring.Composition` keeps the content each place stands for. `ViewExpansion` resolves a place while it expands that composition, so portable components never see a backend type.
 - **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement`, `DocumentElement`, or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
 - **Context isolation and lifetime**: Every callback receives a context backed by `internal.view.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.view.ViewState` owns `ViewKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `compiler.DocumentPass` separately holds static outline headings and head, document-end, and script contributions.

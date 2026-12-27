@@ -1,10 +1,10 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /// Receives the rules of a style in emission order: declarations, and nested rules opened with
 /// their prelude and closed after their body. [Declarations] and [ScopeStyle] describe their rules
@@ -56,8 +56,9 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     }
   }
 
-  /// Receives the `@keyframes` rules a written style uses, whether or not its rule emits anything.
-  void uses(Set<String> keyframes) {}
+  /// Receives the `@keyframes` rules and the themes a written style uses, whether or not its rule
+  /// emits anything.
+  void uses(Set<String> keyframes, List<Theme> themes) {}
 
   /// Whether nothing has been written.
   final boolean isEmpty() {
@@ -121,17 +122,18 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
     private static final int CLOSE = 3;
     private static final int RULES = 4;
 
-    private final Consumer<String> keyframes;
+    private final CssAccess.Uses uses;
     private long hash = Fnv1a64.OFFSET_BASIS;
 
-    /// A hash that passes the `@keyframes` rules the hashed styles use to `keyframes`.
-    Hash(Consumer<String> keyframes) {
-      this.keyframes = keyframes;
+    /// A hash that passes what the hashed styles use to `uses`.
+    Hash(CssAccess.Uses uses) {
+      this.uses = uses;
     }
 
     @Override
-    void uses(Set<String> used) {
-      used.forEach(keyframes);
+    void uses(Set<String> keyframes, List<Theme> themes) {
+      keyframes.forEach(uses::keyframes);
+      themes.forEach(uses::theme);
     }
 
     @Override

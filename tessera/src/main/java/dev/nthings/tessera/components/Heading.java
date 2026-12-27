@@ -104,7 +104,8 @@ public final class Heading extends BuiltinComponent
       tag.id(anchor);
     }
     if (outlineTarget != null) {
-      AuthoringAccess.tag(tag).navigationHeading = new OutlineHeading(outlineTarget, label, level);
+      AuthoringAccess.get().tag(tag).navigationHeading =
+          new OutlineHeading(outlineTarget, label, level);
     }
     if (presentation != null) {
       tag.styles(presentation);

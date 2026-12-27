@@ -18,9 +18,8 @@ import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.components.WidgetBridge;
+import dev.nthings.tessera.internal.components.Tints;
 import dev.nthings.tessera.internal.components.WidgetBridge.SectionParts;
-import dev.nthings.tessera.internal.css.Tint;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -37,10 +36,6 @@ import org.jspecify.annotations.Nullable;
 /// `DocumentSection.of(section, ...)` from `dev.nthings.tessera.document.components`.
 public final class Section extends BuiltinComponent
     implements ParentElement<Section>, FluentBuilder<Section> {
-
-  static {
-    WidgetBridge.registerSection(Section::render);
-  }
 
   /// Visual surface of a [Section].
   public enum Surface {
@@ -118,7 +113,7 @@ public final class Section extends BuiltinComponent
     return parts.section().child(parts.body());
   }
 
-  private SectionParts render() {
+  SectionParts render() {
     var heading =
         Heading.of(level, title)
             .outline(target)
@@ -180,7 +175,7 @@ public final class Section extends BuiltinComponent
           sectionEl
               .p(Tokens.SPACE_6)
               .rounded(Tokens.RADIUS_XL)
-              .bg(Tint.SECTION.fill(Tone.ACCENT))
+              .bg(Tints.SECTION.fill(Tone.ACCENT))
               .border(Border.hairline(Tokens.ACCENT_PRIMARY));
     }
 

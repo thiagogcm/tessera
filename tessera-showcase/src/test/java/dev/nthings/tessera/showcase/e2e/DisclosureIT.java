@@ -37,10 +37,14 @@ class DisclosureIT {
     assertThat(first).hasCSS("font-weight", "800");
     assertThat(session.role(AriaRole.TABPANEL, "Init")).hasCSS("padding-top", "3px");
     assertThat(page.locator(".code-line")).hasCSS("padding-left", "9px");
+    var icon = tab(session, "More").locator(".tab-icon");
+    assertThat(icon).hasCSS("opacity", "0.5");
     first.press("ArrowRight");
+    assertThat(icon).hasCSS("opacity", "1");
     assertThat(tab(session, "More")).hasCSS("font-weight", "800");
     assertThat(first).hasCSS("font-weight", "500");
     first.click();
+    assertThat(icon).hasCSS("opacity", "0.5");
     tab(session, "More").locator("svg").click();
     assertThat(tab(session, "Read")).not().hasCSS("font-size", "17px");
     assertThat(session.role(AriaRole.TABPANEL, "Read")).not().hasCSS("padding-top", "3px");

@@ -30,6 +30,11 @@ final class Overlays {
 
   private Overlays() {}
 
+  /// Keeps the scope's own `<dialog>` hidden while closed, whatever display its root sets.
+  static void hideClosed(ScopeStyle scope) {
+    scope.select(":scope:not([open])", s -> s.hidden());
+  }
+
   /// Dims and blurs the page behind the scope's own `<dialog>`, and animates the dialog in from
   /// `closed` and back while the backdrop fades.
   static void dialog(ScopeStyle scope, StyleBlock closed) {

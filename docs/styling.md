@@ -244,7 +244,11 @@ div().rounded(CssLength.rem(1))
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
 `cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
-`CssImage.url` takes a trusted URL relative to the stylesheet. Register the file separately.
+`CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
+the file as a site asset. The site compiler reports
+[`missing-route-or-asset`](diagnostics.md#widgets-mounts-and-sites) for a root-relative image that
+nothing serves. It does not check other relative URLs, which the browser resolves against the
+stylesheet, or URLs in authored CSS text.
 
 A mask fades the entire box including its content. Apply it to decorative artwork and keep
 interactive controls outside. Use `maskComposite` after `mask` to combine layers. Calling
@@ -659,6 +663,14 @@ label.transition(ink, shift)
 
 Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
 
+Each transition sets its own delay, so a state can drop the delay of the resting style. This panel waits 200 ms before it fades out and appears at once on hover:
+
+```java
+var fade = Transition.of(CssDuration.ms(150), Easing.ease(), Animatable.OPACITY);
+panel.opacity(0).transition(fade.delay(CssDuration.ms(200)))
+    .on(row.state(State.HOVER), s -> s.opacity(1).transition(fade));
+```
+
 ### Use spring transitions
 
 A `Spring` describes motion by feel: a perceptual duration and a bounce from `-0.5` to `0.7`. Tessera solves the spring in closed form and compiles it to a CSS `linear()` easing, so the browser plays the motion natively without script.
@@ -725,7 +737,7 @@ Elements.button().on(State.HOVER,
     s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
 ```
 
-Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
 
 Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
 
@@ -752,8 +764,7 @@ Attach the same `TransitionKey` to a counterpart on each page. Use document styl
 
 ```java
 var hero = TransitionKey.of("docs-hero", "hero-morph");
-var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut())
-    .fill(Animation.Fill.BOTH);
+var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut());
 var compiler = Compiler.forSite().withDocumentStyles(document -> document
     .viewTransition(ViewTransition.forKey(hero)
         .timing(CssDuration.ms(420), Easing.easeInOut())
@@ -761,9 +772,9 @@ var compiler = Compiler.forSite().withDocumentStyles(document -> document
     .viewTransition(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
 ```
 
-Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index.
+Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index. A snapshot has no resting style, so it holds the first frame before its animation starts and the last frame until the transition ends.
 
-`during("color-scheme")` limits a rule to a transition type. For a diagonal wipe, use `mixBlendMode(BlendMode.NORMAL)` on both snapshots and `backdrop(color)` on the root to paint the gap between their clipping paths. Timing, paint and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts.
+`during("color-scheme")` limits a rule to a transition type. For a diagonal wipe, use `backdrop(color)` on the root to paint the gap between the clipping paths of the two snapshots. The native fades add the colors of both snapshots together (`plus-lighter`); `mixBlendMode(mode)` replaces that blending. Timing, paint and snapshot rules honor reduced motion. Browsers without cross-document view transitions use ordinary navigation. The compiler still checks shared keys for duplicates and missing counterparts. The snapshots belong to the document, so a `ViewTransition` in a component's scope throws `IllegalStateException`.
 
 ## Skip rendering far-off content
 

@@ -36,6 +36,10 @@ public abstract class CssAccess {
   /// rule they use.
   public abstract ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes);
 
+  /// The rules `configure` writes for a whole document, or null when it writes none. `keyframes`
+  /// receives each `@keyframes` rule they use.
+  public abstract @Nullable Body document(ScopeBlock configure, Consumer<String> keyframes);
+
   public abstract String tokens(Theme theme);
 
   public abstract void writeLiveShape(

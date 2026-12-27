@@ -25,6 +25,7 @@ import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /// Stack of collapsible sections on native `<details>` and `<summary>` elements, so "Find in page"
 /// can reach closed items. Create one with [#of()]; by default any number of items can be open, and
@@ -34,7 +35,28 @@ import java.util.List;
 /// An exclusive accordion's `<details name>` group is the DOM id of its root, `<scoped id>--group`,
 /// so separate accordions never share a group, even when they have one [#scopeId(String)] in
 /// different scopes. Without a scope id, the compiler numbers instances `accordion-<n>`.
-public final class Accordion extends BuiltinScope<Accordion> {
+public final class Accordion extends CustomizableScope<Accordion> {
+
+  /// The native disclosure control, with or without custom content.
+  public static final ComponentPart<Accordion> SUMMARY =
+      new ComponentPart<>(":scope > details > summary");
+
+  /// The control while its disclosure is open.
+  public static final ComponentPart<Accordion> OPEN_SUMMARY =
+      new ComponentPart<>(":scope > details:open > summary");
+
+  /// The block below a summary.
+  public static final ComponentPart<Accordion> BODY =
+      new ComponentPart<>(":scope > details > .accordion-body");
+
+  private @Nullable Slot<String> summarySlot;
+
+  /// Replaces the contents of every summary, including the default indicator. The title remains its
+  /// accessible name. Use [#OPEN_SUMMARY] for styles that depend on disclosure.
+  public Accordion summaryContent(Slot<String> slot) {
+    summarySlot = slot;
+    return this;
+  }
 
   private record Item(String title, Element content, boolean open) {}
 
@@ -82,7 +104,7 @@ public final class Accordion extends BuiltinScope<Accordion> {
   }
 
   private static IntoElement mutedParagraph(String text) {
-    return p().textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY).text(text);
+    return p().attr("class", "accordion-text").text(text);
   }
 
   @Override
@@ -91,7 +113,7 @@ public final class Accordion extends BuiltinScope<Accordion> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureTheme(ScopeStyle scope) {
     scope
         .root(s ->
             s.flex()
@@ -104,7 +126,7 @@ public final class Accordion extends BuiltinScope<Accordion> {
             ":scope > details + details",
             s -> s.borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
-            ":scope > details > summary",
+            SUMMARY.selector(),
             s ->
                 s.flex()
                     .itemsCenter()
@@ -122,8 +144,9 @@ public final class Accordion extends BuiltinScope<Accordion> {
             ":scope > details:open > summary .accordion-chevron",
             s -> s.transform(Transform.rotate(180)).textColor(Tokens.ACCENT_PRIMARY))
         .select(
-            ":scope > details > .accordion-body",
-            s -> s.px(Tokens.SPACE_5).pt(Tokens.SPACE_1).pb(Tokens.SPACE_4))
+            BODY.selector() + " > .accordion-text",
+            s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))
+        .select(BODY.selector(), s -> s.px(Tokens.SPACE_5).pt(Tokens.SPACE_1).pb(Tokens.SPACE_4))
         .on(
             Media.MOTION_SAFE,
             m ->
@@ -156,13 +179,23 @@ public final class Accordion extends BuiltinScope<Accordion> {
               .ifPresent(group, (d, ref) -> d.idRef("name", ref))
               .onlyIf(item.open(), d -> d.boolAttr("open"))
               .children(
-                  summary()
-                      .children(
-                          span().text(item.title()),
-                          span().attr("class", "accordion-chevron").ariaHidden(true).text("▾")),
+                  itemSummary(item.title()),
                   div().attr("class", "accordion-body").child(item.content()));
       root.child(detailsEl);
     }
     return root;
+  }
+
+  private TagElement itemSummary(String title) {
+    if (summarySlot != null) {
+      return summary().ariaLabel(title).child(summarySlot.render(title));
+    }
+    if (!styled()) {
+      return summary().text(title);
+    }
+    return summary()
+        .children(
+            span().text(title),
+            span().attr("class", "accordion-chevron").ariaHidden(true).text("▾"));
   }
 }

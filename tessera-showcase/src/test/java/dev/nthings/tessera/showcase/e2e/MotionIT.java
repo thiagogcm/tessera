@@ -49,6 +49,68 @@ class MotionIT {
   }
 
   @BrowserTest
+  @DisplayName("a state without a delay reacts at once, and the resting style waits again")
+  void stateDropsTheRestingDelay(Session session) {
+    var page = session.open("/fixtures/motion/");
+    var button = session.button("Wait to leave");
+    var delay = "el => el.getAnimations()[0]?.effect.getTiming().delay";
+
+    button.hover();
+    Session.waitUntil(button, "el => el.getAnimations().length === 1");
+    assertThat(Session.number(button.evaluate(delay))).as("entering").isZero();
+    // Finished, so that leaving starts from the hover style.
+    button.evaluate("el => el.getAnimations()[0].finish()");
+    page.mouse().move(0, 0);
+    Session.waitUntil(button, "el => el.getAnimations().length === 1");
+    assertThat(Session.number(button.evaluate(delay))).as("leaving").isEqualTo(5000);
+  }
+
+  @BrowserTest
+  @DisplayName(
+      "a short outgoing fade stays faded, and the chosen blend mode replaces the native one")
+  void outgoingSnapshotStaysFaded(Session session) {
+    var page = session.open("/fixtures/motion/");
+    assertThat(snapshot(page, "", "old", "opacity", 0, 200, 900)).isEqualTo(List.of("1", "0", "0"));
+    assertThat(snapshot(page, "", "new", "mixBlendMode", 500)).isEqualTo(List.of("normal"));
+  }
+
+  @BrowserTest
+  @DisplayName("a delayed incoming snapshot stays hidden until its fade starts")
+  void incomingSnapshotWaitsHidden(Session session) {
+    var page = session.open("/fixtures/motion/");
+    assertThat(snapshot(page, "late", "new", "opacity", 0, 300, 900))
+        .isEqualTo(List.of("0", "0", "1"));
+  }
+
+  /// The computed `property` of the root's `view` snapshot (`old` or `new`) at each of `times`, in
+  /// milliseconds after a view transition starts. An empty `type` starts one without a type.
+  private static Object snapshot(
+      Page page, String type, String view, String property, Integer... times) {
+    return page.evaluate(
+        """
+        async ({ type, view, property, times }) => {
+          const update = () => {};
+          const transition = document.startViewTransition(
+            type ? { update, types: [type] } : update);
+          await transition.ready;
+          const animations = document.getAnimations()
+            .filter((a) => a.effect.pseudoElement?.startsWith('::view-transition'));
+          animations.forEach((a) => a.pause());
+          const style = getComputedStyle(
+            document.documentElement, `::view-transition-${view}(root)`);
+          const values = times.map((time) => {
+            animations.forEach((a) => { a.currentTime = time; });
+            return style[property];
+          });
+          transition.skipTransition();
+          await transition.finished;
+          return values;
+        }
+        """,
+        Map.of("type", type, "view", view, "property", property, "times", List.of(times)));
+  }
+
+  @BrowserTest
   @DisplayName("the panel tracks its own middle half in either direction")
   void localScroll(Session session) {
     session.open("/motion/");

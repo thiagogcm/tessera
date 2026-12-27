@@ -1,18 +1,33 @@
 package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.css.Animation;
+import dev.nthings.tessera.css.Background;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssDuration;
+import dev.nthings.tessera.css.CssImage;
+import dev.nthings.tessera.css.Easing;
+import dev.nthings.tessera.css.ImageLayer;
+import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -260,5 +275,89 @@ class SiteLinkValidationTest {
         .extracting(Found::rule, Found::route)
         .containsExactlyInAnyOrder(
             tuple("missing-route-or-asset", "/"), tuple("missing-route-fragment", "/docs"));
+  }
+
+  static Stream<Arguments> loadedImages() {
+    return Stream.of(
+        argumentSet("an asset with an encoded space", "/assets/manual%20v1.pdf?v=2#page"),
+        argumentSet("an endpoint", "/api/tile"),
+        argumentSet("a redirect", "/old-tile"),
+        argumentSet("another origin", "//cdn.example.org/tile.png"),
+        argumentSet("an unchecked URL relative to the stylesheet", "tile.png"),
+        argumentSet("an unchecked data URL", "data:image/png;base64,iVBORw0KGgo="));
+  }
+
+  @ParameterizedTest
+  @MethodSource("loadedImages")
+  @DisplayName("a style image that something serves, or that is not root-relative, compiles")
+  void acceptsStyleImages(String url) {
+    var site =
+        site("/guide", div().backgroundImage(CssImage.url(url)))
+            .withDynamicRoutes("/api/tile")
+            .withRedirect("/old-tile", "/api/tile");
+
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(site));
+  }
+
+  static Stream<Arguments> brokenStyleImages() {
+    var missing = CssImage.url("/assets/caf%C3%A9.png");
+    var layer = ImageLayer.of(missing);
+    var drift = Keyframes.named("drift").end(s -> s.backgroundImage(missing));
+    return Stream.of(
+        argumentSet("a background", div().backgroundImage(missing), "div"),
+        argumentSet(
+            "a layer among others",
+            section(div().background(Background.over(CssColor.white(), layer.cover(), layer))),
+            "div"),
+        argumentSet("a mask on hover", p().on(State.HOVER, h -> h.mask(layer)), "p"),
+        argumentSet(
+            "a generated box", p().styles(Layout.backdrop(s -> s.backgroundImage(missing))), "p"),
+        argumentSet(
+            "a scope",
+            Card.of("Tides")
+                .scopeStyles(s -> s.select(":scope > *", c -> c.backgroundImage(missing))),
+            "article"),
+        argumentSet(
+            "keyframes, which no element names",
+            div().animation(Animation.of(drift, CssDuration.ms(200), Easing.linear())),
+            ""));
+  }
+
+  @ParameterizedTest
+  @MethodSource("brokenStyleImages")
+  @DisplayName("an unregistered style image is reported once, at the element it styles")
+  void reportsBrokenStyleImages(IntoElement styled, String tag) {
+    var site = site("/guide", styled);
+
+    assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
+        .extracting(Found::rule, Found::route, Found::tag)
+        .containsExactly(tuple("missing-route-or-asset", "/guide", tag));
+  }
+
+  @Test
+  @DisplayName("document styles are checked once for the whole site")
+  void reportsBrokenDocumentImages() {
+    var image = CssImage.url("/assets/paper.png");
+    var compiler =
+        Compiler.forSite()
+            .withDocumentStyles(document -> document.select("body", s -> s.backgroundImage(image)));
+    var site = site("/guide", div().backgroundImage(image));
+
+    assertThat(Diagnostics.of(() -> compiler.compile(site)))
+        .extracting(Found::rule, Found::route)
+        .containsExactly(tuple("missing-route-or-asset", null));
+  }
+
+  @Test
+  @DisplayName("a style image URL is read as written, and authored CSS text is not checked")
+  void readsStyleImagesAsWritten() {
+    var spaced = site("/", div().backgroundImage(CssImage.url("/ a\\b.png")));
+    assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(spaced)))
+        .containsExactly("invalid-url");
+    var spelled = site("/", div().backgroundImage(CssImage.url("/face/&'2(1).png")));
+    assertThatThrownBy(() -> Compiler.forSite().compile(spelled))
+        .hasMessageContaining("\"/face/&'2(1).png\"");
+    var authored = site("/", div().css("background-image", "url(\"/gone.png\")"));
+    assertThatNoException().isThrownBy(() -> Compiler.forSite().compile(authored));
   }
 }

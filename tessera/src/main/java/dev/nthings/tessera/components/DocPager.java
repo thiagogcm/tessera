@@ -21,12 +21,38 @@ import org.jspecify.annotations.Nullable;
 
 /// Previous and next page cards in a `<nav>`. Create one with [#of()] and set the sides that exist
 /// with [#previous(Link)] and [#next(Link)]: `DocPager.of().previous(intro).next(setup)`. Each card
-/// shows "← Previous" or "Next →" above the link label; those hints are fixed English. The cards
-/// sit side by side when the nearest ancestor container, such as the one `DocLayout` sets, is 36rem
-/// or wider. Otherwise they stack.
+/// shows "← Previous" or "Next →" above the link label; supply [#linkContent] to localize them. The
+/// cards sit side by side when the nearest ancestor container, such as the one `DocLayout` sets, is
+/// 36rem or wider. Otherwise they stack.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `doc-pager-<n>`.
-public final class DocPager extends BuiltinScope<DocPager> {
+public final class DocPager extends CustomizableScope<DocPager> {
+
+  /// Either card and the forward card specifically.
+  public static final ComponentPart<DocPager> CARD = new ComponentPart<>(":scope > .pager-card");
+
+  /// The forward card when present.
+  public static final ComponentPart<DocPager> NEXT = new ComponentPart<>(":scope > .pager-next");
+
+  /// The default direction hint.
+  public static final ComponentPart<DocPager> HINT =
+      new ComponentPart<>(":scope > .pager-card > .pager-hint");
+
+  /// The default page title.
+  public static final ComponentPart<DocPager> TITLE =
+      new ComponentPart<>(":scope > .pager-card > .pager-title");
+
+  /// A pager destination. The next page follows the current page in reading order.
+  public record Destination(Link link, boolean next) {}
+
+  private @Nullable Slot<Destination> content;
+
+  /// Replaces the contents of each present card. Include the page title and direction so the link
+  /// has a descriptive name in the reader's language.
+  public DocPager linkContent(Slot<Destination> slot) {
+    content = slot;
+    return this;
+  }
 
   private @Nullable Link previous;
   private @Nullable Link next;
@@ -64,7 +90,7 @@ public final class DocPager extends BuiltinScope<DocPager> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureTheme(ScopeStyle scope) {
     scope
         .root(s ->
             s.grid()
@@ -76,9 +102,9 @@ public final class DocPager extends BuiltinScope<DocPager> {
             Container.unnamed(Container.Type.INLINE_SIZE).atLeast(CssLength.rem(36)),
             c ->
                 c.root(s -> s.gridColumns(TrackList.equal(2)))
-                    .select(":scope > .pager-next", s -> s.gridColumn(GridPlacement.at(2))))
+                    .select(NEXT.selector(), s -> s.gridColumn(GridPlacement.at(2))))
         .select(
-            ":scope > .pager-card",
+            CARD.selector(),
             s ->
                 s.flex()
                     .flexCol()
@@ -96,12 +122,12 @@ public final class DocPager extends BuiltinScope<DocPager> {
                     .on(
                         State.HOVER,
                         h -> h.borderColor(Tokens.ACCENT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
-        .select(":scope > .pager-next", s -> s.textAlign(TextAlign.END))
+        .select(NEXT.selector(), s -> s.textAlign(TextAlign.END))
         .select(
-            ":scope > .pager-card > .pager-hint",
+            HINT.selector(),
             s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(500).textColor(Tokens.TEXT_MUTED))
         .select(
-            ":scope > .pager-card > .pager-title",
+            TITLE.selector(),
             s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600).textColor(Tokens.ACCENT_PRIMARY));
   }
 
@@ -109,20 +135,21 @@ public final class DocPager extends BuiltinScope<DocPager> {
   TagElement expand(ViewContext context) {
     var navEl = nav().ariaLabel(label);
     if (previous != null) {
-      navEl.child(card(previous, "pager-card", "← Previous"));
+      navEl.child(card(previous, false));
     }
     if (next != null) {
-      navEl.child(card(next, "pager-card pager-next", "Next →"));
+      navEl.child(card(next, true));
     }
     return navEl;
   }
 
-  /// The card linking to `link`, labelled by `hint`.
-  private static TagElement card(Link link, String classes, String hint) {
-    return a(link.href())
-        .attr("class", classes)
-        .children(
-            span().attr("class", "pager-hint").text(hint),
-            span().attr("class", "pager-title").text(link.label()));
+  private TagElement card(Link link, boolean forward) {
+    var card = a(link.href()).attr("class", forward ? "pager-card pager-next" : "pager-card");
+    if (content != null) {
+      return card.child(content.render(new Destination(link, forward)));
+    }
+    return card.children(
+        span().attr("class", "pager-hint").text(forward ? "Next →" : "← Previous"),
+        span().attr("class", "pager-title").text(link.label()));
   }
 }

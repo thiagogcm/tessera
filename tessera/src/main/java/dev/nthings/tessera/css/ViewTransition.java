@@ -8,7 +8,8 @@ import org.jspecify.annotations.Nullable;
 /// animate the outgoing and incoming snapshots independently. Supply this block to the compiler's
 /// `withDocumentStyles` or combine several with [ScopeStyle#viewTransition]. All rules are guarded
 /// by [Media#MOTION_SAFE]. These styles do not initiate navigation or create a shared element.
-/// Attach the same [TransitionKey] on both routes.
+/// Attach the same [TransitionKey] on both routes. The snapshots belong to the document, so using
+/// this block in a component's scope throws IllegalStateException.
 @CheckReturnValue
 public final class ViewTransition implements ScopeBlock {
   private record Timing(CssDuration duration, Easing easing) {
@@ -79,8 +80,9 @@ public final class ViewTransition implements ScopeBlock {
     return new ViewTransition(name, selector, color, blend, timing, incoming, outgoing);
   }
 
-  /// Sets the blend mode of both snapshots. Use [BlendMode#NORMAL] for a wipe where the old and new
-  /// images have independent clipping paths.
+  /// Sets the blend mode of both snapshots, in place of the `plus-lighter` that the native fades
+  /// animate. Use [BlendMode#NORMAL] for a wipe where the old and new images have independent
+  /// clipping paths.
   public ViewTransition mixBlendMode(BlendMode mode) {
     return new ViewTransition(name, selector, backdrop, mode, timing, incoming, outgoing);
   }
@@ -91,13 +93,15 @@ public final class ViewTransition implements ScopeBlock {
         name, selector, backdrop, blend, new Timing(duration, easing), incoming, outgoing);
   }
 
-  /// Replaces the native fade of the new snapshot with a timed animation or sequence.
+  /// Replaces the native fade of the new snapshot with a timed animation or sequence. The snapshot
+  /// holds the first frame before it starts and the last frame after it ends.
   public ViewTransition incoming(Animation animation) {
     return new ViewTransition(
         name, selector, backdrop, blend, timing, animation.forSnapshot(), outgoing);
   }
 
-  /// Replaces the native fade of the old snapshot with a timed animation or sequence.
+  /// Replaces the native fade of the old snapshot with a timed animation or sequence. The snapshot
+  /// holds the first frame before it starts and the last frame after it ends.
   public ViewTransition outgoing(Animation animation) {
     return new ViewTransition(
         name, selector, backdrop, blend, timing, incoming, animation.forSnapshot());
@@ -105,6 +109,7 @@ public final class ViewTransition implements ScopeBlock {
 
   @Override
   public void configure(ScopeStyle scope) {
+    scope.requireDocument();
     scope.on(
         Media.MOTION_SAFE,
         rules -> {
@@ -115,8 +120,10 @@ public final class ViewTransition implements ScopeBlock {
             rules.select(selector + "::view-transition", s -> s.bg(backdrop));
           }
           if (blend != null) {
-            rules.select(oldView, s -> s.mixBlendMode(blend));
-            rules.select(newView, s -> s.mixBlendMode(blend));
+            // The native fades animate this property, and only important declarations outrank them.
+            var mode = blend.toCss() + " !important";
+            rules.select(oldView, s -> s.put(CssProperty.MIX_BLEND_MODE, mode));
+            rules.select(newView, s -> s.put(CssProperty.MIX_BLEND_MODE, mode));
           }
           if (timing != null) {
             rules.select(group, timing::apply);

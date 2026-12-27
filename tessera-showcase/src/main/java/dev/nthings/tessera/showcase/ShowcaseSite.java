@@ -27,9 +27,7 @@ public final class ShowcaseSite {
     var hero =
         ViewTransition.forKey(OverviewPage.DOCS_HERO)
             .timing(CssDuration.ms(420), Easing.easeInOut())
-            .incoming(
-                Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut())
-                    .fill(Animation.Fill.BOTH));
+            .incoming(Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut()));
     return Compiler.forSite().withDocumentStyles(hero);
   }
 

@@ -93,7 +93,7 @@ Built-in portable components are final classes with static factories for require
 | Navigation | `Breadcrumbs`, `NavTabs`, `DocPager`, `StickyHeader` |
 | Dialogs and popovers | `Modal`, `Drawer`, `Dropdown` |
 | Forms and search | `Forms`, `Field`, `Select`, `SearchPalette` |
-| Actions | `Button`, `ColorSchemeToggle` |
+| Actions | `Button`, `ColorSchemeToggle`, `ColorSchemeSelect` |
 | Data and cards | `DataTable`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
@@ -152,6 +152,57 @@ Use `scope.part` with a part published by that component. This also works inside
 To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
 
 `Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+
+### Own the presentation
+
+Use `unstyled()` when your design supplies a component's entire visual treatment. It skips the default theme, including decorative effects. Browser defaults, document styles, structural rules and your own children and `scopeStyles` still apply. Supply visible focus and selected states. Use `andThen` to combine reusable styles in order.
+
+```java
+ComponentStyle.Block<ContentTabs> row = s -> s
+    .part(ContentTabs.TAB_LIST, b -> b.flex())
+    .part(ContentTabs.SELECTED_TAB, b -> b.underline());
+var inbox = ContentTabs.of("Mailbox")
+    .unstyled()
+    .scopeStyles(row.andThen(compact))
+    .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
+    .tab("sent", "Sent", Elements.p("Sent messages"))
+    .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
+```
+
+A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link. Include the original label in the visible wording when the host uses it as its accessible name.
+
+| Component | Slot input | What stays under component control |
+| --- | --- | --- |
+| `ContentTabs.tabLabel` | Key, label and disabled flag | Tab buttons, panels, keyboard handling and fallback before upgrade. Style live selection via `SELECTED_TAB` and disabled buttons via `DISABLED_TAB`. |
+| `Accordion.summaryContent` | Title | Native details and named summary. The slot replaces the chevron too. |
+| `NavTabs.linkContent` | Link and current flag | Destination, accessible name and current page marker |
+| `DocPager.linkContent` | Link and next flag | Destination and direction. Include the localized direction and link name in your content. |
+| `Dropdown.triggerContent`, `itemContent` | Trigger label, or item label and command flag | Popover positioning, commands, links, names and shortcut hints |
+| `Modal` and `Drawer` · `titleContent`, `closeContent` | Title or final close label | Dialog naming, dismissal and drawer docking |
+| `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
+| `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
+
+Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
+
+### Offer a native color scheme picker
+
+Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The system option clears the saved choice. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
+
+### Customize search results
+
+```java
+var palette = SearchPalette.of()
+    .triggerLabel("Find articles")
+    .triggerContent(label -> Elements.span(label))
+    .resultContent(result -> Elements.span(result.item().title()))
+    .emptyContent(message -> Elements.span("No matching articles"))
+    .footerContent(Elements.span("Use the arrow keys to navigate"))
+    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
+```
+
+Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link retains its title as its accessible name. Searchable text is public in the generated page.
+
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Set form defaults
 

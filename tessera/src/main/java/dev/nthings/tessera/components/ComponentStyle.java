@@ -1,5 +1,6 @@
 package dev.nthings.tessera.components;
 
+import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.ScopeStyle;
@@ -16,6 +17,16 @@ public final class ComponentStyle<C> {
   public interface Block<C> {
     /// Adds rules after the built-in rules for this instance.
     void configure(ComponentStyle<C> style);
+
+    /// Composes two treatments of the same component in order, for example a variant and a size.
+    /// Both callbacks see the same scope. Later declarations win on the same part.
+    @CheckReturnValue
+    default Block<C> andThen(Block<C> next) {
+      return style -> {
+        configure(style);
+        next.configure(style);
+      };
+    }
   }
 
   private final ScopeStyle scope;

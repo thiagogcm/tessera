@@ -136,7 +136,7 @@ class TesseraSearch extends HTMLDialogElement {
     const indexed = terms.length > 0 && this.#index !== undefined;
     this.#authored ??= this.#visible.map((link) => ({
       link,
-      text: normalize(`${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
+      text: normalize(link.dataset.searchText ?? `${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
     }));
     for (const { link, text } of this.#authored) {
       link.hidden = indexed || !terms.every((term) => text.includes(term));

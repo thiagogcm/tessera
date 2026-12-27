@@ -24,6 +24,24 @@ import java.util.List;
 /// `<id>--dialog`. Without a scope id, the compiler numbers instances `modal-<n>`.
 public final class Modal extends DialogView<Modal> {
 
+  /// Title of this Modal.
+  public static final ComponentPart<Modal> TITLE =
+      new ComponentPart<>(":scope > div > .dialog-titles > h2");
+
+  /// Body of this Modal.
+  public static final ComponentPart<Modal> BODY =
+      new ComponentPart<>(":scope > div > .dialog-body");
+
+  /// Close of this Modal.
+  public static final ComponentPart<Modal> CLOSE =
+      new ComponentPart<>(":scope > div > footer > button[command=close]:last-child");
+
+  /// Backdrop of this Modal.
+  public static final ComponentPart<Modal> BACKDROP = new ComponentPart<>(":scope::backdrop");
+
+  /// Footer of this Modal.
+  public static final ComponentPart<Modal> FOOTER = new ComponentPart<>(":scope > div > footer");
+
   private final List<Element> actions = new ArrayList<>();
 
   private Modal(String title) {
@@ -37,7 +55,7 @@ public final class Modal extends DialogView<Modal> {
 
   /// Adds a muted paragraph to the body.
   public Modal bodyText(String text) {
-    body.add(p().textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY).text(text));
+    body.add(p().attr("class", "modal-text").text(text));
     return this;
   }
 
@@ -55,31 +73,34 @@ public final class Modal extends DialogView<Modal> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureTheme(ScopeStyle scope) {
     scope.root(s ->
         s.styles(Overlays.PANEL)
             .maxInlineSize(CssLength.rem(32))
             .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
             .p(Tokens.SPACE_6)
             .rounded(Tokens.RADIUS_XL));
+    scope.select(
+        BODY.selector() + " > .modal-text",
+        s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY));
     Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
   }
 
   @Override
   TagElement content(TagElement titles) {
     return div()
-        .flex()
-        .flexCol()
-        .gap(Tokens.SPACE_5)
+        .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_5))
         .children(
             titles,
-            div().flex().flexCol().gap(Tokens.SPACE_3).children(body),
+            div()
+                .attr("class", "dialog-body")
+                .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_3))
+                .children(body),
             footer()
-                .flex()
-                .itemsCenter()
-                .justifyEnd()
-                .gap(Tokens.SPACE_3)
-                .pt(Tokens.SPACE_2)
+                .onlyIf(
+                    styled(),
+                    el ->
+                        el.flex().itemsCenter().justifyEnd().gap(Tokens.SPACE_3).pt(Tokens.SPACE_2))
                 .children(actions)
                 .child(closeButton()));
   }

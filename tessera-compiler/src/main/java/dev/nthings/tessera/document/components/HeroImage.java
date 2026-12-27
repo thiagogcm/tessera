@@ -40,7 +40,7 @@ public final class HeroImage {
   public static DocumentContent of(Picture picture) {
     return DocumentNode.component(
         HeroImage.class,
-        context -> expand(picture.toTagElement(), picture.fallbackMedia(), context));
+        context -> expand(picture.toTagElement(), AuthoringAccess.fallbackMedia(picture), context));
   }
 
   private static DocumentContent expand(

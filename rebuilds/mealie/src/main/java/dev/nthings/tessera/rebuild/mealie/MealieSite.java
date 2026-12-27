@@ -83,7 +83,7 @@ public final class MealieSite {
                             .lineHeight(1.4).mt(CssLength.px(38)).mb(CssLength.px(14)))
                         .select(".introduction p", s -> s.mb(CssLength.px(15)))
                         .select(".introduction ul, .introduction ol", s -> s.ps(CssLength.px(28)))
-                        .select(".introduction li", s -> s.mb(CssLength.px(7)))
+                        .select(".introduction li", s -> s.mb(CssLength.px(9)))
                         .select(
                             "header button",
                             s ->

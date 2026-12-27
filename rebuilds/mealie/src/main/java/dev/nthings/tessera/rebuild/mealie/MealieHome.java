@@ -12,23 +12,51 @@ import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.components.Badge;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.FluidRange;
+import dev.nthings.tessera.css.GridTemplate;
+import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
 
 /// Marketing homepage matching mealie.io: hero, installation cards, highlights, and feature grids.
 final class MealieHome {
   private static final Container PAGE = Container.named("mealie-home", Container.Type.INLINE_SIZE);
+
+  private enum Width { PHONE, TABLET, DESKTOP }
+
+  private static final Breakpoints<Width> WIDTHS = Breakpoints.of(PAGE, Width.PHONE)
+      .at(CssLength.px(720), Width.TABLET)
+      .at(CssLength.px(960), Width.DESKTOP);
+
+  private static ImageSources screenshots(String original, String sizes) {
+    return ImageSources.widths(sizes,
+        new ImageSources.Width(original.replace(".webp", "-800.webp"), 800),
+        new ImageSources.Width(original, 1600));
+  }
+
+  private static TagElement cardGrid() {
+    return div().grid().gap(CssLength.px(20))
+        .responsive(WIDTHS, (width, style) -> style.gridColumns(TrackList.equal(switch (width) {
+          case PHONE -> 1;
+          case TABLET -> 2;
+          case DESKTOP -> 4;
+        })));
+  }
 
   private MealieHome() {}
 
@@ -44,11 +72,14 @@ final class MealieHome {
   }
 
   private static DocumentContent hero() {
+    var recipe = "/assets/img/home/recipe-page.webp";
     var shot =
         Image.of(
-                "/assets/img/home/recipe-page.webp",
+                recipe,
                 "A Mealie recipe page for Chicken Parmesan, showing the photo, cook times,"
                     + " ingredients and step-by-step instructions")
+            .sources(screenshots(recipe,
+                "(min-width: 1220px) 598px, (min-width: 960px) calc(51vw - 24px), calc(100vw - 48px)"))
             .dimensions(1600, 1000)
             .element(
                 img ->
@@ -60,7 +91,8 @@ final class MealieHome {
             .children(
                 h1()
                     .typography(MealieTheme.DISPLAY)
-                    .fontSize(CssLength.min(CssLength.px(48.2), CssLength.cqi(13)))
+                    .fontSize(FluidRange.container(CssLength.px(320), CssLength.px(371))
+                        .scale(CssLength.px(41.6), CssLength.px(48.2)))
                     .mb(CssLength.px(15))
                     .text("Mealie documentation"),
                 p()
@@ -85,7 +117,7 @@ final class MealieHome {
                         heroButton("https://demo.mealie.io", "View demo", false)
                             .attr("target", "_blank")
                             .attr("rel", "noopener")));
-    return DocumentElement.of(section().py(CssLength.px(60)))
+    return DocumentElement.of(section().pt(CssLength.px(60)).pb(CssLength.px(70)))
         .child(
             DocumentElement.of(
                     div()
@@ -95,11 +127,11 @@ final class MealieHome {
                         .gap(CssLength.px(52))
                         .itemsCenter()
                         .on(
-                            PAGE.atLeast(CssLength.px(960)),
+                            WIDTHS.only(Width.DESKTOP),
                             s ->
                                 s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
+                                    TrackList.of(
+                                        GridTrack.flexible(),
                                         CssLength.pct(51))))
                         .child(copy))
                 .child(HeroImage.of(shot)));
@@ -134,14 +166,14 @@ final class MealieHome {
                 .child(
                     div()
                         .grid()
-                        .gap(CssLength.px(16))
+                        .gap(CssLength.px(24))
                         .on(
-                            PAGE.atLeast(CssLength.px(960)),
+                            WIDTHS.only(Width.DESKTOP),
                             s ->
                                 s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible())))
+                                    TrackList.of(
+                                        GridTrack.flexible(),
+                                        GridTrack.flexible())))
                         .children(
                             deployCard(
                                 MealieNav.LIVE
@@ -164,7 +196,7 @@ final class MealieHome {
                         .flex()
                         .flexWrap()
                         .gap(CssLength.px(24))
-                        .mt(CssLength.px(20))
+                        .mt(CssLength.px(48))
                         .children(
                             MealieUi.orangeLink(
                                 MealieNav.LIVE
@@ -201,14 +233,14 @@ final class MealieHome {
         .on(State.HOVER, s -> s.borderColor(MealieTheme.ORANGE))
         .children(
             MealieUi.brandIcon(icon, 54),
-            div().children(heading, MealieUi.muted(description).fontSize(CssLength.px(14))));
+            div().children(heading, MealieUi.muted(description).fontSize(CssLength.px(14.4)).lineHeight(1.7)));
   }
 
   private static TagElement highlights() {
     return section()
         .py(CssLength.px(70))
         .child(
-            inner()
+            inner().styles(Layout.stack(CssLength.px(70)))
                 .children(
                     highlight(
                         false,
@@ -250,12 +282,16 @@ final class MealieHome {
       String link,
       String image,
       String alt) {
+    var row = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
+      case PHONE, TABLET -> GridTemplate.of("copy", "screenshot");
+      case DESKTOP -> GridTemplate.of(mediaFirst ? "screenshot copy" : "copy screenshot");
+    });
     var copy =
-        div()
+        div().styles(row.area("copy"))
             .children(
                 h3().typography(MealieTheme.HIGHLIGHT).mb(CssLength.px(12)).text(title),
                 p().textColor(Tokens.TEXT_MUTED)
-                    .typography(MealieTheme.BODY)
+                    .typography(MealieTheme.BODY.size(CssLength.px(15.6)))
                     .mb(CssLength.px(16))
                     .text(text),
                 MealieUi.external(href, link)
@@ -264,32 +300,16 @@ final class MealieHome {
                     .textDecorationNone()
                     .on(State.HOVER, s -> s.underline()));
     var media =
-        Image.of(image, alt)
+        Image.of(image, alt).sources(screenshots(image, "auto, 100vw"))
             .dimensions(1600, 1000)
             .element(
                 img ->
-                    img.inlineSize(CssLength.pct(100))
+                    img.styles(row.area("screenshot")).inlineSize(CssLength.pct(100))
                         .rounded(CssLength.px(6))
                         .border(Border.hairline(Tokens.BORDER_SUBTLE)));
-    var row =
-        div()
-            .grid()
-            .gap(CssLength.px(28))
-            .itemsCenter()
-            .mb(CssLength.px(56))
-            .on(
-                PAGE.atLeast(CssLength.px(960)),
-                s ->
-                    s.gridColumns(
-                        dev.nthings.tessera.css.TrackList.of(
-                            dev.nthings.tessera.css.GridTrack.flexible(),
-                            dev.nthings.tessera.css.GridTrack.flexible())));
-    if (mediaFirst) {
-      row.child(media).child(copy);
-    } else {
-      row.child(copy).child(media);
-    }
-    return row;
+    return div().styles(row).itemsCenter()
+        .rowGap(CssLength.px(32)).colGap(CssLength.px(60))
+        .children(copy, media);
   }
 
   private static TagElement features() {
@@ -300,25 +320,7 @@ final class MealieHome {
             inner()
                 .child(sectionHead("Feature overview"))
                 .child(
-                    div()
-                        .grid()
-                        .gap(CssLength.px(16))
-                        .on(
-                            PAGE.atLeast(CssLength.px(720)),
-                            s ->
-                                s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible())))
-                        .on(
-                            PAGE.atLeast(CssLength.px(960)),
-                            s ->
-                                s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible())))
+                    cardGrid()
                         .children(
                             feature(
                                 "/assets/icons/search.svg",
@@ -362,7 +364,7 @@ final class MealieHome {
 
   private static TagElement feature(String icon, String title, String text) {
     return div()
-        .p(CssLength.px(20))
+        .p(CssLength.px(25))
         .rounded(CssLength.px(5))
         .bg(Tokens.SURFACE_CARD)
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
@@ -371,14 +373,14 @@ final class MealieHome {
                 .flex()
                 .itemsCenter()
                 .justifyCenter()
-                .inlineSize(CssLength.px(35))
-                .blockSize(CssLength.px(35))
-                .mb(CssLength.px(12))
+                .inlineSize(CssLength.px(44))
+                .blockSize(CssLength.px(44))
+                .mb(CssLength.px(16))
                 .rounded(CssLength.px(4))
                 .bg(MealieTheme.ORANGE.mixTransparent(10))
                 .child(MealieUi.brandIcon(icon, 19)),
-            h3().typography(MealieTheme.FEATURE_TITLE).mb(CssLength.px(6)).text(title),
-            p().textColor(Tokens.TEXT_MUTED).typography(MealieTheme.CAPTION).text(text));
+            h3().typography(MealieTheme.FEATURE_TITLE).mb(CssLength.px(8)).text(title),
+            p().textColor(Tokens.TEXT_MUTED).typography(MealieTheme.CAPTION.size(CssLength.px(14.4))).text(text));
   }
 
   private static TagElement imports() {
@@ -447,25 +449,7 @@ final class MealieHome {
             inner()
                 .child(sectionHead("Project links"))
                 .child(
-                    div()
-                        .grid()
-                        .gap(CssLength.px(16))
-                        .on(
-                            PAGE.atLeast(CssLength.px(720)),
-                            s ->
-                                s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible())))
-                        .on(
-                            PAGE.atLeast(CssLength.px(960)),
-                            s ->
-                                s.gridColumns(
-                                    dev.nthings.tessera.css.TrackList.of(
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible(),
-                                        dev.nthings.tessera.css.GridTrack.flexible())))
+                    cardGrid()
                         .children(
                             communityCard(
                                 "https://discord.gg/QuStdQGSGK",
@@ -555,7 +539,7 @@ final class MealieHome {
     return sectionHead(title)
         .child(
             p().textColor(Tokens.TEXT_MUTED)
-                .fontSize(CssLength.px(16))
+                .fontSize(CssLength.px(16)).lineHeight(1.65)
                 .maxInlineSize(CssLength.px(672))
                 .text(summary));
   }

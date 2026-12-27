@@ -27,10 +27,10 @@ final class MealieTheme {
 
 
   static final Typography DISPLAY = Typography.empty().size(CssLength.px(48)).weight(700).lineHeight(1);
-  static final Typography HEADING = Typography.empty().size(CssLength.px(30)).weight(600);
+  static final Typography HEADING = Typography.empty().lineHeight(1.25).size(CssLength.px(30)).weight(600);
   static final Typography CARD_TITLE = HEADING.size(CssLength.px(18));
-  static final Typography HIGHLIGHT = HEADING.size(CssLength.px(27));
-  static final Typography FEATURE_TITLE = HEADING.size(CssLength.px(14));
+  static final Typography HIGHLIGHT = HEADING.size(CssLength.px(27)).lineHeight(1.25);
+  static final Typography FEATURE_TITLE = HEADING.size(CssLength.px(17)).lineHeight(1.3);
   static final Typography BODY = Typography.of(Tokens.FONT_BODY).size(CssLength.px(16)).lineHeight(1.75);
   static final Typography ARTICLE = BODY.size(CssLength.px(15)).lineHeight(1.8);
   static final Typography CAPTION = BODY.size(CssLength.px(14)).lineHeight(1.7);

@@ -64,7 +64,9 @@ class PictureTest {
   @Test
   void enforcesOneHeroAndChecksUrlsOnAllSources() {
     var picture = Picture.of(fallback());
-    assertThat(picture.fallbackMedia()).isEqualTo("all");
+    assertThat(renderDocumentMain(HeroImage.of(picture)).element("head link[as=image]"))
+        .hasAttribute("href", "/detail.png")
+        .hasAttribute("media", "all");
     assertThat(
             Diagnostics.rules(
                 () -> renderDocumentMain(HeroImage.of(fallback()), HeroImage.of(picture))))

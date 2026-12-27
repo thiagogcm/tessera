@@ -22,7 +22,8 @@ class LayoutIT {
     session.open("/layout/");
     var intro = session.text("Opening paragraph");
     var map = session.text("Trail map");
-    var photo = session.text("Ridge panorama");
+    var panorama = session.text("Ridge panorama");
+    var photo = session.page().getByAltText("Wide banner");
     var caption = session.text("Inset caption");
     var frame = intro.locator("xpath=../..");
     for (var direction : new String[] {"ltr", "rtl"}) {
@@ -39,8 +40,11 @@ class LayoutIT {
         assertInlineBox(caption, start, sample[1]);
         assertInlineBox(caption.locator(".."), outer.x, outer.width);
         assertInlineBox(map, outer.x + (outer.width - sample[2]) / 2, sample[2]);
-        assertInlineBox(
-            photo, direction.equals("ltr") ? start : outer.x, (outer.width + sample[1]) / 2);
+        var spanStart = direction.equals("ltr") ? start : outer.x;
+        var spanWidth = (outer.width + sample[1]) / 2;
+        assertInlineBox(panorama, spanStart, spanWidth);
+        // The image is 200px wide, so it reaches the frame's edge only by filling its placement.
+        assertInlineBox(photo, spanStart, spanWidth);
         assertThat(frame.evaluate("el => el.scrollWidth <= el.clientWidth")).isEqualTo(true);
       }
     }

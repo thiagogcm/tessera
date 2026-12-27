@@ -20,8 +20,10 @@ import com.google.errorprone.annotations.CheckReturnValue;
 /// ```
 ///
 /// The frame fills its containing block. A wider measure than the available space contracts to the
-/// gutters. When the wide limit is below the reading measure the two placements coincide. Use row
-/// gaps only, and keep horizontal padding on the children.
+/// gutters. When the wide limit is below the reading measure the two placements coincide. Use
+/// [Styled#rowGap] rather than [Styled#gap], which would also separate the columns and break the
+/// alignment. Keep horizontal padding on the children. An image smaller than its placement keeps
+/// its own width unless you give it an inline size of 100%.
 @CheckReturnValue
 public final class ContentFrame implements StyleBlock {
   /// Logical edges for [#span]. The browser resolves start and end in the grid's writing direction.

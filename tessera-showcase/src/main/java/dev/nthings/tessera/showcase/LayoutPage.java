@@ -3,6 +3,7 @@ package dev.nthings.tessera.showcase;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
+import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.mark;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.s;
@@ -131,6 +132,10 @@ final class LayoutPage {
                             Demo.tile("Opening paragraph").styles(page.content()),
                             Demo.tile("Trail map").styles(page.wide()),
                             Demo.tile("Ridge panorama").styles(page.span(Edge.CONTENT, Edge.FULL)),
+                            img(Art.MEDIA_BANNER, "Wide banner")
+                                .dimensions(200, 80)
+                                .styles(page.span(Edge.CONTENT, Edge.FULL))
+                                .inlineSize(CssLength.pct(100)),
                             div()
                                 .styles(page.band())
                                 .bg(Tokens.SURFACE_SUBTLE)
@@ -141,7 +146,7 @@ final class LayoutPage {
             "var page = Layout.frame(px(260), px(460), inset);",
             "article().styles(page).rowGap(Tokens.SPACE_2).children(",
             "    intro.styles(page.content()), map.styles(page.wide()),",
-            "    photo.styles(page.span(Edge.CONTENT, Edge.FULL)),",
+            "    photo.styles(page.span(Edge.CONTENT, Edge.FULL)).inlineSize(pct(100)),",
             "    section().styles(page.band()).child(caption.styles(page.content())));");
   }
 

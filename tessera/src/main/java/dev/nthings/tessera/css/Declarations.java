@@ -77,6 +77,12 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   @Override
+  public Declarations styles(StyleBlock block) {
+    block.configure(this);
+    return this;
+  }
+
+  @Override
   public Declarations self() {
     return this;
   }

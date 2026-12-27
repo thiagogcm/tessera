@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-import static dev.nthings.tessera.css.StyleTarget.declarations;
 import static dev.nthings.tessera.css.StyleTarget.put;
 
 import dev.nthings.tessera.internal.foundation.Decimals;
@@ -140,10 +139,10 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
 
   /// Sets `border-collapse: separate` with zero `border-spacing`, for gapless table borders.
   default SELF borderSeparateZero() {
-    declarations(this)
-        .put(CssProperty.BORDER_COLLAPSE, "separate")
-        .put(CssProperty.BORDER_SPACING, CssLength.zero());
-    return self();
+    return styles(style ->
+        style
+            .put(CssProperty.BORDER_COLLAPSE, "separate")
+            .put(CssProperty.BORDER_SPACING, CssLength.zero()));
   }
 
   /// `border-radius` on all corners.

@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-import dev.nthings.tessera.core.TagElement;
 import java.util.function.BiConsumer;
 
 /// Fluent, typed styling shared by element builders and [Declarations]. Each method writes one
@@ -37,46 +36,40 @@ import java.util.function.BiConsumer;
 /// (`listStyleNone()`, `tabularNums()`).
 ///
 /// @param <SELF> concrete element or style builder type
-public sealed interface Styled<SELF extends Styled<SELF>>
+public interface Styled<SELF extends Styled<SELF>>
     extends LayoutStyled<SELF>,
         BoxStyled<SELF>,
         TextStyled<SELF>,
         EffectStyled<SELF>,
         ScrollStyled<SELF>,
         SvgStyled<SELF>,
-        AnchorStyled<SELF>
-    permits Declarations, TagElement {
+        AnchorStyled<SELF> {
 
   /// Sets every token of `theme` here so derived values, including spacing, resolve locally.
   /// Descendants inherit the result. Throws IllegalArgumentException for a theme that fails
   /// [Theme#contrastDiagnostics()]. Derive the theme from the site's theme to retain its values.
   default SELF theme(Theme theme) {
-    theme.emitTokens(StyleTarget.declarations(this));
-    return self();
+    return styles(theme::emitTokens);
   }
 
   /// Overrides a single custom property with a value of the token's category. This leaves inherited
   /// aliases computed at their original scope and does not run contrast checks. Use [#theme(Theme)]
   /// for a coordinated change such as a different density or palette.
   default <V extends CssValue> SELF token(DesignToken<V> token, V value) {
-    StyleTarget.declarations(this).customProperty(CustomProperty.named(token.name()), value);
-    return self();
+    return styles(style -> style.customProperty(CustomProperty.named(token.name()), value));
   }
 
   /// Runs `preset` on this target's declarations, so one [StyleBlock] can be shared by elements,
   /// [ScopeStyle#select(String, StyleBlock)] rules, and state callbacks.
-  default SELF styles(StyleBlock preset) {
-    preset.configure(StyleTarget.declarations(this));
-    return self();
-  }
+  @Override
+  SELF styles(StyleBlock preset);
 
   /// Sets one CSS declaration from trusted author code, for example `css("text-box-trim",
   /// "trim-both")`. Pass a plain property name and a value without a trailing semicolon or
   /// `!important`. Never pass user input. Known properties share the typed setters' precedence.
   /// Other names are emitted after them in first-use order.
   default SELF css(String property, String value) {
-    StyleTarget.declarations(this).authored(property, value);
-    return self();
+    return styles(style -> style.authored(property, value));
   }
 
   /// Style the host's `::before`. Set [#content] to generate the box. Repeated calls extend the
@@ -106,8 +99,7 @@ public sealed interface Styled<SELF extends Styled<SELF>>
   /// container query, group state and media feature. Two container queries that hold at once apply
   /// in the order they were written, including after [#responsive].
   default SELF on(Condition condition, StyleBlock styles) {
-    styles.configure(StyleTarget.declarations(this).nested(condition));
-    return self();
+    return styles(own -> styles.configure(own.nested(condition)));
   }
 
   /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.

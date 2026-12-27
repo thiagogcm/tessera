@@ -8,7 +8,8 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.components.WidgetBridge;
+import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,25 +33,26 @@ public final class HeroImage {
   /// Places `image` as the page's hero image. Configure `image` (dimensions, element styles, ARIA)
   /// before expanding the page.
   public static DocumentContent of(Image image) {
-    return DocumentNode.component(
+    return DocumentTree.component(
         HeroImage.class, context -> expand(image.toTagElement(), null, context));
   }
 
   /// Preload one composition per exclusive viewport range, sharing a single hero slot.
   public static DocumentContent of(Picture picture) {
-    return DocumentNode.component(
+    return DocumentTree.component(
         HeroImage.class,
-        context -> expand(picture.toTagElement(), AuthoringAccess.fallbackMedia(picture), context));
+        context ->
+            expand(picture.toTagElement(), WidgetBridge.get().fallbackMedia(picture), context));
   }
 
   private static DocumentContent expand(
       TagElement root, @Nullable String fallbackMedia, DocumentContext context) {
     // Picture builds only source tags followed by a fresh image. Read the actual rendered
     // candidates here so the preload and picture cannot disagree.
-    var children = AuthoringAccess.tag(root).children;
+    var children = AuthoringAccess.get().tag(root).children;
     var hero = fallbackMedia == null ? root : (TagElement) children.getLast();
     hero.removeAttr("loading");
-    var attributes = AuthoringAccess.tag(hero).attributes;
+    var attributes = AuthoringAccess.get().tag(hero).attributes;
     attributes.putIfAbsent("fetchpriority", "high");
     var src = Objects.requireNonNull(attributes.get("src"));
     var slot = context.state(HERO);
@@ -69,7 +71,7 @@ public final class HeroImage {
     slot.src = src;
     if (fallbackMedia != null) {
       for (int i = 0; i < children.size() - 1; i++) {
-        var source = AuthoringAccess.tag((TagElement) children.get(i)).attributes;
+        var source = AuthoringAccess.get().tag((TagElement) children.get(i)).attributes;
         context.contributeHead(
             preload(attributes, source).attr("media", Objects.requireNonNull(source.get("media"))));
       }

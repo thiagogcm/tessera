@@ -22,10 +22,6 @@ import org.jspecify.annotations.Nullable;
 /// the compiler numbers instances `field-<n>`.
 public final class Field extends BuiltinScope<Field> {
 
-  static {
-    WidgetBridge.registerField(Field::parts);
-  }
-
   private final String label;
 
   /// The control to render: the bare control from [#of(String, TagElement)], or the `<select>` from
@@ -92,7 +88,7 @@ public final class Field extends BuiltinScope<Field> {
         .ifPresent(parts.error(), TagElement::child);
   }
 
-  private FieldParts parts() {
+  FieldParts parts() {
     var control = this.control.copy();
     var host =
         div()

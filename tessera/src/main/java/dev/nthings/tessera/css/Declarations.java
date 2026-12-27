@@ -39,6 +39,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The `@keyframes` rules of the animations written here.
   private final Set<String> keyframes = new LinkedHashSet<>(0);
 
+  /// The themes set here, which the backend checks.
+  private final List<Theme> themes = new ArrayList<>(0);
+
   /// The conditions the enclosing rules already require.
   private final List<Condition> enclosing;
 
@@ -74,6 +77,12 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// An empty refinement inside rules that already require the `enclosing` conditions.
   Declarations(List<Condition> enclosing) {
     this.enclosing = enclosing;
+  }
+
+  @Override
+  public Declarations styles(StyleBlock block) {
+    block.configure(this);
+    return this;
   }
 
   @Override
@@ -140,10 +149,11 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     return this;
   }
 
-  /// Writes `other`'s conditional styles and keyframes into this one.
+  /// Writes `other`'s conditional styles, and the keyframes and themes it uses, into this one.
   private void mergeConditionalFrom(Declarations other) {
     other.nested.forEach(rule -> nested(rule.condition()).mergeFrom(rule.style()));
     keyframes.addAll(other.keyframes);
+    themes.addAll(other.themes);
   }
 
   /// The refinement holding the styles for `condition`, created on first use. Container queries can
@@ -155,7 +165,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   Declarations nested(Condition condition) {
     if ((condition instanceof Generated
             || condition instanceof State
-            || condition instanceof GroupState)
+            || condition instanceof StateMatch)
         && enclosing.stream().anyMatch(Generated.class::isInstance)) {
       throw new IllegalArgumentException(
           "Apply states to the host before selecting a single pseudo-element");
@@ -202,7 +212,8 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated _ -> -2;
       case ContainerQuery _ -> -1;
       case State state -> state.ordinal();
-      case GroupState group -> STATE_COUNT + group.states().getLast().ordinal();
+      case StateMatch match ->
+          (match.group() == null ? 0 : STATE_COUNT) + match.states().getLast().ordinal();
       case Media media -> 2 * STATE_COUNT + media.ordinal();
       case EntryCondition _ -> Integer.MAX_VALUE;
     };
@@ -214,7 +225,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       case Generated box -> box.selector;
       case ContainerQuery query -> query.prelude();
       case State state -> state.prelude();
-      case GroupState group -> group.prelude();
+      case StateMatch match -> match.prelude();
       case Media media -> media.prelude();
       case EntryCondition _ -> "@starting-style";
     };
@@ -222,6 +233,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   void register(Keyframes frames) {
     keyframes.add(frames.rule());
+  }
+
+  void use(Theme theme) {
+    themes.add(theme);
   }
 
   /// Compiler-facing: sets `view-transition-name` to `name` and, when `transitionClass` is not
@@ -330,10 +345,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   /// Writes everything this style emits inside its rule into `sink`: the declarations, then the
-  /// conditional rules. Reports the keyframes this style and its conditional rules use.
+  /// conditional rules. Reports the keyframes and themes this style and its conditional rules use.
   void writeBody(CssSink sink) {
     writeDeclarations(sink);
-    sink.uses(keyframes);
+    sink.uses(keyframes, themes);
     for (var rule : nested) {
       sink.open(prelude(rule.condition()));
       rule.style().writeBody(sink);

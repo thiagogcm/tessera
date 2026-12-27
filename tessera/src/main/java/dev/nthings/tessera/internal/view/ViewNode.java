@@ -2,8 +2,8 @@ package dev.nthings.tessera.internal.view;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.InitialControl;
 import java.util.Collections;
 import java.util.List;

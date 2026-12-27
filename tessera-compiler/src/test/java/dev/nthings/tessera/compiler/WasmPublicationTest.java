@@ -10,6 +10,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
@@ -32,7 +33,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.StringJoiner;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -104,7 +104,7 @@ class WasmPublicationTest {
   }
 
   @Test
-  @DisplayName("a mount page's policy allows its inline scripts and style by hash")
+  @DisplayName("a mount page's policy allows its import map and style by hash")
   void policyAllowsInlineContentByHash() throws NoSuchAlgorithmException {
     var script =
         PageScript.of("chart-view", "import \"chart\";")
@@ -122,13 +122,10 @@ class WasmPublicationTest {
 
     var rendered = RenderedPage.of(compiled);
     var inline = rendered.elements("script:not([src])");
-    assertThat(inline.eachAttr("type")).containsExactly("importmap", "text/javascript");
-    var hashes = new StringJoiner(" ");
-    for (var element : inline) {
-      hashes.add(hashSource(element.data()));
-    }
+    assertThat(inline.eachAttr("type")).containsExactly("importmap");
     assertThat(compiled.headers().get("Content-Security-Policy"))
-        .contains("script-src 'self' " + hashes + " 'wasm-unsafe-eval'")
+        .contains(
+            "script-src 'self' " + hashSource(inline.getFirst().data()) + " 'wasm-unsafe-eval'")
         .contains("style-src 'self' " + hashSource(rendered.element("style").data()) + ";");
   }
 

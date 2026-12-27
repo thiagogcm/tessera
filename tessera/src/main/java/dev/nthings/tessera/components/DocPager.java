@@ -35,12 +35,10 @@ public final class DocPager extends CustomizableScope<DocPager> {
   public static final ComponentPart<DocPager> NEXT = new ComponentPart<>(":scope > .pager-next");
 
   /// The default direction hint.
-  public static final ComponentPart<DocPager> HINT =
-      new ComponentPart<>(":scope > .pager-card > .pager-hint");
+  public static final ComponentPart.Child<DocPager> HINT = CARD.child(".pager-hint");
 
   /// The default page title.
-  public static final ComponentPart<DocPager> TITLE =
-      new ComponentPart<>(":scope > .pager-card > .pager-title");
+  public static final ComponentPart.Child<DocPager> TITLE = CARD.child(".pager-title");
 
   /// A pager destination. The next page follows the current page in reading order.
   public record Destination(Link link, boolean next) {}

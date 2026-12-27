@@ -1,24 +1,22 @@
 package dev.nthings.tessera.css;
 
-import dev.nthings.tessera.core.Diagnostic;
-import dev.nthings.tessera.core.Location;
-import dev.nthings.tessera.internal.css.Tint;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.foundation.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/// The text and surface color pairs built-in components draw from theme tokens, and the WCAG AA
-/// check of each pair in both color schemes. Backs [Theme#contrastDiagnostics()]. Tinted surfaces
-/// come from [Tint], the recipes the components paint with.
-final class ThemeContrast {
+/// The WCAG AA check of text and surface color pairs in both color schemes of a theme. Whoever
+/// draws the pairs supplies them.
+final class ContrastCheck {
 
   static final String RULE = "theme-contrast";
 
@@ -27,9 +25,7 @@ final class ThemeContrast {
   /// [Tokens#ACCENT_PRIMARY], which its text pairs already hold to this stricter minimum.
   static final double TEXT_MINIMUM = 4.5;
 
-  private static final List<Pair> PAIRS = catalog();
-
-  private ThemeContrast() {}
+  private ContrastCheck() {}
 
   /// The color scheme a `light-dark()` value follows, and the opaque user-agent canvas a
   /// translucent page background shows through.
@@ -49,25 +45,15 @@ final class ThemeContrast {
     }
   }
 
-  /// A text color. An author fixes a token by overriding it; any other color is a component
-  /// constant, such as a solid fill's label color.
-  private record Ink(CssColor color, String label) {}
-
-  /// The layers beneath the text, painted upward from the page canvas. An author fixes a surface
-  /// whose top layer is a token by overriding it; the fix of a tint is its text color.
-  private record Surface(List<CssColor> layers, String label) {}
-
-  private record Pair(Ink ink, Surface surface, String use) {}
-
   /// One pair evaluated in one scheme, when every color in it resolves statically.
   record Measurement(ColorMath.Lab text, ColorMath.Lab surface, double ratio) {}
 
-  /// Every failing pair of `theme`, light scheme first, in catalog order.
-  static List<Diagnostic> diagnostics(Theme theme) {
+  /// The failures of `pairs` in `theme`, light scheme first, in the order given.
+  static List<Diagnostic> diagnostics(Theme theme, List<ContrastPair> pairs) {
     var diagnostics = new ArrayList<Diagnostic>();
     for (var scheme : Scheme.values()) {
       var colors = new Colors(theme, scheme);
-      for (var pair : PAIRS) {
+      for (var pair : pairs) {
         var measured = colors.measure(pair.ink().color(), pair.surface().layers());
         if (measured != null && measured.ratio() < TEXT_MINIMUM) {
           diagnostics.add(diagnostic(theme, scheme, pair, measured));
@@ -172,7 +158,7 @@ final class ThemeContrast {
   }
 
   private static Diagnostic diagnostic(
-      Theme theme, Scheme scheme, Pair pair, Measurement measured) {
+      Theme theme, Scheme scheme, ContrastPair pair, Measurement measured) {
     var message =
         describe(pair.ink().color(), pair.ink().label(), theme)
             + " ("
@@ -192,7 +178,7 @@ final class ThemeContrast {
     return new Diagnostic(RULE, message, fix(theme, scheme, pair, measured), Location.ROOT);
   }
 
-  private static String fix(Theme theme, Scheme scheme, Pair pair, Measurement measured) {
+  private static String fix(Theme theme, Scheme scheme, ContrastPair pair, Measurement measured) {
     var textLighter =
         ColorMath.luminance(measured.text()) >= ColorMath.luminance(measured.surface());
     var changes = new ArrayList<String>();
@@ -244,104 +230,5 @@ final class ThemeContrast {
   /// `ratio` truncated to two decimals, so a failing ratio never prints as the minimum.
   private static String ratio(double ratio) {
     return BigDecimal.valueOf(ratio).setScale(2, RoundingMode.FLOOR).toPlainString();
-  }
-
-  /// The pairs built-in components draw: token text on token surfaces, each tone's label on its
-  /// solid fill, and every text of every [Tint].
-  private static List<Pair> catalog() {
-    var canvas = on(Tokens.SURFACE_CANVAS);
-    var card = on(Tokens.SURFACE_CARD);
-    var subtle = on(Tokens.SURFACE_SUBTLE);
-    var pairs = new LinkedHashMap<List<Object>, Pair>();
-
-    add(pairs, ink(Tokens.TEXT_PRIMARY), canvas, "body text");
-    add(pairs, ink(Tokens.TEXT_PRIMARY), card, "cards, dialogs, menus and form controls");
-    add(pairs, ink(Tokens.TEXT_PRIMARY), subtle, "hovered menu items and search results");
-    add(pairs, ink(Tokens.TEXT_MUTED), canvas, "secondary text, hints and breadcrumbs");
-    add(pairs, ink(Tokens.TEXT_MUTED), card, "card and dialog descriptions");
-    add(pairs, ink(Tokens.TEXT_MUTED), subtle, "table headers and code captions");
-    add(pairs, ink(Tokens.CONTROL_FG), canvas, "field and switch labels");
-    add(pairs, ink(Tokens.CONTROL_FG), card, "field labels inside cards");
-    add(pairs, ink(Tokens.ACCENT_PRIMARY), canvas, "active navigation tabs and section eyebrows");
-    add(pairs, ink(Tokens.ACCENT_PRIMARY), card, "active content tabs and pager links");
-    add(pairs, ink(Tokens.ACCENT_PRIMARY), subtle, "hovered pager links");
-    for (var text : Tint.CODE_HIGHLIGHT.texts(Tone.ACCENT)) {
-      add(pairs, ink(text), card, "highlighted code");
-    }
-
-    add(
-        pairs,
-        ink(Tokens.SURFACE_CARD),
-        on(Tokens.TEXT_PRIMARY),
-        "solid neutral buttons and badges");
-
-    for (var tone : Tone.values()) {
-      if (tone == Tone.NEUTRAL) {
-        continue;
-      }
-      var name = tone.name().toLowerCase(Locale.ROOT);
-      var text = ink(tone.textColor());
-      add(pairs, text, canvas, name + " outline badges, outline and ghost buttons, and messages");
-      add(pairs, text, card, name + " outline badges, buttons and messages inside cards");
-      add(
-          pairs,
-          new Ink(tone.onSolid(), "the solid " + name + " label color"),
-          on(tone.color()),
-          name + " solid buttons and badges");
-    }
-
-    for (var tint : Tint.values()) {
-      for (var tone : tint.tones()) {
-        for (var surface : surfaces(tint, tone)) {
-          for (var text : tint.texts(tone)) {
-            add(pairs, ink(text), surface, tint.use(tone));
-          }
-        }
-      }
-    }
-    return List.copyOf(pairs.values());
-  }
-
-  /// Records a pair, merging the uses of a pair already present.
-  private static void add(Map<List<Object>, Pair> pairs, Ink ink, Surface surface, String use) {
-    pairs.merge(
-        List.of(ink.color(), surface.layers()),
-        new Pair(ink, surface, use),
-        (first, second) -> new Pair(first.ink(), first.surface(), first.use() + "; " + use));
-  }
-
-  private static Ink ink(DesignToken.Color token) {
-    return new Ink(token, name(token));
-  }
-
-  /// An opaque surface token over the page canvas.
-  private static Surface on(DesignToken.Color token) {
-    var layers =
-        token.equals(Tokens.SURFACE_CANVAS)
-            ? List.<CssColor>of(token)
-            : List.<CssColor>of(Tokens.SURFACE_CANVAS, token);
-    return new Surface(layers, name(token));
-  }
-
-  /// `tint` in `tone` over each surface it can sit on, at each percentage it paints.
-  private static List<Surface> surfaces(Tint tint, Tone tone) {
-    var surfaces = new ArrayList<Surface>();
-    var source = name(tone.color()) + " ";
-    for (var sample : tint.samples(tone)) {
-      for (var base : tint.surfaces()) {
-        var layers = new ArrayList<CssColor>();
-        String label;
-        if (tint.blend() == Tint.Blend.OVER) {
-          layers.addAll(on(base).layers());
-          label = source + "at " + sample.percent() + "% over " + name(base);
-        } else {
-          layers.add(Tokens.SURFACE_CANVAS);
-          label = source + "mixed " + sample.percent() + "% into " + name(base);
-        }
-        layers.add(sample.fill());
-        surfaces.add(new Surface(List.copyOf(layers), label));
-      }
-    }
-    return surfaces;
   }
 }

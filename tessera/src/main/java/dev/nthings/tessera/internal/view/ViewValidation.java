@@ -3,9 +3,9 @@ package dev.nthings.tessera.internal.view;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.Location;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
@@ -294,7 +294,7 @@ public final class ViewValidation {
     var tags =
         children.stream()
             .filter(TagHost.class::isInstance)
-            .map(child -> AuthoringAccess.tag(((TagHost) child).toTagElement()))
+            .map(child -> AuthoringAccess.get().tag(((TagHost) child).toTagElement()))
             .toList();
     if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
         && tags.stream()

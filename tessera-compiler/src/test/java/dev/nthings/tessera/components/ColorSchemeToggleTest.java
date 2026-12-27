@@ -32,14 +32,18 @@ class ColorSchemeToggleTest {
   }
 
   @Test
-  @DisplayName("the page restores the saved scheme once, in head, before its stylesheet")
-  void restoresSavedSchemeInHead() {
-    var restore = page.dom().head().select("script:not([type=module])");
+  @DisplayName("the page loads one script, which restores the saved scheme before first paint")
+  void restoresSavedSchemeBeforePaint() {
+    var scripts = page.dom().head().select("script");
 
-    assertThat(restore).hasSize(1);
-    assertThat(restore.getFirst().data()).contains("tessera-color-scheme", "colorScheme");
-    assertThat(page.html()).containsSubsequence("tessera-color-scheme\")", "<style>");
-    assertThat(page.html()).contains("customElements.define(\"tessera-color-scheme\"");
+    assertThat(scripts)
+        .singleElement()
+        .satisfies(script -> {
+          assertThat(script.attr("type")).isEqualTo("module");
+          assertThat(script.attr("blocking")).isEqualTo("render");
+          assertThat(script.hasAttr("async")).isTrue();
+          assertThat(script.data()).contains("localStorage.getItem", "customElements.define");
+        });
   }
 
   @Test
@@ -51,7 +55,7 @@ class ColorSchemeToggleTest {
   }
 
   @Test
-  @DisplayName("a page without a toggle loads neither script")
+  @DisplayName("a page without a toggle loads no script")
   void noToggleNoScript() {
     var plain = renderMain(Badge.of("New"));
 

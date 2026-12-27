@@ -15,6 +15,6 @@ abstract class BuiltinComponent implements IntoElement {
 
   @Override
   public Element intoElement() {
-    return AuthoringAccess.component(getClass(), this::expand);
+    return AuthoringAccess.get().component(getClass(), this::expand);
   }
 }

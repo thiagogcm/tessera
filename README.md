@@ -43,7 +43,7 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 | Goal | Guide |
 | --- | --- |
-| Add the compiler from Maven Central, build a two-page site, and publish | [Getting started](docs/getting-started.md) |
+| Install the compiler from source, build a two-page site, and publish | [Getting started](docs/getting-started.md) |
 | Build portable elements, components, scopes, forms, and identities | [Components](docs/components.md) |
 | Build logical data tables with merges, sticky headers, and card mode | [Tables](docs/tables.md) |
 | Compose static document features, outlines, footnotes, and page scripts | [Documents](docs/documents.md) |

@@ -1,6 +1,6 @@
 package dev.nthings.tessera.showcase;
 
-import dev.nthings.tessera.compiler.Asset;
+import dev.nthings.tessera.asset.Asset;
 import java.util.List;
 import java.util.Locale;
 

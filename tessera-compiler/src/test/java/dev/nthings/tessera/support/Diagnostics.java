@@ -1,7 +1,7 @@
 package dev.nthings.tessera.support;
 
 import dev.nthings.tessera.compiler.CompilationException;
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.view.ViewException;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;

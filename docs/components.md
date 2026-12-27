@@ -151,7 +151,52 @@ Use `scope.part` with a part published by that component. This also works inside
 
 To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
 
-`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+
+When one part reflects the state of its parent, use `whenParent`. This keeps each icon paired with its own tab through keyboard selection and live updates. `ContentTabs.LABEL` matches the element roots of a custom label. Default text inherits styles from `TAB`. The same API works on accordion summaries and bodies, callout icons and pager titles and hints.
+
+```java
+ContentTabs.of("Mode").scopeStyles(s -> s
+    .part(ContentTabs.ICON, icon -> icon.opacity(0.6))
+    .part(ContentTabs.ICON.whenParent(State.SELECTED, State.FOCUS_VISIBLE),
+        icon -> icon.opacity(1)));
+```
+
+### Share variants and sizes
+
+Use a `StyleRecipe` when instances share a base but vary independently in appearance and size. Both choices are enums. A site can define its own values or reuse `Variant` and `Size`.
+
+```java
+enum Treatment { LINE, PILL }
+var tabs = StyleRecipe.component(ContentTabs.class, Treatment.LINE, Size.MD,
+        scope -> scope.part(ContentTabs.TAB, tab -> tab.fontWeight(500)))
+    .variant(Treatment.LINE, scope -> scope.part(ContentTabs.SELECTED_TAB, tab -> tab.underline()))
+    .variant(Treatment.PILL, scope -> scope
+        .part(ContentTabs.UNDERLINE, line -> line.hidden())
+        .part(ContentTabs.SELECTED_TAB, tab -> tab.rounded(Tokens.RADIUS_FULL)
+            .bg(Tokens.SURFACE_CARD).fontWeight(700)))
+    .size(Size.SM, scope -> scope.part(ContentTabs.TAB, tab -> tab.p(Tokens.SPACE_2)))
+    .combination(Treatment.PILL, Size.SM, scope ->
+        scope.part(ContentTabs.TAB, tab -> tab.px(Tokens.SPACE_3)));
+
+var mailbox = ContentTabs.of("Mailbox")
+    .scopeStyles(tabs.resolve(Treatment.PILL, Size.SM))
+    .tab("sent", "Sent", Elements.p("Sent messages"))
+    .tab("trash", "Trash", Elements.p("Deleted messages"));
+```
+
+The base runs first, followed by the selected variant, size and exact combination. An omitted rule adds nothing. Repeated registrations for the same choice compose in call order. Normal cascade and selector specificity still apply. Each registration returns a new recipe. Keep the returned value when extending a shared one.
+
+Use `defaults()`, `forVariant(value)` or `forSize(value)` to use one or both defaults. Apply the resolved block with `scopeStyles`, or with `scope.styles(block)` inside a media or container query. Only applied choices contribute CSS.
+
+For a single element, use `StyleRecipe.element`. `Button` and `Badge` implement `Styled`, so the same blocks and fluent properties work on both controls and ordinary elements. Controls run style callbacks when configured and merge the declarations after their built-in styles. These choices control your own declarations independently of a button's built-in size and variant. Use `unstyled()` on a button to start from its native appearance.
+
+```java
+var controls = StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.fontWeight(600))
+    .variant(Variant.OUTLINE, s -> s.border(Border.hairline(Tokens.BORDER_SUBTLE)))
+    .size(Size.SM, s -> s.p(Tokens.SPACE_2));
+var save = Button.of("Save").unstyled().styles(controls.forSize(Size.SM));
+```
 
 ### Own the presentation
 
@@ -169,7 +214,7 @@ var inbox = ContentTabs.of("Mailbox")
     .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
 ```
 
-A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link. Include the original label in the visible wording when the host uses it as its accessible name.
+A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link; the compiler reports [`nested-interactive`](diagnostics.md#accessibility-rules) otherwise. Include the original label in the visible wording when the host uses it as its accessible name.
 
 | Component | Slot input | What stays under component control |
 | --- | --- | --- |
@@ -182,7 +227,7 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
-Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view.
+Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
 
 ### Offer a native color scheme picker
 
@@ -200,7 +245,7 @@ var palette = SearchPalette.of()
     .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
 ```
 
-Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link retains its title as its accessible name. Searchable text is public in the generated page.
+Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
 `resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 

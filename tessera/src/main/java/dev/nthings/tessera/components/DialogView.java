@@ -12,6 +12,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -98,6 +99,11 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
   public D bindDialog(ElementRef dialog) {
     this.dialog = dialog;
     return self();
+  }
+
+  @Override
+  void configureBehavior(ScopeStyle scope) {
+    Overlays.hideClosed(scope);
   }
 
   @Override

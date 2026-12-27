@@ -1,10 +1,10 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Diagnostic;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Location;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.css.TransitionKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public final class ViewState implements DiagnosticSink {
   private record IdCounter(String domId, String prefix) {}
 
   <T> T value(ViewKey<T> key) {
-    return AuthoringAccess.state(key, values);
+    return AuthoringAccess.get().state(key, values);
   }
 
   @Override
@@ -75,7 +75,7 @@ public final class ViewState implements DiagnosticSink {
     String id = null;
     ElementRef named = null;
     for (var ref : refs) {
-      var data = AuthoringAccess.reference(ref);
+      var data = AuthoringAccess.get().reference(ref);
       var name = data.name();
       if (name == null) {
         continue;

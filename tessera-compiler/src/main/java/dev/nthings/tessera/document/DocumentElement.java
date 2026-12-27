@@ -7,7 +7,8 @@ import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentAccess;
-import dev.nthings.tessera.internal.document.DocumentNode;
+import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.view.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -24,11 +25,12 @@ import java.util.stream.Stream;
 public final class DocumentElement implements DocumentContent, FluentBuilder<DocumentElement> {
 
   static {
-    DocumentAccess.registerHost(element -> new DocumentNode.Host(element.host, element.children));
+    DocumentAccess.registerHost(
+        element -> new Placement.Host<>(element.host, element.children, null));
   }
 
   private final TagElement host;
-  private final List<DocumentNode> children = new ArrayList<>();
+  private final List<Placement<DocumentContext, String>> children = new ArrayList<>();
 
   private DocumentElement(TagElement host) {
     this.host = host;
@@ -46,12 +48,12 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
 
   @Override
   public DocumentContent key(String key) {
-    return DocumentNode.capture(this).key(key);
+    return DocumentTree.of(this).key(key);
   }
 
   /// Adds `child` as the next child. Throws IllegalStateException for a void host.
   public DocumentElement child(DocumentContent child) {
-    return append(DocumentNode.capture(child));
+    return append(DocumentTree.capture(child));
   }
 
   /// Adds a text child, escaped on output.
@@ -62,7 +64,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
   /// Adds each child in order.
   public DocumentElement children(DocumentContent... children) {
     for (var child : children) {
-      append(DocumentNode.capture(child));
+      append(DocumentTree.capture(child));
     }
     return this;
   }
@@ -70,7 +72,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
   /// Adds each child in iteration order.
   public DocumentElement children(Collection<? extends DocumentContent> children) {
     for (var child : children) {
-      append(DocumentNode.capture(child));
+      append(DocumentTree.capture(child));
     }
     return this;
   }
@@ -81,8 +83,8 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
     return this;
   }
 
-  private DocumentElement append(DocumentNode child) {
-    AuthoringAccess.tag(host).requireChildren();
+  private DocumentElement append(Placement<DocumentContext, String> child) {
+    AuthoringAccess.get().tag(host).requireChildren();
     children.add(child);
     return this;
   }

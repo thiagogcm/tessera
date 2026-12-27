@@ -1,10 +1,10 @@
 package dev.nthings.tessera.internal.view;
 
-import dev.nthings.tessera.core.Location;
-import dev.nthings.tessera.core.SourceLocation;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import java.util.ArrayList;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;

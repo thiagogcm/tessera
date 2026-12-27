@@ -1,7 +1,8 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 /// The values of the design tokens, emitted as custom properties on `:root` in `@layer theme`.
 /// Immutable: start from [#defaults()] and override tokens with [#with(DesignToken, CssValue)],
 /// which returns a new theme, then pass it to `Compiler.withTheme` or `BrowserRoot.mount`. Both
-/// reject a theme whose text colors fall below WCAG AA contrast on their surfaces; see
-/// [#contrastDiagnostics()].
+/// reject a theme whose text colors fall below WCAG AA contrast on the surfaces built-in components
+/// draw them on, as `components.ThemeContrast` checks.
 ///
 /// ```java
 /// var theme = Theme.defaults()
@@ -26,6 +27,8 @@ public final class Theme {
 
   private record Entry(DesignToken<?> token, CssValue value) {}
 
+  private record Contrast(List<ContrastPair> pairs, List<Diagnostic> failures) {}
+
   static {
     CssAccess.register(new CssCollection());
   }
@@ -34,9 +37,8 @@ public final class Theme {
 
   private final Map<String, Entry> entries;
 
-  /// [#contrastDiagnostics()], computed on first use. The theme is immutable, so a race computes
-  /// the same immutable list twice at worst.
-  private volatile @Nullable List<Diagnostic> contrast;
+  /// The last contrast check of this theme. A race computes the same immutable list twice at worst.
+  private volatile @Nullable Contrast contrast;
 
   private Theme(Map<String, Entry> entries) {
     this.entries = entries;
@@ -67,31 +69,20 @@ public final class Theme {
     return new Theme(next);
   }
 
-  /// The WCAG AA contrast failures of this theme as `theme-contrast` diagnostics, empty when the
-  /// theme passes. Checks every text and surface pair that built-in components draw from color
-  /// tokens, such as [Tokens#TEXT_MUTED] on [Tokens#SURFACE_SUBTLE] or a [Tone]'s label on its
-  /// solid fill, against 4.5:1 in both the light and the dark color scheme. Token aliases,
-  /// `light-dark()`, `sameHue`, `color-mix()` and `contrast-color()` resolve statically; a pair is
-  /// skipped when a color depends on the page, such as `currentColor`, a token this theme does not
-  /// define, or a cycle of token aliases. Each backend rejects a theme with diagnostics where it
-  /// accepts the theme: `Compiler.withTheme` and `BrowserRoot.mount`. The theme computes them once.
-  public List<Diagnostic> contrastDiagnostics() {
-    var computed = contrast;
-    if (computed == null) {
-      computed = ThemeContrast.diagnostics(this);
-      contrast = computed;
+  /// The WCAG AA contrast failures of this theme over `pairs`, checked once: the theme is
+  /// immutable, and one catalogue describes every pair the library draws.
+  List<Diagnostic> contrast(List<ContrastPair> pairs) {
+    var checked = contrast;
+    if (checked == null || checked.pairs() != pairs) {
+      checked = new Contrast(pairs, ContrastCheck.diagnostics(this, pairs));
+      contrast = checked;
     }
-    return computed;
+    return checked.failures();
   }
 
   /// Emit the entire theme on one element, including aliases and density-dependent lengths.
   void emitTokens(Declarations style) {
-    var failures = contrastDiagnostics();
-    if (!failures.isEmpty()) {
-      var report = new StringBuilder("Theme fails WCAG AA text contrast:");
-      failures.forEach(failure -> report.append('\n').append(failure.format()));
-      throw new IllegalArgumentException(report.toString());
-    }
+    style.use(this);
     entries.forEach(
         (name, entry) -> style.customProperty(CustomProperty.named(name), entry.value()));
   }

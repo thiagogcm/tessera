@@ -116,6 +116,22 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("authored CSS cannot close the inline style element early")
+  void inlineStylesheetStaysInsideOneStyleElement() {
+    var css = "p::before { content: \"</STYLE><script>alert(1)</script>\"; }";
+    var compiled =
+        Compiler.forPage()
+            .withDocumentStyles(sheet -> sheet.stylesheet(css))
+            .compile(PageDocument.of("Page", main(p("Hello"))));
+    var page = RenderedPage.of(compiled);
+
+    assertThat(page.elements("head > style")).hasSize(1);
+    assertThat(page.element("head > style").data())
+        .contains("content: \"<\\/STYLE><script>alert(1)</script>\"");
+    assertThat(page.elements("script")).isEmpty();
+  }
+
+  @Test
   @DisplayName("external output links one stylesheet asset under the base, without its slash")
   void externalOutputLinksTheStylesheetAsset() {
     var compiled =
@@ -310,6 +326,23 @@ class PageOutputTest {
   }
 
   @Test
+  @DisplayName("only a script that blocks rendering holds the first paint, under either output")
+  void blocksRenderingOnRequest() {
+    var scripts =
+        withScripts(PageScript.of("late", WIDGET), PageScript.of("early", WIDGET).blockingRender());
+    for (var mode : List.of(OutputMode.inline(), OutputMode.external("/assets"))) {
+      var modules =
+          RenderedPage.of(Compiler.forPage().withOutputMode(mode).compile(scripts))
+              .elements("script[type=module]");
+
+      assertThat(modules.eachAttr("blocking")).containsExactly("render");
+      assertThat(modules)
+          .extracting(module -> module.hasAttr("async"))
+          .containsExactly(false, true);
+    }
+  }
+
+  @Test
   @DisplayName("an inline page script cannot close its script element early")
   void inlinePageScriptKeepsItsBodyInsideOneScriptElement() {
     var module = "document.body.innerHTML = '<script></script><b>x</b>';";
@@ -347,6 +380,26 @@ class PageOutputTest {
     var page = RenderedPage.of(PageDocument.of("Styled", styled));
 
     assertThat(page.element("style[data-own]").data()).isEqualTo(css);
+  }
+
+  @Test
+  @DisplayName("style text stays intact when a closing sequence spans a fragment")
+  void styleTextAcrossFragments() {
+    DocumentComponent styled =
+        context -> {
+          context.contributeHead(
+              el(HtmlTag.STYLE)
+                  .attr("data-own", "")
+                  .text("p::after{content:\"</St")
+                  .child(Elements.fragment(Elements.text("Yl")))
+                  .text("e>\"}"));
+          return main().child(p().text("Body"));
+        };
+
+    var page = RenderedPage.of(PageDocument.of("Styled", styled));
+
+    assertThat(page.element("style[data-own]").data())
+        .isEqualTo("p::after{content:\"<\\/StYle>\"}");
   }
 
   @ParameterizedTest

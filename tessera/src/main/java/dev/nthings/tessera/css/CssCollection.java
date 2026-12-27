@@ -1,7 +1,10 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
@@ -11,28 +14,28 @@ import org.jspecify.annotations.Nullable;
 final class CssCollection extends CssAccess {
 
   @Override
-  public @Nullable Body element(Declarations style, Consumer<String> keyframes) {
-    return body(style::writeBody, keyframes);
+  public @Nullable Body element(Declarations style, Uses uses) {
+    return body(style::writeBody, uses);
   }
 
   @Override
-  public ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes) {
+  public ScopeRules scope(ScopeBlock configure, Uses uses) {
     var scope = new ScopeStyle();
     configure.configure(scope);
-    return new ScopeRules(body(scope::write, keyframes), scope.placesRoot(), scope.placesContent());
+    return new ScopeRules(body(scope::write, uses), scope.placesRoot(), scope.placesContent());
   }
 
   @Override
-  public @Nullable Body document(ScopeBlock configure, Consumer<String> keyframes) {
+  public @Nullable Body document(ScopeBlock configure, Uses uses) {
     var document = ScopeStyle.document();
     configure.configure(document);
-    return body(document::write, keyframes);
+    return body(document::write, uses);
   }
 
   /// The body `styles` writes, or null when it writes nothing. The hash and the text come from the
   /// same walk, so equal hashes mean equal text.
-  private static @Nullable Body body(Consumer<CssSink> styles, Consumer<String> keyframes) {
-    var hash = new CssSink.Hash(keyframes);
+  private static @Nullable Body body(Consumer<CssSink> styles, Uses uses) {
+    var hash = new CssSink.Hash(uses);
     styles.accept(hash);
     if (hash.isEmpty()) {
       return null;
@@ -44,6 +47,11 @@ final class CssCollection extends CssAccess {
           styles.accept(text);
           return text.toString();
         });
+  }
+
+  @Override
+  public List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs) {
+    return theme.contrast(pairs);
   }
 
   @Override

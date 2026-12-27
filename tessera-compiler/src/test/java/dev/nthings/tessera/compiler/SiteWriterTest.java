@@ -6,6 +6,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.nthings.tessera.asset.Asset;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +24,7 @@ class SiteWriterTest {
   @TempDir private Path out;
 
   @Test
-  @DisplayName("every page and file lands at its URL path with its exact bytes, and nothing else")
+  @DisplayName("every page and file lands at its URL path with its exact bytes, beside the marker")
   void writesEveryPageAndFileAtItsUrlPath() throws IOException {
     var site =
         Compiler.forSite().compile(docsSite().withBaseUrl(URI.create("https://example.com")));
@@ -44,9 +45,10 @@ class SiteWriterTest {
     site.assets()
         .forEach((path, file) ->
             assertThat(root.resolve(path.substring(1))).hasBinaryContent(file.content()));
+    assertThat(root.resolve(".tessera-site")).isRegularFile();
     try (var written = Files.walk(root)) {
       assertThat(written.filter(Files::isRegularFile))
-          .hasSize(site.pages().size() + site.assets().size());
+          .hasSize(site.pages().size() + site.assets().size() + 1);
     }
   }
 
@@ -66,18 +68,61 @@ class SiteWriterTest {
   @DisplayName(
       "files and directories left by an earlier build are replaced, top-level dot entries kept")
   void deletesStaleOutput() throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    SiteWriter.writeToDirectory(site, out);
     Files.createDirectories(out.resolve("old/nested"));
     Files.writeString(out.resolve("old/nested/page.html"), "stale");
     Files.writeString(out.resolve("removed.html"), "stale");
     Files.writeString(out.resolve("index.html"), "stale");
     Files.createDirectories(out.resolve(".git"));
     Files.writeString(out.resolve(".git/HEAD"), "ref");
-    var site = Compiler.forSite().compile(docsSite());
 
     SiteWriter.writeToDirectory(site, out);
 
     assertThat(out.resolve("old")).doesNotExist();
     assertThat(out.resolve("removed.html")).doesNotExist();
+    assertThat(out.resolve(".git/HEAD")).hasContent("ref");
+    assertThat(out.resolve("index.html")).hasContent(site.pages().get("/"));
+  }
+
+  @Test
+  @DisplayName("a directory holding files of another origin is refused and left untouched")
+  void refusesToReplaceUnmarkedFiles() throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    Files.writeString(out.resolve("notes.txt"), "mine");
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> SiteWriter.writeToDirectory(site, out))
+        .withMessageContaining(out.getFileName().toString())
+        .withMessageContaining("PRESERVE");
+
+    try (var entries = Files.list(out)) {
+      assertThat(entries).containsExactly(out.resolve("notes.txt"));
+    }
+    assertThat(out.resolve("notes.txt")).hasContent("mine");
+  }
+
+  @Test
+  @DisplayName("preserving another origin's files does not let a later build replace them")
+  void preservingDoesNotClaimTheDirectory() throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    Files.writeString(out.resolve("notes.txt"), "mine");
+    SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> SiteWriter.writeToDirectory(site, out));
+    assertThat(out.resolve("notes.txt")).hasContent("mine");
+  }
+
+  @Test
+  @DisplayName("a directory holding only dot entries, such as a fresh checkout, is published into")
+  void publishesBesideDotEntries() throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    Files.createDirectories(out.resolve(".git"));
+    Files.writeString(out.resolve(".git/HEAD"), "ref");
+
+    SiteWriter.writeToDirectory(site, out);
+    SiteWriter.writeToDirectory(site, out);
+
     assertThat(out.resolve(".git/HEAD")).hasContent("ref");
     assertThat(out.resolve("index.html")).hasContent(site.pages().get("/"));
   }

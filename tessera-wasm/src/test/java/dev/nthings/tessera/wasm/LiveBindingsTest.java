@@ -6,10 +6,11 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
-import dev.nthings.tessera.core.Diagnostic;
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.view.ViewException;
@@ -29,8 +30,13 @@ class LiveBindingsTest {
 
   /// Renders `content` as a mounted view with page-level ids, outside a browser.
   private static ViewSnapshot<LiveBehavior> render(LiveContent content) {
-    return ViewRenderer.render(
-        _ -> LiveTree.capture(content), "", new StyleSheet(), base -> base, LiveBehavior::validate);
+    return ViewRenderer.<LiveContext, LiveBehavior>render(
+        _ -> LiveTree.capture(content),
+        "",
+        new StyleSheet(),
+        base -> new RootContext(base, null),
+        LiveBehavior::validate,
+        ThemeContrast::check);
   }
 
   /// The rules a render of `content` reports; fails if it renders.
@@ -41,6 +47,10 @@ class LiveBindingsTest {
       return failure.diagnostics().stream().map(Diagnostic::rule).toList();
     }
     throw new AssertionError("Expected reported diagnostics but the render succeeded");
+  }
+
+  private static LiveElement labelled(LiveElement control) {
+    return LiveElement.of(Elements.label()).text("Field").child(control);
   }
 
   static Stream<Arguments> incompatibleHosts() {
@@ -84,7 +94,7 @@ class LiveBindingsTest {
   @MethodSource("incompatibleHosts")
   @DisplayName("controlled properties on an incompatible native host are reported")
   void controlledPropertiesRejectIncompatibleHosts(LiveElement control, String rule) {
-    assertThat(rules(control)).containsExactly(rule);
+    assertThat(rules(labelled(control))).containsExactly(rule);
   }
 
   static Stream<LiveElement> compatibleHosts() {
@@ -101,7 +111,7 @@ class LiveBindingsTest {
   @MethodSource("compatibleHosts")
   @DisplayName("controlled properties on a compatible native host render")
   void controlledPropertiesRenderOnCompatibleHosts(LiveElement control) {
-    render(control);
+    render(labelled(control));
   }
 
   @Test

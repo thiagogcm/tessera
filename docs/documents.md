@@ -131,7 +131,15 @@ DocumentComponent widget =
     };
 ```
 
-Each page emits a script ID once. Repeated registrations must have identical source and ordered imports, or compilation reports `page-script-conflict`. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
+Each page emits a script ID once. Repeated registrations must have identical source, ordered imports, and timing, or compilation reports `page-script-conflict`. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
+
+A page script runs after the page is parsed and does not delay painting. For a script that decides how the whole page looks, such as one that restores a saved preference, use `blockingRender()`:
+
+```java
+context.contributeScript(PageScript.of("text-size", moduleSource).blockingRender());
+```
+
+The page then waits for that script before its first paint. The script can run before the body is parsed, so wait for `DOMContentLoaded` to read elements. Keep it small, and use it rarely: a slow one leaves the page blank.
 
 How scripts are packaged (embedded or external hashed files) is governed by the [output mode](sites.md#choose-an-output-mode).
 
@@ -162,4 +170,4 @@ For generated files, use `ScriptModule.of("charts", "/main.mjs", files)` with a 
 - A vendored module that imports another vendored module by name works when the page script declares both, since the import map covers every module on the page.
 - Under inline output, the import map holds each module as `data:` URLs. Name every file the module loads with a literal, as in `import("./chunk.js")` or `new URL("./image.wasm", import.meta.url)`; a computed path reports `unembeddable-module`. A worker cannot import other files of the module, so bundle it as one file.
 - Two different sources under one name on one page report `script-module-conflict`. Pages of a site may use different sources under the same name.
-- On a page with a [browser bundle](browser-rendering.md) under external output, the deployment `Content-Security-Policy` allows the inline import map by its SHA-256 hash, as it does the script that restores a saved `ColorSchemeToggle` choice.
+- On a page with a [browser bundle](browser-rendering.md) under external output, the deployment `Content-Security-Policy` allows the inline import map by its SHA-256 hash.

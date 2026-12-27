@@ -90,8 +90,8 @@ public final class Keyframes {
     return new Keyframes(name, next);
   }
 
-  /// Mirrors all offsets around 50% for a return journey with its own timing. Use a distinct
-  /// name so that both directions can be registered together.
+  /// Mirrors all offsets around 50% for a return journey with its own timing. Use a distinct name
+  /// so that both directions can be registered together.
   public Keyframes reversed(String newName) {
     if (name.equals(newName)) {
       throw new IllegalArgumentException("Reversed keyframes need a different name");

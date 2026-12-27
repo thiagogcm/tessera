@@ -89,6 +89,12 @@ public final class TagElement
   }
 
   @Override
+  public TagElement styles(StyleBlock block) {
+    block.configure(data.style);
+    return this;
+  }
+
+  @Override
   public TagElement self() {
     return this;
   }

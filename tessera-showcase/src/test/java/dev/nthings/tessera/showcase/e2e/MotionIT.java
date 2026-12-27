@@ -33,6 +33,31 @@ class MotionIT {
       List.of("Fade in", "Fade up", "Scale in", "Slide in", "Item 1", "Item 8");
 
   @BrowserTest
+  @DisplayName("the landing starts at the top of the jump while the fade spans both steps")
+  void sequence(Session session) {
+    session.open("/motion/");
+    var jump = session.button("Lift and land");
+    var sample =
+        jump.evaluate(
+            """
+            el => {
+              el.focus();
+              const animations = el.getAnimations();
+              for (const a of animations) {
+                a.pause();
+                a.currentTime = 300;
+              }
+              const style = getComputedStyle(el);
+              return [animations.length, new DOMMatrix(style.transform).m42, +style.opacity];
+            }
+            """);
+    assertThat(sample).isEqualTo(List.of(3, -12, 0.7));
+    session.reducedMotion();
+    Session.waitUntil(jump, "el => el.getAnimations().length === 0");
+    assertThat(opacity(jump)).isEqualTo(1);
+  }
+
+  @BrowserTest
   @DisplayName("with reduced motion, opening and toggling controls moves nothing")
   void reducedMotionMovesNothing(Session session) {
     var page = session.page();

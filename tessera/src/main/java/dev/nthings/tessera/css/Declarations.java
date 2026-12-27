@@ -220,11 +220,8 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     };
   }
 
-  /// Records `animation`'s keyframes for registration and writes it under [Media#MOTION_SAFE].
-  Declarations animate(Animation animation) {
-    keyframes.add(animation.keyframes().rule());
-    animation.writeTo(nested(Media.MOTION_SAFE));
-    return this;
+  void register(Keyframes frames) {
+    keyframes.add(frames.rule());
   }
 
   /// Compiler-facing: sets `view-transition-name` to `name` and, when `transitionClass` is not

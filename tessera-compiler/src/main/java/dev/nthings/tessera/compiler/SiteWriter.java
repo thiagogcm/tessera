@@ -16,14 +16,20 @@ import java.util.List;
 import java.util.Objects;
 
 /// Publishes a complete site on disk. Use a dedicated directory and a single writer per site.
+///
+/// The writer leaves a `.tessera-site` file in each directory whose files are all its own, and
+/// replaces the contents of no other directory.
 public final class SiteWriter {
+  private static final String MARKER = ".tessera-site";
+
   private SiteWriter() {}
 
   /// How to handle files outside the new build.
   public enum Cleanup {
-    /// Remove stale output, keeping top-level dot entries such as `.git`.
+    /// Remove stale output, keeping top-level dot entries such as `.git`. The directory must be
+    /// new, hold only dot entries, or have been published by this writer.
     REPLACE,
-    /// Also retain other files. A file/directory conflict aborts publication.
+    /// Also retain other files, in any directory. A file/directory conflict aborts publication.
     PRESERVE
   }
 
@@ -35,6 +41,10 @@ public final class SiteWriter {
   /// Stages the complete tree beside the destination before replacing it. Two atomic moves are
   /// needed for an existing directory, so readers may briefly see no directory. Restores the old
   /// tree if the second move fails. Requires a filesystem supporting atomic directory moves.
+  ///
+  /// Throws IllegalArgumentException, leaving the directory as it was, if it is the root, home or
+  /// working directory or one of their parents, or if `cleanup` is [Cleanup#REPLACE] and it holds
+  /// files this writer did not publish.
   public static void writeToDirectory(CompiledSite site, Path outputDirectory, Cleanup cleanup) {
     Objects.requireNonNull(cleanup);
     var root = outputDirectory.toAbsolutePath().normalize();
@@ -47,11 +57,22 @@ public final class SiteWriter {
       if (existing && !Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
         throw new IllegalArgumentException("Expected a real output directory: " + target);
       }
+      var owned = !existing || isOwned(target);
+      if (!owned && cleanup == Cleanup.REPLACE) {
+        throw new IllegalArgumentException(
+            "Refusing to replace "
+                + target
+                + ": it holds files SiteWriter did not publish. Choose a new directory, empty this"
+                + " one, or pass Cleanup.PRESERVE to keep them");
+      }
       var work = Files.createTempDirectory(parent, ".tessera-");
       var backup = work.resolve("previous");
       try {
         var staged = Files.createDirectory(work.resolve("site"));
         writeSite(site, staged);
+        if (owned) {
+          Files.createFile(staged.resolve(MARKER));
+        }
         if (existing) {
           preserve(target, staged, cleanup);
           Files.move(target, backup, StandardCopyOption.ATOMIC_MOVE);
@@ -89,6 +110,17 @@ public final class SiteWriter {
     if (root.getParent() == null || home.startsWith(root) || working.startsWith(root)) {
       throw new IllegalArgumentException(
           "Refusing to replace " + root + ": choose a dedicated output directory");
+    }
+  }
+
+  /// Whether replacing the contents of `directory` can remove only earlier output: the marker says
+  /// so, or there is nothing to remove, as dot entries are kept.
+  private static boolean isOwned(Path directory) throws IOException {
+    if (Files.isRegularFile(directory.resolve(MARKER), LinkOption.NOFOLLOW_LINKS)) {
+      return true;
+    }
+    try (var entries = Files.list(directory)) {
+      return entries.allMatch(entry -> directory.relativize(entry).toString().startsWith("."));
     }
   }
 

@@ -11,9 +11,11 @@ import dev.nthings.tessera.css.Appearance;
 import dev.nthings.tessera.css.Background;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.ImageLayer;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Resize;
 import dev.nthings.tessera.css.State;
@@ -83,13 +85,15 @@ public final class Forms {
   }
 
   private static Background switchTrack(CssLength thumbX, DesignToken.Color trackColor) {
-    return new Background(
-        new Background.Dot(CssColor.white(), 80, 88),
-        thumbX,
-        CssLength.pct(50),
-        CssLength.rem(1.5),
-        CssLength.rem(1.5),
-        trackColor);
+    var thumb =
+        CssImage.radialGradient(
+            new CssImage.Stop(CssColor.white(), CssLength.pct(80)),
+            new CssImage.Stop(CssColor.transparent(), CssLength.pct(88)));
+    return Background.over(
+        trackColor,
+        ImageLayer.of(thumb)
+            .at(thumbX, CssLength.pct(50))
+            .size(CssLength.rem(1.5), CssLength.rem(1.5)));
   }
 
   /// Labelled switch row: the visible `label` names `switchInput`, a [#switchInput(String)] such as

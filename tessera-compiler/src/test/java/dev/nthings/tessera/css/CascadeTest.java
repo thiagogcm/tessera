@@ -112,7 +112,8 @@ class CascadeTest {
     assertThat(rule)
         .contains("transition-duration:var(--control-feedback-duration)")
         .contains("container:none / inline-size")
-        .doesNotContain("transition-behavior");
+        .contains("transition-behavior:normal")
+        .doesNotContain("allow-discrete");
     assertThat(CssBlocks.block(rule, MOTION_OK)).isEqualTo("animation:tessera-fade-in 200ms ease");
   }
 

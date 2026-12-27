@@ -22,6 +22,11 @@ class NavigationIT {
       """
       addEventListener('pagereveal', (event) => {
         window.revealedWithTransition = event.viewTransition !== null;
+        event.viewTransition?.ready.then(() => {
+          window.heroAnimations = document.getAnimations()
+            .filter(a => a.effect.pseudoElement?.includes('(docs-hero)'))
+            .map(a => [a.effect.pseudoElement, a.animationName, a.effect.getTiming().duration]);
+        });
       });
       """;
 
@@ -197,6 +202,23 @@ class NavigationIT {
     clickDocsCard(session);
     assertThat(page).hasURL(session.url("/docs/"));
     assertThat(revealedWithTransition(page)).as("forward").isTrue();
+    page.waitForFunction("() => window.heroAnimations !== undefined");
+    assertThat(
+            page.evaluate(
+                """
+                () => heroAnimations.some(([pseudo, , ms]) =>
+                  pseudo === '::view-transition-group(docs-hero)' && ms === 420)
+                """))
+        .as("native hero morph")
+        .isEqualTo(true);
+    assertThat(
+            page.evaluate(
+                """
+                () => heroAnimations.some(([pseudo, name, ms]) =>
+                  pseudo === '::view-transition-new(docs-hero)' && name === 'tessera-fade-in' && ms === 280)
+                """))
+        .as("incoming hero fade")
+        .isEqualTo(true);
 
     page.goBack();
     assertThat(page).hasURL(session.url("/"));

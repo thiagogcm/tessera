@@ -36,12 +36,22 @@ public abstract class CssAccess {
   /// rule they use.
   public abstract ScopeRules scope(ScopeBlock configure, Consumer<String> keyframes);
 
+  /// The rules `configure` writes for a whole document, or null when it writes none. `keyframes`
+  /// receives each `@keyframes` rule they use.
+  public abstract @Nullable Body document(ScopeBlock configure, Consumer<String> keyframes);
+
   public abstract String tokens(Theme theme);
 
   public abstract void writeLiveShape(
       Declarations live, Declarations into, Map<String, String> values, Consumer<String> register);
 
   public abstract boolean hasAspectRatio(Declarations style);
+
+  /// Whether an image with `style` stretches to a fixed ratio whatever the ratio of its file.
+  public abstract boolean stretchesToRatio(Declarations style);
+
+  /// Whether `style` writes a `::before` or `::after`, in any condition.
+  public abstract boolean hasGeneratedBox(Declarations style);
 
   /// Whether `style` lays out children on the columns of a content frame or one of its bands.
   public abstract boolean isContentFrame(Declarations style);

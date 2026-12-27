@@ -1,9 +1,12 @@
 package dev.nthings.tessera.internal.view;
 
 import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.Location;
+import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.view.LinkedNode.Tag;
@@ -272,6 +275,38 @@ public final class ViewValidation {
               + " prevent Cumulative Layout Shift (CLS)",
           "Set .dimensions(width, height) or a CSS aspect-ratio to reserve the image's layout"
               + " space, or call .unknownDimensions() when intrinsic dimensions are unavailable.");
+    }
+    if (CssAccess.get().hasGeneratedBox(style)) {
+      reporter.report(
+          location,
+          "image-generated-box",
+          "<img> has ::before or ::after styles, but browsers generate no such boxes for a loaded"
+              + " image, so nothing is painted",
+          "Put the image in an element such as div() and apply .before(...), .after(...),"
+              + " Layout.backdrop(...) or Layout.overlay(...) to that element.");
+    }
+  }
+
+  /// Checks a `<picture>` while the declarations of its `<img>` are at hand. The browser applies
+  /// them to the file of every `<source>`.
+  static void checkPicture(
+      Location picture, List<? extends Element> children, DiagnosticSink reporter) {
+    var tags =
+        children.stream()
+            .filter(TagHost.class::isInstance)
+            .map(child -> AuthoringAccess.tag(((TagHost) child).toTagElement()))
+            .toList();
+    if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
+        && tags.stream()
+            .anyMatch(
+                tag -> tag.tag == HtmlTag.IMG && CssAccess.get().stretchesToRatio(tag.style))) {
+      reporter.report(
+          picture,
+          "picture-ratio",
+          "The <img> of a <picture> with sources has a fixed CSS 'aspect-ratio', so the browser"
+              + " stretches every source that has another ratio",
+          "Set .dimensions(width, height) on the fallback image instead, so each source keeps its"
+              + " own ratio, or crop all of them to the ratio with .objectFit(ObjectFit.COVER).");
     }
   }
 

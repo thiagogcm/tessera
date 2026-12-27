@@ -1,6 +1,8 @@
 package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 
 /// A transition: the properties it animates, with a duration, an easing, whether discrete values
@@ -20,7 +22,25 @@ public record Transition(
     Easing easing,
     List<Animatable> properties,
     boolean allowDiscrete,
-    boolean motionSafe) {
+    boolean motionSafe,
+    CssDuration delay) {
+
+  private static final CssDuration IMMEDIATE = CssDuration.ms(0);
+
+  /// A transition without a delay.
+  public Transition(
+      CssDuration duration,
+      Easing easing,
+      List<Animatable> properties,
+      boolean allowDiscrete,
+      boolean motionSafe) {
+    this(duration, easing, properties, allowDiscrete, motionSafe, IMMEDIATE);
+  }
+
+  /// Waits for the given duration before changing these properties.
+  public Transition delay(CssDuration wait) {
+    return new Transition(duration, easing, properties, allowDiscrete, motionSafe, wait);
+  }
 
   public Transition {
     if (properties.isEmpty()) {
@@ -91,30 +111,72 @@ public record Transition(
   /// The same duration, easing, discrete and motion settings over `replacement` properties. Throws
   /// IllegalArgumentException if none are given.
   public Transition properties(Animatable... replacement) {
-    return new Transition(duration, easing, List.of(replacement), allowDiscrete, motionSafe);
+    return new Transition(duration, easing, List.of(replacement), allowDiscrete, motionSafe, delay);
   }
 
   /// Also transitions properties that switch between discrete values, such as `display`.
   public Transition allowingDiscrete() {
-    return new Transition(duration, easing, properties, true, motionSafe);
+    return new Transition(duration, easing, properties, true, motionSafe, delay);
   }
 
   /// The same transition, run only when the user has not asked for reduced motion: it is written
   /// under [Media#MOTION_SAFE], so with reduced motion the properties change at once.
   public Transition whenMotionSafe() {
-    return new Transition(duration, easing, properties, allowDiscrete, true);
+    return new Transition(duration, easing, properties, allowDiscrete, true, delay);
   }
 
-  /// Writes the transition declarations to `style`, under [Media#MOTION_SAFE] when the transition
-  /// is motion-safe; [Styled#transition(Transition)] calls it.
-  void writeTo(Declarations style) {
-    var target = motionSafe ? style.nested(Media.MOTION_SAFE) : style;
+  /// Keep plain feedback in both lists. CSS replaces whole longhands at the media boundary.
+  static void writeTo(Declarations style, Transition first, Transition... others) {
+    var all = new ArrayList<Transition>();
+    all.add(first);
+    all.addAll(List.of(others));
+    var seen = EnumSet.noneOf(Animatable.class);
+    for (var transition : all) {
+      for (var property : transition.properties) {
+        if (!seen.add(property)) {
+          throw new IllegalArgumentException("Duplicate transition property " + property.toCss());
+        }
+      }
+    }
+    var plain = all.stream().filter(t -> !t.motionSafe).toList();
+    if (!plain.isEmpty()) {
+      writeList(style, plain);
+    }
+    if (plain.size() != all.size()) {
+      writeList(style.nested(Media.MOTION_SAFE), all);
+    }
+  }
+
+  private static void writeList(Declarations target, List<Transition> transitions) {
+    var properties = new ArrayList<Animatable>();
+    var durations = new ArrayList<CssDuration>();
+    var easings = new ArrayList<Easing>();
+    var delays = new ArrayList<CssDuration>();
+    var behaviors = new ArrayList<String>();
+    for (var transition : transitions) {
+      properties.addAll(transition.properties);
+      // A single timing repeats for every property in its group.
+      int count = transitions.size() == 1 ? 1 : transition.properties.size();
+      for (int i = 0; i < count; i++) {
+        durations.add(transition.duration);
+        easings.add(transition.easing);
+        delays.add(transition.delay);
+        behaviors.add(transition.allowDiscrete ? "allow-discrete" : "normal");
+      }
+    }
     target
         .put(CssProperty.TRANSITION_PROPERTY, properties)
-        .put(CssProperty.TRANSITION_DURATION, duration)
-        .put(CssProperty.TRANSITION_TIMING_FUNCTION, easing);
-    if (allowDiscrete) {
-      target.put(CssProperty.TRANSITION_BEHAVIOR, "allow-discrete");
+        .put(CssProperty.TRANSITION_DURATION, durations)
+        .put(CssProperty.TRANSITION_TIMING_FUNCTION, easings);
+    // Written even at their initial values: another rule for the element, such as its resting style
+    // under a state, may set a delay or discrete behavior that would otherwise still apply.
+    if (delays.stream().allMatch(IMMEDIATE::equals)) {
+      target.put(CssProperty.TRANSITION_DELAY, IMMEDIATE);
+    } else {
+      target.put(CssProperty.TRANSITION_DELAY, delays);
     }
+    target.put(
+        CssProperty.TRANSITION_BEHAVIOR,
+        behaviors.contains("allow-discrete") ? String.join(", ", behaviors) : "normal");
   }
 }

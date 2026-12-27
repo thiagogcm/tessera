@@ -22,6 +22,11 @@ public record Shadow(
     CssColor color)
     implements CssValue {
 
+  /// A solid outer ring that takes no layout space. Place a smaller ring first to stack rings.
+  public static Shadow ring(CssLength width, CssColor color) {
+    return drop(CssLength.zero(), CssLength.zero(), width, color);
+  }
+
   /// A drop shadow without spread, as `0 <offsetY> <blur> <color>`.
   public static Shadow drop(CssLength offsetY, CssLength blur, CssColor color) {
     return new Shadow(false, CssLength.zero(), offsetY, blur, null, color);

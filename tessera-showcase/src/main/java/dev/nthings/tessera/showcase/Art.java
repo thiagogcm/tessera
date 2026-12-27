@@ -8,6 +8,7 @@ import java.util.Locale;
 final class Art {
 
   static final String DOCS_BANNER = "/assets/docs-banner.svg";
+  static final String DOCS_COMPACT = "/assets/docs-banner-compact.svg";
   static final String DOCS_SMALL = "/assets/docs-banner-small.svg";
   static final String MEDIA_BANNER = "/assets/media-card.svg";
 
@@ -20,6 +21,7 @@ final class Art {
     return List.of(
         Asset.text(COAST, coast(1080, 600)),
         Asset.text(COAST_SMALL, coast(540, 300)),
+        Asset.text(DOCS_COMPACT, compactBanner()),
         Asset.text(DOCS_SMALL, banner("Tessera docs", 480, 192)),
         Asset.text(DOCS_BANNER, banner("Tessera docs", 1200, 480)),
         Asset.text(MEDIA_BANNER, banner("Media card", 600, 240)));
@@ -57,6 +59,26 @@ final class Art {
           <path fill="#172741" d="M1080 352L850 367l-66 34-112-4-65 63-114 42-86 98h673z"/>
           <path fill="#31526d" d="M1080 482l-226-35-121 81-123 17-66 55h536z"/>
         </svg>
+        """;
+  }
+
+  /// The title wraps into two lines on the narrow cover.
+  private static String compactBanner() {
+    return openSvg(480, 320, 480, 320)
+        + """
+        <defs><linearGradient id="g" x2="1" y2="1">
+          <stop stop-color="#4338ca"/><stop offset="1" stop-color="#0e7490"/>
+        </linearGradient></defs>
+        <rect width="480" height="320" fill="url(#g)"/>
+        <g fill="white" opacity=".18" transform="rotate(18 400 100)">
+          <rect x="300" y="0" width="80" height="80" rx="15"/>
+          <rect x="395" y="0" width="80" height="80" rx="15"/>
+          <rect x="300" y="95" width="80" height="80" rx="15"/>
+          <rect x="395" y="95" width="80" height="80" rx="15"/>
+        </g>
+        <text x="35" y="190" font-family="system-ui" font-size="72" font-weight="700" fill="white">
+          Tessera<tspan x="35" dy="76">docs</tspan>
+        </text></svg>
         """;
   }
 

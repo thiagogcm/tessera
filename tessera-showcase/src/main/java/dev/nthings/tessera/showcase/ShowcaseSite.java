@@ -7,6 +7,11 @@ import dev.nthings.tessera.compiler.SitePreviewServer;
 import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.compiler.SourceTracking;
+import dev.nthings.tessera.css.Animation;
+import dev.nthings.tessera.css.CssDuration;
+import dev.nthings.tessera.css.Easing;
+import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.ViewTransition;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,6 +21,15 @@ import java.util.List;
 public final class ShowcaseSite {
 
   private ShowcaseSite() {}
+
+  /// Uses the same transition styles for the published site and browser tests.
+  public static Compiler compiler() {
+    var hero =
+        ViewTransition.forKey(OverviewPage.DOCS_HERO)
+            .timing(CssDuration.ms(420), Easing.easeInOut())
+            .incoming(Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut()));
+    return Compiler.forSite().withDocumentStyles(hero);
+  }
 
   /// Builds every page anew, so [SourceTracking] records the lines that built its elements.
   public static SiteDefinition createDefinition() {
@@ -93,7 +107,7 @@ public final class ShowcaseSite {
       return;
     }
 
-    var compiled = SourceTracking.run(tracking, () -> Compiler.forSite().compile(definition));
+    var compiled = SourceTracking.run(tracking, () -> compiler().compile(definition));
     SiteWriter.writeToDirectory(compiled, outputDir);
     System.out.println(
         "Compiled "

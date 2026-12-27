@@ -125,7 +125,7 @@ public final class StyleSheet {
   /// fresh `ScopeStyle` whose root is the `<html>` element. They stay outside every scope, in the
   /// base layer, so component and element styles win over them.
   public void registerDocument(ScopeBlock configure) {
-    var body = CssAccess.get().scope(configure, this::registerKeyframes).body();
+    var body = CssAccess.get().document(configure, this::registerKeyframes);
     if (body != null) {
       register("document-" + body.hash(), BASE, body.css());
     }
@@ -184,6 +184,16 @@ public final class StyleSheet {
           var previous = reused.get(key);
           return previous != null ? previous : new Rule(key, layer, text.get());
         });
+  }
+
+  /// Compiler-facing: the root-relative image URLs these rules load, each with the first rule that
+  /// names it. URLs in authored CSS text are not included.
+  public Map<String, Rule> imageUrls() {
+    var urls = new LinkedHashMap<String, Rule>();
+    for (var rule : rules.values()) {
+      CssUrls.rootRelative(rule.text()).forEach(url -> urls.putIfAbsent(url, rule));
+    }
+    return urls;
   }
 
   /// Compiler-facing: merges another stylesheet's rules into this one, keeping first-registration

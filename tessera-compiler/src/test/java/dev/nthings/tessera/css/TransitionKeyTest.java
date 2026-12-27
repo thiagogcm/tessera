@@ -1,4 +1,4 @@
-package dev.nthings.tessera.core;
+package dev.nthings.tessera.css;
 
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.main;

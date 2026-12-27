@@ -16,11 +16,11 @@ import static dev.nthings.tessera.support.SiteFixtures.stylesheetPath;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.Component;
-import dev.nthings.tessera.core.TransitionKey;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.support.CssBlocks;

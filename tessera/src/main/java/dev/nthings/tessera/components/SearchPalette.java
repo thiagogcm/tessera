@@ -103,8 +103,9 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   private @Nullable Slot<String> emptySlot;
   private @Nullable IntoElement footerContent;
 
-  /// Replaces the inside of each authored result link. Its title remains its accessible name.
-  /// Results fetched from an index use the browser renderer and can be styled via [#RESULT].
+  /// Replaces the inside of each authored result link. The title, description and badge remain its
+  /// accessible name, including those the slot omits. Results fetched from an index use the browser
+  /// renderer and can be styled via [#RESULT].
   public SearchPalette resultContent(Slot<Result> slot) {
     resultSlot = slot;
     return this;
@@ -410,7 +411,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     var anchor = a(item.href()).attr("class", "palette-item");
     if (resultSlot != null) {
       return anchor
-          .ariaLabel(item.title())
+          .ariaLabel(link.name())
           .attr("data-search-text", link.searchText())
           .child(resultSlot.render(new Result(link.group(), item)));
     }

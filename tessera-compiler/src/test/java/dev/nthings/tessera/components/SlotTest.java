@@ -112,6 +112,20 @@ class SlotTest {
   }
 
   @Test
+  void customResultsKeepTheDefaultName() {
+    var item = SearchPalette.Item.of("/coffee", "Coffee").description("Espresso").badge("New");
+    var page =
+        renderMain(
+            SearchPalette.of()
+                .item("Guides", item)
+                .resultContent(result -> span(result.item().title())));
+    assertThat(page.element(".palette-item"))
+        .hasAttribute("aria-label", "Coffee Espresso New")
+        .hasAttribute("data-search-text", "Guides Coffee Espresso New")
+        .hasText("Coffee");
+  }
+
+  @Test
   void unstyledChoicesAndDrawerKeepStructuralRules() {
     var drawer = Drawer.of("Menu").scopeId("side").unstyled().side(Drawer.Side.INLINE_START);
     var page =

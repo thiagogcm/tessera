@@ -59,4 +59,52 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
     }
     return new StyleReport(layerOrder, result);
   }
+
+  /// Prints each registration with its authoring site, nested selectors and removed declarations.
+  public String toText() {
+    var out = new StringBuilder(layerOrder).append('\n');
+    if (blocks.isEmpty()) {
+      return out.append("No matching style declarations.\n").toString();
+    }
+    for (var block : blocks) {
+      out.append('\n').append(block.layer()).append("  ").append(block.key());
+      var owner = block.owner().describe();
+      if (!owner.isEmpty()) {
+        out.append("  ").append(owner);
+      }
+      out.append('\n');
+      for (var rule : block.rules()) {
+        if (!rule.path().isEmpty()) {
+          out.append("  ").append(String.join("  /  ", rule.path())).append('\n');
+        }
+        if (rule.rawCss() != null) {
+          out.append("    trusted CSS  ").append(rule.rawCss()).append('\n');
+        }
+        for (var declaration : rule.declarations()) {
+          out.append("    ");
+          append(out, declaration, 1);
+        }
+      }
+    }
+    return out.toString();
+  }
+
+  private static void append(StringBuilder out, Declaration write, int depth) {
+    out.append(write.property()).append(": ").append(write.value());
+    if (write.source() != null) {
+      out.append("  at ").append(write.source());
+    }
+    out.append('\n');
+    for (var old : write.replaced()) {
+      out.append("    ").append("  ".repeat(depth));
+      if (!old.property().equals(write.property())) {
+        out.append("cleared ");
+      } else if (old.value().equals(write.value())) {
+        out.append("repeated ");
+      } else {
+        out.append("replaced ");
+      }
+      append(out, old, depth + 1);
+    }
+  }
 }

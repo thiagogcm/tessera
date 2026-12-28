@@ -49,6 +49,7 @@ class StyleReportTest {
     assertThat(first.replaced()).extracting(Declaration::value).containsExactly("400");
     assertThat(second.replaced()).isEmpty();
     assertThat(report.overrides().blocks()).containsExactly(blocks.getFirst());
+    assertThat(report.toText()).containsOnlyOnce("replaced font-weight: 400");
     var css = compiler.compile(PageDocument.of("Page", main(p("Third").fontWeight(700)))).css();
     assertThat(css).contains("." + key + "{font-weight:700}");
   }
@@ -64,6 +65,12 @@ class StyleReportTest {
               return PageDocument.of(
                   "Page", main(Button.of("Save").unstyled().styles(recipe.defaults())));
             });
+    assertThat(report.overrides().toText())
+        .containsSubsequence(
+            "utilities  u-",
+            "<button>",
+            "padding-block: 9px  at StyleReportTest.java:",
+            "cleared padding-block-start: 6px  at StyleReportTest.java:");
     var match = report.forProperty("padding-block-start").blocks().getFirst();
     assertThat(match.owner().tag()).isEqualTo("button");
     var emitted = match.rules().getFirst().declarations().getFirst();

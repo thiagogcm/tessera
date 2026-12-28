@@ -56,6 +56,11 @@ demo port="8080":
 explain route:
     {{mvn}} -q compile exec:java -Dexec.args="--explain {{route}}"
 
+# Inspect a route's styles. Filter with --property <name>, --key <class or scope>, --overrides.
+[group('build')]
+styles route *filters:
+    {{mvn}} -q compile exec:java -Dexec.args={{quote("--styles " + route + " " + filters)}}
+
 # Remove Maven build outputs.
 [group('build')]
 clean:

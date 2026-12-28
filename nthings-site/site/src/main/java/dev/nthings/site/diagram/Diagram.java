@@ -486,7 +486,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
         .select(":scope .label", s -> s.fill(Tokens.TEXT_MUTED))
         .select(":scope .caption", s -> s.fill(Tokens.TEXT_MUTED).fontWeight(680))
         .select(":scope .wire", s -> s.stroke(Look.TRACE).strokeWidth(px(2)))
-        .select(":scope .dashed", s -> s.strokeDashes(px(6), px(4)))
+        .select(":scope .dashed", s -> s.strokeDashes(6, 4))
         .select(":scope .life", s -> s.stroke(Tokens.BORDER_SUBTLE).strokeWidth(px(2)))
         .select(":scope .pad", s -> s.fill(Look.PAD))
         .select(":scope .gap", s -> s.fill(Tokens.SURFACE_CANVAS))
@@ -498,7 +498,7 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
             s -> s.fill(Tokens.SURFACE_SUBTLE).stroke(Look.TRACE).strokeWidth(px(1)))
         .select(
             ":scope .group",
-            s -> s.fillNone().stroke(Look.TRACE).strokeWidth(px(1.5)).strokeDashes(px(3), px(5)))
+            s -> s.fillNone().stroke(Look.TRACE).strokeWidth(px(1.5)).strokeDashes(3, 5))
         .select(":scope ol", s -> s.hidden())
         // Pointing at a part lights the wires that reach it.
         .select(":scope .node:hover :is(.body,.ring,.note)", s -> s.stroke(Look.SIGNAL_LINE));

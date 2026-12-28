@@ -50,8 +50,8 @@ public record Board(
 
   private static final Keyframes PULSE =
       Keyframes.named("board-pulse")
-          .start(s -> s.strokeDashOffset(px(40)))
-          .end(s -> s.strokeDashOffset(px(-900)));
+          .start(s -> s.strokeDashOffset(40))
+          .end(s -> s.strokeDashOffset(-900));
 
   @Override
   public String scopeName() {
@@ -258,8 +258,8 @@ public record Board(
                 s.stroke(Look.SIGNAL)
                     .strokeWidth(px(7))
                     .opacity(0)
-                    .strokeDashes(px(40), px(900))
-                    .strokeDashOffset(px(40)))
+                    .strokeDashes(40, 900)
+                    .strokeDashOffset(40))
         .select(":scope .parts", s -> s.listStyleNone().mt(rem(0)))
         .select(":scope .part", s -> s.relative().ps(px(40)).ms(px(16)).pt(rem(1)))
         .select(
@@ -306,13 +306,12 @@ public record Board(
         .select(":scope .body:has(a:hover, a:focus-visible)", s -> s.borderColor(Look.SIGNAL_LINE))
         .select(
             ":scope .part:has(a:hover, a:focus-visible) .glow",
-            s -> s.opacity(1).strokeDashes(px(900), zero()))
+            s -> s.opacity(1).strokeDashes(900, 0))
         .on(FRAME.atLeast(WIDE), wide -> wide(wide));
     for (var net = 0; net < parts.size() + pages.size(); net++) {
       var on = ":scope:has(.part[data-net=\"" + net + "\"] a:is(:hover, :focus-visible))";
       scope.select(
-          on + " .bus[data-net=\"" + net + "\"] .glow",
-          s -> s.opacity(1).strokeDashes(px(900), zero()));
+          on + " .bus[data-net=\"" + net + "\"] .glow", s -> s.opacity(1).strokeDashes(900, 0));
     }
   }
 

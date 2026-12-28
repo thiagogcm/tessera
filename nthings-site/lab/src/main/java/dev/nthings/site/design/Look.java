@@ -181,7 +181,7 @@ public final class Look {
                 .on(Media.MOTION_SAFE, m -> m.scrollBehaviorSmooth()))
         .select("body", s -> s.minBlockSize(CssLength.dvh(100)).flex().flexCol())
         // The scheme changes along a diagonal, like the edge of a mask pulled off a board.
-        .viewTransition(
+        .styles(
             ViewTransition.root()
                 .during("color-scheme")
                 .backdrop(SIGNAL)

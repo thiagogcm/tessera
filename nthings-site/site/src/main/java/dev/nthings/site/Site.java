@@ -11,6 +11,7 @@ import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.publish.SiteWriter;
@@ -102,13 +103,10 @@ public final class Site {
             .withFonts(fonts())
             .withIcon(icon())
             .withDynamicRoutes("/api/confluence-adf.json");
+    ScopeBlock base = Look::document;
     return Compiler.forSite()
         .withTheme(Look.theme())
-        .withDocumentStyles(document -> {
-          Look.document(document);
-          Symbols.document(document);
-          Reading.document(document);
-        })
+        .withDocumentStyles(base.andThen(Symbols::document).andThen(Reading::document))
         .compile(site);
   }
 

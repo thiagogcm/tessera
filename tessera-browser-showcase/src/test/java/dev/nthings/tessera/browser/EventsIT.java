@@ -85,6 +85,27 @@ class EventsIT {
     session.assertList("Event log", "50,25", "released", "released");
   }
 
+  @BothEngines
+  void latestPreviewPaintsOnceWithoutRendering(Session session) {
+    session.open("/events/");
+    var plot = session.page().locator("svg[aria-label='Pointer coordinates']");
+    assertThat(plot).hasAttribute("data-width", "200");
+    var render = plot.getAttribute("data-render");
+    plot.evaluate(
+        "el => [12,24,36].forEach(clientX => el.dispatchEvent(new"
+            + " PointerEvent('pointermove',{clientX})))");
+    assertThat(plot).hasCSS("--sample", "36");
+    assertThat(plot).hasCSS("--paints", "1");
+    assertThat(plot).hasAttribute("data-render", render);
+    plot.evaluate(
+        "el => {el.dispatchEvent(new PointerEvent('pointermove',{clientX:42}));"
+            + " el.dispatchEvent(new PointerEvent('pointerleave'));"
+            + " el.setAttribute('width','150')}");
+    assertThat(plot).hasAttribute("data-width", "150");
+    assertThat(plot).hasCSS("--sample", "");
+    assertThat(plot).hasCSS("--paints", "1");
+  }
+
   @Chromium
   @DisplayName("a one-shot listener fires once until a render binds it again")
   void oneShotListenersFireOnce(Session session) {

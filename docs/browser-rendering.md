@@ -148,6 +148,14 @@ Call `root.invalidate()` after mutating application state. Multiple invalidation
 
 `root.update(Runnable)` wraps a state mutation and invalidates the root, even when the mutation throws part-way, so whatever it changed still renders. Once `root.close()` runs, the wrapper becomes a no-op so late callbacks never touch a disposed root.
 
+For transient feedback, retain one `var preview = services.previewFrame()` per gesture.
+Copy the coordinates synchronously, then call
+`preview.submit(() -> services.previewNumber(plot, cursor, fraction))`. Only the latest task
+paints each frame. Read the dedicated CSS variable with `CssNumber.property(cursor)` and give
+it a stylesheet default. On release or cancellation call `preview.cancel()` and
+`services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
+Preview tasks share the frame queue and owner lifetime without requesting a render.
+
 State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 
 A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.

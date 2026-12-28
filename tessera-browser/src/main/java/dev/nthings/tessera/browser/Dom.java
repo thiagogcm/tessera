@@ -62,6 +62,13 @@ final class Dom {
       value = "node.style.setProperty(name, value);")
   static native void setStyleProperty(JSObject node, String name, String value);
 
+  // Let CSSOM convert the number directly, preserving subpixel precision during a drag.
+  @JS.Coerce
+  @JS(
+      args = {"node", "name", "value"},
+      value = "node.style.setProperty(name, String(value));")
+  static native void setStyleNumber(JSObject node, String name, double value);
+
   @JS.Coerce
   @JS(
       args = {"node", "name"},

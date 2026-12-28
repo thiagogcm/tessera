@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.css.CustomProperty;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 import org.graalvm.webimage.api.JSValue;
+import org.jspecify.annotations.Nullable;
 
 /// Browser services bound to one owner: a mounted root, from [BrowserRoot#services()], or one of
 /// its effects, from [Effect#start(BrowserServices)].
@@ -23,9 +25,10 @@ import org.graalvm.webimage.api.JSValue;
 /// the element does not support, such as showing a `<div>` without `popover` as a popover.
 ///
 /// Scheduled callbacks and request completions run only while the owner is active, then invalidate
-/// the root, like [BrowserRoot#update(Runnable)]; [#afterRender(Runnable)] tasks do not invalidate
-/// it again. Disposing the owner, by closing the root or removing the effect, runs its
-/// [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its requests.
+/// the root, like [BrowserRoot#update(Runnable)]; [#previewFrame()] and [#afterRender(Runnable)]
+/// tasks do not invalidate it again. Disposing the owner, by closing the root or removing the
+/// effect, runs its [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its
+/// requests.
 public final class BrowserServices {
   private final BrowserRoot root;
   private final List<Runnable> cleanups = new ArrayList<>();
@@ -79,6 +82,74 @@ public final class BrowserServices {
   public Cancellable frame(Runnable task) {
     var update = root.update(task);
     return start(handle -> root.frame(() -> handle.complete(update)));
+  }
+
+  /// A reusable slot for visual feedback. Keep one per independent gesture or overlay.
+  public PreviewFrame previewFrame() {
+    return new PreviewFrame();
+  }
+
+  /// A pending paint, cancelled on owner disposal. Unlike [BrowserServices#frame(Runnable)],
+  /// submitting a preview does not request a render. Capture sample values in the task, never the
+  /// native event.
+  public final class PreviewFrame implements Cancellable {
+    private @Nullable Cancellable pending;
+    private Runnable paint = NO_CLEANUP;
+
+    private PreviewFrame() {}
+
+    /// Replaces any pending paint. A submission during paint runs on the next frame.
+    public void submit(Runnable latest) {
+      if (disposed || root.closed()) {
+        return;
+      }
+      paint = latest;
+      if (pending == null) {
+        pending =
+            start(handle -> {
+              var cancel = root.frame(() -> handle.complete(this::flush));
+              return () -> {
+                cancel.run();
+                reset();
+              };
+            });
+      }
+    }
+
+    private void flush() {
+      var next = paint;
+      reset();
+      next.run();
+    }
+
+    private void reset() {
+      pending = null;
+      paint = NO_CLEANUP;
+    }
+
+    /// Discards the pending paint. This slot can be reused.
+    @Override
+    public void cancel() {
+      if (pending != null) {
+        pending.cancel();
+      }
+    }
+  }
+
+  /// Writes a finite unitless number to a dedicated preview property on a committed element. Give
+  /// it a stylesheet default and consume it with [dev.nthings.tessera.css.CssNumber#property]. Keep
+  /// it separate from declarative live styles. The override lasts until cleared or the node is
+  /// replaced.
+  public void previewNumber(ElementRef element, CustomProperty property, double number) {
+    if (!Double.isFinite(number)) {
+      throw new IllegalArgumentException("Preview number must be finite");
+    }
+    Dom.setStyleNumber(root.resolve(element), property.toCss(), number);
+  }
+
+  /// Restores the stylesheet default after a gesture completes or is cancelled.
+  public void clearPreview(ElementRef element, CustomProperty property) {
+    Dom.removeStyleProperty(root.resolve(element), property.toCss());
   }
 
   /// Runs `task` once after the next committed render, when the committed tree contains the

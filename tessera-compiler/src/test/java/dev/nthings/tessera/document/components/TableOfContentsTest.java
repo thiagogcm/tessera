@@ -69,6 +69,24 @@ class TableOfContentsTest {
   }
 
   @Test
+  void fixedAndAutomaticOutlinesCanShareATitleWithDistinctLandmarkNames() {
+    var heading = new OutlineHeading(ElementRef.page("intro"), "Introduction", 2);
+    var page =
+        renderDocumentMain(
+            TableOfContents.of("On this page").label("On this page, compact").initiallyCollapsed(),
+            outlined(heading),
+            TableOfContents.of("On this page")
+                .headings(List.of(heading))
+                .label("On this page, sidebar"));
+
+    for (var label : List.of("On this page, compact", "On this page, sidebar")) {
+      var nav = page.element("nav[aria-label='" + label + "']");
+      assertThat(nav.select("summary").text()).isEqualTo("On this page");
+      assertThat(outline(page, nav)).containsExactly("2 Introduction -> Introduction");
+    }
+  }
+
+  @Test
   @DisplayName("a heading whose target is never bound is reported on its link")
   void rejectsUnboundTargets() {
     var brokenToc =

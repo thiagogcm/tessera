@@ -25,6 +25,7 @@ public sealed interface CssValue
         CssShape,
         FontStack,
         CssContent,
+        ScrollTimeline,
         Anchor,
         Counter,
         CustomProperty,

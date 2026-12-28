@@ -21,8 +21,9 @@ import dev.nthings.tessera.css.Transition;
 /// Header that stays at the top of the viewport while the page scrolls. Once it is stuck, its
 /// surface turns translucent, blurs what is behind it and casts a shadow. Browsers with
 /// scroll-state container queries use `scroll-state(stuck: top)`; engines without it (such as
-/// Firefox) fall back to a scroll-driven animation over the first `24px` of document scroll. Create
-/// one with [#of(IntoElement)]; the content is placed inside a `<header>` element.
+/// Firefox) fall back to a scroll-driven animation over the first `24px` of document scroll when
+/// motion is allowed. Create one with [#of(IntoElement)]; the content is placed inside a `<header>`
+/// element.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `sticky-header-<n>`.
 public final class StickyHeader extends BuiltinScope<StickyHeader> {
@@ -77,6 +78,7 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
                     s -> s.bg(STUCK_BG).backdropFilter(STUCK_BLUR).shadow(STUCK_SHADOW)))
         .stylesheet(
             "@supports not (container-type:scroll-state){"
+                + "@media (prefers-reduced-motion:no-preference){"
                 + "@keyframes tessera-sticky-surface{to{background-color:"
                 + STUCK_BG.toCss()
                 + ";backdrop-filter:"
@@ -86,7 +88,7 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
                 + "}}"
                 + SURFACE.selector()
                 + "{animation:tessera-sticky-surface linear both;"
-                + "animation-timeline:scroll(root block);animation-range:0px 24px}}");
+                + "animation-timeline:scroll(root block);animation-range:0px 24px}}}");
   }
 
   @Override

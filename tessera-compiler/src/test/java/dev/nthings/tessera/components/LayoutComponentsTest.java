@@ -62,6 +62,7 @@ class LayoutComponentsTest {
     assertThat(page.css())
         .contains(":scope > .sticky-surface")
         .contains("color-scheme:dark")
-        .contains("@supports not (container-type:scroll-state)");
+        .contains("@supports not (container-type:scroll-state)")
+        .contains("@media (prefers-reduced-motion:no-preference)");
   }
 }

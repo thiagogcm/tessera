@@ -57,8 +57,16 @@ class DisclosureIT {
     var outline = session.role(AriaRole.NAVIGATION, "Contents");
     var link = Session.link(outline, "Setup");
     assertThat(link).isHidden();
-    outline.locator("summary").press("Enter");
+    var summary = outline.locator("summary");
+    assertThat(summary).hasCSS("font-size", "17px");
+    assertThat(summary.locator("svg")).hasCSS("opacity", "0.5");
+    summary.press("Enter");
     assertThat(link).isVisible();
+    assertThat(link).hasCSS("font-size", "15px");
+    if ((Boolean) page.evaluate("CSS.supports('selector(:target-current)')")) {
+      assertThat(link).hasCSS("font-weight", "800");
+    }
+    assertThat(summary.locator("svg")).hasCSS("opacity", "1");
     page.keyboard().press("Control+K");
     assertThat(page.getByRole(AriaRole.SEARCHBOX)).isFocused();
   }

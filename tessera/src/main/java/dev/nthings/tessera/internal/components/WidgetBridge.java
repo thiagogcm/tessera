@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.components;
 
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Picture;
@@ -30,6 +31,9 @@ public abstract class WidgetBridge {
       new Registration<>("Component accessor", SearchPalette::of);
 
   protected WidgetBridge() {}
+
+  public abstract Scope codeBlock(
+      CodeBlock block, TagElement toolbar, boolean separate, ElementRef target);
 
   /// A field's host, holding its label and hint, the wired control with the scope of a `Select`,
   /// and the error message, which follows the control.

@@ -23,7 +23,7 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.components.WidgetBridge.TabPart;
 import dev.nthings.tessera.internal.components.WidgetBridge.TabsParts;
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -275,7 +275,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     var seen = new HashMap<String, String>();
 
     for (var panel : panels) {
-      var earlier = seen.putIfAbsent(Fnv1a64.sanitizeLocalId(panel.key()), panel.key());
+      var earlier = seen.putIfAbsent(Identifiers.sanitizeLocalId(panel.key()), panel.key());
       if (earlier != null) {
         context.report(
             "duplicate-tab",

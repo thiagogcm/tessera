@@ -48,6 +48,20 @@ class NavigationIT {
   }
 
   @BrowserTest
+  @DisplayName("the trail styles its current link and keeps separators decorative")
+  void breadcrumbParts(Session session) {
+    session.open("/navigation/");
+    var trail = nav(session, "Breadcrumb example");
+    var current = Session.link(trail, "Breadcrumbs");
+    assertThat(current).hasAttribute("aria-current", "page");
+    assertThat(current).hasCSS("font-weight", "700");
+    assertThat(Session.link(trail, "Navigation")).not().hasCSS("font-weight", "700");
+    assertThat(
+            (String) current.evaluate("a => getComputedStyle(a.parentElement, '::before').content"))
+        .contains("›");
+  }
+
+  @BrowserTest
   @DisplayName("breadcrumbs and the pager lead between pages")
   void breadcrumbsAndPagerLeadBetweenPages(Session session) {
     var page = session.open("/forms/");

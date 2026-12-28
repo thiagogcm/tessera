@@ -11,10 +11,19 @@ A `PageDocument` body is any `DocumentContent`, portable or not. To mix portable
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.");
 var body =
-    DocumentElement.of(Elements.main().child(Elements.h1().text("Guide")))
-        .child(DocumentElement.of(Elements.p().text("Supported engines")).child(engine.reference()))
-        .child(Documents.deferred(Modal.of("Help").scopeId("help"), 10));
+    DocumentElement.of(
+        Elements.main(Elements.h1("Guide")),
+        DocumentElement.of(Elements.p("Supported engines"), engine.reference()),
+        Documents.deferred(Modal.of("Help").scopeId("help"), 10));
 ```
+
+Use `DocumentElement.of(host, first, second)` when the children are ready together. It has the same effect as `DocumentElement.of(host).children(first, second)`. For a collection or stream, use `.children(...)`.
+
+In Kotlin, `hosts.map(DocumentElement::of)` infers the one-argument overload. When storing the reference on its own, give it a type with `val wrap: (TagHost) -> DocumentElement = DocumentElement::of`.
+
+Configure the host and bind any refs before calling `DocumentElement.of(host)`. It captures the attributes, styles, refs and child list at that call. Existing child objects remain shared. Added document children follow them, and `Documents.late` still runs during expansion. Wrap the host again to include later edits. Passing a portable tag directly as a child keeps that tag until expansion.
+
+Run `just check-example capture` to see [two wrappers made from one host](../examples/static/example/Capture.java).
 
 | Need | Document API |
 | --- | --- |
@@ -51,7 +60,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 
 | Operation | Behavior |
 | --- | --- |
-| `contributeHead(content)` | Appends elements to `<head>` in registration order; use `ViewKey` state to deduplicate |
+| `contributeHead(content)` | Appends elements to `<head>` in registration order; use `StateKey` state to deduplicate |
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
 | `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |
@@ -80,6 +89,35 @@ Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
 
 For a compact outline, use `TableOfContents.of("On this page").initiallyCollapsed()`. The built-in disclosure starts closed and opens with a click or the keyboard. Omit the call to start open. Use [`scopeStyles`](components.md#customize-a-scoped-component) to adjust the navigation and its links, including when the compiler collects the headings later.
 
+### Style a compact outline or a sidebar
+
+Use `TableOfContents` parts to style both fixed and automatically collected entries. The disclosure contains the summary row and the list. `CHEVRON` applies in either state and `OPEN_CHEVRON` overrides it while the disclosure is open.
+
+```java
+var compact = TableOfContents.of("On this page")
+    .initiallyCollapsed()
+    .scopeStyles(s -> s
+        .part(TableOfContents.DISCLOSURE, box -> box.border(Border.none()))
+        .part(TableOfContents.SUMMARY, label -> label.fontSize(CssLength.px(15)))
+        .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
+        .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1)));
+```
+
+For a sidebar, pass the configured outline to `DocLayout`. Use `LIST` for the list, `LINK` for every link, `linkAtLevel(1)` through `linkAtLevel(6)` for one heading level, and `CURRENT` for the link the browser marks with `:target-current`. The current link has a more specific selector than `LINK`. Use `CURRENT` to override its built-in font weight.
+
+```java
+var rail = TableOfContents.of("In this guide")
+    .levels(2, 3)
+    .scopeStyles(s -> s
+        .part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(19)))
+        .part(TableOfContents.CURRENT, link -> link.underline()));
+var layout = DocLayout.of(Section.of("install", "Install")).tableOfContents(rail);
+```
+
+To migrate, replace `.tocTitle(title)` with `.tableOfContents(TableOfContents.of(title))`. Declare reusable outline styles as `ComponentStyle.Block<TableOfContents>` in place of `ScopeBlock`. Inline `root`, `select` and `on` calls still work.
+
+Run `just check-example outline` for the [compact version](../examples/static/example/Outline.java) and `just check-example rail` for the [sidebar](../examples/static/example/Rail.java).
+
 ## Place footnotes
 
 A `Footnote` defines one note; `reference()` places an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.
@@ -93,6 +131,21 @@ Footnotes.of().title("Notes");
 
 - **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(IntoElement)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
 - **Placement and IDs**: `Footnotes.of()` may appear before or after references; if omitted, the list is appended automatically at the end of the document. Placing a second `Footnotes` list repeats entries and reports `duplicate-id`. Call `id(...)` before the first reference to name the endnote `fn-<id>` in the footnotes scope.
+
+## Copy and wrap code
+
+Use `CodeControls` from `dev.nthings.tessera.document.components` to add either button or both. The buttons share the filename and language header by default. Call `separateToolbar()` for a row above the listing. Style either placement with `CodeBlock.TOOLBAR`.
+
+```java
+var listing = CodeBlock.of(source).filename("Task.java").language("java");
+var controls = CodeControls.of(listing).copyButton().wrapButton();
+```
+
+Copy sends `listing.source()` to the Clipboard API. It preserves spaces, tabs and final newlines, normalizes CRLF and CR to LF, and excludes tooltips and line numbers. Copy embeds one extra copy of the source in an escaped attribute. It requires a secure context such as HTTPS or localhost. The button reports success or failure beside it.
+
+Wrap starts from the block's `wrapped()` setting. Each placement toggles independently. A page with controls loads one module. A standalone portable block and a decorator with no buttons add no script.
+
+Run `just check-example listing` for the [annotated example](../examples/static/example/Listing.java).
 
 ## Preload a hero image
 
@@ -114,10 +167,14 @@ the fallback. The ranges are mutually exclusive. Each source preload uses its ow
 Place `SocialMeta` from `dev.nthings.tessera.document.components` in a page or a shared layout to add Open Graph and Twitter card tags to `<head>`:
 
 ```java
-SocialMeta.of(title).description(description).image("/og.png").siteName("nthings.dev").article();
+SocialMeta.of(title)
+    .withDescription(description)
+    .withImage("/og.png")
+    .withSiteName("nthings.dev")
+    .withArticle();
 ```
 
-You can also attach the component through `document.withSeo(SeoMetadata.defaults().social(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
+You can also attach the component through `document.withSeo(SeoMetadata.defaults().withSocial(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 
@@ -133,10 +190,10 @@ DocumentComponent widget =
 
 Each page emits a script ID once. Repeated registrations must have identical source, ordered imports, and timing, or compilation reports `page-script-conflict`. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
 
-A page script runs after the page is parsed and does not delay painting. For a script that decides how the whole page looks, such as one that restores a saved preference, use `blockingRender()`:
+A page script runs after the page is parsed and does not delay painting. For a script that decides how the whole page looks, such as one that restores a saved preference, use `withBlockingRender()`:
 
 ```java
-context.contributeScript(PageScript.of("text-size", moduleSource).blockingRender());
+context.contributeScript(PageScript.of("text-size", moduleSource).withBlockingRender());
 ```
 
 The page then waits for that script before its first paint. The script can run before the body is parsed, so wait for `DOMContentLoaded` to read elements. Keep it small, and use it rarely: a slow one leaves the page blank.

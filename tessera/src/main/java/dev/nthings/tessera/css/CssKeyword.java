@@ -1,6 +1,6 @@
 package dev.nthings.tessera.css;
 
-import java.util.Locale;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 
 /// An enum whose constants are CSS keywords; the kebab-case constant name is the CSS value.
 non-sealed interface CssKeyword extends CssValue {
@@ -9,6 +9,6 @@ non-sealed interface CssKeyword extends CssValue {
 
   @Override
   default String toCss() {
-    return name().toLowerCase(Locale.ROOT).replace('_', '-');
+    return Identifiers.fromConstant(name());
   }
 }

@@ -39,7 +39,7 @@ sequenceDiagram
 | `DocumentPass` | Orders deferred priorities, resolves late callbacks, collects scripts and bundles, expands document-end sections and head contributions, and resolves outline heading refs |
 | `DocumentExpansion` | Lowers the placements only documents have (raw HTML, deferred and late content, Wasm mounts), collects outline headings, registers `BundlePublication` entries, and contributes bundled widget scripts |
 | `ViewExpansion` | Expands components and scopes, enforces one element host per scope, allocates `ViewScope` identities, collects styles, and preserves origins |
-| `ViewState` | Tracks `ViewKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
+| `ViewState` | Tracks `StateKey` values, reference bindings, DOM IDs, scope counters, transition keys, and expansion diagnostics |
 | `ReferenceLinker` | Resolves `ElementRef` targets and late slots, validates sibling keys, lowers form defaults (`ControlLowerer`), preserves transparent groups, and places tooltip companions |
 | `ViewValidation` / `AccessibilityRules` | Runs markup, security, image, command, URL, and ARIA checks |
 | `PreparedPage` | Record of the linked trees, page `StyleSheet`, IDs, headings, URLs, transition keys, scripts, and bundle assets |
@@ -91,7 +91,7 @@ stateDiagram-v2
 
 ## Emit resources
 
-`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. Its `Resources` helper hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map (`ScriptModules`). `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and supplies deployment CSP headers.
+`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. `PageResources` hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map (`ScriptModules`). `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and supplies deployment CSP headers.
 
 Inline output publishes none of these files. `EmbeddedModule` turns each file of a vendored module into a `data:` URL. Such a URL cannot be the base of a relative path, so `EmbeddedModule` gives each file a name in the import map and rewrites the references that `ModuleReferences` finds by reading the module's tokens. `HtmlWriter` writes each launcher and image at the end of `<body>` as gzip in base64, in a `<script type="application/gzip">` element that the browser does not run. The bootstrap finds the element by the file's URL, decompresses it into a `blob:` URL, and then loads it as it would load the published file, with the same integrity check.
 
@@ -101,4 +101,4 @@ Inline output publishes none of these files. `EmbeddedModule` turns each file of
 
 `Location` captures optional route, page title, component path, element tag, DOM ID, and `SourceLocation`. Contribution records pair head, document-end, and heading registrations with their originating locations across deferred and late boundaries.
 
-`SourceProvenance` reads caller locations via `internal.authoring.SourceCapture`. On the JVM, `SourceTracking` implements capture with `StackWalker`, skipping JDK frames and frames in Tessera's own packages. It stops at the first compiler frame, since library components expand below it without a caller of their own. See [Diagnostics](diagnostics.md#trace-elements-to-java-source) for public usage.
+`SourceProvenance` reads caller locations via `internal.diagnostic.SourceCapture`. On the JVM, `SourceTracking` implements capture with `StackWalker`, skipping JDK frames and frames in Tessera's own packages. It stops at the first compiler frame, since library components expand below it without a caller of their own. See [Diagnostics](diagnostics.md#trace-elements-to-java-source) for public usage.

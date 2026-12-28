@@ -4,10 +4,10 @@ import static dev.nthings.tessera.core.Elements.main;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
@@ -42,10 +42,10 @@ class SocialMetaTest {
         Compiler.forSite()
             .compile(
                 site(SocialMeta.of("Hello")
-                        .description("First post")
-                        .image("/og.png")
-                        .siteName("nthings.dev")
-                        .article())
+                        .withDescription("First post")
+                        .withImage("/og.png")
+                        .withSiteName("nthings.dev")
+                        .withArticle())
                     .withBaseUrl(URI.create("https://nthings.dev")));
 
     assertThat(tags(RenderedPage.of(compiled, "/blog/hello")))
@@ -78,7 +78,7 @@ class SocialMetaTest {
   @Test
   @DisplayName("the not-found page keeps an absolute image but claims no URL of its own")
   void notFoundPageHasNoUrl() {
-    var meta = SocialMeta.of("Not found").image("/og.png");
+    var meta = SocialMeta.of("Not found").withImage("/og.png");
     var compiled =
         Compiler.forSite()
             .compile(
@@ -98,7 +98,7 @@ class SocialMetaTest {
   @Test
   @DisplayName("a relative image without a base URL is reported")
   void relativeImageNeedsBaseUrl() {
-    var site = site(SocialMeta.of("Hello").image("/og.png"));
+    var site = site(SocialMeta.of("Hello").withImage("/og.png"));
 
     assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(site)))
         .containsExactly("social-meta-url");

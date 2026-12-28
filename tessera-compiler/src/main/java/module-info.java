@@ -9,4 +9,8 @@ module dev.nthings.tessera.compiler {
   exports dev.nthings.tessera.compiler;
   exports dev.nthings.tessera.document;
   exports dev.nthings.tessera.document.components;
+  exports dev.nthings.tessera.inspect;
+  exports dev.nthings.tessera.page;
+  exports dev.nthings.tessera.publish;
+  exports dev.nthings.tessera.site;
 }

@@ -1,13 +1,23 @@
 package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.site.SiteCompiler;
+import dev.nthings.tessera.page.CompilationException;
+import dev.nthings.tessera.page.CompiledPage;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.site.SiteDefinition;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -35,18 +45,10 @@ public final class Compiler {
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
   private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles) {
-    requireContrast(theme);
+    PageCompiler.requireContrast(theme);
     this.theme = Objects.requireNonNull(theme);
     this.outputMode = Objects.requireNonNull(outputMode);
     this.documentStyles = Objects.requireNonNull(documentStyles);
-  }
-
-  /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  static void requireContrast(Theme theme) {
-    var failures = ThemeContrast.check(theme);
-    if (!failures.isEmpty()) {
-      throw new CompilationException(failures);
-    }
   }
 
   /// Compiler configured for a standalone page: [Theme#defaults()] and [OutputMode#inline()].
@@ -130,20 +132,8 @@ public final class Compiler {
                           null,
                           document.seo().canonicalUrl(),
                           new BundlePublication(outputMode));
-                  page.styles().registerDocument(documentStyles, Compiler::requireContrast);
+                  page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
                   return page.styles().report(theme);
                 }));
-  }
-
-  /// Lays out and validates `document` and returns its element tree instead of HTML. The theme and
-  /// output mode do not affect the element tree.
-  public static PageTree explain(PageDocument document) {
-    var page =
-        PageCompiler.prepare(
-            document,
-            null,
-            document.seo().canonicalUrl(),
-            new BundlePublication(OutputMode.inline()));
-    return PageTree.of(page.headNodes(), page.bodyNodes());
   }
 }

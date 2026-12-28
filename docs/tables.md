@@ -66,7 +66,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 
 Cells accept plain text or any portable `IntoElement`, including links, code spans, or nested tables. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
 
-Control cell alignment with `cell.align(TableGrid.Align)`:
+Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 
 - `NUMERIC` aligns values to the inline end with tabular numerals.
 - `START`, `CENTER`, and `END` control standard inline alignment.

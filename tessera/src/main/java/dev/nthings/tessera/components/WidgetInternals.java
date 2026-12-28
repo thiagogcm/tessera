@@ -1,11 +1,19 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Scope;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import org.jspecify.annotations.Nullable;
 
 /// Opens the parts of this package's widgets to the library.
 final class WidgetInternals extends WidgetBridge {
+
+  @Override
+  public Scope codeBlock(CodeBlock block, TagElement toolbar, boolean separate, ElementRef target) {
+    return block.scoped(_ -> block.listing(toolbar, separate, target));
+  }
 
   @Override
   public TabsParts tabs(

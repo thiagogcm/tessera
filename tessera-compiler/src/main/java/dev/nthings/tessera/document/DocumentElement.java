@@ -8,7 +8,7 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentAccess;
 import dev.nthings.tessera.internal.document.DocumentTree;
-import dev.nthings.tessera.internal.view.Placement;
+import dev.nthings.tessera.internal.engine.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -36,9 +36,16 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
     this.host = host;
   }
 
-  /// Wraps `host`, whose attributes, styles and children are read when the page is expanded.
+  /// Captures the current host and child list via [TagHost#toTagElement()]. Children added here
+  /// follow those existing child objects. Late content still runs during page expansion.
   public static DocumentElement of(TagHost host) {
     return new DocumentElement(host.toTagElement());
+  }
+
+  /// Captures `host` and appends `children` after its existing children, in order. Equivalent to
+  /// `of(host).children(children)`. A void host rejects any supplied child.
+  public static DocumentElement of(TagHost host, DocumentContent... children) {
+    return of(host).children(children);
   }
 
   @Override
@@ -79,7 +86,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
 
   /// Adds each child from `stream` in order. The stream is consumed.
   public DocumentElement children(Stream<? extends DocumentContent> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return this;
   }
 

@@ -43,7 +43,7 @@ class DataTableTest {
                 row(UP, BOTH, columnHeader("Q1"), columnHeader("Q2"))),
             body(
                 row(sectionHeader("Americas"), LEFT, LEFT, LEFT),
-                row(rowHeader("US"), rowHeader("East"), data("12").align(NUMERIC), data("15")),
+                row(rowHeader("US"), rowHeader("East"), data("12").withAlign(NUMERIC), data("15")),
                 row(UP, rowHeader("West"), empty(), data("9"))),
             body(
                 row(sectionHeader("Europe"), LEFT, LEFT, LEFT),

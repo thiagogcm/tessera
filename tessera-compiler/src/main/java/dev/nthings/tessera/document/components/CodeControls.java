@@ -72,6 +72,7 @@ public final class CodeControls extends BuiltinDocumentComponent
     var toolbar =
         div()
             .attr("class", "code-toolbar")
+            .boolAttr("data-tessera-code-controls")
             .flex()
             .flexWrap()
             .itemsCenter()

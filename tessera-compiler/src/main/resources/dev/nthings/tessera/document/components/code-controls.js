@@ -1,11 +1,11 @@
-for (const button of document.querySelectorAll("button[data-code-wrap]")) {
+for (const button of document.querySelectorAll("[data-tessera-code-controls] > button[data-code-wrap]")) {
   const pre = document.getElementById(button.getAttribute("aria-controls"));
   button.addEventListener("click", () => {
     button.setAttribute("aria-pressed", String(pre.classList.toggle("is-wrapped")));
   });
 }
 
-for (const button of document.querySelectorAll("button[data-code-copy]")) {
+for (const button of document.querySelectorAll("[data-tessera-code-controls] > button[data-code-copy]")) {
   const status = button.parentElement.querySelector("[data-code-status]");
   let reset;
   button.addEventListener("click", async () => {

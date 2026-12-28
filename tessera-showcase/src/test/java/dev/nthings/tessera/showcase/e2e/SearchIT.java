@@ -172,6 +172,30 @@ class SearchIT {
   }
 
   @BrowserTest
+  void ranksBeforeLimitingAndKeepsIndexOrderOnTies(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          const pages = Array.from({length: 80}, (_, i) => ({
+            url: "/" + i, title: "Item " + i, text: "needle", keywords: [], headings: []
+          }));
+          pages.push({...pages[0], title: "Needle", url: "/best"});
+          window.fetch = async () => new Response(JSON.stringify(pages));
+        }
+        """);
+    var dialog = openSearch(session);
+    var query = dialog.getByRole(AriaRole.SEARCHBOX);
+    query.fill("needle");
+    var links = dialog.getByRole(AriaRole.LINK);
+    assertThat(links).hasCount(50);
+    assertThat(links.first()).containsText("Needle");
+    assertThat(links.last()).containsText("Item 48");
+    query.press("ArrowUp");
+    assertThat(links.last()).isFocused();
+  }
+
+  @BrowserTest
   void delayedResultsKeepKeyboardFocus(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(

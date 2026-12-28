@@ -22,13 +22,13 @@ import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.internal.components.Syntax;
 import dev.nthings.tessera.internal.components.Tints;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// Source listing in a keyboard-focusable `<pre>`, one `<span class="code-line">` per line. It can
@@ -60,7 +60,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   private static final Counter LINE_COUNTER = Counter.named("code-line");
 
-  private final List<String> lines;
+  private final int[] lineEnds;
   private final String source;
   private final Set<Integer> highlightedLines = new LinkedHashSet<>();
   private final Set<Integer> addedLines = new LinkedHashSet<>();
@@ -75,9 +75,9 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   /// An element around the code up to the offset `end`.
   private record Annotation(int end, TagElement element) {}
 
-  private CodeBlock(List<String> lines) {
-    this.lines = lines;
-    source = String.join("\n", lines);
+  private CodeBlock(String source, int[] lineEnds) {
+    this.source = source;
+    this.lineEnds = lineEnds;
   }
 
   /// The source used for highlighting and annotation offsets, with LF line endings.
@@ -98,13 +98,26 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   /// an empty last line.
   public static CodeBlock of(String code) {
     var normalized = normalize(code);
-    return new CodeBlock(List.of(normalized.split("\n", -1)));
+    var ends =
+        IntStream.rangeClosed(0, normalized.length())
+            .filter(i -> i == normalized.length() || normalized.charAt(i) == '\n')
+            .toArray();
+    return new CodeBlock(normalized, ends);
   }
 
   /// Creates a block with one line per element. An element is not split, so an embedded newline
   /// stays on one numbered line.
   public static CodeBlock ofLines(String... lines) {
-    return new CodeBlock(Arrays.stream(lines).map(CodeBlock::normalize).toList());
+    var source = new StringBuilder();
+    var ends = new int[lines.length];
+    for (int i = 0; i < lines.length; i++) {
+      if (i > 0) {
+        source.append('\n');
+      }
+      source.append(normalize(lines[i]));
+      ends[i] = source.length();
+    }
+    return new CodeBlock(source.toString(), ends);
   }
 
   @Override
@@ -175,16 +188,10 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   /// An annotation holds at least one character, stays on one line and does not overlap another
   /// one. Otherwise this method throws an [IllegalArgumentException].
   public CodeBlock annotate(int start, int end, TagElement element) {
-    var from = 0;
-    var to = -1;
-    for (var line : lines) {
-      from = to + 1;
-      to = from + line.length();
-      if (start <= to) {
-        break;
-      }
-    }
-    if (start < from || end > to || start >= end) {
+    // A line separator itself cannot start an annotation.
+    int index = Arrays.binarySearch(lineEnds, start);
+    int row = -index - 1;
+    if (start < 0 || start >= end || index >= 0 || row >= lineEnds.length || end > lineEnds[row]) {
       throw new IllegalArgumentException(
           "Annotation %d to %d is not a part of one line".formatted(start, end));
     }
@@ -305,35 +312,37 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
             .fontFamily(Tokens.FONT_MONO)
             .overflowX(Overflow.AUTO)
             .counterReset(LINE_COUNTER)
-            .child(code().attr("class", "code-lines").children(lineElements()));
+            .child(listingLines());
     if (target != null) {
       area.id(target);
     }
     return wrapper.child(area);
   }
 
-  private List<TagElement> lineElements() {
-
+  private TagElement listingLines() {
     var painter =
         new Painter(source, language == null ? List.of() : Syntax.highlight(language, source));
-    var elements = new ArrayList<TagElement>();
+    var listing = code().attr("class", "code-lines");
+    var pending = annotations.entrySet().iterator();
+    var annotation = pending.hasNext() ? pending.next() : null;
     var start = 0;
-    for (var line : lines) {
-      var element = span().attr("class", lineClass(elements.size() + 1, line));
-      var end = start + line.length();
-      for (var annotation : annotations.subMap(start, end).entrySet()) {
+    for (int i = 0; i < lineEnds.length; i++) {
+      var element = span().attr("class", lineClass(i + 1, start));
+      var end = lineEnds[i];
+      while (annotation != null && annotation.getKey() < end) {
         painter.paint(element, annotation.getKey());
         // The caller may still hold the element, and a block may expand more than once.
         var annotated = annotation.getValue().element().copy();
         painter.paint(annotated, annotation.getValue().end());
         element.child(annotated);
+        annotation = pending.hasNext() ? pending.next() : null;
       }
       painter.paint(element, end);
       painter.skipLineBreak();
-      elements.add(element);
+      listing.child(element);
       start = end + 1;
     }
-    return elements;
+    return listing;
   }
 
   /// Writes a source from its start to its end, in the colors of its syntax.
@@ -379,11 +388,11 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     }
   }
 
-  private String lineClass(int number, String line) {
-    if (addedLines.contains(number) || (diffAutoDetect && line.startsWith("+"))) {
+  private String lineClass(int number, int start) {
+    if (addedLines.contains(number) || (diffAutoDetect && source.startsWith("+", start))) {
       return "code-line is-add";
     }
-    if (deletedLines.contains(number) || (diffAutoDetect && line.startsWith("-"))) {
+    if (deletedLines.contains(number) || (diffAutoDetect && source.startsWith("-", start))) {
       return "code-line is-del";
     }
     return highlightedLines.contains(number) ? "code-line is-highlighted" : "code-line";

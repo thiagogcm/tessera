@@ -1,17 +1,18 @@
 package dev.nthings.tessera.showcase;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SitePreviewServer;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
-import dev.nthings.tessera.compiler.SourceTracking;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.ViewTransition;
+import dev.nthings.tessera.inspect.PageTree;
+import dev.nthings.tessera.inspect.SourceTracking;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.publish.SitePreviewServer;
+import dev.nthings.tessera.publish.SiteWriter;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -61,7 +62,7 @@ public final class ShowcaseSite {
   static String explain(SiteDefinition definition, String path) {
     var route =
         definition.route(path).orElseThrow(() -> new IllegalArgumentException("No route " + path));
-    return SourceTracking.run(true, () -> Compiler.explain(route.document())).toText();
+    return SourceTracking.run(true, () -> PageTree.of(route.document())).toText();
   }
 
   /// Inspects one page without writing a site. Filters run after the single expansion.

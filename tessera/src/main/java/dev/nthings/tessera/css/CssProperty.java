@@ -1,8 +1,8 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -180,7 +180,7 @@ enum CssProperty {
     return BY_NAME.get(name);
   }
 
-  private final String cssName = name().toLowerCase(Locale.ROOT).replace('_', '-');
+  private final String cssName = Identifiers.fromConstant(name());
 
   /// The kebab-case CSS property name, such as `padding-inline`.
   String cssName() {

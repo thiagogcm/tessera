@@ -29,11 +29,12 @@ import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
 import dev.nthings.tessera.support.Region;
@@ -318,8 +319,8 @@ class AuthoringDiagnosticsTest {
   }
 
   record DocumentExtras() implements DocumentScope {
-    private static final ViewKey<Object> ACTIONS =
-        ViewKey.of("extra-actions", Object.class, Object::new);
+    private static final StateKey<Object> ACTIONS =
+        StateKey.of("extra-actions", Object.class, Object::new);
 
     @Override
     public String scopeId() {

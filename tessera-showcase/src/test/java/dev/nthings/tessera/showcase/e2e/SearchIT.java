@@ -154,8 +154,11 @@ class SearchIT {
     var dialog = openSearch(session);
     var query = dialog.getByRole(AriaRole.SEARCHBOX);
     var links = dialog.getByRole(AriaRole.LINK);
+    assertThat(links.first()).hasText("Local Fallback");
+    assertThat(links.first()).hasCSS("font-size", "19px");
     query.fill("installation");
     assertThat(links).hasCount(2);
+    assertThat(links.first()).hasCSS("font-size", "21px");
     assertThat(links.first()).hasAttribute("href", Pattern.compile("#setup$"));
     query.fill("docs manual cafe");
     assertThat(links).hasCount(1);
@@ -166,6 +169,53 @@ class SearchIT {
     query.fill("");
     assertThat(links).hasCount(1);
     assertThat(links.first()).containsText("Fallback");
+  }
+
+  @BrowserTest
+  void ranksBeforeLimitingAndKeepsIndexOrderOnTies(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          const pages = Array.from({length: 80}, (_, i) => ({
+            url: "/" + i, title: "Item " + i, text: "needle", keywords: [], headings: []
+          }));
+          pages.push({...pages[0], title: "Needle", url: "/best"});
+          window.fetch = async () => new Response(JSON.stringify(pages));
+        }
+        """);
+    var dialog = openSearch(session);
+    var query = dialog.getByRole(AriaRole.SEARCHBOX);
+    query.fill("needle");
+    var links = dialog.getByRole(AriaRole.LINK);
+    assertThat(links).hasCount(50);
+    assertThat(links.first()).containsText("Needle");
+    assertThat(links.last()).containsText("Item 48");
+    query.press("ArrowUp");
+    assertThat(links.last()).isFocused();
+  }
+
+  @BrowserTest
+  void delayedResultsKeepKeyboardFocus(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    page.evaluate(
+        """
+        () => {
+          window.fetch = () => new Promise(resolve => {
+            window.finishSearch = () => resolve(new Response("[]"));
+          });
+        }
+        """);
+    var dialog = openSearch(session);
+    var query = dialog.getByRole(AriaRole.SEARCHBOX);
+    query.fill("fall");
+    query.press("ArrowDown");
+    assertThat(dialog.getByRole(AriaRole.LINK)).isFocused();
+    page.evaluate("window.finishSearch()");
+    assertThat(query).isFocused();
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(0);
+    query.fill("");
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
   }
 
   /// Opens the page's search palette from its button.

@@ -25,7 +25,7 @@ class DropdownTest {
     var dropdown =
         Dropdown.of("Actions")
             .scopeId("actions-menu")
-            .item(Dropdown.Item.link("/logs", "Scope Logs").shortcut("G L"))
+            .item(Dropdown.Item.link("/logs", "Scope Logs").withShortcut("G L"))
             .item(Dropdown.Item.link("/status", "Status"))
             .separator()
             .item(

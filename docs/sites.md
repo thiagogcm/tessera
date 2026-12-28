@@ -30,17 +30,17 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 Navigation and site search each default to the document title. Set them independently when several projects share a heading:
 
 ```java
-var seo = SeoMetadata.defaults().lastModified(LocalDate.of(2026, 1, 5))
-    .social(SocialMeta.of("Tessera architecture").image("/preview.png"));
+var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5))
+    .withSocial(SocialMeta.of("Tessera architecture").withImage("/preview.png"));
 var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
-    .withNavigation(NavigationMetadata.of("Architecture").group("tessera"))
-    .withSearch(SearchMetadata.of("Architecture (Tessera)").category("Docs")
-        .description("How Tessera compiles a site"));
+    .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
+    .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
+        .withDescription("How Tessera compiles a site"));
 ```
 
-The pager skips `.hidden()` routes and stays in the current group. A hidden page has no pager links. Search `.excluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
+The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().canonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.noIndex()` also removes a page from the sitemap, `.noFollow()` controls link crawling, and `.excludeFromSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -138,12 +138,13 @@ var withAssets =
 
 Use `Image.of(src, alt).dimensions(width, height)` to reserve layout space and supply accessible text. Images load lazily and decode asynchronously by default. For the primary above-the-fold image, wrap it with [`HeroImage.of(image)`](documents.md#preload-a-hero-image).
 
-Configure styles, aspect ratios, ARIA attributes, or references on the underlying `<img>` through `element(...)`:
+Style an `Image` directly or pass a shared block to `styles(...)`. Use `element(...)` for ARIA attributes, references and transition keys. Both routes configure the same `<img>` in call order.
 
 ```java
 Image.of("/assets/divider.svg", "")
     .dimensions(640, 8)
-    .element(img -> img.ariaHidden(true).inlineSize(CssLength.pct(100)));
+    .element(img -> img.ariaHidden(true))
+    .inlineSize(CssLength.pct(100));
 ```
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
@@ -194,7 +195,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .element(img -> img.inlineSize(CssLength.pct(100)).blockSize(CssLength.auto()));
+    .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto());
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -233,10 +234,12 @@ The same point drives both crops.
 var frame = Container.named("headland", Container.Type.INLINE_SIZE);
 var lantern = new ImageFocus(1080, 600, 720, 210);
 Elements.div().container(frame).child(
-    Image.of("/assets/coast.svg", "Lighthouse at dusk").element(image ->
-        image.styles(lantern.crop(1, 1))
-            .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1))));
+    Image.of("/assets/coast.svg", "Lighthouse at dusk")
+        .styles(lantern.crop(1, 1))
+        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
 ```
+
+Run `just check-example crop` for the [complete example](../examples/static/example/Crop.java).
 
 The initial crop reserves space with `aspect-ratio`. The image fills its
 parent's inline size and uses `object-fit: cover`. Tessera computes
@@ -365,8 +368,8 @@ var search =
         .item(
             "Guide",
             SearchPalette.Item.of("/guide/#publishing", "Publishing")
-                .description("Upload the generated site")
-                .badge("New"));
+                .withDescription("Upload the generated site")
+                .withBadge("New"));
 
 DocumentElement.of(Elements.main().child(search.triggerButton()))
     .child(Documents.deferred(search, 10));
@@ -377,7 +380,7 @@ For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It adve
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").keywords(List.of("manual", "setup")));
+var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords(List.of("manual", "setup")));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")

@@ -4,10 +4,10 @@ import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.view.LinkedNode;
-import dev.nthings.tessera.internal.view.Placement;
-import dev.nthings.tessera.view.ViewRenderer;
-import dev.nthings.tessera.view.ViewSnapshot;
+import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.live.ViewRenderer;
+import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.List;
 import java.util.stream.Stream;
 

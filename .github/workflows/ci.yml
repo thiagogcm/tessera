@@ -51,6 +51,9 @@ jobs:
             tessera-showcase/target/playwright/
             tessera-showcase/target/failsafe-reports/
 
+      - name: Check static consumer examples
+        run: just check-example
+
       - name: Build Showcase and Consumer Guide
         run: |
           just site
@@ -71,7 +74,7 @@ jobs:
       - name: Read the Web Image version
         id: webimage
         run: |
-          version="$(sed -n 's:.*<webimage\.version>\(.*\)</webimage\.version>.*:\1:p' tessera-wasm/pom.xml)"
+          version="$(sed -n 's:.*<webimage\.version>\(.*\)</webimage\.version>.*:\1:p' tessera-browser/pom.xml)"
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -106,9 +109,15 @@ jobs:
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: just wasm-verify
 
+      - name: Check the live consumer example
+        run: just check-example counter
+
+      - name: Check public API lookup
+        run: bash examples/test-api.sh
+
       - name: Upload Test Reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wasm-diagnostics
-          path: tessera-wasm-showcase/target/failsafe-reports/
+          path: tessera-browser-showcase/target/failsafe-reports/

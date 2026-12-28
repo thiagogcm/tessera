@@ -1,17 +1,41 @@
 package dev.nthings.tessera.document;
 
 import static dev.nthings.tessera.core.Elements.a;
+import static dev.nthings.tessera.core.Elements.br;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.output;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateException;
 import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class HostCaptureTest {
+
+  @Test
+  void textAndChildFactoriesComposeWithExistingMethodReferences() {
+    var labels = Stream.of("<Total>").map(Elements::div).map(DocumentElement::of).toList();
+    var body =
+        DocumentElement.of(
+                div(span("Before")), labels.getFirst(), Documents.late(_ -> output("A & B")))
+            .child(span("After"));
+    var page = renderDocumentMain(body);
+    assertThat(page.html())
+        .contains(
+            "<span>Before</span><div>&lt;Total&gt;</div><output>A &amp;"
+                + " B</output><span>After</span>");
+  }
+
+  @Test
+  void supplyingChildrenAtConstructionStillRejectsVoidHosts() {
+    assertThatIllegalStateException().isThrownBy(() -> DocumentElement.of(br(), span("Invalid")));
+  }
 
   @Test
   void eachWrapCapturesTheCurrentHostAndLeavesChildObjectsAndLateContentLive() {

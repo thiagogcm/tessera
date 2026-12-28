@@ -42,6 +42,12 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
     return new DocumentElement(host.toTagElement());
   }
 
+  /// Captures `host` and appends `children` after its existing children, in order. Equivalent to
+  /// `of(host).children(children)`. A void host rejects any supplied child.
+  public static DocumentElement of(TagHost host, DocumentContent... children) {
+    return of(host).children(children);
+  }
+
   @Override
   public DocumentElement self() {
     return this;

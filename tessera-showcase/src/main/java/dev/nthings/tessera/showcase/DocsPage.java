@@ -60,8 +60,10 @@ final class DocsPage {
     var outline =
         TableOfContents.of("On this page")
             .scopeStyles(s -> s.part(TableOfContents.CURRENT, link -> link.underline()));
-    return DocumentElement.of(div().flex().flexCol().gap(CssLength.rem(2)))
-        .children(hero, DocLayout.of().children(sections).tableOfContents(outline));
+    return DocumentElement.of(
+        div().flex().flexCol().gap(CssLength.rem(2)),
+        hero,
+        DocLayout.of().children(sections).tableOfContents(outline));
   }
 
   private static Demo heroImage() {

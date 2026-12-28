@@ -111,6 +111,31 @@ class MotionIT {
   }
 
   @BrowserTest
+  @DisplayName("sibling timelines reuse a name independently and rest at full width")
+  void scopedScroll(Session session) {
+    session.open("/motion/");
+    var first = session.role(AriaRole.REGION, "Checkout log");
+    var second = session.role(AriaRole.REGION, "Payment log");
+    first.scrollIntoViewIfNeeded();
+    var seek = "(el,at) => el.scrollLeft=at*(el.scrollWidth-el.clientWidth)";
+    first.evaluate(seek, .25);
+    second.evaluate(seek, .75);
+    assertSibling(first, .25);
+    assertSibling(second, .75);
+    first.evaluate("el => el.replaceChildren()");
+    assertSibling(first, 1);
+    assertSibling(second, .75);
+    session.reducedMotion();
+    assertSibling(second, 1);
+  }
+
+  private static void assertSibling(Locator source, double expected) {
+    Session.waitUntil(
+        source,
+        "el => Math.abs(el.nextElementSibling.offsetWidth/el.clientWidth-" + expected + ") < .015");
+  }
+
+  @BrowserTest
   @DisplayName("the panel tracks its own middle half in either direction")
   void localScroll(Session session) {
     session.open("/motion/");

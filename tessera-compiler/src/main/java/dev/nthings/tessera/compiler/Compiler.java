@@ -6,7 +6,10 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
 /// (default theme, inline CSS and scripts) or [#forSite()] (default theme, external assets under
@@ -107,6 +110,29 @@ public final class Compiler {
               "Inline output holds one standalone page: compile a site with"
                   + " OutputMode.external(assetBase)");
     };
+  }
+
+  /// Builds and validates one page with declaration tracing enabled. Construct the elements inside
+  /// `build` so their authoring lines and previous values are available. A prebuilt element still
+  /// reports its emitted styles. The supplier runs once. Style callbacks run as for ordinary
+  /// compilation. The report covers document, theme, component and utility rules. It does not run a
+  /// browser.
+  public StyleReport explainStyles(Supplier<PageDocument> build) {
+    return SourceTracking.run(
+        true,
+        () ->
+            CssAccess.get()
+                .inspect(() -> {
+                  var document = build.get();
+                  var page =
+                      PageCompiler.prepare(
+                          document,
+                          null,
+                          document.seo().canonicalUrl(),
+                          new BundlePublication(outputMode));
+                  page.styles().registerDocument(documentStyles, Compiler::requireContrast);
+                  return page.styles().report(theme);
+                }));
   }
 
   /// Lays out and validates `document` and returns its element tree instead of HTML. The theme and

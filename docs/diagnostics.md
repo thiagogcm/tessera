@@ -37,6 +37,14 @@ Compilation failed with 1 error:
 
 Standalone pages omit routes from locations, and site-level file collisions and theme diagnostics omit both route and page. Deferred, head, and document-end content retains the component path that registered it.
 
+### Repair a broken link
+
+For a misspelled local destination, check `fix()` for a suggested registered path or DOM ID.
+For example, a link to `/guide#instal` can suggest the ID `install` on the guide page.
+The check follows redirects before comparing fragments. Suggested names are decoded, so
+keep URL encoding when editing the link. Tessera leaves the original error in place.
+It omits guesses for ties, very short or long inputs, and large candidate sets.
+
 ## Understand validation stages
 
 The theme is checked before any stage, when the `Compiler` is created. The compiler collects all independent diagnostics within the failing stage and emits no HTML when a stage fails:

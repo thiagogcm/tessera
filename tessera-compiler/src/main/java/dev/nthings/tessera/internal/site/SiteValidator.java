@@ -5,6 +5,7 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.Spelling;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -67,7 +68,8 @@ final class SiteValidator {
                 new Diagnostic(
                     "invalid-redirect",
                     "Invalid redirect from " + from + " to " + to,
-                    "Target a published page, asset or dynamic endpoint directly.",
+                    "Target a published page, asset or dynamic endpoint directly."
+                        + Spelling.hint("path", to, paths.claimed()),
                     Location.ROOT));
           }
         });
@@ -109,7 +111,8 @@ final class SiteValidator {
                       + "\" references unregistered internal route or asset \""
                       + href
                       + "\"",
-                  "Register the destination route or asset, or correct the URL relative to this page's published URL.",
+                  "Register the destination route or asset, or correct the URL relative to this page's published URL."
+                      + Spelling.hint("path", path, paths.claimed()),
                   location));
           continue;
         }
@@ -130,7 +133,9 @@ final class SiteValidator {
                       + " on route \""
                       + target.path()
                       + "\"",
-                  "Correct the fragment or add the matching ID to the destination page.",
+                  "Correct the fragment or add the matching ID to the destination page."
+                      + Spelling.hint(
+                          "ID", fragment, Objects.requireNonNull(idsByRoute.get(target))),
                   location));
         }
       }
@@ -198,11 +203,12 @@ final class SiteValidator {
         .resolvePath(reference)
         .map(local -> site.redirects().getOrDefault(local, local))
         .filter(path -> !paths.claimed().contains(path))
-        .map(_ ->
+        .map(path ->
             new Diagnostic(
                 "missing-route-or-asset",
                 source + " loads unregistered image \"" + url + "\"",
-                "Register the image as a site asset, or correct the URL passed to CssImage.url.",
+                "Register the image as a site asset, or correct the URL passed to CssImage.url."
+                    + Spelling.hint("path", path, paths.claimed()),
                 location.get()));
   }
 

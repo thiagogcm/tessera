@@ -17,7 +17,7 @@ class CodeControlsTest {
     assertThat(block.source()).isEqualTo(expected);
     var page = renderDocumentMain(CodeControls.of(block).copyButton(), block);
     var copy = page.element(".code-header button");
-    assertThat(copy).hasAttribute("data-code-copy", expected);
+    assertThat(copy).hasAttribute("data-tessera-copy", expected);
     assertThat(page.elements("button")).hasSize(1);
     assertThat(page.target(copy, "aria-controls").select(".code-line"))
         .extracting(Element::wholeText)
@@ -34,7 +34,7 @@ class CodeControlsTest {
     assertThat(block.source()).isEqualTo("a\nb\n \n");
     var controls = CodeControls.of(block).wrapButton().separateToolbar();
     var page = renderDocumentMain(controls, controls);
-    assertThat(page.elements("[data-code-copy], .code-header")).isEmpty();
+    assertThat(page.elements("[data-tessera-copy], .code-header")).isEmpty();
     assertThat(page.css()).contains("gap:17px");
     var buttons = page.elements("button");
     assertThat(buttons).hasSize(2);

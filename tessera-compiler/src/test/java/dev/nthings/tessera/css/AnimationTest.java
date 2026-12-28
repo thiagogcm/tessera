@@ -91,4 +91,26 @@ class AnimationTest {
     assertThatIllegalStateException()
         .isThrownBy(() -> Animation.enterViewport(Keyframes.FADE_IN).staggerBySiblingIndex(20));
   }
+
+  @Test
+  void loopsAndDirectionStayAlignedAndValidateTimelines() {
+    var pulse = FADE.infinite().direction(Animation.Direction.ALTERNATE);
+    var twice = FADE.repeat(2).then(FADE.direction(Animation.Direction.REVERSE));
+    var scroll = Animation.scrollProgress(Keyframes.FADE_IN).direction(Animation.Direction.REVERSE);
+    var page = renderMain(div().animation(pulse, twice, scroll));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("animation-iteration-count:infinite, 2, 1, 1")
+        .contains("animation-direction:alternate, normal, reverse, reverse")
+        .contains("animation-delay:0ms, 0ms, calc(200ms * 2), 0ms");
+
+    assertThatIllegalArgumentException().isThrownBy(() -> FADE.repeat(0));
+    assertThatIllegalStateException().isThrownBy(() -> FADE.infinite().then(FADE));
+    assertThatIllegalStateException()
+        .isThrownBy(() -> Animation.scrollProgress(Keyframes.FADE_IN).infinite())
+        .withMessageContaining("infinite()");
+    assertThatIllegalStateException()
+        .isThrownBy(() -> Animation.enterViewport(Keyframes.FADE_IN).repeat(2))
+        .withMessageContaining("repeat()");
+    assertThatIllegalArgumentException().isThrownBy(() -> FADE.infinite().forSnapshot());
+  }
 }

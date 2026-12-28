@@ -38,6 +38,12 @@ public record Shadow(
     return new Shadow(false, CssLength.zero(), offsetY, blur, spread, color);
   }
 
+  /// A drop shadow positioned at `(offsetX, offsetY)` with `blur` and `spread`.
+  public static Shadow drop(
+      CssLength offsetX, CssLength offsetY, CssLength blur, CssLength spread, CssColor color) {
+    return new Shadow(false, offsetX, offsetY, blur, spread, color);
+  }
+
   /// An inner shadow without spread, drawn inside the border box, as `inset 0 <offsetY> <blur>
   /// <color>`.
   public static Shadow inset(CssLength offsetY, CssLength blur, CssColor color) {
@@ -48,6 +54,12 @@ public record Shadow(
   /// <color>`.
   public static Shadow inset(CssLength offsetY, CssLength blur, CssLength spread, CssColor color) {
     return new Shadow(true, CssLength.zero(), offsetY, blur, spread, color);
+  }
+
+  /// An inner shadow positioned at `(offsetX, offsetY)` with `blur` and `spread`.
+  public static Shadow inset(
+      CssLength offsetX, CssLength offsetY, CssLength blur, CssLength spread, CssColor color) {
+    return new Shadow(true, offsetX, offsetY, blur, spread, color);
   }
 
   /// The same shadow moved horizontally by `offsetX`; positive values move it toward the right.

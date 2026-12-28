@@ -126,7 +126,7 @@ public final class DocPager extends CustomizableScope<DocPager> {
             s -> s.fontSize(Tokens.FONT_SIZE_XS).fontWeight(500).textColor(Tokens.TEXT_MUTED))
         .select(
             TITLE.selector(),
-            s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600).textColor(Tokens.ACCENT_PRIMARY));
+            s -> s.fontSize(Tokens.FONT_SIZE_MD).fontWeight(600).textColor(Tokens.ACCENT_TEXT));
   }
 
   @Override

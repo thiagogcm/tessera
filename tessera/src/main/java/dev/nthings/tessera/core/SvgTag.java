@@ -26,7 +26,16 @@ public enum SvgTag implements TagName {
   CLIP_PATH("clipPath"),
   MASK("mask"),
   PATTERN("pattern"),
-  MARKER("marker");
+  MARKER("marker"),
+  FILTER("filter"),
+  FE_GAUSSIAN_BLUR("feGaussianBlur"),
+  FE_DROP_SHADOW("feDropShadow"),
+  FE_OFFSET("feOffset"),
+  FE_COLOR_MATRIX("feColorMatrix"),
+  FE_COMPOSITE("feComposite"),
+  FE_BLEND("feBlend"),
+  FE_MERGE("feMerge"),
+  FE_MERGE_NODE("feMergeNode");
 
   private final String tagName;
 

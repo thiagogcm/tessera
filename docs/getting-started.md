@@ -60,6 +60,8 @@ For a modular Java application, add `requires dev.nthings.tessera.compiler;` to 
 
 For portable component libraries that do not compile pages or sites, depend on `dev.nthings:tessera` instead.
 
+> Avoid `import static dev.nthings.tessera.core.Elements.main;` in classes that declare a `main` method, because the static import shadows or clashes visually with the entry point; call `Elements.main(...)` instead.
+
 ## Build your first site
 
 Save this class as `src/main/java/BuildSite.java`:

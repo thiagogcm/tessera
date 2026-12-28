@@ -50,13 +50,9 @@ public final class ThemeContrast {
     add(pairs, Ink.of(Tokens.TEXT_MUTED), subtle, "table headers and code captions");
     add(pairs, Ink.of(Tokens.CONTROL_FG), canvas, "field and switch labels");
     add(pairs, Ink.of(Tokens.CONTROL_FG), card, "field labels inside cards");
-    add(
-        pairs,
-        Ink.of(Tokens.ACCENT_PRIMARY),
-        canvas,
-        "active navigation tabs and section eyebrows");
-    add(pairs, Ink.of(Tokens.ACCENT_PRIMARY), card, "active content tabs and pager links");
-    add(pairs, Ink.of(Tokens.ACCENT_PRIMARY), subtle, "hovered pager links");
+    add(pairs, Ink.of(Tokens.ACCENT_TEXT), canvas, "active navigation tabs and section eyebrows");
+    add(pairs, Ink.of(Tokens.ACCENT_TEXT), card, "active content tabs and pager links");
+    add(pairs, Ink.of(Tokens.ACCENT_TEXT), subtle, "hovered pager links");
     for (var text : Tints.CODE_HIGHLIGHT.texts(Tone.ACCENT)) {
       add(pairs, Ink.of(text), card, "highlighted code");
     }

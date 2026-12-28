@@ -128,14 +128,17 @@ A backend checks each `Theme` it receives, before anything renders, and each one
 
 | Rule | Reported when |
 | --- | --- |
-| `theme-contrast` | A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in the light or dark scheme |
+| `theme-contrast` | A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme |
+| `color-scheme-toggle-locked` | A page places `ColorSchemeToggle` or `ColorSchemeSelect` while the compiler theme is locked to `ColorScheme.LIGHT` or `ColorScheme.DARK` |
+
+`Compiler.withTheme(...)` checks all built-in pairs eagerly, including `SYNTAX_*` tokens and table of contents tints, so adding a `CodeBlock` or `TableOfContents` later cannot silently introduce a contrast failure. For any opaque color, `contrast-color()` always reaches at least `4.58:1` (`sqrt(21)`), so solid tones remain readable automatically; checks focus on text tokens, translucent fills, and tinted surfaces.
 
 The check covers the text and surface pairs built-in components draw from color tokens:
 
 | Text | Surfaces |
 | --- | --- |
 | `TEXT_PRIMARY`, `TEXT_MUTED`, `CONTROL_FG` | `SURFACE_CANVAS` and `SURFACE_CARD`; `SURFACE_SUBTLE` for primary and muted text |
-| `ACCENT_PRIMARY` (active tabs, pager links, eyebrows) | `SURFACE_CANVAS`, `SURFACE_CARD`, and `SURFACE_SUBTLE` |
+| `ACCENT_TEXT` (active tabs, pager links, eyebrows) | `SURFACE_CANVAS`, `SURFACE_CARD`, and `SURFACE_SUBTLE` |
 | Each `Tone.textColor()` (`ACCENT_TEXT`, `STATUS_*_TEXT`) | `SURFACE_CANVAS` and `SURFACE_CARD` |
 | Each `Tone.onSolid()` label color | The tone's solid fill (`ACCENT_PRIMARY`, `STATUS_*`) |
 | `SURFACE_CARD` | Solid neutral fills of `TEXT_PRIMARY` (buttons) and `TEXT_MUTED` (badges) |
@@ -153,14 +156,14 @@ Built-in components paint their tinted surfaces from one set of recipes, and the
 | Inserted and deleted code lines | Success or danger at 16% over `SURFACE_CARD` | `STATUS_SUCCESS_TEXT`, `STATUS_DANGER_TEXT` |
 | Highlighted code lines | Accent at 15% over `SURFACE_CARD` | `TEXT_PRIMARY` |
 | Invalid form fields | Danger mixed 8% into `SURFACE_CARD` | `TEXT_PRIMARY` |
-| Highlight sections | Accent mixed 6% into `SURFACE_CARD` | `TEXT_PRIMARY`, `TEXT_MUTED`, `ACCENT_PRIMARY` |
+| Highlight sections | Accent mixed 6% into `SURFACE_CARD` | `TEXT_PRIMARY`, `TEXT_MUTED`, `ACCENT_TEXT` |
 | `StepList` numbers | Accent mixed 20% to 60% into `SURFACE_SUBTLE`, both ends checked | `TEXT_PRIMARY` |
 
-Non-text indicators such as focus rings and switch tracks use `ACCENT_PRIMARY`, which its text pairs already hold to the stricter 4.5:1. The translucent `StickyHeader` surface is not checked, because the page content scrolling beneath it is unknown.
+Non-text indicators such as focus rings, borders, and switch tracks use `ACCENT_PRIMARY`. Non-neutral solid tones choose their label color through CSS `contrast-color()`, so any opaque brand fill automatically pairs with white or black text. The translucent `StickyHeader` surface is not checked, because the page content scrolling beneath it is unknown.
 
 Colors resolve the way the browser computes them: token aliases follow the theme, `light-dark()` picks the scheme's branch, and `sameHue`, `color-mix()`, and `contrast-color()` are evaluated in OKLab, OKLCH, and sRGB. Translucent colors composite over the layers beneath them, and colors outside the sRGB gamut clip per channel. Ratios use WCAG 2.x relative luminance and print truncated to two decimals, so a failing pair never prints as `4.50:1`. The check skips a pair, rather than guessing, when a color depends on the page: `currentColor`, a token the theme does not define, a cycle of token aliases (or a token that follows one), or a `color-mix()` weight that is not a plain percentage.
 
-Fix a failure by adjusting the named token for the reported scheme. Use `CssColor.lightDark(light, dark)` for a token whose light and dark values need different lightness, because a single value rarely reads on both a near-white and a near-black surface. Call `ThemeContrast.check(theme)` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so checking it again returns the same list.
+Fix a failure by adjusting the named token for the reported scheme. For dual-scheme themes (`ColorScheme.LIGHT_DARK`), use `CssColor.lightDark(light, dark)` so each scheme gets its own lightness; single-scheme themes (`Theme.withColorScheme(ColorScheme.DARK)` or `ColorScheme.LIGHT`) are checked only against their active scheme. Call `ThemeContrast.check(theme)` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so checking it again returns the same list.
 
 ### Accessibility rules
 

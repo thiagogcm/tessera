@@ -109,7 +109,7 @@ public final class Select extends BuiltinScope<Select> {
                     .textColor(Tokens.TEXT_PRIMARY)
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-        .select(":scope option::checkmark", s -> s.textColor(Tokens.ACCENT_PRIMARY))
+        .select(":scope option::checkmark", s -> s.textColor(Tokens.ACCENT_TEXT))
         .select(":scope::picker-icon", s -> s.textColor(Tokens.TEXT_MUTED));
   }
 }

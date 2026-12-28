@@ -311,26 +311,46 @@ class ThemeContrastTest {
     }
 
     @Test
-    @DisplayName("a solid fill too light for its label reports the fill token to darken")
+    @DisplayName("solid tone labels automatically pick the contrasting ink via contrast-color()")
     void solidFill() {
-      var theme =
+      var qdrantDark =
+          Theme.defaults()
+              .withColorScheme(ColorScheme.DARK)
+              .with(Tokens.SURFACE_CANVAS, CssColor.hex("#040609"))
+              .with(Tokens.SURFACE_CARD, CssColor.hex("#0b1017"))
+              .with(Tokens.SURFACE_SUBTLE, CssColor.hex("#141b25"))
+              .with(Tokens.ACCENT_PRIMARY, CssColor.hex("#544dff"))
+              .with(Tokens.ACCENT_TEXT, CssColor.hex("#7b88ff"));
+      assertThat(ThemeContrast.check(qdrantDark)).isEmpty();
+      assertThat(hex(qdrantDark, Scheme.DARK, Tone.ACCENT.onSolid())).isEqualTo("#ffffff");
+
+      var bright =
           Theme.defaults()
               .with(
                   Tokens.STATUS_SUCCESS,
                   CssColor.lightDark(CssColor.oklch(60, 0.17, 152), CssColor.oklch(72, 0.16, 152)));
-      var solid =
-          ThemeContrast.check(theme).stream()
-              .filter(diagnostic -> diagnostic.message().contains("solid buttons"))
-              .toList();
+      assertThat(ThemeContrast.check(bright)).isEmpty();
+      assertThat(hex(bright, Scheme.LIGHT, Tone.SUCCESS.onSolid())).isEqualTo("#000000");
+    }
 
-      assertThat(solid)
-          .singleElement()
-          .satisfies(diagnostic -> {
-            assertThat(diagnostic.message())
-                .startsWith("the solid success label color (#ffffff) on --status-success (")
-                .contains("in the light scheme, below the WCAG AA minimum of 4.5:1");
-            assertThat(diagnostic.fix())
-                .isEqualTo("To reach 4.5:1 in the light scheme, darken --status-success.");
+    @Test
+    @DisplayName("a single-scheme theme checks only its active scheme and omits lightDark hints")
+    void singleScheme() {
+      var darkOnly =
+          Theme.defaults()
+              .withColorScheme(ColorScheme.DARK)
+              .with(Tokens.TEXT_MUTED, CssColor.hex("#94a3b8"));
+      assertThat(ThemeContrast.check(darkOnly)).isEmpty();
+
+      var lightOnlyFailing =
+          Theme.defaults()
+              .withColorScheme(ColorScheme.LIGHT)
+              .with(Tokens.TEXT_MUTED, CssColor.hex("#cccccc"));
+      assertThat(ThemeContrast.check(lightOnlyFailing))
+          .isNotEmpty()
+          .allSatisfy(diagnostic -> {
+            assertThat(diagnostic.message()).contains(" in the light scheme, ");
+            assertThat(diagnostic.fix()).doesNotContain("lightDark");
           });
     }
 
@@ -410,7 +430,7 @@ class ThemeContrastTest {
   class Compilation {
 
     private final Theme failing =
-        Theme.defaults().with(Tokens.ACCENT_PRIMARY, CssColor.oklch(55, 0.18, 150));
+        Theme.defaults().with(Tokens.ACCENT_TEXT, CssColor.oklch(65, 0.14, 150));
 
     @Test
     @DisplayName("a compiler rejects a failing theme when it is configured")

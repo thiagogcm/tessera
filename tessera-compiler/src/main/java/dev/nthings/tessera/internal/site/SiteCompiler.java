@@ -101,6 +101,9 @@ public final class SiteCompiler {
       paths.generated(asset);
       hashedFiles.add(asset.path().value());
     }
+    for (var page : pages) {
+      PageCompiler.checkColorSchemeToggle(theme, page.prepared(), diagnostics);
+    }
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
     SiteValidator.validateStyleImages(site, documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);

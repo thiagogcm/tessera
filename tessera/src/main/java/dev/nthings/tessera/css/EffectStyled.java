@@ -44,6 +44,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.TRANSLATE, translation);
   }
 
+  /// `filter`, applied to the element and its contents.
+  default SELF filter(CssFilter filter) {
+    return put(this, CssProperty.FILTER, filter);
+  }
+
   /// `backdrop-filter`, applied to what shows through a translucent background.
   default SELF backdropFilter(CssFilter filter) {
     return put(this, CssProperty.BACKDROP_FILTER, filter);

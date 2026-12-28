@@ -47,6 +47,28 @@ public sealed interface CssColor extends CssValue
     return new CssColors.Srgb(rgb, alpha);
   }
 
+  /// `#rrggbb` from 8-bit channels (`0..255`). Throws IllegalArgumentException outside that range.
+  static CssColor srgb(int red, int green, int blue) {
+    return srgb(red, green, blue, 1);
+  }
+
+  /// `rgb(R G B / A)` from 8-bit channels (`0..255`) and opacity (`[0, 1]`), or `#rrggbb` at full
+  /// opacity. Throws IllegalArgumentException if any channel or `alpha` is out of range.
+  static CssColor srgb(int red, int green, int blue, double alpha) {
+    if ((red | green | blue) < 0 || red > 255 || green > 255 || blue > 255) {
+      throw new IllegalArgumentException(
+          "RGB channels must be within [0, 255]: (" + red + ", " + green + ", " + blue + ")");
+    }
+    return new CssColors.Srgb((red << 16) | (green << 8) | blue, alpha);
+  }
+
+  /// Parses a CSS hexadecimal color (`#rgb`, `#rgba`, `#rrggbb`, or `#rrggbbaa`). Throws
+  /// IllegalArgumentException for invalid input. Use [#parseHex(String)] for untrusted strings.
+  static CssColor hex(String hex) {
+    return parseHex(hex)
+        .orElseThrow(() -> new IllegalArgumentException("Invalid hex color: '" + hex + "'"));
+  }
+
   /// Parses a CSS hexadecimal color (`#rgb`, `#rgba`, `#rrggbb`, or `#rrggbbaa`). Returns an empty
   /// optional for invalid input without throwing.
   static Optional<CssColor> parseHex(String hex) {

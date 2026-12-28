@@ -17,9 +17,39 @@ public sealed interface Transform extends CssValue permits CssText {
     return CssText.function("scaleX", CssNumber.of(factor));
   }
 
+  /// `scaleY(factor)`, scaling the vertical axis only.
+  static Transform scaleY(double factor) {
+    return CssText.function("scaleY", CssNumber.of(factor));
+  }
+
+  /// `scale(x, y)`, scaling the horizontal and vertical axes independently.
+  static Transform scale(double x, double y) {
+    return CssText.function("scale", CssNumber.of(x), CssNumber.of(y));
+  }
+
   /// `rotate(<degrees>deg)`.
   static Transform rotate(double degrees) {
     return CssText.function("rotate", CssText.of(degrees, "deg"));
+  }
+
+  /// `rotateX(<degrees>deg)`.
+  static Transform rotateX(double degrees) {
+    return CssText.function("rotateX", CssText.of(degrees, "deg"));
+  }
+
+  /// `rotateY(<degrees>deg)`.
+  static Transform rotateY(double degrees) {
+    return CssText.function("rotateY", CssText.of(degrees, "deg"));
+  }
+
+  /// `skew(<xDegrees>deg, <yDegrees>deg)`.
+  static Transform skew(double xDegrees, double yDegrees) {
+    return CssText.function("skew", CssText.of(xDegrees, "deg"), CssText.of(yDegrees, "deg"));
+  }
+
+  /// `perspective(distance)`, setting the viewing distance for 3D transforms.
+  static Transform perspective(CssLength distance) {
+    return CssText.function("perspective", distance);
   }
 
   /// `translateX(distance)`, along the horizontal axis whatever the writing mode.

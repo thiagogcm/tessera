@@ -357,7 +357,7 @@ public final class Animation {
         if (!step.delay.isEmpty()) {
           elapsed.add(step.delay);
         }
-        delays.add(elapsed.isEmpty() ? "0ms" : "calc(" + String.join(" + ", elapsed) + ")");
+        delays.add(delayCss(elapsed));
         elapsed.add(
             step.iterations.equals("1") ? step.duration : step.duration + " * " + step.iterations);
         iterations.add(step.iterations);
@@ -373,6 +373,19 @@ public final class Animation {
           actions.add("none");
         }
       }
+    }
+
+    private static String delayCss(List<String> elapsed) {
+      if (elapsed.isEmpty()) {
+        return "0ms";
+      }
+      if (elapsed.size() == 1) {
+        var term = elapsed.getFirst();
+        if (term.indexOf(' ') < 0 && term.indexOf('*') < 0 && term.indexOf('+') < 0) {
+          return term;
+        }
+      }
+      return "calc(" + String.join(" + ", elapsed) + ")";
     }
 
     void writeTo(Declarations target) {

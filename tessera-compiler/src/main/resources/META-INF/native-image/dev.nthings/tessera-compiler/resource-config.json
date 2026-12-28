@@ -2,7 +2,7 @@
   "resources": {
     "includes": [
       {
-        "pattern": "^dev/nthings/tessera/compiler/.*\\.js$"
+        "pattern": "^dev/nthings/tessera/.*\\.js$"
       }
     ]
   }

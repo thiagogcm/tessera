@@ -36,13 +36,39 @@ The reactor defines four library artifacts and JPMS modules, plus two showcase p
 | `dev.nthings.tessera` | `internal.authoring`, `internal.diagnostic`, `internal.foundation` | Closed builder data, source capture, and deterministic hashing; `internal.authoring` and `internal.diagnostic` are qualified-exported to `dev.nthings.tessera.compiler`, `dev.nthings.tessera.markdown`, and `dev.nthings.tessera.wasm`, `internal.foundation` only to `dev.nthings.tessera.compiler` |
 | `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.view` | Shared `StyleSheet`, structured SVG icons, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.wasm` |
 | `dev.nthings.tessera` | `view` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.wasm` |
-| `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset` and `OutputPath`: published files and their paths |
-| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
-| `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, `SiteDefinition`, route-derived `SiteNavigation`, `GraalWebImage`, `SiteWriter`, `SitePreviewServer`, and `SourceTracking`; pass coordinators stay package-private |
+| `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset`, `OutputPath`, and `OutputMode`: published files, their paths, and whether a page links or holds them |
+| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, `GraalWebImage`, and document-only components |
+| `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, and its results `CompiledPage` and `CompilationException` |
+| `dev.nthings.tessera.compiler` | `site` | Public `SiteDefinition`, `SiteRoute`, route-derived `SiteNavigation`, `FontFace`, `LinkSpeculation`, and the result `CompiledSite` |
+| `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, the entry point that compiles pages and sites |
+| `dev.nthings.tessera.compiler` | `publish` | Public `SiteWriter` and `SitePreviewServer`: a compiled site on disk or over HTTP |
+| `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserStyles`, and `BrowserStyleReport`: where elements and styles come from |
+| `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
+| `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads (`PageResources`, `ScriptModules`, `BundlePublication`) |
+| `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `OutputPaths`, `SiteArtifacts`) |
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.wasm` (`tessera-wasm`) | `wasm` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `Host`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
 | `tessera-showcase`, `tessera-wasm-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
+
+Inside `tessera-compiler`, every dependency points down. Definitions and results never know what compiles, writes, or inspects them:
+
+```mermaid
+flowchart TD
+    accTitle: Package dependencies inside tessera-compiler
+    accDescr: The compiler package uses inspect and internal.site. The publish package uses internal.site. Both reach internal.page and site, which use internal.resource and page. All of them build on document and asset.
+    compiler --> inspect
+    compiler --> isite["internal.site"]
+    publish --> isite
+    inspect --> ipage["internal.page"]
+    isite --> ipage
+    isite --> site
+    ipage --> iresource["internal.resource"]
+    ipage --> page
+    site --> page
+    iresource --> document["document, asset"]
+    page --> document
+```
 
 On the module path, portable component libraries require only `dev.nthings.tessera` (which has no `jdk.httpserver` or Web Image dependency), static applications require `dev.nthings.tessera.compiler`, and browser applications require `dev.nthings.tessera.wasm`. Classpath execution (including GraalVM Web Image builds) does not enforce JPMS qualified exports.
 
@@ -101,7 +127,7 @@ classDiagram
 - **Parameterized backend payloads**: Document lowering (`DocumentExpansion`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML; live hosts carry event/control/widget bindings and live leaves carry effects.
 - **Composition across families**: `Live.compose` and `Documents.compose` place content of their family in a portable layout. The layout holds only an opaque `PortableNode.Place`, and `internal.authoring.Composition` keeps the content each place stands for. `ViewExpansion` resolves a place while it expands that composition, so portable components never see a backend type.
 - **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement`, `DocumentElement`, or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
-- **Context isolation and lifetime**: Every callback receives a context backed by `internal.view.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.view.ViewState` owns `ViewKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `compiler.DocumentPass` separately holds static outline headings and head, document-end, and script contributions.
+- **Context isolation and lifetime**: Every callback receives a context backed by `internal.view.ExpansionContext`. Portable components always receive `ViewContext` even when expanded inside a document or live root, preventing cross-family leakage. `internal.view.ViewState` owns `ViewKey` state, bound identities, and diagnostics for one expansion (one compiled page or one attempted live render); rejected browser renders discard it. `internal.page.DocumentPass` separately holds static outline headings and head, document-end, and script contributions.
 
 ## Built-in components and widgets
 

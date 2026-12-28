@@ -7,13 +7,13 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Snapshots;
 import java.util.List;

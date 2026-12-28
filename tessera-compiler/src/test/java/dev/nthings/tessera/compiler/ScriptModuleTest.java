@@ -8,8 +8,14 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
 
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.page.CompiledPage;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;

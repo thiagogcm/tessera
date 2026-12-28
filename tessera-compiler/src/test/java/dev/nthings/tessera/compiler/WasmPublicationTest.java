@@ -11,6 +11,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
@@ -23,6 +24,9 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import dev.nthings.tessera.support.Snapshots;

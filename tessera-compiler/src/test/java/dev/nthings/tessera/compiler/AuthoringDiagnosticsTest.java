@@ -34,6 +34,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
 import dev.nthings.tessera.support.Region;

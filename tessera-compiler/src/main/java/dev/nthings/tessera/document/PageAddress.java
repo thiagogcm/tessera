@@ -1,6 +1,7 @@
 package dev.nthings.tessera.document;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.asset.OutputPath;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Objects;
@@ -71,6 +72,14 @@ public final class PageAddress {
   /// The browser URL of the page relative to the site root, such as `/guide/`.
   public URI documentUri() {
     return documentUri;
+  }
+
+  /// The path of the file that holds the page, such as `/guide/index.html`.
+  public OutputPath outputPath() {
+    if (routePath.endsWith(".html")) {
+      return OutputPath.of(routePath);
+    }
+    return OutputPath.of(routePath.equals("/") ? "/index.html" : routePath + "/index.html");
   }
 
   /// The absolute URL of the page, such as `https://example.com/guide/`, or empty when the site has

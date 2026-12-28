@@ -10,9 +10,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// ES module emitted once per compiled page, identified by [#id()]. An ID must always have the same
-/// source, imports and timing on that page. With `compiler.OutputMode.external` the module is
-/// written as a content-hashed file, and each page's script tag references it; otherwise it is
-/// inlined as a `<script type="module">`.
+/// source, imports and timing on that page. With `OutputMode.external` the module is written as a
+/// content-hashed file, and each page's script tag references it; otherwise it is inlined as a
+/// `<script type="module">`.
 ///
 /// - `imports`: the vendored [ScriptModule]s the module imports by name, which the page's import
 ///   map resolves.

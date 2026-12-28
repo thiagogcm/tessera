@@ -58,7 +58,7 @@ public final class PageCompiler {
       return;
     }
     var toggleScript = dev.nthings.tessera.internal.authoring.BundledBehavior.COLOR_SCHEME.script();
-    if (page.scripts().stream().anyMatch(script -> script.name().equals(toggleScript))) {
+    if (page.scripts().stream().anyMatch(script -> script.id().equals(toggleScript))) {
       diagnostics.add(
           new Diagnostic(
               "color-scheme-toggle-locked",

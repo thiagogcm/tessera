@@ -44,7 +44,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Creates a layout around `sections`.
   public static DocLayout of(DocumentContent... sections) {
-    return new DocLayout().children(List.of(sections));
+    return new DocLayout().children(sections);
   }
 
   @Override
@@ -77,7 +77,7 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds each section from `stream` in order. The stream is consumed.
   public DocLayout children(Stream<? extends DocumentContent> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return this;
   }
 
@@ -162,9 +162,9 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
     @Override
     public DocumentElement expand(DocumentContext context) {
       var proseCol = DocumentElement.of(div().attr("class", "doc-prose-col")).children(sections);
-      var sidebar = DocumentElement.of(aside()).child(outline);
-      return DocumentElement.of(div())
-          .child(DocumentElement.of(div().attr("class", "doc-grid")).children(proseCol, sidebar));
+      var sidebar = DocumentElement.of(aside(), outline);
+      var grid = DocumentElement.of(div().attr("class", "doc-grid"), proseCol, sidebar);
+      return DocumentElement.of(div(), grid);
     }
   }
 }

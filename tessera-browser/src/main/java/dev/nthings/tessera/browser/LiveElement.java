@@ -167,7 +167,7 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
 
   /// Adds each live child from `stream` in order. The stream is consumed.
   public LiveElement children(Stream<? extends LiveContent> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return this;
   }
 

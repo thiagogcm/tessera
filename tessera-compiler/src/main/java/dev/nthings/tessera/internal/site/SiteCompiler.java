@@ -125,9 +125,10 @@ public final class SiteCompiler {
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
       html.put(page.path(), emitted.get(i));
-      var own = new LinkedHashMap<>(page.prepared().responseHeaders(output, resources));
+      var own = page.prepared().responseHeaders(output, resources);
       if (!own.isEmpty()) {
         if (externalRules != null) {
+          own = new LinkedHashMap<>(own);
           own.put("Speculation-Rules", '"' + externalRules.path().value() + '"');
         }
         headers.put(page.path(), own);

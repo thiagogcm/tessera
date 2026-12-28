@@ -27,6 +27,7 @@ class CompiledSiteTest {
     headers.clear();
 
     assertThat(site.headers().get("/").keySet()).containsExactly("X-Version", "Cache-Control");
+    assertThat(page.headers().keySet()).containsExactly("X-Version", "Cache-Control");
     assertThat(site.page("/")).isEqualTo(page);
     assertThat(site.hashCode()).isEqualTo(hash);
   }
@@ -40,6 +41,13 @@ class CompiledSiteTest {
         .isInstanceOf(UnsupportedOperationException.class);
     assertThatThrownBy(() -> site.headers().clear())
         .isInstanceOf(UnsupportedOperationException.class);
+  }
+
+  @Test
+  void summariesOmitMarkupAndHeaderValues() {
+    var site = siteWith(Map.of("/", Map.of("X-Version", "private")));
+    assertThat(site.toString()).contains("pages=1").doesNotContain("<p>", "private");
+    assertThat(site.page("/").toString()).contains("headers=1").doesNotContain("<p>", "private");
   }
 
   private static CompiledSite siteWith(Map<String, Map<String, String>> headers) {

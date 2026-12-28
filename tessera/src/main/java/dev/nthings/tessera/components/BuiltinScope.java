@@ -52,7 +52,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
   @Override
   public Element intoElement() {
-    return scoped(this::expand).intoElement();
+    return new Scoped(this, null).intoElement();
   }
 
   /// Keeps the id and style refinements when a backend supplies a decorated host.
@@ -60,7 +60,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
     return new Scoped(this, host);
   }
 
-  private record Scoped(BuiltinScope<?> component, Function<ViewContext, TagElement> host)
+  private record Scoped(BuiltinScope<?> component, @Nullable Function<ViewContext, TagElement> host)
       implements Scope {
 
     @Override
@@ -81,7 +81,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
     @Override
     public TagElement expand(ViewContext context) {
-      return host.apply(context);
+      return host == null ? component.expand(context) : host.apply(context);
     }
   }
 }

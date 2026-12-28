@@ -35,6 +35,7 @@ import dev.nthings.tessera.internal.components.Icons;
 import dev.nthings.tessera.internal.components.Tints;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// Collapsible `<nav>` of links to the page's headings, with the link for the section in view
@@ -74,12 +75,18 @@ public final class TableOfContents extends BuiltinDocumentComponent
   public static final ComponentPart<TableOfContents> CURRENT =
       ComponentPart.of(TableOfContents.class, ":scope a:target-current");
 
+  private static final List<ComponentPart<TableOfContents>> LEVEL_LINKS =
+      IntStream.rangeClosed(1, 6)
+          .mapToObj(level ->
+              ComponentPart.of(TableOfContents.class, ":scope a[data-level=\"" + level + "\"]"))
+          .toList();
+
   /// Links to headings of the given level. Throws IllegalArgumentException outside 1 through 6.
   public static ComponentPart<TableOfContents> linkAtLevel(int level) {
     if (level < 1 || level > 6) {
       throw new IllegalArgumentException("Heading level must be between 1 and 6");
     }
-    return ComponentPart.of(TableOfContents.class, ":scope a[data-level=\"" + level + "\"]");
+    return LEVEL_LINKS.get(level - 1);
   }
 
   private final String title;

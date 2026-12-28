@@ -86,7 +86,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
 
   /// Adds each child from `stream` in order. The stream is consumed.
   public DocumentElement children(Stream<? extends DocumentContent> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return this;
   }
 

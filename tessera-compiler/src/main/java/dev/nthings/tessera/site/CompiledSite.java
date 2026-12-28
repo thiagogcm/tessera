@@ -56,6 +56,19 @@ public record CompiledSite(
     return Collections.unmodifiableSequencedMap(new LinkedHashMap<>(map));
   }
 
+  @Override
+  public String toString() {
+    return "CompiledSite[pages="
+        + pages.size()
+        + ", cssChars="
+        + css.length()
+        + ", assets="
+        + assets.size()
+        + ", redirects="
+        + redirects.size()
+        + "]";
+  }
+
   /// The HTML and response headers for a single route. Shared assets belong to this site.
   public CompiledPage page(String route) {
     var path = PageAddress.of(route).routePath();

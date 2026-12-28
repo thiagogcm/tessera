@@ -113,4 +113,18 @@ class AnimationTest {
         .withMessageContaining("repeat()");
     assertThatIllegalArgumentException().isThrownBy(() -> FADE.infinite().forSnapshot());
   }
+
+  @Test
+  void singleLiteralDelayOmitsCalc() {
+    var page = renderMain(div().animation(FADE.delay(CssDuration.ms(40))));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("animation-delay:40ms")
+        .doesNotContain("calc(40ms)");
+  }
+
+  @Test
+  void sequencesRequireFiniteStepsInEitherOrder() {
+    assertThatIllegalStateException().isThrownBy(() -> FADE.then(FADE.infinite()));
+    assertThatIllegalStateException().isThrownBy(() -> FADE.then(FADE).infinite());
+  }
 }

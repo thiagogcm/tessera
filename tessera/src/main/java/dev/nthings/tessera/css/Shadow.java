@@ -20,7 +20,7 @@ public record Shadow(
     CssLength blur,
     @Nullable CssLength spread,
     CssColor color)
-    implements CssValue {
+    implements CssShadow {
 
   /// A solid outer ring that takes no layout space. Place a smaller ring first to stack rings.
   public static Shadow ring(CssLength width, CssColor color) {

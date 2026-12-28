@@ -4,6 +4,8 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
+| Link two pages and compile their routes together                | [Site](static/example/Site.java)         | `just check-example site`     |
+| Label a select and report a server validation error             | [Form](static/example/Form.java)         | `just check-example form`     |
 | Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `just check-example outline`  |
 | Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `just check-example rail`     |
 | Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java)       | `just check-example trail`    |
@@ -11,10 +13,12 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
 | Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `just check-example diagnose` |
 | Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
+| Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `just check-example responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `just check-example listing`  |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `just check-example capture`  |
+| Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `just check-example metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `just check-example notice`   |
 | Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `just check-example counter`  |
 
@@ -32,11 +36,17 @@ The first command lists the available tasks. A task query prints the checked exa
 
 Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 
+Quote wildcard queries so the shell passes the asterisk through. Use `just api 'Button.st*'` for a prefix or `just api 'Button.*'` for every signature. If you know the member but need its owner, `just api '*.scopeStyles'` lists exact lookup commands, including inherited members.
+
 Task phrases favor the example with the most matching keywords. Method signatures include declared exceptions.
 
 The first lookup compiles the four libraries with Maven and caches the lookup tool under `target/api-tool`. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
 
 ## Find a fix
+
+Run `just api rules` to list diagnostic codes. Use `just api image-dimensions` or
+`just api '[image-dimensions]'` to find the check and correction in the
+[diagnostics guide](../docs/diagnostics.md). Rule lookup skips the Java build.
 
 | Symptom                                            | Command                       | What to look for                                                                                                |
 | -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |

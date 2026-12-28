@@ -430,4 +430,52 @@ class CssValueTest {
         .contains("mask=\"url(#fade)\"")
         .contains("filter=\"url(#glow)\"");
   }
+
+  @Test
+  @DisplayName(
+      "layout, transform-origin, font, animatable, and unitless SVG dash helpers emit valid CSS")
+  void uistacksGapHelpers() {
+    var page =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.div()
+                .contents()
+                .justifySelfStart()
+                .transformOrigin(TransformOrigin.TOP_RIGHT)
+                .fontFamily(FontStack.Generic.UI_SANS_SERIF)
+                .transition(
+                    Transition.of(
+                        CssDuration.ms(250), Easing.easeOut(), Animatable.GRID_TEMPLATE_ROWS))
+                .strokeDashes(1, 1)
+                .strokeDashOffset(0.5),
+            dev.nthings.tessera.core.Elements.p()
+                .justifySelfCenter()
+                .transformOrigin(CssLength.pct(100), CssLength.pct(50)),
+            dev.nthings.tessera.core.Elements.span().justifySelfEnd(),
+            dev.nthings.tessera.core.Elements.em().justifySelfStretch());
+
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("display:contents")
+        .contains("justify-self:start")
+        .contains("transform-origin:top right")
+        .contains("font-family:ui-sans-serif")
+        .contains("transition-property:grid-template-rows")
+        .contains("stroke-dasharray:1 1")
+        .contains("stroke-dashoffset:0.5");
+    assertThat(page.ruleOf(page.element("main > p")))
+        .contains("justify-self:center")
+        .contains("transform-origin:100% 50%");
+    assertThat(page.ruleOf(page.element("main > span"))).contains("justify-self:end");
+    assertThat(page.ruleOf(page.element("main > em"))).contains("justify-self:stretch");
+  }
+
+  @Test
+  void dashLengthsMustBeFiniteAndNonnegativeButOffsetsCanBeNegative() {
+    for (double invalid : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY}) {
+      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(invalid, 1));
+      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(1, invalid));
+    }
+    var page = renderMain(div().strokeDashes(0, 1).strokeDashOffset(-1));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("stroke-dasharray:0 1", "stroke-dashoffset:-1");
+  }
 }

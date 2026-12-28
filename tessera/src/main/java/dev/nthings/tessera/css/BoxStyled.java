@@ -150,9 +150,18 @@ interface BoxStyled<SELF extends BoxStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.BORDER_RADIUS, radius);
   }
 
-  /// Box shadow layers, first on top.
-  default SELF shadow(Shadow first, Shadow... rest) {
-    return put(this, CssProperty.BOX_SHADOW, first, rest);
+  /// A `box-shadow` value: one [Shadow] layer, [CssShadow#of(Shadow, Shadow...)],
+  /// [CssShadow#none()], or a [DesignToken.Shadow].
+  default SELF shadow(CssShadow shadow) {
+    return put(this, CssProperty.BOX_SHADOW, shadow);
+  }
+
+  /// Two or more box shadow layers, first on top.
+  default SELF shadow(Shadow first, Shadow second, Shadow... rest) {
+    var layers = new Shadow[rest.length + 1];
+    layers[0] = second;
+    System.arraycopy(rest, 0, layers, 1, rest.length);
+    return put(this, CssProperty.BOX_SHADOW, CssShadow.of(first, layers));
   }
 
   /// `outline`; [Border#none()] removes it.

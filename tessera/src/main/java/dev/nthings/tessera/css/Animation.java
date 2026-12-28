@@ -178,7 +178,8 @@ public final class Animation {
         || next.timeline != Timeline.TIME
         || staggerMilliseconds != 0
         || next.staggerMilliseconds != 0
-        || steps.stream().anyMatch(s -> s.iterations.equals("infinite"))) {
+        || isInfinite()
+        || next.isInfinite()) {
       throw new IllegalStateException("Sequence finite timed animations before applying a stagger");
     }
     var sequence = new ArrayList<>(steps);
@@ -215,11 +216,17 @@ public final class Animation {
     return iterations(Integer.toString(count), "repeat()");
   }
 
-  /// Repeats each step indefinitely on a timed animation or one-shot reveal. On a sequence built
-  /// with [#then(Animation)], each step repeats independently rather than looping the sequence as a
-  /// unit. Throws IllegalStateException on scroll timelines.
+  /// Loops a single timed animation or one-shot reveal. An infinite step has no end from which to
+  /// schedule the next step, so sequences and scroll timelines throw IllegalStateException.
   public Animation infinite() {
+    if (steps.size() != 1) {
+      throw new IllegalStateException("Cannot loop a sequence of independent animations");
+    }
     return iterations("infinite", "infinite()");
+  }
+
+  private boolean isInfinite() {
+    return steps.getFirst().iterations.equals("infinite");
   }
 
   private Animation iterations(String value, String feature) {
@@ -293,9 +300,7 @@ public final class Animation {
   /// holds the first frame until it starts and every end frame until the transition ends. Later
   /// steps fill backwards only on request, because that masks the earlier ones.
   Animation forSnapshot() {
-    if (timeline != Timeline.TIME
-        || staggerMilliseconds != 0
-        || steps.stream().anyMatch(s -> s.iterations.equals("infinite"))) {
+    if (timeline != Timeline.TIME || staggerMilliseconds != 0 || isInfinite()) {
       throw new IllegalArgumentException(
           "A view transition snapshot requires a finite timed animation without a sibling stagger");
     }
@@ -357,7 +362,7 @@ public final class Animation {
         if (!step.delay.isEmpty()) {
           elapsed.add(step.delay);
         }
-        delays.add(elapsed.isEmpty() ? "0ms" : "calc(" + String.join(" + ", elapsed) + ")");
+        delays.add(delayCss(elapsed));
         elapsed.add(
             step.iterations.equals("1") ? step.duration : step.duration + " * " + step.iterations);
         iterations.add(step.iterations);
@@ -373,6 +378,19 @@ public final class Animation {
           actions.add("none");
         }
       }
+    }
+
+    private static String delayCss(List<String> elapsed) {
+      if (elapsed.isEmpty()) {
+        return "0ms";
+      }
+      if (elapsed.size() == 1) {
+        var term = elapsed.getFirst();
+        if (term.indexOf(' ') < 0 && term.indexOf('*') < 0 && term.indexOf('+') < 0) {
+          return term;
+        }
+      }
+      return "calc(" + String.join(" + ", elapsed) + ")";
     }
 
     void writeTo(Declarations target) {

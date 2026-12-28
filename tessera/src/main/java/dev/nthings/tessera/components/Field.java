@@ -10,7 +10,6 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.components.WidgetBridge.FieldParts;
 import org.jspecify.annotations.Nullable;
 
@@ -21,6 +20,15 @@ import org.jspecify.annotations.Nullable;
 /// The control, hint and error ids are prefixed with its [#scopeId(String)]. Without a scope id,
 /// the compiler numbers instances `field-<n>`.
 public final class Field extends BuiltinScope<Field> {
+
+  /// The visible label.
+  public static final ComponentPart<Field> LABEL = new ComponentPart<>(":scope .field-label");
+
+  /// The optional control description.
+  public static final ComponentPart<Field> HINT = new ComponentPart<>(":scope .field-hint");
+
+  /// The validation message container.
+  public static final ComponentPart<Field> ERROR = new ComponentPart<>(":scope .field-error");
 
   private final String label;
 
@@ -114,19 +122,17 @@ public final class Field extends BuiltinScope<Field> {
               .child(span().text(error));
     }
     return new FieldParts(
-        host, control, select == null ? null : WidgetBridge.scope(select.around(control)), message);
+        host, control, select == null ? null : select.scoped(_ -> control), message);
   }
 
   @Override
   void configureScope(ScopeStyle scope) {
     scope
         .root(s -> s.flex().flexCol().gap(Tokens.SPACE_1))
+        .select(LABEL.selector(), s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))
+        .select(HINT.selector(), s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
         .select(
-            ":scope .field-label", s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))
-        .select(
-            ":scope .field-hint", s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
-        .select(
-            ":scope .field-error",
+            ERROR.selector(),
             s ->
                 s.hidden()
                     .fontSize(Tokens.FONT_SIZE_XS)

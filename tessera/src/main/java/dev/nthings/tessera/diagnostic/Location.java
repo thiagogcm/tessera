@@ -21,15 +21,6 @@ public record Location(
     components = List.copyOf(components);
   }
 
-  /// An element or component location before a page or route is attached.
-  public Location(
-      List<String> components,
-      String tag,
-      @Nullable String domId,
-      @Nullable SourceLocation source) {
-    this(null, null, components, tag, domId, source);
-  }
-
   /// The route, page, component path, element and source, omitting absent context.
   public String describe() {
     var head = new StringJoiner(", ");

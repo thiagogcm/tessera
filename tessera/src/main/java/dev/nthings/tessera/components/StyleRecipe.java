@@ -70,6 +70,25 @@ public final class StyleRecipe<B, V extends Enum<V>, S extends Enum<S>> {
         base, variant, size, ComponentStyle.Block::andThen, Map.of(), Map.of(), Map.of());
   }
 
+  /// Derives a recipe with the same rules and different choices for [#defaults], [#forVariant] and
+  /// [#forSize]. Explicit [#resolve] calls still select exactly the supplied choices.
+  public StyleRecipe<B, V, S> withDefaults(V variant, S size) {
+    return new StyleRecipe<>(base, variant, size, compose, variants, sizes, combinations);
+  }
+
+  /// Extends the shared base in call order, before any variant, size or combination rules. For a
+  /// final override, apply a block after the resolved recipe on the instance instead.
+  public StyleRecipe<B, V, S> base(B rules) {
+    return new StyleRecipe<>(
+        compose.apply(base, rules),
+        defaultVariant,
+        defaultSize,
+        compose,
+        variants,
+        sizes,
+        combinations);
+  }
+
   /// Extends one variant at every size.
   public StyleRecipe<B, V, S> variant(V variant, B rules) {
     return new StyleRecipe<>(
@@ -138,6 +157,9 @@ public final class StyleRecipe<B, V extends Enum<V>, S extends Enum<S>> {
     var dimensions = sizes.get(Objects.requireNonNull(size));
     if (dimensions != null) {
       result = compose.apply(result, dimensions);
+    }
+    if (combinations.isEmpty()) {
+      return result;
     }
     var pair = combinations.get(new Pair<>(variant, size));
     return pair == null ? result : compose.apply(result, pair);

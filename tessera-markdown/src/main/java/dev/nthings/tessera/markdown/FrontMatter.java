@@ -94,7 +94,9 @@ public final class FrontMatter {
               "markdown-front-matter",
               Objects.requireNonNullElse(message, "Invalid YAML front matter"),
               "Use a YAML mapping with unique keys between the separators.",
-              new Location(List.of(), "", null, SourceLocation.diagnostic(name, line, column))),
+              new Location(
+                  null, null, List.of(), "", null, SourceLocation.diagnostic(name, line, column)),
+              null),
           error);
     }
   }

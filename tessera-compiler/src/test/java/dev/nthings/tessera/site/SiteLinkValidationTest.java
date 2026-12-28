@@ -12,6 +12,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
@@ -31,6 +32,7 @@ import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -50,6 +52,48 @@ class SiteLinkValidationTest {
   private static final String[] PATHS = {
     "/", "/setup", "/guide", "/guides/start", "/guides/café", "/about.html"
   };
+
+  @Test
+  void suggestsOnlyUnambiguousPublishedTargetsAndUsesTheResolvedDestination() {
+    var broken =
+        site(
+                "/",
+                div(
+                    a("/gudie?lang=en").text("Transposed"),
+                    a("/old#instal").text("Redirect"),
+                    a("/guides/caf%C3%A9#caf%C3%A9+intor").text("Encoded"),
+                    a("/assets/manual%20v2.pdf").text("Asset"),
+                    a("/unrelated").text("Unknown")))
+            .withRedirect("/old", "/guide");
+    var failure =
+        assertThrows(CompilationException.class, () -> Compiler.forSite().compile(broken));
+    var fixes = failure.diagnostics().stream().map(d -> d.fix()).toList();
+    assertThat(fixes).hasSize(5);
+    assertThat(fixes.get(0)).contains("'/guide'");
+    assertThat(fixes.get(1)).contains("'install'");
+    assertThat(fixes.get(2)).contains("'café+intro'");
+    assertThat(fixes.get(3)).contains("'/assets/manual v1.pdf'");
+    assertThat(fixes.get(4)).doesNotContain("Did you mean");
+  }
+
+  @Test
+  void suggestsLocalIdsOnlyWhenOneSpellingFits() {
+    var page =
+        PageDocument.of(
+            "Guide",
+            main(
+                p("A").id(ElementRef.page("start")),
+                p("B").id(ElementRef.page("stark")),
+                a("#START").text("Case"),
+                a("#star").text("Ambiguous"),
+                a("#staart").text("Deletion")));
+    var failure = assertThrows(CompilationException.class, () -> Compiler.forPage().compile(page));
+    var issues = failure.diagnostics();
+    assertThat(issues).hasSize(3);
+    assertThat(issues.getFirst().fix()).contains("'start'");
+    assertThat(issues.get(1).fix()).doesNotContain("Did you mean");
+    assertThat(issues.getLast().fix()).contains("'start'");
+  }
 
   @Test
   void validatesSameOriginUrlsAndRedirectFragments() {

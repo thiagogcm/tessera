@@ -11,6 +11,11 @@ import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.document.components.TableOfContents;
 
 class Rejected {
+  // try Breadcrumbs.of(home, guide) with at least one link. See just api trail
+  void emptyTrail() {
+    Breadcrumbs.of(); // reject compiler.err.cant.apply.symbols Breadcrumbs Link
+  }
+
   // try LiveElement.of(button).onClick(handler) for Java events. See just api Button.onClick
   void liveActionOnPortableButton() {
     Button.of("Save").onClick(() -> {}); // reject compiler.err.cant.resolve.location.args Button onClick
@@ -19,6 +24,12 @@ class Rejected {
   // try DocumentElement.of(div(), outline) for document children. See just api outline
   void wrongParent() {
     div().child(TableOfContents.of("Contents")); // reject compiler.misc.inconvertible.types TableOfContents IntoElement
+  }
+
+  // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See just api metric
+  void wrongPresetOwner() {
+    var line = CodeBlock.LINE.styles(t -> t.underline());
+    ContentTabs.of("Format").scopeStyles(line); // reject compiler.misc.inconvertible.types CodeBlock ContentTabs
   }
 
   // try ContentTabs.SELECTED_TAB inside ContentTabs.scopeStyles. See just api tabs

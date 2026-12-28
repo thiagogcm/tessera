@@ -2,6 +2,7 @@ package dev.nthings.tessera.components;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import java.util.Objects;
 
 /// A styling target published by component `C`. Use its constants, such as [CodeBlock#LINE], with
@@ -27,6 +28,15 @@ public sealed class ComponentPart<C> {
 
   ComponentPart(String selector) {
     this.selector = selector;
+  }
+
+  /// Turns a declaration preset into a reusable block for the component that owns this part. For
+  /// example, `var bold = ContentTabs.TAB.styles(t -> t.fontWeight(700));` works in
+  /// `scopeStyles(bold)`, a component recipe or a query. The preset runs when the block is applied.
+  @CheckReturnValue
+  public ComponentStyle.Block<C> styles(StyleBlock preset) {
+    Objects.requireNonNull(preset);
+    return scope -> scope.part(this, preset);
   }
 
   String selector() {

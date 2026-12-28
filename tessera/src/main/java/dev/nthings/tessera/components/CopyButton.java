@@ -132,9 +132,7 @@ public final class CopyButton extends BuiltinComponent
             .attr("data-tessera-copy", value)
             .attr("data-copied-label", copiedLabel)
             .attr("data-failed-label", failedLabel);
-    if (refinements != null) {
-      button.styles(s -> s.mergeFrom(refinements));
-    }
+    button.ifPresent(refinements, (target, rules) -> target.styles(s -> s.mergeFrom(rules)));
     if (controlsTarget != null) {
       button.ariaControls(controlsTarget);
     }

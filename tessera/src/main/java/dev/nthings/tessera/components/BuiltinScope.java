@@ -23,7 +23,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   private final List<ComponentStyle.Block<B>> refinements = new ArrayList<>(0);
 
   /// Instance id set through [#scopeId(String)]; `null` lets the compiler assign `<scopeName>-<n>`.
-  @Nullable String id;
+  private @Nullable String id;
 
   /// Names this instance in the enclosing id scope; ids bound inside it are prefixed with it, as in
   /// `<id>--name`. Without it, the compiler assigns `<scopeName>-<n>`, numbered per enclosing

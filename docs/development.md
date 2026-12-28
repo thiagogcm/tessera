@@ -28,6 +28,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | --- | --- |
 | Package jars without running tests | `just build` |
 | Compile main and test sources | `just compile` |
+| Find an example or inspect an exported member | `just api "mobile page outline"`, `just api Button.styles` |
 | Check static public examples or the live counter | `just check-example`, `just check-example counter` |
 | Run JVM unit tests (no browsers) | `just test` |
 | Install Playwright Chromium and Firefox | `just browsers` |

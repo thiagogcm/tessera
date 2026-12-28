@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+check() {
+  local expected=$1 query=$2 result status=0
+  shift 2
+  result=$(just api "$query" 2>&1) || status=$?
+  if [[ $status != "$expected" ]]; then
+    echo "Unexpected status $status for $query" >&2
+    echo "$result" >&2
+    exit 1
+  fi
+  for text in "$@"; do
+    if [[ $result != *"$text"* ]]; then
+      echo "Missing '$text' for $query" >&2
+      echo "$result" >&2
+      exit 1
+    fi
+  done
+  echo "PASS lookup $query"
+}
+
+check 0 'mobile page outline' 'just check-example outline' 'TableOfContents.of("On this page")'
+check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElement.of'
+check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
+check 0 Drawer.triggerButton 'Button triggerButton(java.lang.String)'
+check 0 Button.onClick 'Drawer.triggerButton' 'LiveElement.of(button)' 'just api counter'
+check 0 Counter 'import dev.nthings.tessera.css.Counter;'
+check 0 counter 'just check-example counter' 'context.root().update'
+check 0 ContentTabs.SELECTED_TAB 'ComponentPart<dev.nthings.tessera.components.ContentTabs>'
+check 0 Dropdown.Item.withShortcut 'withShortcut(java.lang.String)'
+check 1 Item 'Dropdown.Item' 'SearchPalette.Item'
+check 1 Button.sizes 'Related members  size'
+check 1 dev.nthings.tessera.internal.engine.Placement 'No matching type'
+check 1 BuiltinComponent 'No matching type'

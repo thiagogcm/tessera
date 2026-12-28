@@ -93,7 +93,7 @@ Built-in portable components are final classes with static factories for require
 | Navigation | `Breadcrumbs`, `NavTabs`, `DocPager`, `StickyHeader` |
 | Dialogs and popovers | `Modal`, `Drawer`, `Dropdown` |
 | Forms and search | `Forms`, `Field`, `Select`, `SearchPalette` |
-| Actions | `Button`, `ColorSchemeToggle`, `ColorSchemeSelect` |
+| Actions | `Button`, `CopyButton`, `ColorSchemeToggle`, `ColorSchemeSelect` |
 | Data and cards | `DataTable`, `TableGrid`, `Card`, `CardGrid` |
 | Layout and disclosure | `Grid`, `Image`, [`Picture`](sites.md#change-composition-with-the-viewport), `Lists`, `DescriptionList`, `StepList`, `Accordion`, `ContentTabs`, `Carousel` |
 
@@ -262,7 +262,7 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
-Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
+Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view, `Dropdown.OPEN_TRIGGER` to style the trigger while its menu is open, and `Dropdown.positionArea(...)` to place the panel relative to its trigger. Use `StickyHeader.SURFACE` to customize the header surface. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
 
 ### Offer a native color scheme picker
 
@@ -322,7 +322,7 @@ var close =
         .command(confirm.dialogRef(), BuiltinCommand.CLOSE);
 ```
 
-`Modal.dialogRef()`, `Drawer.dialogRef()`, and `Dropdown.panelRef()` expose target references for independent triggers. Built-in dialog commands require a `<dialog>` target, and popover commands require a `popover` attribute. For application scripts, `Command.custom("cart", "add", Map.of("data-sku", sku))` emits `command="--cart-add"` and its payload attributes against an existing target.
+`Modal.dialogRef()`, `Drawer.dialogRef()`, `Dropdown.panelRef()`, and `Carousel.trackRef()` expose target references for independent triggers. For carousels, `previousButton()` and `nextButton()` return buttons wired with `Carousel.PREVIOUS` and `Carousel.NEXT`, suppressing overlaid `::scroll-button` controls so external header buttons work in both Chromium and Firefox. Use `CopyButton.of(text)` for standalone clipboard copy buttons with polite live-region feedback. Built-in dialog commands require a `<dialog>` target, and popover commands require a `popover` attribute. For application scripts, `Command.custom("cart", "add", Map.of("data-sku", sku))` emits `command="--cart-add"` and its payload attributes against an existing target.
 
 | Option | Effect |
 | --- | --- |

@@ -122,15 +122,16 @@ Elements.div()
 
 | Need | Values and operations |
 | --- | --- |
-| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `anchor`. `anchor(name, side)` reads an edge of a named `Anchor`, so one box can reach from one element to another |
+| Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
-| Easings | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()` for a compiled `linear()` curve |
-| Colors | `CssColor`: `oklch`, `srgb`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
-| Shadows | `Shadow.drop(...)`, `Shadow.inset(...)`; `offsetX(...)` adjusts a layer |
+| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)` |
+| Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
+| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
+| Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then` |
 | Images and shapes | `CssImage.linearGradient(...)` and `radialGradient(...)` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
-| SVG paint | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` |
-| Keyword properties | Enums such as `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
-| Single-purpose helpers | Methods such as `listStyleNone()` and `tabularNums()` |
+| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset`; `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
+| Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
+| Single-purpose helpers | Methods such as `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
 | Grouped typography | `Typography` composes reusable text styles |
 

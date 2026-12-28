@@ -233,6 +233,8 @@ Run `just check-example notice` to compile the [complete component](../examples/
 
 ### Own the presentation
 
+The [tabs example](../examples/static/example/Tabs.java) styles the selected icon with `ICON.whenParent(State.SELECTED)` and puts the keyboard focus ring on `TAB` with `State.FOCUS_VISIBLE`. Run `just check-example tabs`.
+
 Use `unstyled()` when your design supplies a component's entire visual treatment. It skips the default theme, including decorative effects. Browser defaults, document styles, structural rules and your own children and `scopeStyles` still apply. Supply visible focus and selected states. Use `andThen` to combine reusable styles in order.
 
 ```java
@@ -280,7 +282,7 @@ var palette = SearchPalette.of()
 
 Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
-`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Set form defaults
 

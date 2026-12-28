@@ -67,11 +67,16 @@ final class Fixtures {
   /// Names of the fragment targets on the `ids` fixture, as authored.
   static final List<String> UNUSUAL_IDS = List.of("C#", "100%", "café", "release.notes");
 
+  static final List<String> WIDGET_MODES = List.of("default", "refined", "plain");
+
   private Fixtures() {}
 
   /// Every compiled fixture site by name.
   static Map<String, CompiledSite> all() {
     var sites = new LinkedHashMap<String, CompiledSite>();
+    for (var mode : WIDGET_MODES) {
+      sites.put("widgets-" + mode, site("Widget controls", widgets(mode)));
+    }
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
     sites.put(
@@ -209,11 +214,62 @@ final class Fixtures {
                         "Motion timing", main().children(h1("Motion timing"), button)))));
   }
 
+  private static DocumentElement widgets(String mode) {
+    var tabs =
+        ContentTabs.of("Example")
+            .tab("one", "First", p("First panel"))
+            .tab("two", "Second", span("!"), p("Second panel"));
+    var modal = Modal.of("Details").bodyText("Read this");
+    var drawer = Drawer.of("Options").side(Drawer.Side.INLINE_START).body(p("Options panel"));
+    var search =
+        SearchPalette.of()
+            .triggerLabel("Find")
+            .item("Guide", "#one", "First result")
+            .item("Guide", "#two", "Second result");
+    if (mode.equals("plain")) {
+      tabs.unstyled();
+      modal.unstyled();
+      drawer.unstyled();
+      search.unstyled();
+    } else if (mode.equals("refined")) {
+      tabs.scopeStyles(s ->
+          s.part(ContentTabs.PANEL, panel -> panel.grid())
+              .part(
+                  ContentTabs.ICON.whenParent(State.SELECTED),
+                  icon -> icon.fontSize(CssLength.px(23)))
+              .part(
+                  ContentTabs.TAB,
+                  tab ->
+                      tab.on(
+                          State.FOCUS_VISIBLE,
+                          f -> f.focusRing(Tokens.TEXT_PRIMARY).outlineOffset(CssLength.px(-3)))));
+      modal.scopeStyles(s -> s.root(root -> root.grid()));
+      drawer.scopeStyles(s -> s.root(root -> root.flex()));
+      search.scopeStyles(s -> s.part(SearchPalette.AUTHORED_RESULT, link -> link.grid()));
+    }
+    return DocumentElement.of(
+        main(
+            h1("Widgets"),
+            tabs,
+            modal.triggerButton("Details"),
+            drawer.triggerButton("Options"),
+            search.triggerButton(),
+            p("One").id(ElementRef.page("one")),
+            p("Two").id(ElementRef.page("two"))),
+        Documents.deferred(modal),
+        Documents.deferred(drawer),
+        Documents.deferred(search));
+  }
+
   private static CompiledSite indexedSearch() {
     var palette =
         SearchPalette.of()
             .triggerLabel("Search")
             .index("search-index.json")
+            .resultContent(result -> span("Local " + result.item().title()))
+            .scopeStyles(s ->
+                s.part(SearchPalette.AUTHORED_RESULT, link -> link.fontSize(CssLength.px(19)))
+                    .part(SearchPalette.INDEXED_RESULT, link -> link.fontSize(CssLength.px(21))))
             .item("Pages", "/", "Fallback");
     var body =
         DocumentElement.of(

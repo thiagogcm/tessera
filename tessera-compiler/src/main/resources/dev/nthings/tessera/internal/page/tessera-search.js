@@ -63,6 +63,7 @@ function snippet(entry, terms) {
 function resultLink(entry, terms) {
   const link = document.createElement("a");
   link.className = "palette-item";
+  link.dataset.searchSource = "indexed";
   link.href = entry.href;
   const main = document.createElement("div");
   main.className = "palette-item-main";
@@ -134,12 +135,15 @@ class TesseraSearch extends HTMLDialogElement {
     const url = this.dataset.searchIndex;
     if (terms.length && url && !this.#index && !this.#loading) void this.#load(url);
     const indexed = terms.length > 0 && this.#index !== undefined;
-    this.#authored ??= this.#visible.map((link) => ({
+    this.#authored ??= Array.from(this.querySelectorAll('[data-search-source="authored"]'), (link) => ({
       link,
-      text: normalize(link.dataset.searchText ?? `${link.closest(".palette-group").querySelector(".palette-group-title").textContent} ${link.textContent}`),
+      text: normalize(link.dataset.searchText),
     }));
     for (const { link, text } of this.#authored) {
-      link.hidden = indexed || !terms.every((term) => text.includes(term));
+      const hide = indexed || !terms.every((term) => text.includes(term));
+      // A delayed index response can replace a fallback link after ArrowDown.
+      if (hide && link === document.activeElement) this.#input.focus();
+      link.hidden = hide;
     }
     this.#results.replaceChildren(...(indexed ? this.#search(terms) : []));
     this.#empty.hidden = this.#visible.length > 0;

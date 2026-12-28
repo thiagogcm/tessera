@@ -121,4 +121,10 @@ class AnimationTest {
         .contains("animation-delay:40ms")
         .doesNotContain("calc(40ms)");
   }
+
+  @Test
+  void sequencesRequireFiniteStepsInEitherOrder() {
+    assertThatIllegalStateException().isThrownBy(() -> FADE.then(FADE.infinite()));
+    assertThatIllegalStateException().isThrownBy(() -> FADE.then(FADE).infinite());
+  }
 }

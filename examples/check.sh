@@ -7,8 +7,8 @@ group=static
 module=example.pages
 artifact=tessera-compiler
 case "$target" in
-  static) names=(Outline Menu Metadata Inspect Tabs) ;;
-  outline|menu|metadata|inspect|tabs) names=("${target^}") ;;
+  static) names=(Outline Menu Metadata Inspect Tabs Notice) ;;
+  outline|menu|metadata|inspect|tabs|notice) names=("${target^}") ;;
   counter)
     names=(Counter)
     profile=(-Pwasm)
@@ -16,7 +16,7 @@ case "$target" in
     module=example.live
     artifact=tessera-browser
     ;;
-  *) echo "Choose static, outline, menu, metadata, inspect, tabs or counter." >&2; exit 2 ;;
+  *) echo "Choose static, outline, menu, metadata, inspect, tabs, notice or counter." >&2; exit 2 ;;
 esac
 
 ./mvnw -B -ntp -q "${profile[@]}" -pl "$artifact" -am -DskipTests package \
@@ -68,5 +68,5 @@ for mode in class-path module-path; do
     }
     END { if (length(first)) exit 1 }
   ' "$invalid" "$out/errors" || { cat "$out/errors" >&2; exit 1; }
-  echo "PASS wrong parent and wrong part owner rejected ($mode)"
+  echo "PASS invalid placement and part owners rejected ($mode)"
 done

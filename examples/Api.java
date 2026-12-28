@@ -69,6 +69,12 @@ class Api {
               "Enable source tracking around both construction and inspection to capture the Java"
                   + " call site."),
           new Task(
+              "Notice",
+              "ComponentPart",
+              "notice custom publish",
+              "Declare parts on the component. Apply caller styles after defaults in"
+                  + " configureScope."),
+          new Task(
               "Tabs",
               "ContentTabs",
               "tabs tab selected parts",

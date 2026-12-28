@@ -302,6 +302,22 @@ Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalett
 
 `resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
+## Style a field and its select
+
+`Field` owns `LABEL`, `HINT` and `ERROR`. A nested `Select` keeps its own scope ID and
+styles when wrapped in a field. Apply the option preset to the select before passing it
+to the field. `PICKER`, `ICON` and `CHECKMARK` target customizable select pseudo-elements
+in browsers that support them.
+
+```java
+var region = Select.of("region")
+    .option("br", "Brazil").option("ca", "Canada")
+    .scopeStyles(Select.OPTION.styles(s -> s.fontWeight(550)));
+var field = Field.of("Region", region)
+    .hint("Where you live")
+    .scopeStyles(Field.LABEL.styles(s -> s.fontWeight(700)));
+```
+
 ## Set form defaults
 
 Declare initial form state directly on portable controls. Static pages emit matching HTML defaults, browser roots initialize native defaults on first mount, and native form reset returns each control to those defaults.

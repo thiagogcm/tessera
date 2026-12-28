@@ -18,6 +18,50 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("form fields")
 class FieldTest {
 
+  @Test
+  void wrappingASelectKeepsItsScopeAndRefinementsAcrossExpansions() {
+    var select =
+        Select.of("size")
+            .scopeId("choices")
+            .option("s", "Small")
+            .scopeStyles(s -> s.root(r -> r.fontWeight(675)));
+    var field = Field.of("Size", select).scopeId("shirt").hint("Choose a size");
+    for (int i = 0; i < 2; i++) {
+      var page = renderMain(field);
+      var control = page.element("select");
+      assertThat(control).hasAttribute("data-scope-id", "shirt--choices");
+      assertThat(page.target(page.element("label"), "for")).isSameAs(control);
+      assertThat(page.scopeBody(control)).contains("font-weight:675");
+    }
+  }
+
+  @Test
+  void fieldAndSelectPresetsStayInTheirOwnScopes() {
+    var select =
+        Select.of("size")
+            .option("s", "Small")
+            .scopeStyles(Select.OPTION.styles(s -> s.fontWeight(625)))
+            .scopeStyles(s ->
+                s.part(Select.ICON, icon -> icon.opacity(0.65))
+                    .part(Select.PICKER, picker -> picker.opacity(0.85))
+                    .part(Select.CHECKMARK, mark -> mark.opacity(0.75)));
+    var field =
+        Field.of("Size", select)
+            .hint("Fit")
+            .error("Required")
+            .scopeStyles(Field.LABEL.styles(s -> s.fontWeight(725)))
+            .scopeStyles(s ->
+                s.part(Field.HINT, h -> h.fontWeight(425))
+                    .part(Field.ERROR, e -> e.fontWeight(525)));
+    var page = renderMain(field);
+    assertThat(page.scopeBody(page.element("select")))
+        .contains("font-weight:625", "opacity:0.65", "opacity:0.85", "opacity:0.75")
+        .doesNotContain("font-weight:725");
+    assertThat(page.scopeBody(page.element("label")))
+        .contains("font-weight:725", "font-weight:425", "font-weight:525")
+        .doesNotContain("font-weight:625");
+  }
+
   static Stream<Arguments> labelledControls() {
     return Stream.of(
         argumentSet("text input", Field.of("Username", Forms.input("username", InputType.TEXT))),

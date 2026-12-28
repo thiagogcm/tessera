@@ -40,6 +40,12 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Waterfall",
+              "TimeWindow",
+              "waterfall interval timeline visualization chart",
+              "Use stable interval keys and a shared TimeWindow for bars and picking. See"
+                  + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
+          new Task(
               "Diagnose",
               "CompilationException",
               "diagnose diagnostic diagnostics validation error",
@@ -238,14 +244,17 @@ class Api {
       System.err.println("Use an exact member name, e.g. just api '*.scopeStyles'");
       return false;
     }
-    var owners = types.values().stream()
-        .filter(type -> members(type).stream().anyMatch(m -> m.getSimpleName().contentEquals(member)))
-        .toList();
+    var owners =
+        types.values().stream()
+            .filter(type ->
+                members(type).stream().anyMatch(m -> m.getSimpleName().contentEquals(member)))
+            .toList();
     if (owners.isEmpty()) {
       System.err.println("No accessible member named " + member);
       return false;
     }
-    owners.forEach(type -> System.out.println("just api " + type.getQualifiedName() + "." + member));
+    owners.forEach(
+        type -> System.out.println("just api " + type.getQualifiedName() + "." + member));
     return true;
   }
 
@@ -300,9 +309,9 @@ class Api {
   private boolean lookup(String query) throws IOException {
     if (query.isEmpty()) {
       System.out.println(
-          "Try just api rules, just api Button.styles or just api \"mobile page"
-              + " outline\"");
-      System.out.println("Search  just api 'Button.st*', just api 'Button.*' or just api '*.scopeStyles'");
+          "Try just api rules, just api Button.styles or just api \"mobile page" + " outline\"");
+      System.out.println(
+          "Search  just api 'Button.st*', just api 'Button.*' or just api '*.scopeStyles'");
       TASKS.forEach(t ->
           System.out.println(
               t.example.toLowerCase(Locale.ROOT) + "  " + t.type + "  " + t.command()));

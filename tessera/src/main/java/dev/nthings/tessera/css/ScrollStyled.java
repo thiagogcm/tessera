@@ -56,6 +56,11 @@ interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.OVERSCROLL_BEHAVIOR_X, behavior);
   }
 
+  /// `scrollbar-gutter`, controlling space reserved for a classic scrollbar.
+  default SELF scrollbarGutter(ScrollbarGutter gutter) {
+    return put(this, CssProperty.SCROLLBAR_GUTTER, gutter);
+  }
+
   /// `scrollbar-width: none`, hiding the scrollbar while keeping the element scrollable.
   default SELF scrollbarWidthNone() {
     return put(this, CssProperty.SCROLLBAR_WIDTH, "none");

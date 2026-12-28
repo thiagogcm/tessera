@@ -54,6 +54,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.TRANSLATE, translation);
   }
 
+  /// `filter: none`, removing all filter functions, for example on a selected logo.
+  default SELF filterNone() {
+    return put(this, CssProperty.FILTER, "none");
+  }
+
   /// `filter`, applied to the element and its contents.
   default SELF filter(CssFilter filter) {
     return put(this, CssProperty.FILTER, filter);

@@ -250,6 +250,15 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 
 The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
+Tessera reserves a stable scrollbar gutter on the document root. For a full-width layout, use
+`document.root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))` in `withDocumentStyles`.
+Use `STABLE_BOTH_EDGES` to center content between matching gutters. Overlay scrollbars occupy no
+layout space in any mode.
+
+Use `fontInherit().fontWeight(600)` on a button to inherit the surrounding typography and then
+change the weight. The `font` shorthand clears earlier font declarations, including line height.
+Use `filterNone()` on a selected item to remove a filter such as `filter(CssFilter.grayscale(1))`.
+
 ## Compose backgrounds and masks
 
 Give each image its own position, size, repeat mode and box. The first layer paints on top.

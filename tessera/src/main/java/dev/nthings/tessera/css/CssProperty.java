@@ -34,6 +34,7 @@ enum CssProperty {
   SCROLL_TARGET_GROUP,
   SCROLL_MARKER_GROUP,
   OVERSCROLL_BEHAVIOR_X,
+  SCROLLBAR_GUTTER,
   SCROLLBAR_WIDTH,
   SCROLLBAR_COLOR,
   LIST_STYLE,
@@ -109,6 +110,7 @@ enum CssProperty {
   STROKE_WIDTH,
   STROKE_DASHARRAY,
   STROKE_DASHOFFSET,
+  FONT,
   FONT_FAMILY,
   FONT_SIZE,
   FONT_STYLE,
@@ -207,6 +209,18 @@ enum CssProperty {
       case INSET ->
           List.of(INSET_BLOCK_START, INSET_BLOCK_END, INSET_INLINE_START, INSET_INLINE_END);
       case OVERFLOW -> List.of(OVERFLOW_X, OVERFLOW_Y);
+      case FONT ->
+          List.of(
+              FONT_FAMILY,
+              FONT_SIZE,
+              FONT_STYLE,
+              FONT_WEIGHT,
+              FONT_STRETCH,
+              FONT_OPTICAL_SIZING,
+              FONT_VARIATION_SETTINGS,
+              FONT_FEATURE_SETTINGS,
+              FONT_VARIANT_NUMERIC,
+              LINE_HEIGHT);
       case GAP -> List.of(ROW_GAP, COLUMN_GAP);
       case PADDING_INLINE -> List.of(PADDING_INLINE_START, PADDING_INLINE_END);
       case PADDING_BLOCK -> List.of(PADDING_BLOCK_START, PADDING_BLOCK_END);

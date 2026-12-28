@@ -103,6 +103,15 @@ class PublishedIT {
       assertThat(projectsLink).containsText("/projects/");
       page.keyboard().press("Escape");
       var outline = page.locator("details.outline");
+      for (var panel : List.of(page.locator("details.index"), outline)) {
+        var toggle = panel.locator("summary");
+        assertThat(toggle).isVisible();
+        assertThat(toggle.boundingBox().height).isGreaterThanOrEqualTo(44);
+        toggle.press("Space");
+        assertThat(panel.locator("a").first()).isVisible();
+        toggle.press("Space");
+        assertThat(panel.locator("a").first()).isHidden();
+      }
       outline.locator("summary").press("Enter");
       var destination = outline.locator("a").first();
       var hash = destination.getAttribute("href");

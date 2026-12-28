@@ -70,6 +70,41 @@ public record Reading(
   /// Firefox ignores ::details-content in @scope. Each disclosure becomes a visible sidebar when
   /// its column fits, without losing its native open state on a narrow screen.
   public static void document(ScopeStyle document) {
+    document
+        .select(
+            "details:is(.index, .outline) > summary",
+            s ->
+                s.typography(Look.LABEL)
+                    .fontSize(rem(1))
+                    .fontWeight(660)
+                    .relative()
+                    .cursor(Cursor.POINTER)
+                    .listStyleNone()
+                    .bg(Look.PACKAGE)
+                    .textColor(Tokens.TEXT_PRIMARY)
+                    .border(Border.solid(px(2), Look.RULE))
+                    .ps(rem(0.875))
+                    .pe(rem(3))
+                    .py(rem(0.625))
+                    .on(
+                        State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
+                        h -> h.borderColor(Look.TRACE)))
+        .select(
+            "details:is(.index, .outline) > summary::after",
+            s ->
+                s.content(CssContent.decorative("+"))
+                    .absolute()
+                    .insetInlineEnd(rem(0.75))
+                    .insetBlockStart(CssLength.pct(50))
+                    .translate(Translation.of(zero(), CssLength.pct(-50)))
+                    .inlineSize(rem(1.25))
+                    .lineHeight(1.25)
+                    .textAlign(TextAlign.CENTER)
+                    .textColor(Look.SIGNAL_INK)
+                    .bg(Look.SIGNAL))
+        .select(
+            "details:is(.index, .outline)[open] > summary::after",
+            s -> s.content(CssContent.decorative("−")));
     sidebar(document, "details.index", INDEX_WIDTH);
     sidebar(document, "details.outline", OUTLINE_WIDTH);
   }
@@ -117,14 +152,6 @@ public record Reading(
                         ":scope .index > nav",
                         s -> s.maxBlockSize(CssLength.dvh(55)).overflowY(Overflow.AUTO)))
         .select(":scope .index > nav > strong", s -> s.hidden())
-        .select(
-            ":scope .index > summary",
-            s ->
-                s.typography(Look.LABEL)
-                    .cursor(Cursor.POINTER)
-                    .border(Border.solid(px(2), Look.RULE))
-                    .px(rem(0.875))
-                    .py(rem(0.625)))
         .select(":scope .index ul", s -> s.listStyleNone().typography(Look.LABEL).py(rem(0.5)))
         .select(
             ":scope .index a",

@@ -46,13 +46,6 @@ public final class Contents {
     public void configureScope(ScopeStyle scope) {
       scope
           .root(s -> s.typography(Look.LABEL))
-          .select(
-              ":scope summary",
-              s ->
-                  s.cursor(Cursor.POINTER)
-                      .border(Border.solid(px(2), Look.RULE))
-                      .px(rem(0.875))
-                      .py(rem(0.625)))
           .select(":scope .track", s -> s.relative().ps(px(8)))
           .select(":scope .track > strong", s -> s.block().fontWeight(680).mb(rem(0.75)))
           .on(

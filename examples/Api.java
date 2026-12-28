@@ -261,6 +261,21 @@ class Api {
       candidates = matches(query.substring(0, dot));
       member = query.substring(dot + 1);
     }
+    if (candidates.size() > 1 && !member.isEmpty()) {
+      var target = member;
+      var owning =
+          candidates.stream()
+              .filter(
+                  type ->
+                      javac.getElements().getAllMembers(type).stream()
+                          .anyMatch(
+                              m ->
+                                  m.getModifiers().contains(Modifier.PUBLIC)
+                                      && (m.getKind() == ElementKind.METHOD || m.getKind().isField())
+                                      && m.getSimpleName().contentEquals(target)))
+              .toList();
+      if (!owning.isEmpty()) candidates = owning;
+    }
     if (candidates.size() > 1) {
       System.err.println("Use a qualified name.");
       candidates.forEach(System.err::println);

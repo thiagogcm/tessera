@@ -6,6 +6,7 @@ import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.StyleRecipe;
 import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
@@ -14,12 +15,16 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.ScrollbarGutter;
+import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
@@ -36,7 +41,7 @@ final class Palette {
         FontStack.Generic.SYSTEM_UI, FontStack.Generic.SANS_SERIF))
         .weight(475).wrap(TextWrap.BALANCE);
     document
-        .root(s -> s.css("scrollbar-gutter", "auto"))
+        .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))
         .select(".btn-primary, .btn-secondary", s -> s.transition(
             Transition.of(CssDuration.ms(500), Easing.easeInOut(), Animatable.COLOR,
                 Animatable.BORDER_COLOR, Animatable.BACKGROUND_COLOR).whenMotionSafe()))
@@ -52,7 +57,7 @@ final class Palette {
     scope.part(Dropdown.TRIGGER, trigger -> trigger
         .inlineFlex().itemsCenter().gap(CssLength.rem(0.5))
         .bg(CssColor.transparent()).border(Border.none()).p(CssLength.zero())
-        .css("font", "inherit").textColor(MUTED).cursor(Cursor.POINTER)
+        .fontInherit().textColor(MUTED).cursor(Cursor.POINTER)
         .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), hover -> hover.textColor(CssColor.white()))
         .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(CssColor.white())))
         .part(Dropdown.PANEL, panel -> panel
@@ -79,10 +84,20 @@ final class Palette {
               ContentTabs.TAB.styles(s -> s.py(CssLength.rem(0.5)).px(CssLength.rem(1.5))));
 
   private static void tabs(ComponentStyle<ContentTabs> scope) {
+    var glow = Shadow.inset(CssLength.zero(), CssLength.px(12), CssLength.px(-10),
+        CssColor.srgb(0xc4a7ff, 0.65));
+    var left = glow.offsetX(CssLength.px(12));
+    var right = glow.offsetX(CssLength.px(-12));
+    var edges = Keyframes.named("tab-edges")
+        .start(s -> s.shadow(right))
+        .at(10, s -> s.shadow(right, left))
+        .at(90, s -> s.shadow(right, left))
+        .end(s -> s.shadow(glow, left));
     scope
       .root(s -> s.block().minInlineSize(CssLength.zero()))
       .part(ContentTabs.TAB_LIST, s -> s.flex().itemsCenter().gap(CssLength.rem(1))
-          .overflowX(Overflow.AUTO).py(CssLength.rem(0.25)))
+          .overflowX(Overflow.AUTO).py(CssLength.rem(0.25))
+          .animation(Animation.ownScroll(edges).along(TimelineAxis.INLINE)))
       .part(ContentTabs.TAB, s -> s.inlineFlex().itemsCenter().flexShrink(0)
           .bg(CssColor.transparent()).border(Border.none()).textColor(MUTED)
           .whiteSpace(WhiteSpace.NOWRAP).cursor(Cursor.POINTER)
@@ -102,7 +117,7 @@ final class Palette {
             .css("border", "2px solid var(--astro-gray-300)").filter(CssFilter.grayscale(1))))
         .part(ContentTabs.LABEL.whenParent(State.SELECTED), label -> label
             .css("color", "var(--accent)").before(logo -> logo
-                .borderColor(CssColor.currentColor()).css("filter", "none")))
+                .borderColor(CssColor.currentColor()).filterNone()))
         .on(HomePage.WIDTHS.only(HomePage.Width.PHONE), phone -> phone
             .part(ContentTabs.TAB_LIST, s -> s.gap(CssLength.rem(1)))
             .part(ContentTabs.TAB, s -> s.inlineSize(CssLength.rem(3.25))));

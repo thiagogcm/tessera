@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Heading;
@@ -70,6 +71,7 @@ class BackendParityTest {
         main()
             .children(
                 Button.of("Save"),
+                CodeBlock.of("a\n\n \nb\n").plain(),
                 Field.of("Name", Forms.input("name", InputType.TEXT)).hint("Full name"),
                 fragment().children(p().text("Visible"), p().text("Details")),
                 Image.of("https://example.com/photo.png", "External")

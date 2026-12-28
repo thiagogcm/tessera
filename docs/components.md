@@ -101,6 +101,8 @@ Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
 
+`CodeBlock.source()` returns the listing with LF line endings. Blank lines, one-space lines and trailing newlines remain distinct. For optional Copy and Wrap buttons see [document code controls](documents.md#copy-and-wrap-code).
+
 `CodeBlock.annotate(start, end, element)` puts a part of the code inside an element, such as a link to the documentation of a name. The offsets count characters from the start of the source. An annotation stays on one line and does not overlap another one, and the syntax colors stay:
 
 ```java
@@ -162,7 +164,7 @@ Breadcrumbs.of(List.of(new Link("/", "Home"), new Link("/guide", "Guide")))
 
 Run `just check-example trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
 
-`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `TOOLBAR`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
 When one part reflects the state of its parent, use `whenParent`. This keeps each icon paired with its own tab through keyboard selection and live updates. `ContentTabs.LABEL` matches the element roots of a custom label. Default text inherits styles from `TAB`. The same API works on accordion summaries and bodies, callout icons and pager titles and hints.
 

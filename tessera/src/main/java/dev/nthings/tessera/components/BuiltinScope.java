@@ -11,6 +11,7 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.ClassNames;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Base of the built-in components with an id scope. Placing one wraps it in a private [Scope] that
@@ -51,10 +52,16 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
   @Override
   public Element intoElement() {
-    return new Scoped(this).intoElement();
+    return scoped(this::expand).intoElement();
   }
 
-  private record Scoped(BuiltinScope<?> component) implements Scope {
+  /// Keeps the id and style refinements when a backend supplies a decorated host.
+  final Scope scoped(Function<ViewContext, TagElement> host) {
+    return new Scoped(this, host);
+  }
+
+  private record Scoped(BuiltinScope<?> component, Function<ViewContext, TagElement> host)
+      implements Scope {
 
     @Override
     public @Nullable String scopeId() {
@@ -74,7 +81,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
     @Override
     public TagElement expand(ViewContext context) {
-      return component.expand(context);
+      return host.apply(context);
     }
   }
 }

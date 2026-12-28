@@ -39,7 +39,11 @@ public final class Animation {
     EXIT_CROSSING
   }
 
-  private enum Timeline {
+  private sealed interface Timeline permits Builtin, Named {}
+
+  private record Named(ScrollTimeline source) implements Timeline {}
+
+  private enum Builtin implements Timeline {
     TIME,
     VIEW,
     NEAREST_SCROLL,
@@ -103,7 +107,7 @@ public final class Animation {
 
   /// Plays once when the style applies. Throws IllegalArgumentException for empty keyframes.
   public static Animation of(Keyframes keyframes, CssDuration duration, Easing easing) {
-    return on(keyframes, Timeline.TIME, duration.toCss(), easing.toCss(), Fill.NONE);
+    return on(keyframes, Builtin.TIME, duration.toCss(), easing.toCss(), Fill.NONE);
   }
 
   /// Follows viewport entry along the block axis and holds the first frame before entry.
@@ -120,10 +124,10 @@ public final class Animation {
   /// release either endpoint. Percentages must increase within 0..100 at CSS precision.
   public static Animation viewProgress(
       Keyframes keyframes, ViewPhase phase, double start, double end) {
-    var animation = on(keyframes, Timeline.VIEW, "auto", "linear", Fill.BOTH);
+    var animation = on(keyframes, Builtin.VIEW, "auto", "linear", Fill.BOTH);
     return new Animation(
         animation.steps,
-        Timeline.VIEW,
+        Builtin.VIEW,
         interval(phase.toCss() + " ", start, end),
         TimelineAxis.BLOCK,
         0);
@@ -131,30 +135,36 @@ public final class Animation {
 
   /// Plays once over 0.5s with ease-out when any part of the element first comes into view.
   public static Animation revealOnce(Keyframes keyframes) {
-    return on(keyframes, Timeline.ONCE_IN_VIEW, "0.5s", "ease-out", Fill.BOTH);
+    return on(keyframes, Builtin.ONCE_IN_VIEW, "0.5s", "ease-out", Fill.BOTH);
   }
 
   /// Tracks the page's scroll position along the block axis.
   public static Animation scrollProgress(Keyframes keyframes) {
-    return on(keyframes, Timeline.ROOT_SCROLL, "auto", "linear", Fill.NONE);
+    return on(keyframes, Builtin.ROOT_SCROLL, "auto", "linear", Fill.NONE);
+  }
+
+  /// Tracks a named scroller. Set its axis on the source with [Styled#scrollTimeline].
+  public static Animation scrollProgress(Keyframes keyframes, ScrollTimeline source) {
+    return on(keyframes, new Named(source), "auto", "linear", Fill.NONE);
   }
 
   /// Tracks the animated element's own scroll position along the block axis.
   public static Animation ownScroll(Keyframes keyframes) {
-    return on(keyframes, Timeline.OWN_SCROLL, "auto", "linear", Fill.NONE);
+    return on(keyframes, Builtin.OWN_SCROLL, "auto", "linear", Fill.NONE);
   }
 
   /// Follows the nearest ancestor scroll container along the block axis.
   public static Animation nearestScroll(Keyframes keyframes) {
-    return on(keyframes, Timeline.NEAREST_SCROLL, "auto", "linear", Fill.NONE);
+    return on(keyframes, Builtin.NEAREST_SCROLL, "auto", "linear", Fill.NONE);
   }
 
-  /// Maps an increasing percentage interval within 0..100 of a root, nearest or self scroll
+  /// Maps an increasing percentage interval within 0..100 of a root, nearest, named or self scroll
   /// timeline to the entire animation. Use [#fill] to hold the endpoints outside the interval.
   public Animation range(double start, double end) {
-    if (timeline != Timeline.ROOT_SCROLL
-        && timeline != Timeline.NEAREST_SCROLL
-        && timeline != Timeline.OWN_SCROLL) {
+    if (!(timeline instanceof Named)
+        && timeline != Builtin.ROOT_SCROLL
+        && timeline != Builtin.NEAREST_SCROLL
+        && timeline != Builtin.OWN_SCROLL) {
       throw new IllegalStateException(
           "Use range on a scroll timeline or viewProgress for a view phase");
     }
@@ -174,8 +184,8 @@ public final class Animation {
   /// their fill modes. Apply a sibling stagger to the finished sequence. Scroll timelines, infinite
   /// animations, and staggered inputs have no fixed end time and throw IllegalStateException.
   public Animation then(Animation next) {
-    if (timeline != Timeline.TIME
-        || next.timeline != Timeline.TIME
+    if (timeline != Builtin.TIME
+        || next.timeline != Builtin.TIME
         || staggerMilliseconds != 0
         || next.staggerMilliseconds != 0
         || isInfinite()
@@ -257,7 +267,7 @@ public final class Animation {
   }
 
   private void requireTimed(String feature) {
-    if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
+    if (timeline != Builtin.TIME && timeline != Builtin.ONCE_IN_VIEW) {
       throw new IllegalStateException(
           feature + " requires a time-based animation or one-shot reveal");
     }
@@ -278,9 +288,13 @@ public final class Animation {
         staggerMilliseconds);
   }
 
-  /// Follows the supplied scroll axis. Throws IllegalStateException for timed sequences.
+  /// Follows the supplied scroll axis. Rejects timed sequences and named sources.
   public Animation along(TimelineAxis timelineAxis) {
-    if (timeline == Timeline.TIME) {
+    if (timeline instanceof Named) {
+      throw new IllegalStateException("Set the axis on the named scroll source");
+    }
+
+    if (timeline == Builtin.TIME) {
       throw new IllegalStateException("A time-based animation has no scroll axis");
     }
     return new Animation(steps, timeline, range, timelineAxis, staggerMilliseconds);
@@ -300,7 +314,7 @@ public final class Animation {
   /// holds the first frame until it starts and every end frame until the transition ends. Later
   /// steps fill backwards only on request, because that masks the earlier ones.
   Animation forSnapshot() {
-    if (timeline != Timeline.TIME || staggerMilliseconds != 0 || isInfinite()) {
+    if (timeline != Builtin.TIME || staggerMilliseconds != 0 || isInfinite()) {
       throw new IllegalArgumentException(
           "A view transition snapshot requires a finite timed animation without a sibling stagger");
     }
@@ -323,11 +337,12 @@ public final class Animation {
 
   private String timelineCss() {
     return switch (timeline) {
-      case TIME, ONCE_IN_VIEW -> "auto";
-      case NEAREST_SCROLL -> "scroll(nearest " + axis.toCss() + ")";
-      case VIEW -> "view(" + axis.toCss() + ")";
-      case ROOT_SCROLL -> "scroll(root " + axis.toCss() + ")";
-      case OWN_SCROLL -> "scroll(self " + axis.toCss() + ")";
+      case Named(var source) -> source.toCss();
+      case Builtin.TIME, Builtin.ONCE_IN_VIEW -> "auto";
+      case Builtin.NEAREST_SCROLL -> "scroll(nearest " + axis.toCss() + ")";
+      case Builtin.VIEW -> "view(" + axis.toCss() + ")";
+      case Builtin.ROOT_SCROLL -> "scroll(root " + axis.toCss() + ")";
+      case Builtin.OWN_SCROLL -> "scroll(self " + axis.toCss() + ")";
     };
   }
 
@@ -369,7 +384,7 @@ public final class Animation {
         directions.add(step.direction.toCss());
         timelines.add(animation.timelineCss());
         ranges.add(animation.range);
-        if (animation.timeline == Timeline.ONCE_IN_VIEW) {
+        if (animation.timeline == Builtin.ONCE_IN_VIEW) {
           var block = animation.axis == TimelineAxis.BLOCK;
           var name = block ? "--tessera-reveal" : "--tessera-reveal-inline";
           triggers.add(name + (block ? " view()" : " view(inline)") + " cover 0% cover 100%");

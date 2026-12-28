@@ -13,6 +13,27 @@ class AnimationTest {
       Animation.of(Keyframes.FADE_IN, CssDuration.ms(200), Easing.ease());
 
   @Test
+  void scopesSiblingScrollersAndKeepsAnimationColumnsAligned() {
+    var track = ScrollTimeline.named("track");
+    var named =
+        Animation.scrollProgress(Keyframes.FADE_IN, track).range(25, 75).fill(Animation.Fill.BOTH);
+    var page =
+        renderMain(
+            div(div().scrollTimeline(track, TimelineAxis.INLINE), div().animation(FADE, named))
+                .timelineScope(track, ScrollTimeline.named("notes")));
+    assertThat(page.css())
+        .contains(
+            "timeline-scope:--track, --notes",
+            "scroll-timeline:--track inline",
+            "animation-timeline:auto, --track",
+            "animation-range:normal, 25% 75%");
+    assertThatIllegalArgumentException().isThrownBy(() -> ScrollTimeline.named("--track"));
+    assertThatIllegalStateException().isThrownBy(() -> named.along(TimelineAxis.BLOCK));
+    assertThatIllegalStateException().isThrownBy(() -> named.then(FADE));
+    assertThatIllegalStateException().isThrownBy(() -> named.delay(CssDuration.ms(5)));
+  }
+
+  @Test
   void boundsStayWithTheirTimeline() {
     var panel =
         Animation.nearestScroll(Keyframes.FADE_IN)
@@ -56,9 +77,12 @@ class AnimationTest {
     assertThat(page.ruleOf(page.element("main > div")))
         .startsWith(Media.MOTION_SAFE.prelude())
         .contains(
-            "animation:tessera-slide-inline var(--control-feedback-duration) linear, tessera-fade-in 200ms ease, tessera-fade-in 200ms ease, tessera-fade-in 200ms ease both")
+            "animation:tessera-slide-inline var(--control-feedback-duration) linear,"
+                + " tessera-fade-in 200ms ease, tessera-fade-in 200ms ease, tessera-fade-in 200ms"
+                + " ease both")
         .contains(
-            "animation-delay:0ms, calc(var(--control-feedback-duration) + 50ms), calc(var(--control-feedback-duration) + 50ms + 200ms), 0ms");
+            "animation-delay:0ms, calc(var(--control-feedback-duration) + 50ms),"
+                + " calc(var(--control-feedback-duration) + 50ms + 200ms), 0ms");
     assertThat(page.css())
         .containsOnlyOnce("@keyframes tessera-fade-in{")
         .containsOnlyOnce("@keyframes tessera-slide-inline{");
@@ -75,7 +99,8 @@ class AnimationTest {
                     Animation.revealOnce(Keyframes.SCALE_IN)));
     assertThat(page.ruleOf(page.element("main > div")))
         .contains(
-            "animation-delay:calc((sibling-index() - 1) * 60ms), calc((sibling-index() - 1) * 60ms + 200ms), 0ms, 0ms")
+            "animation-delay:calc((sibling-index() - 1) * 60ms), calc((sibling-index() - 1) * 60ms"
+                + " + 200ms), 0ms, 0ms")
         .contains("animation-timeline:auto, auto, view(block), auto")
         .contains("animation-range:normal, normal, exit 0% exit 100%, normal")
         .contains("animation-trigger:none, none, none, --tessera-reveal play-once");

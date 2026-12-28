@@ -18,6 +18,8 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `just check-example listing`  |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `just check-example capture`  |
+| Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `just check-example waterfall` |
+
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `just check-example metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `just check-example notice`   |
 | Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `just check-example counter`  |

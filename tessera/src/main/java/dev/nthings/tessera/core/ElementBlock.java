@@ -1,6 +1,8 @@
 package dev.nthings.tessera.core;
 
+import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.foundation.KotlinReceiver;
+import java.util.Objects;
 
 /// Configures an element that a component owns, such as the `<img>` of
 /// `dev.nthings.tessera.components.Image` or the tooltip of [TagElement#tooltip]: attributes, ARIA
@@ -18,4 +20,14 @@ public interface ElementBlock {
 
   /// Configures `element`.
   void configure(TagElement element);
+
+  /// Applies both blocks to the same element, in order, each time the result runs.
+  @CheckReturnValue
+  default ElementBlock andThen(ElementBlock next) {
+    Objects.requireNonNull(next);
+    return element -> {
+      configure(element);
+      next.configure(element);
+    };
+  }
 }

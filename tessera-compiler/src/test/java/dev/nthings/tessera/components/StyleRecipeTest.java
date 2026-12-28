@@ -22,6 +22,26 @@ class StyleRecipeTest {
   }
 
   @Test
+  void conditionalRefinementsRetainTheComponentType() {
+    var page =
+        renderMain(
+            tabs("mail")
+                .scopeStyles(s ->
+                    s.onlyIf(
+                            false,
+                            _ -> {
+                              throw new AssertionError();
+                            })
+                        .ifPresent(
+                            CssLength.px(17),
+                            (view, gap) -> view.part(ContentTabs.TAB, b -> b.gap(gap))))
+                .scopeStyles(s ->
+                    s.onlyIf(true, view -> view.part(ContentTabs.TAB, b -> b.fontWeight(750)))));
+    assertThat(page.scopeBody(page.element("[data-scope-id=mail]")))
+        .contains("17px", "font-weight:750");
+  }
+
+  @Test
   void choicesComposeInLayerOrderWithoutChangingEarlierRecipes() {
     var base =
         StyleRecipe.component(

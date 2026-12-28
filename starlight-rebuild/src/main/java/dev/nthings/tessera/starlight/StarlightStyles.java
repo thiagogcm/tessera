@@ -15,6 +15,7 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
@@ -50,7 +51,7 @@ final class StarlightStyles {
           .columns(GridTrack.fr(1.75), GridTrack.fr(1));
     });
     document
-        .root(s -> s.css("scrollbar-gutter", "auto").scrollPaddingBlockStart(CssLength.rem(5)))
+        .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).scrollPaddingBlockStart(CssLength.rem(5)))
         .select(
             "body",
             s ->

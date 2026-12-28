@@ -17,13 +17,19 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.ScrollTimeline;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.css.TransformOrigin;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocumentSection;
 
@@ -217,13 +223,23 @@ final class GettingStartedPage {
   }
 
   private static TagElement terminal(String command) {
+    // Each package manager has an independent scroller, even inside the same tab set.
+    var line = ScrollTimeline.named("terminal");
+    var progress = Keyframes.named("terminal-position")
+        .start(s -> s.transform(Transform.scaleX(0)))
+        .end(s -> s.transform(Transform.scaleX(1)));
     var block = CodeBlock.of(command).language("shell").filename("Terminal window").plain()
         .scopeStyles(scope -> scope
-            .root(s -> s.my(CssLength.zero()).rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
-            .part(CodeBlock.HEADER, s -> s.py(CssLength.rem(0.25)).gap(CssLength.rem(0.75)))
+            .root(s -> s.timelineScope(line).my(CssLength.zero()).rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
+            .part(CodeBlock.HEADER, s -> s.relative().py(CssLength.rem(0.25)).gap(CssLength.rem(0.75))
+                .after(bar -> bar.content(CssContent.empty()).absolute().insetBlockEnd(CssLength.zero())
+                    .insetInlineStart(CssLength.zero()).inlineSize(CssLength.pct(100))
+                    .blockSize(CssLength.px(2)).bg(Tokens.ACCENT_PRIMARY)
+                    .transformOrigin(TransformOrigin.LEFT).transform(Transform.scaleX(0))
+                    .animation(Animation.scrollProgress(progress, line).fill(Animation.Fill.FORWARDS))))
             .select(":scope .code-header::before", s -> s.content(CssContent.decorative("● ● ●"))
                 .textColor(Tokens.BORDER_SUBTLE))
-            .part(CodeBlock.PRE, s -> s.py(CssLength.rem(0.875)))
+            .part(CodeBlock.PRE, s -> s.py(CssLength.rem(0.875)).scrollTimeline(line, TimelineAxis.INLINE))
             .part(CodeBlock.LINE, s -> s.px(CssLength.rem(1))));
     var copy = CopyButton.of(block.source()).unstyled()
         .styles(s -> s.bg(Tokens.SURFACE_CARD)

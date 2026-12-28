@@ -69,12 +69,6 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
     return this;
   }
 
-  /// Adds a [ViewTransition] to the compiler's document styles. Throws IllegalStateException in a
-  /// component's scope, whose selectors cannot reach the snapshots.
-  public ScopeStyle viewTransition(ViewTransition transition) {
-    return styles(transition);
-  }
-
   /// Styles the scope's root element, `:scope`.
   public ScopeStyle root(StyleBlock styles) {
     return select(ROOT, styles);

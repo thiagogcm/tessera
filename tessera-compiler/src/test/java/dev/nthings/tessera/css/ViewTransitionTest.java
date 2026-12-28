@@ -51,8 +51,8 @@ class ViewTransitionTest {
         Compiler.forPage()
             .withDocumentStyles(document ->
                 document
-                    .viewTransition(ViewTransition.root().during("color-scheme").incoming(fade))
-                    .viewTransition(
+                    .styles(ViewTransition.root().during("color-scheme").incoming(fade))
+                    .styles(
                         ViewTransition.forKey(TransitionKey.of("hero"))
                             .timing(CssDuration.ms(400), Easing.linear())
                             .outgoing(fade.then(fade))))

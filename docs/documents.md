@@ -16,6 +16,10 @@ var body =
         .child(Documents.deferred(Modal.of("Help").scopeId("help"), 10));
 ```
 
+Configure the host and bind any refs before calling `DocumentElement.of(host)`. It captures the attributes, styles, refs and child list at that call. Existing child objects remain shared. Added document children follow them, and `Documents.late` still runs during expansion. Wrap the host again to include later edits. Passing a portable tag directly as a child keeps that tag until expansion.
+
+Run `just check-example capture` to see [two wrappers made from one host](../examples/static/example/Capture.java).
+
 | Need | Document API |
 | --- | --- |
 | Wrap a portable element to hold document children | `DocumentElement.of(tag).child(...)` |

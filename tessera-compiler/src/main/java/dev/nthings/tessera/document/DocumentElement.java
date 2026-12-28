@@ -36,7 +36,8 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
     this.host = host;
   }
 
-  /// Wraps `host`, whose attributes, styles and children are read when the page is expanded.
+  /// Captures the current host and child list via [TagHost#toTagElement()]. Children added here
+  /// follow those existing child objects. Late content still runs during page expansion.
   public static DocumentElement of(TagHost host) {
     return new DocumentElement(host.toTagElement());
   }

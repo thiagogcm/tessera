@@ -21,7 +21,9 @@ public enum BundledBehavior {
   /// `components.ColorSchemeSelect`, which the script restores before the first paint.
   COLOR_SCHEME("tessera-color-scheme", Host.AUTONOMOUS, true),
   /// Hover, focus and Escape for elements with a tooltip, which the script finds by attribute.
-  TOOLTIP("tessera-tooltip", Host.PLAIN, false);
+  TOOLTIP("tessera-tooltip", Host.PLAIN, false),
+  /// Clipboard copy and live-region feedback for `components.CopyButton`.
+  COPY("tessera-copy", Host.PLAIN, false);
 
   /// What the script upgrades.
   private enum Host {

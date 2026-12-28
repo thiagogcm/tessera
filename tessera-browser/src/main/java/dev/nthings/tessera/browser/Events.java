@@ -8,27 +8,37 @@ public final class Events {
   // --- Pointer and mouse events -------------------------------------------------------------
 
   public static final EventType<PointerEvent> CLICK = new EventType<>("click", PointerEvent.class);
-  public static final EventType<PointerEvent> DBLCLICK =
-      new EventType<>("dblclick", PointerEvent.class);
+  public static final EventType<MouseEvent> DBLCLICK =
+      new EventType<>("dblclick", MouseEvent.class);
   public static final EventType<PointerEvent> CONTEXTMENU =
       new EventType<>("contextmenu", PointerEvent.class);
   public static final EventType<PointerEvent> POINTERDOWN =
       new EventType<>("pointerdown", PointerEvent.class);
   public static final EventType<PointerEvent> POINTERUP =
       new EventType<>("pointerup", PointerEvent.class);
+  public static final EventType<PointerEvent> POINTERCANCEL =
+      new EventType<>("pointercancel", PointerEvent.class);
+  public static final EventType<PointerEvent> GOTPOINTERCAPTURE =
+      new EventType<>("gotpointercapture", PointerEvent.class);
+  public static final EventType<PointerEvent> LOSTPOINTERCAPTURE =
+      new EventType<>("lostpointercapture", PointerEvent.class);
+  public static final EventType<PointerEvent> POINTEROVER =
+      new EventType<>("pointerover", PointerEvent.class);
+  public static final EventType<PointerEvent> POINTEROUT =
+      new EventType<>("pointerout", PointerEvent.class);
+
   public static final EventType<PointerEvent> POINTERMOVE =
       new EventType<>("pointermove", PointerEvent.class);
   public static final EventType<PointerEvent> POINTERENTER =
       new EventType<>("pointerenter", PointerEvent.class);
   public static final EventType<PointerEvent> POINTERLEAVE =
       new EventType<>("pointerleave", PointerEvent.class);
-  public static final EventType<PointerEvent> MOUSEDOWN =
-      new EventType<>("mousedown", PointerEvent.class);
-  public static final EventType<PointerEvent> MOUSEUP =
-      new EventType<>("mouseup", PointerEvent.class);
-  public static final EventType<PointerEvent> MOUSEMOVE =
-      new EventType<>("mousemove", PointerEvent.class);
-  public static final EventType<PointerEvent> WHEEL = new EventType<>("wheel", PointerEvent.class);
+  public static final EventType<MouseEvent> MOUSEDOWN =
+      new EventType<>("mousedown", MouseEvent.class);
+  public static final EventType<MouseEvent> MOUSEUP = new EventType<>("mouseup", MouseEvent.class);
+  public static final EventType<MouseEvent> MOUSEMOVE =
+      new EventType<>("mousemove", MouseEvent.class);
+  public static final EventType<WheelEvent> WHEEL = new EventType<>("wheel", WheelEvent.class);
 
   // --- Keyboard events ----------------------------------------------------------------------
 

@@ -4,7 +4,7 @@ Build the experimental `tessera-browser` module from source with the opt-in `was
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Build and verify the showcase
 
@@ -159,7 +159,7 @@ Attach typed listeners to a `LiveElement` with `on(EventType<E>, Consumer<E>, Ev
 ```java
 LiveElement.of(Elements.div())
     .on(Events.CLICK, event -> audit(), EventOption.CAPTURE)
-    .on(Events.WHEEL, event -> zoom(event.clientX(), event.clientY()), EventOption.PASSIVE)
+    .on(Events.WHEEL, event -> recordScroll(event.deltaY(), event.deltaMode()), EventOption.PASSIVE)
     .child(
         LiveElement.of(Elements.a("/help", "Help"))
             .on(
@@ -171,7 +171,9 @@ LiveElement.of(Elements.div())
 ```
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
-- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
+
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
 - Each element keeps one listener per event type and capture phase. Re-renders update the Java handler in place without re-registering when the `EventOption` flags match.
 - A `ONCE` listener remains spent across subsequent renders until a render omits it and a later render attaches it again.

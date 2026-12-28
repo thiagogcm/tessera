@@ -9,7 +9,7 @@ import org.graalvm.webimage.api.JSObject;
 /// Accessors read the native event when called, so a handler pays only for the properties it uses;
 /// a property the event lacks, as when a script dispatches a plain `Event`, reads as its default.
 record NativeEvent(JSObject event, JSObject target, TagName tag)
-    implements BasicEvent, PointerEvent, KeyboardEvent, ControlEvent {
+    implements BasicEvent, PointerEvent, WheelEvent, KeyboardEvent, ControlEvent {
 
   @Override
   public String type() {
@@ -59,6 +59,80 @@ record NativeEvent(JSObject event, JSObject target, TagName tag)
   @Override
   public int button() {
     return (int) Dom.number(event, "button");
+  }
+
+  @Override
+  public int buttons() {
+    return (int) Dom.number(event, "buttons");
+  }
+
+  @Override
+  public int pointerId() {
+    return (int) Dom.number(event, "pointerId");
+  }
+
+  @Override
+  public String pointerType() {
+    return Dom.string(event, "pointerType");
+  }
+
+  @Override
+  public boolean isPrimary() {
+    return Dom.flag(event, "isPrimary");
+  }
+
+  @Override
+  public double pressure() {
+    return Dom.number(event, "pressure");
+  }
+
+  @Override
+  public double tiltX() {
+    return Dom.number(event, "tiltX");
+  }
+
+  @Override
+  public double tiltY() {
+    return Dom.number(event, "tiltY");
+  }
+
+  @Override
+  public double width() {
+    return Dom.number(event, "width");
+  }
+
+  @Override
+  public double height() {
+    return Dom.number(event, "height");
+  }
+
+  @Override
+  public boolean momentum() {
+    return Dom.flag(event, "momentum");
+  }
+
+  @Override
+  public Unit deltaMode() {
+    return switch ((int) Dom.number(event, "deltaMode")) {
+      case 1 -> Unit.LINE;
+      case 2 -> Unit.PAGE;
+      default -> Unit.PIXEL;
+    };
+  }
+
+  @Override
+  public double deltaX() {
+    return Dom.wheelDelta(event, "deltaX");
+  }
+
+  @Override
+  public double deltaY() {
+    return Dom.wheelDelta(event, "deltaY");
+  }
+
+  @Override
+  public double deltaZ() {
+    return Dom.wheelDelta(event, "deltaZ");
   }
 
   @Override

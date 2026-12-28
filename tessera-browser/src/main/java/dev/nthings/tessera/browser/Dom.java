@@ -361,6 +361,13 @@ final class Dom {
       value = "return Number(object[name] ?? 0);")
   static native double number(JSObject object, String name);
 
+  // Firefox can change delta units if the first property read is a delta rather than deltaMode.
+  @JS.Coerce
+  @JS(
+      args = {"event", "axis"},
+      value = "void event.deltaMode; return Number(event[axis] ?? 0);")
+  static native double wheelDelta(JSObject event, String axis);
+
   /// Dispatches an `input` event on `node`, as the browser does after an edit.
   @JS(
       args = {"node"},

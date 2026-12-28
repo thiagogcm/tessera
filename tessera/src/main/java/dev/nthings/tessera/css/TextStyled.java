@@ -112,7 +112,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   }
 
   /// Underlines at `offset` from the baseline; color and thickness come from the cascade.
-  default SELF textDecorationUnderline(CssLength offset) {
+  default SELF underlineOffset(CssLength offset) {
     return styles(style ->
         style
             .put(CssProperty.TEXT_DECORATION_LINE, "underline")
@@ -138,8 +138,8 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   }
 
   /// Underlines in `color` with `lineStyle`, `0.1em` thick, offset `0.18em` from the baseline, with
-  /// `text-decoration-skip-ink: auto`. [#textDecorationUnderline(CssLength)] sets only the offset,
-  /// keeping the cascade's color and thickness.
+  /// `text-decoration-skip-ink: auto`. [#underlineOffset(CssLength)] sets only the offset, keeping
+  /// the cascade's color and thickness.
   default SELF underline(UnderlineStyle lineStyle, CssColor color) {
     return styles(style ->
         style

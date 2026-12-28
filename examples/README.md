@@ -40,6 +40,10 @@ The first lookup compiles the four libraries with Maven and caches the lookup to
 
 ## Find a fix
 
+Run `just api rules` to list diagnostic codes. Use `just api image-dimensions` or
+`just api '[image-dimensions]'` to find the check and correction in the
+[diagnostics guide](../docs/diagnostics.md). Rule lookup skips the Java build.
+
 | Symptom                                            | Command                       | What to look for                                                                                                |
 | -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Java rejects a parent, part owner or event handler | `just check-example rejected` | The file and line of each rejected call, a valid replacement and a lookup command                               |

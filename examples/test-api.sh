@@ -20,6 +20,13 @@ check() {
   echo "PASS lookup $query"
 }
 
+check 0 rules 'duplicate-id' 'markdown-front-matter' 'missing-route-fragment' 'nested-interactive'
+check 0 duplicate-id 'firstOccurrence()' 'docs/diagnostics.md:'
+check 0 '[image-dimensions] page "Gallery" > <img>' '.dimensions(width, height)' 'Fix:'
+check 0 missing-route-fragment 'destination page' 'redirects'
+check 0 control-selection 'bindSelectedValues'
+check 0 markdown-front-matter 'YAML'
+check 1 '[unknown-rule] tab' 'just api rules'
 check 0 'copy selected tabs' 'just check-example tabs'
 check 0 'image search metadata' 'just check-example metadata'
 check 0 Markdown.parse 'parse(java.nio.file.Path) throws java.io.IOException'
@@ -58,3 +65,14 @@ check 1 Item 'Dropdown.Item' 'SearchPalette.Item'
 check 1 Button.sizes 'Related members  size'
 check 1 dev.nthings.tessera.internal.engine.Placement 'No matching type'
 check 1 BuiltinComponent 'No matching type'
+
+# Exercise every documented correction and verify the line reference against the source row.
+catalog=$(just api rules)
+while read -r code _; do
+  result=$(bash examples/api.sh "$code")
+  line=$(sed -n '3s/^  docs\/diagnostics.md:\([0-9][0-9]*\)$/\1/p' <<< "$result")
+  [[ -n $line && $result == *"  Fix: "?* ]] || { echo "Missing fix or location for $code" >&2; exit 1; }
+  row=$(sed -n "${line}p" docs/diagnostics.md)
+  [[ $row == "| \`$code\` | "* ]] || { echo "Wrong location for $code" >&2; exit 1; }
+done <<< "$catalog"
+echo "PASS diagnostic catalog"

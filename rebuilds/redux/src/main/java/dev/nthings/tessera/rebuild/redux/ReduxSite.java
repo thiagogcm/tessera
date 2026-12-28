@@ -56,11 +56,10 @@ public final class ReduxSite {
     return SiteDefinition.of(routes)
         .withIcon(Asset.of("/img/redux.svg", Resources.bytes("/img/redux.svg")))
         .withAssets(
-            List.of(
-                Asset.of("/img/favicon.ico", Resources.bytes("/img/favicon.ico")),
-                Asset.of("/img/netlify.svg", Resources.bytes("/img/netlify.svg")),
-                Asset.of(
-                    "/img/learn-modern-redux.jpg", Resources.bytes("/img/learn-modern-redux.jpg"))));
+            Asset.of("/img/favicon.ico", Resources.bytes("/img/favicon.ico")),
+            Asset.of("/img/netlify.svg", Resources.bytes("/img/netlify.svg")),
+            Asset.of(
+                "/img/learn-modern-redux.jpg", Resources.bytes("/img/learn-modern-redux.jpg")));
   }
 
   private static SiteRoute route(Catalog.Page page, List<SiteRoute> navigation, DocumentComponent pager) {

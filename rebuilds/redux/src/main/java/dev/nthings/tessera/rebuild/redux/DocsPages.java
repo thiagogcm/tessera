@@ -24,7 +24,6 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.CodeControls;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.markdown.Markdown;
-import java.util.List;
 
 final class DocsPages {
   private DocsPages() {}
@@ -97,7 +96,7 @@ final class DocsPages {
                     .minInlineSize(CssLength.zero())
                     .px(CssLength.rem(1))
                     .py(CssLength.rem(1))
-                    .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(15)).px(CssLength.px(15))))
+                    .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(15)).p(CssLength.px(15))))
             .child(crumbs);
     if (full) {
       article.child(DocumentElement.of(div()
@@ -116,7 +115,7 @@ final class DocsPages {
     }
     article
             .child(h1(page.heading()).typography(ReduxTheme.TITLE)
-                .mt(CssLength.rem(1.125)).mb(CssLength.rem(1.5))
+                .mt(CssLength.rem(1)).mb(CssLength.rem(1.5))
                 .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(30))
                     .mt(CssLength.px(12)).mb(CssLength.px(22.5))))
             .child(articleBody);
@@ -163,10 +162,9 @@ final class DocsPages {
   private static Breadcrumbs breadcrumbs(Catalog.Page page) {
     var category = categoryLabel(page.path());
     return Breadcrumbs.of(
-            List.of(
-                new Link("/", "Home"),
-                new Link(Catalog.href(categoryHref(page.path())), category),
-                new Link(Catalog.href(page.path()), page.navLabel())))
+            new Link("/", "Home"),
+            new Link(Catalog.href(categoryHref(page.path())), category),
+            new Link(Catalog.href(page.path()), page.navLabel()))
         .label("Breadcrumbs")
         .scopeStyles(scope -> scope
             .part(Breadcrumbs.LIST, s -> s.fontSize(CssLength.px(12)).gap(CssLength.em(1))

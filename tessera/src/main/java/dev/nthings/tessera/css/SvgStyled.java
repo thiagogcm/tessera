@@ -33,9 +33,22 @@ interface SvgStyled<SELF extends SvgStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.STROKE_DASHARRAY, dash.toCss() + " " + gap.toCss());
   }
 
+  /// Unitless `stroke-dasharray` for SVG shapes normalized with `pathLength="1"`.
+  default SELF strokeDashes(double dash, double gap) {
+    return put(
+        this,
+        CssProperty.STROKE_DASHARRAY,
+        CssNumber.of(dash).toCss() + " " + CssNumber.of(gap).toCss());
+  }
+
   /// `stroke-dashoffset`: where along the dash pattern the line starts. Animating it moves the
   /// dashes, or draws a line whose dash is as long as the line.
   default SELF strokeDashOffset(CssLength offset) {
     return put(this, CssProperty.STROKE_DASHOFFSET, offset);
+  }
+
+  /// Unitless `stroke-dashoffset` for SVG shapes normalized with `pathLength="1"`.
+  default SELF strokeDashOffset(double offset) {
+    return put(this, CssProperty.STROKE_DASHOFFSET, CssNumber.of(offset));
   }
 }

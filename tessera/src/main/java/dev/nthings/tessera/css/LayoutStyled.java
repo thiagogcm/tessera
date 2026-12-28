@@ -37,6 +37,11 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.DISPLAY, "none");
   }
 
+  /// `display: contents`, promoting the element's children into its parent's layout.
+  default SELF contents() {
+    return put(this, CssProperty.DISPLAY, "contents");
+  }
+
   /// `position: relative`.
   default SELF relative() {
     return put(this, CssProperty.POSITION, "relative");
@@ -382,5 +387,25 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
   /// `align-self: stretch`.
   default SELF selfStretch() {
     return put(this, CssProperty.ALIGN_SELF, "stretch");
+  }
+
+  /// `justify-self: start`.
+  default SELF justifySelfStart() {
+    return put(this, CssProperty.JUSTIFY_SELF, "start");
+  }
+
+  /// `justify-self: center`.
+  default SELF justifySelfCenter() {
+    return put(this, CssProperty.JUSTIFY_SELF, "center");
+  }
+
+  /// `justify-self: end`.
+  default SELF justifySelfEnd() {
+    return put(this, CssProperty.JUSTIFY_SELF, "end");
+  }
+
+  /// `justify-self: stretch`.
+  default SELF justifySelfStretch() {
+    return put(this, CssProperty.JUSTIFY_SELF, "stretch");
   }
 }

@@ -28,6 +28,23 @@ jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 just wasm-verify
 ```
 
+### Explore a checkout trace
+
+Open `/waterfall/static/` for ordinary links and details, `/waterfall/` for the live inspector,
+or `/waterfall/compare/` for two independent time windows on the same request. The URL names
+one span on the page. The service links count calls in the whole trace by crossing service
+boundaries. Child spans overlap their parents, so durations do not add up to the request time.
+
+Start with `just api waterfall` for a portable build-task example. In the
+[checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
+`Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
+[WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
+reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
+[RangeBrush](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/RangeBrush.java)
+keeps pointer movement out of the render loop. It maps the release through the full request
+window. Only the detail rows use the zoomed window. The two native sliders reach the same
+integer endpoints with the keyboard.
+
 ## Publish a browser bundle
 
 Compile your GraalVM Web Image entry with `-H:-AutoRunVM`. On the JVM side, load the generated launcher and `.wasm` image with `GraalWebImage.read` (in `tessera-compiler`, with no dependency on `tessera-browser`) and declare a mount point using `Documents.wasmMount`:

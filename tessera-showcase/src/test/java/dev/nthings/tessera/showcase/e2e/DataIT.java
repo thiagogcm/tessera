@@ -177,7 +177,7 @@ class DataIT {
     assertThat(codeBlock(page).locator(".code-line").first()).hasCSS("white-space", "pre");
 
     var toolbar = page.locator(".code-block-wrapper > .code-toolbar");
-    var copy = toolbar.locator("button[data-code-copy]");
+    var copy = toolbar.locator("button[data-tessera-copy]");
     copy.focus();
     page.keyboard().press("Enter");
     assertThat(toolbar.locator("[aria-live]")).hasText("Copied");

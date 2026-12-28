@@ -11,13 +11,17 @@ import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
+import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.document.DocumentElement;
@@ -27,6 +31,21 @@ import dev.nthings.tessera.markdown.Markdown;
 
 final class DocsPages {
   private DocsPages() {}
+
+  // A long example keeps a hint on the side with more code, even with overlay scrollbars.
+  private static final Animation CODE_EDGES = codeEdges();
+
+  private static Animation codeEdges() {
+    var edge = Shadow.inset(CssLength.zero(), CssLength.px(10), CssLength.px(-8), Tokens.TEXT_MUTED);
+    var left = edge.offsetX(CssLength.px(10));
+    var right = edge.offsetX(CssLength.px(-10));
+    var hints = Keyframes.named("code-edges")
+        .start(s -> s.shadow(right))
+        .at(8, s -> s.shadow(right, left))
+        .at(92, s -> s.shadow(right, left))
+        .end(s -> s.shadow(edge, left));
+    return Animation.ownScroll(hints).along(TimelineAxis.INLINE);
+  }
 
   static DocumentContent gettingStarted(DocumentContent pager) {
     var markdown =
@@ -41,7 +60,7 @@ final class DocsPages {
                   .root(s -> s.my(CssLength.em(1.25))
                       .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), phone -> phone.my(CssLength.em(1))))
                   .part(CodeBlock.HEADER, s -> s.hidden())
-                  .part(CodeBlock.PRE, s -> s.fontSize(CssLength.em(0.875))
+                  .part(CodeBlock.PRE, s -> s.animation(CODE_EDGES).fontSize(CssLength.em(0.875))
                       .py(CssLength.em(1.125)).lineHeight(1.58)));
               return CodeControls.of(block).separateToolbar().wrapButton().copyButton();
             })

@@ -16,6 +16,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ImageFocus;
+import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import java.nio.file.Path;
@@ -109,7 +110,7 @@ public final class ReduxSite {
             .withDocumentStyles(
                 document ->
                     document
-                        .root(s -> s.css("scrollbar-gutter", "auto").fontSize(CssLength.px(17)).scrollPaddingBlockStart(CssLength.rem(5)))
+                        .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).fontSize(CssLength.px(17)).scrollPaddingBlockStart(CssLength.rem(5)))
                         .select("body", s -> s.m(CssLength.zero()))
                         .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.rem(1.25)))
                         .select("article > ul, article > ol", s -> s.ps(CssLength.rem(2)))

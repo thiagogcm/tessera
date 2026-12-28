@@ -808,7 +808,23 @@ Timed steps release their properties when they finish. Use `fill(Animation.Fill.
 | Follow the inline scroll axis | `.along(TimelineAxis.INLINE)` |
 | Built-in keyframe presets | `Keyframes.FADE_IN`, `FADE_UP`, `SCALE_IN`, `SLIDE_INLINE`, `FADE_OUT` |
 
-A scroll range measures the available scroll distance of the root, element itself, or nearest scrolling ancestor. A view range measures progress through one phase of the animated element's passage through its scrollport. Use `COVER` for the entire passage, `CONTAIN` while one box fits inside the other, or `ENTRY_CROSSING` and `EXIT_CROSSING` for passage across a single edge. Both bounds must increase within 0–100 after rounding to three decimal places.
+Use a named timeline when a sibling of the scroller needs the same progress. Apply the scope
+to each copy of the scene so another copy can safely reuse the name.
+
+```java
+var log = ScrollTimeline.named("log");
+var scene = div(
+    scroller.scrollTimeline(log, TimelineAxis.INLINE),
+    indicator.animation(Animation.scrollProgress(progress, log)
+        .range(10, 90).fill(Animation.Fill.BOTH)))
+    .timelineScope(log);
+```
+
+The source sets the axis. A consumer cannot change it with `along`. Keep one source per name
+inside the scope. With no scrollable overflow or reduced motion the indicator rests in its
+ordinary style. Keep essential labels outside the animation.
+
+A scroll range measures the available scroll distance of the root, element itself, nearest scrolling ancestor or named source. A view range measures progress through one phase of the animated element's passage through its scrollport. Use `COVER` for the entire passage, `CONTAIN` while one box fits inside the other, or `ENTRY_CROSSING` and `EXIT_CROSSING` for passage across a single edge. Both bounds must increase within 0–100 after rounding to three decimal places.
 
 `viewProgress` holds both endpoints by default. For scroll ranges, set `fill` explicitly if the resting style differs from the endpoints. Keep essential information in the resting style so it remains available with reduced motion.
 

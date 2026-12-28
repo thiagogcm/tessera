@@ -35,6 +35,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | Build consumer guide example (`target/guide`) | `just guide` |
 | Build and serve static showcase at `http://localhost:8080/` | `just demo` |
 | Print linked element tree for one showcase route | `just explain /overlays/` |
+| Trace authored styles and earlier values | `just styles /navigation/ --property font-weight --overrides` |
 | Build Wasm showcase images and published site | `just wasm` |
 | Build and verify Wasm showcase in Chromium and Firefox | `just wasm-verify` |
 | Check for forbidden `@SuppressWarnings` annotations | `just no-suppress-warnings` |

@@ -201,3 +201,28 @@ just explain /overlays/
 ```
 
 `just demo` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+
+## Explain a style
+
+Start with a property you expected to see on a showcase page. This command shows changes to font weight, including the recipe that refines the selected tab.
+
+```sh
+just styles /navigation/ --property font-weight --overrides
+```
+
+The report groups declarations by layer and placement. Find the scope ending in `--demo-tabs]` and its selected tab selector. The recipe in `ShowcaseTabs.java` writes `700` over the built-in `600`. Edit that recipe to change every use of its line variant. To change just one instance, add a later `scopeStyles` call on that instance for the same part.
+
+Drop `--overrides` to see all writes to that property. Use `--key` with a utility class (without the leading dot) or a `data-scope` value from DevTools to see where that CSS came from. The same key can have several placements. The filters compose and can also be used from Java.
+
+```java
+var report = Compiler.forPage().explainStyles(() ->
+    PageDocument.of("Spacing", Elements.main(
+        Elements.p("Note").pt(CssLength.px(6)).py(CssLength.px(9)))));
+System.out.print(report.forProperty("padding-block-start").toText());
+```
+
+The surviving `padding-block: 9px` **cleared** the earlier `padding-block-start: 6px`. Move `pt` after `py` to keep the narrower adjustment. **Replaced** means the same property was written with a different value. **Repeated** means it was written with the same value. These are explanations of the builder's decisions. No declaration is a validation error merely because it overrides another.
+
+Build the page inside the supplier. Inspection tracks calls for the duration of that build and captures the final declarations of prebuilt styles without inventing missing source lines. It does not run style callbacks again. Normal compilation and `SourceTracking.run` alone keep no declaration history.
+
+For rules that survive in different selectors or conditions, compare the paths in emission order. Within Tessera's layers, later layers win for matching normal declarations on the same element. Within a layer, check selector specificity and scope proximity before source order. Use the browser to check active queries, inherited values, animation and external CSS. Trusted stylesheet fragments appear verbatim in the full report and are omitted by property and override filters.

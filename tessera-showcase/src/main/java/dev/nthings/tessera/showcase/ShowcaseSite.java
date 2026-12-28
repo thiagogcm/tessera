@@ -64,7 +64,41 @@ public final class ShowcaseSite {
     return SourceTracking.run(true, () -> Compiler.explain(route.document())).toText();
   }
 
+  /// Inspects one page without writing a site. Filters run after the single expansion.
+  static String styles(String path, List<String> filters) {
+    var report =
+        compiler()
+            .explainStyles(() ->
+                createDefinition()
+                    .route(path)
+                    .orElseThrow(() -> new IllegalArgumentException("No route " + path))
+                    .document());
+    var args = filters.iterator();
+    while (args.hasNext()) {
+      var option = args.next();
+      if (option.equals("--overrides")) {
+        report = report.overrides();
+      } else if (option.equals("--key") || option.equals("--property")) {
+        if (!args.hasNext()) {
+          throw new IllegalArgumentException(option + " requires a value");
+        }
+        var value = args.next();
+        report = option.equals("--key") ? report.forKey(value) : report.forProperty(value);
+      } else {
+        throw new IllegalArgumentException("Unknown style filter " + option);
+      }
+    }
+    return report.toText();
+  }
+
   public static void main(String[] args) throws InterruptedException {
+    if (args.length > 0 && args[0].equals("--styles")) {
+      if (args.length < 2) {
+        throw new IllegalArgumentException("--styles requires a route path");
+      }
+      System.out.print(styles(args[1], List.of(args).subList(2, args.length)));
+      return;
+    }
     var outputDir = Path.of("target/site");
     var serve = false;
     var port = 8080;

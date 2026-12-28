@@ -19,6 +19,7 @@ import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.markdown.Markdown;
@@ -100,19 +101,22 @@ final class DocsPages {
       article.child(DocumentElement.of(div()
               .on(desktop, s -> s.hidden())
               .bg(Tokens.SURFACE_SUBTLE).rounded(CssLength.px(6))
-              .my(CssLength.rem(0.75)).px(CssLength.rem(0.75)))
+              .my(CssLength.px(15)).px(CssLength.px(12)))
           .child(TableOfContents.of("On this page").levels(2, 4).scopeId("mobile-toc")
               .initiallyCollapsed()
               .scopeStyles(scope -> scope
                   .select(":scope .toc-collapsible-wrapper", s -> s.border(Border.none()).ps(CssLength.zero()))
-                  .select(":scope .toc-summary", s -> s.fontSize(CssLength.em(1)).fontWeight(400)
-                      .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4))))));
+                  .select(":scope .toc-summary", s -> s.fontSize(CssLength.px(15)).fontWeight(400)
+                      .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4)).minBlockSize(CssLength.px(32)))
+                  .select(":scope .toc-chevron", s -> s.transform(Transform.rotate(90))
+                      .inlineSize(CssLength.px(20)).blockSize(CssLength.px(20)))
+                  .select(":scope details:open .toc-chevron", s -> s.transform(Transform.rotate(270))))));
     }
     article
             .child(h1(page.heading()).typography(ReduxTheme.TITLE)
                 .mt(CssLength.rem(1.125)).mb(CssLength.rem(1.5))
                 .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), s -> s.fontSize(CssLength.px(30))
-                    .mt(CssLength.px(26)).mb(CssLength.px(22.5))))
+                    .mt(CssLength.px(12)).mb(CssLength.px(22.5))))
             .child(articleBody);
     if (full) {
       article
@@ -163,9 +167,9 @@ final class DocsPages {
                 new Link(Catalog.href(page.path()), page.navLabel())))
         .label("Breadcrumbs")
         .scopeStyles(scope -> scope
-            .select(":scope ol", s -> s.fontSize(CssLength.em(0.8)).gap(CssLength.em(0.75))
+            .select(":scope ol", s -> s.fontSize(CssLength.px(12)).gap(CssLength.em(1))
                 .minBlockSize(CssLength.em(2.5)))
-            .select(":scope li + li::before", s -> s.content(CssContent.decorative("›")))
+            .select(":scope li + li::before", s -> s.content(CssContent.decorative("›")).fontSize(CssLength.em(1.25)))
             .select(":scope a[aria-current]", s -> s.bg(Tokens.SURFACE_SUBTLE)
                 .textColor(Tokens.ACCENT_TEXT).fontWeight(400).rounded(Tokens.RADIUS_FULL)
                 .px(CssLength.em(0.75)).py(CssLength.em(0.4))));

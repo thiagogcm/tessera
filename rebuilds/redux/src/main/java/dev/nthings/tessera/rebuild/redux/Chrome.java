@@ -71,17 +71,19 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                     .itemsCenter()
                     .justifyBetween()
                     .gap(CssLength.rem(0.75))
-                    .on(WIDTHS.only(Width.PHONE), s -> s.minBlockSize(CssLength.px(55)))
+                    .on(WIDTHS.only(Width.PHONE), s -> s.minBlockSize(CssLength.px(55)).ps(CssLength.px(9)))
                     .children(
                         div()
                             .flex()
                             .itemsCenter()
                             .gap(CssLength.rem(0.75))
+                            .on(WIDTHS.only(Width.PHONE), s -> s.gap(CssLength.px(5)))
                             .children(
                                 div()
                                     .on(WIDTHS.only(Width.FULL_NAV), s -> s.hidden())
                                     .child(Button.icon("Toggle navigation bar", FeatureIcons.menu())
-                                        .command(menu.dialogRef(), BuiltinCommand.SHOW_MODAL)),
+                                        .command(menu.dialogRef(), BuiltinCommand.SHOW_MODAL).toTagElement()
+                                        .fontSize(CssLength.px(20))),
                                 brand(),
                                 div().on(WIDTHS.below(Width.FULL_NAV), s -> s.hidden())
                                     .child(libraries("library-switcher"))),
@@ -162,7 +164,8 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
             Image.of("/img/redux.svg", "Redux Logo")
                 .dimensions(32, 32)
                 .element(img -> img.inlineSize(CssLength.px(32)).blockSize(CssLength.px(32))),
-            span("Redux").fontWeight(700).fontSize(CssLength.rem(1.05)));
+            span("Redux").fontWeight(700).fontSize(CssLength.rem(1.05))
+                .on(WIDTHS.only(Width.PHONE), s -> s.fontSize(CssLength.px(15)).ms(CssLength.px(7))));
   }
 
   private static List<IntoElement> desktopLinks(PageAddress here) {

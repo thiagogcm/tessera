@@ -37,7 +37,7 @@ final class Links {
             .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT),
                 s -> s.textColor(Tokens.ACCENT_TEXT))
             .textDecorationNone()
-            .fontSize(CssLength.rem(0.9))
+            .fontSize(CssLength.rem(1))
             .px(CssLength.rem(0.6))
             .py(CssLength.rem(0.4));
     if (here.isCurrent(href)) {

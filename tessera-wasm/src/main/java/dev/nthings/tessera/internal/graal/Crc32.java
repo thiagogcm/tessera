@@ -1,4 +1,4 @@
-package dev.nthings.tessera.wasm;
+package dev.nthings.tessera.internal.graal;
 
 /// The arithmetic of [CRC32Target], which cannot hold a table of its own.
 final class Crc32 {

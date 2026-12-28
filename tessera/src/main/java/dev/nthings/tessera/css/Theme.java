@@ -100,9 +100,8 @@ public final class Theme {
   void emitTokens(Declarations style) {
     style.use(this);
     style.colorScheme(colorScheme);
-    entries.forEach(
-        (name, entry) ->
-            style.customProperty(CustomProperty.named(name), resolveValue(entry.value())));
+    entries.forEach((name, entry) ->
+        style.customProperty(CustomProperty.named(name), resolveValue(entry.value())));
   }
 
   /// The value this theme gives the token named `name`, or null if it does not define one.
@@ -128,12 +127,8 @@ public final class Theme {
     }
     return entries.values().stream()
         .filter(entry -> entry.value() instanceof SchemeValue)
-        .map(
-            entry ->
-                "--"
-                    + entry.token().name()
-                    + ":"
-                    + ((SchemeValue) entry.value()).darkValue().toCss())
+        .map(entry ->
+            "--" + entry.token().name() + ":" + ((SchemeValue) entry.value()).darkValue().toCss())
         .toList();
   }
 

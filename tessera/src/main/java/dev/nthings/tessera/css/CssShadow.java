@@ -29,9 +29,9 @@ public sealed interface CssShadow extends CssValue
   }
 
   /// A shadow pair whose branches follow the active color scheme when stored in a
-  /// [DesignToken.Shadow]. In plain declarations outside a theme token, only `light` can be
-  /// emitted because CSS `light-dark()` applies only to `<color>` values; use a
-  /// [DesignToken.Shadow] in [Theme] for adaptive multi-layer shadows.
+  /// [DesignToken.Shadow]. In plain declarations outside a theme token, only `light` can be emitted
+  /// because CSS `light-dark()` applies only to `<color>` values; use a [DesignToken.Shadow] in
+  /// [Theme] for adaptive multi-layer shadows.
   static CssShadow lightDark(CssShadow light, CssShadow dark) {
     return new LightDark(
         Objects.requireNonNull(light, "light"), Objects.requireNonNull(dark, "dark"));

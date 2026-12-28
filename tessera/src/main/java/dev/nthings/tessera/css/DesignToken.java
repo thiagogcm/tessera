@@ -81,9 +81,8 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
     }
   }
 
-  /// A box-shadow token, used with [Styled#shadow(CssShadow)]. Use
-  /// [CssShadow#lightDark(CssShadow, CssShadow)] when light and dark schemes need different shadow
-  /// stacks or ring layers.
+  /// A box-shadow token, used with [Styled#shadow(CssShadow)]. Use [CssShadow#lightDark(CssShadow,
+  /// CssShadow)] when light and dark schemes need different shadow stacks or ring layers.
   record Shadow(String name, CssShadow defaultValue) implements DesignToken<CssShadow>, CssShadow {
     public Shadow {
       CssIdent.requireCustom(name);

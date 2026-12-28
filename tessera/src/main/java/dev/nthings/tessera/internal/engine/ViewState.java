@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,10 +26,10 @@ public final class ViewState implements DiagnosticSink {
   private final Map<StateKey<?>, Object> values = new HashMap<>();
   private final Map<ElementRef, String> references = new IdentityHashMap<>();
   private final Map<IdCounter, Integer> counters = new HashMap<>();
-  private final Set<String> ids = new LinkedHashSet<>();
+  private final Map<String, Location> ids = new LinkedHashMap<>();
   private final Set<String> ambiguousIds = new HashSet<>();
   private final Map<TransitionKey, Location> transitions = new LinkedHashMap<>();
-  private final Set<String> transitionNames = new HashSet<>();
+  private final Map<String, Location> transitionNames = new HashMap<>();
   private final List<Diagnostic> diagnostics = new ArrayList<>();
 
   /// Generated ids are numbered per scope id and prefix, so an explicit scope id and a generated
@@ -43,24 +42,30 @@ public final class ViewState implements DiagnosticSink {
 
   @Override
   public void report(Location location, String rule, String message, String fix) {
-    diagnostics.add(new Diagnostic(rule, message, fix, location));
+    report(location, rule, message, fix, null);
+  }
+
+  void report(
+      Location location, String rule, String message, String fix, @Nullable Location first) {
+    diagnostics.add(new Diagnostic(rule, message, fix, location, first));
   }
 
   /// Binds every ref of one element in `scope` to a single DOM id and registers it. The id comes
   /// from the first named ref, or is generated from the tag; a named ref asking for another id
   /// reports `conflicting-element-id`. A ref already bound in this expansion reports
   /// `duplicate-reference-binding`, and the element keeps that earlier id.
-  String bind(List<ElementRef> refs, ViewScope scope, Location location) {
+  Location bind(List<ElementRef> refs, ViewScope scope, Location location) {
     String earlier = null;
     for (var ref : refs) {
       var existing = references.get(ref);
       if (existing != null) {
-        ambiguousIds.add(existing);
+        var first = ambiguousIds.add(existing) ? ids.get(existing) : null;
         report(
             location,
             "duplicate-reference-binding",
             ref + " is bound to more than one element on the same page",
-            "Bind this ElementRef once; use a separate reference for the other element.");
+            "Bind this ElementRef once; use a separate reference for the other element.",
+            first);
         if (earlier == null) {
           earlier = existing;
         }
@@ -70,7 +75,7 @@ public final class ViewState implements DiagnosticSink {
       for (var ref : refs) {
         references.putIfAbsent(ref, earlier);
       }
-      return earlier;
+      return withDomId(location, earlier);
     }
     String id = null;
     ElementRef named = null;
@@ -109,20 +114,23 @@ public final class ViewState implements DiagnosticSink {
     for (var ref : refs) {
       references.put(ref, id);
     }
-    if (!ids.add(id)) {
+    var bound = withDomId(location, id);
+    var first = ids.putIfAbsent(id, bound);
+    if (first != null) {
       ambiguousIds.add(id);
       report(
-          withDomId(location, id),
+          bound,
           "duplicate-id",
           "Duplicate DOM id '" + id + "' on the same page",
           "Give each element a distinct ID within its id scope. Keyed lists in one id scope that"
               + " reuse a key share ids: bind a named ElementRef (ElementRef.scoped or"
-              + " ElementRef.page) on each list's parent.");
+              + " ElementRef.page) on each list's parent.",
+          first);
     }
-    return id;
+    return bound;
   }
 
-  static Location withDomId(Location location, String domId) {
+  private static Location withDomId(Location location, String domId) {
     return new Location(
         location.route(),
         location.page(),
@@ -157,14 +165,16 @@ public final class ViewState implements DiagnosticSink {
 
   /// Records `key` at `location`, reporting a name another key already uses.
   void registerTransition(TransitionKey key, Location location) {
-    if (!transitionNames.add(key.name())) {
+    var first = transitionNames.putIfAbsent(key.name(), location);
+    if (first != null) {
       report(
           location,
           "duplicate-transition-key",
           "Duplicate TransitionKey name '"
               + key.name()
               + "' found on the same page. TransitionKey names must be unique per document.",
-          "Give each transitioning element a distinct TransitionKey name.");
+          "Give each transitioning element a distinct TransitionKey name.",
+          first);
     }
     transitions.putIfAbsent(key, location);
   }
@@ -176,7 +186,7 @@ public final class ViewState implements DiagnosticSink {
 
   /// Every DOM id bound so far, in order.
   public Set<String> ids() {
-    return Collections.unmodifiableSet(ids);
+    return Collections.unmodifiableSet(ids.keySet());
   }
 
   /// Each transition key and where it was first used.

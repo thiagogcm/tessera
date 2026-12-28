@@ -17,7 +17,9 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
         DesignToken.Duration,
         DesignToken.Easing,
         DesignToken.FontFamily,
-        DesignToken.Number {
+        DesignToken.Number,
+        DesignToken.Shadow,
+        DesignToken.Image {
 
   /// The custom property name without its leading `--`, such as `space-4`.
   String name();
@@ -75,6 +77,23 @@ public sealed interface DesignToken<V extends CssValue> extends CssValue
   /// A unitless number token, such as a line height or the density multiplier.
   record Number(String name, CssNumber defaultValue) implements DesignToken<CssNumber>, CssNumber {
     public Number {
+      CssIdent.requireCustom(name);
+    }
+  }
+
+  /// A box-shadow token, used with [Styled#shadow(CssShadow)]. Use [CssShadow#lightDark(CssShadow,
+  /// CssShadow)] when light and dark schemes need different shadow stacks or ring layers.
+  record Shadow(String name, CssShadow defaultValue) implements DesignToken<CssShadow>, CssShadow {
+    public Shadow {
+      CssIdent.requireCustom(name);
+    }
+  }
+
+  /// A CSS image or gradient token, used with [Styled#backgroundImage(CssImage, CssImage...)]. Use
+  /// [CssImage#lightDark(CssImage, CssImage)] when light and dark schemes need different gradients
+  /// or image layers.
+  record Image(String name, CssImage defaultValue) implements DesignToken<CssImage>, CssImage {
+    public Image {
       CssIdent.requireCustom(name);
     }
   }

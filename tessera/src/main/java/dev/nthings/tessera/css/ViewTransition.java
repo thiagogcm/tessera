@@ -5,10 +5,10 @@ import org.jspecify.annotations.Nullable;
 
 /// Document styles for a native view transition. Change the timing of the browser's morph, or
 /// animate the outgoing and incoming snapshots independently. Supply this block to the compiler's
-/// `withDocumentStyles` or combine several with [ScopeStyle#viewTransition]. All rules are guarded
-/// by [Media#MOTION_SAFE]. These styles do not initiate navigation or create a shared element.
-/// Attach the same [TransitionKey] on both routes. The snapshots belong to the document, so using
-/// this block in a component's scope throws IllegalStateException.
+/// `withDocumentStyles` or combine several with [ScopeStyle#styles]. All rules are guarded by
+/// [Media#MOTION_SAFE]. These styles do not initiate navigation or create a shared element. Attach
+/// the same [TransitionKey] on both routes. The snapshots belong to the document, so using this
+/// block in a component's scope throws IllegalStateException.
 @CheckReturnValue
 public final class ViewTransition implements ScopeBlock {
   private record Timing(CssDuration duration, Easing easing) {

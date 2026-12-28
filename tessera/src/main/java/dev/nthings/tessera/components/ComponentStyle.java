@@ -5,13 +5,20 @@ import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.foundation.KotlinReceiver;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /// The scoped CSS of a component of type `C`. A callback on `ContentTabs`, for example, accepts
 /// [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
-public final class ComponentStyle<C> {
+public final class ComponentStyle<C> implements FluentBuilder<ComponentStyle<C>> {
+  @Override
+  public ComponentStyle<C> self() {
+    return this;
+  }
+
   /// A reusable refinement for instances of one component type.
   @FunctionalInterface
   @KotlinReceiver
@@ -23,6 +30,7 @@ public final class ComponentStyle<C> {
     /// Both callbacks see the same scope. Later declarations win on the same part.
     @CheckReturnValue
     default Block<C> andThen(Block<C> next) {
+      Objects.requireNonNull(next);
       return style -> {
         configure(style);
         next.configure(style);
@@ -81,6 +89,13 @@ public final class ComponentStyle<C> {
   public ComponentStyle<C> on(Condition.Query query, Block<C> rules) {
     scope.on(query, nested -> rules.configure(new ComponentStyle<>(nested)));
     return this;
+  }
+
+  /// Selects a reusable block for each registered mode, from narrowest to widest. Pass a method
+  /// reference such as `recipe::forSize` or a function returning a block.
+  public <M extends Enum<M>> ComponentStyle<C> responsive(
+      Breakpoints<M> sizes, Function<M, ? extends Block<C>> preset) {
+    return responsive(sizes, (mode, view) -> view.styles(preset.apply(mode)));
   }
 
   /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.

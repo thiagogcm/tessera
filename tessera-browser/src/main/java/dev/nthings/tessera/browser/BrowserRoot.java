@@ -325,7 +325,8 @@ public final class BrowserRoot implements AutoCloseable {
                     conflict,
                     "Give the element an id that is unique in the page, or bind a scoped"
                         + " ElementRef so the id is prefixed with this root's host id.",
-                    Location.ROOT)
+                    Location.ROOT,
+                    null)
                 .format());
         return;
       }

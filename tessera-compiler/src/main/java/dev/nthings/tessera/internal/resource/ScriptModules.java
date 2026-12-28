@@ -3,6 +3,7 @@ package dev.nthings.tessera.internal.resource;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -30,7 +31,7 @@ final class ScriptModules {
     }
     return base
         + "/modules/"
-        + Fnv1a64.sanitizeIdentifier(module.name())
+        + Identifiers.sanitize(module.name())
         + "-"
         + Fnv1a64.toBase36Hash(hash);
   }

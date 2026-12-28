@@ -1,7 +1,7 @@
 package dev.nthings.tessera.core;
 
 import dev.nthings.tessera.internal.authoring.AuthoringAccess.Ref;
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import org.jspecify.annotations.Nullable;
 
 /// Identity handle for an element's DOM id, resolved by the compiler once the page is expanded. It
@@ -29,7 +29,7 @@ public final class ElementRef {
   /// with id `toolbar`, `scoped("save")` emits `toolbar--save`. At the top of the page it emits
   /// `save`. Two refs with the same name bound in one scope report `duplicate-id`.
   public static ElementRef scoped(String name) {
-    return new ElementRef(Fnv1a64.sanitizeLocalId(name), false);
+    return new ElementRef(Identifiers.sanitizeLocalId(name), false);
   }
 
   /// Creates a ref whose DOM id is `name` exactly as written, wherever it is bound. Use it for

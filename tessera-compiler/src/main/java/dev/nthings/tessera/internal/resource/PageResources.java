@@ -7,6 +7,7 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -102,7 +103,7 @@ public final class PageResources {
 
   private static String scriptPath(String base, PageScript behavior) {
     return hashedPath(
-        base + "/scripts", Fnv1a64.sanitizeIdentifier(behavior.id()), behavior.module(), ".js");
+        base + "/scripts", Identifiers.sanitize(behavior.id()), behavior.module(), ".js");
   }
 
   /// `dir/name-<content hash>ext`, so changed files are never served stale from cache.

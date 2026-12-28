@@ -1,5 +1,6 @@
 package dev.nthings.tessera.core;
 
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.Map;
 
 /// Native Invoker Command, set with [TagElement#command(ElementRef, Command)]. `SHOW_MODAL`,
@@ -17,7 +18,7 @@ public enum BuiltinCommand implements Command {
   /// The attribute value, such as `show-modal`.
   @Override
   public String wireValue() {
-    return WireToken.of(this);
+    return Identifiers.fromConstant(name());
   }
 
   /// Always empty: built-in commands carry no payload.

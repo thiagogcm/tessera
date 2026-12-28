@@ -1,6 +1,6 @@
 package dev.nthings.tessera.css;
 
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -36,9 +36,9 @@ public record TransitionKey(String name, @Nullable String transitionClass) {
   /// IllegalArgumentException for an empty name, for `root`, `auto` or `match-element` in any case,
   /// for a name starting with a digit or `--`, and for CSS-wide keywords, `none` and `default`.
   public TransitionKey {
-    name = requireName(Fnv1a64.sanitizeIdentifier(name));
+    name = requireName(Identifiers.sanitize(name));
     if (transitionClass != null) {
-      transitionClass = requireName(Fnv1a64.sanitizeIdentifier(transitionClass));
+      transitionClass = requireName(Identifiers.sanitize(transitionClass));
     }
   }
 

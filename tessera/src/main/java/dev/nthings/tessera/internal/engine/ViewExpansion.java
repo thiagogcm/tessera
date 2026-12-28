@@ -23,6 +23,7 @@ import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -210,7 +211,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var scoped =
         context.withIdScope(
             explicit != null
-                ? Fnv1a64.sanitizeLocalId(explicit)
+                ? Identifiers.sanitizeLocalId(explicit)
                 : state.nextId(name, context.idScope()),
             explicit == null);
     var scopeId = scoped.idScope().domId();
@@ -254,7 +255,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
     var owner = context.keyOwner();
     var slug =
-        Fnv1a64.sanitizeLocalId((owner == null ? "" : owner + "-") + "key-" + encodeKey(key));
+        Identifiers.sanitizeLocalId((owner == null ? "" : owner + "-") + "key-" + encodeKey(key));
     var child = context.withIdScope(slug, false).withComponent("[key=" + key + "]", null);
     var content = expand.apply(child);
     var group =
@@ -481,7 +482,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   }
 
   private static Anchor anchorIdent(String domId) {
-    var sanitized = Fnv1a64.sanitizeIdentifier(domId);
+    var sanitized = Identifiers.sanitize(domId);
     if (sanitized.equals(domId)) {
       return Anchor.named("anchor-" + domId);
     }

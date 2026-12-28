@@ -266,3 +266,13 @@ The result has `property`, `computed`, `warnings` and `nodes`. The first node is
 The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
 
 Use a light DOM element and a CSS longhand or custom property. Results cover declarations exposed under that name by the CSSOM. Logical and physical equivalents, some shorthands containing variables, `all`, user and browser styles, shadow trees and pseudo-elements are outside this ranking. Unreadable stylesheets and active animations produce warnings. The first match is the strongest visible author declaration on that node. Reversion, invalid values after substitution, animations and transitions can all make the final computed value differ.
+
+### Find the definition behind a live token
+
+```sh
+just inspect /navigation/ '[role=tab][aria-selected=true]' color 390,1440
+```
+
+For a direct `var(--name)` value, `result.tokens()` follows the strongest matching declaration, recording the computed token at each use and the node and rule where it was defined. You can inspect a custom property directly as well. If a parent defines `--link: var(--brand)`, a child's local `--brand` cannot change that inherited `--link`. Look at the parent's definition of `--brand` or redeclare `--link` on the child.
+
+The trace handles direct Tessera token names, inheritance and cycles. It leaves expressions and fallbacks intact. It stops at a missing author definition, including a registered property's initial value. For ordinary properties it starts only from a direct match. Inspect an ancestor separately to follow its references. Registrations made by script and conditional registrations can affect inheritance outside the trace.

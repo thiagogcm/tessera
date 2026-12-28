@@ -162,4 +162,62 @@ class BrowserStylesIT {
         .isThrownBy(() -> InspectStyles.inspect(page, "button", "opacity", "rest"))
         .withMessageContaining("found 2");
   }
+
+  @BrowserTest
+  @DisplayName("resolves an inherited alias where it was defined, including responsive overrides")
+  void aliases(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          :root {--base: red}
+          main {--link: var(--base)}
+          #probe {--base: blue; color: var(--link)}
+          @media (width < 800px) { #probe {--link: var(--base)} }
+        </style>
+        <main><span id="probe">text</span></main>
+        """);
+    var desktop = InspectStyles.inspect(page, "#probe", "color", "rest");
+    assertThat(desktop.computed()).isEqualTo("rgb(255, 0, 0)");
+    assertThat(desktop.tokens()).hasSize(2);
+    var link = desktop.tokens().getFirst();
+    assertThat(link.name()).isEqualTo("--link");
+    assertThat(link.depth()).isOne();
+    assertThat(desktop.tokens().getLast().depth()).isEqualTo(3);
+    assertThat(desktop.tokens().getLast().computed()).isEqualTo("red");
+    var inherited = InspectStyles.inspect(page, "#probe", "--link", "rest");
+    assertThat(inherited.tokens()).containsExactly(desktop.tokens().getLast());
+    session.width(390);
+    var mobile = InspectStyles.inspect(page, "#probe", "color", "rest");
+    assertThat(mobile.computed()).isEqualTo("rgb(0, 0, 255)");
+    assertThat(mobile.tokens())
+        .allSatisfy(token -> {
+          assertThat(token.depth()).isZero();
+          assertThat(token.computed()).isEqualTo("blue");
+        })
+        .hasSize(2);
+  }
+
+  @BrowserTest
+  @DisplayName("stops at missing, registered non-inheriting and cyclic token definitions")
+  void tokenBoundaries(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          @property --local { syntax: "<color>"; inherits: false; initial-value: teal; }
+          :root {--local: red; --a: var(--b); --b: var(--a)}
+          #probe {color: var(--local); margin-top: var(--missing); padding-top: var(--a)}
+        </style>
+        <div id="probe"></div>
+        """);
+    var local = InspectStyles.inspect(page, "#probe", "color", "rest");
+    assertThat(local.computed()).isEqualTo("rgb(0, 128, 128)");
+    assertThat(local.tokens().getFirst().declaration()).isNull();
+    var missing = InspectStyles.inspect(page, "#probe", "margin-top", "rest");
+    assertThat(missing.tokens().getFirst().depth()).isEqualTo(-1);
+    var cycle = InspectStyles.inspect(page, "#probe", "padding-top", "rest");
+    assertThat(cycle.tokens()).hasSize(2);
+    assertThat(cycle.warnings()).contains("Cyclic token reference: --a");
+  }
 }

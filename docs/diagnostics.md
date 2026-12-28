@@ -237,13 +237,28 @@ just styles /forms/ --token --control-font-size
 
 A local change to `--font-size-sm` alone leaves an inherited alias computed on the root. Set `Tokens.CONTROL_FONT_SIZE` directly on the control, or apply a local theme to recompute the aliases together. Only whole-value aliases are followed. Calculations such as density-dependent spacing are printed as written. Use `--property --density` to inspect the multiplier separately.
 
+### Compare live styles across widths
+
+Install the test browsers with `just browsers`. Select exactly one element and a property.
+
+```sh
+just inspect /navigation/ '[role="tab"][aria-selected="true"]' font-weight
+just inspect /navigation/ '[role="tab"][aria-selected="true"]' color 390,1440 firefox hover
+```
+
+The optional arguments are widths in CSS pixels (default `1440`), engine (`chromium` or `firefox`) and state (`rest`, `hover` or `focus`). Each width gets a fresh page at 900px height with reduced motion requested. The command serves a temporary local build with source tracking and prints each result in order.
+
+For the selected tab, the browser ranks the selected rule at `700` ahead of the general tab rule at `500`. The Java section shows why `600` never entered that competition. The line variant replaced it with `700` in `ShowcaseTabs.java`. This section includes all placements and conditions for the matching keys, even inactive ones.
+
 ### Inspect the cascade in a browser test
 
 With Playwright Java, evaluate the compiler's inspection function on one element of a disposable test page. The script runs only on request. It is never added to published pages.
 
 ```java
 var tab = page.locator("[role=tab][aria-selected=true]");
-var result = tab.evaluate(BrowserStyles.script(), "font-weight");
+var result = BrowserStyleReport.from(tab.evaluate(BrowserStyles.script(), "font-weight"));
+System.out.println(result.nodes().getFirst().matches());
+System.out.print(result.toText(report)); // Use the StyleReport for this same page.
 ```
 
 The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, optional `source` from `data-src`, its own `computed` value and `matches` in descending author cascade order. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.

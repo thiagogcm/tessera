@@ -7,6 +7,21 @@ import static dev.nthings.tessera.css.StyleTarget.put;
 /// @param <SELF> concrete element or style builder type
 interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF> {
 
+  /// Makes this scrolling box the source for [Animation#scrollProgress(Keyframes, ScrollTimeline)].
+  default SELF scrollTimeline(ScrollTimeline name, TimelineAxis axis) {
+    return put(this, CssProperty.SCROLL_TIMELINE, name.toCss() + " " + axis.toCss());
+  }
+
+  /// Lets sibling sources and consumers share the named timelines under this ancestor. Give each
+  /// name exactly one source in the scope.
+  default SELF timelineScope(ScrollTimeline first, ScrollTimeline... others) {
+    var names = new java.util.StringJoiner(", ").add(first.toCss());
+    for (var other : others) {
+      names.add(other.toCss());
+    }
+    return put(this, CssProperty.TIMELINE_SCOPE, names.toString());
+  }
+
   /// `overflow-anchor: none`: content changes above the viewport no longer adjust the scroll
   /// position.
   default SELF overflowAnchorNone() {

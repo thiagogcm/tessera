@@ -84,6 +84,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.MIX_BLEND_MODE, mode);
   }
 
+  /// Browser gestures allowed on this surface, set before a pointer begins a gesture.
+  default SELF touchAction(TouchAction action) {
+    return put(this, CssProperty.TOUCH_ACTION, action);
+  }
+
   /// `pointer-events: none`: presses go to what is behind the element.
   default SELF pointerEventsNone() {
     return put(this, CssProperty.POINTER_EVENTS, "none");

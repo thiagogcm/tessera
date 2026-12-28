@@ -6,8 +6,10 @@ import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.SvgTag;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +54,21 @@ final class EventsDemo {
                   .run(),
           EventOption.ONCE);
     }
+    var plot = ElementRef.scoped("plot");
+    var surface =
+        Elements.el(SvgTag.SVG)
+            .id(plot)
+            .attr("viewBox", "0 0 100 50")
+            .attr("width", "200")
+            .attr("height", "100")
+            .ariaLabel("Pointer coordinates")
+            .child(
+                Elements.el(SvgTag.RECT)
+                    .attr("width", "100")
+                    .attr("height", "50")
+                    .attr("fill", "teal"));
+    var services = root.services();
+
     var entries = Elements.ol().ariaLabel("Event log");
     log.forEach(entry -> entries.child(Elements.li(entry)));
     return LiveElement.of(Elements.section(Elements.h2("Events")).ariaLabel("Events"))
@@ -114,6 +131,22 @@ final class EventsDemo {
                     Events.WHEEL,
                     e -> log(root, e.deltaY() + " " + e.deltaMode()),
                     EventOption.PASSIVE))
+        .child(
+            LiveElement.of(surface)
+                .on(
+                    Events.POINTERDOWN,
+                    e -> {
+                      services.capturePointer(plot, e.pointerId());
+                      var point = services.svgPoint(plot, e.clientX(), e.clientY());
+                      point.ifPresent(
+                          at -> log(root, Math.round(at.x()) + "," + Math.round(at.y())));
+                    })
+                .on(
+                    Events.POINTERUP,
+                    e -> {
+                      services.releasePointer(plot, e.pointerId());
+                      log(root, "released");
+                    }))
         .child(entries);
   }
 

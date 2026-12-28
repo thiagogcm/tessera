@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -301,6 +302,56 @@ public final class BrowserServices {
       throw new IllegalArgumentException(media + " is not an <audio> or <video>");
     }
     return node;
+  }
+
+  /// Measures the committed element in viewport CSS pixels.
+  public Bounds bounds(ElementRef element) {
+    return measure(root.resolve(element));
+  }
+
+  private static Bounds measure(JSObject node) {
+    var box = Dom.bounds(node);
+    return new Bounds(
+        Dom.number(box, "left"),
+        Dom.number(box, "top"),
+        Dom.number(box, "width"),
+        Dom.number(box, "height"));
+  }
+
+  /// Maps viewport CSS pixels into local SVG units, including viewBox and ancestor transforms.
+  /// Empty if the element has no invertible 2D screen matrix.
+  public Optional<SvgPoint> svgPoint(ElementRef element, double clientX, double clientY) {
+    var point = Dom.svgPoint(root.resolve(element), clientX, clientY);
+    return point == null
+        ? Optional.empty()
+        : Optional.of(new SvgPoint(Dom.number(point, "x"), Dom.number(point, "y")));
+  }
+
+  /// Routes subsequent events for an active pointer to this element, even outside its bounds. Call
+  /// synchronously during pointer down. The browser releases on pointer up or cancellation.
+  public void capturePointer(ElementRef element, int pointerId) {
+    Dom.capturePointer(root.resolve(element), pointerId);
+  }
+
+  /// Releases capture early if this element still owns the pointer.
+  public void releasePointer(ElementRef element, int pointerId) {
+    Dom.releasePointer(root.resolve(element), pointerId);
+  }
+
+  /// Reports the initial border box and subsequent resizes of this DOM node until cancelled or
+  /// disposed. Start in a keyed effect that shares the node's lifetime. A scroll or transform alone
+  /// does not trigger a resize. Each notification invalidates the root.
+  public Cancellable observeSize(ElementRef element, Consumer<Bounds> changed) {
+    return start(handle -> {
+      var node = root.resolve(element);
+      return releasing(
+          Dom.observeSize(
+              node,
+              () ->
+                  handle.run(() -> {
+                    root.update(() -> changed.accept(measure(node))).run();
+                  })));
+    });
   }
 
   // --- Ownership ----------------------------------------------------------------------------

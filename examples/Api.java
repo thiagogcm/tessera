@@ -206,16 +206,42 @@ class Api {
     return prefix + type + " " + name;
   }
 
+  private List<? extends Element> members(TypeElement type) {
+    return javac.getElements().getAllMembers(type).stream()
+        .filter(m -> visible(type, m))
+        .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
+        .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
+        .toList();
+  }
+
+  private static boolean matchesMember(Element element, String pattern) {
+    var name = element.getSimpleName();
+    return pattern.endsWith("*")
+        ? name.toString().startsWith(pattern.substring(0, pattern.length() - 1))
+        : name.contentEquals(pattern);
+  }
+
+  private boolean owners(String member) {
+    if (!javax.lang.model.SourceVersion.isIdentifier(member)) {
+      System.err.println("Use an exact member name, e.g. just api '*.scopeStyles'");
+      return false;
+    }
+    var owners = types.values().stream()
+        .filter(type -> members(type).stream().anyMatch(m -> m.getSimpleName().contentEquals(member)))
+        .toList();
+    if (owners.isEmpty()) {
+      System.err.println("No accessible member named " + member);
+      return false;
+    }
+    owners.forEach(type -> System.out.println("just api " + type.getQualifiedName() + "." + member));
+    return true;
+  }
+
   private boolean describe(TypeElement type, String member) {
     var elements = javac.getElements();
     System.out.println("import " + type.getQualifiedName() + ";");
     System.out.println("requires " + elements.getModuleOf(type).getQualifiedName() + ";");
-    var members =
-        elements.getAllMembers(type).stream()
-            .filter(m -> visible(type, m))
-            .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
-            .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
-            .toList();
+    var members = members(type);
     if (member.isEmpty()) {
       var names =
           members.stream().map(m -> m.getSimpleName().toString()).distinct().sorted().toList();
@@ -223,11 +249,14 @@ class Api {
           "Members  "
               + String.join(", ", names.stream().limit(28).toList())
               + (names.size() > 28 ? " ... (" + names.size() + " total)" : ""));
+      if (names.size() > 28) {
+        System.out.println("All signatures  just api '" + type.getQualifiedName() + ".*'");
+      }
       return true;
     }
     var signatures =
         members.stream()
-            .filter(m -> m.getSimpleName().contentEquals(member))
+            .filter(m -> matchesMember(m, member))
             .map(m -> signature((DeclaredType) type.asType(), m))
             .distinct()
             .sorted()
@@ -261,6 +290,7 @@ class Api {
       System.out.println(
           "Try just api rules, just api Button.styles or just api \"mobile page"
               + " outline\"");
+      System.out.println("Search  just api 'Button.st*', just api 'Button.*' or just api '*.scopeStyles'");
       TASKS.forEach(t ->
           System.out.println(
               t.example.toLowerCase(Locale.ROOT) + "  " + t.type + "  " + t.command()));
@@ -274,6 +304,7 @@ class Api {
           "For Java use LiveElement.of(button).onClick(root.update(change)). See just api counter");
       return true;
     }
+    if (query.startsWith("*.")) return owners(query.substring(2));
     String member = "";
     var candidates = matches(query);
     int dot = query.lastIndexOf('.');
@@ -285,14 +316,7 @@ class Api {
       var target = member;
       var owning =
           candidates.stream()
-              .filter(
-                  type ->
-                      javac.getElements().getAllMembers(type).stream()
-                          .anyMatch(
-                              m ->
-                                  visible(type, m)
-                                      && (m.getKind() == ElementKind.METHOD || m.getKind().isField())
-                                      && m.getSimpleName().contentEquals(target)))
+              .filter(type -> members(type).stream().anyMatch(m -> matchesMember(m, target)))
               .toList();
       if (!owning.isEmpty()) candidates = owning;
     }

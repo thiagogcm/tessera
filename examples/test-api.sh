@@ -44,6 +44,14 @@ check 0 TableOfContents.SUMMARY 'ComponentPart<dev.nthings.tessera.document.comp
 check 0 "responsive recipe" "just check-example responsive" "recipe::forSize"
 check 0 ScopeBlock.andThen "ScopeBlock andThen("
 check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
+check 0 Button "All signatures"
+check 0 "Button.st*" "Button styles(dev.nthings.tessera.css.StyleBlock)"
+check 0 "Button.*" "Button styles(" "Button command("
+check 0 "*.scopeStyles" "just api dev.nthings.tessera.components.ContentTabs.scopeStyles"
+check 0 "Item.withShort*" "withShortcut(java.lang.String)"
+check 1 "Button.unknown*" "No accessible"
+check 1 "*.viewTransition" "No accessible member"
+check 1 "*.*" "exact member name"
 check 0 Image.styles 'Image styles(dev.nthings.tessera.css.StyleBlock)' 'just check-example crop'
 check 0 Image.rounded 'Image rounded(dev.nthings.tessera.css.CssLength)'
 check 0 'image crop' 'just check-example crop' '.styles(lantern.crop(1, 1))'

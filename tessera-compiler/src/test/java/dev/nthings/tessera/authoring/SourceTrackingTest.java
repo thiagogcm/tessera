@@ -8,19 +8,19 @@ import static dev.nthings.tessera.document.Documents.rawHtml;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 
-import dev.nthings.tessera.compiler.CompilationException;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.PageTree;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SourceTracking;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.inspect.PageTree;
+import dev.nthings.tessera.inspect.SourceTracking;
+import dev.nthings.tessera.page.CompilationException;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.RenderedPage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -152,7 +152,7 @@ class SourceTrackingTest {
         SourceTracking.run(
             true,
             () ->
-                Compiler.explain(
+                PageTree.of(
                     PageDocument.of(
                         "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
 

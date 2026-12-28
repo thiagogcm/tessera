@@ -154,6 +154,46 @@ class DataIT {
     assertThat(page).hasURL(Pattern.compile("/layout/$"));
   }
 
+  @BrowserTest
+  @DisplayName("keyboard controls wrap one listing and copy the annotated source verbatim")
+  void codeControls(Session session) {
+    var page = session.width(360).open("/data/");
+    page.evaluate(
+        """
+        Object.defineProperty(navigator, "clipboard", {value: {
+          writeText: async text => {
+            if (window.copied) throw new Error("denied");
+            window.copied = text;
+          }
+        }})
+        """);
+    var wrap = page.locator(".code-header button[data-code-wrap]");
+    wrap.focus();
+    page.keyboard().press("Space");
+    assertThat(wrap).hasAttribute("aria-pressed", "true");
+    assertThat(codeBlock(page).locator(".code-line").first()).hasCSS("white-space", "pre-wrap");
+    assertThat(page.locator("button[data-code-wrap]").last()).hasAttribute("aria-pressed", "false");
+    page.keyboard().press("Space");
+    assertThat(codeBlock(page).locator(".code-line").first()).hasCSS("white-space", "pre");
+
+    var toolbar = page.locator(".code-block-wrapper > .code-toolbar");
+    var copy = toolbar.locator("button[data-code-copy]");
+    copy.focus();
+    page.keyboard().press("Enter");
+    assertThat(toolbar.locator("[aria-live]")).hasText("Copied");
+    assertThat(page.evaluate("window.copied"))
+        .isEqualTo(
+            "var plans = CardGrid.of(CssLength.rem(16), starter, team);\n\n"
+                + " \n"
+                + "return main(heading, plans);\n");
+    var blank = page.locator(".code-pre.is-plain .code-line:empty").first();
+    assertThat(Session.box(blank).height).isPositive();
+    page.keyboard().press("Enter");
+    assertThat(toolbar.locator("[aria-live]")).hasText("Copy failed");
+    assertThat(copy).isFocused();
+    assertThat(session.fitsViewport()).isTrue();
+  }
+
   private static Locator codeBlock(Page page) {
     return page.locator("pre")
         .filter(new Locator.FilterOptions().setHasText("closedBy(ClosedBy.ANY)"));

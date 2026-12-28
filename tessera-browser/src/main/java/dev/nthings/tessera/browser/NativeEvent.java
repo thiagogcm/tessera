@@ -1,0 +1,107 @@
+package dev.nthings.tessera.browser;
+
+import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.TagName;
+import org.graalvm.webimage.api.JSObject;
+
+/// The JavaScript event behind every [BrowserEvent], dispatched to a handler bound on `target`, an
+/// element with tag `tag`. The [EventType] of the handler selects the interface it receives.
+/// Accessors read the native event when called, so a handler pays only for the properties it uses;
+/// a property the event lacks, as when a script dispatches a plain `Event`, reads as its default.
+record NativeEvent(JSObject event, JSObject target, TagName tag)
+    implements BasicEvent, PointerEvent, KeyboardEvent, ControlEvent {
+
+  @Override
+  public String type() {
+    return Dom.string(event, "type");
+  }
+
+  @Override
+  public void preventDefault() {
+    Dom.preventDefault(event);
+  }
+
+  @Override
+  public boolean defaultPrevented() {
+    return Dom.flag(event, "defaultPrevented");
+  }
+
+  @Override
+  public void stopPropagation() {
+    Dom.stopPropagation(event);
+  }
+
+  @Override
+  public void stopImmediatePropagation() {
+    Dom.stopImmediatePropagation(event);
+  }
+
+  @Override
+  public boolean altKey() {
+    return Dom.flag(event, "altKey");
+  }
+
+  @Override
+  public boolean ctrlKey() {
+    return Dom.flag(event, "ctrlKey");
+  }
+
+  @Override
+  public boolean metaKey() {
+    return Dom.flag(event, "metaKey");
+  }
+
+  @Override
+  public boolean shiftKey() {
+    return Dom.flag(event, "shiftKey");
+  }
+
+  @Override
+  public int button() {
+    return (int) Dom.number(event, "button");
+  }
+
+  @Override
+  public double clientX() {
+    return Dom.number(event, "clientX");
+  }
+
+  @Override
+  public double clientY() {
+    return Dom.number(event, "clientY");
+  }
+
+  @Override
+  public int detail() {
+    return (int) Dom.number(event, "detail");
+  }
+
+  @Override
+  public String key() {
+    return Dom.string(event, "key");
+  }
+
+  @Override
+  public String code() {
+    return Dom.string(event, "code");
+  }
+
+  @Override
+  public boolean repeat() {
+    return Dom.flag(event, "repeat");
+  }
+
+  @Override
+  public boolean composing() {
+    return Dom.flag(event, "isComposing");
+  }
+
+  @Override
+  public ControlState control() {
+    if (tag != HtmlTag.INPUT && tag != HtmlTag.TEXTAREA && tag != HtmlTag.SELECT) {
+      throw new IllegalStateException(
+          "Form state requires an input, textarea or select current target");
+    }
+    return ControlCodec.state(Dom.controlState(target, event));
+  }
+}

@@ -29,12 +29,12 @@ compile:
 # Compile the experimental browser demo with Oracle GraalVM and Binaryen.
 [group('build')]
 wasm:
-    {{mvn}} -Pwasm -pl tessera-wasm-showcase -am -DskipTests package
+    {{mvn}} -Pwasm -pl tessera-browser-showcase -am -DskipTests package
 
 # Build the actual Wasm image and exercise it in Chromium and Firefox.
 [group('test')]
 wasm-verify:
-    {{mvn}} -Pwasm -pl tessera-wasm-showcase -am verify
+    {{mvn}} -Pwasm -pl tessera-browser-showcase -am verify
 
 # Compile the multi-page showcase static site into target/site.
 [group('build')]
@@ -50,6 +50,11 @@ guide output="target/guide":
 [group('build')]
 demo port="8080":
     {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
+
+# Find a public type, method or task, for example just api "mobile page outline".
+[group('build')]
+api query="":
+    @bash examples/api.sh {{quote(query)}}
 
 # Print one showcase route's element tree with the Java line that built each element.
 [group('build')]
@@ -72,6 +77,11 @@ clean:
     {{mvn}} clean
 
 # --- Test ---------------------------------------------------------------------
+
+# Check public Java examples on the classpath and module path. Use counter for live rendering.
+[group('test')]
+check-example name="static":
+    @bash examples/check.sh {{quote(name)}}
 
 # Run unit tests without launching browsers.
 [group('test')]

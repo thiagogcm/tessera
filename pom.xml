@@ -50,8 +50,8 @@
         <profile>
             <id>wasm</id>
             <modules>
-                <module>tessera-wasm</module>
-                <module>tessera-wasm-showcase</module>
+                <module>tessera-browser</module>
+                <module>tessera-browser-showcase</module>
             </modules>
         </profile>
         <!-- Release pipeline (`-Ppublication`): build the source/javadoc jars Central requires, flatten

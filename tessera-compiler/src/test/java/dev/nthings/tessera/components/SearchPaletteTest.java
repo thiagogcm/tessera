@@ -22,13 +22,14 @@ class SearchPaletteTest {
             .triggerLabel("Search")
             .item(
                 "Routes",
-                SearchPalette.Item.of("/telemetry", "Telemetry").description("Real-time metrics"))
+                SearchPalette.Item.of("/telemetry", "Telemetry")
+                    .withDescription("Real-time metrics"))
             .item("Routes", "/typography", "Typography")
             .item(
                 "Actions",
                 SearchPalette.Item.of("/theme", "Toggle Dark Mode")
-                    .description("Switch themes")
-                    .badge("Action"));
+                    .withDescription("Switch themes")
+                    .withBadge("Action"));
     page = renderDocumentMain(palette.triggerButton(), deferred(palette, 50));
   }
 

@@ -77,7 +77,7 @@ class PictureTest {
 
   @Test
   void reportsAFixedRatioThatWouldStretchTheSources() {
-    var ratio = fallback().element(img -> img.aspectRatio(1, 1));
+    var ratio = fallback().aspectRatio(1, 1);
     var files = ImageSources.single("/wide.png");
     var stretched = Picture.of(ratio).at(640, 1200, 300, files);
     assertThat(Diagnostics.rules(() -> renderMain(stretched))).containsExactly("picture-ratio");
@@ -88,8 +88,7 @@ class PictureTest {
             .children(Elements.source().attr("srcset", "/wide.png"), ratio.toTagElement());
     assertThat(Diagnostics.rules(() -> renderMain(raw))).containsExactly("picture-ratio");
 
-    var cropped =
-        fallback().element(img -> img.styles(new ImageFocus(500, 500, 250, 250).crop(1, 1)));
+    var cropped = fallback().styles(new ImageFocus(500, 500, 250, 250).crop(1, 1));
     var automatic = fallback().element(img -> img.css("aspect-ratio", "auto 1 / 1"));
     var page =
         renderMain(

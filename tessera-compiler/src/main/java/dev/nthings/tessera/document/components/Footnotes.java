@@ -4,7 +4,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ScopeStyle;
@@ -39,8 +39,8 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     private boolean sectionPlaced;
   }
 
-  private static final ViewKey<Registry> REGISTRY =
-      ViewKey.of("footnotes", Registry.class, Registry::new);
+  private static final StateKey<Registry> REGISTRY =
+      StateKey.of("footnotes", Registry.class, Registry::new);
 
   private String title = "Footnotes";
 

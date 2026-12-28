@@ -3,14 +3,18 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.img;
+import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateException;
 import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.css.ImageFocus;
+import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.stream.Stream;
@@ -24,6 +28,31 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ImageTest {
 
   @Test
+  void directStylingAndElementConfigurationShareOneHostInCallOrder() {
+    var crop = new ImageFocus(1080, 600, 720, 210).crop(1, 1);
+    var ref = ElementRef.page("coast");
+    var image =
+        Image.of("/coast.svg", "Lighthouse")
+            .rounded(px(2))
+            .element(img -> img.id(ref).rounded(px(6)))
+            .styles(crop);
+    var captured = DocumentElement.of(image);
+    image.rounded(px(12));
+
+    var expected =
+        renderMain(
+            Image.of("/coast.svg", "Lighthouse")
+                .element(img -> img.id(ref).rounded(px(6)).styles(crop)));
+    var actual = renderDocumentMain(captured);
+    assertThat(actual.html()).isEqualTo(expected.html());
+    assertThat(actual.css()).isEqualTo(expected.css());
+    assertThat(actual.element("img#coast")).hasAttribute("loading", "lazy");
+    assertThat(actual.css()).contains("border-radius:6px", "object-fit:cover");
+    var edited = renderMain(image);
+    assertThat(edited.ruleOf(edited.element("img#coast"))).contains("border-radius:12px");
+  }
+
+  @Test
   @DisplayName(
       "the hero loads eagerly with high priority and is preloaded once; others load lazily")
   void heroIsPreloadedAndOthersAreLazy() {
@@ -32,7 +61,7 @@ class ImageTest {
             HeroImage.of(
                 Image.of("/assets/hero-banner.webp", "Hero Banner")
                     .dimensions(1280, 720)
-                    .element(img -> img.aspectRatio(16, 9))),
+                    .aspectRatio(16, 9)),
             Image.of("/assets/thumbnail.webp", "Thumbnail").dimensions(400, 300));
 
     var hero = page.element("img[alt=\"Hero Banner\"]");

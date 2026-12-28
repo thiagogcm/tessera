@@ -21,11 +21,26 @@ class CodeBlockTest {
 
   static Stream<Arguments> sources() {
     return Stream.of(
+        argumentSet("empty input", CodeBlock.of(""), List.of("")),
+        argumentSet("no rows", CodeBlock.ofLines(), List.of()),
         argumentSet("LF", CodeBlock.of("a\nb"), List.of("a", "b")),
         argumentSet("CRLF and lone CR", CodeBlock.of("a\r\nb\rc"), List.of("a", "b", "c")),
         argumentSet("trailing newline", CodeBlock.of("a\n"), List.of("a", "")),
         argumentSet("blank line", CodeBlock.of("a\n\nb"), List.of("a", "", "b")),
         argumentSet("embedded newline", CodeBlock.ofLines("a\nb", "c"), List.of("a\nb", "c")));
+  }
+
+  @Test
+  void annotationsFollowNumberedRowsInSourceOrder() {
+    var block =
+        CodeBlock.ofLines("a\r\nb", "", "cd")
+            .annotate(6, 7, span())
+            .annotate(0, 3, span())
+            .annotate(5, 6, span());
+    assertThatIllegalArgumentException().isThrownBy(() -> block.annotate(4, 5, span()));
+    assertThat(renderMain(block).element("pre > code").select(".code-line > span"))
+        .extracting(Element::text)
+        .containsExactly("a\nb", "c", "d");
   }
 
   @ParameterizedTest
@@ -237,7 +252,7 @@ class CodeBlockTest {
 
     assertThat(code.children())
         .extracting(Element::wholeText)
-        .containsExactly("/* a", " ", " b */ int x;");
+        .containsExactly("/* a", "", " b */ int x;");
     assertThat(code.select(".tok-comment"))
         .extracting(Element::wholeText)
         .containsExactly("/* a", " b */");
@@ -274,7 +289,7 @@ class CodeBlockTest {
 
     assertThat(code.children())
         .extracting(Element::wholeText)
-        .containsExactly("var a = Duration.ofSeconds(5);", " ", "run(a);");
+        .containsExactly("var a = Duration.ofSeconds(5);", "", "run(a);");
     assertThat(code.select("a[href=/duration/] > .tok-type").text()).isEqualTo("Duration");
     assertThat(code.select("[title]")).extracting(Element::text).containsExactly("Duration", "run");
   }

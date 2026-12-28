@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+check() {
+  local expected=$1 query=$2 result status=0
+  shift 2
+  result=$(just api "$query" 2>&1) || status=$?
+  if [[ $status != "$expected" ]]; then
+    echo "Unexpected status $status for $query" >&2
+    echo "$result" >&2
+    exit 1
+  fi
+  for text in "$@"; do
+    if [[ $result != *"$text"* ]]; then
+      echo "Missing '$text' for $query" >&2
+      echo "$result" >&2
+      exit 1
+    fi
+  done
+  echo "PASS lookup $query"
+}
+
+check 0 'copy selected tabs' 'just check-example tabs'
+check 0 'image search metadata' 'just check-example metadata'
+check 0 Markdown.parse 'parse(java.nio.file.Path) throws java.io.IOException'
+check 0 'fetched results' 'SearchPalette.INDEXED_RESULT' 'SearchPalette.AUTHORED_RESULT'
+check 0 'wrong parent' 'DocumentElement.of' 'just check-example outline'
+check 0 'wrong part owner' 'ContentTabs.SELECTED_TAB' 'just check-example tabs'
+check 0 'live backend' 'LiveElement.of' 'just check-example counter'
+check 0 'empty-content-tabs' 'diagnostic.format()' 'just check-example diagnose'
+check 0 'computed style' 'BrowserStyles.script()' 'explainStyles' 'just check-example inspect'
+check 0 'mobile page outline' 'just check-example outline' 'TableOfContents.of("On this page")'
+check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElement.of'
+check 0 'breadcrumb separator' 'just check-example trail' 'Breadcrumbs.SEPARATOR'
+check 0 'outline rail' 'just check-example rail' '.tableOfContents(outline)'
+check 0 TableOfContents.SUMMARY 'ComponentPart<dev.nthings.tessera.document.components.TableOfContents>'
+check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
+check 0 Image.styles 'Image styles(dev.nthings.tessera.css.StyleBlock)' 'just check-example crop'
+check 0 Image.rounded 'Image rounded(dev.nthings.tessera.css.CssLength)'
+check 0 'image crop' 'just check-example crop' '.styles(lantern.crop(1, 1))'
+check 0 Drawer.triggerButton 'Button triggerButton(java.lang.String)'
+check 0 Button.onClick 'Drawer.triggerButton' 'LiveElement.of(button)' 'just api counter'
+check 0 'publish custom part' 'just check-example notice' 'ComponentStyle.of(Notice.class, scope)'
+check 0 'copy code' 'just check-example listing' 'CodeControls.of(listing)' 'CodeBlock.TOOLBAR'
+check 0 'host capture' 'just check-example capture' 'DocumentElement.of(host)'
+check 0 Counter 'import dev.nthings.tessera.css.Counter;'
+check 0 counter 'just check-example counter' 'context.root().update'
+check 0 ContentTabs.SELECTED_TAB 'ComponentPart<dev.nthings.tessera.components.ContentTabs>'
+check 0 Dropdown.Item.withShortcut 'withShortcut(java.lang.String)'
+check 1 Item 'Dropdown.Item' 'SearchPalette.Item'
+check 1 Button.sizes 'Related members  size'
+check 1 dev.nthings.tessera.internal.engine.Placement 'No matching type'
+check 1 BuiltinComponent 'No matching type'

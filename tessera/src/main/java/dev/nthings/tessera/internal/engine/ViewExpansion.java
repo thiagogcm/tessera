@@ -1,0 +1,513 @@
+package dev.nthings.tessera.internal.engine;
+
+import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.FragmentElement;
+import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.ScopeDefinition;
+import dev.nthings.tessera.core.SvgTag;
+import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.Anchor;
+import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.ClassNames;
+import dev.nthings.tessera.internal.authoring.Composition;
+import dev.nthings.tessera.internal.authoring.PortableNode;
+import dev.nthings.tessera.internal.authoring.TagData;
+import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
+
+/// Shared expansion for one page or one live render. It expands portable authoring, establishes
+/// component and ID scopes, collects styles, and links the result. Each backend lowers its own
+/// placements using the same operations.
+public abstract class ViewExpansion<C extends ViewContext, M> {
+
+  protected final ViewState state = new ViewState();
+  protected final ExpansionContext root;
+  protected final StyleSheet styles;
+
+  /// The contrast failures of a theme, over what the components of this backend draw.
+  private final Function<Theme, List<Diagnostic>> themeCheck;
+
+  /// The failing themes already reported.
+  private final Set<Theme> failingThemes = new HashSet<>();
+
+  /// The content of every composition being expanded, by the identity of its place.
+  private final Map<Object, Function<ExpansionContext, ViewNode<M>>> places =
+      new IdentityHashMap<>();
+
+  protected ViewExpansion(
+      StyleSheet styles, ViewScope scope, Function<Theme, List<Diagnostic>> themeCheck) {
+    this.styles = styles;
+    this.themeCheck = themeCheck;
+    this.root =
+        new ExpansionContext(
+            scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
+  }
+
+  /// The context that callbacks of this backend's family receive.
+  protected abstract C context(ExpansionContext context);
+
+  /// Lowers a placement only this backend knows.
+  protected abstract ViewNode<M> extension(
+      Placement.Extension<C, M> content, ExpansionContext context);
+
+  /// Checks the metadata of an expanded family host.
+  protected void checkHost(ViewNode.Tag<M> host) {}
+
+  protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
+    return switch (content) {
+      case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
+      case Placement.Host<C, M> host -> host(host, context);
+      case Placement.Composed<C, M>(var composition) -> compose(composition, context, this::expand);
+      case Placement.Fragment<C, M>(var children) ->
+          ViewNode.fragment(context.location(), children(children, context, this::expand));
+      case Placement.Keyed<C, M>(var key, var child) ->
+          keyed(key, context, inner -> expand(child, inner));
+      case Placement.OfComponent<C, M>(var type, var source, var expand) ->
+          component(type, source, context, child -> expandWith("Expand", expand, child));
+      case Placement.OfScope<C, M>(var scope, var source, var expand) ->
+          scope(
+              scope,
+              source,
+              context,
+              child -> host(callback(child, "Expand", () -> expand.apply(context(child))), child));
+      case Placement.Extension<C, M> extension -> extension(extension, context);
+    };
+  }
+
+  /// Runs an authoring callback of the family and expands what it returns.
+  protected final ViewNode<M> expandWith(
+      String phase, Function<C, Placement<C, M>> content, ExpansionContext context) {
+    return expand(callback(context, phase, () -> content.apply(context(context))), context);
+  }
+
+  private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
+    var tag =
+        tag(
+            host.host(),
+            child -> children(host.children(), child, this::expand),
+            host.payload(),
+            context);
+    checkHost(tag);
+    return tag;
+  }
+
+  protected final ViewNode<M> expandPortable(Element node, ExpansionContext context) {
+    return switch (node) {
+      case FragmentElement fragment ->
+          ViewNode.fragment(
+              context.location(),
+              children(AuthoringAccess.get().fragment(fragment), context, this::expandPortable));
+      case TagElement tag -> tag(tag, context);
+      default ->
+          switch (AuthoringAccess.get().portable(node)) {
+            case PortableNode.Empty _ -> new ViewNode.Empty<>();
+            case PortableNode.Text(var text) -> {
+              ViewValidation.checkFrameText(text, context.frame(), state);
+              yield new LinkedNode.Text<>(text);
+            }
+            case PortableNode.Place(var identity) -> placed(identity, context);
+            case PortableNode.Keyed(var key, var content) ->
+                keyed(key, context, child -> expandPortable(content, child));
+            case PortableNode.ScopePlacement(var scope, var source) ->
+                scope(
+                    scope,
+                    source,
+                    context,
+                    child -> tag(callback(child, "Expand", () -> scope.expand(child)), child));
+            case PortableNode.ComponentPlacement(var component, var type, var source) ->
+                component(
+                    type,
+                    source,
+                    context,
+                    child ->
+                        expandPortable(
+                            callback(child, "Expand", () -> component.expand(child).intoElement()),
+                            child));
+          };
+    };
+  }
+
+  /// Expands the layout of `composition`, lowering the content placed in it with `expand`.
+  private <N> ViewNode<M> compose(
+      Composition<N> composition,
+      ExpansionContext context,
+      BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
+    composition
+        .placed()
+        .forEach((identity, content) -> places.put(identity, at -> expand.apply(content, at)));
+    try {
+      return expandPortable(composition.layout(), context);
+    } finally {
+      composition.placed().keySet().forEach(places::remove);
+    }
+  }
+
+  private ViewNode<M> placed(Object identity, ExpansionContext context) {
+    var content = places.get(identity);
+    if (content == null) {
+      state.report(
+          context.location(),
+          "foreign-placement",
+          "Placed content is outside the composition that placed it",
+          "Call place(...) while the compose callback builds its layout, and return the place in"
+              + " that layout.");
+      return new ViewNode.Empty<>();
+    }
+    return content.apply(context);
+  }
+
+  /// Expands a component of the authoring class `type` with `body`, in the component's own context.
+  private ViewNode<M> component(
+      Class<?> type,
+      @Nullable SourceLocation source,
+      ExpansionContext context,
+      Function<ExpansionContext, ViewNode<M>> body) {
+    var child = context.withComponent(ClassNames.componentName(type), source);
+    return new ViewNode.Group<>(null, type, child.location(), List.of(body.apply(child)));
+  }
+
+  protected abstract RuntimeException failureContext(Diagnostic diagnostic);
+
+  /// Compiles the values of this element's live declarations for this backend.
+  protected abstract Map<String, String> liveDeclarations(Declarations live, Declarations into);
+
+  /// Opens the id scope of `scope`, registers its styles and marks the explicit host that `host`
+  /// expands in the scope's context with `data-scope` and `data-scope-id`.
+  private ViewNode<M> scope(
+      ScopeDefinition scope,
+      @Nullable SourceLocation source,
+      ExpansionContext context,
+      Function<ExpansionContext, ViewNode.Tag<M>> host) {
+    var name = scope.scopeName();
+    var unstableDefault = name.isEmpty() && ClassNames.isUnstable(scope.getClass());
+    if (unstableDefault) {
+      name = "scope";
+    }
+    var explicit = scope.scopeId();
+    var scoped =
+        context.withIdScope(
+            explicit != null
+                ? Identifiers.sanitizeLocalId(explicit)
+                : state.nextId(name, context.idScope()),
+            explicit == null);
+    var scopeId = scoped.idScope().domId();
+    var child = scoped.withComponent(name + "[" + scopeId + "]", source);
+    if (unstableDefault) {
+      state.report(
+          child.location(),
+          "unstable-scope-name",
+          "Scope "
+              + scope.getClass().getName()
+              + " is an anonymous class or lambda, so its default scopeName() changes between"
+              + " builds",
+          "Implement the scope as a named class or record, or override scopeName().");
+    }
+    var registered =
+        styles.registerScope(
+            name,
+            child.location(),
+            block ->
+                callback(
+                    child,
+                    "Style",
+                    () -> {
+                      scope.configureScope(block);
+                      return block;
+                    }),
+            themesAt(child.location()));
+    var hosted = child.withScopedColumns(registered.placesContent());
+    var tag = host.apply(registered.placesRoot() ? hosted.withFrame(null) : hosted);
+    var attributes = new LinkedHashMap<>(tag.attributes());
+    attributes.put("data-scope", registered.key());
+    attributes.put("data-scope-id", scopeId);
+    return new ViewNode.Group<>(
+        null, name, child.location(), List.of(tag.withAttributes(attributes)));
+  }
+
+  /// Expands keyed `content` in an id scope of its own, named after its key and the nearest
+  /// enclosing element with a named ref. The key is written as hexadecimal UTF-16, so distinct keys
+  /// always give distinct scopes.
+  private ViewNode<M> keyed(
+      String key, ExpansionContext context, Function<ExpansionContext, ViewNode<M>> expand) {
+    var owner = context.keyOwner();
+    var slug =
+        Identifiers.sanitizeLocalId((owner == null ? "" : owner + "-") + "key-" + encodeKey(key));
+    var child = context.withIdScope(slug, false).withComponent("[key=" + key + "]", null);
+    var content = expand.apply(child);
+    var group =
+        content instanceof ViewNode.Group<M> unkeyed && unkeyed.key() == null
+            ? unkeyed.withKey(key)
+            : new ViewNode.Group<>(
+                key, PortableNode.Keyed.class, child.location(), List.of(content));
+    if (context.idScope().generated()) {
+      state.report(
+          group.location(),
+          "generated-scope-id",
+          "Keyed content is inside scope '"
+              + context.idScope().domId()
+              + "', whose id was generated",
+          "Set scopeId() on each enclosing scope. A generated id is numbered in encounter"
+              + " order, so moving a sibling scope renames every keyed id inside it.");
+    }
+    return group;
+  }
+
+  /// The UTF-16 units of `key` as four hexadecimal digits each.
+  private static String encodeKey(String key) {
+    var hex = HexFormat.of();
+    var encoded = new StringBuilder(key.length() * 4);
+    for (var index = 0; index < key.length(); index++) {
+      encoded.append(hex.toHexDigits(key.charAt(index)));
+    }
+    return encoded.toString();
+  }
+
+  /// Runs an authoring callback; a failure keeps its type and gains the component path as a
+  /// suppressed diagnostic from the backend.
+  protected final <T> T callback(ExpansionContext context, String phase, Supplier<T> work) {
+    try {
+      return work.get();
+    } catch (RuntimeException failure) {
+      failure.addSuppressed(
+          failureContext(
+              new Diagnostic(
+                  "callback-failure",
+                  phase + " callback failed: " + failure.getMessage(),
+                  "Correct the callback before expanding again.",
+                  context.location())));
+      throw failure;
+    }
+  }
+
+  /// Lays out `nodes` in order, dropping those that emit nothing.
+  private <N> List<ViewNode<M>> children(
+      List<N> nodes,
+      ExpansionContext context,
+      BiFunction<N, ExpansionContext, ViewNode<M>> expand) {
+    var result = new ArrayList<ViewNode<M>>(nodes.size());
+    for (var element : nodes) {
+      var node = expand.apply(element, context);
+      if (!(node instanceof ViewNode.Empty<M>)) {
+        result.add(node);
+      }
+    }
+    return result;
+  }
+
+  protected final ViewNode.Tag<M> tag(TagElement host, ExpansionContext context) {
+    return tag(host, _ -> List.of(), null, context);
+  }
+
+  /// Expands a portable host, then any additional children its backend contributes.
+  protected ViewNode.Tag<M> tag(
+      TagElement host,
+      Function<ExpansionContext, List<ViewNode<M>>> extra,
+      @Nullable M payload,
+      ExpansionContext context) {
+    var element = AuthoringAccess.get().tag(host);
+    var tagName = element.tag;
+    var attrs = new LinkedHashMap<String, String>();
+    var behavior = element.behavior;
+    if (behavior != null) {
+      // The host is the custom element its bundled script defines, defined or not.
+      var replacement = behavior.element();
+      if (replacement != null) {
+        tagName = replacement;
+      }
+      var is = behavior.is();
+      if (is != null) {
+        attrs.put("is", is);
+      }
+    }
+    attrs.putAll(element.attributes);
+    var placedBy = context.location();
+    var source = element.source != null ? element.source : placedBy.source();
+    var location = new Location(placedBy.components(), tagName.tagName(), null, source);
+    String domId = null;
+    var refs = element.refs;
+    if (!refs.isEmpty()) {
+      domId = state.bind(refs, context.idScope(), location);
+      attrs.put("id", domId);
+      location = ViewState.withDomId(location, domId);
+    }
+    validateNamespace(tagName, context.namespace(), location);
+
+    var style = identityStyles(element, domId, location);
+    Map<String, String> live = Map.of();
+    var liveStyle = element.live;
+    if (liveStyle != null) {
+      if (style == element.style) {
+        style = new Declarations().mergeFrom(style);
+      }
+      live = liveDeclarations(liveStyle, style);
+    }
+
+    var transition = element.transitionKey;
+    if (transition != null) {
+      state.registerTransition(transition, location);
+      var transitionClass = transition.transitionClass();
+      if (transitionClass != null) {
+        styles.registerTransitionClass(transitionClass);
+      }
+    }
+
+    var classes = new ArrayList<String>();
+    element.groups.forEach(group -> classes.add(group.className()));
+    var styleClass = styles.registerElement(style, location, themesAt(location));
+    if (styleClass != null) {
+      classes.add(styleClass);
+    }
+    if (!classes.isEmpty()) {
+      var existing = attrs.get("class");
+      var joined = String.join(" ", classes);
+      attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + joined : joined);
+    }
+
+    ViewNode.Tag<M> companion = null;
+    var tooltip = element.tooltip;
+    if (tooltip != null) {
+      companion = tag(tooltip, context);
+      attrs.put("data-tessera-tooltip", Objects.requireNonNull(companion.attributes().get("id")));
+    }
+
+    // The builder keeps its own maps live, so the node takes copies.
+    var references = element.idReferences;
+    var owner = keyOwner(refs);
+    var childContext =
+        (owner == null ? context : context.withKeyOwner(owner))
+            .withNamespace(tagName.namespace())
+            .withFrame(
+                !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
+                    ? location
+                    : null);
+    var children = children(element.children, childContext, this::expandPortable);
+    children.addAll(extra.apply(childContext));
+    var node =
+        new ViewNode.Tag<>(
+            tagName,
+            location,
+            payload,
+            attrs,
+            references.isEmpty() ? Map.of() : new LinkedHashMap<>(references),
+            children,
+            live,
+            element.initial,
+            companion);
+    if (context.frame() != null) {
+      ViewValidation.checkFrameChild(node, style, state);
+    }
+    if (tagName == HtmlTag.IMG) {
+      ViewValidation.checkImage(node, style, element.unknownDimensions, state);
+    } else if (tagName == HtmlTag.PICTURE) {
+      ViewValidation.checkPicture(location, element.children, state);
+    }
+    return node;
+  }
+
+  /// Reports the contrast failures of each theme set at `location`, once per theme.
+  private Consumer<Theme> themesAt(Location location) {
+    return theme -> {
+      var failures = themeCheck.apply(theme);
+      if (!failures.isEmpty() && failingThemes.add(theme)) {
+        failures.forEach(
+            failure -> state.report(location, failure.rule(), failure.message(), failure.fix()));
+      }
+    };
+  }
+
+  private void validateNamespace(TagName tag, TagName.Namespace parent, Location location) {
+    if (tag.namespace() == parent || tag == SvgTag.SVG) {
+      return;
+    }
+    if (parent == TagName.Namespace.SVG) {
+      state.report(
+          location,
+          "svg-namespace",
+          "<" + tag.tagName() + "> is placed inside SVG content",
+          "Place HTML elements outside the svg element.");
+    } else {
+      state.report(
+          location,
+          "svg-namespace",
+          "SVG <" + tag.tagName() + "> is placed outside an svg element",
+          "Place SVG shapes inside an <svg> root, such as Icon.svg(...) or Icon.stroked(...).");
+    }
+  }
+
+  private Declarations identityStyles(TagData element, @Nullable String domId, Location location) {
+    var anchor = element.anchorTarget;
+    var transition = element.transitionKey;
+    if (!element.anchorSelf && anchor == null && transition == null) {
+      return element.style;
+    }
+    var style = new Declarations().mergeFrom(element.style);
+    if (domId != null && element.anchorSelf) {
+      style.anchorName(anchorIdent(domId));
+    }
+    if (anchor != null) {
+      var usage = "<" + element.tag.tagName() + "> anchoredTo (anchor must be laid out earlier)";
+      var target = state.boundId(anchor, usage, location);
+      if (target != null) {
+        style.positionAnchor(anchorIdent(target));
+      }
+    }
+    if (transition != null) {
+      CssAccess.get().viewTransition(style, transition.name(), transition.transitionClass());
+    }
+    return style;
+  }
+
+  private static Anchor anchorIdent(String domId) {
+    var sanitized = Identifiers.sanitize(domId);
+    if (sanitized.equals(domId)) {
+      return Anchor.named("anchor-" + domId);
+    }
+    var hash = Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, domId));
+    return Anchor.named("anchor-" + sanitized + "-" + hash);
+  }
+
+  /// The first named ref of an element, which names the id scopes of the keyed content below it.
+  private static @Nullable String keyOwner(List<ElementRef> refs) {
+    for (var ref : refs) {
+      var name = AuthoringAccess.get().reference(ref).name();
+      if (name != null) {
+        return name;
+      }
+    }
+    return null;
+  }
+
+  /// Resolves references, late slots and tooltip companions of `node` into linked nodes.
+  public List<LinkedNode<M>> link(ViewNode<M> node) {
+    return new ReferenceLinker<M>(state).link(node);
+  }
+
+  /// The identities, transitions and diagnostics collected so far.
+  public final ViewState state() {
+    return state;
+  }
+}

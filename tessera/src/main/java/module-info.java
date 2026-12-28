@@ -11,18 +11,22 @@ module dev.nthings.tessera {
   exports dev.nthings.tessera.internal.authoring to
       dev.nthings.tessera.compiler,
       dev.nthings.tessera.markdown,
-      dev.nthings.tessera.wasm;
+      dev.nthings.tessera.browser;
   exports dev.nthings.tessera.internal.components to
       dev.nthings.tessera.compiler,
-      dev.nthings.tessera.wasm;
+      dev.nthings.tessera.browser;
   exports dev.nthings.tessera.internal.css to
       dev.nthings.tessera.compiler,
-      dev.nthings.tessera.wasm;
+      dev.nthings.tessera.browser;
+  exports dev.nthings.tessera.internal.diagnostic to
+      dev.nthings.tessera.compiler,
+      dev.nthings.tessera.markdown,
+      dev.nthings.tessera.browser;
   exports dev.nthings.tessera.internal.foundation to
       dev.nthings.tessera.compiler;
-  exports dev.nthings.tessera.internal.view to
+  exports dev.nthings.tessera.internal.engine to
       dev.nthings.tessera.compiler,
-      dev.nthings.tessera.wasm;
-  exports dev.nthings.tessera.view to
-      dev.nthings.tessera.wasm;
+      dev.nthings.tessera.browser;
+  exports dev.nthings.tessera.internal.live to
+      dev.nthings.tessera.browser;
 }

@@ -8,9 +8,11 @@ import static dev.nthings.tessera.core.Elements.textarea;
 import static dev.nthings.tessera.document.Documents.wasmMount;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
@@ -23,6 +25,9 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import dev.nthings.tessera.support.Snapshots;
@@ -180,6 +185,8 @@ class WasmPublicationTest {
 
     assertThat(site.assets().keySet()).filteredOn(path -> path.startsWith("/wasm/")).hasSize(3);
     assertThat(site.headers().keySet()).containsExactly("/", "/share");
+    assertThatThrownBy(() -> site.headers().get("/").clear())
+        .isInstanceOf(UnsupportedOperationException.class);
     var rulesHeader = site.headers().get("/").get("Speculation-Rules");
     assertThat(rulesHeader).isNotNull();
     assertThat(site.assets()).containsKey(rulesHeader.replace("\"", ""));

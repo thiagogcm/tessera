@@ -14,11 +14,11 @@ class BrowserRootTest {
   @Test
   @DisplayName("mounting with a theme that fails WCAG AA text contrast reports its diagnostics")
   void rejectsInaccessibleTheme() {
-    var failing = Theme.defaults().with(Tokens.ACCENT_PRIMARY, CssColor.oklch(55, 0.18, 150));
+    var failing = Theme.defaults().with(Tokens.ACCENT_TEXT, CssColor.oklch(65, 0.14, 150));
 
     assertThatThrownBy(() -> BrowserRoot.mount("app", _ -> Live.fragment(), failing))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageStartingWith("Theme fails WCAG AA text contrast:\n[theme-contrast] ")
-        .hasMessageContaining("--accent-primary");
+        .hasMessageContaining("--accent-text");
   }
 }

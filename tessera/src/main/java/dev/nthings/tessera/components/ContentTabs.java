@@ -201,7 +201,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
         .select(ICON.selector(), s -> s.inlineFlex().itemsCenter().justifyCenter())
         .select(
             SELECTED_TAB.selector(),
-            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600))
+            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600))
         .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5));
     TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
   }

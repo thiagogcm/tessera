@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.css;
 
+import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
@@ -253,7 +254,7 @@ public final class StyleSheet {
     var css = new StringBuilder(2048);
     css.append(LAYER_ORDER)
         .append("\n@layer reset{")
-        .append(resetRules(null))
+        .append(resetRules(null, theme.colorScheme()))
         .append("}\n@layer base{")
         .append(PAGE_TRANSITION)
         .append(MOTION_SAFE)
@@ -294,7 +295,7 @@ public final class StyleSheet {
     var host = "[" + ROOT_ATTRIBUTE + "]";
     var declarations = tokenDeclarations(theme);
     return List.of(
-        "@layer reset{" + resetRules(host) + "}",
+        "@layer reset{" + resetRules(host, theme.colorScheme()) + "}",
         "@layer base{" + baseRules(host) + "}",
         "@layer theme{["
             + THEME_ATTRIBUTE
@@ -316,15 +317,19 @@ public final class StyleSheet {
 
   /// The reset rules beneath `host`, an embedded root's selector, or of the whole document when
   /// `host` is null.
-  private static String resetRules(@Nullable String host) {
+  private static String resetRules(@Nullable String host, ColorScheme scheme) {
+    var colorScheme = scheme.toCss();
     var root =
         host == null
-            ? ":root{interpolate-size:allow-keywords;color-scheme:light dark;"
-                + "scrollbar-gutter:stable}"
+            ? ":root{interpolate-size:allow-keywords;color-scheme:"
+                + colorScheme
+                + ";scrollbar-gutter:stable}"
                 // A chosen scheme, as `components.ColorSchemeToggle` sets it.
-                + ":root[data-color-scheme=light]{color-scheme:light}"
-                + ":root[data-color-scheme=dark]{color-scheme:dark}"
-            : host + "{interpolate-size:allow-keywords;color-scheme:light dark}";
+                + (scheme == ColorScheme.LIGHT_DARK
+                    ? ":root[data-color-scheme=light]{color-scheme:light}"
+                        + ":root[data-color-scheme=dark]{color-scheme:dark}"
+                    : "")
+            : host + "{interpolate-size:allow-keywords;color-scheme:" + colorScheme + "}";
     var boxes =
         within(host, "*")
             + ","

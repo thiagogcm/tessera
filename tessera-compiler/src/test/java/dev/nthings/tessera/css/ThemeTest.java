@@ -44,4 +44,30 @@ class ThemeTest {
         .isThrownBy(
             () -> theme.with(new DesignToken.Length("brand", CssLength.rem(1)), CssLength.rem(2)));
   }
+
+  @Test
+  @DisplayName("a single-scheme theme emits color-scheme without data-color-scheme overrides")
+  void singleColorScheme() {
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    var light = Theme.defaults().withColorScheme(ColorScheme.LIGHT);
+
+    assertThat(compileCss(dark)).contains("color-scheme:dark;").doesNotContain("data-color-scheme");
+    assertThat(compileCss(light))
+        .contains("color-scheme:light;")
+        .doesNotContain("data-color-scheme");
+    assertThat(compileCss(Theme.defaults()))
+        .contains("color-scheme:light dark;")
+        .contains("data-color-scheme=dark");
+    assertThat(dark).isNotEqualTo(Theme.defaults());
+    assertThat(dark.hashCode()).isNotEqualTo(Theme.defaults().hashCode());
+
+    var nested =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.section()
+                .theme(dark)
+                .child(dev.nthings.tessera.core.Elements.div().theme(Theme.defaults())));
+    assertThat(nested.ruleOf(nested.element("main > section"))).contains("color-scheme:dark");
+    assertThat(nested.ruleOf(nested.element("main > section > div")))
+        .contains("color-scheme:light dark");
+  }
 }

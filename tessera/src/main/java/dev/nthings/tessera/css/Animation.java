@@ -21,6 +21,14 @@ public final class Animation {
     BOTH
   }
 
+  /// Direction in which keyframes play on each cycle.
+  public enum Direction implements CssKeyword {
+    NORMAL,
+    REVERSE,
+    ALTERNATE,
+    ALTERNATE_REVERSE
+  }
+
   /// The part of a view timeline over which the keyframes play.
   public enum ViewPhase implements CssKeyword {
     ENTRY,
@@ -41,7 +49,13 @@ public final class Animation {
   }
 
   private record Step(
-      Keyframes keyframes, String duration, String easing, Fill fill, String delay) {
+      Keyframes keyframes,
+      String duration,
+      String easing,
+      Fill fill,
+      String delay,
+      String iterations,
+      Direction direction) {
     Step {
       if (keyframes.isEmpty()) {
         throw new IllegalArgumentException("Keyframes '" + keyframes.name() + "' have no steps");
@@ -80,7 +94,7 @@ public final class Animation {
   private static Animation on(
       Keyframes keyframes, Timeline timeline, String duration, String easing, Fill fill) {
     return new Animation(
-        List.of(new Step(keyframes, duration, easing, fill, "")),
+        List.of(new Step(keyframes, duration, easing, fill, "", "1", Direction.NORMAL)),
         timeline,
         "normal",
         TimelineAxis.BLOCK,
@@ -157,14 +171,15 @@ public final class Animation {
   }
 
   /// Plays the next sequence after this one finishes, including each step's delay. Steps retain
-  /// their fill modes. Apply a sibling stagger to the finished sequence. Scroll timelines and
-  /// staggered inputs have no fixed end time and throw IllegalStateException.
+  /// their fill modes. Apply a sibling stagger to the finished sequence. Scroll timelines, infinite
+  /// animations, and staggered inputs have no fixed end time and throw IllegalStateException.
   public Animation then(Animation next) {
     if (timeline != Timeline.TIME
         || next.timeline != Timeline.TIME
         || staggerMilliseconds != 0
-        || next.staggerMilliseconds != 0) {
-      throw new IllegalStateException("Sequence timed animations before applying a stagger");
+        || next.staggerMilliseconds != 0
+        || steps.stream().anyMatch(s -> s.iterations.equals("infinite"))) {
+      throw new IllegalStateException("Sequence finite timed animations before applying a stagger");
     }
     var sequence = new ArrayList<>(steps);
     sequence.addAll(next.steps);
@@ -173,17 +188,71 @@ public final class Animation {
 
   /// Sets the wait before the first step of a timed sequence or a one-shot reveal.
   public Animation delay(CssDuration delay) {
-    requireDelay();
+    requireTimed("delay()");
     var first = steps.getFirst();
     var result = new ArrayList<>(steps);
     result.set(
-        0, new Step(first.keyframes, first.duration, first.easing, first.fill, delay.toCss()));
+        0,
+        new Step(
+            first.keyframes,
+            first.duration,
+            first.easing,
+            first.fill,
+            delay.toCss(),
+            first.iterations,
+            first.direction));
     return new Animation(List.copyOf(result), timeline, range, axis, staggerMilliseconds);
   }
 
-  private void requireDelay() {
+  /// Repeats each step `count` times on a timed animation or one-shot reveal. On a sequence built
+  /// with [#then(Animation)], each step repeats independently rather than looping the sequence as a
+  /// unit. Throws IllegalArgumentException if `count` is below 1, or IllegalStateException on
+  /// scroll timelines.
+  public Animation repeat(int count) {
+    if (count < 1) {
+      throw new IllegalArgumentException("repeat count must be >= 1: " + count);
+    }
+    return iterations(Integer.toString(count), "repeat()");
+  }
+
+  /// Repeats each step indefinitely on a timed animation or one-shot reveal. On a sequence built
+  /// with [#then(Animation)], each step repeats independently rather than looping the sequence as a
+  /// unit. Throws IllegalStateException on scroll timelines.
+  public Animation infinite() {
+    return iterations("infinite", "infinite()");
+  }
+
+  private Animation iterations(String value, String feature) {
+    requireTimed(feature);
+    return new Animation(
+        steps.stream()
+            .map(s ->
+                new Step(s.keyframes, s.duration, s.easing, s.fill, s.delay, value, s.direction))
+            .toList(),
+        timeline,
+        range,
+        axis,
+        staggerMilliseconds);
+  }
+
+  /// Sets the playback direction for each step.
+  public Animation direction(Direction direction) {
+    return new Animation(
+        steps.stream()
+            .map(s ->
+                new Step(
+                    s.keyframes, s.duration, s.easing, s.fill, s.delay, s.iterations, direction))
+            .toList(),
+        timeline,
+        range,
+        axis,
+        staggerMilliseconds);
+  }
+
+  private void requireTimed(String feature) {
     if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
-      throw new IllegalStateException("Scroll-driven animations use progress instead of delays");
+      throw new IllegalStateException(
+          feature + " requires a time-based animation or one-shot reveal");
     }
   }
 
@@ -192,7 +261,9 @@ public final class Animation {
   public Animation fill(Fill fill) {
     return new Animation(
         steps.stream()
-            .map(s -> new Step(s.keyframes, s.duration, s.easing, fill, s.delay))
+            .map(s ->
+                new Step(
+                    s.keyframes, s.duration, s.easing, fill, s.delay, s.iterations, s.direction))
             .toList(),
         timeline,
         range,
@@ -214,7 +285,7 @@ public final class Animation {
     if (stepMilliseconds < 0) {
       throw new IllegalArgumentException("stepMilliseconds must be >= 0");
     }
-    requireDelay();
+    requireTimed("staggerBySiblingIndex()");
     return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 
@@ -222,15 +293,25 @@ public final class Animation {
   /// holds the first frame until it starts and every end frame until the transition ends. Later
   /// steps fill backwards only on request, because that masks the earlier ones.
   Animation forSnapshot() {
-    if (timeline != Timeline.TIME || staggerMilliseconds != 0) {
+    if (timeline != Timeline.TIME
+        || staggerMilliseconds != 0
+        || steps.stream().anyMatch(s -> s.iterations.equals("infinite"))) {
       throw new IllegalArgumentException(
-          "A view transition snapshot requires a timed animation without a sibling stagger");
+          "A view transition snapshot requires a finite timed animation without a sibling stagger");
     }
     var held = new ArrayList<Step>();
     for (var step : steps) {
       var backwards = held.isEmpty() || step.fill == Fill.BACKWARDS || step.fill == Fill.BOTH;
       var fill = backwards ? Fill.BOTH : Fill.FORWARDS;
-      held.add(new Step(step.keyframes, step.duration, step.easing, fill, step.delay));
+      held.add(
+          new Step(
+              step.keyframes,
+              step.duration,
+              step.easing,
+              fill,
+              step.delay,
+              step.iterations,
+              step.direction));
     }
     return new Animation(List.copyOf(held), timeline, range, axis, 0);
   }
@@ -258,6 +339,8 @@ public final class Animation {
   private static final class Columns {
     private final StringJoiner animations = new StringJoiner(", ");
     private final List<String> delays = new ArrayList<>();
+    private final List<String> iterations = new ArrayList<>();
+    private final List<String> directions = new ArrayList<>();
     private final List<String> timelines = new ArrayList<>();
     private final List<String> ranges = new ArrayList<>();
     private final LinkedHashSet<String> triggers = new LinkedHashSet<>();
@@ -275,7 +358,10 @@ public final class Animation {
           elapsed.add(step.delay);
         }
         delays.add(elapsed.isEmpty() ? "0ms" : "calc(" + String.join(" + ", elapsed) + ")");
-        elapsed.add(step.duration);
+        elapsed.add(
+            step.iterations.equals("1") ? step.duration : step.duration + " * " + step.iterations);
+        iterations.add(step.iterations);
+        directions.add(step.direction.toCss());
         timelines.add(animation.timelineCss());
         ranges.add(animation.range);
         if (animation.timeline == Timeline.ONCE_IN_VIEW) {
@@ -293,6 +379,12 @@ public final class Animation {
       target.put(CssProperty.ANIMATION, animations.toString());
       if (!delays.stream().allMatch("0ms"::equals)) {
         target.put(CssProperty.ANIMATION_DELAY, String.join(", ", delays));
+      }
+      if (!iterations.stream().allMatch("1"::equals)) {
+        target.put(CssProperty.ANIMATION_ITERATION_COUNT, String.join(", ", iterations));
+      }
+      if (!directions.stream().allMatch("normal"::equals)) {
+        target.put(CssProperty.ANIMATION_DIRECTION, String.join(", ", directions));
       }
       if (!timelines.stream().allMatch("auto"::equals)) {
         target.put(CssProperty.ANIMATION_TIMELINE, String.join(", ", timelines));

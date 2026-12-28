@@ -70,4 +70,63 @@ class ThemeTest {
     assertThat(nested.ruleOf(nested.element("main > section > div")))
         .contains("color-scheme:light dark");
   }
+
+  @Test
+  @DisplayName("shadow and image tokens emit light/dark overrides and resolve on single schemes")
+  void shadowAndImageLightDarkTokens() {
+    var lightShadow =
+        CssShadow.of(
+            Shadow.ring(CssLength.px(1), CssColor.hex("#000")),
+            Shadow.drop(CssLength.px(4), CssLength.px(12), CssColor.hex("#0000001a")));
+    var darkShadow = Shadow.ring(CssLength.px(1), CssColor.hex("#fff"));
+    var lightGrad =
+        CssImage.linearGradient(
+            180,
+            new CssImage.Stop(CssColor.hex("#2b2b30"), CssLength.pct(0)),
+            new CssImage.Stop(CssColor.hex("#1a1a1d"), CssLength.pct(100)));
+    var darkGrad =
+        CssImage.of(
+            CssImage.linearGradient(
+                180,
+                new CssImage.Stop(CssColor.hex("#ffffff"), CssLength.pct(0)),
+                new CssImage.Stop(CssColor.hex("#000000"), CssLength.pct(100))),
+            CssImage.solid(CssColor.hex("#e9e9ec")));
+
+    var cardShadow =
+        new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightShadow, darkShadow));
+    var buttonBg = new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad));
+    var dual =
+        Theme.defaults()
+            .with(cardShadow, cardShadow.defaultValue())
+            .with(buttonBg, buttonBg.defaultValue());
+    var dualOtherDark =
+        Theme.defaults()
+            .with(cardShadow, CssShadow.lightDark(lightShadow, CssShadow.none()))
+            .with(buttonBg, buttonBg.defaultValue());
+
+    assertThat(dual).isNotEqualTo(dualOtherDark);
+    assertThat(dual.hashCode()).isNotEqualTo(dualOtherDark.hashCode());
+
+    var dualCss = compileCss(dual);
+    assertThat(dualCss)
+        .contains("--card-shadow:0px 0px 0px 1px #000000, 0px 4px 12px rgb(0 0 0 / 0.102)")
+        .contains(":root[data-color-scheme=dark]{--card-shadow:0px 0px 0px 1px #ffffff;")
+        .contains("@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){")
+        .contains("--button-bg:linear-gradient(180deg, #ffffff 0%, #000000 100%)");
+
+    var darkOnlyCss = compileCss(dual.withColorScheme(ColorScheme.DARK));
+    assertThat(darkOnlyCss)
+        .contains("--card-shadow:0px 0px 0px 1px #ffffff")
+        .doesNotContain("data-color-scheme=dark");
+
+    var page =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.div()
+                .shadow(cardShadow)
+                .backgroundImage(buttonBg)
+                .shadow(CssShadow.none()));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("box-shadow:none")
+        .contains("background-image:var(--button-bg)");
+  }
 }

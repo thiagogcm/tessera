@@ -36,6 +36,7 @@ Content in Tessera belongs to three compile-time placement families: portable, d
 | --- | --- | --- | --- | --- |
 | `Component` | `core` | `ViewContext` | Any `IntoElement` | Portable composition in the caller's identity scope |
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
+| `ScopedComponent<C>` | `components` | `ViewContext` | One `TagElement` host | Fluent portable builder with typed defaults and caller overrides |
 | `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
 | `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
 | `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
@@ -228,6 +229,43 @@ var controls = StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.fontWeight(6
     .size(Size.SM, s -> s.p(Tokens.SPACE_2));
 var save = Button.of("Save").unstyled().styles(controls.forSize(Size.SM));
 ```
+
+### Build a component with caller overrides
+
+Extend `ScopedComponent<C>` for a fluent component with the same `scopeId`, `scopeStyles`,
+`onlyIf`, `ifPresent` and `unstyled` calls as a customizable built-in. Use a named class so
+Tessera can derive a stable scope name. Return `this` from `self()` to keep fluent calls typed.
+
+```java
+public final class Status extends ScopedComponent<Status> {
+  public static final ComponentPart<Status> TEXT =
+      ComponentPart.of(Status.class, ":scope > span");
+
+  @Override public Status self() { return this; }
+
+  @Override protected TagElement buildHost(ViewContext context) {
+    return Elements.div(Elements.span("Ready"));
+  }
+
+  @Override protected void defaultStyles(ComponentStyle<Status> styles) {
+    styles.part(TEXT, t -> t.fontWeight(500));
+  }
+}
+```
+
+Keep required markup, semantics and behavior in `buildHost`. Tessera calls it for every
+placement and uses the returned tag as the host. Put optional presentation in
+`defaultStyles`. The component applies caller blocks in registration order after defaults.
+
+```java
+var emphasis = Status.TEXT.styles(t -> t.fontWeight(700));
+var ready = new Status().scopeId("sync").scopeStyles(emphasis);
+var minimal = new Status().scopeStyles(emphasis).unstyled();
+```
+
+Both labels use weight 700. The second instance skips the default block entirely.
+Run `just api "design system"` or `just check-example metric` for a
+[complete component with variants and sizes](../examples/static/example/Metric.java).
 
 ### Publish parts on your own component
 

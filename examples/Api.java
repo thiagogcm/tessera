@@ -111,6 +111,12 @@ class Api {
               "Use PageTree for structure, explainStyles for Java writes and BrowserStyles for"
                   + " computed values. Open target/inspect-example.html after running the check."),
           new Task(
+              "Metric",
+              "ScopedComponent",
+              "metric design system defaults overrides variants scopedcomponent builder",
+              "Extend ScopedComponent for a fluent builder. Put optional presentation in"
+                  + " defaultStyles and apply caller overrides with scopeStyles."),
+          new Task(
               "Notice",
               "ComponentPart",
               "notice custom publish",
@@ -162,10 +168,19 @@ class Api {
         .toList();
   }
 
+  // Show extension hooks declared by public abstract classes, excluding inherited internals.
+  private static boolean visible(TypeElement type, Element member) {
+    return member.getModifiers().contains(Modifier.PUBLIC)
+        || (member.getModifiers().contains(Modifier.PROTECTED)
+            && member.getEnclosingElement().equals(type)
+            && type.getModifiers().contains(Modifier.ABSTRACT));
+  }
+
   private String signature(DeclaredType owner, Element member) {
     var type = javac.getTypes().asMemberOf(owner, member);
     var name = member.getSimpleName().toString();
-    var prefix = member.getModifiers().contains(Modifier.STATIC) ? "static " : "";
+    var prefix = member.getModifiers().contains(Modifier.PROTECTED) ? "protected " : "";
+    if (member.getModifiers().contains(Modifier.STATIC)) prefix += "static ";
     if (member instanceof ExecutableElement method && type instanceof ExecutableType call) {
       var parameters =
           call.getParameterTypes().stream().map(Object::toString).collect(Collectors.joining(", "));
@@ -197,7 +212,7 @@ class Api {
     System.out.println("requires " + elements.getModuleOf(type).getQualifiedName() + ";");
     var members =
         elements.getAllMembers(type).stream()
-            .filter(m -> m.getModifiers().contains(Modifier.PUBLIC))
+            .filter(m -> visible(type, m))
             .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
             .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
             .toList();
@@ -228,7 +243,7 @@ class Api {
               .limit(5)
               .toList();
       System.err.println(
-          "No public "
+          "No accessible "
               + type.getSimpleName()
               + "."
               + member
@@ -276,7 +291,7 @@ class Api {
                       javac.getElements().getAllMembers(type).stream()
                           .anyMatch(
                               m ->
-                                  m.getModifiers().contains(Modifier.PUBLIC)
+                                  visible(type, m)
                                       && (m.getKind() == ElementKind.METHOD || m.getKind().isField())
                                       && m.getSimpleName().contentEquals(target)))
               .toList();

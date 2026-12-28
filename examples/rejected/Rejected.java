@@ -26,6 +26,12 @@ class Rejected {
     div().child(TableOfContents.of("Contents")); // reject compiler.misc.inconvertible.types TableOfContents IntoElement
   }
 
+  // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See just api metric
+  void wrongPresetOwner() {
+    var line = CodeBlock.LINE.styles(t -> t.underline());
+    ContentTabs.of("Format").scopeStyles(line); // reject compiler.misc.inconvertible.types CodeBlock ContentTabs
+  }
+
   // try ContentTabs.SELECTED_TAB inside ContentTabs.scopeStyles. See just api tabs
   void externalPartOnTabs() {
     var title = ComponentPart.of(Rejected.class, ":scope h2");

@@ -51,7 +51,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 
 | Operation | Behavior |
 | --- | --- |
-| `contributeHead(content)` | Appends elements to `<head>` in registration order; use `ViewKey` state to deduplicate |
+| `contributeHead(content)` | Appends elements to `<head>` in registration order; use `StateKey` state to deduplicate |
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
 | `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |

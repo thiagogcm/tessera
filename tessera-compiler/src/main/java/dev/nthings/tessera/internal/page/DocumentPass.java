@@ -5,7 +5,7 @@ import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.OutlineHeading;
-import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.DocumentContext;
@@ -16,11 +16,11 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.engine.ViewNode;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.BundlePublication.File;
-import dev.nthings.tessera.internal.view.LinkedNode;
-import dev.nthings.tessera.internal.view.Placement;
-import dev.nthings.tessera.internal.view.ViewNode;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import java.net.URI;
@@ -56,7 +56,7 @@ final class DocumentPass {
       endSections = new ArrayDeque<>();
   // ElementRef keeps identity equality, so targets are told apart by handle.
   private final Map<ElementRef, Contribution<OutlineHeading>> headings = new LinkedHashMap<>();
-  private final Set<ViewKey<?>> endSectionOwners = new HashSet<>();
+  private final Set<StateKey<?>> endSectionOwners = new HashSet<>();
   private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
   private final Map<String, ScriptModule> modules = new HashMap<>();
   private final Map<OutputPath, Asset> bundleAssets = new LinkedHashMap<>();
@@ -178,7 +178,7 @@ final class DocumentPass {
 
   /// Keeps the first section per `owner`.
   void atDocumentEnd(
-      ViewKey<?> owner,
+      StateKey<?> owner,
       Function<DocumentContext, ? extends DocumentContent> section,
       Location placedBy) {
     if (endSectionOwners.add(owner)) {

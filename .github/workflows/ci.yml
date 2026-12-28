@@ -71,7 +71,7 @@ jobs:
       - name: Read the Web Image version
         id: webimage
         run: |
-          version="$(sed -n 's:.*<webimage\.version>\(.*\)</webimage\.version>.*:\1:p' tessera-wasm/pom.xml)"
+          version="$(sed -n 's:.*<webimage\.version>\(.*\)</webimage\.version>.*:\1:p' tessera-browser/pom.xml)"
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -111,4 +111,4 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wasm-diagnostics
-          path: tessera-wasm-showcase/target/failsafe-reports/
+          path: tessera-browser-showcase/target/failsafe-reports/

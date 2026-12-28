@@ -1,10 +1,10 @@
 # Browser runtime internals
 
-This guide documents the implementation contracts of the experimental `tessera-wasm` runtime. See [Browser rendering](browser-rendering.md) for user-facing authoring and setup, and [Architecture](architecture.md) for shared module boundaries.
+This guide documents the implementation contracts of the experimental `tessera-browser` runtime. See [Browser rendering](browser-rendering.md) for user-facing authoring and setup, and [Architecture](architecture.md) for shared module boundaries.
 
 ## Live rendering pipeline
 
-`ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.view` only to `dev.nthings.tessera.wasm`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-wasm` supplies a `LiveContext` wrapper around the shared `ExpansionContext`, while portable callbacks still receive only `ViewContext`.
+`ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.internal.live` only to `dev.nthings.tessera.browser`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-browser` supplies a `LiveContext` wrapper around the shared `ExpansionContext`, while portable callbacks still receive only `ViewContext`.
 
 The browser module owns the concrete payload type `M` carrying event listeners, `ControlProperties`, widget controllers, and effect descriptors. Shared expansion carries `M` through `LinkedNode` without interpreting browser types and invokes `ViewRenderer.HostValidator` to validate live control bindings alongside shared semantic checks.
 
@@ -105,17 +105,17 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 ## Effects and host services
 
-`Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `Host`. Disposing a `Host` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `Host` runs it immediately.
+`Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `BrowserServices`. Disposing a `BrowserServices` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `BrowserServices` runs it immediately.
 
-`BrowserRoot.host()` returns the `Host` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
+`BrowserRoot.services()` returns the `BrowserServices` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
 
-Element operations on `Host` resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
+Element operations on `BrowserServices` resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
 
 Web Image converts strings between JavaScript and Java, but no typed arrays. `fetchBytes` therefore passes a body as a string with one character for each byte, which Java encodes as ISO 8859-1.
 
 ## Threads
 
-GraalVM Web Image runs all Java code on the page's thread. It compiles `Thread.start()` to nothing and rejects `LockSupport.park()`, so executors silently never run and locks fail. `tessera-wasm` supplies both with JavaScript Promise Integration, which lets the browser suspend a WebAssembly stack until a promise resolves.
+GraalVM Web Image runs all Java code on the page's thread. It compiles `Thread.start()` to nothing and rejects `LockSupport.park()`, so executors silently never run and locks fail. `tessera-browser` supplies both with JavaScript Promise Integration, which lets the browser suspend a WebAssembly stack until a promise resolves.
 
 - **Substitutions**: The classes of `internal.graal` that end in `Target` replace methods of `Thread`, its builders and factories, `LockSupport`, and `Executors` in the image, through the annotations of `org.graalvm.nativeimage`. On a JVM they have no effect. Everything in `java.util.concurrent` waits through `LockSupport`. The only other substitutions there are the `ConditionNode` classes, which reject the page's own thread.
 - **Fibers**: A `Fiber` is the execution of one started thread. `launchStack` calls it through `WebAssembly.promising` in a task of its own, and `suspendStack` returns a promise that a timer or `unpark` resolves. The fiber sets the current thread before and after each wait, so `Thread.currentThread()`, thread locals, and lock ownership are correct.
@@ -167,4 +167,4 @@ Each root owns one constructed `CSSStyleSheet` (`StyleSink`), adopted into `docu
 
 `BrowserRoot` schedules flushes into a macrotask queue, coalescing repeated `invalidate()` calls before the flush runs. Each flush applies up to 8 turns (`WORK_BUDGET`) before yielding to `requestAnimationFrame` so the browser can paint. If 32 consecutive turns (`RUNAWAY_LIMIT`) each invalidate the root again, scheduling halts with one browser `Error` and preserves the last committed tree until an external event or call invalidates the root.
 
-`Host.frame` tasks of one root share a single native `requestAnimationFrame` request. When it fires, the root runs every task queued for that frame, then flushes synchronously within the same callback if any task invalidated it, cancelling the flush that invalidation scheduled. The render therefore commits before the browser paints that frame, under the same limits. A task queued while the batch runs waits for the next frame, as with native `requestAnimationFrame`.
+`BrowserServices.frame` tasks of one root share a single native `requestAnimationFrame` request. When it fires, the root runs every task queued for that frame, then flushes synchronously within the same callback if any task invalidated it, cancelling the flush that invalidation scheduled. The render therefore commits before the browser paints that frame, under the same limits. A task queued while the batch runs waits for the next frame, as with native `requestAnimationFrame`.

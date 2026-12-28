@@ -22,7 +22,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.PopoverMode;
-import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
@@ -234,8 +234,8 @@ class PageOutputTest {
   @Test
   @DisplayName("head content and end sections may register each other in either order")
   void headContentAndEndSectionsMayRegisterEachOther() {
-    var sectionOwner = ViewKey.of("section", Object.class, Object::new);
-    var headOwner = ViewKey.of("head", Object.class, Object::new);
+    var sectionOwner = StateKey.of("section", Object.class, Object::new);
+    var headOwner = StateKey.of("head", Object.class, Object::new);
     DocumentComponent head =
         context -> {
           context.atDocumentEnd(

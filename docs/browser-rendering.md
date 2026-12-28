@@ -1,16 +1,16 @@
 # Browser rendering (experimental)
 
-Build the experimental `tessera-wasm` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When application state changes, a mounted root re-renders and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
+Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When application state changes, a mounted root re-renders and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `Host`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.wasm`. Modular Java applications require `dev.nthings.tessera.wasm`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Build and verify the showcase
 
 The `wasm` profile requires:
 
-- **Oracle GraalVM 25.6.5.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-wasm/pom.xml](../tessera-wasm/pom.xml).
+- **Oracle GraalVM 25.6.5.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-browser/pom.xml](../tessera-browser/pom.xml).
 - Native Image build prerequisites for your platform.
 - **Binaryen 119 or later** on `PATH`.
 - Playwright browsers installed once via `just browsers`.
@@ -18,11 +18,11 @@ The `wasm` profile requires:
 The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` recipes to build and verify:
 
 ```sh
-# Build both showcase entries and publish the site under tessera-wasm-showcase/target/published-web
+# Build both showcase entries and publish the site under tessera-browser-showcase/target/published-web
 just wasm
 
 # Serve the published files locally (note: jwebserver does not send CSP headers)
-jwebserver -b 127.0.0.1 -p 8000 -d tessera-wasm-showcase/target/published-web
+jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 
 # Build, publish, and verify real Wasm images with full CSP headers in Chromium and Firefox
 just wasm-verify
@@ -30,7 +30,7 @@ just wasm-verify
 
 ## Publish a browser bundle
 
-Compile your GraalVM Web Image entry with `-H:-AutoRunVM`. On the JVM side, load the generated launcher and `.wasm` image with `GraalWebImage.read` (in `tessera-compiler`, with no dependency on `tessera-wasm`) and declare a mount point using `Documents.wasmMount`:
+Compile your GraalVM Web Image entry with `-H:-AutoRunVM`. On the JVM side, load the generated launcher and `.wasm` image with `GraalWebImage.read` (in `tessera-compiler`, with no dependency on `tessera-browser`) and declare a mount point using `Documents.wasmMount`:
 
 ```java
 var bundle = GraalWebImage.read(Path.of("editor.js"), Path.of("editor.js.wasm"));
@@ -148,7 +148,7 @@ Call `root.invalidate()` after mutating application state. Multiple invalidation
 
 `root.update(Runnable)` wraps a state mutation and invalidates the root, even when the mutation throws part-way, so whatever it changed still renders. Once `root.close()` runs, the wrapper becomes a no-op so late callbacks never touch a disposed root.
 
-State that `host.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
+State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 
 A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.
 
@@ -286,26 +286,26 @@ Keyed children retain their DOM nodes, focus, and form state across insertions, 
 
 ## Run effects
 
-Place side effects inside the view tree with `Live.effect(key, effect)` and start work through the `Host` the effect receives:
+Place side effects inside the view tree with `Live.effect(key, effect)` and start work through the `BrowserServices` the effect receives:
 
 ```java
 var ticker =
     Live.effect(
         "ticker-" + intervalMillis,
-        host -> {
-          host.interval(Duration.ofMillis(intervalMillis), () -> ticks++);
-          host.onDispose(() -> log("ticker stopped"));
+        services -> {
+          services.interval(Duration.ofMillis(intervalMillis), () -> ticks++);
+          services.onDispose(() -> log("ticker stopped"));
         });
 ```
 
 - An effect starts after its render commits and stays alive as long as subsequent renders place the same key in the same parent. Encode effect dependencies in its key.
 - Effect keys share the sibling key namespace with keyed children, so collisions report `duplicate-key`.
-- Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `Host`; on a key change, the old effect is disposed before the new one starts.
-- Use `root.host()` for work and cleanups that last until the root closes. It offers the same services as an effect's `Host`.
+- Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
+- Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
 
 ## Use browser host services
 
-Access browser APIs through `root.host()`, or the `Host` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
+Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
 
 ```java
 final class Discard {
@@ -315,18 +315,18 @@ final class Discard {
   String error = "";
 
   LiveContent view(LiveContext context) {
-    var host = context.root().host();
+    var services = context.root().services();
     return LiveElement.of(
             Elements.main(
                 Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
                 Modal.of("Discard changes?").bindDialog(confirm)))
         .children(
-            LiveElement.of(Button.of("Discard")).onClick(() -> host.showModal(confirm)),
-            LiveElement.of(Button.of("Select draft")).onClick(() -> host.selectAll(draft)),
+            LiveElement.of(Button.of("Discard")).onClick(() -> services.showModal(confirm)),
+            LiveElement.of(Button.of("Select draft")).onClick(() -> services.selectAll(draft)),
             LiveElement.of(Button.of("Autosave"))
                 .onClick(
                     () ->
-                        host.fetchText(
+                        services.fetchText(
                             "/save",
                             result -> {
                               switch (result) {
@@ -340,7 +340,7 @@ final class Discard {
 }
 ```
 
-`Host` covers:
+`BrowserServices` covers:
 
 - **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
@@ -356,10 +356,10 @@ References resolve against the latest committed tree. Synchronous event handlers
 
 ## Wait in a thread
 
-Code that waits, such as a client library with queues, timers, and executors, runs in a Java thread. `Host.thread` starts one, and the page keeps responding while it waits:
+Code that waits, such as a client library with queues, timers, and executors, runs in a Java thread. `BrowserServices.thread` starts one, and the page keeps responding while it waits:
 
 ```java
-host.thread(() -> {
+services.thread(() -> {
   for (var left = 3; left > 0; left--) {
     status = left + " seconds left";
     root.invalidate();
@@ -369,7 +369,7 @@ host.thread(() -> {
 });
 ```
 
-The root renders when the task ends, and `root.invalidate()` renders before that. Cancelling the returned `Cancellable`, or disposing the owner of the `Host`, interrupts the thread.
+The root renders when the task ends, and `root.invalidate()` renders before that. Cancelling the returned `Cancellable`, or disposing the owner of the `BrowserServices`, interrupts the thread.
 
 Threads that the task or a library starts work too: `Thread`, virtual threads, `ReentrantLock`, `BlockingQueue`, `CountDownLatch`, `CompletableFuture`, and the executors of `java.util.concurrent`, including scheduled ones. They differ from threads of a JVM:
 

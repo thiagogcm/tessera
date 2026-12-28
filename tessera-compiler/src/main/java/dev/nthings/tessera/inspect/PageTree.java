@@ -2,9 +2,9 @@ package dev.nthings.tessera.inspect;
 
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.resource.BundlePublication;
-import dev.nthings.tessera.internal.view.LinkedNode;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import java.util.ArrayList;

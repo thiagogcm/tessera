@@ -27,13 +27,13 @@ public final class SourceTracking {
       Set.of(
           "dev.nthings.tessera.compiler",
           "dev.nthings.tessera.inspect",
+          "dev.nthings.tessera.internal.engine",
+          "dev.nthings.tessera.internal.live",
           "dev.nthings.tessera.internal.page",
           "dev.nthings.tessera.internal.resource",
           "dev.nthings.tessera.internal.site",
-          "dev.nthings.tessera.internal.view",
           "dev.nthings.tessera.page",
-          "dev.nthings.tessera.site",
-          "dev.nthings.tessera.view");
+          "dev.nthings.tessera.site");
 
   /// The packages authoring code calls into. Named one by one, since an application or a component
   /// library may live in another package under `dev.nthings.tessera`.

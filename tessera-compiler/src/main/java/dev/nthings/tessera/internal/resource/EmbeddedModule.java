@@ -3,7 +3,7 @@ package dev.nthings.tessera.internal.resource;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.internal.view.DiagnosticSink;
+import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Base64;

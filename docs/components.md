@@ -38,8 +38,8 @@ Content in Tessera belongs to three compile-time placement families: portable, d
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
 | `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
 | `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
-| `LiveComponent` | `wasm` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
-| `LiveScope` | `wasm` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
+| `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
+| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
 
 A `Component` can be a concise lambda:
 
@@ -79,7 +79,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
 - `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. Override it on anonymous implementations to avoid `unstable-scope-name`.
 - `scopeId()` names an instance inside its enclosing scope. The default (`null`) generates `<scopeName>-<n>` in encounter order. Supply an explicit ID when links must stay stable or when the scope contains [keyed items](#key-list-items-that-move).
-- `ViewContext.state(ViewKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
+- `ViewContext.state(StateKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
 - `ViewContext.report(rule, message, fix)` records a located diagnostic that fails the expansion.
 
 ## Use built-in components

@@ -8,7 +8,7 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentAccess;
 import dev.nthings.tessera.internal.document.DocumentTree;
-import dev.nthings.tessera.internal.view.Placement;
+import dev.nthings.tessera.internal.engine.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;

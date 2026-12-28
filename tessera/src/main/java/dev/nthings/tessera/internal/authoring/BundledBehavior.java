@@ -23,7 +23,9 @@ public enum BundledBehavior {
   /// Hover, focus and Escape for elements with a tooltip, which the script finds by attribute.
   TOOLTIP("tessera-tooltip", Host.PLAIN, false),
   /// Clipboard copy and live-region feedback for `components.CopyButton`.
-  COPY("tessera-copy", Host.PLAIN, false);
+  COPY("tessera-copy", Host.PLAIN, false),
+  /// External previous/next invoker commands for `components.Carousel`.
+  CAROUSEL("tessera-carousel", Host.PLAIN, false);
 
   /// What the script upgrades.
   private enum Host {

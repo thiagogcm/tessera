@@ -40,4 +40,22 @@ class CarouselTest {
   void rejectsBlankLabel(String label) {
     assertThatIllegalArgumentException().isThrownBy(() -> Carousel.of(label));
   }
+
+  @Test
+  @DisplayName("external buttons target the track with custom commands and suppress overlay arrows")
+  void externalControlsWireInvokerCommands() {
+    var carousel = Carousel.of("Results").scopeId("results").slide(p("1")).slide(p("2"));
+    var page = renderMain(carousel.previousButton(), carousel.nextButton(), carousel);
+
+    var track = page.element("[role=region]");
+    assertThat(track).hasAttribute("data-tessera-carousel");
+    var buttons = page.elements("main > button");
+    assertThat(buttons).hasSize(2);
+    assertThat(buttons.getFirst()).hasAttribute("command", "--tessera-carousel-prev");
+    assertThat(buttons.getLast()).hasAttribute("command", "--tessera-carousel-next");
+    assertThat(page.target(buttons.getFirst(), "commandfor")).isSameAs(track);
+    assertThat(page.target(buttons.getLast(), "commandfor")).isSameAs(track);
+    assertThat(page.scopeBody(track)).doesNotContain("::scroll-button");
+    assertThat(page.elements("script[type=module]")).hasSize(1);
+  }
 }

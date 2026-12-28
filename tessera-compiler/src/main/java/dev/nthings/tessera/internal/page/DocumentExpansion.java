@@ -138,7 +138,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
         bundled -> {
           var name = bundled.script();
           var script = PageScript.fromResource(name, DocumentExpansion.class, name + ".js");
-          return bundled.blocksRendering() ? script.blockingRender() : script;
+          return bundled.blocksRendering() ? script.withBlockingRender() : script;
         });
   }
 }

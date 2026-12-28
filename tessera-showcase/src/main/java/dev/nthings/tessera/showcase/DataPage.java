@@ -101,9 +101,9 @@ final class DataPage {
                                     row(
                                         rowHeader(r.service()),
                                         data(r.region()),
-                                        data(r.latency()).align(NUMERIC),
-                                        data(r.throughput()).align(NUMERIC),
-                                        data(r.availability()).align(NUMERIC)))
+                                        data(r.latency()).withAlign(NUMERIC),
+                                        data(r.throughput()).withAlign(NUMERIC),
+                                        data(r.availability()).withAlign(NUMERIC)))
                                 .toArray(TableGrid.Row[]::new))))
                 .stackBelow(CssLength.rem(36))
                 .stickyHead()
@@ -112,7 +112,7 @@ final class DataPage {
         .code(
             "DataTable.of(\"Service health\", TableGrid.of(",
             "    head(row(columnHeader(\"Service\"), columnHeader(\"Latency\"))),",
-            "    body(row(rowHeader(\"gateway\"), data(\"3.4 ms\").align(NUMERIC)))))",
+            "    body(row(rowHeader(\"gateway\"), data(\"3.4 ms\").withAlign(NUMERIC)))))",
             "    .stackBelow(CssLength.rem(36)).stickyHead().stickyFirstColumn();");
   }
 
@@ -140,17 +140,21 @@ final class DataPage {
                         body(
                             row(sectionHeader("Americas"), LEFT, LEFT, LEFT),
                             row(
-                                rowHeader("Gateway — us-east-1"), data("$12,400").align(NUMERIC),
-                                data("$13,100").align(NUMERIC), data("$25,500").align(NUMERIC)),
+                                rowHeader("Gateway — us-east-1"),
+                                    data("$12,400").withAlign(NUMERIC),
+                                data("$13,100").withAlign(NUMERIC),
+                                    data("$25,500").withAlign(NUMERIC)),
                             row(
-                                rowHeader("Audit — us-west-2"), data("$8,600").align(NUMERIC),
-                                data("$9,200").align(NUMERIC), data("$17,800").align(NUMERIC))),
+                                rowHeader("Audit — us-west-2"), data("$8,600").withAlign(NUMERIC),
+                                data("$9,200").withAlign(NUMERIC),
+                                    data("$17,800").withAlign(NUMERIC))),
                         body(
                             row(sectionHeader("Europe"), LEFT, LEFT, LEFT),
                             row(
                                 rowHeader("Compiler — eu-central-1"),
-                                    data("$10,800").align(NUMERIC),
-                                data("$11,600").align(NUMERIC), data("$22,400").align(NUMERIC)))))
+                                    data("$10,800").withAlign(NUMERIC),
+                                data("$11,600").withAlign(NUMERIC),
+                                    data("$22,400").withAlign(NUMERIC)))))
                 .stickyHead()
                 .stickyFirstColumn()
                 .scopeId("quarterly-spend"))

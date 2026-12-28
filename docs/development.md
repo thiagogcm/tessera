@@ -108,6 +108,7 @@ CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `w
 ## Change policy
 
 - Use records for closed values with a stable set of components. Keep extensible configuration and compilation results in final classes with named factories or compiler-controlled construction. Return immutable snapshots of collections and preserve value equality where callers deduplicate contributions.
+- Name methods that return a changed copy of an immutable configuration object `with*` or `without*`, and read accessors after the property. CSS values, such as `Transition`, and styling choices keep their CSS vocabulary. Fluent methods without the prefix change the builder they are called on.
 - Update implementation, examples, tests, and documentation in the same change whenever public behavior changes.
 - Replace superseded APIs directly; do not leave compatibility shims, deprecated aliases, or parallel legacy paths.
 - Use Conventional Commits for commit messages.

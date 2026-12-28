@@ -134,7 +134,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// One link of a [SearchPalette], added with [SearchPalette#item(String, Item)]. The value is
-  /// immutable: [#description(String)] and [#badge(String)] return a new one.
+  /// immutable: [#withDescription(String)] and [#withBadge(String)] return a new one.
   @CheckReturnValue
   public record Item(
       String href, String title, @Nullable String description, @Nullable String badge) {
@@ -145,12 +145,12 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     }
 
     /// The same link with a secondary `description` line under its title.
-    public Item description(String description) {
+    public Item withDescription(String description) {
       return new Item(href, title, description, badge);
     }
 
     /// The same link with `badge`, such as `New`, shown at its end instead of the arrow.
-    public Item badge(String badge) {
+    public Item withBadge(String badge) {
       return new Item(href, title, description, badge);
     }
   }
@@ -250,7 +250,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// Adds `item` under `group`, for a link with a description or a badge: `item("Guides",
-  /// SearchPalette.Item.of("/install", "Install").description("Set up"))`.
+  /// SearchPalette.Item.of("/install", "Install").withDescription("Set up"))`.
   public SearchPalette item(String group, Item item) {
     groupedItems.computeIfAbsent(group, _ -> new ArrayList<>()).add(item);
     return this;

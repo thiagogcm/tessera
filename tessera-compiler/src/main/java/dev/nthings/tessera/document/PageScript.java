@@ -58,7 +58,7 @@ public final class PageScript {
   /// for `DOMContentLoaded` to read the page's elements. Every other script runs after parsing and
   /// does not delay painting.
   @CheckReturnValue
-  public PageScript blockingRender() {
+  public PageScript withBlockingRender() {
     return new PageScript(id, module, imports, true);
   }
 
@@ -86,7 +86,7 @@ public final class PageScript {
     return imports;
   }
 
-  /// Whether the page waits for this script before it first paints; see [#blockingRender()].
+  /// Whether the page waits for this script before it first paints; see [#withBlockingRender()].
   public boolean blocksRendering() {
     return blocksRendering;
   }

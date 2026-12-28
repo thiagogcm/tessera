@@ -35,7 +35,7 @@ public final class SeoMetadata {
     return new SeoMetadata(null, true, true, true, null, null);
   }
 
-  public SeoMetadata canonicalUrl(URI url) {
+  public SeoMetadata withCanonicalUrl(URI url) {
     if (!("https".equalsIgnoreCase(url.getScheme()) || "http".equalsIgnoreCase(url.getScheme()))
         || url.getHost() == null
         || url.getRawUserInfo() != null
@@ -46,23 +46,23 @@ public final class SeoMetadata {
     return new SeoMetadata(url, index, follow, sitemap, lastModified, social);
   }
 
-  public SeoMetadata noIndex() {
+  public SeoMetadata withNoIndex() {
     return new SeoMetadata(canonicalUrl, false, follow, sitemap, lastModified, social);
   }
 
-  public SeoMetadata noFollow() {
+  public SeoMetadata withNoFollow() {
     return new SeoMetadata(canonicalUrl, index, false, sitemap, lastModified, social);
   }
 
-  public SeoMetadata excludeFromSitemap() {
+  public SeoMetadata withoutSitemap() {
     return new SeoMetadata(canonicalUrl, index, follow, false, lastModified, social);
   }
 
-  public SeoMetadata lastModified(LocalDate date) {
+  public SeoMetadata withLastModified(LocalDate date) {
     return new SeoMetadata(canonicalUrl, index, follow, sitemap, date, social);
   }
 
-  public SeoMetadata social(SocialMeta metadata) {
+  public SeoMetadata withSocial(SocialMeta metadata) {
     return new SeoMetadata(canonicalUrl, index, follow, sitemap, lastModified, metadata);
   }
 

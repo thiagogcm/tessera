@@ -63,15 +63,17 @@ class SiteNavigationTest {
   void pagerAndPaletteFilterIndependently() {
     var routes =
         List.of(
-            site.routes().getFirst().withNavigation(NavigationMetadata.of("Start").group("docs")),
-            site.routes().get(1).withNavigation(NavigationMetadata.of("Other").group("blog")),
+            site.routes()
+                .getFirst()
+                .withNavigation(NavigationMetadata.of("Start").withGroup("docs")),
+            site.routes().get(1).withNavigation(NavigationMetadata.of("Other").withGroup("blog")),
             SiteRoute.of("/hidden", PageDocument.of("Hidden", main()))
-                .withNavigation(NavigationMetadata.of("Hidden").group("docs").hidden())
-                .withSearch(SearchMetadata.of("Find me").category("Docs")),
+                .withNavigation(NavigationMetadata.of("Hidden").withGroup("docs").withHidden())
+                .withSearch(SearchMetadata.of("Find me").withCategory("Docs")),
             site.routes()
                 .getLast()
-                .withNavigation(NavigationMetadata.of("End").group("docs"))
-                .withSearch(SearchMetadata.of("FAQ").excluded()));
+                .withNavigation(NavigationMetadata.of("End").withGroup("docs"))
+                .withSearch(SearchMetadata.of("FAQ").withExcluded()));
     var links = renderMain(SiteNavigation.docPager(routes, PageAddress.of("/"))).elements("nav a");
     assertThat(links)
         .extracting(Element::text)

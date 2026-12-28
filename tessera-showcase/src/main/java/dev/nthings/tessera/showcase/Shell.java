@@ -87,7 +87,8 @@ record Shell(List<Page> pages, Page page) implements DocumentComponent {
             .triggerLabel("Search");
     var quickActions = Dropdown.of("Pages").scopeId("quick-actions");
     for (var p : pages) {
-      search.item("Pages", SearchPalette.Item.of(p.path(), p.navLabel()).description(p.summary()));
+      search.item(
+          "Pages", SearchPalette.Item.of(p.path(), p.navLabel()).withDescription(p.summary()));
       quickActions.item(Dropdown.Item.link(p.path(), p.navLabel()));
       for (var demo : p.demos()) {
         search.item(p.navLabel(), p.sectionHref(demo), demo.title());

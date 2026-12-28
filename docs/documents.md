@@ -114,10 +114,14 @@ the fallback. The ranges are mutually exclusive. Each source preload uses its ow
 Place `SocialMeta` from `dev.nthings.tessera.document.components` in a page or a shared layout to add Open Graph and Twitter card tags to `<head>`:
 
 ```java
-SocialMeta.of(title).description(description).image("/og.png").siteName("nthings.dev").article();
+SocialMeta.of(title)
+    .withDescription(description)
+    .withImage("/og.png")
+    .withSiteName("nthings.dev")
+    .withArticle();
 ```
 
-You can also attach the component through `document.withSeo(SeoMetadata.defaults().social(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
+You can also attach the component through `document.withSeo(SeoMetadata.defaults().withSocial(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 
@@ -133,10 +137,10 @@ DocumentComponent widget =
 
 Each page emits a script ID once. Repeated registrations must have identical source, ordered imports, and timing, or compilation reports `page-script-conflict`. Built-in portable widgets such as `ContentTabs` and `SearchPalette` declare their bundled modules automatically during document compilation; see [Browser support](browser-support.md#component-scripts).
 
-A page script runs after the page is parsed and does not delay painting. For a script that decides how the whole page looks, such as one that restores a saved preference, use `blockingRender()`:
+A page script runs after the page is parsed and does not delay painting. For a script that decides how the whole page looks, such as one that restores a saved preference, use `withBlockingRender()`:
 
 ```java
-context.contributeScript(PageScript.of("text-size", moduleSource).blockingRender());
+context.contributeScript(PageScript.of("text-size", moduleSource).withBlockingRender());
 ```
 
 The page then waits for that script before its first paint. The script can run before the body is parsed, so wait for `DOMContentLoaded` to read elements. Keep it small, and use it rarely: a slow one leaves the page blank.

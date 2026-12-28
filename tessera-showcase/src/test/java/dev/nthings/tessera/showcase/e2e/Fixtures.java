@@ -219,7 +219,8 @@ final class Fixtures {
             .child(Documents.deferred(palette, 10));
     var route =
         SiteRoute.of("/", PageDocument.of("Guide", body))
-            .withSearch(SearchMetadata.of("Guide").category("Docs").keywords(List.of("manual")));
+            .withSearch(
+                SearchMetadata.of("Guide").withCategory("Docs").withKeywords(List.of("manual")));
     return Compiler.forSite().compile(SiteDefinition.of(route));
   }
 
@@ -235,7 +236,8 @@ final class Fixtures {
             .footerContent(span("Search articles"))
             .scopeStyles(scope ->
                 scope.root(style -> style.grid()).part(SearchPalette.RESULT, style -> style.grid()))
-            .item("Guides", SearchPalette.Item.of("#cafe", "Café guide").description("Espresso"))
+            .item(
+                "Guides", SearchPalette.Item.of("#cafe", "Café guide").withDescription("Espresso"))
             .item("Guides", "#tea", "Tea notes");
     var guides =
         SearchPalette.of()

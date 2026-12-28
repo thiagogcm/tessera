@@ -259,14 +259,13 @@ class Api {
   private boolean lookup(String query) throws IOException {
     if (query.isEmpty()) {
       System.out.println(
-          "Try just api TableOfContents, just api Button.styles or just api \"mobile page"
+          "Try just api rules, just api Button.styles or just api \"mobile page"
               + " outline\"");
       TASKS.forEach(t ->
           System.out.println(
               t.example.toLowerCase(Locale.ROOT) + "  " + t.type + "  " + t.command()));
       return true;
     }
-    if (query.equals("empty-content-tabs")) query = "diagnose";
     if (query.equals("Button.onClick")) {
       System.out.println("Button has no onClick. Choose who handles the action.");
       System.out.println(

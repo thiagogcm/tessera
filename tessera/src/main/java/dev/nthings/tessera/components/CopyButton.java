@@ -68,8 +68,8 @@ public final class CopyButton extends BuiltinComponent
     return this;
   }
 
-  /// Sets the live-region status message announced after copying fails. Defaults to
-  /// `"Copy failed"`.
+  /// Sets the live-region status message announced after copying fails. Defaults to `"Copy
+  /// failed"`.
   public CopyButton failedLabel(String failedLabel) {
     this.failedLabel = failedLabel;
     return this;

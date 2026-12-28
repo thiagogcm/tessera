@@ -19,10 +19,10 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transition;
 
 /// Header that stays at the top of the viewport while the page scrolls. Once it is stuck, its
-/// surface turns translucent, blurs what is behind it and casts a shadow. Browsers with scroll-state
-/// container queries use `scroll-state(stuck: top)`; engines without it (such as Firefox) fall back
-/// to a scroll-driven animation over the first `24px` of document scroll. Create one with
-/// [#of(IntoElement)]; the content is placed inside a `<header>` element.
+/// surface turns translucent, blurs what is behind it and casts a shadow. Browsers with
+/// scroll-state container queries use `scroll-state(stuck: top)`; engines without it (such as
+/// Firefox) fall back to a scroll-driven animation over the first `24px` of document scroll. Create
+/// one with [#of(IntoElement)]; the content is placed inside a `<header>` element.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `sticky-header-<n>`.
 public final class StickyHeader extends BuiltinScope<StickyHeader> {
@@ -38,7 +38,8 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
   private static final CssColor STUCK_BG = Tokens.SURFACE_CARD.mixTransparent(88);
   private static final CssFilter STUCK_BLUR = CssFilter.blur(CssLength.px(12));
   private static final Shadow STUCK_SHADOW =
-      Shadow.drop(CssLength.px(6), CssLength.px(20), CssLength.px(-4), CssColor.oklch(0, 0, 0, 0.14));
+      Shadow.drop(
+          CssLength.px(6), CssLength.px(20), CssLength.px(-4), CssColor.oklch(0, 0, 0, 0.14));
 
   private final Element content;
 

@@ -131,6 +131,11 @@ public final class TagElement
     return this;
   }
 
+  /// Sets the multiple select’s reset defaults. Pass no values for an empty selection.
+  public TagElement initialSelectedValues(String... values) {
+    return initialSelectedValues(List.of(values));
+  }
+
   /// Sets the initial selection and native form-reset default of a multiple select. Each matching
   /// option starts selected. Leave the options' generic `selected` attributes unset.
   public TagElement initialSelectedValues(List<String> values) {

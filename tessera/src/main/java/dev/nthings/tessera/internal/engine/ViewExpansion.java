@@ -298,7 +298,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                   "callback-failure",
                   phase + " callback failed: " + failure.getMessage(),
                   "Correct the callback before expanding again.",
-                  context.location())));
+                  context.location(),
+                  null)));
       throw failure;
     }
   }
@@ -346,13 +347,13 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     attrs.putAll(element.attributes);
     var placedBy = context.location();
     var source = element.source != null ? element.source : placedBy.source();
-    var location = new Location(placedBy.components(), tagName.tagName(), null, source);
+    var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
     var refs = element.refs;
     if (!refs.isEmpty()) {
-      domId = state.bind(refs, context.idScope(), location);
+      location = state.bind(refs, context.idScope(), location);
+      domId = Objects.requireNonNull(location.domId());
       attrs.put("id", domId);
-      location = ViewState.withDomId(location, domId);
     }
     validateNamespace(tagName, context.namespace(), location);
 

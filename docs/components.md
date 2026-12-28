@@ -2,7 +2,7 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core` and `dev.nthings.tessera.components` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md).
+For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `just api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
@@ -36,6 +36,7 @@ Content in Tessera belongs to three compile-time placement families: portable, d
 | --- | --- | --- | --- | --- |
 | `Component` | `core` | `ViewContext` | Any `IntoElement` | Portable composition in the caller's identity scope |
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
+| `ScopedComponent<C>` | `components` | `ViewContext` | One `TagElement` host | Fluent portable builder with typed defaults and caller overrides |
 | `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
 | `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
 | `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
@@ -77,7 +78,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
 `Scope.expand(ViewContext)` returns the scope's single `TagElement` host. Expansion stamps `data-scope` and `data-scope-id` directly onto that host without inserting an extra `<div>`. Author the exact HTML tag the parent content model expects, such as `<ul>` for a list scope or `<tr>` for a table row. Place nested scopes inside the host; each keeps its own markers, and outer scope styles stop at nested scopes.
 
-- `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. Override it on anonymous implementations to avoid `unstable-scope-name`.
+- `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. The compiler appends a content hash suffix to `data-scope` (such as `metric-card-<hash>`), so target `data-scope-id` (or `[data-scope^="metric-card-"]`) in tests and selectors. Override `scopeName()` on anonymous implementations to avoid `unstable-scope-name`.
 - `scopeId()` names an instance inside its enclosing scope. The default (`null`) generates `<scopeName>-<n>` in encounter order. Supply an explicit ID when links must stay stable or when the scope contains [keyed items](#key-list-items-that-move).
 - `ViewContext.state(StateKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
 - `ViewContext.report(rule, message, fix)` records a located diagnostic that fails the expansion.
@@ -156,7 +157,7 @@ To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, .
 `Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
 
 ```java
-Breadcrumbs.of(List.of(new Link("/", "Home"), new Link("/guide", "Guide")))
+Breadcrumbs.of(new Link("/", "Home"), new Link("/guide", "Guide"))
     .scopeStyles(s -> s
         .part(Breadcrumbs.SEPARATOR, mark -> mark.content(CssContent.decorative("›")))
         .part(Breadcrumbs.CURRENT, link -> link.fontWeight(700)));
@@ -202,6 +203,24 @@ The base runs first, followed by the selected variant, size and exact combinatio
 
 Use `defaults()`, `forVariant(value)` or `forSize(value)` to use one or both defaults. Apply the resolved block with `scopeStyles`, or with `scope.styles(block)` inside a media or container query. Only applied choices contribute CSS.
 
+Derive a second recipe when a section of the site needs different defaults. A part's
+`styles` method turns a declaration block into a reusable treatment of that part.
+Java infers its component owner, so a tab preset cannot accidentally style a code block.
+
+```java
+var compact = tabs.withDefaults(Treatment.PILL, Size.SM)
+    .base(ContentTabs.TAB.styles(t -> t.fontWeight(550)));
+var emphasis = ContentTabs.SELECTED_TAB.styles(t -> t.fontWeight(800));
+var tools = ContentTabs.of("Tools")
+    .scopeStyles(compact.defaults())
+    .scopeStyles(emphasis);
+```
+
+`base` extends the original base before the variant, size and combination, even when called
+last. `withDefaults` also changes the omitted choice in `forSize` and `forVariant`. Neither
+operation changes `tabs`. For a local override, apply a second block to the same part after
+the recipe. CSS specificity still governs different selectors.
+
 For a single element, use `StyleRecipe.element`. `Button` and `Badge` implement `Styled`, so the same blocks and fluent properties work on both controls and ordinary elements. Controls run style callbacks when configured and merge the declarations after their built-in styles. These choices control your own declarations independently of a button's built-in size and variant. Use `unstyled()` on a button to start from its native appearance.
 
 ```java
@@ -210,6 +229,43 @@ var controls = StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.fontWeight(6
     .size(Size.SM, s -> s.p(Tokens.SPACE_2));
 var save = Button.of("Save").unstyled().styles(controls.forSize(Size.SM));
 ```
+
+### Build a component with caller overrides
+
+Extend `ScopedComponent<C>` for a fluent component with the same `scopeId`, `scopeStyles`,
+`onlyIf`, `ifPresent` and `unstyled` calls as a customizable built-in. Use a named class so
+Tessera can derive a stable scope name. Return `this` from `self()` to keep fluent calls typed.
+
+```java
+public final class Status extends ScopedComponent<Status> {
+  public static final ComponentPart<Status> TEXT =
+      ComponentPart.of(Status.class, ":scope > span");
+
+  @Override public Status self() { return this; }
+
+  @Override protected TagElement buildHost(ViewContext context) {
+    return Elements.div(Elements.span("Ready"));
+  }
+
+  @Override protected void defaultStyles(ComponentStyle<Status> styles) {
+    styles.part(TEXT, t -> t.fontWeight(500));
+  }
+}
+```
+
+Keep required markup, semantics and behavior in `buildHost`. Tessera calls it for every
+placement and uses the returned tag as the host. Put optional presentation in
+`defaultStyles`. The component applies caller blocks in registration order after defaults.
+
+```java
+var emphasis = Status.TEXT.styles(t -> t.fontWeight(700));
+var ready = new Status().scopeId("sync").scopeStyles(emphasis);
+var minimal = new Status().scopeStyles(emphasis).unstyled();
+```
+
+Both labels use weight 700. The second instance skips the default block entirely.
+Run `just api "design system"` or `just check-example metric` for a
+[complete component with variants and sizes](../examples/static/example/Metric.java).
 
 ### Publish parts on your own component
 
@@ -284,6 +340,22 @@ Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalett
 
 `resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
+## Style a field and its select
+
+`Field` owns `LABEL`, `HINT` and `ERROR`. A nested `Select` keeps its own scope ID and
+styles when wrapped in a field. Apply the option preset to the select before passing it
+to the field. `PICKER`, `ICON` and `CHECKMARK` target customizable select pseudo-elements
+in browsers that support them.
+
+```java
+var region = Select.of("region")
+    .option("br", "Brazil").option("ca", "Canada")
+    .scopeStyles(Select.OPTION.styles(s -> s.fontWeight(550)));
+var field = Field.of("Region", region)
+    .hint("Where you live")
+    .scopeStyles(Field.LABEL.styles(s -> s.fontWeight(700)));
+```
+
 ## Set form defaults
 
 Declare initial form state directly on portable controls. Static pages emit matching HTML defaults, browser roots initialize native defaults on first mount, and native form reset returns each control to those defaults.
@@ -297,7 +369,7 @@ var region =
 var languages =
     Elements.select()
         .boolAttr("multiple")
-        .initialSelectedValues(List.of("en", "pt"))
+        .initialSelectedValues("en", "pt")
         .children(Elements.option("en", "English"), Elements.option("pt", "Portuguese"));
 ```
 

@@ -12,6 +12,7 @@ import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
+import java.util.ArrayList;
 import java.util.List;
 
 /// Breadcrumb trail, first link to last, rendered as a `<nav>` around an ordered list. Create one
@@ -49,6 +50,14 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
       throw new IllegalArgumentException("Breadcrumbs requires at least 1 link");
     }
     this.links = links;
+  }
+
+  /// Creates a trail with at least one link. The last link marks the current page.
+  public static Breadcrumbs of(Link first, Link... rest) {
+    var links = new ArrayList<Link>(rest.length + 1);
+    links.add(first);
+    java.util.Collections.addAll(links, rest);
+    return of(links);
   }
 
   /// Creates a trail of `links`, first to last. Throws IllegalArgumentException if none are given.

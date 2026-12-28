@@ -80,6 +80,20 @@ final class CssCollection extends CssAccess {
   }
 
   @Override
+  public String embeddedTheme(Theme theme) {
+    var sink = new CssSink.Text();
+    new Declarations().theme(theme).writeBody(sink);
+    return sink.toString();
+  }
+
+  @Override
+  public String darkTokens(Theme theme) {
+    var css = new StringBuilder();
+    theme.darkDeclarations().forEach(declaration -> css.append(declaration).append(';'));
+    return css.toString();
+  }
+
+  @Override
   public void writeLiveShape(
       Declarations live, Declarations into, Map<String, String> values, Consumer<String> register) {
     live.writeLiveShape(into, values, register);

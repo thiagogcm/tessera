@@ -37,8 +37,11 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Container;
+import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Spring;
 import dev.nthings.tessera.css.State;
@@ -344,6 +347,35 @@ class BackendParityTest {
     @Override
     public TagElement expand(ViewContext context) {
       return p().text("Inside");
+    }
+  }
+
+  @Test
+  void liveThemeKeepsBothBranchesWithoutAnInlineOverride() {
+    var art = new DesignToken.Image("art", CssImage.none());
+    var theme =
+        Theme.defaults().with(art, CssImage.lightDark(CssImage.none(), CssImage.url("/night.jpg")));
+    var tree = render(div().live(style -> style.theme(theme)));
+    var tag = (LinkedNode.Tag<?>) tree.roots().getFirst();
+    assertThat(tag.liveProperties())
+        .doesNotContainKey("--art")
+        .containsEntry("--tl-light--art", "none")
+        .containsKey("--tl-dark--art");
+    assertThat(String.join("", styleRules(tree)))
+        .contains("--art:var(--tl-light--art)", "--art:var(--tl-dark--art)");
+    assertThat(StyleSheet.themeKey(theme))
+        .isNotEqualTo(StyleSheet.themeKey(theme.with(art, CssImage.none())));
+  }
+
+  @Test
+  void colorSchemeBelongsToEachMount() {
+    var light = Theme.defaults().withColorScheme(ColorScheme.LIGHT);
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    assertThat(StyleSheet.themeKey(light)).isNotEqualTo(StyleSheet.themeKey(dark));
+    for (var theme : List.of(light, dark)) {
+      var css = String.join("", StyleSheet.embeddedBaseRules(theme));
+      var selector = "[" + StyleSheet.THEME_ATTRIBUTE + "=\"" + StyleSheet.themeKey(theme) + "\"]";
+      assertThat(css).contains(selector + "{color-scheme:" + theme.colorScheme().toCss());
     }
   }
 }

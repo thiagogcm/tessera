@@ -64,6 +64,12 @@ class Api {
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
                   + " with multiple parts, see just api tabs."),
           new Task(
+              "Responsive",
+              "StyleRecipe",
+              "responsive breakpoints container recipe presets compose scopeblock",
+              "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
+                  + " document rules with ScopeBlock.andThen."),
+          new Task(
               "Rail",
               "DocLayout",
               "rail sidebar doclayout",
@@ -105,6 +111,12 @@ class Api {
               "Use PageTree for structure, explainStyles for Java writes and BrowserStyles for"
                   + " computed values. Open target/inspect-example.html after running the check."),
           new Task(
+              "Metric",
+              "ScopedComponent",
+              "metric design system defaults overrides variants scopedcomponent builder",
+              "Extend ScopedComponent for a fluent builder. Put optional presentation in"
+                  + " defaultStyles and apply caller overrides with scopeStyles."),
+          new Task(
               "Notice",
               "ComponentPart",
               "notice custom publish",
@@ -115,7 +127,19 @@ class Api {
               "ContentTabs",
               "tabs tab selected part parts owner",
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
-                  + " SELECTED_TAB."));
+                  + " SELECTED_TAB."),
+          new Task(
+              "Site",
+              "SiteDefinition",
+              "site route routes link links pages navigation multipage",
+              "Give each page a route. Compile the site together so the compiler checks local"
+                  + " links across pages."),
+          new Task(
+              "Form",
+              "Field",
+              "form field select label hint validation invalid",
+              "Wrap Select in Field to connect the control, label and hint. Use validation for"
+                  + " a server error or error for browser validation."));
 
   private final JavacTask javac;
   private final Map<String, TypeElement> types = new TreeMap<>();
@@ -156,10 +180,19 @@ class Api {
         .toList();
   }
 
+  // Show extension hooks declared by public abstract classes, excluding inherited internals.
+  private static boolean visible(TypeElement type, Element member) {
+    return member.getModifiers().contains(Modifier.PUBLIC)
+        || (member.getModifiers().contains(Modifier.PROTECTED)
+            && member.getEnclosingElement().equals(type)
+            && type.getModifiers().contains(Modifier.ABSTRACT));
+  }
+
   private String signature(DeclaredType owner, Element member) {
     var type = javac.getTypes().asMemberOf(owner, member);
     var name = member.getSimpleName().toString();
-    var prefix = member.getModifiers().contains(Modifier.STATIC) ? "static " : "";
+    var prefix = member.getModifiers().contains(Modifier.PROTECTED) ? "protected " : "";
+    if (member.getModifiers().contains(Modifier.STATIC)) prefix += "static ";
     if (member instanceof ExecutableElement method && type instanceof ExecutableType call) {
       var parameters =
           call.getParameterTypes().stream().map(Object::toString).collect(Collectors.joining(", "));
@@ -185,16 +218,42 @@ class Api {
     return prefix + type + " " + name;
   }
 
+  private List<? extends Element> members(TypeElement type) {
+    return javac.getElements().getAllMembers(type).stream()
+        .filter(m -> visible(type, m))
+        .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
+        .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
+        .toList();
+  }
+
+  private static boolean matchesMember(Element element, String pattern) {
+    var name = element.getSimpleName();
+    return pattern.endsWith("*")
+        ? name.toString().startsWith(pattern.substring(0, pattern.length() - 1))
+        : name.contentEquals(pattern);
+  }
+
+  private boolean owners(String member) {
+    if (!javax.lang.model.SourceVersion.isIdentifier(member)) {
+      System.err.println("Use an exact member name, e.g. just api '*.scopeStyles'");
+      return false;
+    }
+    var owners = types.values().stream()
+        .filter(type -> members(type).stream().anyMatch(m -> m.getSimpleName().contentEquals(member)))
+        .toList();
+    if (owners.isEmpty()) {
+      System.err.println("No accessible member named " + member);
+      return false;
+    }
+    owners.forEach(type -> System.out.println("just api " + type.getQualifiedName() + "." + member));
+    return true;
+  }
+
   private boolean describe(TypeElement type, String member) {
     var elements = javac.getElements();
     System.out.println("import " + type.getQualifiedName() + ";");
     System.out.println("requires " + elements.getModuleOf(type).getQualifiedName() + ";");
-    var members =
-        elements.getAllMembers(type).stream()
-            .filter(m -> m.getModifiers().contains(Modifier.PUBLIC))
-            .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
-            .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
-            .toList();
+    var members = members(type);
     if (member.isEmpty()) {
       var names =
           members.stream().map(m -> m.getSimpleName().toString()).distinct().sorted().toList();
@@ -202,11 +261,14 @@ class Api {
           "Members  "
               + String.join(", ", names.stream().limit(28).toList())
               + (names.size() > 28 ? " ... (" + names.size() + " total)" : ""));
+      if (names.size() > 28) {
+        System.out.println("All signatures  just api '" + type.getQualifiedName() + ".*'");
+      }
       return true;
     }
     var signatures =
         members.stream()
-            .filter(m -> m.getSimpleName().contentEquals(member))
+            .filter(m -> matchesMember(m, member))
             .map(m -> signature((DeclaredType) type.asType(), m))
             .distinct()
             .sorted()
@@ -222,7 +284,7 @@ class Api {
               .limit(5)
               .toList();
       System.err.println(
-          "No public "
+          "No accessible "
               + type.getSimpleName()
               + "."
               + member
@@ -238,14 +300,14 @@ class Api {
   private boolean lookup(String query) throws IOException {
     if (query.isEmpty()) {
       System.out.println(
-          "Try just api TableOfContents, just api Button.styles or just api \"mobile page"
+          "Try just api rules, just api Button.styles or just api \"mobile page"
               + " outline\"");
+      System.out.println("Search  just api 'Button.st*', just api 'Button.*' or just api '*.scopeStyles'");
       TASKS.forEach(t ->
           System.out.println(
               t.example.toLowerCase(Locale.ROOT) + "  " + t.type + "  " + t.command()));
       return true;
     }
-    if (query.equals("empty-content-tabs")) query = "diagnose";
     if (query.equals("Button.onClick")) {
       System.out.println("Button has no onClick. Choose who handles the action.");
       System.out.println(
@@ -254,12 +316,21 @@ class Api {
           "For Java use LiveElement.of(button).onClick(root.update(change)). See just api counter");
       return true;
     }
+    if (query.startsWith("*.")) return owners(query.substring(2));
     String member = "";
     var candidates = matches(query);
     int dot = query.lastIndexOf('.');
     if (candidates.isEmpty() && dot > 0 && dot < query.length() - 1) {
       candidates = matches(query.substring(0, dot));
       member = query.substring(dot + 1);
+    }
+    if (candidates.size() > 1 && !member.isEmpty()) {
+      var target = member;
+      var owning =
+          candidates.stream()
+              .filter(type -> members(type).stream().anyMatch(m -> matchesMember(m, target)))
+              .toList();
+      if (!owning.isEmpty()) candidates = owning;
     }
     if (candidates.size() > 1) {
       System.err.println("Use a qualified name.");

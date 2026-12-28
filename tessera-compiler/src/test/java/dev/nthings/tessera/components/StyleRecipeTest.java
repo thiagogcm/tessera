@@ -22,6 +22,73 @@ class StyleRecipeTest {
   }
 
   @Test
+  void derivedDefaultsKeepBothAxesAndRunBaseExtensionsBeforeSpecificRules() {
+    var calls = new java.util.ArrayList<String>();
+    var original =
+        StyleRecipe.element(Look.PLAIN, Size.MD, s -> calls.add("base"))
+            .variant(Look.PILL, s -> calls.add("pill"))
+            .size(Size.SM, s -> calls.add("small"))
+            .combination(Look.PILL, Size.SM, s -> calls.add("both"));
+    var compact =
+        original
+            .withDefaults(Look.PILL, Size.SM)
+            .base(s -> calls.add("first"))
+            .base(s -> calls.add("second"));
+    assertThat(calls).isEmpty();
+    p("A").styles(original.defaults());
+    p("B").styles(compact.defaults());
+    p("C").styles(compact.forVariant(Look.PLAIN));
+    p("D").styles(compact.forSize(Size.LG));
+    p("E").styles(compact.resolve(Look.PLAIN, Size.MD));
+    assertThat(calls)
+        .containsExactly(
+            "base", "base", "first", "second", "pill", "small", "both", "base", "first", "second",
+            "small", "base", "first", "second", "pill", "base", "first", "second");
+  }
+
+  @Test
+  void partPresetsKeepTheOwnerAndLocalOverridesWinOnTheSameSelector() {
+    var label = ContentTabs.TAB.styles(t -> t.fontWeight(450));
+    var compact =
+        StyleRecipe.component(ContentTabs.class, Look.PLAIN, Size.MD, label)
+            .size(Size.SM, ContentTabs.TAB.styles(t -> t.fontWeight(650)))
+            .withDefaults(Look.PILL, Size.SM)
+            .base(ContentTabs.TAB.styles(t -> t.fontWeight(500)));
+    var page =
+        renderMain(
+            tabs("one").scopeStyles(compact.defaults()),
+            tabs("two")
+                .scopeStyles(compact.defaults())
+                .scopeStyles(ContentTabs.TAB.styles(t -> t.fontWeight(750))));
+    assertThat(page.scopeBody(page.element("[data-scope-id=one]")))
+        .contains("font-weight:650")
+        .doesNotContain("font-weight:500");
+    assertThat(page.scopeBody(page.element("[data-scope-id=two]")))
+        .contains("font-weight:750")
+        .doesNotContain("font-weight:650");
+  }
+
+  @Test
+  void conditionalRefinementsRetainTheComponentType() {
+    var page =
+        renderMain(
+            tabs("mail")
+                .scopeStyles(s ->
+                    s.onlyIf(
+                            false,
+                            _ -> {
+                              throw new AssertionError();
+                            })
+                        .ifPresent(
+                            CssLength.px(17),
+                            (view, gap) -> view.part(ContentTabs.TAB, b -> b.gap(gap))))
+                .scopeStyles(s ->
+                    s.onlyIf(true, view -> view.part(ContentTabs.TAB, b -> b.fontWeight(750)))));
+    assertThat(page.scopeBody(page.element("[data-scope-id=mail]")))
+        .contains("17px", "font-weight:750");
+  }
+
+  @Test
   void choicesComposeInLayerOrderWithoutChangingEarlierRecipes() {
     var base =
         StyleRecipe.component(

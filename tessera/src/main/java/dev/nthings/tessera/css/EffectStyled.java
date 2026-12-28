@@ -39,6 +39,16 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.TRANSFORM, transform);
   }
 
+  /// `transform-origin` using a keyword anchor such as [TransformOrigin#RIGHT].
+  default SELF transformOrigin(TransformOrigin origin) {
+    return put(this, CssProperty.TRANSFORM_ORIGIN, origin);
+  }
+
+  /// `transform-origin` using horizontal and vertical lengths or percentages.
+  default SELF transformOrigin(CssLength x, CssLength y) {
+    return put(this, CssProperty.TRANSFORM_ORIGIN, x.toCss() + " " + y.toCss());
+  }
+
   /// Uses the independent `translate` property, not `transform`.
   default SELF translate(Translation translation) {
     return put(this, CssProperty.TRANSLATE, translation);

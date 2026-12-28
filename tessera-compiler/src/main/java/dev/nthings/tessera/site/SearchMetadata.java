@@ -41,6 +41,12 @@ public final class SearchMetadata {
     return new SearchMetadata(title, description, name, keywords, included);
   }
 
+  /// Replaces the search terms in order. Pass no terms to clear the list.
+  public SearchMetadata withKeywords(String... terms) {
+    return withKeywords(List.of(terms));
+  }
+
+  /// Replaces the search terms with a snapshot of the supplied list.
   public SearchMetadata withKeywords(List<String> terms) {
     return new SearchMetadata(title, description, category, terms, included);
   }

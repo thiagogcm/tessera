@@ -40,6 +40,12 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Diagnose",
+              "CompilationException",
+              "diagnose diagnostic diagnostics validation error",
+              "Print Diagnostic.format() for the rule, source location and fix. Build the page"
+                  + " inside SourceTracking.run to include Java line numbers."),
+          new Task(
               "Listing",
               "CodeControls",
               "listing copy clipboard wrap codeblock",
@@ -71,7 +77,7 @@ class Api {
           new Task(
               "Outline",
               "TableOfContents",
-              "outline toc contents collapsible headings",
+              "outline toc contents collapsible headings parent placement intoelement",
               "Wrap the nearest host with DocumentElement.of. Sections register their links during"
                   + " layout."),
           new Task(
@@ -83,20 +89,21 @@ class Api {
           new Task(
               "Counter",
               "LiveElement",
-              "counter live callback click onclick interaction",
+              "counter live callback click onclick interaction backend",
               "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
                   + " a change."),
           new Task(
               "Metadata",
               "SearchMetadata",
-              "search metadata category keywords",
-              "Keep the copy returned by withCategory and attach it with SiteRoute.withSearch."),
+              "search metadata category keywords fetched indexed authored",
+              "Attach the copy from withCategory with SiteRoute.withSearch. Style authored and"
+                  + " indexed links independently."),
           new Task(
               "Inspect",
               "PageTree",
-              "inspect explain trace source tree",
-              "Enable source tracking around both construction and inspection to capture the Java"
-                  + " call site."),
+              "inspect explain trace source tree computed cascade",
+              "Use PageTree for structure, explainStyles for Java writes and BrowserStyles for"
+                  + " computed values. Open target/inspect-example.html after running the check."),
           new Task(
               "Notice",
               "ComponentPart",
@@ -106,7 +113,7 @@ class Api {
           new Task(
               "Tabs",
               "ContentTabs",
-              "tabs tab selected parts",
+              "tabs tab selected part parts owner",
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
                   + " SELECTED_TAB."));
 
@@ -231,6 +238,7 @@ class Api {
               t.example.toLowerCase(Locale.ROOT) + "  " + t.type + "  " + t.command()));
       return true;
     }
+    if (query.equals("empty-content-tabs")) query = "diagnose";
     if (query.equals("Button.onClick")) {
       System.out.println("Button has no onClick. Choose who handles the action.");
       System.out.println(

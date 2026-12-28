@@ -9,7 +9,8 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java)       | `just check-example trail`    |
 | Open a drawer with a native button command                      | [Menu](static/example/Menu.java)         | `just check-example menu`     |
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
-| Print the page tree with Java source locations                  | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
+| Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `just check-example diagnose` |
+| Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `just check-example listing`  |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |
@@ -32,6 +33,17 @@ The first command lists the available tasks. A task query prints the checked exa
 Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 
 The first lookup compiles the four libraries with Maven. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
+
+## Find a fix
+
+| Symptom                                            | Command                       | What to look for                                                                                                |
+| -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Java rejects a parent, part owner or event handler | `just check-example rejected` | The file and line of each rejected call, a valid replacement and a lookup command                               |
+| Tessera reports `empty-content-tabs`               | `just api empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
+| A fetched search link ignores a result slot        | `just api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
+| A style loses in the browser                       | `just check-example inspect`  | Compare the tree from `PageTree.of` and the declaration history from `explainStyles` with the computed value    |
+
+For the last check, open the generated `target/inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
 
 ## Choose a parent and a backend
 

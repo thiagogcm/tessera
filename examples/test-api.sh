@@ -20,6 +20,12 @@ check() {
   echo "PASS lookup $query"
 }
 
+check 0 'fetched results' 'SearchPalette.INDEXED_RESULT' 'SearchPalette.AUTHORED_RESULT'
+check 0 'wrong parent' 'DocumentElement.of' 'just check-example outline'
+check 0 'wrong part owner' 'ContentTabs.SELECTED_TAB' 'just check-example tabs'
+check 0 'live backend' 'LiveElement.of' 'just check-example counter'
+check 0 'empty-content-tabs' 'diagnostic.format()' 'just check-example diagnose'
+check 0 'computed style' 'BrowserStyles.script()' 'explainStyles' 'just check-example inspect'
 check 0 'mobile page outline' 'just check-example outline' 'TableOfContents.of("On this page")'
 check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElement.of'
 check 0 'breadcrumb separator' 'just check-example trail' 'Breadcrumbs.SEPARATOR'

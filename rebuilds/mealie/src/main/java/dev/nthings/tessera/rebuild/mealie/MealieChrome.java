@@ -22,16 +22,20 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
+import dev.nthings.tessera.css.ScrollTimeline;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
@@ -282,8 +286,13 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .p(CssLength.px(8))
             .cursor(Cursor.POINTER)
             .child(MealieUi.closeIcon());
+    var menu = ScrollTimeline.named("drawer");
+    var divider = Keyframes.named("drawer-divider")
+        .start(s -> s.shadow(Shadow.inset(CssLength.px(-1), CssLength.zero(), CssColor.transparent())))
+        .end(s -> s.shadow(Shadow.inset(CssLength.px(-1), CssLength.zero(), Tokens.BORDER_SUBTLE)));
     var brand =
         div()
+            .animation(Animation.scrollProgress(divider, menu).range(0, 8).fill(Animation.Fill.BOTH))
             .flex()
             .itemsCenter()
             .gap(CssLength.px(4))
@@ -361,14 +370,17 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             Shadow.drop(CssLength.px(4), CssLength.px(10), CssColor.srgb(0x000000, 0.2)),
             Shadow.drop(
                 CssLength.zero(), CssLength.px(1), CssLength.zero(), CssColor.srgb(0x000000, 0.35)))
-        .child(
-            div()
-                .flex()
-                .flexCol()
-                .blockSize(CssLength.pct(100))
+        .timelineScope(menu)
+        .child(div()
+            .flex()
+            .flexCol()
+            .blockSize(CssLength.pct(100))
+            .child(brand)
+            .child(div()
+                .scrollTimeline(menu, TimelineAxis.BLOCK)
                 .overflowY(Overflow.AUTO)
                 .scrollbarColor(MealieTheme.ORANGE, CssColor.transparent())
-                .children(brand, source, links));
+                .children(source, links)));
   }
 
   private static TagElement mobileGroup(

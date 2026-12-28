@@ -26,7 +26,8 @@ final class MealieTheme {
   static final CssLength CONTENT = CssLength.px(1220);
 
 
-  static final Typography DISPLAY = Typography.empty().size(CssLength.px(48)).weight(700).lineHeight(1);
+  static final Typography DISPLAY =
+      Typography.empty().size(CssLength.px(48)).weight(700).tracking(CssLength.em(-0.025)).lineHeight(1);
   static final Typography HEADING = Typography.empty().lineHeight(1.25).size(CssLength.px(30)).weight(600);
   static final Typography CARD_TITLE = HEADING.size(CssLength.px(18));
   static final Typography HIGHLIGHT = HEADING.size(CssLength.px(27)).lineHeight(1.25);

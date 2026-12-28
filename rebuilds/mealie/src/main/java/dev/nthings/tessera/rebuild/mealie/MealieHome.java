@@ -124,7 +124,7 @@ final class MealieHome {
                         .styles(Layout.center(MealieTheme.CONTENT))
                         .px(CssLength.px(24))
                         .grid()
-                        .gap(CssLength.px(52))
+                        .gap(CssLength.px(50))
                         .itemsCenter()
                         .on(
                             WIDTHS.only(Width.DESKTOP),
@@ -132,7 +132,7 @@ final class MealieHome {
                                 s.gridColumns(
                                     TrackList.of(
                                         GridTrack.flexible(),
-                                        CssLength.pct(51))))
+                                        CssLength.pct(51.2))))
                         .child(copy))
                 .child(HeroImage.of(shot)));
   }
@@ -540,7 +540,7 @@ final class MealieHome {
         .child(
             p().textColor(Tokens.TEXT_MUTED)
                 .fontSize(CssLength.px(16)).lineHeight(1.65)
-                .maxInlineSize(CssLength.px(672))
+                .maxInlineSize(CssLength.px(840))
                 .text(summary));
   }
 }

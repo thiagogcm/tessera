@@ -31,6 +31,7 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
@@ -54,10 +55,6 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .index("/search-index.json")
             .placeholder("Search")
             .triggerLabel("Search")
-            .triggerContent(label -> span()
-                .inlineFlex().itemsCenter().gap(CssLength.px(14))
-                .children(Icon.stroked(20, Icon.circle(10, 10, 6.5), Icon.line(15, 15, 21, 21)),
-                    span(label)))
             .item("Pages", "/", "Home")
             .item("Pages", MealieNav.INTRO, "Introduction")
             .item("Introduction", MealieNav.INTRO + "#key-features", "Key Features")
@@ -99,7 +96,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                 .maxInlineSize(MealieTheme.GRID)
                 .mx(CssLength.auto())
                 .px(CssLength.px(16))
-                .py(CssLength.px(14))
+                .py(CssLength.px(12))
                 .flex()
                 .justifyCenter()
                 .child(
@@ -109,15 +106,26 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                                 + " Mealie")
                         .textColor(MealieTheme.WHITE)
                         .fontWeight(700)
-                        .fontSize(CssLength.px(14))
+                        .fontSize(CssLength.px(14)).lineHeight(1.8)
+                        .child(Icon.stroked(12, Icon.path("M9 4H4v16h16v-5M13 4h7v7M20 4L10 14"))
+                            .ms(CssLength.px(4)).textColor(MealieTheme.ORANGE))
                         .textDecorationNone()
                         .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE).underline())));
   }
 
+  // Darken the orange behind the white glyphs to keep icon contrast above 3:1.
+  private static final StyleBlock TOOL = s -> s
+      .inlineSize(CssLength.px(40)).blockSize(CssLength.px(40))
+      .fontSize(CssLength.px(18)).textColor(MealieTheme.WHITE)
+      .border(Border.none()).rounded(Tokens.RADIUS_FULL)
+      .bg(CssColor.srgb(0, 0.10)).cursor(Cursor.POINTER)
+      .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.bg(CssColor.srgb(0, 0.2)))
+      .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(MealieTheme.ORANGE_DARK));
+
   private static TagElement topBar(SearchPalette search, ElementRef navDialog) {
     var menu =
         Button.icon("Navigation", MealieUi.menuIcon())
-            .command(navDialog, BuiltinCommand.SHOW_MODAL);
+            .command(navDialog, BuiltinCommand.SHOW_MODAL).toTagElement().styles(TOOL);
     return header()
         .bg(MealieTheme.ORANGE)
         .textColor(MealieTheme.WHITE)
@@ -136,11 +144,12 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .child(menu),
                     a("/")
                         .ariaLabel("Mealie")
-                        .p(CssLength.px(8))
-                        .m(CssLength.px(4))
+                        .px(CssLength.px(8))
+                        .py(CssLength.px(4))
+                        .mx(CssLength.px(4))
                         .flex()
                         .itemsCenter()
-                        .gap(CssLength.px(10))
+                        .gap(CssLength.px(20))
                         .textColor(MealieTheme.WHITE)
                         .textDecorationNone()
                         .children(
@@ -153,29 +162,19 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .unstyled()
                         .scopeStyles(scope -> scope.part(ColorSchemeToggle.CONTROL, control -> control
                             .inlineFlex().itemsCenter().justifyCenter()
-                            .inlineSize(CssLength.px(40)).blockSize(CssLength.px(40))
-                            .fontSize(CssLength.px(20)).textColor(CssColor.srgb(0x221509))
-                            .border(Border.none()).rounded(Tokens.RADIUS_FULL)
-                            .bg(CssColor.transparent()).cursor(Cursor.POINTER)
-                            .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
-                                hover -> hover.bg(CssColor.srgb(0, 0.08)))
-                            .on(State.FOCUS_VISIBLE, focus ->
-                                focus.focusRing(CssColor.srgb(0x221509))))),
+                            .styles(TOOL))),
                     div()
                         .on(CHROME.atLeast(CssLength.px(960)), s -> s.hidden())
                         .child(
                             search
-                                .triggerIcon()
-                                .textColor(CssColor.srgb(0x221509))
-                                .bg(CssColor.transparent())
-                                .border(Border.none())),
+                                .triggerIcon().styles(TOOL)),
                     div()
                         .on(CHROME.below(CssLength.px(960)), s -> s.hidden())
                         .child(
                             search
                                 .triggerButton()
-                                .inlineSize(CssLength.px(172))
-                                .blockSize(CssLength.px(36)).justifyStart()
+                                .inlineSize(CssLength.px(178))
+                                .blockSize(CssLength.px(32)).justifyStart().px(CssLength.px(10))
                                 .rounded(CssLength.px(3))
                                 .bg(CssColor.srgb(0x000000, 0.08))
                                 .textColor(CssColor.srgb(0x221509))
@@ -234,7 +233,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
               .fontSize(CssLength.px(14))
               .fontWeight(500)
               .textDecorationNone()
-              .py(CssLength.px(12))
+              .lineHeight(1.5).py(CssLength.px(12))
               .opacity(0.7)
               .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT), s -> s.opacity(1))
               .on(State.CURRENT, s -> s.borderBlockEnd(Border.solid(CssLength.px(2), MealieTheme.ORANGE_DARK)));

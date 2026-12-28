@@ -20,6 +20,9 @@ check() {
   echo "PASS lookup $query"
 }
 
+check 0 'copy selected tabs' 'just check-example tabs'
+check 0 'image search metadata' 'just check-example metadata'
+check 0 Markdown.parse 'parse(java.nio.file.Path) throws java.io.IOException'
 check 0 'fetched results' 'SearchPalette.INDEXED_RESULT' 'SearchPalette.AUTHORED_RESULT'
 check 0 'wrong parent' 'DocumentElement.of' 'just check-example outline'
 check 0 'wrong part owner' 'ContentTabs.SELECTED_TAB' 'just check-example tabs'

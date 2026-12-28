@@ -32,7 +32,9 @@ The first command lists the available tasks. A task query prints the checked exa
 
 Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 
-The first lookup compiles the four libraries with Maven. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
+Task phrases favor the example with the most matching keywords. Method signatures include declared exceptions.
+
+The first lookup compiles the four libraries with Maven and caches the lookup tool under `target/api-tool`. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
 
 ## Find a fix
 

@@ -173,7 +173,14 @@ class Api {
                 .collect(Collectors.joining(", ", "<", "> "));
       }
       if (method.isVarArgs()) parameters = parameters.replaceFirst("\\[\\]$", "...");
-      return prefix + call.getReturnType() + " " + name + "(" + parameters + ")";
+      var exceptions = call.getThrownTypes();
+      var suffix =
+          exceptions.isEmpty()
+              ? ""
+              : exceptions.stream()
+                  .map(Object::toString)
+                  .collect(Collectors.joining(", ", " throws ", ""));
+      return prefix + call.getReturnType() + " " + name + "(" + parameters + ")" + suffix;
     }
     return prefix + type + " " + name;
   }
@@ -274,13 +281,20 @@ class Api {
         query.contains(".")
             ? List.<String>of()
             : Arrays.asList(query.toLowerCase(Locale.ROOT).split("\\W+"));
+    // Prefer the most specific match. Declaration order breaks ties.
+    Task best = null;
+    long score = 0;
     for (var task : TASKS) {
-      if (Arrays.stream(task.words.split(" ")).anyMatch(words::contains)) {
-        var type = matches(task.type).getFirst();
-        describe(type, "");
-        task.show();
-        return true;
+      long hits = Arrays.stream(task.words.split(" ")).filter(words::contains).count();
+      if (hits > score) {
+        best = task;
+        score = hits;
       }
+    }
+    if (best != null) {
+      describe(matches(best.type).getFirst(), "");
+      best.show();
+      return true;
     }
     System.err.println("No matching type or task. Run just api for examples.");
     return false;

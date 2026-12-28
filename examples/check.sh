@@ -62,7 +62,18 @@ for mode in class-path module-path; do
   # Require a specific failure and a working alternative for every marked line. Reject unrelated errors too.
   awk '
     NR == FNR {
-      if (NF >= 3 && $(NF-2) == "reject") { first[NR] = $(NF-1); second[NR] = $NF }
+      if ($1 == "//" && $2 == "try") {
+        hint = $0
+        sub(/^.*\/\/ try /, "", hint)
+      }
+      if (NF >= 4 && $(NF-3) == "reject") {
+        if (!hint) exit 1
+        kind[NR] = $(NF-2)
+        first[NR] = $(NF-1)
+        second[NR] = $NF
+        fix[NR] = hint
+        hint = ""
+      }
       next
     }
     /compiler.err/ {
@@ -70,22 +81,8 @@ for mode in class-path module-path; do
       n = loc[2]
       if (loc[1] != "Rejected.java" || !(n in first) || !index($0, first[n]) ||
           !index($0, second[n])) exit 1
-      if (second[n] == "onClick") {
-        if (!/compiler.err.cant.resolve.location.args/) exit 1
-        fix = "LiveElement.of(button).onClick(handler) for Java events. See just api Button.onClick"
-      } else {
-        if (!/compiler.misc.inconvertible.types/) exit 1
-        if (second[n] == "IntoElement")
-          fix = "DocumentElement.of(div(), outline) for document children. See just api outline"
-        else if (second[n] == "ContentTabs")
-          fix = "ContentTabs.SELECTED_TAB inside ContentTabs.scopeStyles. See just api tabs"
-        else if (second[n] == "SearchPalette")
-          fix = "SearchPalette.INDEXED_RESULT for fetched links or AUTHORED_RESULT for items. See just api metadata"
-        else if (second[n] == "TableOfContents")
-          fix = "TableOfContents.LINK inside TableOfContents.scopeStyles. See just api rail"
-        else exit 1
-      }
-      print "Rejected.java:" n " (" first[n] " / " second[n] ")  Try " fix
+      if (!index($0, kind[n])) exit 1
+      print "Rejected.java:" n " (" first[n] " / " second[n] ")  Try " fix[n]
       delete first[n]
     }
     END { if (!n || length(first)) exit 1 }

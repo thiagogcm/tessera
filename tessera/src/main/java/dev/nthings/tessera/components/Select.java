@@ -59,6 +59,11 @@ public final class Select extends BuiltinScope<Select> {
     return this;
   }
 
+  /// Adds a labelled group with the given options in order.
+  public Select optgroup(String label, Option... options) {
+    return optgroup(label, List.of(options));
+  }
+
   /// Adds an `<optgroup>` labelled `label` holding `options`.
   public Select optgroup(String label, List<Option> options) {
     var group = Elements.optgroup(label);

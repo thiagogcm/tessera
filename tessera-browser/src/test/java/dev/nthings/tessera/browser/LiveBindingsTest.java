@@ -117,7 +117,7 @@ class LiveBindingsTest {
             "control-checked"),
         argumentSet(
             "selection on a single select",
-            LiveElement.of(Elements.select()).bindSelectedValues(List.of()),
+            LiveElement.of(Elements.select()).bindSelectedValues(),
             "control-selection"),
         argumentSet(
             "selection changes on a single select",

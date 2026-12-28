@@ -89,6 +89,11 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
     return this;
   }
 
+  /// Controls a multiple select. Pass no values to deselect every option.
+  public LiveElement bindSelectedValues(String... values) {
+    return bindSelectedValues(List.of(values));
+  }
+
   /// Controls the selected options of a multiple select; an empty list deselects every option, and
   /// a user change the application does not accept is reverted. Another host reports
   /// `control-selection`.

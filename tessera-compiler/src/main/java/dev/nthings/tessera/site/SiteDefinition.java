@@ -151,10 +151,22 @@ public final class SiteDefinition {
     return with(settings -> settings.linkSpeculation = Objects.requireNonNull(linkSpeculation));
   }
 
+  /// Returns a copy with these assets in order. Pass no assets to clear the list.
+  @CheckReturnValue
+  public SiteDefinition withAssets(Asset... assets) {
+    return withAssets(List.of(assets));
+  }
+
   /// Returns a copy that publishes `assets` beside the pages, replacing any earlier assets.
   @CheckReturnValue
   public SiteDefinition withAssets(List<Asset> assets) {
     return with(settings -> settings.assets = List.copyOf(assets));
+  }
+
+  /// Returns a copy with these font faces in order. Pass no faces to clear the list.
+  @CheckReturnValue
+  public SiteDefinition withFonts(FontFace... fonts) {
+    return withFonts(List.of(fonts));
   }
 
   /// Returns a copy with the self-hosted `fonts`, replacing any earlier fonts. Each file is
@@ -195,6 +207,12 @@ public final class SiteDefinition {
   /// Throws IllegalArgumentException if a path is also a redirect source.
   @CheckReturnValue
   public SiteDefinition withDynamicRoutes(String... paths) {
+    return withDynamicRoutes(List.of(paths));
+  }
+
+  /// Replaces the host application's exact paths from a collection, in iteration order.
+  @CheckReturnValue
+  public SiteDefinition withDynamicRoutes(Collection<String> paths) {
     var endpoints = new LinkedHashSet<String>();
     for (var path : paths) {
       endpoints.add(hostPath(path));

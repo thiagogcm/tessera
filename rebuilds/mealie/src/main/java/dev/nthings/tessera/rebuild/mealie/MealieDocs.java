@@ -51,15 +51,14 @@ final class MealieDocs {
           div()
               .grid()
               .gap(CssLength.px(30))
-              .pt(CssLength.px(8))
-              .on(desktop, s -> s.gridColumns(columns).itemsStart().pt(CssLength.zero()));
+              .on(desktop, s -> s.gridColumns(columns).itemsStart());
       var frame =
           Elements.main()
               .id(ElementRef.page("content"))
               .container(PAGE)
               .styles(Layout.center(MealieTheme.GRID))
               .px(CssLength.px(16))
-              .py(CssLength.px(45));
+              .pt(CssLength.px(52)).pb(CssLength.px(45));
       var sidebar =
           aside()
               .ariaLabel("Documentation")

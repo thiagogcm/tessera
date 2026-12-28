@@ -18,6 +18,9 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.CssShadow;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -76,36 +79,42 @@ public final class MealieSite {
                     document
                         .root(s -> s.scrollPaddingBlockStart(CssLength.px(120)))
                         .select("body", s -> s.bg(MealieUi.canvas()))
-                        .select("a", s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT))
-                        .select(".introduction h1", s -> s.fontSize(CssLength.px(28.125))
-                            .lineHeight(1.3).mb(CssLength.px(35)))
-                        .select(".introduction h2", s -> s.fontSize(CssLength.px(22.5))
-                            .lineHeight(1.4).mt(CssLength.px(38)).mb(CssLength.px(14)))
-                        .select(".introduction p", s -> s.mb(CssLength.px(15)))
-                        .select(".introduction ul, .introduction ol", s -> s.ps(CssLength.px(28)))
-                        .select(".introduction li", s -> s.mb(CssLength.px(9)))
-                        .select(
-                            "header button",
-                            s ->
-                                s.bg(CssColor.transparent())
-                                    .textColor(MealieTheme.WHITE)
-                                    .border(Border.none())
-                                    .shadow(
-                                        dev.nthings.tessera.css.Shadow.drop(
-                                            CssLength.zero(),
-                                            CssLength.zero(),
-                                            CssColor.transparent())))
-                        .select(
-                            "#mealie-nav::backdrop",
-                            s ->
-                                s.bg(
-                                        CssColor.lightDark(
-                                            CssColor.srgb(0xffffff, 0.7),
-                                            CssColor.srgb(0x0b0c0f, 0.54)))
-                                    .backdropFilter(CssFilter.blur(CssLength.px(4)))))
+                        .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
+                        .styles(MealieSite::introduction)
+                        .styles(MealieSite::header))
             .compile(createDefinition()),
         output);
     System.out.println("Wrote Mealie rebuild to " + output.toAbsolutePath());
+  }
+
+  private static void introduction(ScopeStyle document) {
+    document
+        .select(".introduction h1", s -> s.fontSize(CssLength.px(28.125))
+            .lineHeight(1.3).mb(CssLength.px(35)))
+        .select(".introduction h2", s -> s.fontSize(CssLength.px(22.5))
+            .lineHeight(1.4).mt(CssLength.px(36)).mb(CssLength.px(14)))
+        .select(".introduction p", s -> s.mb(CssLength.px(15)))
+        .select(".introduction ul, .introduction ol", s -> s.ps(CssLength.px(28)))
+        .select(".introduction li", s -> s.mb(CssLength.px(9)));
+  }
+
+  private static void header(ScopeStyle document) {
+    document
+        .select(
+            "header button",
+            s ->
+                s.bg(CssColor.transparent())
+                    .textColor(MealieTheme.WHITE)
+                    .border(Border.none())
+                    .shadow(CssShadow.none()))
+        .select(
+            "#mealie-nav::backdrop",
+            s ->
+                s.bg(
+                        CssColor.lightDark(
+                            CssColor.srgb(0xffffff, 0.7),
+                            CssColor.srgb(0x0b0c0f, 0.54)))
+                    .backdropFilter(CssFilter.blur(CssLength.px(4))));
   }
 
   private static List<Asset> assets() {

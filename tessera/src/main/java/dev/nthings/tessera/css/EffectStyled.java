@@ -54,6 +54,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.TRANSLATE, translation);
   }
 
+  /// `filter: none`, removing all filter functions, for example on a selected logo.
+  default SELF filterNone() {
+    return put(this, CssProperty.FILTER, "none");
+  }
+
   /// `filter`, applied to the element and its contents.
   default SELF filter(CssFilter filter) {
     return put(this, CssProperty.FILTER, filter);
@@ -77,6 +82,11 @@ interface EffectStyled<SELF extends EffectStyled<SELF>> extends StyleTarget<SELF
   /// `mix-blend-mode`: how the element combines with what is painted behind it.
   default SELF mixBlendMode(BlendMode mode) {
     return put(this, CssProperty.MIX_BLEND_MODE, mode);
+  }
+
+  /// Browser gestures allowed on this surface, set before a pointer begins a gesture.
+  default SELF touchAction(TouchAction action) {
+    return put(this, CssProperty.TOUCH_ACTION, action);
   }
 
   /// `pointer-events: none`: presses go to what is behind the element.

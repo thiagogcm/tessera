@@ -90,6 +90,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
   }
 
   private final String title;
+  private String label;
   private final List<ComponentStyle.Block<TableOfContents>> refinements = new ArrayList<>(0);
   private boolean collapsed;
   private @Nullable String id;
@@ -99,15 +100,24 @@ public final class TableOfContents extends BuiltinDocumentComponent
 
   private TableOfContents(String title) {
     this.title = title;
+    this.label = title;
   }
 
-  /// Creates a table of contents titled `title`, which is its visible heading and the `<nav>` name.
+  /// Creates a table of contents titled `title`, which is its visible heading and default landmark
+  /// name.
   public static TableOfContents of(String title) {
     return new TableOfContents(title);
   }
 
   @Override
   public TableOfContents self() {
+    return this;
+  }
+
+  /// Sets the navigation landmark name without changing the visible disclosure title. Use distinct
+  /// names for multiple outlines on the same page.
+  public TableOfContents label(String label) {
+    this.label = label;
     return this;
   }
 
@@ -161,12 +171,13 @@ public final class TableOfContents extends BuiltinDocumentComponent
         headings.stream()
             .filter(heading -> heading.level() >= minLevel && heading.level() <= maxLevel)
             .toList();
-    return new Links(title, id, listed, collapsed, List.copyOf(refinements));
+    return new Links(title, label, id, listed, collapsed, List.copyOf(refinements));
   }
 
   /// The rendered list, a scope for its scoped styles.
   private record Links(
       String title,
+      String label,
       @Nullable String scopeId,
       List<OutlineHeading> items,
       boolean collapsed,
@@ -277,7 +288,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
               .child(summaryEl)
               .child(list);
 
-      return nav().ariaLabel(title).child(detailsEl);
+      return nav().ariaLabel(label).child(detailsEl);
     }
   }
 }

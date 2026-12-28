@@ -1,25 +1,25 @@
 package dev.nthings.tessera.browser;
 
-/// A mouse, wheel, or pointer browser event, including `click`.
-public sealed interface PointerEvent extends BrowserEvent permits NativeEvent {
+/// A pointer event. Copy any samples needed after dispatch before returning from the handler.
+public sealed interface PointerEvent extends MouseEvent permits NativeEvent {
+  /// Identifies one pointer for the lifetime of its gesture.
+  int pointerId();
 
-  /// The button that changed state: 0 primary, 1 auxiliary, 2 secondary.
-  int button();
+  /// Native device kind, typically mouse, pen or touch. Empty when unknown.
+  String pointerType();
 
-  /// Horizontal viewport coordinate in CSS pixels.
-  double clientX();
+  boolean isPrimary();
 
-  /// Vertical viewport coordinate in CSS pixels.
-  double clientY();
+  /// Normalized pressure from zero to one.
+  double pressure();
 
-  /// Click count for click events; 0 for other pointer events.
-  int detail();
+  double tiltX();
 
-  boolean altKey();
+  double tiltY();
 
-  boolean ctrlKey();
+  /// Contact width in CSS pixels.
+  double width();
 
-  boolean metaKey();
-
-  boolean shiftKey();
+  /// Contact height in CSS pixels.
+  double height();
 }

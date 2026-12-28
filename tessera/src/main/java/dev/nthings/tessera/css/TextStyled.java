@@ -24,6 +24,12 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_SIZE, size);
   }
 
+  /// `font: inherit`, making a control follow its parent's font and line height. Apply any
+  /// individual overrides after this shorthand.
+  default SELF fontInherit() {
+    return put(this, CssProperty.FONT, "inherit");
+  }
+
   /// `font-family`, a stack of families or a font family token.
   default SELF fontFamily(FontStack family) {
     return put(this, CssProperty.FONT_FAMILY, family);

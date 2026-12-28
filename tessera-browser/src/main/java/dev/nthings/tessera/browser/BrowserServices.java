@@ -1,16 +1,19 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.css.CustomProperty;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
 import org.graalvm.webimage.api.JSValue;
+import org.jspecify.annotations.Nullable;
 
 /// Browser services bound to one owner: a mounted root, from [BrowserRoot#services()], or one of
 /// its effects, from [Effect#start(BrowserServices)].
@@ -22,9 +25,10 @@ import org.graalvm.webimage.api.JSValue;
 /// the element does not support, such as showing a `<div>` without `popover` as a popover.
 ///
 /// Scheduled callbacks and request completions run only while the owner is active, then invalidate
-/// the root, like [BrowserRoot#update(Runnable)]; [#afterRender(Runnable)] tasks do not invalidate
-/// it again. Disposing the owner, by closing the root or removing the effect, runs its
-/// [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its requests.
+/// the root, like [BrowserRoot#update(Runnable)]; [#previewFrame()] and [#afterRender(Runnable)]
+/// tasks do not invalidate it again. Disposing the owner, by closing the root or removing the
+/// effect, runs its [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its
+/// requests.
 public final class BrowserServices {
   private final BrowserRoot root;
   private final List<Runnable> cleanups = new ArrayList<>();
@@ -78,6 +82,74 @@ public final class BrowserServices {
   public Cancellable frame(Runnable task) {
     var update = root.update(task);
     return start(handle -> root.frame(() -> handle.complete(update)));
+  }
+
+  /// A reusable slot for visual feedback. Keep one per independent gesture or overlay.
+  public PreviewFrame previewFrame() {
+    return new PreviewFrame();
+  }
+
+  /// A pending paint, cancelled on owner disposal. Unlike [BrowserServices#frame(Runnable)],
+  /// submitting a preview does not request a render. Capture sample values in the task, never the
+  /// native event.
+  public final class PreviewFrame implements Cancellable {
+    private @Nullable Cancellable pending;
+    private Runnable paint = NO_CLEANUP;
+
+    private PreviewFrame() {}
+
+    /// Replaces any pending paint. A submission during paint runs on the next frame.
+    public void submit(Runnable latest) {
+      if (disposed || root.closed()) {
+        return;
+      }
+      paint = latest;
+      if (pending == null) {
+        pending =
+            start(handle -> {
+              var cancel = root.frame(() -> handle.complete(this::flush));
+              return () -> {
+                cancel.run();
+                reset();
+              };
+            });
+      }
+    }
+
+    private void flush() {
+      var next = paint;
+      reset();
+      next.run();
+    }
+
+    private void reset() {
+      pending = null;
+      paint = NO_CLEANUP;
+    }
+
+    /// Discards the pending paint. This slot can be reused.
+    @Override
+    public void cancel() {
+      if (pending != null) {
+        pending.cancel();
+      }
+    }
+  }
+
+  /// Writes a finite unitless number to a dedicated preview property on a committed element. Give
+  /// it a stylesheet default and consume it with [dev.nthings.tessera.css.CssNumber#property]. Keep
+  /// it separate from declarative live styles. The override lasts until cleared or the node is
+  /// replaced.
+  public void previewNumber(ElementRef element, CustomProperty property, double number) {
+    if (!Double.isFinite(number)) {
+      throw new IllegalArgumentException("Preview number must be finite");
+    }
+    Dom.setStyleNumber(root.resolve(element), property.toCss(), number);
+  }
+
+  /// Restores the stylesheet default after a gesture completes or is cancelled.
+  public void clearPreview(ElementRef element, CustomProperty property) {
+    Dom.removeStyleProperty(root.resolve(element), property.toCss());
   }
 
   /// Runs `task` once after the next committed render, when the committed tree contains the
@@ -301,6 +373,69 @@ public final class BrowserServices {
       throw new IllegalArgumentException(media + " is not an <audio> or <video>");
     }
     return node;
+  }
+
+  /// Whether the URL fragment names this committed element, including after replacing fallback
+  /// content. Only the element's current id is considered.
+  public boolean fragmentTarget(ElementRef element) {
+    return Dom.fragmentTarget(root.resolve(element));
+  }
+
+  /// Runs on native fragment changes, including Back and Forward. Read the initial target
+  /// separately on mount with [#fragmentTarget]. History API writes do not emit hashchange.
+  public Cancellable onFragmentChange(Runnable changed) {
+    var update = root.update(changed);
+    return start(handle -> releasing(Dom.listenFragment(() -> handle.run(update))));
+  }
+
+  /// Measures the committed element in viewport CSS pixels.
+  public Bounds bounds(ElementRef element) {
+    return measure(root.resolve(element));
+  }
+
+  private static Bounds measure(JSObject node) {
+    var box = Dom.bounds(node);
+    return new Bounds(
+        Dom.number(box, "left"),
+        Dom.number(box, "top"),
+        Dom.number(box, "width"),
+        Dom.number(box, "height"));
+  }
+
+  /// Maps viewport CSS pixels into local SVG units, including viewBox and ancestor transforms.
+  /// Empty if the element has no invertible 2D screen matrix.
+  public Optional<SvgPoint> svgPoint(ElementRef element, double clientX, double clientY) {
+    var point = Dom.svgPoint(root.resolve(element), clientX, clientY);
+    return point == null
+        ? Optional.empty()
+        : Optional.of(new SvgPoint(Dom.number(point, "x"), Dom.number(point, "y")));
+  }
+
+  /// Routes subsequent events for an active pointer to this element, even outside its bounds. Call
+  /// synchronously during pointer down. The browser releases on pointer up or cancellation.
+  public void capturePointer(ElementRef element, int pointerId) {
+    Dom.capturePointer(root.resolve(element), pointerId);
+  }
+
+  /// Releases capture early if this element still owns the pointer.
+  public void releasePointer(ElementRef element, int pointerId) {
+    Dom.releasePointer(root.resolve(element), pointerId);
+  }
+
+  /// Reports the initial border box and subsequent resizes of this DOM node until cancelled or
+  /// disposed. Start in a keyed effect that shares the node's lifetime. A scroll or transform alone
+  /// does not trigger a resize. Each notification invalidates the root.
+  public Cancellable observeSize(ElementRef element, Consumer<Bounds> changed) {
+    return start(handle -> {
+      var node = root.resolve(element);
+      return releasing(
+          Dom.observeSize(
+              node,
+              () ->
+                  handle.run(() -> {
+                    root.update(() -> changed.accept(measure(node))).run();
+                  })));
+    });
   }
 
   // --- Ownership ----------------------------------------------------------------------------

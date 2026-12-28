@@ -169,6 +169,27 @@ class CssValueTest {
             (StyleBlock) s -> s.fontStretch(114).letterSpacing(CssLength.em(-0.02)),
             "font-stretch:114%;letter-spacing:-0.02em"),
         argumentSet(
+            "automatic root gutter",
+            (StyleBlock) s -> s.scrollbarGutter(ScrollbarGutter.AUTO),
+            "scrollbar-gutter:auto"),
+        argumentSet(
+            "stable panel gutter",
+            (StyleBlock) s -> s.scrollbarGutter(ScrollbarGutter.STABLE),
+            "scrollbar-gutter:stable"),
+        argumentSet(
+            "symmetric gutters",
+            (StyleBlock) s -> s.scrollbarGutter(ScrollbarGutter.STABLE_BOTH_EDGES),
+            "scrollbar-gutter:stable both-edges"),
+        argumentSet(
+            "remove the inactive filter",
+            (StyleBlock) s -> s.filter(CssFilter.grayscale(1)).filterNone(),
+            "filter:none"),
+        argumentSet(
+            "inherit the surrounding font before overriding its weight",
+            (StyleBlock)
+                s -> s.fontSize(CssLength.px(12)).lineHeight(2).fontInherit().fontWeight(600),
+            "font:inherit;font-weight:600"),
+        argumentSet(
             "scrolling",
             (StyleBlock)
                 s ->

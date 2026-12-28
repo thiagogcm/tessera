@@ -21,6 +21,9 @@ check() {
 }
 
 check 0 rules 'duplicate-id' 'markdown-front-matter' 'missing-route-fragment' 'nested-interactive'
+check 0 "link two pages" "just check-example site" "SiteDefinition.of"
+check 0 "form validation" "just check-example form" "Field.of"
+check 0 "Field.o*" "of(java.lang.String, dev.nthings.tessera.components.Select)" "of(java.lang.String, dev.nthings.tessera.core.TagElement)"
 check 0 duplicate-id 'firstOccurrence()' 'docs/diagnostics.md:'
 check 0 '[image-dimensions] page "Gallery" > <img>' '.dimensions(width, height)' 'Fix:'
 check 0 missing-route-fragment 'destination page' 'redirects'

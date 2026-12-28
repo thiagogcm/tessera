@@ -4,6 +4,8 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
+| Link two pages and compile their routes together                | [Site](static/example/Site.java)         | `just check-example site`     |
+| Label a select and report a server validation error             | [Form](static/example/Form.java)         | `just check-example form`     |
 | Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `just check-example outline`  |
 | Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `just check-example rail`     |
 | Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java)       | `just check-example trail`    |

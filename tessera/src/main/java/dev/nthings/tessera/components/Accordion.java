@@ -142,7 +142,7 @@ public final class Accordion extends CustomizableScope<Accordion> {
             ":scope > details > summary .accordion-chevron", s -> s.textColor(Tokens.TEXT_MUTED))
         .select(
             ":scope > details:open > summary .accordion-chevron",
-            s -> s.transform(Transform.rotate(180)).textColor(Tokens.ACCENT_PRIMARY))
+            s -> s.transform(Transform.rotate(180)).textColor(Tokens.ACCENT_TEXT))
         .select(
             BODY.selector() + " > .accordion-text",
             s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))

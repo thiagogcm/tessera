@@ -42,6 +42,11 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
   }
 
+  /// `font-style`.
+  default SELF fontStyle(FontStyle style) {
+    return put(this, CssProperty.FONT_STYLE, style);
+  }
+
   /// `font-optical-sizing`, for fonts with an optical size axis.
   default SELF opticalSizing(OpticalSizing sizing) {
     return put(this, CssProperty.FONT_OPTICAL_SIZING, sizing);
@@ -85,6 +90,17 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.TEXT_WRAP, wrap);
   }
 
+  /// `text-transform`, controlling letter casing.
+  default SELF textTransform(TextTransform transform) {
+    return put(this, CssProperty.TEXT_TRANSFORM, transform);
+  }
+
+  /// `text-overflow: ellipsis`, marking clipped single-line inline overflow. Pair with
+  /// `overflow(Overflow.HIDDEN)` and `whiteSpace(WhiteSpace.NOWRAP)`.
+  default SELF textOverflowEllipsis() {
+    return put(this, CssProperty.TEXT_OVERFLOW, "ellipsis");
+  }
+
   /// `white-space`.
   default SELF whiteSpace(WhiteSpace mode) {
     return put(this, CssProperty.WHITE_SPACE, mode);
@@ -96,7 +112,7 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   }
 
   /// Underlines at `offset` from the baseline; color and thickness come from the cascade.
-  default SELF textDecorationUnderline(CssLength offset) {
+  default SELF underlineOffset(CssLength offset) {
     return styles(style ->
         style
             .put(CssProperty.TEXT_DECORATION_LINE, "underline")
@@ -122,8 +138,8 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   }
 
   /// Underlines in `color` with `lineStyle`, `0.1em` thick, offset `0.18em` from the baseline, with
-  /// `text-decoration-skip-ink: auto`. [#textDecorationUnderline(CssLength)] sets only the offset,
-  /// keeping the cascade's color and thickness.
+  /// `text-decoration-skip-ink: auto`. [#underlineOffset(CssLength)] sets only the offset, keeping
+  /// the cascade's color and thickness.
   default SELF underline(UnderlineStyle lineStyle, CssColor color) {
     return styles(style ->
         style

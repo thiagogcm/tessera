@@ -56,6 +56,10 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   /// Trigger of this Dropdown.
   public static final ComponentPart<Dropdown> TRIGGER = new ComponentPart<>(":scope > button");
 
+  /// Trigger of this Dropdown while its panel is open.
+  public static final ComponentPart<Dropdown> OPEN_TRIGGER =
+      new ComponentPart<>(":scope > button:has(+ [popover]:popover-open)");
+
   /// Panel of this Dropdown.
   public static final ComponentPart<Dropdown> PANEL = new ComponentPart<>(":scope > [popover]");
 
@@ -146,10 +150,14 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
 
   private static final String ITEM_CLASS = "dropdown-item";
 
+  private static final PositionArea DEFAULT_AREA =
+      PositionArea.of(PositionArea.Part.BLOCK_END, PositionArea.Part.SPAN_INLINE_END);
+
   private final String label;
   private final List<Supplier<Element>> items = new ArrayList<>();
   private boolean hasCommands;
   private ElementRef panel = ElementRef.scoped("panel");
+  private PositionArea area = DEFAULT_AREA;
 
   private Dropdown(String label) {
     this.label = label;
@@ -158,6 +166,12 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   /// Creates an empty menu whose trigger button shows `label`, which also names it.
   public static Dropdown of(String label) {
     return new Dropdown(label);
+  }
+
+  /// Places the panel in `area` around its trigger button. Defaults to `block-end span-inline-end`.
+  public Dropdown positionArea(PositionArea area) {
+    this.area = area;
+    return this;
   }
 
   /// Adds a link or command item built with [Item#link] or [Item#command].
@@ -196,8 +210,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
     scope.select(
         PANEL.selector(),
         s ->
-            s.positionArea(
-                    PositionArea.of(PositionArea.Part.BLOCK_END, PositionArea.Part.SPAN_INLINE_END))
+            s.positionArea(area)
                 .inset(CssLength.auto())
                 .positionTryFallbacks(
                     PositionTry.flip(PositionTry.Flip.BLOCK),

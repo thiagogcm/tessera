@@ -177,6 +177,31 @@ public final class TagElement
     return reference("href", target);
   }
 
+  /// SVG paint reference: `fill="url(#<paint dom id>)"`.
+  public TagElement fill(ElementRef paint) {
+    return reference("fill", paint);
+  }
+
+  /// SVG stroke paint reference: `stroke="url(#<paint dom id>)"`.
+  public TagElement stroke(ElementRef paint) {
+    return reference("stroke", paint);
+  }
+
+  /// SVG clip-path reference: `clip-path="url(#<clip dom id>)"`.
+  public TagElement clipPath(ElementRef clip) {
+    return reference("clip-path", clip);
+  }
+
+  /// SVG mask reference: `mask="url(#<mask dom id>)"`.
+  public TagElement mask(ElementRef mask) {
+    return reference("mask", mask);
+  }
+
+  /// SVG filter reference: `filter="url(#<filter dom id>)"`.
+  public TagElement filter(ElementRef filter) {
+    return reference("filter", filter);
+  }
+
   /// Sets `commandfor` and `command`, so activating this element runs `command` on the element
   /// bound to `target`, plus any payload attributes of a custom command. `show-modal`, `close` and
   /// `request-close` need a `<dialog>` target, and `toggle-popover`, `show-popover` and

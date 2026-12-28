@@ -101,7 +101,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
           Elements.a(entry.note())
               .role(Role.DOC_NOTEREF)
               .ariaLabel("Footnote " + entry.number())
-              .textColor(Tokens.ACCENT_PRIMARY)
+              .textColor(Tokens.ACCENT_TEXT)
               .fontWeight(600)
               .text(label);
       var preview = note.preview();

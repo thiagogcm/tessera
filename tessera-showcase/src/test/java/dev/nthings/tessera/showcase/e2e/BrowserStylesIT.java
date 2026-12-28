@@ -1,9 +1,11 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.microsoft.playwright.Page;
 import dev.nthings.tessera.compiler.BrowserStyles;
+import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 
@@ -117,8 +119,47 @@ class BrowserStylesIT {
   @BrowserTest
   @DisplayName("recognizes the selected tab recipe in the published stylesheet")
   void selectedTab(Session session) {
-    var tab = session.open("/navigation/").locator("[role=tab][aria-selected=true]");
-    var result = tab.evaluate(BrowserStyles.script(), "font-weight");
-    assertThat(result.toString()).contains("computed=700", "key=content-tabs-", "aria-selected");
+    var page = session.open("/navigation/");
+    var report =
+        InspectStyles.inspect(page, "[role=tab][aria-selected=true]", "font-weight", "rest");
+    var authored =
+        ShowcaseSite.compiler()
+            .explainStyles(() ->
+                ShowcaseSite.createDefinition().route("/navigation/").orElseThrow().document());
+    assertThat(report.computed()).isEqualTo("700");
+    var selected = report.nodes().getFirst().matches().getFirst();
+    assertThat(selected.key()).startsWith("content-tabs-");
+    assertThat(selected.value()).isEqualTo("700");
+    assertThat(report.toText(authored))
+        .containsSubsequence(
+            "Strongest  700",
+            "aria-selected",
+            "Related Java declarations",
+            "ShowcaseTabs.java:",
+            "replaced font-weight: 600");
+  }
+
+  @BrowserTest
+  @DisplayName("inspects a single target in the requested state")
+  void interactive(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          .u-abc { opacity: 0.3 }
+          .u-abc:hover { opacity: 0.5 }
+          .u-abc:focus { opacity: 1 !important }
+        </style>
+        <button class="u-abc">Button</button><button>Other</button>
+        """);
+    var hover = InspectStyles.inspect(page, ".u-abc", "opacity", "hover");
+    assertThat(hover.computed()).isEqualTo("0.5");
+    assertThat(hover.nodes().getFirst().matches().getFirst().key()).isEqualTo("u-abc");
+    var focus = InspectStyles.inspect(page, ".u-abc", "opacity", "focus");
+    assertThat(focus.computed()).isEqualTo("1");
+    assertThat(focus.nodes().getFirst().matches().getFirst().priority()).isEqualTo("important");
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> InspectStyles.inspect(page, "button", "opacity", "rest"))
+        .withMessageContaining("found 2");
   }
 }

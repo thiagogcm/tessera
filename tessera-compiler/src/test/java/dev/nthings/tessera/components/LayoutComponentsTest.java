@@ -59,6 +59,9 @@ class LayoutComponentsTest {
                     s.part(
                         StickyHeader.SURFACE,
                         h -> h.colorScheme(dev.nthings.tessera.css.ColorScheme.DARK))));
-    assertThat(page.css()).contains(":scope > .sticky-surface").contains("color-scheme:dark");
+    assertThat(page.css())
+        .contains(":scope > .sticky-surface")
+        .contains("color-scheme:dark")
+        .contains("@supports not (container-type:scroll-state)");
   }
 }

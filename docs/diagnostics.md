@@ -236,3 +236,18 @@ just styles /forms/ --token --control-font-size
 `report.forToken("--control-font-size")` starts with the configured root theme. It follows `--control-font-size` to `--font-size-sm` and shows each definition once, even in a cycle. It also lists local declarations of either property in the page's component scopes and element utilities. Filters narrow the current report, so follow tokens before narrowing to a key.
 
 A local change to `--font-size-sm` alone leaves an inherited alias computed on the root. Set `Tokens.CONTROL_FONT_SIZE` directly on the control, or apply a local theme to recompute the aliases together. Only whole-value aliases are followed. Calculations such as density-dependent spacing are printed as written. Use `--property --density` to inspect the multiplier separately.
+
+### Inspect the cascade in a browser test
+
+With Playwright Java, evaluate the compiler's inspection function on one element of a disposable test page. The script runs only on request. It is never added to published pages.
+
+```java
+var tab = page.locator("[role=tab][aria-selected=true]");
+var result = tab.evaluate(BrowserStyles.script(), "font-weight");
+```
+
+The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, optional `source` from `data-src`, its own `computed` value and `matches` in descending author cascade order. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
+
+The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
+
+Use a light DOM element and a CSS longhand or custom property. Results cover declarations exposed under that name by the CSSOM. Logical and physical equivalents, some shorthands containing variables, `all`, user and browser styles, shadow trees and pseudo-elements are outside this ranking. Unreadable stylesheets and active animations produce warnings. The first match is the strongest visible author declaration on that node. Reversion, invalid values after substitution, animations and transitions can all make the final computed value differ.

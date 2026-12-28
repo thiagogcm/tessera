@@ -60,6 +60,12 @@ public interface Styled<SELF extends Styled<SELF>>
     return styles(style -> style.customProperty(CustomProperty.named(token.name()), value));
   }
 
+  /// `color-scheme`, controlling which schemes apply to `light-dark()`, scrollbars, and form
+  /// controls on this element and its descendants.
+  default SELF colorScheme(ColorScheme scheme) {
+    return styles(style -> style.put(CssProperty.COLOR_SCHEME, scheme));
+  }
+
   /// Runs `preset` on this target's declarations, so one [StyleBlock] can be shared by elements,
   /// [ScopeStyle#select(String, StyleBlock)] rules, and state callbacks.
   @Override

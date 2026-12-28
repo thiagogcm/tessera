@@ -1,13 +1,12 @@
 package dev.nthings.tessera.document.components;
 
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
@@ -67,7 +66,6 @@ public final class CodeControls extends BuiltinDocumentComponent
     if (!copy && !wrap) {
       return block;
     }
-    context.contributeScript(SCRIPT);
     var target = ElementRef.anonymous();
     var toolbar =
         div()
@@ -79,13 +77,12 @@ public final class CodeControls extends BuiltinDocumentComponent
             .justifyEnd()
             .gap(Tokens.SPACE_2);
     if (wrap) {
+      context.contributeScript(SCRIPT);
       toolbar.child(
           control("Wrap", target).boolAttr("data-code-wrap").ariaPressed(block.isWrapped()));
     }
     if (copy) {
-      toolbar
-          .child(control("Copy", target).attr("data-code-copy", block.source()))
-          .child(span().boolAttr("data-code-status").ariaLive(AriaLive.POLITE));
+      toolbar.child(CopyButton.of(block.source()).ariaControls(target));
     }
     return WidgetBridge.get().codeBlock(block, toolbar, separate, target);
   }

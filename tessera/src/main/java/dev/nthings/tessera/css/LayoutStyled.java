@@ -197,6 +197,11 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return put(this, CssProperty.FLEX_SHRINK, Integer.toString(factor));
   }
 
+  /// `order`, controlling visual order of flex and grid items without changing DOM reading order.
+  default SELF order(int position) {
+    return put(this, CssProperty.ORDER, Integer.toString(position));
+  }
+
   /// `grid-template-columns`.
   default SELF gridColumns(GridTracks tracks) {
     return put(this, CssProperty.GRID_TEMPLATE_COLUMNS, tracks);

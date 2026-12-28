@@ -99,9 +99,7 @@ public final class Tints {
           List.of(Tokens.SURFACE_CARD),
           Set.of(Tone.ACCENT),
           List.of(
-              tone -> Tokens.TEXT_PRIMARY,
-              tone -> Tokens.TEXT_MUTED,
-              tone -> Tokens.ACCENT_PRIMARY),
+              tone -> Tokens.TEXT_PRIMARY, tone -> Tokens.TEXT_MUTED, tone -> Tokens.ACCENT_TEXT),
           6);
 
   /// Step numbers, shading toward the accent from the first step to the last.

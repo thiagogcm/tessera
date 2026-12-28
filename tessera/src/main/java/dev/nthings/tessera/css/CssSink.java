@@ -14,7 +14,7 @@ import java.util.Set;
 /// A nested rule reaches the sink only once something is written inside it, so a rule that emits
 /// nothing leaves no trace in the text or the hash, and [#isEmpty()] tells whether anything was
 /// written at all.
-abstract sealed class CssSink permits CssSink.Text, CssSink.Hash {
+abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink {
 
   /// Preludes of the innermost rules opened but not yet written, because nothing has been written
   /// inside them yet.

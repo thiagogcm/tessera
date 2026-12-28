@@ -56,6 +56,16 @@ demo port="8080":
 explain route:
     {{mvn}} -q compile exec:java -Dexec.args="--explain {{route}}"
 
+# Inspect a route's styles. Use --property, --token, --key or --overrides.
+[group('build')]
+styles route *filters:
+    {{mvn}} -q compile exec:java -Dexec.args={{quote("--styles " + route + " " + filters)}}
+
+# Inspect one element. Compare comma-separated viewport widths in a fresh browser.
+[group('build')]
+inspect $route $selector $property $widths="1440" $engine="chromium" $state="rest":
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 {{mvn}} -q test-compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.e2e.InspectStyles -Dexec.classpathScope=test
+
 # Remove Maven build outputs.
 [group('build')]
 clean:

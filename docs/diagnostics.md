@@ -201,3 +201,78 @@ just explain /overlays/
 ```
 
 `just demo` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+
+## Explain a style
+
+Start with a property you expected to see on a showcase page. This command shows changes to font weight, including the recipe that refines the selected tab.
+
+```sh
+just styles /navigation/ --property font-weight --overrides
+```
+
+The report groups declarations by layer and placement. Find the scope ending in `--demo-tabs]` and its selected tab selector. The recipe in `ShowcaseTabs.java` writes `700` over the built-in `600`. Edit that recipe to change every use of its line variant. To change just one instance, add a later `scopeStyles` call on that instance for the same part.
+
+Drop `--overrides` to see all writes to that property. Use `--key` with a utility class (without the leading dot) or a `data-scope` value from DevTools to see where that CSS came from. The same key can have several placements. The filters compose and can also be used from Java.
+
+```java
+var report = Compiler.forPage().explainStyles(() ->
+    PageDocument.of("Spacing", Elements.main(
+        Elements.p("Note").pt(CssLength.px(6)).py(CssLength.px(9)))));
+System.out.print(report.forProperty("padding-block-start").toText());
+```
+
+The surviving `padding-block: 9px` **cleared** the earlier `padding-block-start: 6px`. Move `pt` after `py` to keep the narrower adjustment. **Replaced** means the same property was written with a different value. **Repeated** means it was written with the same value. These are explanations of the builder's decisions. No declaration is a validation error merely because it overrides another.
+
+Build the page inside the supplier. Inspection tracks calls for the duration of that build and captures the final declarations of prebuilt styles without inventing missing source lines. It does not run style callbacks again. Normal compilation and `SourceTracking.run` alone keep no declaration history.
+
+For rules that survive in different selectors or conditions, compare the paths in emission order. Within Tessera's layers, later layers win for matching normal declarations on the same element. Within a layer, check selector specificity and scope proximity before source order. Use the browser to check active queries, inherited values, animation and external CSS. Trusted stylesheet fragments appear verbatim in the full report and are omitted by property and override filters.
+
+### Follow a theme token
+
+```sh
+just styles /forms/ --token --control-font-size
+```
+
+`report.forToken("--control-font-size")` starts with the configured root theme. It follows `--control-font-size` to `--font-size-sm` and shows each definition once, even in a cycle. It also lists local declarations of either property in the page's component scopes and element utilities. Filters narrow the current report, so follow tokens before narrowing to a key.
+
+A local change to `--font-size-sm` alone leaves an inherited alias computed on the root. Set `Tokens.CONTROL_FONT_SIZE` directly on the control, or apply a local theme to recompute the aliases together. Only whole-value aliases are followed. Calculations such as density-dependent spacing are printed as written. Use `--property --density` to inspect the multiplier separately.
+
+### Compare live styles across widths
+
+Install the test browsers with `just browsers`. Select exactly one element and a property.
+
+```sh
+just inspect /navigation/ '[role="tab"][aria-selected="true"]' font-weight
+just inspect /navigation/ '[role="tab"][aria-selected="true"]' color 390,1440 firefox hover
+```
+
+The optional arguments are widths in CSS pixels (default `1440`), engine (`chromium` or `firefox`) and state (`rest`, `hover` or `focus`). Each width gets a fresh page at 900px height with reduced motion requested. The command serves a temporary local build with source tracking and prints each result in order.
+
+For the selected tab, the browser ranks the selected rule at `700` ahead of the general tab rule at `500`. The Java section shows why `600` never entered that competition. The line variant replaced it with `700` in `ShowcaseTabs.java`. This section includes all placements and conditions for the matching keys, even inactive ones.
+
+### Inspect the cascade in a browser test
+
+With Playwright Java, evaluate the compiler's inspection function on one element of a disposable test page. The script runs only on request. It is never added to published pages.
+
+```java
+var tab = page.locator("[role=tab][aria-selected=true]");
+var result = BrowserStyleReport.from(tab.evaluate(BrowserStyles.script(), "font-weight"));
+System.out.println(result.nodes().getFirst().matches());
+System.out.print(result.toText(report)); // Use the StyleReport for this same page.
+```
+
+The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, optional `source` from `data-src`, its own `computed` value and `matches` in descending author cascade order. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
+
+The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
+
+Use a light DOM element and a CSS longhand or custom property. Results cover declarations exposed under that name by the CSSOM. Logical and physical equivalents, some shorthands containing variables, `all`, user and browser styles, shadow trees and pseudo-elements are outside this ranking. Unreadable stylesheets and active animations produce warnings. The first match is the strongest visible author declaration on that node. Reversion, invalid values after substitution, animations and transitions can all make the final computed value differ.
+
+### Find the definition behind a live token
+
+```sh
+just inspect /navigation/ '[role=tab][aria-selected=true]' color 390,1440
+```
+
+For a direct `var(--name)` value, `result.tokens()` follows the strongest matching declaration, recording the computed token at each use and the node and rule where it was defined. You can inspect a custom property directly as well. If a parent defines `--link: var(--brand)`, a child's local `--brand` cannot change that inherited `--link`. Look at the parent's definition of `--brand` or redeclare `--link` on the child.
+
+The trace handles direct Tessera token names, inheritance and cycles. It leaves expressions and fallbacks intact. It stops at a missing author definition, including a registered property's initial value. For ordinary properties it starts only from a direct match. Inspect an ancestor separately to follow its references. Registrations made by script and conditional registrations can affect inheritance outside the trace.

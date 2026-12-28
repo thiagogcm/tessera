@@ -20,7 +20,7 @@ import java.util.Objects;
 /// The writer leaves a `.tessera-site` file in each directory whose files are all its own, and
 /// replaces the contents of no other directory.
 public final class SiteWriter {
-  private static final String MARKER = ".tessera-site";
+  static final String MARKER = ".tessera-site";
 
   private SiteWriter() {}
 
@@ -70,8 +70,12 @@ public final class SiteWriter {
       try {
         var staged = Files.createDirectory(work.resolve("site"));
         writeSite(site, staged);
+        var marker = staged.resolve(MARKER);
         if (owned) {
-          Files.createFile(staged.resolve(MARKER));
+          Files.createFile(marker);
+        } else if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
+          // A case-insensitive filesystem may alias a distinct URL to the ownership marker.
+          throw new IllegalArgumentException("Reserved publication marker: " + MARKER);
         }
         if (existing) {
           preserve(target, staged, cleanup);

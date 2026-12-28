@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -135,7 +136,7 @@ public final class StyleSheet {
   /// if `scopeName` is empty. `themes` receives each theme the styles set.
   public RegisteredScope registerScope(
       String scopeName, Location owner, ScopeBlock configure, Consumer<Theme> themes) {
-    var safeType = Fnv1a64.sanitizeIdentifier(scopeName);
+    var safeType = Identifiers.sanitize(scopeName);
     var scope = CssAccess.get().scope(configure, uses(themes));
     var body = scope.body();
     if (body == null) {

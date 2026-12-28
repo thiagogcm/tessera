@@ -6,7 +6,7 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -151,7 +151,7 @@ public final class ViewState implements DiagnosticSink {
 
   /// The local id `<prefix>-<n>`, numbered within `scope` so other scopes never shift it.
   String nextId(String prefix, ViewScope scope) {
-    return Fnv1a64.sanitizeLocalId(
+    return Identifiers.sanitizeLocalId(
         prefix + "-" + counters.merge(new IdCounter(scope.domId(), prefix), 1, Integer::sum));
   }
 

@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.engine;
 
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 
 /// The namespace that generated and scoped DOM ids live in. Each [dev.nthings.tessera.core.Scope]
 /// and each keyed child opens one, nested where it is placed, so `domId` joins every enclosing
@@ -14,7 +14,7 @@ public record ViewScope(String domId, boolean generated) {
   /// The scope of everything a browser root with host id `hostId` renders, live or as its static
   /// fallback, so both give an element the same DOM id. An empty `hostId` is [#ROOT].
   public static ViewScope host(String hostId) {
-    return hostId.isEmpty() ? ROOT : ROOT.extend(Fnv1a64.sanitizeLocalId(hostId), false);
+    return hostId.isEmpty() ? ROOT : ROOT.extend(Identifiers.sanitizeLocalId(hostId), false);
   }
 
   /// The scope nested inside this one under the sanitized local id `slug`. `generatedSlug` marks

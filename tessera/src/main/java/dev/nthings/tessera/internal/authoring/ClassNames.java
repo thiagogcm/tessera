@@ -1,6 +1,6 @@
 package dev.nthings.tessera.internal.authoring;
 
-import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 
 /// Compiler-facing: the class-derived names of components and scopes, computed once per class. A
 /// class has no stable name when it is anonymous, or a lambda or other hidden or synthetic class:
@@ -15,7 +15,7 @@ public final class ClassNames {
         protected Names computeValue(Class<?> type) {
           var unstable = type.isAnonymousClass() || type.isHidden() || type.isSynthetic();
           var simpleName = type.getSimpleName();
-          return new Names(unstable, simpleName, Fnv1a64.toKebabCase(simpleName));
+          return new Names(unstable, simpleName, Identifiers.fromClassName(simpleName));
         }
       };
 

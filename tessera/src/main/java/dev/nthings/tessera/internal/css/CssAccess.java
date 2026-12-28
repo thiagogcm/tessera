@@ -60,6 +60,9 @@ public abstract class CssAccess {
 
   public abstract String tokens(Theme theme);
 
+  /// Dark-scheme custom property overrides for non-color `lightDark(...)` tokens, or empty string.
+  public abstract String darkTokens(Theme theme);
+
   public abstract void writeLiveShape(
       Declarations live, Declarations into, Map<String, String> values, Consumer<String> register);
 

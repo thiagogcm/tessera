@@ -4,6 +4,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 /// A reusable partition of one container's inline size into named modes. Each boundary belongs to
 /// the mode that starts there, including at fractional widths. The order is the order of [#at]
@@ -79,9 +80,19 @@ public final class Breakpoints<M extends Enum<M>> {
 
   /// Matches just this mode. Throws for a mode absent from this partition.
   public Condition.Query only(M mode) {
-    int index = indexOf(mode);
+    return range(indexOf(mode));
+  }
+
+  // Walk the partition once, without searching for each mode again.
+  void forEachRange(BiConsumer<M, Condition.Query> consumer) {
+    for (int i = 0; i < modes.size(); i++) {
+      consumer.accept(modes.get(i), range(i));
+    }
+  }
+
+  private Condition.Query range(int index) {
     if (index == boundaries.size()) {
-      return atLeast(mode);
+      return from(index);
     }
     return index == 0
         ? container.below(boundaries.getFirst().length())
@@ -90,7 +101,10 @@ public final class Breakpoints<M extends Enum<M>> {
 
   /// Matches this mode and all wider modes.
   public Condition.Query atLeast(M mode) {
-    int index = indexOf(mode);
+    return from(indexOf(mode));
+  }
+
+  private Condition.Query from(int index) {
     return container.atLeast(index == 0 ? CssLength.zero() : boundaries.get(index - 1).length());
   }
 

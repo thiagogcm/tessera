@@ -1,6 +1,7 @@
 package dev.nthings.tessera.css;
 
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /// Fluent, typed styling shared by element builders and [Declarations]. Each method writes one
 /// declaration (or a small fixed group) and returns the receiver; it takes the value category its
@@ -111,13 +112,18 @@ public interface Styled<SELF extends Styled<SELF>>
     return styles(own -> styles.configure(own.nested(condition)));
   }
 
+  /// Selects a reusable block for each registered mode, from narrowest to widest. Pass a method
+  /// reference such as `recipe::forSize` or a function returning a block.
+  default <M extends Enum<M>> SELF responsive(
+      Breakpoints<M> sizes, Function<M, ? extends StyleBlock> preset) {
+    return responsive(sizes, (mode, view) -> view.styles(preset.apply(mode)));
+  }
+
   /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
   /// Each block uses the exclusive query from [Breakpoints#only].
   default <M extends Enum<M>> SELF responsive(
       Breakpoints<M> sizes, BiConsumer<M, Declarations> rules) {
-    for (var mode : sizes.modes()) {
-      on(sizes.only(mode), nested -> rules.accept(mode, nested));
-    }
+    sizes.forEachRange((mode, query) -> on(query, nested -> rules.accept(mode, nested)));
     return self();
   }
 

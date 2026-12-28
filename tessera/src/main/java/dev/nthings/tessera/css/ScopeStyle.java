@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /// The styles of one id scope: the `@scope` block around a [dev.nthings.tessera.core.Scope]'s root,
 /// in `@layer components`. Authors receive it in
@@ -116,13 +117,18 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
     return queryBlocks.getLast().rules();
   }
 
+  /// Selects a reusable block for each registered mode, from narrowest to widest. Pass a method
+  /// reference such as `recipe::forSize` or a function returning a block.
+  public <M extends Enum<M>> ScopeStyle responsive(
+      Breakpoints<M> sizes, Function<M, ? extends ScopeBlock> preset) {
+    return responsive(sizes, (mode, view) -> view.styles(preset.apply(mode)));
+  }
+
   /// Applies the callback once per registered mode, from narrowest to widest, when authoring CSS.
   /// Each block uses the exclusive query from [Breakpoints#only].
   public <M extends Enum<M>> ScopeStyle responsive(
       Breakpoints<M> sizes, BiConsumer<M, ScopeStyle> rules) {
-    for (var mode : sizes.modes()) {
-      on(sizes.only(mode), nested -> rules.accept(mode, nested));
-    }
+    sizes.forEachRange((mode, query) -> on(query, nested -> rules.accept(mode, nested)));
     return this;
   }
 

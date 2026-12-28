@@ -11,6 +11,7 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
 | Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `just check-example diagnose` |
 | Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
+| Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `just check-example responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `just check-example listing`  |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |

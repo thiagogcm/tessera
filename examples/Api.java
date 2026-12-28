@@ -64,6 +64,12 @@ class Api {
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
                   + " with multiple parts, see just api tabs."),
           new Task(
+              "Responsive",
+              "StyleRecipe",
+              "responsive breakpoints container recipe presets compose scopeblock",
+              "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
+                  + " document rules with ScopeBlock.andThen."),
+          new Task(
               "Rail",
               "DocLayout",
               "rail sidebar doclayout",

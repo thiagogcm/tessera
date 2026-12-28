@@ -7,7 +7,13 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Callout;
+import dev.nthings.tessera.components.StyleRecipe;
+import dev.nthings.tessera.components.Variant;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.page.PageDocument;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 class BreakpointsTest {
@@ -20,6 +26,51 @@ class BreakpointsTest {
   private static final Container FRAME = Container.named("guide", Container.Type.INLINE_SIZE);
   private static final Breakpoints<View> SIZES =
       Breakpoints.of(FRAME, View.STACKED).at(rem(36), View.SIDE).at(rem(60), View.FULL);
+
+  @Test
+  void selectsPresetsOncePerRangeForEachReceiver() {
+    var visits = new ArrayList<View>();
+    var labels =
+        StyleRecipe.element(Variant.SOLID, View.STACKED, s -> s.fontWeight(450))
+            .size(View.SIDE, s -> s.fontWeight(550))
+            .size(View.FULL, s -> s.fontWeight(650));
+    var panels =
+        StyleRecipe.component(
+                Callout.class,
+                Variant.SOLID,
+                View.STACKED,
+                s -> s.part(Callout.ICON, i -> i.inlineSize(px(19))))
+            .size(View.FULL, s -> s.part(Callout.ICON, i -> i.inlineSize(px(29))));
+    var body =
+        Elements.main(
+            div()
+                .container(FRAME)
+                .children(
+                    div().responsive(SIZES, labels::forSize),
+                    Callout.of(Callout.Kind.NOTE, "Details")
+                        .scopeStyles(s -> s.responsive(SIZES, panels::forSize))));
+    var css =
+        Compiler.forPage()
+            .withDocumentStyles(s ->
+                s.responsive(
+                    SIZES,
+                    mode -> {
+                      visits.add(mode);
+                      return scope -> scope.select("h2", v -> v.styles(labels.forSize(mode)));
+                    }))
+            .compile(PageDocument.of("Demo", body))
+            .css();
+    assertThat(visits).containsExactlyElementsOf(SIZES.modes());
+    assertThat(css)
+        .containsSubsequence(
+            "font-weight:450",
+            "font-weight:550",
+            "font-weight:650",
+            "font-weight:450",
+            "font-weight:550",
+            "font-weight:650")
+        .containsSubsequence("inline-size:19px", "inline-size:19px", "inline-size:29px");
+  }
 
   @Test
   void emitsAdjacentRangesInRegistrationOrder() {

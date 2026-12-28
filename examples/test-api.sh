@@ -34,6 +34,8 @@ check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElemen
 check 0 'breadcrumb separator' 'just check-example trail' 'Breadcrumbs.SEPARATOR'
 check 0 'outline rail' 'just check-example rail' '.tableOfContents(outline)'
 check 0 TableOfContents.SUMMARY 'ComponentPart<dev.nthings.tessera.document.components.TableOfContents>'
+check 0 "responsive recipe" "just check-example responsive" "recipe::forSize"
+check 0 ScopeBlock.andThen "ScopeBlock andThen("
 check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
 check 0 Image.styles 'Image styles(dev.nthings.tessera.css.StyleBlock)' 'just check-example crop'
 check 0 Image.rounded 'Image rounded(dev.nthings.tessera.css.CssLength)'

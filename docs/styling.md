@@ -648,6 +648,21 @@ Callout.of(Callout.Kind.NOTE, "Details")
             s.inlineSize(mode == View.FULL ? CssLength.px(28) : CssLength.px(20)))));
 ```
 
+When the modes already select reusable blocks, pass the selector directly. A recipe can use
+your own enum or the built-in `Size`. The same form works for a component recipe in
+`scopeStyles(s -> s.responsive(widths, tabs::forSize))` and for functions returning a `ScopeBlock`
+inside document styles.
+
+```java
+var widths = Breakpoints.of(frame, Size.SM).at(CssLength.rem(36), Size.LG);
+var labels = StyleRecipe.element(Variant.SOLID, Size.SM, s -> s.fontWeight(600))
+    .size(Size.SM, s -> s.fontSize(CssLength.rem(0.75)))
+    .size(Size.LG, s -> s.fontSize(CssLength.rem(1.25)));
+Elements.div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
+```
+
+Run `just check-example responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
+
 Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 
 ## Add transitions and animations

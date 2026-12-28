@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.SequencedMap;
 import org.jspecify.annotations.Nullable;
 
-/// The output of [Compiler][dev.nthings.tessera.compiler.Compiler#compile(SiteDefinition)].
+/// Immutable output of [Compiler][dev.nthings.tessera.compiler.Compiler#compile(SiteDefinition)].
 ///
 /// - `pages`: each route path mapped to its HTML document, in route declaration order.
 /// - `css`: the stylesheet every page shares, which is also one of the `assets`.
@@ -45,12 +45,14 @@ public record CompiledSite(
     pages = copy(pages);
     Objects.requireNonNull(css);
     assets = copy(assets);
-    headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
+    var routeHeaders = new LinkedHashMap<String, Map<String, String>>();
+    headers.forEach((route, values) -> routeHeaders.put(route, copy(values)));
+    headers = Collections.unmodifiableMap(routeHeaders);
     siteHeaders = copy(siteHeaders);
-    redirects = Collections.unmodifiableMap(new LinkedHashMap<>(redirects));
+    redirects = copy(redirects);
   }
 
-  private static <V> SequencedMap<String, V> copy(SequencedMap<String, V> map) {
+  private static <V> SequencedMap<String, V> copy(Map<String, V> map) {
     return Collections.unmodifiableSequencedMap(new LinkedHashMap<>(map));
   }
 

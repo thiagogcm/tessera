@@ -20,7 +20,6 @@ import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -131,7 +130,7 @@ public final class SiteCompiler {
         if (externalRules != null) {
           own.put("Speculation-Rules", '"' + externalRules.path().value() + '"');
         }
-        headers.put(page.path(), Collections.unmodifiableMap(own));
+        headers.put(page.path(), own);
       }
     }
     var files = paths.files();

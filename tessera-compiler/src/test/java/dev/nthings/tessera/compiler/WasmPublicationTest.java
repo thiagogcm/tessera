@@ -8,6 +8,7 @@ import static dev.nthings.tessera.core.Elements.textarea;
 import static dev.nthings.tessera.document.Documents.wasmMount;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
@@ -184,6 +185,8 @@ class WasmPublicationTest {
 
     assertThat(site.assets().keySet()).filteredOn(path -> path.startsWith("/wasm/")).hasSize(3);
     assertThat(site.headers().keySet()).containsExactly("/", "/share");
+    assertThatThrownBy(() -> site.headers().get("/").clear())
+        .isInstanceOf(UnsupportedOperationException.class);
     var rulesHeader = site.headers().get("/").get("Speculation-Rules");
     assertThat(rulesHeader).isNotNull();
     assertThat(site.assets()).containsKey(rulesHeader.replace("\"", ""));

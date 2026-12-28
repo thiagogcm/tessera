@@ -11,8 +11,8 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
-import dev.nthings.tessera.compiler.SiteNavigation;
-import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.site.SiteNavigation;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Image;
@@ -31,7 +31,6 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.document.components.TableOfContents;
 import java.util.List;
@@ -48,9 +47,6 @@ record StarlightChrome(
 
   @Override
   public DocumentContent expand(DocumentContext context) {
-    context.contributeScript(
-        PageScript.fromResource("starlight-chrome", StarlightChrome.class, "/starlight-chrome.js"));
-
     var search =
         SiteNavigation.searchPalette(routes, "Docs")
             .scopeId("starlight-search")
@@ -69,7 +65,7 @@ record StarlightChrome(
     }
     return page
         .child(Documents.deferred(search, 30))
-        .child(SocialMeta.of(title).description(description).image(StarlightAssets.OG).siteName("Starlight"));
+        .child(SocialMeta.of(title).withDescription(description).withImage(StarlightAssets.OG).withSiteName("Starlight"));
   }
 
   private DocumentContent frame(DocumentContext context) {
@@ -102,8 +98,8 @@ record StarlightChrome(
                   .levels(2, 3)
                   .initiallyCollapsed()
                   .scopeStyles(scope -> scope
-                      .select(":scope .toc-collapsible-wrapper", s -> s.border(Border.none()).ps(CssLength.zero()))
-                      .select(":scope .toc-summary", s -> s.inlineFlex().gap(CssLength.rem(1))
+                      .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
+                      .part(TableOfContents.SUMMARY, s -> s.inlineFlex().gap(CssLength.rem(1))
                           .fontSize(Tokens.FONT_SIZE_SM).fontWeight(400)
                           .bg(Tokens.SURFACE_CANVAS).px(CssLength.rem(0.75))
                           .py(CssLength.rem(0.25)).rounded(Tokens.RADIUS_MD)

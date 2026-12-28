@@ -2,6 +2,7 @@ package dev.nthings.tessera.starlight;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.code;
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.li;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.ul;
@@ -9,10 +10,12 @@ import static dev.nthings.tessera.core.Elements.ul;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
@@ -29,7 +32,7 @@ final class GettingStartedPage {
   private GettingStartedPage() {}
 
   static DocumentContent body() {
-    return DocumentElement.of(dev.nthings.tessera.core.Elements.div().attr("class", "sl-markdown"))
+    return DocumentElement.of(div().attr("class", "sl-markdown"))
         .child(
             p()
                 .child(dev.nthings.tessera.core.Elements.text("Starlight is a full-featured documentation theme built on top of the "))
@@ -205,8 +208,8 @@ final class GettingStartedPage {
         .tab("yarn", "Yarn", terminal(yarn));
   }
 
-  private static CodeBlock terminal(String command) {
-    return CodeBlock.of(command).language("shell").filename("Terminal window").plain()
+  private static TagElement terminal(String command) {
+    var block = CodeBlock.of(command).language("shell").filename("Terminal window").plain()
         .scopeStyles(scope -> scope
             .root(s -> s.my(CssLength.zero()).rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
             .part(CodeBlock.HEADER, s -> s.py(CssLength.rem(0.25)).gap(CssLength.rem(0.75)))
@@ -214,5 +217,12 @@ final class GettingStartedPage {
                 .textColor(Tokens.BORDER_SUBTLE))
             .part(CodeBlock.PRE, s -> s.py(CssLength.rem(0.875)))
             .part(CodeBlock.LINE, s -> s.px(CssLength.rem(1))));
+    var copy = CopyButton.of(block.source()).unstyled()
+        .styles(s -> s.bg(Tokens.SURFACE_CARD)
+            .border(Border.hairline(Tokens.BORDER_SUBTLE)).rounded(Tokens.RADIUS_SM)
+            .px(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS).cursor(Cursor.POINTER));
+    var tools = div(copy).absolute().insetBlockStart(CssLength.rem(0.25))
+        .insetInlineEnd(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS);
+    return div(block, tools).relative();
   }
 }

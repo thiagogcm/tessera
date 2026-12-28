@@ -6,12 +6,12 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.NavigationMetadata;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SitePreviewServer;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.site.NavigationMetadata;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.publish.SitePreviewServer;
+import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;
 import java.net.URI;
@@ -43,7 +43,7 @@ public final class StarlightSite {
                     .withDescription(
                         "Starlight helps you build beautiful, high-performance documentation websites with Astro."))
             .withSearch(
-                dev.nthings.tessera.compiler.SearchMetadata.of("Starlight").category("Home")));
+                dev.nthings.tessera.site.SearchMetadata.of("Starlight").withCategory("Home")));
 
     for (var item : StarlightNav.localPages()) {
       var gettingStarted = item.href().equals("/getting-started/");
@@ -66,9 +66,9 @@ public final class StarlightSite {
                               body,
                               navigation))
                       .withDescription(description))
-              .withNavigation(NavigationMetadata.of(item.label()).group("Docs"))
+              .withNavigation(NavigationMetadata.of(item.label()).withGroup("Docs"))
               .withSearch(
-                  dev.nthings.tessera.compiler.SearchMetadata.of(item.label()).category("Docs")));
+                  dev.nthings.tessera.site.SearchMetadata.of(item.label()).withCategory("Docs")));
     }
 
     routes.add(

@@ -302,12 +302,7 @@ final class StarlightStyles {
         .select(".sl-markdown h2, .sl-markdown h3", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
         .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
         .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
-        .select(".drawer-sidebar", s -> s.p(CssLength.zero()))
-        .select(".code-block-wrapper", s -> s.relative())
-        .select("[data-copy-code]", s -> s.absolute()
-            .insetBlockStart(CssLength.rem(0.25)).insetInlineEnd(CssLength.rem(0.5))
-            .bg(Tokens.SURFACE_CARD).border(Border.hairline(Tokens.BORDER_SUBTLE))
-            .rounded(Tokens.RADIUS_SM).px(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS));
+        .select(".drawer-sidebar", s -> s.p(CssLength.zero()));
 
     document.on(WIDTHS.atLeast(Width.TABLET), q -> q
         .select(".feature-grid, .testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))

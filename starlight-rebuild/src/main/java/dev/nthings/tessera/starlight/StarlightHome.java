@@ -143,12 +143,8 @@ final class StarlightHome {
                 .attr("class", "starlight-home")
                 .flex()
                 .flexCol()
-                .px(CssLength.rem(1)))
-        .child(hero())
-        .child(features())
-        .child(logoWall())
-        .child(testimonials())
-        .child(astroFooter());
+                .px(CssLength.rem(1)),
+            hero(), features(), logoWall(), testimonials(), astroFooter());
   }
 
   private static DocumentContent hero() {
@@ -181,7 +177,7 @@ final class StarlightHome {
                             .attr("class", "hero-github")
                             .child(span("View on GitHub"))
                             .child(StarlightIcons.external())));
-    return DocumentElement.of(div().attr("class", "hero").child(copy)).child(image);
+    return DocumentElement.of(div().attr("class", "hero"), copy, image);
   }
 
   private static DocumentContent features() {

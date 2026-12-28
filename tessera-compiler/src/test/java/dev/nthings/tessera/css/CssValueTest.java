@@ -467,4 +467,15 @@ class CssValueTest {
     assertThat(page.ruleOf(page.element("main > span"))).contains("justify-self:end");
     assertThat(page.ruleOf(page.element("main > em"))).contains("justify-self:stretch");
   }
+
+  @Test
+  void dashLengthsMustBeFiniteAndNonnegativeButOffsetsCanBeNegative() {
+    for (double invalid : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY}) {
+      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(invalid, 1));
+      assertThatIllegalArgumentException().isThrownBy(() -> div().strokeDashes(1, invalid));
+    }
+    var page = renderMain(div().strokeDashes(0, 1).strokeDashOffset(-1));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("stroke-dasharray:0 1", "stroke-dashoffset:-1");
+  }
 }

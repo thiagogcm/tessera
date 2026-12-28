@@ -16,12 +16,12 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentTree;
-import dev.nthings.tessera.internal.view.ExpansionContext;
-import dev.nthings.tessera.internal.view.LinkedNode;
-import dev.nthings.tessera.internal.view.Placement;
-import dev.nthings.tessera.internal.view.ViewExpansion;
-import dev.nthings.tessera.internal.view.ViewNode;
-import dev.nthings.tessera.internal.view.ViewScope;
+import dev.nthings.tessera.internal.engine.ExpansionContext;
+import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.engine.ViewExpansion;
+import dev.nthings.tessera.internal.engine.ViewNode;
+import dev.nthings.tessera.internal.engine.ViewScope;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,7 +62,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
 
   @Override
   protected DocumentContext context(ExpansionContext context) {
-    return new DocumentView(context, assembly);
+    return new PageContext(context, assembly);
   }
 
   @Override

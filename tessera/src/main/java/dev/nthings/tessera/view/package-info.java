@@ -1,8 +1,0 @@
-/// Live rendering exported only to the browser backend (`dev.nthings.tessera.wasm`). [ViewRenderer]
-/// expands live placements into a [ViewSnapshot]: the linked `internal.view.LinkedNode` tree and
-/// its embedded `internal.css.StyleSheet.Rule`s. The backend reads widget structure, control
-/// semantics and embedded-style constants from the internal packages exported to it.
-@NullMarked
-package dev.nthings.tessera.view;
-
-import org.jspecify.annotations.NullMarked;

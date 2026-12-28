@@ -3,8 +3,8 @@ package dev.nthings.tessera.internal.document;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.foundation.Registration;
-import dev.nthings.tessera.internal.view.Placement;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 

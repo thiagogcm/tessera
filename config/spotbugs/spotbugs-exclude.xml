@@ -17,7 +17,7 @@
 
     <!-- Preserve callback exception types after attaching component context. -->
     <Match>
-        <Class name="dev.nthings.tessera.internal.view.ViewExpansion"/>
+        <Class name="dev.nthings.tessera.internal.engine.ViewExpansion"/>
         <Method name="callback"/>
         <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
     </Match>

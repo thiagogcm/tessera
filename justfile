@@ -29,12 +29,12 @@ compile:
 # Compile the experimental browser demo with Oracle GraalVM and Binaryen.
 [group('build')]
 wasm:
-    {{mvn}} -Pwasm -pl tessera-wasm-showcase -am -DskipTests package
+    {{mvn}} -Pwasm -pl tessera-browser-showcase -am -DskipTests package
 
 # Build the actual Wasm image and exercise it in Chromium and Firefox.
 [group('test')]
 wasm-verify:
-    {{mvn}} -Pwasm -pl tessera-wasm-showcase -am verify
+    {{mvn}} -Pwasm -pl tessera-browser-showcase -am verify
 
 # Compile the multi-page showcase static site into target/site.
 [group('build')]

@@ -1,0 +1,432 @@
+package dev.nthings.tessera.internal.engine;
+
+import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.core.HtmlTag;
+import dev.nthings.tessera.core.TagHost;
+import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.TagData;
+import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
+import dev.nthings.tessera.internal.engine.LinkedNode.Text;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+
+/// Shared element, reference and accessibility checks for linked document or mounted content.
+public final class ViewValidation {
+  private static final Map<String, BuiltinCommand> BUILTIN_COMMANDS =
+      Stream.of(BuiltinCommand.values())
+          .collect(Collectors.toUnmodifiableMap(BuiltinCommand::wireValue, Function.identity()));
+
+  /// The attributes whose URL must parse and, in a document, name a published target.
+  private static final Set<String> LINK_ATTRIBUTES = Set.of("href", "src", "poster");
+
+  /// Elements that take no grid cell: those never rendered, and a dialog, which leaves the flow.
+  private static final Set<HtmlTag> CELLLESS_TAGS =
+      Set.of(
+          HtmlTag.DATALIST,
+          HtmlTag.DIALOG,
+          HtmlTag.LINK,
+          HtmlTag.META,
+          HtmlTag.STYLE,
+          HtmlTag.TEMPLATE);
+
+  final Map<String, Tag<?>> elementsById = new HashMap<>();
+  final Set<String> labelledControlIds = new HashSet<>();
+  private final Map<String, Location> links = new LinkedHashMap<>();
+  private final boolean document;
+  private final DiagnosticSink reporter;
+
+  private ViewValidation(boolean document, DiagnosticSink reporter) {
+    this.document = document;
+    this.reporter = reporter;
+  }
+
+  /// Checks a mounted root with the shared element, reference and accessibility rules.
+  public static void check(List<? extends LinkedNode<?>> root, DiagnosticSink reporter) {
+    new ViewValidation(false, reporter).check(root, List.of());
+  }
+
+  /// Checks a whole document: the shared rules, and those a mounted root, which shares its page
+  /// with host content, does not have: literal fragment targets, landmark names and heading order.
+  /// Returns the first location of each outgoing URL.
+  public static Map<String, Location> checkDocument(
+      List<? extends LinkedNode<?>> body,
+      List<? extends LinkedNode<?>> head,
+      DiagnosticSink reporter) {
+    var validation = new ViewValidation(true, reporter);
+    validation.check(body, head);
+    return Collections.unmodifiableMap(validation.links);
+  }
+
+  private void check(List<? extends LinkedNode<?>> body, List<? extends LinkedNode<?>> head) {
+    // Labels, commands and fragments may point ahead, so every element is indexed first.
+    forEachTag(body, this::index);
+    forEachTag(head, this::index);
+    forEachTag(body, this::checkTag);
+    forEachTag(head, this::checkTag);
+    AccessibilityRules.check(body, this, document);
+  }
+
+  /// Runs `action` on each element of `nodes` in document order.
+  private static void forEachTag(List<? extends LinkedNode<?>> nodes, Consumer<Tag<?>> action) {
+    for (var node : nodes) {
+      switch (node) {
+        case Text<?> _, LinkedNode.Special<?> _ -> {}
+        case LinkedNode.Group<?> group -> forEachTag(group.children(), action);
+        case Tag<?> tag -> {
+          action.accept(tag);
+          forEachTag(tag.children(), action);
+        }
+      }
+    }
+  }
+
+  private void index(Tag<?> tag) {
+    var id = tag.attributes().get("id");
+    if (id != null) {
+      elementsById.putIfAbsent(id, tag);
+    }
+    var labelled = tag.attributes().get("for");
+    if (tag.tag() == HtmlTag.LABEL && labelled != null) {
+      labelledControlIds.add(labelled);
+    }
+  }
+
+  private void checkTag(Tag<?> tag) {
+    tag.attributes()
+        .forEach((name, value) -> {
+          if (name.equals("srcset") || name.equals("imagesrcset")) {
+            checkCandidates(tag, name, value);
+          } else if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
+            checkScheme(tag, name, value);
+            if (LINK_ATTRIBUTES.contains(name)) {
+              checkLink(tag, name, value);
+            }
+          }
+        });
+    var commandFor = tag.attributes().get("commandfor");
+    if (commandFor != null) {
+      checkCommand(tag, commandFor);
+    }
+  }
+
+  // HTML takes the whole non-whitespace token as the URL. A comma inside a
+  // URL (including a data URL) is significant. A trailing comma ends a bare candidate.
+  private void checkCandidates(Tag<?> tag, String name, String input) {
+    int index = 0;
+    while (index < input.length()) {
+      char first = input.charAt(index);
+      if (first == ',' || htmlSpace(first)) {
+        index++;
+        continue;
+      }
+      int start = index;
+      while (index < input.length() && !htmlSpace(input.charAt(index))) {
+        index++;
+      }
+      int end = index;
+      while (input.charAt(end - 1) == ',') {
+        end--;
+      }
+      var url = input.substring(start, end);
+      checkScheme(tag, name, url);
+      checkLink(tag, name, url);
+      if (end == index) {
+        // Skip descriptors to the next comma outside parentheses.
+        boolean inParens = false;
+        while (index < input.length()) {
+          char ch = input.charAt(index++);
+          if (ch == ',' && !inParens) {
+            break;
+          }
+          if (ch == '(' || ch == ')') {
+            inParens = ch == '(';
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean htmlSpace(char ch) {
+    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f';
+  }
+
+  private void checkLink(Tag<?> tag, String attribute, String url) {
+    URI reference;
+    try {
+      reference = new URI(url);
+    } catch (URISyntaxException invalid) {
+      report(
+          tag.location(),
+          "invalid-url",
+          "Attribute " + attribute + "=\"" + url + "\" is not a valid URI: " + invalid.getReason(),
+          "Correct the URL syntax and percent-encode spaces and literal percent signs.");
+      return;
+    }
+    links.putIfAbsent(url, tag.location());
+    if (document
+        && tag.tag() == HtmlTag.A
+        && url.length() > 1
+        && url.startsWith("#")
+        && !elementsById.containsKey(reference.getFragment())
+        && !"top".equalsIgnoreCase(reference.getFragment())) {
+      report(
+          tag.location(),
+          "missing-fragment",
+          "Anchor link href=\"" + url + "\" references a non-existent fragment ID in the document",
+          "Use the target element's ElementRef, or correct the fragment to match an existing ID.");
+    }
+  }
+
+  void report(Location location, String rule, String message, String fix) {
+    reporter.report(location, rule, message, fix);
+  }
+
+  private void checkScheme(Tag<?> tag, String attribute, String url) {
+    var scheme = scheme(url);
+    if (scheme.equals("javascript")) {
+      report(
+          tag.location(),
+          "script-url",
+          "Attribute " + attribute + " holds a javascript: URL, which runs script from markup",
+          "Bind a Java handler with the browser module's LiveElement, or contribute a page script"
+              + " from document content.");
+    } else if (tag.tag() == HtmlTag.IFRAME && attribute.equals("src") && scheme.equals("data")) {
+      report(
+          tag.location(),
+          "script-url",
+          "An iframe src holds a data: URL, an inline document that can run script",
+          "Load the frame from a published URL instead of embedding its document.");
+    }
+  }
+
+  private static String scheme(String url) {
+    var scheme = new StringBuilder();
+    for (var index = 0; index < url.length(); index++) {
+      var character = url.charAt(index);
+      if (character == ':') {
+        return scheme.toString();
+      }
+      if (character <= ' ') {
+        if (scheme.isEmpty() || character == '\t' || character == '\n' || character == '\r') {
+          continue;
+        }
+        return "";
+      }
+      if (!(Character.isLetterOrDigit(character)
+          || character == '+'
+          || character == '-'
+          || character == '.')) {
+        return "";
+      }
+      scheme.append(Character.toLowerCase(character));
+    }
+    return "";
+  }
+
+  /// Checks an `<img>` while its authored declarations are at hand.
+  static void checkImage(
+      ViewNode.Tag<?> image,
+      Declarations style,
+      boolean unknownDimensions,
+      DiagnosticSink reporter) {
+    var attrs = image.attributes();
+    var location = image.location();
+    var alt = attrs.get("alt");
+    if (alt == null) {
+      reporter.report(
+          location,
+          "image-alt",
+          "<img> element is missing a required 'alt' attribute",
+          "Provide descriptive alt text, or mark the image as decorative with empty alt text and presentation semantics.");
+    } else if (alt.isEmpty()
+        && !"presentation".equals(attrs.get("role"))
+        && !"true".equals(attrs.get("aria-hidden"))) {
+      reporter.report(
+          location,
+          "decorative-image",
+          "Decorative <img> with empty alt=\"\" must declare role=\"presentation\" or aria-hidden=\"true\"",
+          "Add role=\"presentation\" or aria-hidden=\"true\", or provide descriptive alt text.");
+    }
+    var hasWidthAndHeight = attrs.containsKey("width") && attrs.containsKey("height");
+    if (!hasWidthAndHeight && !unknownDimensions && !CssAccess.get().hasAspectRatio(style)) {
+      reporter.report(
+          location,
+          "image-dimensions",
+          "<img> element with src=\""
+              + attrs.getOrDefault("src", "")
+              + "\" must declare both 'width' and 'height' attributes or a CSS 'aspect-ratio' to"
+              + " prevent Cumulative Layout Shift (CLS)",
+          "Set .dimensions(width, height) or a CSS aspect-ratio to reserve the image's layout"
+              + " space, or call .unknownDimensions() when intrinsic dimensions are unavailable.");
+    }
+    if (CssAccess.get().hasGeneratedBox(style)) {
+      reporter.report(
+          location,
+          "image-generated-box",
+          "<img> has ::before or ::after styles, but browsers generate no such boxes for a loaded"
+              + " image, so nothing is painted",
+          "Put the image in an element such as div() and apply .before(...), .after(...),"
+              + " Layout.backdrop(...) or Layout.overlay(...) to that element.");
+    }
+  }
+
+  /// Checks a `<picture>` while the declarations of its `<img>` are at hand. The browser applies
+  /// them to the file of every `<source>`.
+  static void checkPicture(
+      Location picture, List<? extends Element> children, DiagnosticSink reporter) {
+    var tags =
+        children.stream()
+            .filter(TagHost.class::isInstance)
+            .map(child -> AuthoringAccess.get().tag(((TagHost) child).toTagElement()))
+            .toList();
+    if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
+        && tags.stream()
+            .anyMatch(
+                tag -> tag.tag == HtmlTag.IMG && CssAccess.get().stretchesToRatio(tag.style))) {
+      reporter.report(
+          picture,
+          "picture-ratio",
+          "The <img> of a <picture> with sources has a fixed CSS 'aspect-ratio', so the browser"
+              + " stretches every source that has another ratio",
+          "Set .dimensions(width, height) on the fallback image instead, so each source keeps its"
+              + " own ratio, or crop all of them to the ratio with .objectFit(ObjectFit.COVER).");
+    }
+  }
+
+  /// Checks a direct child of a content frame while its authored declarations are at hand. A child
+  /// that the browser does not render, or renders in the top layer, takes no grid cell.
+  static void checkFrameChild(ViewNode.Tag<?> child, Declarations style, DiagnosticSink reporter) {
+    var attrs = child.attributes();
+    if (child.tag() instanceof HtmlTag tag && CELLLESS_TAGS.contains(tag)
+        || attrs.containsKey("hidden")
+        || attrs.containsKey("popover")
+        || !CssAccess.get().needsColumn(style)) {
+      return;
+    }
+    reporter.report(
+        child.location(),
+        "frame-placement",
+        "<"
+            + child.tag().tagName()
+            + "> is a direct child of a content frame without a placement, so the browser puts it in"
+            + " the next free column, usually a gutter",
+        "Add a placement from the same frame, such as .styles(frame.content()), to this element or"
+            + " to an element around it.");
+  }
+
+  /// Checks text whose parent is the content frame at `frame`, if any. The browser wraps such text
+  /// in a grid item that no style can place.
+  static void checkFrameText(String text, @Nullable Location frame, DiagnosticSink reporter) {
+    if (frame != null && !text.isBlank()) {
+      reporter.report(
+          frame,
+          "frame-placement",
+          "Text sits directly in a content frame, where it cannot have a placement",
+          "Wrap the text in an element with a placement, such as p().styles(frame.content()).");
+    }
+  }
+
+  private void checkCommand(Tag<?> source, String targetId) {
+    var target = elementsById.get(targetId);
+    if (target == null) {
+      report(
+          source.location(),
+          "missing-command-target",
+          "Invoker attribute commandfor=\""
+              + targetId
+              + "\" references a non-existent target ID in the document",
+          "Bind an ElementRef on the target and pass that reference to .command(...).");
+      return;
+    }
+    var command = source.attributes().get("command");
+    if (command == null) {
+      return;
+    }
+    var builtin = BUILTIN_COMMANDS.get(command.toLowerCase(Locale.ROOT));
+    if (builtin == null) {
+      return; // Custom and platform commands are outside Tessera's built-in set.
+    }
+    var requirement =
+        switch (builtin) {
+          case SHOW_MODAL, CLOSE, REQUEST_CLOSE ->
+              target.tag() == HtmlTag.DIALOG ? null : "a <dialog> element";
+          case TOGGLE_POPOVER, SHOW_POPOVER, HIDE_POPOVER ->
+              target.attributes().containsKey("popover")
+                  ? null
+                  : "an element with a popover attribute";
+        };
+    if (requirement != null) {
+      report(
+          source.location(),
+          "incompatible-command-target",
+          "Command \""
+              + command
+              + "\" targets <"
+              + target.tag().tagName()
+              + "> with ID \""
+              + targetId
+              + "\" but requires "
+              + requirement,
+          "Point this command at "
+              + requirement
+              + ", or choose a command compatible with the target.");
+    }
+  }
+
+  static boolean hasAuthorName(Tag<?> tag) {
+    return hasAriaName(tag) || isNonBlank(tag.attributes().get("title"));
+  }
+
+  static boolean hasAriaName(Tag<?> tag) {
+    var attrs = tag.attributes();
+    return tag.unresolvedAttributes().contains("aria-labelledby")
+        || isNonBlank(attrs.get("aria-label"))
+        || isNonBlank(attrs.get("aria-labelledby"));
+  }
+
+  static boolean containsReadableText(List<? extends LinkedNode<?>> children) {
+    for (var child : children) {
+      var found =
+          switch (child) {
+            case Text(var text) -> !text.isBlank();
+            case LinkedNode.Special<?> special -> special.readable();
+            case LinkedNode.Group<?> group -> containsReadableText(group.children());
+            case Tag<?> nested ->
+                !hiddenFromAssistiveTechnology(nested)
+                    && ((nested.tag() == HtmlTag.IMG && isNonBlank(nested.attributes().get("alt")))
+                        || isNonBlank(nested.attributes().get("aria-label"))
+                        || containsReadableText(nested.children()));
+          };
+      if (found) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean hiddenFromAssistiveTechnology(Tag<?> tag) {
+    var attrs = tag.attributes();
+    return "true".equals(attrs.get("aria-hidden")) || attrs.containsKey("hidden");
+  }
+
+  static boolean isNonBlank(@Nullable String value) {
+    return value != null && !value.isBlank();
+  }
+}

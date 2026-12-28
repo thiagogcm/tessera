@@ -5,8 +5,8 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.FragmentElement;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
@@ -36,7 +36,7 @@ public abstract class AuthoringAccess {
   public abstract Ref reference(ElementRef ref);
 
   /// The value of `key` in `values`, created on first use.
-  public abstract <T> T state(ViewKey<T> key, Map<ViewKey<?>, Object> values);
+  public abstract <T> T state(StateKey<T> key, Map<StateKey<?>, Object> values);
 
   /// Places `component`, which diagnostics name `type`.
   public final Element component(Class<?> type, Component component) {

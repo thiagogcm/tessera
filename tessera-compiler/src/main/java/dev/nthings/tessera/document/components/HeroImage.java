@@ -4,8 +4,8 @@ import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.components.WidgetBridge;
@@ -25,8 +25,8 @@ public final class HeroImage {
     private @Nullable String src;
   }
 
-  private static final ViewKey<HeroSlot> HERO =
-      ViewKey.of("hero-image", HeroSlot.class, HeroSlot::new);
+  private static final StateKey<HeroSlot> HERO =
+      StateKey.of("hero-image", HeroSlot.class, HeroSlot::new);
 
   private HeroImage() {}
 

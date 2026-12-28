@@ -1,8 +1,8 @@
 package dev.nthings.tessera.internal.site;
 
+import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageHeading;
 import dev.nthings.tessera.internal.page.PreparedPage;
-import dev.nthings.tessera.internal.view.LinkedNode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

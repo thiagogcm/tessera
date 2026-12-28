@@ -5,7 +5,7 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.document.DocumentTree;
-import dev.nthings.tessera.internal.view.Placement;
+import dev.nthings.tessera.internal.engine.Placement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;

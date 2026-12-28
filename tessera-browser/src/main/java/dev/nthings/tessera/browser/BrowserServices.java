@@ -1,0 +1,360 @@
+package dev.nthings.tessera.browser;
+
+import dev.nthings.tessera.core.ElementRef;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import org.graalvm.webimage.api.JSObject;
+import org.graalvm.webimage.api.JSValue;
+
+/// Browser services bound to one owner: a mounted root, from [BrowserRoot#services()], or one of
+/// its effects, from [Effect#start(BrowserServices)].
+///
+/// Element operations take an [ElementRef] bound in the root's committed tree and resolve it at
+/// call time within the root's host, so application code never holds a native object and cannot
+/// reach an element of another root. Resolving a reference that the committed tree does not bind,
+/// or using a closed root, fails with an `IllegalStateException`; the browser reports an operation
+/// the element does not support, such as showing a `<div>` without `popover` as a popover.
+///
+/// Scheduled callbacks and request completions run only while the owner is active, then invalidate
+/// the root, like [BrowserRoot#update(Runnable)]; [#afterRender(Runnable)] tasks do not invalidate
+/// it again. Disposing the owner, by closing the root or removing the effect, runs its
+/// [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its requests.
+public final class BrowserServices {
+  private final BrowserRoot root;
+  private final List<Runnable> cleanups = new ArrayList<>();
+
+  /// The pending callbacks and requests.
+  private final Set<Task> active = new LinkedHashSet<>();
+
+  private boolean disposed;
+
+  BrowserServices(BrowserRoot root) {
+    this.root = root;
+  }
+
+  /// Registers `cleanup` to run once when the owner is disposed, newest first. After disposal it
+  /// runs immediately instead.
+  public void onDispose(Runnable cleanup) {
+    if (disposed) {
+      cleanup.run();
+    } else {
+      cleanups.add(cleanup);
+    }
+  }
+
+  /// Runs every cleanup, even when an earlier one fails, then cancels the pending work.
+  void dispose(List<RuntimeException> failures) {
+    disposed = true;
+    cleanups.reversed().forEach(cleanup -> Failures.attempt(failures, cleanup));
+    cleanups.clear();
+    List.copyOf(active).forEach(Task::cancel);
+  }
+
+  // --- Scheduling ---------------------------------------------------------------------------
+
+  /// Runs `task` once after `delay`.
+  public Cancellable timeout(Duration delay, Runnable task) {
+    var millis = millis(delay);
+    var update = root.update(task);
+    return start(handle -> releasing(Dom.timeout(millis, () -> handle.complete(update))));
+  }
+
+  /// Runs `task` every `period` until cancelled or disposed.
+  public Cancellable interval(Duration period, Runnable task) {
+    var millis = millis(period);
+    var update = root.update(task);
+    return start(handle -> releasing(Dom.interval(millis, () -> handle.run(update))));
+  }
+
+  /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one
+  /// batch, and the render they request commits before that frame paints, so a value advanced per
+  /// frame is never shown a frame late.
+  public Cancellable frame(Runnable task) {
+    var update = root.update(task);
+    return start(handle -> root.frame(() -> handle.complete(update)));
+  }
+
+  /// Runs `task` once after the next committed render, when the committed tree contains the
+  /// elements that render placed, for example to focus an element it created. Requests that render;
+  /// does not invalidate the root again afterwards.
+  public Cancellable afterRender(Runnable task) {
+    return start(handle -> root.afterRender(() -> handle.complete(task)));
+  }
+
+  /// Runs `task` on a virtual thread, where it may wait: for a lock, a queue, a future or a time.
+  /// The page stays responsive while it waits, but not while it computes, because the browser runs
+  /// all Java code in turns.
+  ///
+  /// The root renders when `task` ends. To show progress before that, call
+  /// [BrowserRoot#invalidate()]. Cancelling the thread or disposing its owner interrupts it.
+  public Cancellable thread(BlockingTask task) {
+    return start(handle -> {
+      var work = root.update(() -> run(task));
+      var thread =
+          Thread.startVirtualThread(() -> {
+            handle.run(work);
+            handle.end();
+          });
+      return thread::interrupt;
+    });
+  }
+
+  private static void run(BlockingTask task) {
+    try {
+      task.run();
+    } catch (InterruptedException _) {
+      // The task was asked to stop, and did.
+    }
+  }
+
+  private static int millis(Duration duration) {
+    if (duration.isNegative()) {
+      throw new IllegalArgumentException("Duration must not be negative: " + duration);
+    }
+    return Math.toIntExact(duration.toMillis());
+  }
+
+  // --- Requests -----------------------------------------------------------------------------
+
+  /// Fetches `url` as text with `GET` and delivers one [FetchResult] while the request is active:
+  /// [FetchResult.Ok] on a 2xx status, [FetchResult.HttpError] on a non-2xx HTTP response, or
+  /// [FetchResult.NetworkError] when no response was received. Cancelling the request or disposing
+  /// its owner aborts it without invoking `onResult`.
+  public Cancellable fetchText(String url, Consumer<FetchResult<String>> onResult) {
+    return fetch(url, false, body -> body, onResult);
+  }
+
+  /// Fetches `url` as bytes, and otherwise like [#fetchText(String, Consumer)].
+  public Cancellable fetchBytes(String url, Consumer<FetchResult<byte[]>> onResult) {
+    return fetch(url, true, body -> body.getBytes(StandardCharsets.ISO_8859_1), onResult);
+  }
+
+  /// `read` turns the text that [Dom#fetch] delivers into the body.
+  private <T> Cancellable fetch(
+      String url, boolean binary, Function<String, T> read, Consumer<FetchResult<T>> onResult) {
+    return start(handle -> {
+      Consumer<FetchResult<T>> deliver =
+          result -> handle.complete(root.update(() -> onResult.accept(result)));
+      return releasing(
+          Dom.fetch(
+              url,
+              binary,
+              body -> deliver.accept(new FetchResult.Ok<>(read.apply(text(body)))),
+              (status, message) -> {
+                var code = JSValue.checkedCoerce(status, Integer.class);
+                var detail = text(message);
+                deliver.accept(
+                    code > 0
+                        ? new FetchResult.HttpError<>(code, detail)
+                        : new FetchResult.NetworkError<>(detail));
+              }));
+    });
+  }
+
+  private static String text(Object value) {
+    return JSValue.checkedCoerce(value, String.class);
+  }
+
+  // --- Clipboard ----------------------------------------------------------------------------
+
+  /// Copies `text` to the clipboard. Call it from a user event handler, since the browser allows it
+  /// only within the user's activation. `copied` runs once the text is there; `failed` receives the
+  /// browser's reason. Both request a render.
+  public void copyText(String text, Runnable copied, Consumer<String> failed) {
+    Dom.copyText(
+        text,
+        root.update(copied),
+        reason -> {
+          var message = text(reason);
+          root.update(() -> failed.accept(message)).run();
+        });
+  }
+
+  // --- Focus and selection ------------------------------------------------------------------
+
+  public void focus(ElementRef element) {
+    Dom.focus(root.resolve(element));
+  }
+
+  /// Scrolls just far enough to show `element`, within the scroll padding of its scrollers. Does
+  /// nothing while all of it is visible.
+  public void scrollIntoView(ElementRef element) {
+    Dom.scrollIntoView(root.resolve(element));
+  }
+
+  public boolean focused(ElementRef element) {
+    return Dom.same(root.resolve(element), Dom.activeElement());
+  }
+
+  public TextSelection selection(ElementRef control) {
+    var node = textControl(control);
+    return new TextSelection(
+        (int) Dom.number(node, "selectionStart"),
+        (int) Dom.number(node, "selectionEnd"),
+        Dom.string(node, "selectionDirection"));
+  }
+
+  /// Selects characters `start` (inclusive) to `end` (exclusive) of a text input or textarea.
+  public void select(ElementRef control, int start, int end) {
+    Dom.setSelection(textControl(control), start, end);
+  }
+
+  public void selectAll(ElementRef control) {
+    Dom.selectAll(textControl(control));
+  }
+
+  private JSObject textControl(ElementRef control) {
+    var node = root.resolve(control);
+    if (!Dom.hasSelection(node)) {
+      throw new IllegalArgumentException(control + " is not a text input or textarea");
+    }
+    return node;
+  }
+
+  // --- Dialogs and popovers -----------------------------------------------------------------
+
+  /// Opens a `<dialog>` modally; a no-op when it already is. Call it from a user event handler so
+  /// that focus moves into the dialog within the user's activation. Closing the dialog returns
+  /// focus to the element that had it.
+  public void showModal(ElementRef dialog) {
+    Dom.showModal(root.resolve(dialog));
+  }
+
+  /// Opens a `<dialog>` without making the rest of the page inert; a no-op when it already is.
+  public void show(ElementRef dialog) {
+    Dom.show(root.resolve(dialog));
+  }
+
+  /// Closes a `<dialog>`; a no-op when it is closed. The browser fires its `close` event.
+  public void close(ElementRef dialog) {
+    Dom.closeDialog(root.resolve(dialog));
+  }
+
+  public boolean open(ElementRef dialogOrPopover) {
+    var node = root.resolve(dialogOrPopover);
+    return Dom.flag(node, "open") || Dom.popoverOpen(node);
+  }
+
+  /// Shows the popover bound to `popover`; a no-op when it is open.
+  public void showPopover(ElementRef popover) {
+    Dom.showPopover(root.resolve(popover), null);
+  }
+
+  /// Hides the popover bound to `popover`; a no-op when it is hidden.
+  public void hidePopover(ElementRef popover) {
+    Dom.hidePopover(root.resolve(popover));
+  }
+
+  /// Toggles the popover bound to `popover` and returns whether it is open afterwards.
+  public boolean togglePopover(ElementRef popover) {
+    return Dom.togglePopover(root.resolve(popover));
+  }
+
+  // --- Media --------------------------------------------------------------------------------
+
+  /// Starts playback of an `<audio>` or `<video>`. `playing` runs once playback has started;
+  /// `failed` receives the browser's reason, for example an autoplay policy rejection.
+  public void play(ElementRef media, Runnable playing, Consumer<String> failed) {
+    var node = mediaElement(media);
+    start(handle -> {
+      Dom.play(
+          node,
+          () -> handle.complete(root.update(playing)),
+          reason -> handle.complete(root.update(() -> failed.accept(text(reason)))));
+      // A play request cannot be withdrawn; cancelling only drops its callbacks.
+      return () -> {};
+    });
+  }
+
+  public void pause(ElementRef media) {
+    Dom.pause(mediaElement(media));
+  }
+
+  public void seek(ElementRef media, double seconds) {
+    Dom.seek(mediaElement(media), seconds);
+  }
+
+  public void muted(ElementRef media, boolean muted) {
+    Dom.mute(mediaElement(media), muted);
+  }
+
+  public MediaState media(ElementRef media) {
+    var node = mediaElement(media);
+    return new MediaState(
+        Dom.flag(node, "paused"),
+        Dom.flag(node, "ended"),
+        Dom.flag(node, "muted"),
+        Dom.number(node, "currentTime"),
+        Dom.number(node, "duration"),
+        Dom.number(node, "volume"));
+  }
+
+  private JSObject mediaElement(ElementRef media) {
+    var node = root.resolve(media);
+    if (!Dom.isMedia(node)) {
+      throw new IllegalArgumentException(media + " is not an <audio> or <video>");
+    }
+    return node;
+  }
+
+  // --- Ownership ----------------------------------------------------------------------------
+
+  /// Starts work only while the owner is active; `work` begins the native operation and returns its
+  /// cancellation.
+  private Cancellable start(Function<Task, Runnable> work) {
+    var task = new Task();
+    if (!disposed && !root.closed()) {
+      task.cleanup = work.apply(task);
+      active.add(task);
+    }
+    return task;
+  }
+
+  private static Runnable releasing(JSObject cleanup) {
+    return () -> Dom.release(cleanup);
+  }
+
+  private static final Runnable NO_CLEANUP = () -> {};
+
+  /// One scheduled callback or request, pending while this host holds it.
+  private final class Task implements Cancellable {
+    // Dropped once the task ends, so a retained handle does not keep the native work alive.
+    private Runnable cleanup = NO_CLEANUP;
+
+    /// Runs a repeating callback.
+    void run(Runnable callback) {
+      if (active.contains(this)) {
+        root.run("Scheduled task", callback);
+      }
+    }
+
+    /// Runs the final callback of one-shot work.
+    void complete(Runnable callback) {
+      if (end()) {
+        root.run("Scheduled task", callback);
+      }
+    }
+
+    /// Marks the work as done.
+    ///
+    /// @return whether it was still pending
+    boolean end() {
+      cleanup = NO_CLEANUP;
+      return active.remove(this);
+    }
+
+    @Override
+    public void cancel() {
+      var ending = cleanup;
+      if (end()) {
+        ending.run();
+      }
+    }
+  }
+}

@@ -156,7 +156,7 @@ To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, .
 `Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
 
 ```java
-Breadcrumbs.of(List.of(new Link("/", "Home"), new Link("/guide", "Guide")))
+Breadcrumbs.of(new Link("/", "Home"), new Link("/guide", "Guide"))
     .scopeStyles(s -> s
         .part(Breadcrumbs.SEPARATOR, mark -> mark.content(CssContent.decorative("›")))
         .part(Breadcrumbs.CURRENT, link -> link.fontWeight(700)));
@@ -297,7 +297,7 @@ var region =
 var languages =
     Elements.select()
         .boolAttr("multiple")
-        .initialSelectedValues(List.of("en", "pt"))
+        .initialSelectedValues("en", "pt")
         .children(Elements.option("en", "English"), Elements.option("pt", "Portuguese"));
 ```
 

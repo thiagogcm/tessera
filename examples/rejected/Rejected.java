@@ -11,6 +11,11 @@ import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.document.components.TableOfContents;
 
 class Rejected {
+  // try Breadcrumbs.of(home, guide) with at least one link. See just api trail
+  void emptyTrail() {
+    Breadcrumbs.of(); // reject compiler.err.cant.apply.symbols Breadcrumbs Link
+  }
+
   // try LiveElement.of(button).onClick(handler) for Java events. See just api Button.onClick
   void liveActionOnPortableButton() {
     Button.of("Save").onClick(() -> {}); // reject compiler.err.cant.resolve.location.args Button onClick

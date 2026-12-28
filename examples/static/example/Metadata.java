@@ -26,10 +26,15 @@ public class Metadata {
             Elements.main(h1("Install"), palette.triggerButton()), Documents.deferred(palette));
     var page = PageDocument.of("Install", body);
     var defaults = SearchMetadata.of("Install");
-    var search = defaults.withCategory("Guides").withDescription("Set up Tessera");
+    var search =
+        defaults
+            .withCategory("Guides")
+            .withDescription("Set up Tessera")
+            .withKeywords("setup", "quickstart");
     var route = SiteRoute.of("/install", page).withSearch(search);
 
     var site = Compiler.forSite().compile(SiteDefinition.of(route));
+    assert site.searchIndexJson().contains("quickstart");
     assert defaults.category() == null;
     assert site.searchIndexJson().contains("Guides");
     assert site.searchIndexJson().contains("Set up Tessera");

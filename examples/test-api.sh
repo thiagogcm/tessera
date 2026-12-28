@@ -20,6 +20,8 @@ check() {
   echo "PASS lookup $query"
 }
 
+check 0 waterfall "just check-example waterfall" ".clip(task)"
+
 check 0 rules 'duplicate-id' 'markdown-front-matter' 'missing-route-fragment' 'nested-interactive'
 check 0 "link two pages" "just check-example site" "SiteDefinition.of"
 check 0 "form validation" "just check-example form" "Field.of"

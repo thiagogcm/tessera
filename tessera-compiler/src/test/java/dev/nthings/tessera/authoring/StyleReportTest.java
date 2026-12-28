@@ -1,0 +1,199 @@
+package dev.nthings.tessera.authoring;
+
+import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
+import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
+
+import dev.nthings.tessera.compiler.CompilationException;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.components.ContentTabs;
+import dev.nthings.tessera.components.Size;
+import dev.nthings.tessera.components.StyleRecipe;
+import dev.nthings.tessera.components.Variant;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.State;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.diagnostic.StyleReport.Block;
+import dev.nthings.tessera.diagnostic.StyleRule;
+import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+class StyleReportTest {
+  @Test
+  void placementsShareCssButKeepTheirOwnWrites() {
+    var calls = new AtomicInteger();
+    var compiler = Compiler.forPage();
+    var report =
+        compiler.explainStyles(() -> {
+          calls.incrementAndGet();
+          var first = p("First").fontWeight(400).fontWeight(700);
+          var second = p("Second").fontWeight(700);
+          return PageDocument.of("Page", main(first, second));
+        });
+    assertThat(calls.get()).isOne();
+    var blocks = report.forProperty("font-weight").blocks();
+    assertThat(blocks).hasSize(2);
+    var key = blocks.getFirst().key();
+    assertThat(key).startsWith("u-");
+    assertThat(report.forKey(key).blocks()).isEqualTo(blocks);
+    var first = blocks.getFirst().rules().getFirst().declarations().getFirst();
+    var second = blocks.getLast().rules().getFirst().declarations().getFirst();
+    assertThat(first.source()).isNotNull().isEqualTo(blocks.getFirst().owner().source());
+    assertThat(second.source()).isNotNull().isNotEqualTo(first.source());
+    assertThat(first.replaced()).extracting(Declaration::value).containsExactly("400");
+    assertThat(second.replaced()).isEmpty();
+    assertThat(report.overrides().blocks()).containsExactly(blocks.getFirst());
+    assertThat(report.toText()).containsOnlyOnce("replaced font-weight: 400");
+    var css = compiler.compile(PageDocument.of("Page", main(p("Third").fontWeight(700)))).css();
+    assertThat(css).contains("." + key + "{font-weight:700}");
+  }
+
+  @Test
+  void filtersRetainTheWriteThatClearedALonghandInAControlRecipe() {
+    var report =
+        Compiler.forPage()
+            .explainStyles(() -> {
+              var recipe =
+                  StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.pt(CssLength.px(6)))
+                      .size(Size.MD, s -> s.py(CssLength.px(9)));
+              return PageDocument.of(
+                  "Page", main(Button.of("Save").unstyled().styles(recipe.defaults())));
+            });
+    assertThat(report.overrides().toText())
+        .containsSubsequence(
+            "utilities  u-",
+            "<button>",
+            "padding-block: 9px  at StyleReportTest.java:",
+            "cleared padding-block-start: 6px  at StyleReportTest.java:");
+    var match = report.forProperty("padding-block-start").blocks().getFirst();
+    assertThat(match.owner().tag()).isEqualTo("button");
+    var emitted = match.rules().getFirst().declarations().getFirst();
+    assertThat(emitted.property()).isEqualTo("padding-block");
+    assertThat(emitted.value()).isEqualTo("9px");
+    var removed = emitted.replaced().getFirst();
+    assertThat(removed.value()).isEqualTo("6px");
+    assertThat(removed.source()).isNotNull().isNotEqualTo(emitted.source());
+    assertThat(emitted.source())
+        .isNotNull()
+        .extracting(source -> source.file())
+        .isEqualTo("StyleReportTest.java");
+  }
+
+  @Test
+  void scopesKeepConditionsAndTrustedRulesAtTheirActualPositions() {
+    var calls = new AtomicInteger();
+    var report =
+        Compiler.forSite()
+            .withDocumentStyles(s -> s.select("p", p -> p.fontWeight(400)))
+            .explainStyles(() ->
+                PageDocument.of(
+                    "Mail",
+                    main(
+                        ContentTabs.of("Mailbox")
+                            .scopeId("mail")
+                            .unstyled()
+                            .scopeStyles(scope -> {
+                              calls.incrementAndGet();
+                              scope
+                                  .part(ContentTabs.TAB, tab -> tab.fontWeight(500))
+                                  .stylesheet(":scope span{color:red}")
+                                  .on(
+                                      Media.FORCED_COLORS,
+                                      f ->
+                                          f.part(
+                                              ContentTabs.TAB,
+                                              tab ->
+                                                  tab.on(State.SELECTED, s -> s.fontWeight(800))));
+                            })
+                            .tab("one", "One", p("Hello").fontWeight(600)))));
+    assertThat(calls.get()).isOne();
+    assertThat(report.blocks())
+        .extracting(Block::layer)
+        .containsExactly("base", "theme", "components", "utilities");
+    var scope = report.blocks().get(2);
+    assertThat(scope.owner().components()).contains("content-tabs[mail]");
+    assertThat(scope.rules()).extracting(StyleRule::rawCss).contains(":scope span{color:red}");
+    var filtered = report.forKey(scope.key()).forProperty("font-weight");
+    var selector = ":scope > .tab-bar > [role=\"tab\"]";
+    assertThat(filtered.blocks().getFirst().rules())
+        .extracting(StyleRule::path)
+        .containsExactly(
+            List.of(selector),
+            List.of("@media (forced-colors: active)", selector, "&[aria-selected=\"true\"]"));
+    assertThat(report.forKey("none").blocks()).isEmpty();
+  }
+
+  @Test
+  void prebuiltStylesHaveUnknownSourceAndValidationStillRuns() {
+    var page = PageDocument.of("Page", main(p("Test").css("font-weight", "500")));
+    var report = Compiler.forPage().explainStyles(() -> page);
+    var write =
+        report
+            .forProperty("font-weight")
+            .blocks()
+            .getFirst()
+            .rules()
+            .getFirst()
+            .declarations()
+            .getFirst();
+    assertThat(write.source()).isNull();
+    assertThat(write.value()).isEqualTo("500");
+    assertThatThrownBy(
+            () -> Compiler.forPage().explainStyles(() -> PageDocument.of("Bad", main(button()))))
+        .isInstanceOf(CompilationException.class)
+        .hasMessageContaining("role-name-required");
+    assertThat(Compiler.forPage().compile(page).html()).doesNotContain("data-src");
+  }
+
+  @Test
+  void followsRootAliasesAndKeepsLocalDefinitionsSeparate() {
+    var label = new DesignToken.Length("label-size", Tokens.CONTROL_FONT_SIZE);
+    var theme =
+        Theme.defaults()
+            .with(label, Tokens.CONTROL_FONT_SIZE)
+            .with(Tokens.FONT_SIZE_SM, CssLength.px(15));
+    var report =
+        Compiler.forPage()
+            .withTheme(theme)
+            .explainStyles(
+                () -> PageDocument.of("Example", main(p("Hello").token(label, CssLength.px(20)))));
+    var trace = report.forToken("--label-size");
+    assertThat(trace.blocks()).extracting(Block::layer).containsExactly("theme", "utilities");
+    assertThat(trace.toText())
+        .containsSubsequence(
+            "--label-size: var(--control-font-size)",
+            "--control-font-size: var(--font-size-sm)",
+            "--font-size-sm: 15px",
+            "--label-size: 20px")
+        .doesNotContain("--space-4:");
+    assertThat(report.forToken("--absent").blocks()).isEmpty();
+  }
+
+  @Test
+  void tokenTraceStopsAtCyclesAndCompoundValues() {
+    var a = new DesignToken.Length("first", CssLength.px(1));
+    var b = new DesignToken.Length("second", CssLength.px(2));
+    var theme = Theme.defaults().with(a, b).with(b, a);
+    var report =
+        Compiler.forPage()
+            .withTheme(theme)
+            .explainStyles(() -> PageDocument.of("Example", main(p("Hello"))));
+    var trace = report.forToken("--first").toText();
+    assertThat(trace)
+        .containsOnlyOnce("--first: var(--second)")
+        .containsOnlyOnce("--second: var(--first)");
+    assertThat(report.forToken("--space-4").toText())
+        .contains("var(--density)")
+        .doesNotContain("--density:");
+    assertThatThrownBy(() -> report.forToken("first")).isInstanceOf(IllegalArgumentException.class);
+  }
+}

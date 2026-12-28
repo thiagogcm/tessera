@@ -92,7 +92,17 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// Every declaration goes through here, so a shorthand removes the longhands it covers.
   Declarations put(CssProperty property, String value) {
-    property.longhands().forEach(declarations::remove);
+    return write(property, value, null);
+  }
+
+  private Declarations write(CssProperty property, String value, @Nullable Declarations from) {
+    var covered = property.longhands();
+    var history = StyleHistory.current();
+    if (history != null) {
+      history.record(
+          this, property.cssName(), value, from, declarations.get(property), covered, declarations);
+    }
+    covered.forEach(declarations::remove);
     declarations.put(property, value);
     if (property == CssProperty.GRID_TEMPLATE_COLUMNS) {
       frameColumns = false;
@@ -116,7 +126,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     var name = property.toLowerCase(Locale.ROOT);
     var known = CssProperty.named(name);
     if (known == null) {
-      namedProperties.put(name, value);
+      writeNamed(name, value, null);
     } else {
       put(known, value);
     }
@@ -124,8 +134,16 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
 
   /// Defines `property` on the elements this style applies to, as `--name: value`.
   public Declarations customProperty(CustomProperty property, CssValue value) {
-    namedProperties.put(property.toCss(), value.toCss());
+    writeNamed(property.toCss(), value.toCss(), null);
     return this;
+  }
+
+  private void writeNamed(String name, String value, @Nullable Declarations from) {
+    var history = StyleHistory.current();
+    if (history != null) {
+      history.record(this, name, value, from, namedProperties.get(name), List.of(), declarations);
+    }
+    namedProperties.put(name, value);
   }
 
   /// Runs `styles` on the values an entry transition starts from, emitted as a nested
@@ -142,9 +160,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (other == this) {
       return this;
     }
-    other.declarations.forEach(this::put);
+    other.declarations.forEach((key, value) -> write(key, value, other));
     frameColumns |= other.frameColumns;
-    namedProperties.putAll(other.namedProperties);
+    other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
     mergeConditionalFrom(other);
     return this;
   }
@@ -347,6 +365,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Writes everything this style emits inside its rule into `sink`: the declarations, then the
   /// conditional rules. Reports the keyframes and themes this style and its conditional rules use.
   void writeBody(CssSink sink) {
+    if (sink instanceof InspectionSink inspection) {
+      inspection.owner(this);
+    }
     writeDeclarations(sink);
     sink.uses(keyframes, themes);
     for (var rule : nested) {

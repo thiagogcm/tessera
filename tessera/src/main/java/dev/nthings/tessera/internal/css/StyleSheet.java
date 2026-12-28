@@ -3,7 +3,10 @@ package dev.nthings.tessera.internal.css;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +66,28 @@ public final class StyleSheet {
   /// The registered rules by key, in first-registration order.
   private final Map<String, Rule> rules = new LinkedHashMap<>();
 
+  /// One entry per placement, even when the emitted rule already exists.
+  private final List<StyleReport.Block> inspected = new ArrayList<>(0);
+
+  private void observe(String layer, String key, Location owner, CssAccess.Body body) {
+    if (!body.rules().isEmpty()) {
+      inspected.add(new StyleReport.Block(layer, key, owner, body.rules()));
+    }
+  }
+
+  /// The declarations seen while inspecting this page, grouped in cascade layer order.
+  public StyleReport report(Theme theme) {
+    var blocks = new ArrayList<StyleReport.Block>();
+    inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
+    blocks.add(
+        new StyleReport.Block(
+            "theme", ":root", Location.ROOT, List.of(CssAccess.get().themeRule(theme))));
+    for (var layer : List.of(COMPONENTS, UTILITIES)) {
+      inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
+    }
+    return new StyleReport(LAYER_ORDER, blocks);
+  }
+
   /// The rules of an earlier stylesheet, reused instead of serializing again.
   private final Map<String, Rule> reused;
 
@@ -86,12 +111,14 @@ public final class StyleSheet {
   /// structural hash of the style, and the rule is serialized only the first time this stylesheet
   /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
   /// too, and `themes` receives each theme it sets, for the backend to check.
-  public @Nullable String registerElement(Declarations style, Consumer<Theme> themes) {
+  public @Nullable String registerElement(
+      Declarations style, Location owner, Consumer<Theme> themes) {
     var body = CssAccess.get().element(style, uses(themes));
     if (body == null) {
       return null;
     }
     var className = "u-" + body.hash();
+    observe(UTILITIES, className, owner, body);
     register(className, UTILITIES, () -> "." + className + "{" + body.css().get() + "}");
     return className;
   }
@@ -107,7 +134,7 @@ public final class StyleSheet {
   /// styles keeps the bare (sanitized) name as its scope boundary. Throws IllegalArgumentException
   /// if `scopeName` is empty. `themes` receives each theme the styles set.
   public RegisteredScope registerScope(
-      String scopeName, ScopeBlock configure, Consumer<Theme> themes) {
+      String scopeName, Location owner, ScopeBlock configure, Consumer<Theme> themes) {
     var safeType = Fnv1a64.sanitizeIdentifier(scopeName);
     var scope = CssAccess.get().scope(configure, uses(themes));
     var body = scope.body();
@@ -115,6 +142,7 @@ public final class StyleSheet {
       return new RegisteredScope(safeType, false, false);
     }
     var scopeKey = safeType + "-" + body.hash();
+    observe(COMPONENTS, scopeKey, owner, body);
     var selector = "[data-scope=\"" + scopeKey + "\"]";
     register(
         selector,
@@ -130,7 +158,9 @@ public final class StyleSheet {
   public void registerDocument(ScopeBlock configure, Consumer<Theme> themes) {
     var body = CssAccess.get().document(configure, uses(themes));
     if (body != null) {
-      register("document-" + body.hash(), BASE, body.css());
+      var key = "document-" + body.hash();
+      observe(BASE, key, Location.ROOT, body);
+      register(key, BASE, body.css());
     }
   }
 

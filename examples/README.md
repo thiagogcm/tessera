@@ -11,6 +11,22 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Style the selected tab through a typed part        | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
 | Update Java state on click and request a render    | [Counter](live/example/Counter.java)     | `just check-example counter`  |
 
+## Find a task or signature
+
+```sh
+just api
+just api "mobile page outline"
+just api TableOfContents
+just api Drawer.triggerButton
+just api Button.onClick
+```
+
+The first command lists the six tasks. A task query prints the checked example, a placement or configuration hint, the source path and the command to run it. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
+
+Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
+
+The first lookup compiles the four libraries with Maven. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
+
 ## Choose a parent and a backend
 
 - A portable parent accepts portable children. For an automatic outline, wrap the nearest host in `DocumentElement.of(...)` and add `TableOfContents` there. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.

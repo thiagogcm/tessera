@@ -59,12 +59,14 @@ final class NavigationPage {
                         new Link("/navigation#breadcrumbs", "Breadcrumbs")))
                 .label("Breadcrumb example")
                 .scopeStyles(scope ->
-                    scope.select(
-                        ":scope li + li::before", s -> s.content(CssContent.decorative("›")))))
+                    scope
+                        .part(Breadcrumbs.SEPARATOR, s -> s.content(CssContent.decorative("›")))
+                        .part(Breadcrumbs.CURRENT, s -> s.fontWeight(700))))
         .code(
             "Breadcrumbs.of(List.of(new Link(\"/\", \"Home\"), new Link(\"/docs\", \"Docs\")))",
-            "    .scopeStyles(scope -> scope.select(\":scope li + li::before\",",
-            "        s -> s.content(CssContent.decorative(\"›\"))));");
+            "    .scopeStyles(scope -> scope",
+            "        .part(Breadcrumbs.SEPARATOR, s -> s.content(CssContent.decorative(\"›\")))",
+            "        .part(Breadcrumbs.CURRENT, s -> s.fontWeight(700)));");
   }
 
   private static Demo navTabs() {
@@ -226,13 +228,13 @@ final class NavigationPage {
         .example(
             Dropdown.of("Jump to")
                 .scopeId("demo-menu")
-                .item(Dropdown.Item.link("/forms", "Forms").shortcut("G F"))
-                .item(Dropdown.Item.link("/data", "Data & code").shortcut("G D"))
+                .item(Dropdown.Item.link("/forms", "Forms").withShortcut("G F"))
+                .item(Dropdown.Item.link("/data", "Data & code").withShortcut("G D"))
                 .separator()
                 .item(Dropdown.Item.link("/", "Overview")))
         .code(
             "Dropdown.of(\"Jump to\")",
-            "    .item(Dropdown.Item.link(\"/forms\", \"Forms\").shortcut(\"G F\"))",
+            "    .item(Dropdown.Item.link(\"/forms\", \"Forms\").withShortcut(\"G F\"))",
             "    .separator()",
             "    .item(Dropdown.Item.command(",
             "        \"open\", drawer.dialogRef(), BuiltinCommand.SHOW_MODAL, \"Inspect\"));");

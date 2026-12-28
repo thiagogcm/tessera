@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.microsoft.playwright.Page;
-import dev.nthings.tessera.compiler.BrowserStyles;
+import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

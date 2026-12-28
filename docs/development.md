@@ -11,15 +11,16 @@ tessera/
 |-- tessera-compiler/         Document authoring, static site compiler, and preview server
 |-- tessera-markdown/         Markdown pages converted to document content
 |-- tessera-showcase/         Static showcase examples and Playwright E2E suite
-|-- tessera-wasm/             Opt-in GraalVM Web Image browser runtime (-Pwasm)
-|-- tessera-wasm-showcase/    Web Image builds and real-image browser acceptance (-Pwasm)
+|-- tessera-browser/             Opt-in GraalVM Web Image browser runtime (-Pwasm)
+|-- tessera-browser-showcase/    Web Image builds and real-image browser acceptance (-Pwasm)
+|-- examples/                 External Java consumers and compile-time checks
 |-- config/                   Checkstyle and SpotBugs rule configurations
 |-- docs/                     User guides and architecture
 |-- justfile                  Local and CI task definitions
 `-- .github/workflows/        GitHub Actions verification and release workflows
 ```
 
-The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-wasm` and `tessera-wasm-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
+The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-browser` and `tessera-browser-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
 
 ## Build and verify commands
 
@@ -27,6 +28,8 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | --- | --- |
 | Package jars without running tests | `just build` |
 | Compile main and test sources | `just compile` |
+| Find an example or inspect an exported member | `just api "mobile page outline"`, `just api Button.styles` |
+| Check static public examples or the live counter | `just check-example`, `just check-example counter` |
 | Run JVM unit tests (no browsers) | `just test` |
 | Install Playwright Chromium and Firefox | `just browsers` |
 | Install browsers and Linux OS packages | `just browsers --with-deps` |
@@ -97,17 +100,18 @@ Inspect static test failures here:
 - Failure traces and screenshots: `tessera-showcase/target/playwright/{chromium,firefox}/<class>/`
 - CI artifact: `playwright-diagnostics`
 
-### Wasm showcase (`tessera-wasm-showcase`)
+### Wasm showcase (`tessera-browser-showcase`)
 
 Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb` and serves them with full deployment response headers (`Content-Security-Policy` and `Speculation-Rules`). Each engine launches once per JVM with a fresh browser context per test, failing on any undeclared page error, `console.error`, or CSP violation.
 
-Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-wasm-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
+Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-browser-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
 
-CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-wasm/pom.xml](../tessera-wasm/pom.xml) names.
+CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-browser/pom.xml](../tessera-browser/pom.xml) names.
 
 ## Change policy
 
 - Use records for closed values with a stable set of components. Keep extensible configuration and compilation results in final classes with named factories or compiler-controlled construction. Return immutable snapshots of collections and preserve value equality where callers deduplicate contributions.
+- Name methods that return a changed copy of an immutable configuration object `with*` or `without*`, and read accessors after the property. CSS values, such as `Transition`, and styling choices keep their CSS vocabulary. Fluent methods without the prefix change the builder they are called on.
 - Update implementation, examples, tests, and documentation in the same change whenever public behavior changes.
 - Replace superseded APIs directly; do not leave compatibility shims, deprecated aliases, or parallel legacy paths.
 - Use Conventional Commits for commit messages.

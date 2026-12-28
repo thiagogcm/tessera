@@ -1,5 +1,7 @@
 package dev.nthings.tessera.core;
 
+import dev.nthings.tessera.internal.foundation.Identifiers;
+
 /// WAI-ARIA roles an element can declare. The compiler checks each declared role against its
 /// requirements: accessible name, owned descendants, required states and supported `aria-*`.
 public enum Role {
@@ -69,6 +71,6 @@ public enum Role {
 
   /// The `role` attribute value, such as `doc-noteref`.
   public String wireValue() {
-    return WireToken.of(this);
+    return Identifiers.fromConstant(name());
   }
 }

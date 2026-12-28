@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 ///
 /// ```java
 /// Dropdown.of("Go to")
-///     .item(Dropdown.Item.link("/forms", "Forms").shortcut("G F"))
+///     .item(Dropdown.Item.link("/forms", "Forms").withShortcut("G F"))
 ///     .separator()
 ///     .item(Dropdown.Item.command("open", inspector, BuiltinCommand.SHOW_MODAL, "Inspect"));
 /// ```
@@ -88,7 +88,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   /// One link or command entry of a [Dropdown], added with [Dropdown#item(Item)]. The value is
-  /// immutable: [#shortcut(String)] returns a new one.
+  /// immutable: [#withShortcut(String)] returns a new one.
   @CheckReturnValue
   public static final class Item {
     private final Supplier<TagElement> control;
@@ -126,7 +126,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
 
     /// The same item with `hint`, such as `G F`, shown at its end. The hint is visual only and is
     /// hidden from assistive technology.
-    public Item shortcut(String hint) {
+    public Item withShortcut(String hint) {
       return new Item(control, label, hint, command);
     }
 

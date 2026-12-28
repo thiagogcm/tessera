@@ -14,7 +14,11 @@ import org.jspecify.annotations.Nullable;
 /// page or a shared layout; it renders nothing in the body.
 ///
 /// ```java
-/// SocialMeta.of(title).description(description).image("/og.png").siteName("nthings.dev").article()
+/// SocialMeta.of(title)
+///     .withDescription(description)
+///     .withImage("/og.png")
+///     .withSiteName("nthings.dev")
+///     .withArticle()
 /// ```
 ///
 /// It sets `og:title`, `og:type` (`website`, or `article`), and, when given, `og:description`,
@@ -50,22 +54,22 @@ public final class SocialMeta extends BuiltinDocumentComponent {
   }
 
   /// The same tags with the preview's `description`.
-  public SocialMeta description(String description) {
+  public SocialMeta withDescription(String description) {
     return new SocialMeta(title, description, image, siteName, article);
   }
 
   /// The same tags with a preview image at `url`, absolute or site-relative such as `/og.png`.
-  public SocialMeta image(String url) {
+  public SocialMeta withImage(String url) {
     return new SocialMeta(title, description, url, siteName, article);
   }
 
   /// The same tags naming the site, as `og:site_name`.
-  public SocialMeta siteName(String siteName) {
+  public SocialMeta withSiteName(String siteName) {
     return new SocialMeta(title, description, image, siteName, article);
   }
 
   /// The same tags with `og:type` `article`, for a post rather than a page of the site.
-  public SocialMeta article() {
+  public SocialMeta withArticle() {
     return new SocialMeta(title, description, image, siteName, true);
   }
 

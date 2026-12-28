@@ -10,9 +10,9 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /// ES module emitted once per compiled page, identified by [#id()]. An ID must always have the same
-/// source, imports and timing on that page. With `compiler.OutputMode.external` the module is
-/// written as a content-hashed file, and each page's script tag references it; otherwise it is
-/// inlined as a `<script type="module">`.
+/// source, imports and timing on that page. With `OutputMode.external` the module is written as a
+/// content-hashed file, and each page's script tag references it; otherwise it is inlined as a
+/// `<script type="module">`.
 ///
 /// - `imports`: the vendored [ScriptModule]s the module imports by name, which the page's import
 ///   map resolves.
@@ -58,7 +58,7 @@ public final class PageScript {
   /// for `DOMContentLoaded` to read the page's elements. Every other script runs after parsing and
   /// does not delay painting.
   @CheckReturnValue
-  public PageScript blockingRender() {
+  public PageScript withBlockingRender() {
     return new PageScript(id, module, imports, true);
   }
 
@@ -86,7 +86,7 @@ public final class PageScript {
     return imports;
   }
 
-  /// Whether the page waits for this script before it first paints; see [#blockingRender()].
+  /// Whether the page waits for this script before it first paints; see [#withBlockingRender()].
   public boolean blocksRendering() {
     return blocksRendering;
   }

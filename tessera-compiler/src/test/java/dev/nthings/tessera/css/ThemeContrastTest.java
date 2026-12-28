@@ -7,14 +7,14 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import static dev.nthings.tessera.support.HtmlAssertions.within;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ContrastCheck.Scheme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.Objects;

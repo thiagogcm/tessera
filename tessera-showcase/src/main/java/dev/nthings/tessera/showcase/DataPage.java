@@ -21,6 +21,7 @@ import dev.nthings.tessera.components.DataTable;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.document.components.CodeControls;
 import java.util.List;
 
 /// Grid-backed tables, responsive cards, and code blocks.
@@ -101,9 +102,9 @@ final class DataPage {
                                     row(
                                         rowHeader(r.service()),
                                         data(r.region()),
-                                        data(r.latency()).align(NUMERIC),
-                                        data(r.throughput()).align(NUMERIC),
-                                        data(r.availability()).align(NUMERIC)))
+                                        data(r.latency()).withAlign(NUMERIC),
+                                        data(r.throughput()).withAlign(NUMERIC),
+                                        data(r.availability()).withAlign(NUMERIC)))
                                 .toArray(TableGrid.Row[]::new))))
                 .stackBelow(CssLength.rem(36))
                 .stickyHead()
@@ -112,7 +113,7 @@ final class DataPage {
         .code(
             "DataTable.of(\"Service health\", TableGrid.of(",
             "    head(row(columnHeader(\"Service\"), columnHeader(\"Latency\"))),",
-            "    body(row(rowHeader(\"gateway\"), data(\"3.4 ms\").align(NUMERIC)))))",
+            "    body(row(rowHeader(\"gateway\"), data(\"3.4 ms\").withAlign(NUMERIC)))))",
             "    .stackBelow(CssLength.rem(36)).stickyHead().stickyFirstColumn();");
   }
 
@@ -140,17 +141,21 @@ final class DataPage {
                         body(
                             row(sectionHeader("Americas"), LEFT, LEFT, LEFT),
                             row(
-                                rowHeader("Gateway — us-east-1"), data("$12,400").align(NUMERIC),
-                                data("$13,100").align(NUMERIC), data("$25,500").align(NUMERIC)),
+                                rowHeader("Gateway — us-east-1"),
+                                    data("$12,400").withAlign(NUMERIC),
+                                data("$13,100").withAlign(NUMERIC),
+                                    data("$25,500").withAlign(NUMERIC)),
                             row(
-                                rowHeader("Audit — us-west-2"), data("$8,600").align(NUMERIC),
-                                data("$9,200").align(NUMERIC), data("$17,800").align(NUMERIC))),
+                                rowHeader("Audit — us-west-2"), data("$8,600").withAlign(NUMERIC),
+                                data("$9,200").withAlign(NUMERIC),
+                                    data("$17,800").withAlign(NUMERIC))),
                         body(
                             row(sectionHeader("Europe"), LEFT, LEFT, LEFT),
                             row(
                                 rowHeader("Compiler — eu-central-1"),
-                                    data("$10,800").align(NUMERIC),
-                                data("$11,600").align(NUMERIC), data("$22,400").align(NUMERIC)))))
+                                    data("$10,800").withAlign(NUMERIC),
+                                data("$11,600").withAlign(NUMERIC),
+                                    data("$22,400").withAlign(NUMERIC)))))
                 .stickyHead()
                 .stickyFirstColumn()
                 .scopeId("quarterly-spend"))
@@ -191,24 +196,30 @@ final class DataPage {
                 + "+/- diff markers detected automatically.")
         .features("counter-increment", "tabindex=\"0\" region", "white-space: pre")
         .example(
-            CodeBlock.ofLines(
-                    "public IntoElement expand(DocumentContext context) {",
-                    "-  return div().attr(\"id\", \"dialog\");",
-                    "+  var dialog = ElementRef.scoped(\"dialog\");",
-                    "+  return dialog().id(dialog).closedBy(ClosedBy.ANY);",
-                    "}")
-                .filename("Modal.java")
-                .language("java")
-                .diffAutoDetect()
-                .highlightLines(1, 3))
+            CodeControls.of(
+                    CodeBlock.ofLines(
+                            "public IntoElement expand(DocumentContext context) {",
+                            "-  return div().attr(\"id\", \"dialog\");",
+                            "+  var dialog = ElementRef.scoped(\"dialog\");",
+                            "+  return dialog().id(dialog).closedBy(ClosedBy.ANY);",
+                            "}")
+                        .filename("Modal.java")
+                        .language("java")
+                        .diffAutoDetect()
+                        .highlightLines(1, 3))
+                .copyButton()
+                .wrapButton())
         .code(
-            "CodeBlock.ofLines(\"…\", \"-old\", \"+new\")",
-            "    .filename(\"Modal.java\").diffAutoDetect().highlightLines(1, 3);");
+            "var listing = CodeBlock.ofLines(\"…\", \"-old\", \"+new\")",
+            "    .filename(\"Modal.java\").diffAutoDetect().highlightLines(1, 3);",
+            "CodeControls.of(listing).copyButton().wrapButton();");
   }
 
   private static Demo annotatedCode() {
     var source =
-        "var plans = CardGrid.of(CssLength.rem(16), starter, team);\nreturn main(heading, plans);";
+        "var plans = CardGrid.of(CssLength.rem(16), starter, team);\n\n"
+            + " \n"
+            + "return main(heading, plans);\n";
     var start = source.indexOf("CardGrid");
     return Demo.of("annotated-code", "Annotated code")
         .summary(
@@ -216,18 +227,23 @@ final class DataPage {
                 + "The syntax colors and the copied text stay the same.")
         .features("popover=\"hint\"", "text-decoration: dotted")
         .example(
-            CodeBlock.of(source)
-                .language("java")
-                .plain()
-                .annotate(
-                    start,
-                    start + "CardGrid".length(),
-                    a("/layout/")
-                        .tooltip(tip ->
-                            Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
-                                .text("Cards in columns that fit the page"))))
+            CodeControls.of(
+                    CodeBlock.of(source)
+                        .language("java")
+                        .plain()
+                        .annotate(
+                            start,
+                            start + "CardGrid".length(),
+                            a("/layout/")
+                                .tooltip(tip ->
+                                    Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
+                                        .text("Cards in columns that fit the page"))))
+                .copyButton()
+                .wrapButton()
+                .separateToolbar())
         .code(
-            "CodeBlock.of(source).language(\"java\").plain()",
-            "    .annotate(start, end, a(\"/layout/\").tooltip(tip -> tip.text(\"…\")));");
+            "var listing = CodeBlock.of(source).language(\"java\").plain()",
+            "    .annotate(start, end, a(\"/layout/\").tooltip(tip -> tip.text(\"…\")));",
+            "CodeControls.of(listing).copyButton().wrapButton().separateToolbar();");
   }
 }

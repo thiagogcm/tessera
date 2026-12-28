@@ -1,7 +1,7 @@
 package dev.nthings.tessera.core;
 
 import dev.nthings.tessera.internal.authoring.PortableNode;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 
 /// Portable stateless component, typically a record or a lambda, for composition without an id
 /// scope of its own: the ids it binds live in the enclosing scope. It receives only a [ViewContext]

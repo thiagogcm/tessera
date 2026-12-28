@@ -6,7 +6,10 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.css.CssContent;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.support.AccessibleText;
+import dev.nthings.tessera.support.CssBlocks;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,6 +36,26 @@ class NavigationComponentsTest {
     assertThat(nav.select("a"))
         .extracting(a -> a.attr("href") + " " + a.text() + " " + a.attr("aria-current"))
         .containsExactly("/ Home ", "/guide Guide page");
+  }
+
+  @Test
+  void breadcrumbPartsStyleOnlyTheirOwnTargets() {
+    var trail =
+        Breadcrumbs.of(List.of(HOME, GUIDE))
+            .scopeStyles(s ->
+                s.part(Breadcrumbs.LIST, list -> list.gap(CssLength.px(9)))
+                    .part(Breadcrumbs.ITEM, item -> item.gap(CssLength.px(4)))
+                    .part(Breadcrumbs.LINK, link -> link.fontWeight(400))
+                    .part(Breadcrumbs.CURRENT, link -> link.fontWeight(800))
+                    .part(Breadcrumbs.SEPARATOR, mark -> mark.content(CssContent.decorative("›"))));
+    var page = renderMain(trail);
+    var scope = page.scopeBody(page.element("nav"));
+    assertThat(CssBlocks.block(scope, ":scope ol{")).contains("gap:9px");
+    assertThat(CssBlocks.block(scope, ":scope li{")).contains("gap:4px");
+    assertThat(CssBlocks.block(scope, ":scope a{")).contains("font-weight:400");
+    assertThat(CssBlocks.block(scope, ":scope a[aria-current=\"page\"]{"))
+        .contains("font-weight:800");
+    assertThat(CssBlocks.block(scope, ":scope li + li::before{")).contains("›");
   }
 
   @Test

@@ -21,6 +21,26 @@ import java.util.List;
 /// Without a [#scopeId(String)], the compiler numbers instances `breadcrumbs-<n>`.
 public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
 
+  /// The ordered list.
+  public static final ComponentPart<Breadcrumbs> LIST =
+      ComponentPart.of(Breadcrumbs.class, ":scope ol");
+
+  /// Each crumb, including its separator.
+  public static final ComponentPart<Breadcrumbs> ITEM =
+      ComponentPart.of(Breadcrumbs.class, ":scope li");
+
+  /// The decorative marker before each subsequent crumb.
+  public static final ComponentPart<Breadcrumbs> SEPARATOR =
+      ComponentPart.of(Breadcrumbs.class, ":scope li + li::before");
+
+  /// Every link.
+  public static final ComponentPart<Breadcrumbs> LINK =
+      ComponentPart.of(Breadcrumbs.class, ":scope a");
+
+  /// The current page's link.
+  public static final ComponentPart<Breadcrumbs> CURRENT =
+      ComponentPart.of(Breadcrumbs.class, ":scope a[aria-current=\"page\"]");
+
   private final List<Link> links;
   private String label = "Breadcrumb";
 
@@ -50,9 +70,9 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
 
   @Override
   void configureScope(ScopeStyle scope) {
-    scope
-        .select(
-            ":scope ol",
+    ComponentStyle.of(Breadcrumbs.class, scope)
+        .part(
+            LIST,
             s ->
                 s.listStyleNone()
                     .flex()
@@ -60,19 +80,15 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
                     .itemsCenter()
                     .gap(Tokens.SPACE_2)
                     .fontSize(Tokens.FONT_SIZE_SM))
-        .select(":scope li", s -> s.inlineFlex().itemsCenter().gap(Tokens.SPACE_2))
-        .select(
-            ":scope li + li::before",
-            s -> s.content(CssContent.decorative("/")).textColor(Tokens.TEXT_MUTED))
-        .select(
-            ":scope a",
+        .part(ITEM, s -> s.inlineFlex().itemsCenter().gap(Tokens.SPACE_2))
+        .part(SEPARATOR, s -> s.content(CssContent.decorative("/")).textColor(Tokens.TEXT_MUTED))
+        .part(
+            LINK,
             s ->
                 s.textColor(Tokens.TEXT_MUTED)
                     .textDecorationNone()
                     .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
-        .select(
-            ":scope a[aria-current=\"page\"]",
-            s -> s.textColor(Tokens.TEXT_PRIMARY).fontWeight(600));
+        .part(CURRENT, s -> s.textColor(Tokens.TEXT_PRIMARY).fontWeight(600));
   }
 
   @Override

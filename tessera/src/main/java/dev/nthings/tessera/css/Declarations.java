@@ -160,7 +160,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (other == this) {
       return this;
     }
-    other.declarations.forEach((key, value) -> write(key, value, other));
+    // EnumMap.forEach scans every property even on a host with no declarations.
+    if (!other.declarations.isEmpty()) {
+      other.declarations.forEach((key, value) -> write(key, value, other));
+    }
     frameColumns |= other.frameColumns;
     other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
     mergeConditionalFrom(other);

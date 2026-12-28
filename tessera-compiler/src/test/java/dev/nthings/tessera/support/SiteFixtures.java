@@ -7,15 +7,15 @@ import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.CompiledSite;
-import dev.nthings.tessera.compiler.NavigationMetadata;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SearchMetadata;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.site.NavigationMetadata;
+import dev.nthings.tessera.site.SearchMetadata;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.ArrayList;
 import java.util.List;
 

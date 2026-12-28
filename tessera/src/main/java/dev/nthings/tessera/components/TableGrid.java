@@ -54,7 +54,7 @@ public final class TableGrid {
   /// it is explicit when a column header contains rich markup.
   @CheckReturnValue
   public record Cell(Kind kind, Element content, String label, Align align) implements Entry {
-    public Cell align(Align alignment) {
+    public Cell withAlign(Align alignment) {
       return new Cell(kind, content, label, alignment);
     }
   }

@@ -2,13 +2,13 @@ package dev.nthings.tessera.support;
 
 import static dev.nthings.tessera.core.Elements.main;
 
-import dev.nthings.tessera.compiler.CompiledPage;
-import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.page.CompiledPage;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
 import java.util.Arrays;
 import java.util.List;
 import org.jsoup.Jsoup;

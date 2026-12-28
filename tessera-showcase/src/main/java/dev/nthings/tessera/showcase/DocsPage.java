@@ -17,6 +17,7 @@ import dev.nthings.tessera.document.components.DocLayout;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.HeroImage;
+import dev.nthings.tessera.document.components.TableOfContents;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,12 +44,11 @@ final class DocsPage {
     var compact =
         Image.of(Art.DOCS_COMPACT, "Tessera documentation banner")
             .dimensions(480, 320)
-            .element(img ->
-                img.transitionKey(OverviewPage.DOCS_HERO)
-                    .inlineSize(CssLength.pct(100))
-                    .blockSize(CssLength.auto())
-                    .rounded(CssLength.rem(0.75))
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE)));
+            .element(img -> img.transitionKey(OverviewPage.DOCS_HERO))
+            .inlineSize(CssLength.pct(100))
+            .blockSize(CssLength.auto())
+            .rounded(CssLength.rem(0.75))
+            .border(Border.hairline(Tokens.BORDER_SUBTLE));
     var wide =
         ImageSources.widths(
             "(min-width: 60rem) 45vw, 100vw",
@@ -57,8 +57,13 @@ final class DocsPage {
     var hero = HeroImage.of(Picture.of(compact).at(640, 1200, 480, wide));
     var sections = new ArrayList<DocumentContent>(demos);
     sections.add(Footnotes.of().title("Notes"));
-    return DocumentElement.of(div().flex().flexCol().gap(CssLength.rem(2)))
-        .children(hero, DocLayout.of().children(sections));
+    var outline =
+        TableOfContents.of("On this page")
+            .scopeStyles(s -> s.part(TableOfContents.CURRENT, link -> link.underline()));
+    return DocumentElement.of(
+        div().flex().flexCol().gap(CssLength.rem(2)),
+        hero,
+        DocLayout.of().children(sections).tableOfContents(outline));
   }
 
   private static Demo heroImage() {
@@ -93,8 +98,9 @@ final class DocsPage {
                     "Scroll this page and watch the highlighted entry follow along. The rail "
                         + "collapses like any <details> element."))
         .code(
-            "DocLayout.of(",
-            "    Section.of(\"intro\", \"Introduction\").child(p().text(\"…\")), …);");
+            "var outline = TableOfContents.of(\"On this page\")",
+            "    .scopeStyles(s -> s.part(TableOfContents.CURRENT, link -> link.underline()));",
+            "DocLayout.of(Section.of(\"intro\", \"Introduction\")).tableOfContents(outline);");
   }
 
   private static Demo footnotes() {

@@ -11,7 +11,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.CssBlocks;
 import dev.nthings.tessera.support.RenderedPage;
 import java.time.Duration;

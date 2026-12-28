@@ -10,9 +10,10 @@ import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
 import dev.nthings.tessera.internal.authoring.TagData;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Decimals;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -94,9 +95,10 @@ public final class TagElement
     return this;
   }
 
+  /// Captures this host just like [#copy()]. Ordinary [#intoElement()] placement keeps this tag.
   @Override
   public TagElement toTagElement() {
-    return this;
+    return copy();
   }
 
   // --- Attributes -------------------------------------------------------------------------------
@@ -189,7 +191,7 @@ public final class TagElement
 
   /// Sets the `popover` attribute to `mode`.
   public TagElement popover(PopoverMode mode) {
-    return set("popover", WireToken.of(mode));
+    return set("popover", Identifiers.fromConstant(mode.name()));
   }
 
   /// Sets `closedby` on a `<dialog>`, choosing which user actions close it. See [ClosedBy].
@@ -263,7 +265,7 @@ public final class TagElement
   }
 
   public TagElement ariaCurrent(AriaCurrent current) {
-    return set("aria-current", WireToken.of(current));
+    return set("aria-current", Identifiers.fromConstant(current.name()));
   }
 
   public TagElement ariaExpanded(boolean expanded) {
@@ -271,7 +273,7 @@ public final class TagElement
   }
 
   public TagElement ariaChecked(AriaChecked checked) {
-    return set("aria-checked", WireToken.of(checked));
+    return set("aria-checked", Identifiers.fromConstant(checked.name()));
   }
 
   public TagElement ariaSelected(boolean selected) {
@@ -303,11 +305,11 @@ public final class TagElement
   }
 
   public TagElement ariaLive(AriaLive live) {
-    return set("aria-live", WireToken.of(live));
+    return set("aria-live", Identifiers.fromConstant(live.name()));
   }
 
   public TagElement ariaHasPopup(AriaPopup popup) {
-    return set("aria-haspopup", WireToken.of(popup));
+    return set("aria-haspopup", Identifiers.fromConstant(popup.name()));
   }
 
   /// Sets `aria-level`, the level of a `role="heading"`. Throws IllegalArgumentException outside 1

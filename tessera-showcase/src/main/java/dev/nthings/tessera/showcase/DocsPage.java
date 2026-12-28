@@ -44,12 +44,11 @@ final class DocsPage {
     var compact =
         Image.of(Art.DOCS_COMPACT, "Tessera documentation banner")
             .dimensions(480, 320)
-            .element(img ->
-                img.transitionKey(OverviewPage.DOCS_HERO)
-                    .inlineSize(CssLength.pct(100))
-                    .blockSize(CssLength.auto())
-                    .rounded(CssLength.rem(0.75))
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE)));
+            .element(img -> img.transitionKey(OverviewPage.DOCS_HERO))
+            .inlineSize(CssLength.pct(100))
+            .blockSize(CssLength.auto())
+            .rounded(CssLength.rem(0.75))
+            .border(Border.hairline(Tokens.BORDER_SUBTLE));
     var wide =
         ImageSources.widths(
             "(min-width: 60rem) 45vw, 100vw",

@@ -46,6 +46,12 @@ class Api {
               "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
                   + " list and shares the child objects."),
           new Task(
+              "Crop",
+              "Image",
+              "image photo crop focal",
+              "Apply styles to Image directly. Use element for refs and attributes. For a widget"
+                  + " with multiple parts, see just api tabs."),
+          new Task(
               "Rail",
               "DocLayout",
               "rail sidebar doclayout",

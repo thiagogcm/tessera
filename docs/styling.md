@@ -99,7 +99,16 @@ The rules sit in the `base` layer without a scope, so any component or element s
 
 ## Write typed declarations
 
-`TagElement` and `Declarations` implement `Styled`. Components that own a tag, such as `Image`, expose `Styled` methods through `element(...)`.
+`TagElement`, `Button`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.
+
+```java
+StyleBlock corners = s -> s.rounded(CssLength.px(8));
+var save = Button.of("Save").styles(corners);
+var photo = Image.of("/coast.svg", "Lighthouse").dimensions(1080, 600).styles(corners);
+var tabs = ContentTabs.of("Format").scopeStyles(s -> s.part(ContentTabs.SELECTED_TAB, corners));
+```
+
+See the complete [image crop](../examples/static/example/Crop.java) and [tabs](../examples/static/example/Tabs.java) examples.
 
 ```java
 Elements.div()

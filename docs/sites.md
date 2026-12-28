@@ -138,12 +138,13 @@ var withAssets =
 
 Use `Image.of(src, alt).dimensions(width, height)` to reserve layout space and supply accessible text. Images load lazily and decode asynchronously by default. For the primary above-the-fold image, wrap it with [`HeroImage.of(image)`](documents.md#preload-a-hero-image).
 
-Configure styles, aspect ratios, ARIA attributes, or references on the underlying `<img>` through `element(...)`:
+Style an `Image` directly or pass a shared block to `styles(...)`. Use `element(...)` for ARIA attributes, references and transition keys. Both routes configure the same `<img>` in call order.
 
 ```java
 Image.of("/assets/divider.svg", "")
     .dimensions(640, 8)
-    .element(img -> img.ariaHidden(true).inlineSize(CssLength.pct(100)));
+    .element(img -> img.ariaHidden(true))
+    .inlineSize(CssLength.pct(100));
 ```
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
@@ -194,7 +195,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .element(img -> img.inlineSize(CssLength.pct(100)).blockSize(CssLength.auto()));
+    .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto());
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -233,10 +234,12 @@ The same point drives both crops.
 var frame = Container.named("headland", Container.Type.INLINE_SIZE);
 var lantern = new ImageFocus(1080, 600, 720, 210);
 Elements.div().container(frame).child(
-    Image.of("/assets/coast.svg", "Lighthouse at dusk").element(image ->
-        image.styles(lantern.crop(1, 1))
-            .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1))));
+    Image.of("/assets/coast.svg", "Lighthouse at dusk")
+        .styles(lantern.crop(1, 1))
+        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
 ```
+
+Run `just check-example crop` for the [complete example](../examples/static/example/Crop.java).
 
 The initial crop reserves space with `aspect-ratio`. The image fills its
 parent's inline size and uses `object-fit: cover`. Tessera computes

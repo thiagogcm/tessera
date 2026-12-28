@@ -9,6 +9,7 @@ import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.diagnostic.Spelling;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import java.net.URI;
@@ -184,13 +185,15 @@ public final class ViewValidation {
         && tag.tag() == HtmlTag.A
         && url.length() > 1
         && url.startsWith("#")
+        && reference.getFragment() != null
         && !elementsById.containsKey(reference.getFragment())
         && !"top".equalsIgnoreCase(reference.getFragment())) {
       report(
           tag.location(),
           "missing-fragment",
           "Anchor link href=\"" + url + "\" references a non-existent fragment ID in the document",
-          "Use the target element's ElementRef, or correct the fragment to match an existing ID.");
+          "Use the target element's ElementRef, or correct the fragment to match an existing ID."
+              + Spelling.hint("ID", reference.getFragment(), elementsById.keySet()));
     }
   }
 

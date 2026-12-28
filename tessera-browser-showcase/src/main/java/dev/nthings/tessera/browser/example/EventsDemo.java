@@ -95,6 +95,25 @@ final class EventsDemo {
                   rearming = true;
                   claimed = false;
                 })))
+        .child(
+            LiveElement.of(Elements.div("Input surface").attr("class", "input-surface"))
+                .on(
+                    Events.POINTERDOWN,
+                    e ->
+                        log(
+                            root,
+                            e.pointerType()
+                                + " "
+                                + e.pointerId()
+                                + " "
+                                + e.buttons()
+                                + " "
+                                + e.pressure()))
+                .on(Events.POINTERCANCEL, e -> log(root, "cancel " + e.pointerId()))
+                .on(
+                    Events.WHEEL,
+                    e -> log(root, e.deltaY() + " " + e.deltaMode()),
+                    EventOption.PASSIVE))
         .child(entries);
   }
 

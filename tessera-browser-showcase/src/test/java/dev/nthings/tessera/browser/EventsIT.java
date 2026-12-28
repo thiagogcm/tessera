@@ -49,6 +49,18 @@ class EventsIT {
     session.assertList("Event log", "Enter");
   }
 
+  @BothEngines
+  void distinguishesPointerAndWheelData(Session session) {
+    session.open("/events/");
+    var pad = session.page().locator(".input-surface");
+    pad.evaluate(
+        "el => el.dispatchEvent(new"
+            + " PointerEvent('pointerdown',{pointerType:'pen',pointerId:7,buttons:1,pressure:0.5}))");
+    pad.evaluate("el => el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7}))");
+    pad.evaluate("el => el.dispatchEvent(new WheelEvent('wheel',{deltaY:-2.5,deltaMode:1}))");
+    session.assertList("Event log", "pen 7 1 0.5", "cancel 7", "-2.5 LINE");
+  }
+
   @Chromium
   @DisplayName("a one-shot listener fires once until a render binds it again")
   void oneShotListenersFireOnce(Session session) {

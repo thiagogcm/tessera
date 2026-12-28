@@ -73,4 +73,18 @@ class ColorSchemeToggleTest {
         .extracting(toggle -> toggle.hasAttr("data-animated"))
         .containsExactly(true, false);
   }
+
+  @Test
+  @DisplayName("rejects a toggle or select when the theme is locked to one scheme")
+  void rejectsSingleSchemeTheme() {
+    var dark =
+        dev.nthings.tessera.css.Theme.defaults()
+            .withColorScheme(dev.nthings.tessera.css.ColorScheme.DARK);
+    var compiler = dev.nthings.tessera.compiler.Compiler.forPage().withTheme(dark);
+    var doc =
+        dev.nthings.tessera.page.PageDocument.of(
+            "Locked", dev.nthings.tessera.core.Elements.main(ColorSchemeToggle.of()));
+    assertThat(dev.nthings.tessera.support.Diagnostics.rules(() -> compiler.compile(doc)))
+        .containsExactly("color-scheme-toggle-locked");
+  }
 }

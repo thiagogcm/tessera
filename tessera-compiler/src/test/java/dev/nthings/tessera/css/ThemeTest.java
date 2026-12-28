@@ -60,5 +60,14 @@ class ThemeTest {
         .contains("data-color-scheme=dark");
     assertThat(dark).isNotEqualTo(Theme.defaults());
     assertThat(dark.hashCode()).isNotEqualTo(Theme.defaults().hashCode());
+
+    var nested =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.section()
+                .theme(dark)
+                .child(dev.nthings.tessera.core.Elements.div().theme(Theme.defaults())));
+    assertThat(nested.ruleOf(nested.element("main > section"))).contains("color-scheme:dark");
+    assertThat(nested.ruleOf(nested.element("main > section > div")))
+        .contains("color-scheme:light dark");
   }
 }

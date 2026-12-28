@@ -4,7 +4,7 @@ Build the experimental `tessera-browser` module from source with the opt-in `was
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Build and verify the showcase
 
@@ -27,6 +27,23 @@ jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 # Build, publish, and verify real Wasm images with full CSP headers in Chromium and Firefox
 just wasm-verify
 ```
+
+### Explore a checkout trace
+
+Open `/waterfall/static/` for ordinary links and details, `/waterfall/` for the live inspector,
+or `/waterfall/compare/` for two independent time windows on the same request. The URL names
+one span on the page. The service links count calls in the whole trace by crossing service
+boundaries. Child spans overlap their parents, so durations do not add up to the request time.
+
+Start with `just api waterfall` for a portable build-task example. In the
+[checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
+`Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
+[WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
+reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
+[RangeBrush](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/RangeBrush.java)
+keeps pointer movement out of the render loop. It maps the release through the full request
+window. Only the detail rows use the zoomed window. The two native sliders reach the same
+integer endpoints with the keyboard.
 
 ## Publish a browser bundle
 
@@ -148,6 +165,14 @@ Call `root.invalidate()` after mutating application state. Multiple invalidation
 
 `root.update(Runnable)` wraps a state mutation and invalidates the root, even when the mutation throws part-way, so whatever it changed still renders. Once `root.close()` runs, the wrapper becomes a no-op so late callbacks never touch a disposed root.
 
+For transient feedback, retain one `var preview = services.previewFrame()` per gesture.
+Copy the coordinates synchronously, then call
+`preview.submit(() -> services.previewNumber(plot, cursor, fraction))`. Only the latest task
+paints each frame. Read the dedicated CSS variable with `CssNumber.property(cursor)` and give
+it a stylesheet default. On release or cancellation call `preview.cancel()` and
+`services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
+Preview tasks share the frame queue and owner lifetime without requesting a render.
+
 State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 
 A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.
@@ -159,7 +184,7 @@ Attach typed listeners to a `LiveElement` with `on(EventType<E>, Consumer<E>, Ev
 ```java
 LiveElement.of(Elements.div())
     .on(Events.CLICK, event -> audit(), EventOption.CAPTURE)
-    .on(Events.WHEEL, event -> zoom(event.clientX(), event.clientY()), EventOption.PASSIVE)
+    .on(Events.WHEEL, event -> recordScroll(event.deltaY(), event.deltaMode()), EventOption.PASSIVE)
     .child(
         LiveElement.of(Elements.a("/help", "Help"))
             .on(
@@ -171,10 +196,22 @@ LiveElement.of(Elements.div())
 ```
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
-- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
+
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
 - Each element keeps one listener per event type and capture phase. Re-renders update the Java handler in place without re-registering when the `EventOption` flags match.
 - A `ONCE` listener remains spent across subsequent renders until a render omits it and a later render attaches it again.
+
+For horizontal brushing, give the host `touchAction(TouchAction.PAN_Y_PINCH_ZOOM)`. Call
+`services.capturePointer(plot, event.pointerId())` during pointer down and use
+`services.svgPoint(plot, event.clientX(), event.clientY())` on each sample. Skip samples without
+an invertible matrix. Match the pointer ID before committing on release. Discard incomplete gestures
+on cancellation or lost capture. Use `releasePointer` for an early exit such as Escape.
+
+Use `services.bounds(plot)` to position a separate HTML inspector in viewport coordinates.
+Register `services.observeSize(plot, this::resize)` in an effect with the same lifetime as the
+observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
 

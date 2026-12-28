@@ -9,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.text;
 
 import dev.nthings.tessera.components.Grid;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
@@ -20,10 +21,12 @@ import dev.nthings.tessera.css.Group;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Resize;
+import dev.nthings.tessera.css.ScrollTimeline;
 import dev.nthings.tessera.css.Spring;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TextWrap;
+import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
@@ -47,11 +50,12 @@ final class MotionPage {
         "/motion",
         "Motion",
         "Motion, scroll & responsive",
-        "Animations driven by scroll position instead of timers, layouts that respond to their "
-            + "container instead of the viewport, and page-to-page transitions. All motion respects "
-            + "prefers-reduced-motion.",
+        "Animations driven by scroll position instead of timers, layouts that respond to their"
+            + " container instead of the viewport, and page-to-page transitions. All motion"
+            + " respects prefers-reduced-motion.",
         scrollReveal(),
         localScroll(),
+        coordinatedScroll(),
         revealOnce(),
         stagger(),
         sequence(),
@@ -110,12 +114,58 @@ final class MotionPage {
     }
     return Demo.of("local-scroll", "Local scroll progress")
         .summary(
-            "Scroll inside the chapter preview. The line fills between 25% and 75% of this panel’s scroll range and reverses on the way back.")
+            "Scroll inside the chapter preview. The line fills between 25% and 75% of this panel’s"
+                + " scroll range and reverses on the way back.")
         .features("scroll(nearest block)", "animation-range", "animation-fill-mode")
         .example(panel)
         .code(
             "bar.animation(Animation.nearestScroll(progress)",
             "    .range(25, 75).fill(Animation.Fill.BOTH));");
+  }
+
+  private static Demo coordinatedScroll() {
+    return Demo.of("named-scroll", "Sibling progress")
+        .summary(
+            "Scroll either log horizontally. Its progress line lives outside the scrolling region."
+                + " Each pair has its own scope, so the two logs can reuse the same name.")
+        .features("scroll-timeline", "timeline-scope")
+        .example(
+            div(
+                    log("Checkout log", List.of("Request", "Reserve", "Charge", "Receipt")),
+                    log("Payment log", List.of("Charge", "Authorize", "Capture", "Settle")))
+                .grid()
+                .gap(CssLength.rem(1)))
+        .code(
+            "var log = ScrollTimeline.named(\"log\");",
+            "div(scroller.scrollTimeline(log, TimelineAxis.INLINE),",
+            "    bar.animation(Animation.scrollProgress(progress, log))).timelineScope(log);");
+  }
+
+  private static TagElement log(String name, List<String> stages) {
+    var log = ScrollTimeline.named("log");
+    var progress =
+        Keyframes.named("log-progress")
+            .start(s -> s.inlineSize(CssLength.zero()))
+            .end(s -> s.inlineSize(CssLength.pct(100)));
+    var source =
+        div()
+            .role(Role.REGION)
+            .ariaLabel(name)
+            .tabIndex(0)
+            .overflowX(Overflow.AUTO)
+            .scrollTimeline(log, TimelineAxis.INLINE)
+            .flex()
+            .gap(CssLength.rem(1));
+    for (var stage : stages) {
+      source.child(Demo.tile(stage).flexShrink(0).inlineSize(CssLength.pct(60)));
+    }
+    var line =
+        div()
+            .ariaHidden(true)
+            .bg(Tokens.ACCENT_PRIMARY)
+            .blockSize(CssLength.px(4))
+            .animation(Animation.scrollProgress(progress, log));
+    return div(p(name), source, line).minInlineSize(CssLength.zero()).timelineScope(log);
   }
 
   private static Demo revealOnce() {
@@ -168,7 +218,8 @@ final class MotionPage {
         s -> s.animation(jump, Animation.of(dip, CssDuration.ms(800), Easing.linear()));
     return Demo.of("animation-sequence", "Animation sequences")
         .summary(
-            "Hover or focus the button to lift it, then bring it back down. The fade runs across both steps.")
+            "Hover or focus the button to lift it, then bring it back down. The fade runs across"
+                + " both steps.")
         .features("animation-delay", "parallel animations")
         .example(button().on(State.HOVER, play).on(State.FOCUS_WITHIN, play).text("Lift and land"))
         .code(

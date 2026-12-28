@@ -88,6 +88,19 @@ public final class PublishedWeb {
                     page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
                     page("/compose", "Composition", mount("compose", demo, p("Loading."))),
                     page("/search", "Search", mount("search", demo, p("Loading."))),
+                    page(
+                        "/waterfall",
+                        "Checkout trace",
+                        mount("waterfall", demo, WaterfallDemo.fallback("waterfall"))),
+                    page(
+                        "/waterfall/compare",
+                        "Compare ranges",
+                        Documents.wasmMount(
+                            "first", "waterfall", demo, WaterfallDemo.fallback("first")),
+                        Documents.wasmMount(
+                            "second", "waterfall", demo, WaterfallDemo.fallback("second"))),
+                    page(
+                        "/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
                     page("/events", "Events", mount("events", demo, p("Loading."))),
                     page("/services", "Services", mount("services", demo, p("Loading."))),
                     page("/threads", "Threads", mount("threads", demo, p("Loading."))),

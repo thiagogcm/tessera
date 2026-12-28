@@ -1,0 +1,27 @@
+# Try one Tessera task
+
+Run these commands from the repository root with JDK 25, Bash and Just. Each example is a standalone Java program. Copy the imports and the code above its assertions into your application.
+
+| Task                                               | Source                                   | Check                         |
+| -------------------------------------------------- | ---------------------------------------- | ----------------------------- |
+| Add a collapsed outline that links to two sections | [Outline](static/example/Outline.java)   | `just check-example outline`  |
+| Open a drawer with a native button command         | [Menu](static/example/Menu.java)         | `just check-example menu`     |
+| Add a search category and description to a route   | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
+| Print the page tree with Java source locations     | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
+| Style the selected tab through a typed part        | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
+| Update Java state on click and request a render    | [Counter](live/example/Counter.java)     | `just check-example counter`  |
+
+## Choose a parent and a backend
+
+- A portable parent accepts portable children. For an automatic outline, wrap the nearest host in `DocumentElement.of(...)` and add `TableOfContents` there. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
+- For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, wrap the button with `LiveElement.of(...)` and call `onClick`. Use `root.update(change)` when the change should trigger another render.
+- Use a part published by the component you are styling. For example, `ContentTabs.SELECTED_TAB` belongs to `ContentTabs`. The compiler rejects a `CodeBlock` part in that scope.
+- Keep the value returned by `withCategory` or `withDescription`. Each call creates a changed copy.
+
+## What the checks cover
+
+`just check-example` runs all five static examples against packaged jars without the browser backend. It also verifies that [two invalid calls](rejected/Rejected.java) fail at the marked lines for the expected types. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled.
+
+`just check-example counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
+
+For a complete two-page site, see [Getting started](../docs/getting-started.md).

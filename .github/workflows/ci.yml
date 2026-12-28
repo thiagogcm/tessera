@@ -51,6 +51,9 @@ jobs:
             tessera-showcase/target/playwright/
             tessera-showcase/target/failsafe-reports/
 
+      - name: Check static consumer examples
+        run: just check-example
+
       - name: Build Showcase and Consumer Guide
         run: |
           just site
@@ -105,6 +108,9 @@ jobs:
 
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: just wasm-verify
+
+      - name: Check the live consumer example
+        run: just check-example counter
 
       - name: Upload Test Reports
         if: failure()

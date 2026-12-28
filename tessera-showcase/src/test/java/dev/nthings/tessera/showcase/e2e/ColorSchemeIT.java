@@ -8,6 +8,16 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ReducedMotion;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssImage;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.CssShadow;
+import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.page.PageDocument;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -179,5 +189,35 @@ class ColorSchemeIT {
                 + " document.body.append(probe);"
                 + " const color = getComputedStyle(probe).color; probe.remove();"
                 + " return color === 'rgb(0, 0, 2)' ? 'dark' : 'light'; }");
+  }
+
+  @BrowserTest
+  void adaptiveLayersFollowThePageChoiceInsideNestedThemes(Session session) {
+    var art = new DesignToken.Image("art", CssImage.none());
+    var edge = new DesignToken.Shadow("edge", CssShadow.none());
+    var image = CssImage.lightDark(CssImage.none(), CssImage.solid(CssColor.hex("#fff")));
+    var theme =
+        Theme.defaults()
+            .with(art, CssImage.of(CssImage.none(), image))
+            .with(
+                edge,
+                CssShadow.lightDark(
+                    CssShadow.none(), Shadow.ring(CssLength.px(1), CssColor.hex("#fff"))));
+    var sample = Elements.div("Sample").theme(theme).backgroundImage(art).shadow(edge);
+    var output =
+        Compiler.forPage()
+            .compile(PageDocument.of("Theme", Elements.main(Elements.h1("Theme"), sample)));
+    var page = session.colorScheme(ColorScheme.DARK).page();
+    page.setContent(output.html());
+    var box = page.locator("main > div");
+    assertThat(box).hasCSS("background-image", Pattern.compile("none, linear-gradient.*"));
+    assertThat(box).hasCSS("box-shadow", Pattern.compile(".*1px.*"));
+    page.evaluate("document.documentElement.dataset.colorScheme = 'light'");
+    assertThat(box).hasCSS("background-image", "none, none");
+    assertThat(box).hasCSS("box-shadow", "none");
+    session.colorScheme(ColorScheme.LIGHT);
+    page.evaluate("document.documentElement.dataset.colorScheme = 'dark'");
+    assertThat(box).hasCSS("background-image", Pattern.compile("none, linear-gradient.*"));
+    assertThat(box).hasCSS("color-scheme", "dark");
   }
 }

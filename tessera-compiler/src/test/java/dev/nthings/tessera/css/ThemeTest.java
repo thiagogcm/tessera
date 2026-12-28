@@ -129,4 +129,42 @@ class ThemeTest {
         .contains("box-shadow:none")
         .contains("background-image:var(--button-bg)");
   }
+
+  @Test
+  void adaptiveLayersSurviveStacksAndBothBranchesOfAnOuterPair() {
+    var art = new DesignToken.Image("art", CssImage.none());
+    var pair = CssImage.lightDark(CssImage.url("/day.jpg"), CssImage.url("/night.jpg"));
+    var stack = CssImage.of(CssImage.none(), CssImage.of(pair, CssImage.none()));
+    var theme = Theme.defaults().with(art, stack);
+    assertThat(compileCss(theme)).contains("day.jpg", "night.jpg");
+    assertThat(compileCss(theme.withColorScheme(ColorScheme.DARK)))
+        .contains("night.jpg")
+        .doesNotContain("day.jpg");
+    assertThat(compileCss(theme.with(art, CssImage.lightDark(CssImage.none(), stack))))
+        .contains("night.jpg")
+        .doesNotContain("day.jpg");
+  }
+
+  @Test
+  void nestedThemesKeepDarkValuesUntilOverridden() {
+    var art = new DesignToken.Image("art", CssImage.none());
+    var ring = new DesignToken.Shadow("ring", CssShadow.none());
+    var theme =
+        Theme.defaults()
+            .with(art, CssImage.lightDark(CssImage.none(), CssImage.url("/night.jpg")))
+            .with(
+                ring,
+                CssShadow.lightDark(
+                    CssShadow.none(), Shadow.ring(CssLength.px(1), CssColor.hex("#fff"))));
+    var style = new Declarations().theme(theme);
+    var page =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.div().styles(s -> s.mergeFrom(style)));
+    assertThat(page.css())
+        .contains("night.jpg", "--ring:0px 0px 0px 1px #ffffff", "prefers-color-scheme:dark");
+    var overridden =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.div().theme(theme).token(art, CssImage.none()));
+    assertThat(overridden.css()).doesNotContain("night.jpg");
+  }
 }

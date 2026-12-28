@@ -30,6 +30,16 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Custom properties (with --) and authored properties outside CssProperty.
   private final Map<String, String> namedProperties = new LinkedHashMap<>();
 
+  /// Dark overrides for adaptive custom properties in a nested theme.
+  private @Nullable Map<String, String> darkProperties;
+
+  void darkProperty(String name, String value) {
+    if (darkProperties == null) {
+      darkProperties = new LinkedHashMap<>();
+    }
+    darkProperties.put(name, value);
+  }
+
   /// Nested rules in emission order: generated boxes, container queries, then states (in [State]
   /// order), then group states (in order of their [State]), then media features (in [Media] order),
   /// then the starting style. Container queries keep the order they were written in, and other
@@ -144,6 +154,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       history.record(this, name, value, from, namedProperties.get(name), List.of(), declarations);
     }
     namedProperties.put(name, value);
+    if (darkProperties != null) {
+      darkProperties.remove(name);
+    }
   }
 
   /// Runs `styles` on the values an entry transition starts from, emitted as a nested
@@ -166,6 +179,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     }
     frameColumns |= other.frameColumns;
     other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
+    if (other.darkProperties != null) {
+      other.darkProperties.forEach(this::darkProperty);
+    }
     mergeConditionalFrom(other);
     return this;
   }
@@ -280,13 +296,27 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// written as they are.
   void writeLiveShape(Declarations into, Map<String, String> values, Consumer<String> generated) {
     declarations.forEach((property, value) -> {
+      if (property == CssProperty.COLOR_SCHEME && value.equals(ColorScheme.LIGHT_DARK.toCss())) {
+        // The explicit scheme selectors must travel with the dual-scheme declaration.
+        into.put(property, value);
+        return;
+      }
       var name = "--tl-" + property.cssName();
       into.put(property, "var(" + name + ")");
       values.put(name, value);
       generated.accept(name);
     });
     namedProperties.forEach((property, value) -> {
-      if (property.startsWith("--")) {
+      // An inline token would outrank its dark rule. Vary the two inputs instead.
+      var dark = darkProperties == null ? null : darkProperties.get(property);
+      if (dark != null) {
+        var lightName = "--tl-light" + property;
+        var darkName = "--tl-dark" + property;
+        values.put(lightName, value);
+        values.put(darkName, dark);
+        into.writeNamed(property, "var(" + lightName + ")", null);
+        into.darkProperty(property, "var(" + darkName + ")");
+      } else if (property.startsWith("--")) {
         values.put(property, value);
       } else {
         var name = "--tl-" + property;
@@ -373,9 +403,41 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     }
     writeDeclarations(sink);
     sink.uses(keyframes, themes);
+    writeSchemeRules(sink);
     for (var rule : nested) {
       sink.open(prelude(rule.condition()));
       rule.style().writeBody(sink);
+      sink.close();
+    }
+  }
+
+  // Keep the specificity of the owning selector. An explicit page choice beats the OS
+  // preference, and a locked theme has neither conditional values nor scheme overrides.
+  private void writeSchemeRules(CssSink sink) {
+    boolean dual =
+        ColorScheme.LIGHT_DARK.toCss().equals(declarations.get(CssProperty.COLOR_SCHEME));
+    var dark = darkProperties;
+    if (!dual && (dark == null || dark.isEmpty())) {
+      return;
+    }
+    if (dual) {
+      sink.open("&:where(html[data-color-scheme=light] *)");
+      sink.declaration("color-scheme", "light");
+      sink.close();
+    }
+    sink.open("&:where(html[data-color-scheme=dark] *)");
+    if (dual) {
+      sink.declaration("color-scheme", "dark");
+    }
+    if (dark != null) {
+      dark.forEach(sink::declaration);
+    }
+    sink.close();
+    if (dark != null && !dark.isEmpty()) {
+      sink.open("@media (prefers-color-scheme:dark)");
+      sink.open("&:where(html:not([data-color-scheme=light]) *)");
+      dark.forEach(sink::declaration);
+      sink.close();
       sink.close();
     }
   }

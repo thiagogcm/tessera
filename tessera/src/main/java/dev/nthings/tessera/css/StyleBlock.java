@@ -2,6 +2,7 @@ package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.foundation.KotlinReceiver;
+import java.util.Objects;
 
 /// Writes declarations into a [Declarations]: the callback taken by [Styled#on(Condition,
 /// StyleBlock)], [ScopeStyle#select(String, StyleBlock)], [Declarations#startingStyle(StyleBlock)]
@@ -25,6 +26,7 @@ public interface StyleBlock {
   /// Applies both blocks to the same declarations, in order.
   @CheckReturnValue
   default StyleBlock andThen(StyleBlock next) {
+    Objects.requireNonNull(next);
     return style -> {
       configure(style);
       next.configure(style);

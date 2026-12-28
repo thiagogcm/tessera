@@ -41,6 +41,8 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 Run `just api "mobile page outline"` for a complete example, then `just check-example outline` to verify it. Use `just api Button.styles` to see a method signature or `just api` to list [available tasks](examples/README.md).
 
+See the [coding agent guide](AGENTS.md) for module choices, API searches and verification commands.
+
 ## Documentation
 
 ### Start and author

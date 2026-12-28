@@ -57,6 +57,11 @@ public final class NavTabs extends CustomizableScope<NavTabs> {
     this.links = List.copyOf(links);
   }
 
+  /// Creates a navigation bar with the given links in order.
+  public static NavTabs of(String label, Link... links) {
+    return of(label, List.of(links));
+  }
+
   /// Creates a bar of `links` whose `<nav>` is named `label`.
   public static NavTabs of(String label, List<Link> links) {
     return new NavTabs(label, links);

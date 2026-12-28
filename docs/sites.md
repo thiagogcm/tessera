@@ -52,12 +52,14 @@ The pager skips `.withHidden()` routes and stays in the current group. A hidden 
 
 Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call returns a new site:
 
-- `withAssets(List<Asset>)`: Static files published alongside pages.
-- `withFonts(List<FontFace>)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
+- `withAssets(Asset...)`: Static files published alongside pages.
+- `withFonts(FontFace...)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
 - `withIcon(Asset)`: The image browsers show for the site in tabs and bookmarks. It is published like an asset, and every page links it. One SVG serves every size.
 - `withBaseUrl(URI.create("https://example.com"))`: Takes a site origin (no path). Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both.
 - `withHeaders(SequencedMap<String, String>)`: Response headers for every page and file; defaults to `SiteDefinition.DEFAULT_HEADERS`.
 - `withLinkSpeculation(LinkSpeculation)`: Defaults to `PRERENDER`. Pages with a browser-bundle deployment policy publish rules via a `Speculation-Rules` response header; other pages embed them in `<head>`. The rules leave out [dynamic routes](#combine-static-pages-with-a-backend) and redirects that lead to them.
+
+Pass individual assets, font faces and search keywords directly, or pass a list when the values come from data. Each call replaces that setting. For example, `site.withFonts()` clears all font faces on the returned copy. Dynamic routes accept individual paths or a collection.
 
 Configure themes and output modes on the immutable [`Compiler`](#choose-an-output-mode) value (`Compiler.forSite().withTheme(theme).withOutputMode(mode)`).
 
@@ -129,9 +131,8 @@ Register static files with absolute logical paths so site validation recognizes 
 ```java
 var withAssets =
     site.withAssets(
-        List.of(
-            Asset.file("/assets/logo.svg", Path.of("assets/logo.svg")),
-            Asset.text("/assets/robots.txt", "User-agent: *\nAllow: /\n")));
+        Asset.file("/assets/logo.svg", Path.of("assets/logo.svg")),
+        Asset.text("/assets/robots.txt", "User-agent: *\nAllow: /\n"));
 ```
 
 `Asset.file(...)` reads bytes explicitly at registration time. Byte-backed assets flow through compilation and publishing together.
@@ -275,13 +276,12 @@ Register each font file as a `FontFace`. The site publishes the file, the styles
 ```java
 var withFonts =
     site.withFonts(
-        List.of(
-            FontFace.of("Inter", Asset.file("/fonts/inter.woff2", Path.of("fonts/inter.woff2")))
-                .withWeight(100, 900)
-                .withPreload(),
-            FontFace.of("Inter", Asset.file("/fonts/inter-italic.woff2", Path.of("fonts/inter-italic.woff2")))
-                .withWeight(100, 900)
-                .withItalic()));
+        FontFace.of("Inter", Asset.file("/fonts/inter.woff2", Path.of("fonts/inter.woff2")))
+            .withWeight(100, 900)
+            .withPreload(),
+        FontFace.of("Inter", Asset.file("/fonts/inter-italic.woff2", Path.of("fonts/inter-italic.woff2")))
+            .withWeight(100, 900)
+            .withItalic());
 
 var theme = Theme.defaults()
     .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI));
@@ -380,7 +380,7 @@ For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It adve
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords(List.of("manual", "setup")));
+var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords("manual", "setup"));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")

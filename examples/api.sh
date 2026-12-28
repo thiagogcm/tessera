@@ -1,6 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Rule lookups use the checked-in guide even when the Java build is broken.
+query=${1:-}
+if [[ $query =~ ^[[:space:]]*\[([a-z0-9-]+)\] ]]; then
+  query=${BASH_REMATCH[1]}
+  pasted=true
+else
+  pasted=false
+fi
+if [[ $query == rules || $query =~ ^[a-z]+(-[a-z0-9]+)+$ || $pasted == true ]]; then
+  if awk -v query="$query" -F ' *[|] *' '
+    $2 == "Rule" && $4 == "How to fix it" { rules = 1; next }
+    !/^\|/ { rules = 0 }
+    rules && $2 ~ /^`[a-z0-9-]+`$/ {
+      code = substr($2, 2, length($2) - 2)
+      if (query == "rules") {
+        print code "  " $3
+        found = 1
+      } else if (code == query) {
+        print "[" code "] " $3
+        print "  Fix: " $4
+        print "  " FILENAME ":" NR
+        found = 1
+      }
+    }
+    END { exit !found }
+  ' docs/diagnostics.md; then
+    if [[ $query == empty-content-tabs ]]; then
+      cat examples/static/example/Diagnose.java
+    fi
+    exit 0
+  elif [[ $pasted == true || $query == rules ]]; then
+    echo "No matching diagnostic. Run just api rules to list known codes." >&2
+    exit 1
+  fi
+fi
+
 # Include uncommitted source edits. Keep repeat lookups local without rerunning Maven.
 inputs=(pom.xml)
 outputs=(tessera-markdown/target/api.path tessera-browser/target/api.path)

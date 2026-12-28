@@ -195,12 +195,12 @@ final class Fixtures {
     return Compiler.forSite()
         .withDocumentStyles(document ->
             document
-                .viewTransition(
+                .styles(
                     native1s
                         .mixBlendMode(BlendMode.NORMAL)
                         .outgoing(
                             Animation.of(Keyframes.FADE_OUT, CssDuration.ms(150), Easing.linear())))
-                .viewTransition(
+                .styles(
                     native1s
                         .during("late")
                         .incoming(

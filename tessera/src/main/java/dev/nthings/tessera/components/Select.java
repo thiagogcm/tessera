@@ -22,23 +22,32 @@ import java.util.List;
 /// Without a [#scopeId(String)], the compiler numbers instances `select-<n>`.
 public final class Select extends BuiltinScope<Select> {
 
+  /// The open picker in supporting browsers.
+  public static final ComponentPart<Select> PICKER = new ComponentPart<>(":scope::picker(select)");
+
+  /// Each option, including grouped options.
+  public static final ComponentPart<Select> OPTION = new ComponentPart<>(":scope option");
+
+  /// The selected option indicator.
+  public static final ComponentPart<Select> CHECKMARK =
+      new ComponentPart<>(":scope option::checkmark");
+
+  /// The closed control’s picker icon.
+  public static final ComponentPart<Select> ICON = new ComponentPart<>(":scope::picker-icon");
+
   /// An option's submitted `value` and visible `label`, for [Select#optgroup(String, List)].
   public record Option(String value, String label) {}
 
   private final TagElement select;
 
-  private Select(TagElement select) {
-    this.select = select;
-  }
-
   private Select(String name) {
-    this(
+    select =
         Elements.select()
             .attr("name", name)
             .child(
                 button()
                     .child(span().visuallyHidden().text("Select " + name))
-                    .child(selectedcontent())));
+                    .child(selectedcontent()));
   }
 
   /// Creates an empty select submitted as `name`.
@@ -59,6 +68,11 @@ public final class Select extends BuiltinScope<Select> {
     return this;
   }
 
+  /// Adds a labelled group with the given options in order.
+  public Select optgroup(String label, Option... options) {
+    return optgroup(label, List.of(options));
+  }
+
   /// Adds an `<optgroup>` labelled `label` holding `options`.
   public Select optgroup(String label, List<Option> options) {
     var group = Elements.optgroup(label);
@@ -70,13 +84,6 @@ public final class Select extends BuiltinScope<Select> {
   /// The underlying `<select>`, for label and description wiring.
   TagElement control() {
     return select;
-  }
-
-  /// A select with this one's id around `control`, a wired copy of [#control()].
-  Select around(TagElement control) {
-    var copy = new Select(control);
-    copy.id = id;
-    return copy;
   }
 
   @Override
@@ -94,14 +101,14 @@ public final class Select extends BuiltinScope<Select> {
     scope
         .root(s -> Forms.controlChrome(s.appearance(Appearance.BASE_SELECT)).cursor(Cursor.POINTER))
         .select(
-            ":scope::picker(select)",
+            PICKER.selector(),
             s ->
                 s.styles(Overlays.PANEL)
                     .appearance(Appearance.BASE_SELECT)
                     .rounded(Tokens.RADIUS_LG)
                     .p(Tokens.SPACE_1_5))
         .select(
-            ":scope option",
+            OPTION.selector(),
             s ->
                 s.px(Tokens.SPACE_3)
                     .py(Tokens.SPACE_2)
@@ -109,7 +116,7 @@ public final class Select extends BuiltinScope<Select> {
                     .textColor(Tokens.TEXT_PRIMARY)
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-        .select(":scope option::checkmark", s -> s.textColor(Tokens.ACCENT_TEXT))
-        .select(":scope::picker-icon", s -> s.textColor(Tokens.TEXT_MUTED));
+        .select(CHECKMARK.selector(), s -> s.textColor(Tokens.ACCENT_TEXT))
+        .select(ICON.selector(), s -> s.textColor(Tokens.TEXT_MUTED));
   }
 }

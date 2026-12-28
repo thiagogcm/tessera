@@ -5,7 +5,6 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.ClassNames;
@@ -21,10 +20,10 @@ import org.jspecify.annotations.Nullable;
 /// @param <B> the concrete component type, returned by the setters for chaining
 abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, FluentBuilder<B> {
 
-  private final List<ScopeBlock> refinements = new ArrayList<>(0);
+  private final List<ComponentStyle.Block<B>> refinements = new ArrayList<>(0);
 
   /// Instance id set through [#scopeId(String)]; `null` lets the compiler assign `<scopeName>-<n>`.
-  @Nullable String id;
+  private @Nullable String id;
 
   /// Names this instance in the enclosing id scope; ids bound inside it are prefixed with it, as in
   /// `<id>--name`. Without it, the compiler assigns `<scopeName>-<n>`, numbered per enclosing
@@ -40,8 +39,17 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   /// `ContentTabs.of("Tools").scopeStyles(s -> s.part(ContentTabs.PANEL, p ->
   /// p.p(Tokens.SPACE_2)))`. The callback runs on every expansion, so keep it free of side effects.
   public B scopeStyles(ComponentStyle.Block<B> styles) {
-    refinements.add(scope -> styles.configure(new ComponentStyle<>(scope)));
+    refinements.add(java.util.Objects.requireNonNull(styles));
     return self();
+  }
+
+  private void refine(ScopeStyle scope) {
+    if (!refinements.isEmpty()) {
+      var style = new ComponentStyle<B>(scope);
+      for (var block : refinements) {
+        style.styles(block);
+      }
+    }
   }
 
   /// Adds the component's scoped styles.
@@ -76,7 +84,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
     @Override
     public void configureScope(ScopeStyle scope) {
       component.configureScope(scope);
-      component.refinements.forEach(block -> block.configure(scope));
+      component.refine(scope);
     }
 
     @Override

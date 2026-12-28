@@ -190,7 +190,7 @@ var picks =
     LiveElement.of(
             Elements.select()
                 .boolAttr("multiple")
-                .initialSelectedValues(List.of("en"))
+                .initialSelectedValues("en")
                 .children(
                     Elements.option("en", "English"), Elements.option("pt", "Portuguese")))
         .bindSelectedValues(state.picks)
@@ -201,7 +201,7 @@ var picks =
 | --- | --- | --- |
 | `bindValue(String)` | Editable `<input>`, `<textarea>`, single `<select>` | `onValueChange` (on `input`) |
 | `bindChecked(boolean)` | Checkbox or radio `<input>` | `onCheckedChange` (on `change`) |
-| `bindSelectedValues(List<String>)` | Multiple `<select>` | `onSelectedValuesChange` (on `input`, in option order) |
+| `bindSelectedValues(String...)` or `bindSelectedValues(List<String>)` | Multiple `<select>` | `onSelectedValuesChange` (on `input`, in option order) |
 
 ```mermaid
 stateDiagram-v2

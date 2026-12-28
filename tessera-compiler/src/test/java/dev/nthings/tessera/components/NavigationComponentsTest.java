@@ -30,7 +30,7 @@ class NavigationComponentsTest {
   @Test
   @DisplayName("breadcrumbs list every crumb as a link and mark only the last as current")
   void breadcrumbsMarkOnlyLastCrumbAsCurrent() {
-    var nav = renderMain(Breadcrumbs.of(List.of(HOME, GUIDE))).element("nav");
+    var nav = renderMain(Breadcrumbs.of(HOME, GUIDE)).element("nav");
 
     assertThat(nav).hasAttribute("aria-label", "Breadcrumb");
     assertThat(nav.select("a"))
@@ -68,8 +68,7 @@ class NavigationComponentsTest {
   @ValueSource(strings = {"/guide", "/guide/", "/missing"})
   @DisplayName("nav tabs mark the link whose href matches exactly")
   void navTabsMarkExactRoute(String active) {
-    var nav =
-        renderMain(NavTabs.of("Sections", List.of(HOME, GUIDE)).active(active)).element("nav");
+    var nav = renderMain(NavTabs.of("Sections", HOME, GUIDE).active(active)).element("nav");
 
     assertThat(nav).hasAttribute("aria-label", "Sections");
     assertThat(nav.select("a")).extracting(Element::text).containsExactly("Home", "Guide");

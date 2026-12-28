@@ -301,7 +301,13 @@ public final class StyleSheet {
     return List.of(
         "@layer reset{" + resetRules(host, theme.colorScheme()) + "}",
         "@layer base{" + baseRules(host) + "}",
-        "@layer theme{" + selector + "{" + declarations + "}" + darkThemeRules(selector, dark) + "}");
+        "@layer theme{"
+            + selector
+            + "{"
+            + declarations
+            + "}"
+            + darkThemeRules(selector, dark)
+            + "}");
   }
 
   /// Backend-facing: the rules registered here, for a root embedded with

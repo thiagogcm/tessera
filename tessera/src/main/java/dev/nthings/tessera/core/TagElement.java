@@ -192,6 +192,21 @@ public final class TagElement
     return reference("stroke", paint);
   }
 
+  /// SVG markers at the beginning of a path.
+  public TagElement markerStart(ElementRef marker) {
+    return reference("marker-start", marker);
+  }
+
+  /// SVG markers at interior vertices.
+  public TagElement markerMid(ElementRef marker) {
+    return reference("marker-mid", marker);
+  }
+
+  /// SVG markers at the end of a path, such as an arrowhead.
+  public TagElement markerEnd(ElementRef marker) {
+    return reference("marker-end", marker);
+  }
+
   /// SVG clip-path reference: `clip-path="url(#<clip dom id>)"`.
   public TagElement clipPath(ElementRef clip) {
     return reference("clip-path", clip);
@@ -358,6 +373,11 @@ public final class TagElement
 
   public TagElement ariaValueNow(double value) {
     return set("aria-valuenow", Decimals.format(value));
+  }
+
+  /// A human-readable value for a range, such as elapsed time with units.
+  public TagElement ariaValueText(String value) {
+    return set("aria-valuetext", value);
   }
 
   public TagElement ariaValueMin(double value) {

@@ -391,4 +391,43 @@ class CssValueTest {
     assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(-0.1));
     assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(1.1));
   }
+
+  @Test
+  @DisplayName("SVG ElementRef helpers emit scoped url(#...) references")
+  void svgElementRefHelpers() {
+    var grad = dev.nthings.tessera.core.ElementRef.scoped("halo");
+    var clip = dev.nthings.tessera.core.ElementRef.scoped("bounds");
+    var mask = dev.nthings.tessera.core.ElementRef.scoped("fade");
+    var filter = dev.nthings.tessera.core.ElementRef.scoped("glow");
+    var page =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.SVG)
+                .children(
+                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.DEFS)
+                        .children(
+                            dev.nthings.tessera.core.Elements.el(
+                                    dev.nthings.tessera.core.SvgTag.RADIAL_GRADIENT)
+                                .id(grad),
+                            dev.nthings.tessera.core.Elements.el(
+                                    dev.nthings.tessera.core.SvgTag.CLIP_PATH)
+                                .id(clip),
+                            dev.nthings.tessera.core.Elements.el(
+                                    dev.nthings.tessera.core.SvgTag.MASK)
+                                .id(mask),
+                            dev.nthings.tessera.core.Elements.el(
+                                    dev.nthings.tessera.core.SvgTag.FILTER)
+                                .id(filter)),
+                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.CIRCLE)
+                        .fill(grad)
+                        .stroke(grad)
+                        .clipPath(clip)
+                        .mask(mask)
+                        .filter(filter)));
+    assertThat(page.html())
+        .contains("fill=\"url(#halo)\"")
+        .contains("stroke=\"url(#halo)\"")
+        .contains("clip-path=\"url(#bounds)\"")
+        .contains("mask=\"url(#fade)\"")
+        .contains("filter=\"url(#glow)\"");
+  }
 }

@@ -9,10 +9,6 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
@@ -31,6 +27,10 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.TableOfContents;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.publish.SiteWriter;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -100,7 +100,7 @@ public final class GuideSite {
                             a("/guide/").text("Guide"),
                             search.triggerButton()),
                     h1().text(title)))
-        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4)).children(body))
+        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4), body))
         .child(Documents.deferred(search, 10));
   }
 

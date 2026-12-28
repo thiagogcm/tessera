@@ -2,8 +2,8 @@ package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.OutlineHeading;
+import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.core.ViewKey;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -17,13 +17,13 @@ public interface DocumentContext extends ViewContext {
 
   /// Adds `content` to the page's `<head>`, after `<title>`, in contribution order. Nothing is
   /// deduplicated: N placements add N elements, so guard shared head content with
-  /// [#state(ViewKey)].
+  /// [#state(StateKey)].
   void contributeHead(DocumentContent content);
 
   /// Adds `section` to the end of `<body>`, after the page's late elements. Only the first
   /// registration per `owner` counts; later ones are ignored.
   void atDocumentEnd(
-      ViewKey<?> owner, Function<DocumentContext, ? extends DocumentContent> section);
+      StateKey<?> owner, Function<DocumentContext, ? extends DocumentContent> section);
 
   /// Adds `script` once per page. Reusing its ID with different source or imports is an error.
   void contributeScript(PageScript script);

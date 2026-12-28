@@ -38,8 +38,8 @@ Content in Tessera belongs to three compile-time placement families: portable, d
 | `Scope` | `core` | `ViewContext` | One `TagElement` host | Portable component with its own CSS scope and identity namespace |
 | `DocumentComponent` | `document` | `DocumentContext` | `DocumentContent` | Static document assembly; see [Documents](documents.md) |
 | `DocumentScope` | `document` | `DocumentContext` | One `DocumentElement` host | Scoped component holding document content |
-| `LiveComponent` | `wasm` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
-| `LiveScope` | `wasm` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
+| `LiveComponent` | `browser` | `LiveContext` | `LiveContent` | Browser view with live handlers, bindings, or effects; see [Browser rendering](browser-rendering.md) |
+| `LiveScope` | `browser` | `LiveContext` | One `LiveElement` host | Scoped browser component holding live content |
 
 A `Component` can be a concise lambda:
 
@@ -79,7 +79,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
 - `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. Override it on anonymous implementations to avoid `unstable-scope-name`.
 - `scopeId()` names an instance inside its enclosing scope. The default (`null`) generates `<scopeName>-<n>` in encounter order. Supply an explicit ID when links must stay stable or when the scope contains [keyed items](#key-list-items-that-move).
-- `ViewContext.state(ViewKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
+- `ViewContext.state(StateKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
 - `ViewContext.report(rule, message, fix)` records a located diagnostic that fails the expansion.
 
 ## Use built-in components
@@ -100,6 +100,8 @@ Built-in portable components are final classes with static factories for require
 Document-only components (`DocLayout`, `DocumentSection`, `Footnote`, `Footnotes`, `HeroImage`, `SocialMeta`, `TableOfContents`) live in `dev.nthings.tessera.document.components` and are covered in [Documents](documents.md).
 
 `CodeBlock.language(name)` labels the block and colors its syntax for Java, JavaScript, TypeScript, JSON, CSS, HTML and XML, shell, YAML, Python, and SQL. The lexer runs at compile time, so the page ships colored `<span>` elements and no script; other languages stay plain. `plain()` leaves out the line numbers and the language label for a short sample, and `wrapped()` breaks long lines instead of scrolling them.
+
+`CodeBlock.source()` returns the listing with LF line endings. Blank lines, one-space lines and trailing newlines remain distinct. For optional Copy and Wrap buttons see [document code controls](documents.md#copy-and-wrap-code).
 
 `CodeBlock.annotate(start, end, element)` puts a part of the code inside an element, such as a link to the documentation of a name. The offsets count characters from the start of the source. An annotation stays on one line and does not overlap another one, and the syntax colors stay:
 
@@ -149,9 +151,20 @@ Each callback runs after the built-in rules, in registration order. Matching sel
 
 Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
 
-To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
+To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes can expose typed parts too.
 
-`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
+`Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
+
+```java
+Breadcrumbs.of(List.of(new Link("/", "Home"), new Link("/guide", "Guide")))
+    .scopeStyles(s -> s
+        .part(Breadcrumbs.SEPARATOR, mark -> mark.content(CssContent.decorative("›")))
+        .part(Breadcrumbs.CURRENT, link -> link.fontWeight(700)));
+```
+
+Run `just check-example trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
+
+`Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `TOOLBAR`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
 When one part reflects the state of its parent, use `whenParent`. This keeps each icon paired with its own tab through keyboard selection and live updates. `ContentTabs.LABEL` matches the element roots of a custom label. Default text inherits styles from `TAB`. The same API works on accordion summaries and bodies, callout icons and pager titles and hints.
 
@@ -198,7 +211,29 @@ var controls = StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.fontWeight(6
 var save = Button.of("Save").unstyled().styles(controls.forSize(Size.SM));
 ```
 
+### Publish parts on your own component
+
+Put each trusted selector in a constant on the component that owns the markup. Give your component a `ComponentStyle.Block<Notice>` for caller refinements. In `configureScope`, bind the scope to the same owner and apply those refinements after your defaults.
+
+```java
+public static final ComponentPart<Notice> TITLE =
+    ComponentPart.of(Notice.class, ":scope > h2");
+
+@Override
+public void configureScope(ScopeStyle scope) {
+  ComponentStyle.of(Notice.class, scope)
+      .part(TITLE, s -> s.fontWeight(600))
+      .styles(styles);
+}
+```
+
+Callers use `s.part(Notice.TITLE, t -> t.fontWeight(800))`. If you change the heading markup, update the selector with it. The class argument fixes the owner type for Java's type checker. The selector follows the same trust rules as `ScopeStyle.select`. Keep it in author code and never interpolate user input.
+
+Run `just check-example notice` to compile the [complete component](../examples/static/example/Notice.java) in a separate module and on the classpath.
+
 ### Own the presentation
+
+The [tabs example](../examples/static/example/Tabs.java) styles the selected icon with `ICON.whenParent(State.SELECTED)` and puts the keyboard focus ring on `TAB` with `State.FOCUS_VISIBLE`. Run `just check-example tabs`.
 
 Use `unstyled()` when your design supplies a component's entire visual treatment. It skips the default theme, including decorative effects. Browser defaults, document styles, structural rules and your own children and `scopeStyles` still apply. Supply visible focus and selected states. Use `andThen` to combine reusable styles in order.
 
@@ -242,12 +277,12 @@ var palette = SearchPalette.of()
     .resultContent(result -> Elements.span(result.item().title()))
     .emptyContent(message -> Elements.span("No matching articles"))
     .footerContent(Elements.span("Use the arrow keys to navigate"))
-    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
+    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").withDescription("Espresso"));
 ```
 
 Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.
 
-`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Style both kinds with `SearchPalette.RESULT`. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
+`resultContent` applies to links added with `item`. The static script creates fetched index results in the browser. Use `SearchPalette.RESULT` for both kinds, `AUTHORED_RESULT` for the links you supply and `INDEXED_RESULT` for fetched links. Apply shared styles first, then the more specific refinements. Filtering always uses the authored group, title, description and badge. If a delayed index replaces a focused fallback link, focus returns to the search box. Use `RESULT_TITLE` and `DESCRIPTION` for the default result layout. The unstyled palette has a plain trigger and close button and leaves out the footer unless you supply one.
 
 ## Set form defaults
 
@@ -302,7 +337,9 @@ var close =
 
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
-Buttons are portable and carry no Java event handlers. Because `Button` and `Image` implement `TagHost`, you can wrap them directly in `LiveElement.of(button)` or `DocumentElement.of(button)`.
+Buttons are portable and carry no Java event handlers. Wrap a configured button directly in `LiveElement.of(button)` or `DocumentElement.of(button)`. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
+
+`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. Both wrappers call it once. The [capture example](../examples/static/example/Capture.java) shows which edits carry through to a wrapper.
 
 ## Link elements with identity references
 

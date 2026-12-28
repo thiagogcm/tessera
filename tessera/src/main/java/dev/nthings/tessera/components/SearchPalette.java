@@ -24,6 +24,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Transform;
@@ -79,9 +80,17 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   public static final ComponentPart<SearchPalette> FOOTER =
       new ComponentPart<>(":scope .palette-footer");
 
-  /// Result of this SearchPalette.
+  /// Every result link, whether authored or fetched.
   public static final ComponentPart<SearchPalette> RESULT =
       new ComponentPart<>(":scope .palette-item");
+
+  /// Links added with [#item(String, Item)], including links with custom [#resultContent].
+  public static final ComponentPart<SearchPalette> AUTHORED_RESULT =
+      new ComponentPart<>(RESULT.selector() + ":where([data-search-source=authored])");
+
+  /// Links rendered from the document's fetched [#index(String)]. These never invoke the Java slot.
+  public static final ComponentPart<SearchPalette> INDEXED_RESULT =
+      new ComponentPart<>(RESULT.selector() + ":where([data-search-source=indexed])");
 
   /// Result title of this SearchPalette.
   public static final ComponentPart<SearchPalette> RESULT_TITLE =
@@ -134,7 +143,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// One link of a [SearchPalette], added with [SearchPalette#item(String, Item)]. The value is
-  /// immutable: [#description(String)] and [#badge(String)] return a new one.
+  /// immutable: [#withDescription(String)] and [#withBadge(String)] return a new one.
   @CheckReturnValue
   public record Item(
       String href, String title, @Nullable String description, @Nullable String badge) {
@@ -145,12 +154,12 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     }
 
     /// The same link with a secondary `description` line under its title.
-    public Item description(String description) {
+    public Item withDescription(String description) {
       return new Item(href, title, description, badge);
     }
 
     /// The same link with `badge`, such as `New`, shown at its end instead of the arrow.
-    public Item badge(String badge) {
+    public Item withBadge(String badge) {
       return new Item(href, title, description, badge);
     }
   }
@@ -250,7 +259,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   /// Adds `item` under `group`, for a link with a description or a badge: `item("Guides",
-  /// SearchPalette.Item.of("/install", "Install").description("Set up"))`.
+  /// SearchPalette.Item.of("/install", "Install").withDescription("Set up"))`.
   public SearchPalette item(String group, Item item) {
     groupedItems.computeIfAbsent(group, _ -> new ArrayList<>()).add(item);
     return this;
@@ -408,12 +417,13 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
 
   private TagElement resultLink(SearchLink link) {
     var item = link.item();
-    var anchor = a(item.href()).attr("class", "palette-item");
+    var anchor =
+        a(item.href())
+            .attr("class", "palette-item")
+            .attr("data-search-source", "authored")
+            .attr("data-search-text", link.searchText());
     if (resultSlot != null) {
-      return anchor
-          .ariaLabel(link.name())
-          .attr("data-search-text", link.searchText())
-          .child(resultSlot.render(new Result(link.group(), item)));
+      return anchor.ariaLabel(link.name()).child(resultSlot.render(new Result(link.group(), item)));
     }
     var main =
         div()
@@ -476,7 +486,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .textColor(Tokens.TEXT_PRIMARY)
                     .bg(CssColor.transparent())
                     .border(Border.none())
-                    .outline(Border.none()))
+                    .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
         .select(
             ":scope .palette-results",
             s -> s.maxBlockSize(CssLength.rem(24)).overflowY(Overflow.AUTO).p(Tokens.SPACE_3))

@@ -12,7 +12,7 @@ public interface ViewContext {
   /// State for `key` within this expansion, created on first use. An expansion is one compiled page
   /// or one attempted browser render; a rejected render discards its state. Use it for facts that
   /// must hold once per expansion, such as a counter that numbers instances in encounter order.
-  <T> T state(ViewKey<T> key);
+  <T> T state(StateKey<T> key);
 
   /// Reports an authoring error found by a component, such as two options that cannot be combined.
   /// `rule` is a short kebab-case code, `message` says what is wrong and `fix` how to correct it.

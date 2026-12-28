@@ -38,7 +38,7 @@ public interface ParentElement<SELF extends ParentElement<SELF>> {
 
   /// Adds each child from `stream` in order. The stream is consumed.
   default SELF children(Stream<? extends IntoElement> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return self();
   }
 }

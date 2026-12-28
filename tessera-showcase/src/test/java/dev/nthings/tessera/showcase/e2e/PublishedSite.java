@@ -2,7 +2,7 @@ package dev.nthings.tessera.showcase.e2e;
 
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.SimpleFileServer;
-import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;

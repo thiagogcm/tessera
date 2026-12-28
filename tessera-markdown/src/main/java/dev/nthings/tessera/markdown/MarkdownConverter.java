@@ -40,7 +40,7 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;

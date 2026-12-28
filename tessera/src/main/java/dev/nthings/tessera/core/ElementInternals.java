@@ -39,7 +39,7 @@ final class ElementInternals extends AuthoringAccess {
   }
 
   @Override
-  public <T> T state(ViewKey<T> key, Map<ViewKey<?>, Object> values) {
+  public <T> T state(StateKey<T> key, Map<StateKey<?>, Object> values) {
     return key.type.cast(values.computeIfAbsent(key, _ -> key.initial.get()));
   }
 }

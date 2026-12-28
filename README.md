@@ -25,8 +25,8 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.page.PageDocument;
 
 void main() {
   var document = PageDocument.of("Hello", Elements.main(h1("Hello"), p("Built with Tessera.")));
@@ -37,12 +37,17 @@ void main() {
 
 This Java 25 program prints a complete HTML document with an embedded stylesheet. Use [Site compilation](docs/sites.md) to share one stylesheet across routes and produce files for a static host.
 
+## Find an API
+
+Run `just api "mobile page outline"` for a complete example, then `just check-example outline` to verify it. Use `just api Button.styles` to see a method signature or `just api` to list [available tasks](examples/README.md).
+
 ## Documentation
 
 ### Start and author
 
 | Goal | Guide |
 | --- | --- |
+| Run one small example and check it against the public API | [Java examples](examples/README.md) |
 | Install the compiler from source, build a two-page site, and publish | [Getting started](docs/getting-started.md) |
 | Build portable elements, components, scopes, forms, and identities | [Components](docs/components.md) |
 | Build logical data tables with merges, sticky headers, and card mode | [Tables](docs/tables.md) |

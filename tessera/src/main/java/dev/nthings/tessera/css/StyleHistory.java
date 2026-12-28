@@ -1,7 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;

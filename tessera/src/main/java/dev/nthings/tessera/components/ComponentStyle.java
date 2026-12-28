@@ -6,16 +6,17 @@ import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.foundation.KotlinReceiver;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 
-/// The scoped CSS of a built-in component of type `C`. A callback on `ContentTabs`, for example,
-/// accepts [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
+/// The scoped CSS of a component of type `C`. A callback on `ContentTabs`, for example, accepts
+/// [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
 public final class ComponentStyle<C> {
   /// A reusable refinement for instances of one component type.
   @FunctionalInterface
   @KotlinReceiver
   public interface Block<C> {
-    /// Adds rules after the built-in rules for this instance.
+    /// Adds rules to this instance.
     void configure(ComponentStyle<C> style);
 
     /// Composes two treatments of the same component in order, for example a variant and a size.
@@ -30,6 +31,18 @@ public final class ComponentStyle<C> {
   }
 
   private final ScopeStyle scope;
+
+  /// Gives a component author a typed view of the scope received in `configureScope`. Apply the
+  /// component's own rules first, then its caller's refinements with [#styles].
+  ///
+  /// ```java
+  /// ComponentStyle.of(Notice.class, scope).part(TITLE, s -> s.fontWeight(600)).styles(refinements);
+  /// ```
+  @CheckReturnValue
+  public static <C> ComponentStyle<C> of(Class<C> owner, ScopeStyle scope) {
+    Objects.requireNonNull(owner);
+    return new ComponentStyle<>(Objects.requireNonNull(scope));
+  }
 
   ComponentStyle(ScopeStyle scope) {
     this.scope = scope;

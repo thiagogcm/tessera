@@ -7,20 +7,23 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.Styled;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 
 /// Image with an accessible description and reserved layout space. Create one with [#of(String,
 /// String)]; it decodes asynchronously and loads lazily (`loading="lazy"`). For a page's hero image
 /// with eager loading and head preload, wrap it with `HeroImage.of(image)` in
-/// `dev.nthings.tessera.document.components`. Style the `<img>`, give it ARIA states, a ref or a
-/// transition key with [#element(ElementBlock)].
+/// `dev.nthings.tessera.document.components`. Style the `<img>` directly or with
+/// [#styles(StyleBlock)]. Set ARIA states, a ref or a transition key with [#element(ElementBlock)].
 ///
 /// - Set [#dimensions(int, int)], a CSS aspect ratio, or [#unknownDimensions()], or the compiler
 ///   reports `image-dimensions`.
 /// - Missing alt text reports `image-alt`. Empty alt marks the image decorative and also needs
 ///   `role="presentation"` or `aria-hidden="true"`, or the compiler reports `decorative-image`.
-public final class Image extends BuiltinComponent implements TagHost, FluentBuilder<Image> {
+public final class Image extends BuiltinComponent
+    implements Styled<Image>, TagHost, FluentBuilder<Image> {
 
   private final TagElement img;
 
@@ -39,6 +42,13 @@ public final class Image extends BuiltinComponent implements TagHost, FluentBuil
 
   @Override
   public Image self() {
+    return this;
+  }
+
+  /// Applies declarations to the same `<img>` as [#element(ElementBlock)], in call order.
+  @Override
+  public Image styles(StyleBlock block) {
+    img.styles(block);
     return this;
   }
 

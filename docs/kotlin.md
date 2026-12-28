@@ -6,7 +6,6 @@ Call Tessera's Java API directly from Kotlin. Follow [Getting started](getting-s
 
 ```kotlin
 import dev.nthings.tessera.compiler.Compiler
-import dev.nthings.tessera.compiler.PageDocument
 import dev.nthings.tessera.core.Component
 import dev.nthings.tessera.core.Elements
 import dev.nthings.tessera.core.Elements.*
@@ -15,6 +14,7 @@ import dev.nthings.tessera.core.TagElement
 import dev.nthings.tessera.core.ViewContext
 import dev.nthings.tessera.css.ScopeStyle
 import dev.nthings.tessera.css.Tokens
+import dev.nthings.tessera.page.PageDocument
 
 val notice = Component { _ -> div().child(p().text("Build completed")) }
 

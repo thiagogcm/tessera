@@ -1,5 +1,7 @@
 package dev.nthings.tessera.core;
 
+import dev.nthings.tessera.internal.foundation.Identifiers;
+
 /// Standard HTML `<input>` types for [Elements#input(InputType)] and `Forms.input(String,
 /// InputType)`.
 public enum InputType {
@@ -28,6 +30,6 @@ public enum InputType {
 
   /// The HTML `type` attribute value, such as `datetime-local` or `checkbox`.
   public String wireValue() {
-    return WireToken.of(this);
+    return Identifiers.fromConstant(name());
   }
 }

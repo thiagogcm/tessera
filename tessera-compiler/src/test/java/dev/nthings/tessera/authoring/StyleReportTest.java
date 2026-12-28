@@ -6,9 +6,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 
-import dev.nthings.tessera.compiler.CompilationException;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Size;
@@ -23,6 +21,8 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.diagnostic.StyleReport.Block;
 import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
+import dev.nthings.tessera.page.CompilationException;
+import dev.nthings.tessera.page.PageDocument;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;

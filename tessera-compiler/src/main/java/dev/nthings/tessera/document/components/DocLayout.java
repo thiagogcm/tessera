@@ -20,6 +20,7 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -37,13 +38,13 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   private @Nullable String id;
   private final List<DocumentContent> sections = new ArrayList<>();
-  private String tocTitle = "On this page";
+  private TableOfContents outline = TableOfContents.of("On this page");
 
   private DocLayout() {}
 
   /// Creates a layout around `sections`.
   public static DocLayout of(DocumentContent... sections) {
-    return new DocLayout().children(List.of(sections));
+    return new DocLayout().children(sections);
   }
 
   @Override
@@ -76,23 +77,24 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
 
   /// Adds each section from `stream` in order. The stream is consumed.
   public DocLayout children(Stream<? extends DocumentContent> stream) {
-    stream.forEach(this::child);
+    stream.sequential().forEachOrdered(this::child);
     return this;
   }
 
-  /// Sets the table of contents title. The default is `On this page`.
-  public DocLayout tocTitle(String title) {
-    this.tocTitle = title;
+  /// Uses this outline in the sidebar. The default lists every collected heading under `On this
+  /// page`. Configure the outline directly to change its title, levels or styles.
+  public DocLayout tableOfContents(TableOfContents outline) {
+    this.outline = Objects.requireNonNull(outline);
     return this;
   }
 
   @Override
   DocumentContent expand(DocumentContext context) {
-    return new LayoutScope(id, List.copyOf(sections), tocTitle);
+    return new LayoutScope(id, List.copyOf(sections), outline);
   }
 
   private record LayoutScope(
-      @Nullable String scopeId, List<DocumentContent> sections, String tocTitle)
+      @Nullable String scopeId, List<DocumentContent> sections, TableOfContents outline)
       implements DocumentScope {
 
     @Override
@@ -160,9 +162,9 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
     @Override
     public DocumentElement expand(DocumentContext context) {
       var proseCol = DocumentElement.of(div().attr("class", "doc-prose-col")).children(sections);
-      var sidebar = DocumentElement.of(aside()).child(TableOfContents.of(tocTitle));
-      return DocumentElement.of(div())
-          .child(DocumentElement.of(div().attr("class", "doc-grid")).children(proseCol, sidebar));
+      var sidebar = DocumentElement.of(aside(), outline);
+      var grid = DocumentElement.of(div().attr("class", "doc-grid"), proseCol, sidebar);
+      return DocumentElement.of(div(), grid);
     }
   }
 }

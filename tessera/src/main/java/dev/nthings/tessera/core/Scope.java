@@ -1,7 +1,7 @@
 package dev.nthings.tessera.core;
 
 import dev.nthings.tessera.internal.authoring.PortableNode;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 
 /// Portable reusable component with its own id namespace and scoped CSS, placed in static pages and
 /// browser roots alike. See [ScopeDefinition] for its id, name and styles. Use [Component] for

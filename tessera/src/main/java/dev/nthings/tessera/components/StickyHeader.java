@@ -26,6 +26,10 @@ import dev.nthings.tessera.css.Transition;
 /// Without a [#scopeId(String)], the compiler numbers instances `sticky-header-<n>`.
 public final class StickyHeader extends BuiltinScope<StickyHeader> {
 
+  /// Surface `<header>` element of this StickyHeader.
+  public static final ComponentPart<StickyHeader> SURFACE =
+      new ComponentPart<>(":scope > .sticky-surface");
+
   /// Scroll-state container queried by the header's own surface.
   private static final Container STUCK =
       Container.named("tessera-sticky-header", Container.Type.SCROLL_STATE);
@@ -51,7 +55,7 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
     scope
         .root(s -> s.sticky().insetBlockStart(CssLength.px(0)).zIndex(30).container(STUCK))
         .select(
-            ":scope > .sticky-surface",
+            SURFACE.selector(),
             s ->
                 s.bg(Tokens.SURFACE_CARD)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
@@ -62,7 +66,7 @@ public final class StickyHeader extends BuiltinScope<StickyHeader> {
             STUCK.stuck(Container.Edge.TOP),
             c ->
                 c.select(
-                    ":scope > .sticky-surface",
+                    SURFACE.selector(),
                     s ->
                         s.bg(Tokens.SURFACE_CARD.mixTransparent(88))
                             .backdropFilter(CssFilter.blur(CssLength.px(12)))

@@ -37,17 +37,31 @@ public final class Theme {
   private static final Theme DEFAULTS = defaultTheme();
 
   private final Map<String, Entry> entries;
+  private final ColorScheme colorScheme;
 
   /// The last contrast check of this theme. A race computes the same immutable list twice at worst.
   private volatile @Nullable Contrast contrast;
 
-  private Theme(Map<String, Entry> entries) {
+  private Theme(Map<String, Entry> entries, ColorScheme colorScheme) {
     this.entries = entries;
+    this.colorScheme = colorScheme;
   }
 
-  /// Every token in [Tokens] at its default value.
+  /// Every token in [Tokens] at its default value, supporting both light and dark color schemes.
   public static Theme defaults() {
     return DEFAULTS;
+  }
+
+  /// The color schemes this theme supports. Defaults to [ColorScheme#LIGHT_DARK].
+  public ColorScheme colorScheme() {
+    return colorScheme;
+  }
+
+  /// A theme with the same token values restricted to `colorScheme` (or supporting both schemes
+  /// with [ColorScheme#LIGHT_DARK]). Contrast checks run only against active schemes, and emitted
+  /// reset rules lock `color-scheme` accordingly.
+  public Theme withColorScheme(ColorScheme colorScheme) {
+    return this.colorScheme == colorScheme ? this : new Theme(entries, colorScheme);
   }
 
   /// A theme where `token` has `value`, keeping its position; a token this theme does not define
@@ -67,7 +81,7 @@ public final class Theme {
     }
     var next = new LinkedHashMap<>(entries);
     next.put(token.name(), new Entry(token, value));
-    return new Theme(next);
+    return new Theme(next, colorScheme);
   }
 
   /// The WCAG AA contrast failures of this theme over `pairs`, checked once: the theme is
@@ -81,9 +95,13 @@ public final class Theme {
     return checked.failures();
   }
 
-  /// Emit the entire theme on one element, including aliases and density-dependent lengths.
+  /// Emit the entire theme on one element, including aliases, density-dependent lengths, and the
+  /// theme's color scheme when it differs from the default dual scheme.
   void emitTokens(Declarations style) {
     style.use(this);
+    if (colorScheme != ColorScheme.LIGHT_DARK) {
+      style.colorScheme(colorScheme);
+    }
     entries.forEach(
         (name, entry) -> style.customProperty(CustomProperty.named(name), entry.value()));
   }
@@ -115,17 +133,22 @@ public final class Theme {
 
   @Override
   public boolean equals(@Nullable Object other) {
-    return other instanceof Theme theme && theme.declarations().equals(declarations());
+    return other instanceof Theme theme
+        && theme.colorScheme == colorScheme
+        && theme.declarations().equals(declarations());
   }
 
   @Override
   public int hashCode() {
-    return declarations().hashCode();
+    return 31 * colorScheme.hashCode() + declarations().hashCode();
   }
 
   @Override
   public String toString() {
-    return String.join(";", declarations());
+    var body = String.join(";", declarations());
+    return colorScheme == ColorScheme.LIGHT_DARK
+        ? body
+        : "color-scheme:" + colorScheme.toCss() + ";" + body;
   }
 
   private static Theme defaultTheme() {
@@ -133,6 +156,6 @@ public final class Theme {
     for (var token : Tokens.ALL) {
       entries.put(token.name(), new Entry(token, token.defaultValue()));
     }
-    return new Theme(entries);
+    return new Theme(entries, ColorScheme.LIGHT_DARK);
   }
 }

@@ -294,4 +294,96 @@ class CssValueTest {
   void rejectsInvalidHexColors(String invalid) {
     assertThat(CssColor.parseHex(invalid)).isEmpty();
   }
+
+  @Test
+  @DisplayName("hex() and srgb(r, g, b[, alpha]) format colors and reject invalid values")
+  void hexAndRgbChannelFactories() {
+    assertThat(CssColor.hex("#544DFF").toCss()).isEqualTo("#544dff");
+    assertThat(CssColor.srgb(84, 77, 255).toCss()).isEqualTo("#544dff");
+    assertThat(CssColor.srgb(84, 77, 255, 0.5).toCss()).isEqualTo("rgb(84 77 255 / 0.5)");
+    assertThatIllegalArgumentException().isThrownBy(() -> CssColor.hex("nope"));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(-1, 0, 0));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssColor.srgb(0, 256, 0));
+  }
+
+  @Test
+  @DisplayName("filter, transform, shadow, typography, order, color-scheme, and SVG filter tags")
+  void newTypedCssAndSvgHelpers() {
+    var filter =
+        CssFilter.blur(CssLength.px(4))
+            .then(CssFilter.brightness(1.1))
+            .then(CssFilter.contrast(1.2))
+            .then(CssFilter.saturate(1.3))
+            .then(CssFilter.grayscale(0.2))
+            .then(
+                CssFilter.dropShadow(
+                    CssLength.px(0), CssLength.px(2), CssLength.px(8), CssColor.hex("#000")));
+    assertThat(filter.toCss())
+        .isEqualTo(
+            "blur(4px) brightness(1.1) contrast(1.2) saturate(1.3) grayscale(0.2)"
+                + " drop-shadow(0px 2px 8px #000000)");
+
+    var transform =
+        Transform.perspective(CssLength.px(800))
+            .then(Transform.rotateX(10))
+            .then(Transform.rotateY(-15))
+            .then(Transform.skew(2, 3))
+            .then(Transform.scale(1.1, 0.9))
+            .then(Transform.scaleY(1.2));
+    assertThat(transform.toCss())
+        .isEqualTo(
+            "perspective(800px) rotateX(10deg) rotateY(-15deg) skew(2deg, 3deg)"
+                + " scale(1.1, 0.9) scaleY(1.2)");
+
+    var drop =
+        Shadow.drop(
+            CssLength.px(2),
+            CssLength.px(4),
+            CssLength.px(8),
+            CssLength.px(-1),
+            CssColor.hex("#000"));
+    var inset =
+        Shadow.inset(
+            CssLength.px(1),
+            CssLength.px(2),
+            CssLength.px(3),
+            CssLength.px(0),
+            CssColor.hex("#fff"));
+    assertThat(drop.toCss()).isEqualTo("2px 4px 8px -1px #000000");
+    assertThat(inset.toCss()).isEqualTo("inset 1px 2px 3px 0px #ffffff");
+
+    var page =
+        dev.nthings.tessera.support.RenderedPage.renderMain(
+            dev.nthings.tessera.core.Elements.div()
+                .colorScheme(ColorScheme.DARK)
+                .order(-1)
+                .fontStyle(FontStyle.ITALIC)
+                .textTransform(TextTransform.UPPERCASE)
+                .textOverflowEllipsis()
+                .filter(CssFilter.blur(CssLength.px(2))),
+            dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.SVG)
+                .child(
+                    dev.nthings.tessera.core.Elements.el(dev.nthings.tessera.core.SvgTag.DEFS)
+                        .child(
+                            dev.nthings.tessera.core.Elements.el(
+                                    dev.nthings.tessera.core.SvgTag.FILTER)
+                                .children(
+                                    dev.nthings.tessera.core.Elements.el(
+                                        dev.nthings.tessera.core.SvgTag.FE_GAUSSIAN_BLUR),
+                                    dev.nthings.tessera.core.Elements.el(
+                                        dev.nthings.tessera.core.SvgTag.FE_DROP_SHADOW),
+                                    dev.nthings.tessera.core.Elements.el(
+                                            dev.nthings.tessera.core.SvgTag.FE_MERGE)
+                                        .child(
+                                            dev.nthings.tessera.core.Elements.el(
+                                                dev.nthings.tessera.core.SvgTag.FE_MERGE_NODE))))));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("color-scheme:dark")
+        .contains("order:-1")
+        .contains("font-style:italic")
+        .contains("text-transform:uppercase")
+        .contains("text-overflow:ellipsis")
+        .contains("filter:blur(2px)");
+    assertThat(page.html()).contains("<filter>").contains("<feGaussianBlur>");
+  }
 }

@@ -132,7 +132,7 @@ public final class Section extends BuiltinComponent
               .inlineFlex()
               .fontSize(Tokens.FONT_SIZE_XS)
               .fontWeight(700)
-              .textColor(Tokens.ACCENT_PRIMARY)
+              .textColor(Tokens.ACCENT_TEXT)
               .text(eyebrow));
     }
     headerEl.child(heading);

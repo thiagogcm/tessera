@@ -44,4 +44,21 @@ class ThemeTest {
         .isThrownBy(
             () -> theme.with(new DesignToken.Length("brand", CssLength.rem(1)), CssLength.rem(2)));
   }
+
+  @Test
+  @DisplayName("a single-scheme theme emits color-scheme without data-color-scheme overrides")
+  void singleColorScheme() {
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    var light = Theme.defaults().withColorScheme(ColorScheme.LIGHT);
+
+    assertThat(compileCss(dark)).contains("color-scheme:dark;").doesNotContain("data-color-scheme");
+    assertThat(compileCss(light))
+        .contains("color-scheme:light;")
+        .doesNotContain("data-color-scheme");
+    assertThat(compileCss(Theme.defaults()))
+        .contains("color-scheme:light dark;")
+        .contains("data-color-scheme=dark");
+    assertThat(dark).isNotEqualTo(Theme.defaults());
+    assertThat(dark.hashCode()).isNotEqualTo(Theme.defaults().hashCode());
+  }
 }

@@ -20,14 +20,14 @@ public final class NavigationMetadata {
     return new NavigationMetadata(title, null, true);
   }
 
-  public NavigationMetadata group(String name) {
+  public NavigationMetadata withGroup(String name) {
     if (name.isBlank()) {
       throw new IllegalArgumentException("Navigation group cannot be blank");
     }
     return new NavigationMetadata(title, name, visible);
   }
 
-  public NavigationMetadata hidden() {
+  public NavigationMetadata withHidden() {
     return new NavigationMetadata(title, group, false);
   }
 

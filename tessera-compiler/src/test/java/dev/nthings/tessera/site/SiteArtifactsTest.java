@@ -68,7 +68,7 @@ class SiteArtifactsTest {
                         SiteRoute.of(
                             "/copy",
                             PageDocument.of("Copy", main().text("copy"))
-                                .withSeo(SeoMetadata.defaults().canonicalUrl(own))))
+                                .withSeo(SeoMetadata.defaults().withCanonicalUrl(own))))
                     .withBaseUrl(URI.create("https://tessera.dev/")));
 
     assertThat(canonicalHref(site, "/")).isEqualTo("https://tessera.dev/");
@@ -82,11 +82,11 @@ class SiteArtifactsTest {
   void socialPreviewsUseCanonicalUrlAndPublishedImageOrigin() {
     var seo =
         SeoMetadata.defaults()
-            .canonicalUrl(URI.create("https://original.example/post/"))
-            .social(SocialMeta.of("Post").image("/preview.png"));
+            .withCanonicalUrl(URI.create("https://original.example/post/"))
+            .withSocial(SocialMeta.of("Post").withImage("/preview.png"));
     var route =
         SiteRoute.of("/copy", PageDocument.of("Copy", main().text("Copy")).withSeo(seo))
-            .withSearch(SearchMetadata.of("Copy").excluded());
+            .withSearch(SearchMetadata.of("Copy").withExcluded());
     var site =
         Compiler.forSite()
             .compile(SiteDefinition.of(route).withBaseUrl(URI.create("https://copy.example")));
@@ -100,11 +100,15 @@ class SiteArtifactsTest {
 
   @Test
   void separatesSearchFromPageAndCrawlerMetadata() {
-    var hidden = SearchMetadata.of("Hidden").excluded();
+    var hidden = SearchMetadata.of("Hidden").withExcluded();
     var doc =
         PageDocument.of("Architecture", main().text("Components"))
             .withDescription("Page summary")
-            .withSeo(SeoMetadata.defaults().noIndex().noFollow().social(SocialMeta.of("Preview")));
+            .withSeo(
+                SeoMetadata.defaults()
+                    .withNoIndex()
+                    .withNoFollow()
+                    .withSocial(SocialMeta.of("Preview")));
     var site =
         Compiler.forSite()
             .compile(
@@ -114,18 +118,18 @@ class SiteArtifactsTest {
                                 PageDocument.of("Start", main().text("Home"))
                                     .withSeo(
                                         SeoMetadata.defaults()
-                                            .lastModified(LocalDate.of(2026, 1, 5))))
+                                            .withLastModified(LocalDate.of(2026, 1, 5))))
                             .withSearch(hidden),
                         SiteRoute.of("/guide", doc)
-                            .withNavigation(NavigationMetadata.of("Guide").hidden())
+                            .withNavigation(NavigationMetadata.of("Guide").withHidden())
                             .withSearch(
                                 SearchMetadata.of("Architecture (Tessera)")
-                                    .description("Search summary")
-                                    .category("Docs")),
+                                    .withDescription("Search summary")
+                                    .withCategory("Docs")),
                         SiteRoute.of(
                                 "/extra",
                                 PageDocument.of("Extra", main())
-                                    .withSeo(SeoMetadata.defaults().excludeFromSitemap()))
+                                    .withSeo(SeoMetadata.defaults().withoutSitemap()))
                             .withSearch(hidden))
                     .withBaseUrl(URI.create("https://example.org")));
     var entries = Json.parse(site.searchIndexJson()).list();
@@ -205,7 +209,7 @@ class SiteArtifactsTest {
                 Section.of("two", "Two").child(p("Second")));
     var route =
         SiteRoute.of("/café", PageDocument.of("Test", body))
-            .withSearch(SearchMetadata.of("Example").keywords(List.of("a\"b", "tag")));
+            .withSearch(SearchMetadata.of("Example").withKeywords(List.of("a\"b", "tag")));
     var site = Compiler.forSite().compile(SiteDefinition.of(route));
     var entry = Json.parse(site.searchIndexJson()).list().getFirst();
     assertThat(entry.get("url").string()).isEqualTo("/caf%C3%A9/");

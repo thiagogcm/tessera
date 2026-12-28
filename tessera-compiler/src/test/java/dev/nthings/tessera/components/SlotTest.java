@@ -87,7 +87,7 @@ class SlotTest {
             .item(
                 Dropdown.Item.command(
                         "deploy", dialog.dialogRef(), BuiltinCommand.SHOW_MODAL, "Deploy")
-                    .shortcut("D"))
+                    .withShortcut("D"))
             .separator()
             .item(Dropdown.Item.link("/logs", "Logs"))
             .triggerContent(name -> span(name + " +"))
@@ -117,7 +117,8 @@ class SlotTest {
 
   @Test
   void customResultsKeepTheDefaultName() {
-    var item = SearchPalette.Item.of("/coffee", "Coffee").description("Espresso").badge("New");
+    var item =
+        SearchPalette.Item.of("/coffee", "Coffee").withDescription("Espresso").withBadge("New");
     var page =
         renderMain(
             SearchPalette.of()

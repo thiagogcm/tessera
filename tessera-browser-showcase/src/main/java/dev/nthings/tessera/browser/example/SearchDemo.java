@@ -31,7 +31,8 @@ final class SearchDemo {
     if (synced) {
       palette.item("Guides", "#cafe-three", "Café three");
     }
-    palette.item("Guides", SearchPalette.Item.of("#cafe-one", "Café one").description("Espresso"));
+    palette.item(
+        "Guides", SearchPalette.Item.of("#cafe-one", "Café one").withDescription("Espresso"));
     if (!synced) {
       palette.item("Guides", "#cafe-two", "Café two");
     }

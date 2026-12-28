@@ -23,11 +23,11 @@ public final class SiteNavigation {
         continue;
       }
       var href = route.documentUri().toASCIIString();
-      var item = SearchPalette.Item.of(href, search.title()).badge(route.path().value());
+      var item = SearchPalette.Item.of(href, search.title()).withBadge(route.path().value());
       var description = route.searchDescription();
       palette.item(
           Objects.requireNonNullElse(search.category(), group),
-          description != null ? item.description(description) : item);
+          description != null ? item.withDescription(description) : item);
     }
     return palette;
   }

@@ -30,17 +30,17 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 Navigation and site search each default to the document title. Set them independently when several projects share a heading:
 
 ```java
-var seo = SeoMetadata.defaults().lastModified(LocalDate.of(2026, 1, 5))
-    .social(SocialMeta.of("Tessera architecture").image("/preview.png"));
+var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5))
+    .withSocial(SocialMeta.of("Tessera architecture").withImage("/preview.png"));
 var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
-    .withNavigation(NavigationMetadata.of("Architecture").group("tessera"))
-    .withSearch(SearchMetadata.of("Architecture (Tessera)").category("Docs")
-        .description("How Tessera compiles a site"));
+    .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
+    .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
+        .withDescription("How Tessera compiles a site"));
 ```
 
-The pager skips `.hidden()` routes and stays in the current group. A hidden page has no pager links. Search `.excluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
+The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().canonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.noIndex()` also removes a page from the sitemap, `.noFollow()` controls link crawling, and `.excludeFromSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.lastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |
@@ -365,8 +365,8 @@ var search =
         .item(
             "Guide",
             SearchPalette.Item.of("/guide/#publishing", "Publishing")
-                .description("Upload the generated site")
-                .badge("New"));
+                .withDescription("Upload the generated site")
+                .withBadge("New"));
 
 DocumentElement.of(Elements.main().child(search.triggerButton()))
     .child(Documents.deferred(search, 10));
@@ -377,7 +377,7 @@ For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It adve
 By default, a palette filters its own links. To search the full site from a static page, give it the generated index URL. Add keywords to routes for synonyms or tags.
 
 ```java
-var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").keywords(List.of("manual", "setup")));
+var guide = SiteRoute.of("/guide", document).withSearch(SearchMetadata.of("Guide").withKeywords(List.of("manual", "setup")));
 var routes = List.of(home, guide);
 var search = SiteNavigation.searchPalette(routes, "Pages")
     .index("/search-index.json")

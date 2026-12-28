@@ -242,7 +242,7 @@ var palette = SearchPalette.of()
     .resultContent(result -> Elements.span(result.item().title()))
     .emptyContent(message -> Elements.span("No matching articles"))
     .footerContent(Elements.span("Use the arrow keys to navigate"))
-    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").description("Espresso"));
+    .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").withDescription("Espresso"));
 ```
 
 Typing “espresso” still finds Coffee in static HTML and in `LiveSearchPalette`. For custom results the search uses the group, title, description and badge, including fields omitted from the slot. Added decoration stays out of the search text. The link keeps its title, description and badge as its accessible name, as in the default layout. Searchable text is public in the generated page.

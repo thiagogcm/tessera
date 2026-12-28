@@ -30,22 +30,22 @@ public final class SearchMetadata {
     return new SearchMetadata(title, null, null, List.of(), true);
   }
 
-  public SearchMetadata description(String text) {
+  public SearchMetadata withDescription(String text) {
     return new SearchMetadata(title, text, category, keywords, included);
   }
 
-  public SearchMetadata category(String name) {
+  public SearchMetadata withCategory(String name) {
     if (name.isBlank()) {
       throw new IllegalArgumentException("Search category cannot be blank");
     }
     return new SearchMetadata(title, description, name, keywords, included);
   }
 
-  public SearchMetadata keywords(List<String> terms) {
+  public SearchMetadata withKeywords(List<String> terms) {
     return new SearchMetadata(title, description, category, terms, included);
   }
 
-  public SearchMetadata excluded() {
+  public SearchMetadata withExcluded() {
     return new SearchMetadata(title, description, category, keywords, false);
   }
 

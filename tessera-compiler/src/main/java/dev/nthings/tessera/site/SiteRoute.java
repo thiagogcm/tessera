@@ -51,8 +51,8 @@ public final class SiteRoute {
   /// absolute; a relative link reports `not-found-relative-link`.
   public static SiteRoute notFound(PageDocument document) {
     return of(NOT_FOUND_PATH, document)
-        .withNavigation(NavigationMetadata.of(document.title()).hidden())
-        .withSearch(SearchMetadata.of(document.title()).excluded());
+        .withNavigation(NavigationMetadata.of(document.title()).withHidden())
+        .withSearch(SearchMetadata.of(document.title()).withExcluded());
   }
 
   /// Replaces the navigation settings without changing search or page metadata.

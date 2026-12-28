@@ -1,6 +1,6 @@
 package dev.nthings.tessera.wasm;
 
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.view.Placement;
 import java.util.function.Function;
 

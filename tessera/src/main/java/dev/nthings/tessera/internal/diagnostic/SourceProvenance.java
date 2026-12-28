@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.authoring;
+package dev.nthings.tessera.internal.diagnostic;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import java.util.function.Supplier;

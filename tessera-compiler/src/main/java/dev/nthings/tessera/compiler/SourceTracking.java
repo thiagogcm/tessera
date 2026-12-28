@@ -1,8 +1,8 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.internal.authoring.SourceCapture;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -42,6 +42,7 @@ public final class SourceTracking {
           "dev.nthings.tessera.internal.authoring",
           "dev.nthings.tessera.internal.components",
           "dev.nthings.tessera.internal.css",
+          "dev.nthings.tessera.internal.diagnostic",
           "dev.nthings.tessera.internal.document",
           "dev.nthings.tessera.internal.foundation");
 

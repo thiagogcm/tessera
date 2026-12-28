@@ -1,7 +1,7 @@
 package dev.nthings.tessera.wasm;
 
 import dev.nthings.tessera.core.ScopeDefinition;
-import dev.nthings.tessera.internal.authoring.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.view.Placement;
 
 /// Styled scope whose host carries live behavior, such as event handlers on the scope's own

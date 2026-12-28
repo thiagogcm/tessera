@@ -9,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Heading;
@@ -30,6 +31,13 @@ import dev.nthings.tessera.document.components.DocumentSection;
 final class GettingStartedPage {
 
   private GettingStartedPage() {}
+
+  private static void tip(ComponentStyle<Callout> styles) {
+    styles.root(s -> s.rounded(CssLength.zero()).p(CssLength.rem(1))
+            .token(Tokens.STATUS_SUCCESS, StarlightTheme.hexLightDark(0xa626e4, 0xdca4ff)))
+        .part(Callout.HEADER, s -> s.fontSize(CssLength.rem(1.125))
+            .textColor(StarlightTheme.hexLightDark(0x5d167e, 0xeacbff)));
+  }
 
   static DocumentContent body() {
     return DocumentElement.of(div().attr("class", "sl-markdown"))
@@ -73,7 +81,7 @@ final class GettingStartedPage {
                         a("https://stackblitz.com/github/withastro/starlight/tree/main/examples/basics")
                             .text("open the template on StackBlitz"))
                     .child(dev.nthings.tessera.core.Elements.text(".")))
-            .title("See it in action"),
+            .title("See it in action").scopeStyles(GettingStartedPage::tip),
         heading3("start-the-development-server", "Start the development server"),
         p()
             .child(dev.nthings.tessera.core.Elements.text("When working locally, "))
@@ -135,7 +143,7 @@ final class GettingStartedPage {
         Callout.of(
                 Callout.Kind.TIP,
                 "Because Starlight is beta software, there will be frequent updates and improvements. Be sure to update Starlight regularly!")
-            .title("Tip"),
+            .title("Tip").scopeStyles(GettingStartedPage::tip),
         p("Starlight is an Astro integration. You can update it and other Astro packages by running the following command in your terminal:"),
         pkgTabs("upgrade-tabs", "npx @astrojs/upgrade", "pnpm dlx @astrojs/upgrade", "yarn dlx @astrojs/upgrade"),
         p()

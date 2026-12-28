@@ -107,7 +107,19 @@ record StarlightChrome(
       main =
           main.child(
               DocumentElement.of(Elements.aside().attr("class", "toc-rail"))
-                  .child(TableOfContents.of("Page outline").levels(2, 3)));
+                  .child(TableOfContents.of("Page outline").levels(2, 3)
+                      .scopeStyles(scope -> scope
+                          .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
+                          .part(TableOfContents.SUMMARY, s -> s.p(CssLength.zero())
+                              .fontSize(CssLength.rem(1.125)).lineHeight(1.25)
+                              .textColor(Tokens.TEXT_PRIMARY).mb(CssLength.rem(0.5)))
+                          .part(TableOfContents.LINK, s -> s.py(CssLength.zero())
+                              .px(CssLength.rem(0.5)).lineHeight(1.6))
+                          .part(TableOfContents.linkAtLevel(3), s -> s.ps(CssLength.rem(1.5))
+                              .fontSize(Tokens.FONT_SIZE_SM))
+                          .part(TableOfContents.CURRENT, s -> s.bg(CssColor.transparent())
+                              .borderInlineStart(Border.none()).fontWeight(500)
+                              .textColor(Tokens.ACCENT_TEXT)))));
     }
     var layout = DocumentElement.of(div().attr("class", "docs-frame"));
     if (docs) {

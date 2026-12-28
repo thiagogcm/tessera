@@ -40,6 +40,10 @@ final class StarlightStyles {
   private StarlightStyles() {}
 
   static void apply(ScopeStyle document) {
+    document.styles(StarlightStyles::base).styles(StarlightStyles::responsive);
+  }
+
+  private static void base(ScopeStyle document) {
     var hero = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
       case PHONE -> GridTemplate.of("star", "copy");
       case TABLET, DESKTOP -> GridTemplate.of("copy star")
@@ -175,7 +179,7 @@ final class StarlightStyles {
                     .styles(Layout.center(CssLength.rem(67.5))))
         .select(
             ".feature-card",
-            s -> s.p(CssLength.rem(2.5)).flex().flexCol().gap(CssLength.rem(0.75)))
+            s -> s.p(CssLength.rem(2.5)).flex().flexCol().gap(CssLength.rem(1)))
         .select(
             ".feature-title",
             s ->
@@ -280,7 +284,10 @@ final class StarlightStyles {
             s ->
                 s.sticky()
                     .p(CssLength.rem(1))
-                    .insetBlockStart(CssLength.rem(5))
+                    .borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .insetBlockStart(CssLength.rem(4))
+                    .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4)))
+                    .overflowY(Overflow.AUTO)
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(".page-meta", s -> s.flex().justifyBetween().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).mt(CssLength.rem(2)))
         .select(".astro-wordmark svg", s -> s.inlineSize(CssLength.rem(12)).blockSize(CssLength.auto()).textColor(Tokens.TEXT_PRIMARY))
@@ -303,7 +310,9 @@ final class StarlightStyles {
         .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
         .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
         .select(".drawer-sidebar", s -> s.p(CssLength.zero()));
+  }
 
+  private static void responsive(ScopeStyle document) {
     document.on(WIDTHS.atLeast(Width.TABLET), q -> q
         .select(".feature-grid, .testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))
         .select(".feature-grid > :nth-child(even)", s -> s.relative().insetBlockStart(CssLength.rem(5)))
@@ -311,12 +320,12 @@ final class StarlightStyles {
         .select(".docs-frame:has(.sidebar)", s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.flexible())))
         .select(".docs .wide-search", s -> s.ms(CssLength.rem(8.4))));
     document.on(WIDTHS.atLeast(Width.DESKTOP), q -> q
-        .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(21.75))))
+        .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(22.5))))
         .select(".doc-article", s -> s.styles(Layout.center(CssLength.rem(49.5))).pt(CssLength.rem(2.5))));
     document.on(WIDTHS.below(Width.DESKTOP), q -> q
         .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75)))
         .select(".toc-rail", s -> s.hidden())
-        .select(".mobile-toc", s -> s.block().gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
+        .select(".mobile-toc", s -> s.block().minBlockSize(CssLength.rem(3)).gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
             .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(Tokens.FONT_SIZE_SM))
         .select(".doc-article", s -> s.p(CssLength.rem(1))));
     document.on(WIDTHS.below(Width.TABLET), q -> q

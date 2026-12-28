@@ -4,7 +4,6 @@ import static dev.nthings.site.lab.BenchFrame.choice;
 import static dev.nthings.site.lab.BenchFrame.column;
 import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.pct;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import dev.nthings.otlp4j.codec.ExportRequests;
@@ -13,14 +12,13 @@ import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
+import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
-import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.*;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.TreeSet;
@@ -30,31 +28,51 @@ import org.jspecify.annotations.Nullable;
 /// One trace: its spans as a waterfall, and the selected span as it was sent and as the backend got
 /// it, or as the bytes that brought it there.
 ///
-/// @param selection the id of the selected span, or an empty string for the first one
-/// @param bytes whether to show the bytes of the request instead of the attributes
+/// @param plot inspection state shared across deliveries of this trace
 record TraceView(
     Journey journey,
-    String selection,
+    TracePlot plot,
     boolean bytes,
     Wiring wiring,
-    Consumer<String> selectSpan,
-    Consumer<Boolean> showBytes) {
-
-  private record Row(Span span, int depth) {}
+    Consumer<Boolean> showBytes,
+    boolean expired) {
 
   IntoElement markup() {
-    var rows = rows();
-    var selected =
-        rows.stream()
-            .map(Row::span)
-            .filter(each -> each.spanId().equals(selection))
-            .findFirst()
-            .orElseGet(() -> rows.getFirst().span());
-    return fragment(
-        div(h3(journey.root().name()), p(story())).attr("class", "story"),
-        waterfall(rows, selected),
+    var item = plot.selected();
+    var selected = item.value().span();
+    var heading = div(h3(journey.root().name()), p(story())).attr("class", "story");
+    if (wiring == Wiring.INERT) {
+      heading.child(
+          p("Recorded checkout. Start Java to inspect a new run, including this page load."));
+    }
+    if (expired) {
+      heading.child(p("This trace left the gateway history. Showing its last snapshot."));
+    }
+    var received = journey.received();
+    var count = received == null ? 0 : received.spanCount();
+    var fraction = Math.round(1000 * plot.index.full.fraction(item.duration())) / 10.0;
+    var details =
         div(
                 h4(selected.name()),
+                small(
+                        item.value().service()
+                            + " · "
+                            + selected.kind()
+                            + " · "
+                            + TracePlot.at(item.start())
+                            + " – "
+                            + TracePlot.at(item.end())
+                            + " · "
+                            + fraction
+                            + "% of trace time")
+                    .tabularNums())
+            .role(dev.nthings.tessera.core.Role.STATUS);
+    return fragment(
+        heading,
+        small(count + " of " + journey.sent().spanCount() + " spans delivered").tabularNums(),
+        plot.chart(wiring),
+        div(
+                details,
                 div(
                         wiring.button(
                             choice("Attributes").ariaPressed(!bytes),
@@ -63,7 +81,7 @@ record TraceView(
                             choice("OTLP bytes").ariaPressed(bytes), () -> showBytes.accept(true)))
                     .attr("class", "tabs"))
             .attr("class", "head"),
-        bytes ? wire(selected) : attributes(selected));
+        plot.inspect(journey, bytes, () -> bytes ? wire(selected) : attributes(selected)));
   }
 
   /// What happened to the trace, in a sentence.
@@ -95,66 +113,18 @@ record TraceView(
         : "Requests " + String.join(", ", names.subList(0, names.size() - 1)) + " and " + last;
   }
 
-  // --- Waterfall ----------------------------------------------------------------------------
-
-  /// The spans, each below its parent.
-  private List<Row> rows() {
-    var spans = new ArrayList<>(journey.sent().spans());
-    spans.sort(Comparator.comparingLong(Span::startEpochNanos));
-    var rows = new ArrayList<Row>();
-    below("", 0, spans, rows);
-    return rows;
-  }
-
-  private static void below(String parent, int depth, List<Span> spans, List<Row> rows) {
-    for (var span : spans) {
-      if (span.parentSpanId().equals(parent)) {
-        rows.add(new Row(span, depth));
-        below(span.spanId(), depth + 1, spans, rows);
-      }
-    }
-  }
-
-  private IntoElement waterfall(List<Row> rows, Span selected) {
-    var start = rows.stream().mapToLong(row -> row.span().startEpochNanos()).min().orElse(0);
-    var end = rows.stream().mapToLong(row -> row.span().endEpochNanos()).max().orElse(1);
-    var length = Math.max(1, end - start);
-    return ol().attr("class", "waterfall")
-        .ariaLabel("Spans")
-        .children(
-            rows.stream()
-                .map(row ->
-                    li(bar(row, start, length, row.span() == selected)).key(row.span().spanId()))
-                .toList());
-  }
-
-  private IntoElement bar(Row row, long start, long length, boolean selected) {
-    var span = row.span();
-    var from = 100.0 * (span.startEpochNanos() - start) / length;
-    var width = 100.0 * (span.endEpochNanos() - span.startEpochNanos()) / length;
-    var failed = span.status().code() == Span.Status.Code.ERROR;
-    var control =
-        choice("")
-            .children(
-                span(
-                        span(span.name()).attr("class", "name"),
-                        span(Journey.service(journey.sent(), span)).attr("class", "service"))
-                    .attr("class", "label depth" + Math.min(row.depth(), 4)),
-                span(span()
-                        .attr("class", failed ? "extent failed" : "extent")
-                        .live(s -> s.insetInlineStart(pct(from)).inlineSize(pct(width))))
-                    .attr("class", "track")
-                    .ariaHidden(true),
-                span(failed ? "Error, " + time(span.duration()) : time(span.duration()))
-                    .attr("class", failed ? "time failed" : "time"));
-    if (selected) {
-      control.ariaCurrent(AriaCurrent.TRUE);
-    }
-    return wiring.button(control, () -> selectSpan.accept(span.spanId()));
-  }
-
   static String time(Duration duration) {
-    var millis = duration.toNanos() / 1e6;
+    var nanos = duration.toNanos();
+    if (nanos == 0) {
+      return "0 ms";
+    }
+    if (nanos < 1000) {
+      return nanos + " ns";
+    }
+    if (nanos < 100_000) {
+      return Math.round(nanos / 100.0) / 10.0 + " µs";
+    }
+    var millis = nanos / 1e6;
     if (millis >= 1000) {
       return Math.round(millis / 10) / 100.0 + " s";
     }
@@ -175,7 +145,7 @@ record TraceView(
 
   private IntoElement attributes(Span sent) {
     var arrived = arrived(sent);
-    var before = Journey.resource(journey.sent(), sent).attributes();
+    var before = plot.selected().value().resource().attributes();
     var received = journey.received();
     var after =
         received == null || arrived == null
@@ -231,6 +201,9 @@ record TraceView(
       return p("No request has carried this trace, so there are no bytes to show.")
           .attr("class", "nothing");
     }
+    if (arrived(selected) == null) {
+      return p("This span has not reached the backend yet.").attr("class", "nothing");
+    }
     var request = request(received);
     var fields =
         WireFields.read(
@@ -249,14 +222,36 @@ record TraceView(
                   .attr("class", "depth" + Math.min(field.depth(), 6)),
               td(field.folded() ? "another span, " + field.value() : field.value())));
     }
-    return fragment(
-        p("This trace takes " + request.length + " bytes in a request.").attr("class", "nothing"),
-        scroller(
-                "Fields of the request",
-                table(
-                    thead(tr(column("Offset"), column("Bytes"), column("Field"), column("Value"))),
-                    body))
-            .attr("class", "sideways bytes"));
+    var position = ScrollTimeline.named("fields");
+    var progress =
+        Keyframes.named("field-position")
+            .start(s -> s.transform(Transform.scaleX(0)))
+            .end(s -> s.transform(Transform.scaleX(1)));
+    return div(
+            p(request.length + " bytes when the delivered spans are encoded together.")
+                .attr("class", "nothing"),
+            div()
+                .attr("class", "read-position")
+                .ariaHidden(true)
+                .bg(Look.TRACE)
+                .blockSize(CssLength.px(3))
+                .transformOrigin(TransformOrigin.LEFT)
+                .transform(Transform.scaleX(0))
+                .animation(
+                    Animation.scrollProgress(progress, position).fill(Animation.Fill.FORWARDS)),
+            scroller(
+                    "Fields of the request",
+                    table(
+                        thead(
+                            tr(
+                                column("Offset"),
+                                column("Bytes"),
+                                column("Field"),
+                                column("Value"))),
+                        body))
+                .attr("class", "sideways bytes")
+                .scrollTimeline(position, TimelineAxis.BLOCK))
+        .timelineScope(position);
   }
 
   private static byte[] request(TracesData trace) {

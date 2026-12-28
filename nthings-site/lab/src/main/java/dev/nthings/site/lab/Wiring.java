@@ -7,6 +7,7 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -51,6 +52,12 @@ public interface Wiring {
               }
 
               @Override
+              public IntoElement enhance(
+                  TagElement host, BiFunction<BrowserRoot, LiveElement, LiveContent> bind) {
+                return at.place(bind.apply(root, LiveElement.of(host)));
+              }
+
+              @Override
               public IntoElement edit(TagElement control, String value, Consumer<String> change) {
                 return at.place(
                     LiveElement.of(control)
@@ -58,6 +65,12 @@ public interface Wiring {
                         .onValueChange(text -> root.update(() -> change.accept(text)).run()));
               }
             }));
+  }
+
+  /// Bind a gesture to the same host that the static page renders.
+  default IntoElement enhance(
+      TagElement host, BiFunction<BrowserRoot, LiveElement, LiveContent> bind) {
+    return host;
   }
 
   /// `control`, running `action` when it is clicked and nothing around it.

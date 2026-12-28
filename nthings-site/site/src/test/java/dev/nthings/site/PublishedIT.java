@@ -166,18 +166,93 @@ class PublishedIT {
         page.navigate(base + path);
         var launcher = page.locator("button#bench-state");
         assertThat(launcher).hasCSS("font-weight", "680");
+        if (path.contains("otlp4j")) {
+          assertThat(page.locator(".waterfall button:disabled")).hasCount(7);
+          assertThat(page.locator(".plot svg")).isVisible();
+        }
         launcher.click();
         assertThat(page.locator("#bench-state strong"))
             .hasText(
                 "Java is running here",
                 new com.microsoft.playwright.assertions.LocatorAssertions.HasTextOptions()
                     .setTimeout(30000));
+        if (path.contains("otlp4j")) inspectTrace(page);
       }
       assertThat(downloads).doesNotHaveDuplicates().hasSize(3);
       assertThat(errors).isEmpty();
     } finally {
       server.stop(0);
     }
+  }
+
+  private static void inspectTrace(Page page) {
+    var exact = new Page.GetByTextOptions().setExact(true);
+    page.getByText("None", exact).first().click();
+    page.getByText("A declined card", exact).click();
+    assertThat(page.locator(".waterfall button")).hasCount(7);
+    assertThat(page.locator(".trace")).containsText("7 of 7 spans delivered");
+    page.getByText("checkout → payment", exact).click();
+    var selected = page.locator(".trace h4");
+    assertThat(selected).hasText("POST /charge");
+    page.locator(".waterfall").getByText("authorize card").click();
+    assertThat(selected).hasText("authorize card");
+    var start = page.locator("[aria-label='Start of visible range']");
+    var end = page.locator("[aria-label='End of visible range']");
+    var full = end.inputValue();
+    var ruler = page.locator("svg[aria-label='Full trace overview']");
+    ruler.scrollIntoViewIfNeeded();
+    var box = ruler.boundingBox();
+    var y = box.y + box.height / 2;
+    var mouse = page.mouse();
+    // A tap on the root and a slight wobble on the last span are selections, not zooms.
+    var mid = box.x + box.width / 2;
+    mouse.click(mid, box.y + box.height / 8);
+    assertThat(selected).hasText("POST /checkout");
+    var last = ruler.locator("rect").last().boundingBox();
+    var center = last.x + last.width / 2;
+    mouse.move(center, last.y + last.height / 2);
+    mouse.down();
+    mouse.move(center + 1, last.y + last.height / 2);
+    mouse.up();
+    assertThat(selected).hasText("authorize card");
+    assertThat(end).hasValue(full);
+    mouse.move(box.x + box.width * .75, y);
+    mouse.down();
+    mouse.move(box.x + box.width * .25, y);
+    page.waitForFunction(
+        "() => document.querySelector('.plot [id$=preview]').style.getPropertyValue('--range-width') > 0.4");
+    assertThat(start).hasValue("0");
+    page.keyboard().press("Escape");
+    mouse.up();
+    assertThat(start).hasValue("0");
+    assertThat(end).hasValue(full);
+
+    // Release beyond the SVG. The committed range starts at zero and keeps the selection.
+    mouse.move(box.x + box.width * .04, y);
+    mouse.down();
+    mouse.move(box.x - 8, y);
+    mouse.up();
+    assertThat(page.locator(".plot")).containsText("Outside the visible range");
+    assertThat(start).hasValue("0");
+    assertThat(selected).hasText("authorize card");
+    page.getByText("Zoom to span", exact).click();
+    assertThat(page.locator(".plot")).not().containsText("Outside the visible range");
+    page.getByText("Reset range", exact).click();
+    assertThat(end).hasValue(full);
+    start.press("ArrowRight");
+    assertThat(start).not().hasValue("0");
+    page.getByText("Parent · POST /charge", exact).click();
+    assertThat(selected).hasText("POST /charge");
+    page.getByText("OTLP bytes", exact).click();
+    assertThat(page.locator(".trace .bytes table")).isVisible();
+    assertThat(page.locator(".read-position")).hasCSS("animation-name", "none");
+    page.getByText("Attributes", exact).click();
+    page.setViewportSize(390, 844);
+    assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+    page.getByText("A health probe", exact).click();
+    assertThat(page.locator(".waterfall button")).hasCount(1);
+    assertThat(start).hasValue("0");
+    page.setViewportSize(1440, 900);
   }
 
   private static void checkSchemeTransition(Page page) {

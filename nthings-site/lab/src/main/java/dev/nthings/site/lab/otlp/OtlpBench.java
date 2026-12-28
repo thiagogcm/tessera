@@ -66,7 +66,7 @@ public final class OtlpBench {
   private Settings settings = Settings.FIRST;
   private int traffic = 1;
   private String selected = "";
-  private String span = "";
+  private @Nullable TracePlot plot;
   private boolean bytes;
   private boolean refreshing;
   private @Nullable Journey shown;
@@ -175,7 +175,6 @@ public final class OtlpBench {
 
   private void select(String id) {
     selected = id;
-    span = "";
   }
 
   /// Renders soon, and once for all the steps until then.
@@ -346,10 +345,17 @@ public final class OtlpBench {
 
   private IntoElement detail(Wiring wiring) {
     var journey = shown;
-    return journey == null
-        ? p("The gateway starts.")
-        : new TraceView(journey, span, bytes, wiring, id -> span = id, wire -> bytes = wire)
-            .markup();
+    if (journey == null) {
+      return p("The gateway starts.");
+    }
+    if (plot == null || plot.index.sent != journey.sent()) {
+      if (plot != null) {
+        plot.discard();
+      }
+      plot = new TracePlot(new TraceIndex(journey.sent()));
+    }
+    var expired = wiring != Wiring.INERT && station.journey(journey.id()) == null;
+    return new TraceView(journey, plot, bytes, wiring, wire -> bytes = wire, expired).markup();
   }
 
   // --- Rates --------------------------------------------------------------------------------
@@ -601,6 +607,11 @@ public final class OtlpBench {
           .select(
               ":scope .label",
               s -> s.minInlineSize(zero()).flex().flexWrap().itemsBaseline().colGap(rem(0.5)))
+          .select(
+              ":scope .waterfall button[data-related] .extent:not(.failed)", s -> s.bg(Look.PAD))
+          .select(
+              ":scope .waterfall button[data-related] .service",
+              s -> s.textColor(Tokens.TEXT_PRIMARY).fontWeight(600))
           .select(":scope .track", s -> s.relative().blockSize(px(12)))
           .select(
               ":scope .extent",

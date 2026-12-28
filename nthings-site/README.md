@@ -45,7 +45,9 @@ To exercise the published files, install Chromium and Firefox with `just browser
 
 `/projects/otlp4j/demo/` runs a complete gateway in the page: a filter, a mapper, a tail sampler, span metrics and an exporter with a queue. Only the shop that sends the traces and the backend that takes them are made up. The gateway is unchanged, so its virtual threads block on locks and queues as on a server; [browser rendering](../docs/browser-rendering.md#wait-in-a-thread) explains how Tessera runs them. The bench does not send telemetry anywhere, and the trace of the visitor's own page load stays in the page too.
 
-On the JVM, the same gateway runs in the tests and writes the first state of the page.
+The first view is a recorded checkout generated on the JVM. Start Java in the page and send **A declined card**. Follow **checkout → payment**, then choose **authorize card**. Its row, parent, timing and attributes stay linked as the sampler and backend update. **OTLP bytes** shows the delivered spans encoded together, even when the export queue split them across multiple requests.
+
+Tap a bar in the overview to select its span. Drag across the overview in either direction to zoom the waterfall, or adjust **Start** and **End** with the arrow keys. Escape cancels a drag. **Zoom to span** brings a selection outside the visible range back into view. **Reset range** restores the full trace. A new trace starts at its full range.
 
 ## The search with Lucene
 

@@ -61,11 +61,17 @@ public final class ScopeStyle implements FluentBuilder<ScopeStyle> {
     return this;
   }
 
+  /// Applies reusable rules in this scope, including inside a query. Repeated selectors extend the
+  /// same declarations in call order.
+  public ScopeStyle styles(ScopeBlock block) {
+    block.configure(this);
+    return this;
+  }
+
   /// Adds a [ViewTransition] to the compiler's document styles. Throws IllegalStateException in a
   /// component's scope, whose selectors cannot reach the snapshots.
   public ScopeStyle viewTransition(ViewTransition transition) {
-    transition.configure(this);
-    return this;
+    return styles(transition);
   }
 
   /// Styles the scope's root element, `:scope`.

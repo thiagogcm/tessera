@@ -5,13 +5,19 @@ import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Condition;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.foundation.KotlinReceiver;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /// The scoped CSS of a component of type `C`. A callback on `ContentTabs`, for example, accepts
 /// [ContentTabs#TAB] and rejects [CodeBlock#LINE] at compile time.
-public final class ComponentStyle<C> {
+public final class ComponentStyle<C> implements FluentBuilder<ComponentStyle<C>> {
+  @Override
+  public ComponentStyle<C> self() {
+    return this;
+  }
+
   /// A reusable refinement for instances of one component type.
   @FunctionalInterface
   @KotlinReceiver
@@ -23,6 +29,7 @@ public final class ComponentStyle<C> {
     /// Both callbacks see the same scope. Later declarations win on the same part.
     @CheckReturnValue
     default Block<C> andThen(Block<C> next) {
+      Objects.requireNonNull(next);
       return style -> {
         configure(style);
         next.configure(style);

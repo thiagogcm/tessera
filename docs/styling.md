@@ -101,6 +101,19 @@ var site =
 
 The rules sit in the `base` layer without a scope, so any component or element style wins over them. `root(...)` styles the `<html>` element. A later call replaces the rules of an earlier one.
 
+To keep multiple sets of rules, compose them before passing them to the compiler.
+`andThen` runs both blocks on the same receiver in order. This works for `ScopeBlock`,
+`StyleBlock`, `ComponentStyle.Block<C>` and `ElementBlock`.
+
+```java
+ScopeBlock headings = s -> s.select("h2", h -> h.fontWeight(650));
+ScopeBlock links = s -> s.select("a", a -> a.underline());
+var compiler = Compiler.forSite().withDocumentStyles(headings.andThen(links));
+```
+
+Inside a scope, use `scope.styles(headings).styles(links)` to mix presets with local rules.
+Inside `scopeStyles`, use `onlyIf` and `ifPresent` to keep the component's part type through a conditional.
+
 ## Write typed declarations
 
 `TagElement`, `Button`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.

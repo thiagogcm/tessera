@@ -60,6 +60,9 @@ public abstract class CssAccess {
 
   public abstract String tokens(Theme theme);
 
+  /// The complete nested theme body, shared with element styles and used as the mount key.
+  public abstract String embeddedTheme(Theme theme);
+
   /// Dark-scheme custom property overrides for non-color `lightDark(...)` tokens, or empty string.
   public abstract String darkTokens(Theme theme);
 

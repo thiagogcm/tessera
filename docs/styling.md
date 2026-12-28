@@ -22,7 +22,7 @@ var page = Compiler.forPage().withTheme(theme).compile(document);
 
 Each token accepts only values from its own category: color, length, duration, easing, font family, number, shadow, or image. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, `new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightStack, darkRing))`, or `new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad))`, then register them with `theme.with(token, value)`.
 
-Because CSS `light-dark()` supports only `<color>` values, `Theme` automatically emits dark-scheme overrides for `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` tokens under `:root[data-color-scheme=dark]` and `@media (prefers-color-scheme:dark)` (or resolves the active branch directly on single-scheme themes).
+Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. Outside a theme token, a pair emits its light value.
 
 Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names throw immediately rather than being rewritten.
 
@@ -756,7 +756,7 @@ Elements.button().on(State.HOVER,
     s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
 ```
 
-Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Both operands of `then` must be finite timed animations. Use `repeat(count)` to repeat each step. `infinite()` loops a single animation and rejects sequences. Scroll timelines and reveals can run alongside a sequence.
 
 Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
 

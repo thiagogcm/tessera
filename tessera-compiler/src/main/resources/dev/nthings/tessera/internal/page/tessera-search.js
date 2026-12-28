@@ -26,8 +26,8 @@ function score(entry, terms, weights) {
   let local = !entry.parent;
   for (const term of terms) {
     let best = 0;
-    for (const [i, field] of entry.fields.entries()) {
-      if (weights[i] && field.includes(term)) {
+    for (let i = 0; i < entry.fields.length; i++) {
+      if (weights[i] && entry.fields[i].includes(term)) {
         best = Math.max(best, weights[i]);
         if (i === 0 || i === 3) local = true;
       }
@@ -143,7 +143,7 @@ class TesseraSearch extends HTMLDialogElement {
       const hide = indexed || !terms.every((term) => text.includes(term));
       // A delayed index response can replace a fallback link after ArrowDown.
       if (hide && link === document.activeElement) this.#input.focus();
-      link.hidden = hide;
+      if (link.hidden !== hide) link.hidden = hide;
     }
     this.#results.replaceChildren(...(indexed ? this.#search(terms) : []));
     this.#empty.hidden = this.#visible.length > 0;
@@ -151,12 +151,23 @@ class TesseraSearch extends HTMLDialogElement {
 
   #search(terms) {
     const weights = this.dataset.searchWeights.split(" ").map(Number);
-    return this.#index
-      .map((entry) => ({ entry, score: score(entry, terms, weights) }))
-      .filter((result) => result.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MAX_RESULTS)
-      .map(({ entry }) => resultLink(entry, terms));
+    // Preserve index order on ties. Later matches in a full bucket cannot be displayed.
+    const buckets = new Map();
+    for (const entry of this.#index) {
+      const rank = score(entry, terms, weights);
+      if (!rank) continue;
+      if (!buckets.has(rank)) buckets.set(rank, []);
+      const bucket = buckets.get(rank);
+      if (bucket.length < MAX_RESULTS) bucket.push(entry);
+    }
+    const links = [];
+    for (const rank of [...buckets.keys()].sort((a, b) => b - a)) {
+      for (const entry of buckets.get(rank)) {
+        links.push(resultLink(entry, terms));
+        if (links.length === MAX_RESULTS) return links;
+      }
+    }
+    return links;
   }
 
   #navigate(event) {
@@ -169,6 +180,7 @@ class TesseraSearch extends HTMLDialogElement {
       return;
     }
 
+    if (event.key !== "Enter" && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const visible = this.#visible;
     if (event.key === "Enter" && event.target === this.#input) {
       event.preventDefault();

@@ -15,7 +15,6 @@ import static dev.nthings.tessera.view.LiveDom.semantics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Field;
@@ -49,6 +48,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.view.LinkedNode;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.ArrayList;
 import java.util.List;

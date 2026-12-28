@@ -1,0 +1,21 @@
+package dev.nthings.tessera.page;
+
+import dev.nthings.tessera.asset.Asset;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/// Immutable output of one page: its HTML document, its stylesheet text, and the files the HTML
+/// refers to. `css` is always present. `assets` holds the stylesheet, scripts and Wasm bundles of
+/// external output, and is empty for inline output, whose HTML holds them. Publish every asset at
+/// its path and apply `headers` to the HTML response.
+public record CompiledPage(
+    String html, String css, List<Asset> assets, Map<String, String> headers) {
+
+  public CompiledPage {
+    Objects.requireNonNull(html);
+    Objects.requireNonNull(css);
+    assets = List.copyOf(assets);
+    headers = Map.copyOf(headers);
+  }
+}

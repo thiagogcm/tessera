@@ -193,7 +193,7 @@ var page =
 
 When enabled, emitted HTML elements carry `data-src="Page.java:42"` attributes and diagnostics include the exact Java source line. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
-Inspect a page's linked structure without reading HTML using `Compiler.explain(document)`, which returns a `PageTree` of tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). On the showcase:
+Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). On the showcase:
 
 ```sh
 just demo

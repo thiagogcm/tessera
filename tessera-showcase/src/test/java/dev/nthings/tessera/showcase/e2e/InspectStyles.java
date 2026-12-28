@@ -3,10 +3,10 @@ package dev.nthings.tessera.showcase.e2e;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
-import dev.nthings.tessera.compiler.BrowserStyleReport;
-import dev.nthings.tessera.compiler.BrowserStyles;
-import dev.nthings.tessera.compiler.SitePreviewServer;
-import dev.nthings.tessera.compiler.SourceTracking;
+import dev.nthings.tessera.inspect.BrowserStyleReport;
+import dev.nthings.tessera.inspect.BrowserStyles;
+import dev.nthings.tessera.inspect.SourceTracking;
+import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.Locale;
 

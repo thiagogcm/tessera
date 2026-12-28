@@ -70,11 +70,11 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.publish.SiteWriter;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.nio.file.Path;
 
 public class BuildSite {

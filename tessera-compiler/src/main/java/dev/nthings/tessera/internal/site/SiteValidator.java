@@ -1,0 +1,242 @@
+package dev.nthings.tessera.internal.site;
+
+import dev.nthings.tessera.css.TransitionKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.page.PreparedPage;
+import dev.nthings.tessera.internal.view.LinkedNode;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+/// Cross-route contracts over prepared page metadata.
+final class SiteValidator {
+  /// A fragment browsers scroll to the top of the document when no element has it as its id.
+  private static final String TOP_FRAGMENT = "top";
+
+  private SiteValidator() {}
+
+  static void validateViewTransitions(List<SitePage> pages, List<Diagnostic> diagnostics) {
+    var locationsByKey = new LinkedHashMap<TransitionKey, List<Location>>();
+    for (var page : pages) {
+      page.prepared()
+          .transitionLocations()
+          .forEach((key, location) ->
+              locationsByKey
+                  .computeIfAbsent(key, _ -> new ArrayList<>())
+                  .add(page.prepared().locate(location)));
+    }
+    for (var entry : locationsByKey.entrySet()) {
+      var key = entry.getKey();
+      var locations = entry.getValue();
+      if (locations.size() < 2) {
+        var location = locations.getFirst();
+        diagnostics.add(
+            new Diagnostic(
+                "unshared-transition-key",
+                "TransitionKey '"
+                    + key.name()
+                    + "' declared on route '"
+                    + location.route()
+                    + "' must appear on at least two distinct routes site-wide to enable cross-document morphing.",
+                "Use the same key on the corresponding element of another route, or remove this transition key.",
+                location));
+      }
+    }
+  }
+
+  /// Reports each redirect whose target no page, file or endpoint answers.
+  static void validateRedirectTargets(
+      SiteDefinition site, OutputPaths paths, List<Diagnostic> diagnostics) {
+    site.redirects()
+        .forEach((from, to) -> {
+          if (!paths.claimed().contains(to)) {
+            diagnostics.add(
+                new Diagnostic(
+                    "invalid-redirect",
+                    "Invalid redirect from " + from + " to " + to,
+                    "Target a published page, asset or dynamic endpoint directly.",
+                    Location.ROOT));
+          }
+        });
+  }
+
+  /// Reports each local link that no page, file or endpoint answers, or whose fragment is missing
+  /// from the page it leads to. The host serves the not-found page at any unknown URL, so a link
+  /// relative to `/404.html` breaks at every other depth and is reported too.
+  static void validateLinks(
+      SiteDefinition site, List<SitePage> pages, OutputPaths paths, List<Diagnostic> diagnostics) {
+    var idsByRoute = new HashMap<SiteRoute, Set<String>>();
+    pages.forEach(page -> idsByRoute.put(page.route(), page.prepared().registeredDomIds()));
+    for (var page : pages) {
+      var source = page.path();
+      for (var link : page.prepared().outgoingLinks().entrySet()) {
+        var href = link.getKey();
+        var location = page.prepared().locate(link.getValue());
+        var reference = URI.create(href);
+        if (source.equals(SiteRoute.NOT_FOUND_PATH) && hasRelativePath(reference)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "not-found-relative-link",
+                  "The not-found page links to \"" + href + "\" relative to its own URL",
+                  "Start the link with / so it resolves from any URL the host serves the page at.",
+                  location));
+          continue;
+        }
+        var local = page.address().resolvePath(reference).orElse(null);
+        if (local == null) {
+          continue;
+        }
+        var path = site.redirects().getOrDefault(local, local);
+        if (!paths.claimed().contains(path)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "missing-route-or-asset",
+                  "Route \""
+                      + source
+                      + "\" references unregistered internal route or asset \""
+                      + href
+                      + "\"",
+                  "Register the destination route or asset, or correct the URL relative to this page's published URL.",
+                  location));
+          continue;
+        }
+        var target = paths.route(path);
+        var fragment = reference.getFragment();
+        if (target != null
+            && fragment != null
+            && !fragment.isEmpty()
+            && !fragment.equalsIgnoreCase(TOP_FRAGMENT)
+            && !Objects.requireNonNull(idsByRoute.get(target)).contains(fragment)) {
+          diagnostics.add(
+              new Diagnostic(
+                  "missing-route-fragment",
+                  "Route \""
+                      + source
+                      + "\" links to missing target anchor #"
+                      + fragment
+                      + " on route \""
+                      + target.path()
+                      + "\"",
+                  "Correct the fragment or add the matching ID to the destination page.",
+                  location));
+        }
+      }
+    }
+  }
+
+  /// Reports each root-relative image URL that the document styles or the styles of a page load and
+  /// nothing answers. A URL reported for the document styles is not repeated for the pages.
+  static void validateStyleImages(
+      SiteDefinition site,
+      Set<String> documentImages,
+      List<SitePage> pages,
+      OutputPaths paths,
+      List<Diagnostic> diagnostics) {
+    for (var url : documentImages) {
+      // Every page shares the document styles, and any address resolves a root-relative URL alike.
+      checkStyleImage(
+              site,
+              url,
+              pages.getFirst().address(),
+              paths,
+              "The document styles",
+              () -> Location.ROOT)
+          .ifPresent(diagnostics::add);
+    }
+    for (var page : pages) {
+      var prepared = page.prepared();
+      prepared
+          .styles()
+          .imageUrls()
+          .forEach((url, rule) -> {
+            if (!documentImages.contains(url)) {
+              checkStyleImage(
+                      site,
+                      url,
+                      page.address(),
+                      paths,
+                      "A style on route \"" + page.path() + "\"",
+                      () -> prepared.locate(styledElement(prepared, rule)))
+                  .ifPresent(diagnostics::add);
+            }
+          });
+    }
+  }
+
+  private static Optional<Diagnostic> checkStyleImage(
+      SiteDefinition site,
+      String url,
+      PageAddress address,
+      OutputPaths paths,
+      String source,
+      Supplier<Location> location) {
+    URI reference;
+    try {
+      reference = new URI(url);
+    } catch (URISyntaxException invalid) {
+      return Optional.of(
+          new Diagnostic(
+              "invalid-url",
+              source + " loads \"" + url + "\", which is not a valid URI: " + invalid.getReason(),
+              "Correct the URL syntax and percent-encode spaces and literal percent signs.",
+              location.get()));
+    }
+    return address
+        .resolvePath(reference)
+        .map(local -> site.redirects().getOrDefault(local, local))
+        .filter(path -> !paths.claimed().contains(path))
+        .map(_ ->
+            new Diagnostic(
+                "missing-route-or-asset",
+                source + " loads unregistered image \"" + url + "\"",
+                "Register the image as a site asset, or correct the URL passed to CssImage.url.",
+                location.get()));
+  }
+
+  /// The first element of `page` that `rule` styles directly or as the root of its scope, or the
+  /// page itself for a rule no element names, such as keyframes.
+  private static Location styledElement(PreparedPage page, StyleSheet.Rule rule) {
+    return Stream.of(page.bodyNodes(), page.headNodes())
+        .flatMap(List::stream)
+        .flatMap(SiteValidator::tags)
+        .filter(tag -> {
+          var attributes = tag.attributes();
+          return List.of(attributes.getOrDefault("class", "").split(" ")).contains(rule.key())
+              || rule.key().equals("[data-scope=\"" + attributes.get("data-scope") + "\"]");
+        })
+        .findFirst()
+        .map(LinkedNode.Tag::location)
+        .orElse(Location.ROOT);
+  }
+
+  private static Stream<LinkedNode.Tag<String>> tags(LinkedNode<String> node) {
+    return switch (node) {
+      case LinkedNode.Tag<String> tag ->
+          Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SiteValidator::tags));
+      case LinkedNode.Group<String> group -> group.children().stream().flatMap(SiteValidator::tags);
+      case LinkedNode.Text<String> _, LinkedNode.Special<String> _ -> Stream.empty();
+    };
+  }
+
+  private static boolean hasRelativePath(URI reference) {
+    var path = reference.getRawPath();
+    return !reference.isAbsolute()
+        && reference.getRawAuthority() == null
+        && path != null
+        && !path.isEmpty()
+        && !path.startsWith("/");
+  }
+}

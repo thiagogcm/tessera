@@ -9,10 +9,10 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateE
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.page.PageDocument;
 import org.junit.jupiter.api.Test;
 
 class ViewTransitionTest {

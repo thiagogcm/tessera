@@ -74,7 +74,7 @@ public record ExpansionContext(
     var path = new ArrayList<>(location.components());
     path.add(component);
     return withPlacement(
-        new Location(path, "", null, placedAt != null ? placedAt : location.source()));
+        new Location(null, null, path, "", null, placedAt != null ? placedAt : location.source()));
   }
 
   public ExpansionContext withPlacement(Location placedBy) {

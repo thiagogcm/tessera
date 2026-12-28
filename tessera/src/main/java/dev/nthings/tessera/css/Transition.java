@@ -27,16 +27,6 @@ public record Transition(
 
   private static final CssDuration IMMEDIATE = CssDuration.ms(0);
 
-  /// A transition without a delay.
-  public Transition(
-      CssDuration duration,
-      Easing easing,
-      List<Animatable> properties,
-      boolean allowDiscrete,
-      boolean motionSafe) {
-    this(duration, easing, properties, allowDiscrete, motionSafe, IMMEDIATE);
-  }
-
   /// Waits for the given duration before changing these properties.
   public Transition delay(CssDuration wait) {
     return new Transition(duration, easing, properties, allowDiscrete, motionSafe, wait);
@@ -52,7 +42,7 @@ public record Transition(
   /// Transitions `properties` over `duration` with `easing`, whatever the user's motion preference.
   /// Discrete values do not transition. Throws IllegalArgumentException if no properties are given.
   public static Transition of(CssDuration duration, Easing easing, Animatable... properties) {
-    return new Transition(duration, easing, List.of(properties), false, false);
+    return new Transition(duration, easing, List.of(properties), false, false, IMMEDIATE);
   }
 
   /// Transitions `properties` along `spring`: over its [Spring#settlingDuration()] with its
@@ -67,7 +57,7 @@ public record Transition(
   /// [#whenMotionSafe()].
   public static Transition spring(Spring spring, Animatable... properties) {
     return new Transition(
-        spring.settlingDuration(), spring.easing(), List.of(properties), false, true);
+        spring.settlingDuration(), spring.easing(), List.of(properties), false, true, IMMEDIATE);
   }
 
   /// Control colors: background, text, border and outline color over

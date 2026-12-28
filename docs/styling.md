@@ -54,7 +54,7 @@ Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks 
 `ColorSchemeToggle.animated()` changes the scheme in a view transition of type `color-scheme`, unless the reader prefers reduced motion. The page fades as one picture by default. Style the transition in the [document styles](#style-what-no-component-owns) for another effect:
 
 ```java
-document.viewTransition(ViewTransition.root().during("color-scheme")
+document.styles(ViewTransition.root().during("color-scheme")
     .incoming(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
 ```
 
@@ -813,10 +813,10 @@ Attach the same `TransitionKey` to a counterpart on each page. Use document styl
 var hero = TransitionKey.of("docs-hero", "hero-morph");
 var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut());
 var compiler = Compiler.forSite().withDocumentStyles(document -> document
-    .viewTransition(ViewTransition.forKey(hero)
+    .styles(ViewTransition.forKey(hero)
         .timing(CssDuration.ms(420), Easing.easeInOut())
         .incoming(fade))
-    .viewTransition(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
+    .styles(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
 ```
 
 Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index. A snapshot has no resting style, so it holds the first frame before its animation starts and the last frame until the transition ends.

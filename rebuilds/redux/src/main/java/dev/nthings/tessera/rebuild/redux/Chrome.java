@@ -8,8 +8,8 @@ import static dev.nthings.tessera.core.Elements.nav;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 
-import dev.nthings.tessera.compiler.SiteNavigation;
-import dev.nthings.tessera.compiler.SiteRoute;
+import dev.nthings.tessera.site.SiteNavigation;
+import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Drawer;
@@ -163,7 +163,7 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
         .children(
             Image.of("/img/redux.svg", "Redux Logo")
                 .dimensions(32, 32)
-                .element(img -> img.inlineSize(CssLength.px(32)).blockSize(CssLength.px(32))),
+                .inlineSize(CssLength.px(32)).blockSize(CssLength.px(32)),
             span("Redux").fontWeight(700).fontSize(CssLength.rem(1.05))
                 .on(WIDTHS.only(Width.PHONE), s -> s.fontSize(CssLength.px(15)).ms(CssLength.px(7))));
   }
@@ -255,10 +255,8 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                         .child(
                             Image.of("/img/redux.svg", "Redux Logo")
                                 .dimensions(50, 50)
-                                .element(
-                                    img ->
-                                        img.inlineSize(CssLength.px(50))
-                                            .blockSize(CssLength.px(50)))),
+                                .inlineSize(CssLength.px(50))
+                                .blockSize(CssLength.px(50))),
                     div()
                         .textAlign(TextAlign.CENTER)
                         .textColor(Tokens.TEXT_PRIMARY)

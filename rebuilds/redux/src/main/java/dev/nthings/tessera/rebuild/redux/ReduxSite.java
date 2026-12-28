@@ -6,12 +6,12 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteNavigation;
-import dev.nthings.tessera.compiler.SitePreviewServer;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteNavigation;
+import dev.nthings.tessera.publish.SitePreviewServer;
+import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
@@ -52,7 +52,7 @@ public final class ReduxSite {
                             .child(p("We could not find what you were looking for."))
                             .child(p().child(a("/", "Go to homepage"))))))
                 .withSearch(
-                    dev.nthings.tessera.compiler.SearchMetadata.of("Page Not Found").excluded()));
+                    dev.nthings.tessera.site.SearchMetadata.of("Page Not Found").withExcluded()));
     return SiteDefinition.of(routes)
         .withIcon(Asset.of("/img/redux.svg", Resources.bytes("/img/redux.svg")))
         .withAssets(
@@ -88,9 +88,9 @@ public final class ReduxSite {
             page.path(),
             PageDocument.of(title, new Chrome(navigation, body)).withDescription(description))
         .withNavigation(
-            dev.nthings.tessera.compiler.NavigationMetadata.of(page.navLabel()).group(page.category()))
+            dev.nthings.tessera.site.NavigationMetadata.of(page.navLabel()).withGroup(page.category()))
         .withSearch(
-            dev.nthings.tessera.compiler.SearchMetadata.of(page.title()).category(page.category()));
+            dev.nthings.tessera.site.SearchMetadata.of(page.title()).withCategory(page.category()));
   }
 
   public static void main(String[] args) throws InterruptedException {

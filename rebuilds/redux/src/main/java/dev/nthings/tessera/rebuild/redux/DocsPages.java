@@ -21,6 +21,7 @@ import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.components.CodeControls;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.markdown.Markdown;
 import java.util.List;
@@ -37,12 +38,13 @@ final class DocsPages {
               if (!fence.language().isEmpty()) {
                 block.language(fence.language());
               }
-              return block.scopeStyles(scope -> scope
+              block.scopeStyles(scope -> scope
                   .root(s -> s.my(CssLength.em(1.25))
                       .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), phone -> phone.my(CssLength.em(1))))
                   .part(CodeBlock.HEADER, s -> s.hidden())
                   .part(CodeBlock.PRE, s -> s.fontSize(CssLength.em(0.875))
                       .py(CssLength.em(1.125)).lineHeight(1.58)));
+              return CodeControls.of(block).separateToolbar().wrapButton().copyButton();
             })
             .withUrlResolver(MarkdownLinks::resolve);
     var page = markdown.parse("getting-started.md", Resources.text("/content/getting-started.md"));
@@ -105,12 +107,12 @@ final class DocsPages {
           .child(TableOfContents.of("On this page").levels(2, 4).scopeId("mobile-toc")
               .initiallyCollapsed()
               .scopeStyles(scope -> scope
-                  .select(":scope .toc-collapsible-wrapper", s -> s.border(Border.none()).ps(CssLength.zero()))
-                  .select(":scope .toc-summary", s -> s.fontSize(CssLength.px(15)).fontWeight(400)
+                  .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
+                  .part(TableOfContents.SUMMARY, s -> s.fontSize(CssLength.px(15)).fontWeight(400)
                       .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4)).minBlockSize(CssLength.px(32)))
-                  .select(":scope .toc-chevron", s -> s.transform(Transform.rotate(90))
+                  .part(TableOfContents.CHEVRON, s -> s.transform(Transform.rotate(90))
                       .inlineSize(CssLength.px(20)).blockSize(CssLength.px(20)))
-                  .select(":scope details:open .toc-chevron", s -> s.transform(Transform.rotate(270))))));
+                  .part(TableOfContents.OPEN_CHEVRON, s -> s.transform(Transform.rotate(270))))));
     }
     article
             .child(h1(page.heading()).typography(ReduxTheme.TITLE)
@@ -132,7 +134,7 @@ final class DocsPages {
                               "https://github.com/reduxjs/redux/edit/master/docs/introduction/GettingStarted.md",
                               "Edit this page")
                           .textColor(Tokens.ACCENT_TEXT),
-                      div().text("Last updated on Sep 23, 2026")));
+                      div("Last updated on Sep 23, 2026")));
     }
     article.child(pager);
 
@@ -167,10 +169,10 @@ final class DocsPages {
                 new Link(Catalog.href(page.path()), page.navLabel())))
         .label("Breadcrumbs")
         .scopeStyles(scope -> scope
-            .select(":scope ol", s -> s.fontSize(CssLength.px(12)).gap(CssLength.em(1))
+            .part(Breadcrumbs.LIST, s -> s.fontSize(CssLength.px(12)).gap(CssLength.em(1))
                 .minBlockSize(CssLength.em(2.5)))
-            .select(":scope li + li::before", s -> s.content(CssContent.decorative("›")).fontSize(CssLength.em(1.25)))
-            .select(":scope a[aria-current]", s -> s.bg(Tokens.SURFACE_SUBTLE)
+            .part(Breadcrumbs.SEPARATOR, s -> s.content(CssContent.decorative("›")).fontSize(CssLength.em(1.25)))
+            .part(Breadcrumbs.CURRENT, s -> s.bg(Tokens.SURFACE_SUBTLE)
                 .textColor(Tokens.ACCENT_TEXT).fontWeight(400).rounded(Tokens.RADIUS_FULL)
                 .px(CssLength.em(0.75)).py(CssLength.em(0.4))));
   }

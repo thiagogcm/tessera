@@ -22,6 +22,9 @@ check() {
 
 check 0 'mobile page outline' 'just check-example outline' 'TableOfContents.of("On this page")'
 check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElement.of'
+check 0 'breadcrumb separator' 'just check-example trail' 'Breadcrumbs.SEPARATOR'
+check 0 'outline rail' 'just check-example rail' '.tableOfContents(outline)'
+check 0 TableOfContents.SUMMARY 'ComponentPart<dev.nthings.tessera.document.components.TableOfContents>'
 check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
 check 0 Drawer.triggerButton 'Button triggerButton(java.lang.String)'
 check 0 Button.onClick 'Drawer.triggerButton' 'LiveElement.of(button)' 'just api counter'

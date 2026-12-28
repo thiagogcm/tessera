@@ -150,7 +150,15 @@ final class Fixtures {
             .tab("init", "Init", command)
             .tab("more", "More", Icon.stroked(16, Icon.circle(12, 12, 8)), inner);
     return DocumentElement.of(main().children(h1("Compact controls"), search.triggerIcon()))
-        .child(TableOfContents.of("Contents").initiallyCollapsed())
+        .child(
+            TableOfContents.of("Contents")
+                .initiallyCollapsed()
+                .scopeStyles(s ->
+                    s.part(TableOfContents.SUMMARY, label -> label.fontSize(CssLength.px(17)))
+                        .part(TableOfContents.LINK, link -> link.fontSize(CssLength.px(15)))
+                        .part(TableOfContents.CURRENT, link -> link.fontWeight(800))
+                        .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
+                        .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))))
         .child(Section.of("setup", "Setup").child(tabs))
         .child(Documents.deferred(search, 10));
   }

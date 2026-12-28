@@ -40,6 +40,17 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Rail",
+              "DocLayout",
+              "rail sidebar doclayout",
+              "Pass a configured TableOfContents to the layout. Its parts stay inside the outline"
+                  + " scope."),
+          new Task(
+              "Trail",
+              "Breadcrumbs",
+              "breadcrumb breadcrumbs trail separator",
+              "Use decorative content for the separator. The final link is the current page."),
+          new Task(
               "Outline",
               "TableOfContents",
               "outline toc contents collapsible headings",

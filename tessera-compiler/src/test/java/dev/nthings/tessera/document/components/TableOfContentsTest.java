@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("TableOfContents")
 class TableOfContentsTest {
@@ -104,7 +105,8 @@ class TableOfContentsTest {
         renderDocumentMain(
             TableOfContents.of("Compact")
                 .initiallyCollapsed()
-                .scopeStyles(scope -> scope.select(":scope a", s -> s.fontSize(CssLength.px(15)))),
+                .scopeStyles(
+                    scope -> scope.part(TableOfContents.LINK, s -> s.fontSize(CssLength.px(15)))),
             TableOfContents.of("Expanded"),
             outlined(2, "Install"));
 
@@ -113,7 +115,8 @@ class TableOfContentsTest {
     assertThat(compact.select("details[open]")).isEmpty();
     assertThat(outline(page, compact)).containsExactly("2 Install -> Install");
     assertThat(page.elements("nav[aria-label=Expanded] details[open]")).hasSize(1);
-    assertThat(page.css()).contains("font-size:15px");
+    assertThat(page.scopeBody(compact)).contains("font-size:15px");
+    assertThat(page.scopeBody(page.element("nav[aria-label=Expanded]"))).doesNotContain("15px");
   }
 
   @Test
@@ -123,12 +126,52 @@ class TableOfContentsTest {
         DocLayout.of(
                 Section.of("getting-started", "Getting Started").child(p().text("a")),
                 Section.of("telemetry", "Telemetry").level(3).child(p().text("b")))
-            .tocTitle("Table of Contents");
+            .tableOfContents(
+                TableOfContents.of("Table of Contents")
+                    .scopeStyles(s -> s.part(TableOfContents.SUMMARY, row -> row.fontWeight(800))));
 
     var page = renderDocumentMain(layout);
 
+    assertThat(page.scopeBody(page.element("summary"))).contains("font-weight:800");
     assertThat(outline(page, page.element("nav[aria-label=Table of Contents]")))
         .containsExactly("2 Getting Started -> Getting Started a", "3 Telemetry -> Telemetry b");
+  }
+
+  @Test
+  void explicitOutlineRefinesTheBuiltInPartsInRegistrationOrder() {
+    var heading = new OutlineHeading(ElementRef.page("detail"), "Detail", 3);
+    var toc =
+        TableOfContents.of("Contents")
+            .headings(List.of(heading))
+            .scopeStyles(s -> s.part(TableOfContents.SUMMARY, row -> row.fontWeight(500)))
+            .scopeStyles(s ->
+                s.part(TableOfContents.SUMMARY, row -> row.fontWeight(800))
+                    .part(TableOfContents.DISCLOSURE, box -> box.ps(CssLength.px(7)))
+                    .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
+                    .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))
+                    .part(TableOfContents.LIST, list -> list.gap(CssLength.px(11)))
+                    .part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(17)))
+                    .part(TableOfContents.CURRENT, link -> link.underline()));
+
+    var page = renderDocumentMain(toc, outlined(heading));
+    var scope = page.scopeBody(page.element("nav"));
+    assertThat(CssBlocks.block(scope, ":scope .toc-summary{"))
+        .contains("font-weight:800")
+        .doesNotContain("font-weight:500");
+    assertThat(CssBlocks.block(scope, ":scope .toc-collapsible-wrapper{"))
+        .contains("padding-inline-start:7px", "scroll-target-group:auto");
+    assertThat(CssBlocks.block(scope, ":scope .toc-chevron{")).contains("opacity:0.5");
+    assertThat(CssBlocks.block(scope, ":scope details:open .toc-chevron{")).contains("opacity:1");
+    assertThat(CssBlocks.block(scope, ":scope ol{")).contains("gap:11px");
+    assertThat(CssBlocks.block(scope, ":scope a[data-level=\"3\"]{"))
+        .contains("padding-inline-start:17px");
+    assertThat(CssBlocks.block(scope, ":scope a:target-current{")).contains("underline");
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 7})
+  void rejectsInvalidLinkLevels(int level) {
+    assertThatIllegalArgumentException().isThrownBy(() -> TableOfContents.linkAtLevel(level));
   }
 
   @Test

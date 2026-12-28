@@ -2,15 +2,17 @@
 
 Run these commands from the repository root with JDK 25, Bash and Just. Each example is a standalone Java program. Copy the imports and the code above its assertions into your application.
 
-| Task                                               | Source                                   | Check                         |
-| -------------------------------------------------- | ---------------------------------------- | ----------------------------- |
-| Add a collapsed outline that links to two sections | [Outline](static/example/Outline.java)   | `just check-example outline`  |
-| Open a drawer with a native button command         | [Menu](static/example/Menu.java)         | `just check-example menu`     |
-| Add a search category and description to a route   | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
-| Print the page tree with Java source locations     | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
-| Style the selected tab through a typed part        | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
-| Publish a typed styling part on your own scope     | [Notice](static/example/Notice.java)     | `just check-example notice`   |
-| Update Java state on click and request a render    | [Counter](live/example/Counter.java)     | `just check-example counter`  |
+| Task                                                            | Source                                   | Check                         |
+| --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
+| Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `just check-example outline`  |
+| Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `just check-example rail`     |
+| Replace the breadcrumb separator and emphasize the current link | [Trail](static/example/Trail.java)       | `just check-example trail`    |
+| Open a drawer with a native button command                      | [Menu](static/example/Menu.java)         | `just check-example menu`     |
+| Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
+| Print the page tree with Java source locations                  | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
+| Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
+| Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `just check-example notice`   |
+| Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `just check-example counter`  |
 
 ## Find a task or signature
 

@@ -151,6 +151,17 @@ Use `scope.part` with a part published by that component. This also works inside
 
 To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes can expose typed parts too.
 
+`Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
+
+```java
+Breadcrumbs.of(List.of(new Link("/", "Home"), new Link("/guide", "Guide")))
+    .scopeStyles(s -> s
+        .part(Breadcrumbs.SEPARATOR, mark -> mark.content(CssContent.decorative("›")))
+        .part(Breadcrumbs.CURRENT, link -> link.fontWeight(700)));
+```
+
+Run `just check-example trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
+
 `Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
 When one part reflects the state of its parent, use `whenParent`. This keeps each icon paired with its own tab through keyboard selection and live updates. `ContentTabs.LABEL` matches the element roots of a custom label. Default text inherits styles from `TAB`. The same API works on accordion summaries and bodies, callout icons and pager titles and hints.

@@ -8,6 +8,8 @@ import static dev.nthings.tessera.core.Elements.ol;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.summary;
 
+import dev.nthings.tessera.components.ComponentPart;
+import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.Scope;
@@ -20,7 +22,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Media;
-import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
@@ -45,8 +46,44 @@ import org.jspecify.annotations.Nullable;
 public final class TableOfContents extends BuiltinDocumentComponent
     implements FluentBuilder<TableOfContents> {
 
+  /// The disclosure around the summary and list.
+  public static final ComponentPart<TableOfContents> DISCLOSURE =
+      ComponentPart.of(TableOfContents.class, ":scope .toc-collapsible-wrapper");
+
+  /// The clickable title row.
+  public static final ComponentPart<TableOfContents> SUMMARY =
+      ComponentPart.of(TableOfContents.class, ":scope .toc-summary");
+
+  /// The disclosure indicator in either state.
+  public static final ComponentPart<TableOfContents> CHEVRON =
+      ComponentPart.of(TableOfContents.class, ":scope .toc-chevron");
+
+  /// The disclosure indicator while the list is visible.
+  public static final ComponentPart<TableOfContents> OPEN_CHEVRON =
+      ComponentPart.of(TableOfContents.class, ":scope details:open .toc-chevron");
+
+  /// The ordered list of headings.
+  public static final ComponentPart<TableOfContents> LIST =
+      ComponentPart.of(TableOfContents.class, ":scope ol");
+
+  /// Every heading link.
+  public static final ComponentPart<TableOfContents> LINK =
+      ComponentPart.of(TableOfContents.class, ":scope a");
+
+  /// The link the browser marks as the current scroll target.
+  public static final ComponentPart<TableOfContents> CURRENT =
+      ComponentPart.of(TableOfContents.class, ":scope a:target-current");
+
+  /// Links to headings of the given level. Throws IllegalArgumentException outside 1 through 6.
+  public static ComponentPart<TableOfContents> linkAtLevel(int level) {
+    if (level < 1 || level > 6) {
+      throw new IllegalArgumentException("Heading level must be between 1 and 6");
+    }
+    return ComponentPart.of(TableOfContents.class, ":scope a[data-level=\"" + level + "\"]");
+  }
+
   private final String title;
-  private final List<ScopeBlock> refinements = new ArrayList<>(0);
+  private final List<ComponentStyle.Block<TableOfContents>> refinements = new ArrayList<>(0);
   private boolean collapsed;
   private @Nullable String id;
   private @Nullable List<OutlineHeading> headings;
@@ -82,7 +119,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
 
   /// Refines the navigation scope after its built-in rules, in call order. The rules apply to both
   /// explicit headings and the outline collected during document expansion.
-  public TableOfContents scopeStyles(ScopeBlock styles) {
+  public TableOfContents scopeStyles(ComponentStyle.Block<TableOfContents> styles) {
     refinements.add(styles);
     return this;
   }
@@ -126,7 +163,7 @@ public final class TableOfContents extends BuiltinDocumentComponent
       @Nullable String scopeId,
       List<OutlineHeading> items,
       boolean collapsed,
-      List<ScopeBlock> refinements)
+      List<ComponentStyle.Block<TableOfContents>> refinements)
       implements Scope {
 
     @Override
@@ -136,9 +173,10 @@ public final class TableOfContents extends BuiltinDocumentComponent
 
     @Override
     public void configureScope(ScopeStyle scope) {
-      scope
-          .select(
-              ":scope .toc-summary",
+      var styles = ComponentStyle.of(TableOfContents.class, scope);
+      styles
+          .part(
+              SUMMARY,
               s ->
                   s.flex()
                       .itemsCenter()
@@ -151,12 +189,12 @@ public final class TableOfContents extends BuiltinDocumentComponent
                       .fontSize(Tokens.FONT_SIZE_XS)
                       .fontWeight(700)
                       .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
-          .select(":scope details:open .toc-chevron", s -> s.transform(Transform.rotate(90)))
+          .part(OPEN_CHEVRON, s -> s.transform(Transform.rotate(90)))
           .on(
               Media.MOTION_SAFE,
               m ->
-                  m.select(
-                          ":scope .toc-chevron",
+                  m.part(
+                          CHEVRON,
                           s ->
                               s.transition(
                                   Transition.of(
@@ -171,15 +209,15 @@ public final class TableOfContents extends BuiltinDocumentComponent
                                           Animatable.BLOCK_SIZE,
                                           Animatable.CONTENT_VISIBILITY)
                                       .allowingDiscrete())))
-          .select(
-              ":scope .toc-collapsible-wrapper",
+          .part(
+              DISCLOSURE,
               s ->
                   s.scrollTargetGroupAuto()
                       .borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE))
                       .ps(Tokens.SPACE_1))
-          .select(":scope ol", s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_0_5))
-          .select(
-              ":scope a",
+          .part(LIST, s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_0_5))
+          .part(
+              LINK,
               s ->
                   s.block()
                       .py(CssLength.rem(0.35))
@@ -194,24 +232,18 @@ public final class TableOfContents extends BuiltinDocumentComponent
                       .on(
                           State.HOVER,
                           h -> h.textColor(Tokens.TEXT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
-          .select(
-              ":scope a[data-level=\"3\"]", s -> s.ps(Tokens.SPACE_6).fontSize(Tokens.FONT_SIZE_XS))
-          .select(
-              ":scope a[data-level=\"4\"]", s -> s.ps(Tokens.SPACE_8).fontSize(Tokens.FONT_SIZE_XS))
-          .select(
-              ":scope a[data-level=\"5\"]",
-              s -> s.ps(Tokens.SPACE_10).fontSize(Tokens.FONT_SIZE_XS))
-          .select(
-              ":scope a[data-level=\"6\"]",
-              s -> s.ps(Tokens.SPACE_12).fontSize(Tokens.FONT_SIZE_XS))
-          .select(
-              ":scope a:target-current",
+          .part(linkAtLevel(3), s -> s.ps(Tokens.SPACE_6).fontSize(Tokens.FONT_SIZE_XS))
+          .part(linkAtLevel(4), s -> s.ps(Tokens.SPACE_8).fontSize(Tokens.FONT_SIZE_XS))
+          .part(linkAtLevel(5), s -> s.ps(Tokens.SPACE_10).fontSize(Tokens.FONT_SIZE_XS))
+          .part(linkAtLevel(6), s -> s.ps(Tokens.SPACE_12).fontSize(Tokens.FONT_SIZE_XS))
+          .part(
+              CURRENT,
               s ->
                   s.textColor(Tints.CURRENT_ENTRY.text(Tone.ACCENT))
                       .fontWeight(600)
                       .borderInlineStart(Border.solid(CssLength.px(3), Tokens.ACCENT_PRIMARY))
                       .bg(Tints.CURRENT_ENTRY.fill(Tone.ACCENT)));
-      refinements.forEach(block -> block.configure(scope));
+      refinements.forEach(styles::styles);
     }
 
     @Override

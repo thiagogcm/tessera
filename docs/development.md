@@ -13,6 +13,7 @@ tessera/
 |-- tessera-showcase/         Static showcase examples and Playwright E2E suite
 |-- tessera-browser/             Opt-in GraalVM Web Image browser runtime (-Pwasm)
 |-- tessera-browser-showcase/    Web Image builds and real-image browser acceptance (-Pwasm)
+|-- examples/                 External Java consumers and compile-time checks
 |-- config/                   Checkstyle and SpotBugs rule configurations
 |-- docs/                     User guides and architecture
 |-- justfile                  Local and CI task definitions
@@ -27,6 +28,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | --- | --- |
 | Package jars without running tests | `just build` |
 | Compile main and test sources | `just compile` |
+| Check static public examples or the live counter | `just check-example`, `just check-example counter` |
 | Run JVM unit tests (no browsers) | `just test` |
 | Install Playwright Chromium and Firefox | `just browsers` |
 | Install browsers and Linux OS packages | `just browsers --with-deps` |

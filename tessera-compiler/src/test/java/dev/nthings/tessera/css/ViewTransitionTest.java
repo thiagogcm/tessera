@@ -65,7 +65,7 @@ class ViewTransitionTest {
                 + "{:root:active-view-transition-type(color-scheme)::view-transition-new(root){animation:tessera-fade-in 180ms ease both}"
                 + ":root::view-transition-group(hero){animation-duration:400ms;animation-timing-function:linear}"
                 + ":root::view-transition-new(hero){animation-duration:400ms;animation-timing-function:linear}"
-                + ":root::view-transition-old(hero){animation:tessera-fade-in 180ms ease both, tessera-fade-in 180ms ease forwards;animation-delay:0ms, calc(180ms)}}");
+                + ":root::view-transition-old(hero){animation:tessera-fade-in 180ms ease both, tessera-fade-in 180ms ease forwards;animation-delay:0ms, 180ms}}");
   }
 
   @Test

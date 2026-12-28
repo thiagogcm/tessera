@@ -7,10 +7,10 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.CssLength;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -61,7 +61,7 @@ final class Ui {
     return div()
         .attr("class", "install-chip")
         .children(
-            Elements.el(HtmlTag.SPAN).ariaHidden(true).text(">"),
+            Icon.stroked(14, Icon.path("M8 4l8 8-8 8")),
             code().text(INSTALL_COMMAND),
             div()
                 .attr("class", "copy-wrap")
@@ -72,7 +72,9 @@ final class Ui {
                         .attr("data-copy", INSTALL_COMMAND)
                         .attr("title", "Copy to clipboard")
                         .ariaLabel("Copy to clipboard")
-                        .text("⧉"),
+                        .inlineFlex().itemsCenter().justifyCenter()
+                        .inlineSize(CssLength.rem(1.5)).blockSize(CssLength.rem(1.5))
+                        .child(Icon.stroked(20, Icon.path("M4 4h11v3M4 4v12h3M9 9h11v12H9Z"))),
                     p().attr("class", "copy-tip")
                         .attr("data-copied", "")
                         .attr("data-visible", "false")

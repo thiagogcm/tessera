@@ -59,6 +59,8 @@ main {
 
 .menu-button img {
   filter: invert(1);
+  inline-size: 1.5rem;
+  block-size: auto;
 }
 
 .logo-link img {
@@ -285,14 +287,14 @@ main {
   min-height: 2.625rem;
   display: flex;
   align-items: center;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.875rem;
   border-radius: 0.75rem;
   background: rgb(6 9 19 / 0.55);
 }
 
 .install-chip code {
   flex: 1;
-  margin-inline: 0.5rem;
+  margin-inline: 0.25rem;
   font-family: MDIO, ui-monospace, monospace;
   font-size: 0.875rem;
   font-weight: 300;
@@ -301,11 +303,11 @@ main {
 }
 
 .copy-wrap {
+  display: flex;
   position: relative;
 }
 
 .copy-btn {
-  display: block;
   font-size: 1.25rem;
   line-height: 1;
   background: none;
@@ -430,7 +432,7 @@ main {
   }
 
   .logo-row {
-    gap: 1rem 1.5rem;
+    gap: 1.5rem;
     padding-inline: 0;
     max-width: 20rem;
     margin: auto;

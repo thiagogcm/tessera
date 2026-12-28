@@ -23,6 +23,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
@@ -79,7 +80,8 @@ final class Chrome {
     var menu =
         Button.icon("Show Menu",
                 ui.svgDecorative("/assets/icons/menu-hamburger.svg", "assets/icons/menu-hamburger.svg"))
-            .command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL);
+            .command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL)
+            .toTagElement().fontSize(CssLength.px(20)).justifyEnd();
     return DocumentElement.of(
             header()
                 .attr("class", "site-header")

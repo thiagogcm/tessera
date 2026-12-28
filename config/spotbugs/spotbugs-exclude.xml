@@ -24,13 +24,13 @@
 
     <!-- A substitution class stands for its target, so in an image the two have the same objects. -->
     <Match>
-        <Class name="~dev\.nthings\.tessera\.wasm\.(Fiber|.*Target)"/>
+        <Class name="~dev\.nthings\.tessera\.internal\.graal\.(Fiber|.*Target)"/>
         <Bug pattern="BC_IMPOSSIBLE_CAST"/>
     </Match>
 
     <!-- A fiber is what starting a thread runs in the browser. -->
     <Match>
-        <Class name="dev.nthings.tessera.wasm.Fiber"/>
+        <Class name="dev.nthings.tessera.internal.graal.Fiber"/>
         <Method name="run"/>
         <Bug pattern="RU_INVOKE_RUN"/>
     </Match>

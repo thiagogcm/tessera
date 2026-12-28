@@ -1,4 +1,4 @@
-package dev.nthings.tessera.wasm;
+package dev.nthings.tessera.internal.graal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;

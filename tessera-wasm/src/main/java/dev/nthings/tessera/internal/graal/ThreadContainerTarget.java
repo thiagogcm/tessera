@@ -1,4 +1,4 @@
-package dev.nthings.tessera.wasm;
+package dev.nthings.tessera.internal.graal;
 
 import com.oracle.svm.core.annotate.Alias;
 import com.oracle.svm.core.annotate.TargetClass;

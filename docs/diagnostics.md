@@ -129,6 +129,9 @@ A backend checks each `Theme` it receives, before anything renders, and each one
 | Rule | Reported when |
 | --- | --- |
 | `theme-contrast` | A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme |
+| `color-scheme-toggle-locked` | A page places `ColorSchemeToggle` or `ColorSchemeSelect` while the compiler theme is locked to `ColorScheme.LIGHT` or `ColorScheme.DARK` |
+
+`Compiler.withTheme(...)` checks all built-in pairs eagerly, including `SYNTAX_*` tokens and table of contents tints, so adding a `CodeBlock` or `TableOfContents` later cannot silently introduce a contrast failure. For any opaque color, `contrast-color()` always reaches at least `4.58:1` (`sqrt(21)`), so solid tones remain readable automatically; checks focus on text tokens, translucent fills, and tinted surfaces.
 
 The check covers the text and surface pairs built-in components draw from color tokens:
 

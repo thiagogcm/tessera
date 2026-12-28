@@ -1,6 +1,8 @@
 package dev.nthings.tessera.page;
 
 import dev.nthings.tessera.asset.Asset;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +18,26 @@ public record CompiledPage(
     Objects.requireNonNull(html);
     Objects.requireNonNull(css);
     assets = List.copyOf(assets);
-    headers = Map.copyOf(headers);
+    if (headers.size() <= 1) {
+      headers = Map.copyOf(headers);
+    } else {
+      var ordered = new LinkedHashMap<String, String>();
+      headers.forEach((name, value) ->
+          ordered.put(Objects.requireNonNull(name), Objects.requireNonNull(value)));
+      headers = Collections.unmodifiableMap(ordered);
+    }
+  }
+
+  @Override
+  public String toString() {
+    return "CompiledPage[htmlChars="
+        + html.length()
+        + ", cssChars="
+        + css.length()
+        + ", assets="
+        + assets.size()
+        + ", headers="
+        + headers.size()
+        + "]";
   }
 }

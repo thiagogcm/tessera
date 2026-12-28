@@ -13,10 +13,24 @@ import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.document.components.DocLayout;
+import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class HostCaptureTest {
+  @Test
+  void orderedStreamsKeepEncounterOrderInEveryParent() {
+    var labels = IntStream.range(0, 128).mapToObj(Integer::toString).toList();
+    var portable = div().children(labels.parallelStream().map(Elements::span));
+    var document = DocumentElement.of(div()).children(labels.parallelStream().map(Elements::span));
+    var layout = DocLayout.of().children(labels.parallelStream().map(Elements::span));
+    for (var parent : List.of(portable, document, layout)) {
+      assertThat(renderDocumentMain(parent).elements("span").eachText())
+          .containsSubsequence(labels);
+    }
+  }
 
   @Test
   void textAndChildFactoriesComposeWithExistingMethodReferences() {

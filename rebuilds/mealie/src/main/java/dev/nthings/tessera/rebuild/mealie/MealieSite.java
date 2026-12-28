@@ -6,13 +6,13 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.FontFace;
-import dev.nthings.tessera.compiler.NavigationMetadata;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SearchMetadata;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.site.FontFace;
+import dev.nthings.tessera.site.NavigationMetadata;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SearchMetadata;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -38,7 +38,7 @@ public final class MealieSite {
                 PageDocument.of("Home - Mealie", new MealieChrome(false, MealieHome.content()))
                     .withDescription(
                         "Self-hosted recipe management and meal planning documentation."))
-            .withSearch(SearchMetadata.of("Home").category("Home"));
+            .withSearch(SearchMetadata.of("Home").withCategory("Home"));
     DocumentComponent introduction = MealieDocs::introduction;
     var intro =
         SiteRoute.of(
@@ -47,8 +47,8 @@ public final class MealieSite {
                         "Introduction - Mealie",
                         new MealieChrome(true, introduction))
                     .withDescription("About the Mealie project, features, and contributing."))
-            .withNavigation(NavigationMetadata.of("Introduction").group("docs"))
-            .withSearch(SearchMetadata.of("Introduction").category("Docs"));
+            .withNavigation(NavigationMetadata.of("Introduction").withGroup("docs"))
+            .withSearch(SearchMetadata.of("Introduction").withCategory("Docs"));
     var notFound =
         SiteRoute.notFound(
             PageDocument.of(

@@ -76,10 +76,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                     .child(tabs(route)))
             .child(body)
             .child(docsPage ? docsFooter() : homeFooter());
-    return DocumentElement.of(div())
-        .child(chrome)
-        .child(Documents.deferred(search, 10))
-        .child(Documents.deferred(drawer, 20));
+    return DocumentElement.of(
+        div(), chrome, Documents.deferred(search, 10), Documents.deferred(drawer, 20));
   }
 
   private static TagElement skipLink() {

@@ -100,7 +100,7 @@ final class MealieDocs {
                       .textColor(Tokens.TEXT_PRIMARY))
               .child(markdown.body());
       return DocumentElement.of(frame)
-          .child(DocumentElement.of(layout).children(sidebar, prose, toc))
+          .child(DocumentElement.of(layout, sidebar, prose, toc))
           .child(mobileToc);
     } catch (IOException e) {
       throw new UncheckedIOException(e);

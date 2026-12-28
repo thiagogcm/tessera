@@ -28,7 +28,7 @@ final class MealieUi {
 
   static TagElement brandIcon(String src, int size) {
     return decorative(src, size, size)
-        .element(img -> img.inlineSize(CssLength.px(size)).blockSize(CssLength.px(size)))
+        .inlineSize(CssLength.px(size)).blockSize(CssLength.px(size))
         .toTagElement();
   }
 

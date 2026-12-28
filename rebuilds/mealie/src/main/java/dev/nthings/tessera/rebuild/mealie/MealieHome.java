@@ -61,14 +61,9 @@ final class MealieHome {
   private MealieHome() {}
 
   static DocumentContent content() {
-    return DocumentElement.of(main().id(ElementRef.page("content")).container(PAGE))
-        .child(hero())
-        .child(installation())
-        .child(highlights())
-        .child(features())
-        .child(imports())
-        .child(stack())
-        .child(community());
+    return DocumentElement.of(
+        main().id(ElementRef.page("content")).container(PAGE),
+        hero(), installation(), highlights(), features(), imports(), stack(), community());
   }
 
   private static DocumentContent hero() {
@@ -81,11 +76,9 @@ final class MealieHome {
             .sources(screenshots(recipe,
                 "(min-width: 1220px) 598px, (min-width: 960px) calc(51vw - 24px), calc(100vw - 48px)"))
             .dimensions(1600, 1000)
-            .element(
-                img ->
-                    img.inlineSize(CssLength.pct(100))
-                        .rounded(CssLength.px(6))
-                        .border(Border.hairline(Tokens.BORDER_SUBTLE)));
+            .inlineSize(CssLength.pct(100))
+            .rounded(CssLength.px(6))
+            .border(Border.hairline(Tokens.BORDER_SUBTLE));
     var copy =
         div()
             .children(
@@ -302,11 +295,9 @@ final class MealieHome {
     var media =
         Image.of(image, alt).sources(screenshots(image, "auto, 100vw"))
             .dimensions(1600, 1000)
-            .element(
-                img ->
-                    img.styles(row.area("screenshot")).inlineSize(CssLength.pct(100))
-                        .rounded(CssLength.px(6))
-                        .border(Border.hairline(Tokens.BORDER_SUBTLE)));
+            .styles(row.area("screenshot")).inlineSize(CssLength.pct(100))
+            .rounded(CssLength.px(6))
+            .border(Border.hairline(Tokens.BORDER_SUBTLE));
     return div().styles(row).itemsCenter()
         .rowGap(CssLength.px(32)).colGap(CssLength.px(60))
         .children(copy, media);

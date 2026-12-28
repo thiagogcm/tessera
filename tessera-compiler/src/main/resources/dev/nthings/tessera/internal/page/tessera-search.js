@@ -55,7 +55,8 @@ function snippet(entry, terms) {
     if (position < offset - 50) start += char.length;
     if (position >= offset + Math.max(90, match.length)) break;
     end += char.length;
-    position += normalize(char).length;
+    // ASCII always occupies one normalized code unit, even when case changes.
+    position += char.charCodeAt(0) < 128 ? 1 : normalize(char).length;
   }
   return (start ? "…" : "") + entry.text.slice(start, end) + (end < entry.text.length ? "…" : "");
 }
@@ -87,7 +88,9 @@ class TesseraSearch extends HTMLDialogElement {
 
   constructor() {
     super();
-    this.addEventListener("input", () => this.#filter());
+    this.addEventListener("input", (event) => {
+      if (event.target === this.#input) this.#filter();
+    });
     this.addEventListener("keydown", (event) => this.#navigate(event));
     this.addEventListener("click", (event) => {
       if (
@@ -226,6 +229,8 @@ const matches = (event, shortcut) => {
 // pressed opens its palette, in every browser, whatever the browser does with accesskey.
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.repeat) return;
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+      event.target.closest?.(EDITABLE)) return;
   for (const trigger of document.querySelectorAll("button[aria-keyshortcuts][commandfor]")) {
     if (!(trigger.commandForElement instanceof TesseraSearch)) continue;
     const shortcuts = trigger.getAttribute("aria-keyshortcuts").split(/\s+/).filter(Boolean);

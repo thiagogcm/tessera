@@ -50,6 +50,25 @@ public final class PageCompiler {
     }
   }
 
+  /// Reports `color-scheme-toggle-locked` when a page uses a color scheme picker with a theme
+  /// locked to a single scheme.
+  public static void checkColorSchemeToggle(
+      Theme theme, PreparedPage page, List<Diagnostic> diagnostics) {
+    if (theme.colorScheme() == dev.nthings.tessera.css.ColorScheme.LIGHT_DARK) {
+      return;
+    }
+    var toggleScript = dev.nthings.tessera.internal.authoring.BundledBehavior.COLOR_SCHEME.script();
+    if (page.scripts().stream().anyMatch(script -> script.name().equals(toggleScript))) {
+      diagnostics.add(
+          new Diagnostic(
+              "color-scheme-toggle-locked",
+              "ColorSchemeToggle or ColorSchemeSelect has no effect with a theme locked to "
+                  + theme.colorScheme().toCss(),
+              "Use ColorScheme.LIGHT_DARK on the theme, or remove the color scheme control.",
+              locate(Location.ROOT, page.document(), page.address())));
+    }
+  }
+
   public static CompiledPage compile(
       PageDocument document, Theme theme, ScopeBlock documentStyles, OutputMode outputMode) {
     var page =
@@ -57,6 +76,7 @@ public final class PageCompiler {
     page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
     var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();
+    checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
     PageResources resources;
     switch (outputMode) {

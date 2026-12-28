@@ -96,12 +96,10 @@ public final class Theme {
   }
 
   /// Emit the entire theme on one element, including aliases, density-dependent lengths, and the
-  /// theme's color scheme when it differs from the default dual scheme.
+  /// theme's color scheme so a nested theme resets an ancestor's scheme.
   void emitTokens(Declarations style) {
     style.use(this);
-    if (colorScheme != ColorScheme.LIGHT_DARK) {
-      style.colorScheme(colorScheme);
-    }
+    style.colorScheme(colorScheme);
     entries.forEach(
         (name, entry) -> style.customProperty(CustomProperty.named(name), entry.value()));
   }

@@ -368,6 +368,55 @@ final class Dom {
       value = "void event.deltaMode; return Number(event[axis] ?? 0);")
   static native double wheelDelta(JSObject event, String axis);
 
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value = "return node.getBoundingClientRect();")
+  static native JSObject bounds(JSObject node);
+
+  @JS.Coerce
+  @JS(
+      args = {"node", "x", "y"},
+      value =
+          """
+          const screen = node.getScreenCTM?.();
+          if (!screen) return null;
+          // SVGMatrix lacks is2D and throws on singular inversion. DOMMatrix returns NaNs.
+          const matrix = DOMMatrix.fromMatrix(screen);
+          if (!matrix.is2D) return null;
+          // Firefox can report identity for a collapsed SVG viewport.
+          if (matrix.isIdentity && node instanceof SVGSVGElement) {
+            const box = node.getBoundingClientRect();
+            if (!box.width || !box.height) return null;
+          }
+          const p = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+          return Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+          """)
+  static native @Nullable JSObject svgPoint(JSObject node, double x, double y);
+
+  @JS.Coerce
+  @JS(
+      args = {"node", "id"},
+      value = "node.setPointerCapture(id);")
+  static native void capturePointer(JSObject node, int id);
+
+  @JS.Coerce
+  @JS(
+      args = {"node", "id"},
+      value = "if(node.hasPointerCapture(id)) node.releasePointerCapture(id);")
+  static native void releasePointer(JSObject node, int id);
+
+  @JS.Coerce
+  @JS(
+      args = {"node", "notify"},
+      value =
+          """
+          const observer=new ResizeObserver(()=>notify());
+          observer.observe(node,{box:'border-box'});
+          return ()=>observer.disconnect();
+          """)
+  static native JSObject observeSize(JSObject node, Runnable notify);
+
   /// Dispatches an `input` event on `node`, as the browser does after an edit.
   @JS(
       args = {"node"},

@@ -61,6 +61,30 @@ class EventsIT {
     session.assertList("Event log", "pen 7 1 0.5", "cancel 7", "-2.5 LINE");
   }
 
+  @BothEngines
+  void capturedDragUsesLocalSvgUnits(Session session) {
+    session.open("/events/");
+    var page = session.page();
+    var plot = page.locator("svg[aria-label='Pointer coordinates']");
+    plot.evaluate("el => el.setAttribute('transform', 'translate(20 10) scale(1.5)')");
+    plot.scrollIntoViewIfNeeded();
+    var box = plot.boundingBox();
+    var mouse = page.mouse();
+    mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    mouse.down();
+    mouse.move(box.x + box.width + 20, box.y + 10);
+    mouse.up();
+    session.assertList("Event log", "50,25", "released");
+    // Collapse the plot after hit testing, just before the Java handler samples its matrix.
+    plot.evaluate(
+        "el => el.addEventListener('pointerdown', () => el.setAttribute('transform', 'scale(0)'),"
+            + " {capture:true, once:true})");
+    mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    mouse.down();
+    mouse.up();
+    session.assertList("Event log", "50,25", "released", "released");
+  }
+
   @Chromium
   @DisplayName("a one-shot listener fires once until a render binds it again")
   void oneShotListenersFireOnce(Session session) {

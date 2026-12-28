@@ -178,6 +178,16 @@ LiveElement.of(Elements.div())
 - Each element keeps one listener per event type and capture phase. Re-renders update the Java handler in place without re-registering when the `EventOption` flags match.
 - A `ONCE` listener remains spent across subsequent renders until a render omits it and a later render attaches it again.
 
+For horizontal brushing, give the host `touchAction(TouchAction.PAN_Y_PINCH_ZOOM)`. Call
+`services.capturePointer(plot, event.pointerId())` during pointer down and use
+`services.svgPoint(plot, event.clientX(), event.clientY())` on each sample. Skip samples without
+an invertible matrix. Match the pointer ID before committing on release. Discard incomplete gestures
+on cancellation or lost capture. Use `releasePointer` for an early exit such as Escape.
+
+Use `services.bounds(plot)` to position a separate HTML inspector in viewport coordinates.
+Register `services.observeSize(plot, this::resize)` in an effect with the same lifetime as the
+observed node. Recompute placement on scroll and zoom too.
+
 ## Bind form values
 
 Declare native reset defaults on portable controls with [`initialValue`, `initialChecked`, or `initialSelectedValues`](components.md#set-form-defaults). Attach live bindings on `LiveElement` when application state should control the current property across renders:

@@ -2,6 +2,12 @@
 
 Tessera validates theme contrast, markup, references, form controls, accessibility semantics, and site links before returning output. Static `Compiler` methods throw `CompilationException` on authoring errors; live browser renders reject invalid candidates with `ViewException` and keep the last valid DOM. A theme is checked where a backend accepts it and where content sets it: see [Theme contrast](#theme-contrast).
 
+## Try a failing example
+
+- For Java type errors, run `just check-example rejected`. It checks the rejected calls against javac and prints a valid parent, styling part or backend for each one.
+- For a page that fails validation, run `just check-example diagnose`. [Diagnose.java](../examples/static/example/Diagnose.java) prints the rule, source location and fix before compiling the repaired page.
+- For unexpected CSS, run `just check-example inspect`. [Inspect.java](../examples/static/example/Inspect.java) links the tree and declaration history to a local test page at `target/inspect-example.html`. Switch tabs to compare the computed weight with the printed declarations.
+
 ## Read a diagnostic
 
 `compile(...)` collects every error before throwing `CompilationException`. Read the collected diagnostics from the exception:

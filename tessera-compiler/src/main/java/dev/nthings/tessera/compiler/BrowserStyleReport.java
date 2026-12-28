@@ -8,9 +8,10 @@ import org.jspecify.annotations.Nullable;
 
 /// The browser's computed value and the matching author declarations at inspection time.
 public record BrowserStyleReport(
-    String property, String computed, List<Node> nodes, List<String> warnings) {
+    String property, String computed, List<Node> nodes, List<Token> tokens, List<String> warnings) {
   public BrowserStyleReport {
     nodes = List.copyOf(nodes);
+    tokens = List.copyOf(tokens);
     warnings = List.copyOf(warnings);
   }
 
@@ -29,13 +30,32 @@ public record BrowserStyleReport(
     }
   }
 
+  /// A whole-value var() reference. Depth indexes the node where the token was defined, or -1 when
+  /// no definition was visible. Computed is read where the reference occurs.
+  public record Token(String name, String computed, int depth, @Nullable Match declaration) {}
+
   /// Reads the map returned by Playwright's `locator.evaluate(BrowserStyles.script(), property)`.
   public static BrowserStyleReport from(Object result) {
     var map = fields(result);
     return new BrowserStyleReport(
-        string(map, "property"), string(map, "computed"),
+        string(map, "property"),
+        string(map, "computed"),
         list(map, "nodes").stream().map(BrowserStyleReport::node).toList(),
-            strings(map, "warnings"));
+        list(map, "tokens").stream().map(BrowserStyleReport::token).toList(),
+        strings(map, "warnings"));
+  }
+
+  private static Token token(Object value) {
+    var map = fields(value);
+    var declaration = map.get("declaration");
+    if (!(map.get("depth") instanceof Number depth)) {
+      throw new IllegalArgumentException("Missing token depth");
+    }
+    return new Token(
+        string(map, "name"),
+        string(map, "computed"),
+        depth.intValue(),
+        declaration == null ? null : match(declaration));
   }
 
   private static Node node(Object value) {
@@ -114,6 +134,27 @@ public record BrowserStyleReport(
           out.append(" !").append(match.priority());
         }
         out.append("  ").append(String.join(" / ", match.path())).append('\n');
+      }
+    }
+    if (!tokens.isEmpty()) {
+      out.append("\nToken references\n");
+      for (var token : tokens) {
+        out.append("  ")
+            .append(token.name())
+            .append(" = ")
+            .append(token.computed().isEmpty() ? "(empty)" : token.computed());
+        var declaration = token.declaration();
+        if (declaration == null) {
+          out.append("  no visible definition");
+        } else {
+          out.append("  on ")
+              .append(nodes.get(token.depth()).element())
+              .append("  ")
+              .append(declaration.value())
+              .append("  ")
+              .append(String.join(" / ", declaration.path()));
+        }
+        out.append('\n');
       }
     }
     var related =

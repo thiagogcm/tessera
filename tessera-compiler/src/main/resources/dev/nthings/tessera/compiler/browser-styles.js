@@ -20,8 +20,9 @@
   // Give every declaration the same private property, with its own ID and original
   // priority. The browser resolves nesting, conditions, specificity, layers and scope.
   const marker = "--tessera-probe-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
-  const candidates = [];
-  function declaration(style, path, key) {
+  const styles = [];
+  const localProperties = new Set();
+  function declaration(property, style, path, key) {
     const value = style.getPropertyValue(property);
     if (!value) return null;
     return {path, key, value: value.trim(), priority: style.getPropertyPriority(property)};
@@ -35,6 +36,9 @@
         continue;
       }
       if (rule instanceof CSSKeyframesRule || rule instanceof CSSPageRule) continue;
+      if (rule.constructor.name === "CSSPropertyRule" && !rule.inherits) {
+        localProperties.add(rule.name);
+      }
       const selector = rule.selectorText;
       const header = selector ?? (rule.cssRules ? rule.cssText.split("{", 1)[0].trim() : "");
       const path = header ? [...parents, header] : parents;
@@ -42,8 +46,7 @@
       const utility = selector?.match(/^\.(u-[a-z0-9]+)\b/);
       const owner = scope?.[1] ?? utility?.[1] ?? (selector === ":root" ? ":root" : key);
       if (rule instanceof CSSStyleRule || rule.constructor.name === "CSSNestedDeclarations") {
-        const entry = declaration(rule.style, path, owner);
-        if (entry) candidates.push({style: rule.style, entry});
+        styles.push({style: rule.style, path, key: owner});
       }
       if (rule.cssRules) visit(rule.cssRules, path, owner);
     }
@@ -71,33 +74,81 @@
     candidate.style.setProperty(marker, id + " var(" + marker + "-depth)", candidate.entry.priority);
   }
 
+  function rank(name) {
+    const candidates = [];
+    for (const {style, path, key} of styles) {
+      const entry = declaration(name, style, path, key);
+      if (entry) candidates.push({style, entry});
+    }
+    try {
+      candidates.forEach(install);
+      return elements.map((el, i) => {
+        const matches = [];
+        const removed = [];
+        const computed = getComputedStyle(el);
+        // Peel off one winner at a time, leaving the real declarations untouched.
+        while (removed.length < candidates.length) {
+          const [id, depth] = computed.getPropertyValue(marker).trim().split(/\s+/);
+          if (depth !== String(i)) break;
+          const candidate = candidates[id];
+          matches.push(candidate.entry);
+          candidate.style.removeProperty(marker);
+          removed.push(Number(id));
+        }
+        for (const id of removed) install(candidates[id], id);
+        // Avoid touching the style attribute, which could affect attribute selectors.
+        const inline = el.style && declaration(name, el.style, ["style attribute"], null);
+        if (inline) {
+          const firstNormal = matches.findIndex(match => !match.priority);
+          matches.splice(inline.priority ? 0 : firstNormal < 0 ? matches.length : firstNormal, 0, inline);
+        }
+        return matches;
+      });
+    } finally {
+      for (const {style} of candidates) style.removeProperty(marker);
+    }
+  }
+
+  function definition(name, matches, start) {
+    for (let i = start; i < elements.length; i++) {
+      const value = matches[i][0]?.value;
+      if (value === "inherit") continue;
+      if (value && value !== "unset") return i;
+      if (localProperties.has(name)) break;
+    }
+    return -1;
+  }
+
+  // An inherited alias was substituted at its definition, before inheritance.
+  // A descendant's definition of the next token cannot affect that substitution.
+  function trace(matches) {
+    const tokens = [];
+    const seen = new Set();
+    let depth = property.startsWith("--") ? definition(property, matches, 0) : 0;
+    while (depth >= 0) {
+      const value = matches[depth][0]?.value;
+      const name = value?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1];
+      if (!name) break;
+      const computed = getComputedStyle(elements[depth]).getPropertyValue(name).trim();
+      matches = rank(name);
+      depth = definition(name, matches, depth);
+      if (seen.has(name + ":" + depth)) {
+        warnings.add("Cyclic token reference: " + name);
+        break;
+      }
+      seen.add(name + ":" + depth);
+      tokens.push({name, computed, depth, declaration: matches[depth]?.[0] ?? null});
+    }
+    return tokens;
+  }
+
   document.adoptedStyleSheets.push(depths);
   try {
-    candidates.forEach(install);
-    for (const [i, el] of elements.entries()) {
-      const matches = nodes[i].matches;
-      const removed = [];
-      const computed = getComputedStyle(el);
-      // Peel off one winner at a time, leaving the real declarations untouched.
-      while (removed.length < candidates.length) {
-        const [id, depth] = computed.getPropertyValue(marker).trim().split(/\s+/);
-        if (depth !== String(i)) break;
-        const candidate = candidates[id];
-        matches.push(candidate.entry);
-        candidate.style.removeProperty(marker);
-        removed.push(Number(id));
-      }
-      for (const id of removed) install(candidates[id], id);
-      // Avoid touching the style attribute, which could affect attribute selectors.
-      const inline = el.style && declaration(el.style, ["style attribute"], null);
-      if (inline) {
-        const firstNormal = matches.findIndex(match => !match.priority);
-        matches.splice(inline.priority ? 0 : firstNormal < 0 ? matches.length : firstNormal, 0, inline);
-      }
-    }
+    const matches = rank(property);
+    nodes.forEach((node, i) => node.matches = matches[i]);
+    const tokens = trace(matches);
+    return {property, computed: nodes[0].computed, nodes, tokens, warnings: [...warnings]};
   } finally {
     document.adoptedStyleSheets.pop();
-    for (const {style} of candidates) style.removeProperty(marker);
   }
-  return {property, computed: nodes[0].computed, nodes, warnings: [...warnings]};
 }

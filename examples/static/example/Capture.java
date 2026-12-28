@@ -27,8 +27,7 @@ public class Capture {
     var page =
         PageDocument.of(
             "Versions",
-            DocumentElement.of(Elements.main(h1("Versions")))
-                .children(draft, released, enabled, disabled));
+            DocumentElement.of(Elements.main(h1("Versions")), draft, released, enabled, disabled));
     var html = Compiler.forPage().compile(page).html();
     assert html.contains("title=\"Draft\"><span>Version number</span> A</div>");
     assert html.contains("title=\"Released\"><span>Version number</span><span> 2</span> B</div>");

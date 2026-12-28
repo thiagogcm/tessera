@@ -100,7 +100,7 @@ public final class GuideSite {
                             a("/guide/").text("Guide"),
                             search.triggerButton()),
                     h1().text(title)))
-        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4)).children(body))
+        .child(DocumentElement.of(div().flex().flexCol().gap(Tokens.SPACE_4), body))
         .child(Documents.deferred(search, 10));
   }
 

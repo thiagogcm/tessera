@@ -47,6 +47,10 @@ public final class Elements {
     return new TagElement(HtmlTag.DIV);
   }
 
+  public static TagElement div(String text) {
+    return div().text(text);
+  }
+
   public static TagElement div(IntoElement first, IntoElement... rest) {
     return with(div(), first, rest);
   }
@@ -425,6 +429,10 @@ public final class Elements {
 
   public static TagElement output() {
     return new TagElement(HtmlTag.OUTPUT);
+  }
+
+  public static TagElement output(String text) {
+    return output().text(text);
   }
 
   public static TagElement output(IntoElement first, IntoElement... rest) {

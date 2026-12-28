@@ -11,10 +11,15 @@ A `PageDocument` body is any `DocumentContent`, portable or not. To mix portable
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.");
 var body =
-    DocumentElement.of(Elements.main().child(Elements.h1().text("Guide")))
-        .child(DocumentElement.of(Elements.p().text("Supported engines")).child(engine.reference()))
-        .child(Documents.deferred(Modal.of("Help").scopeId("help"), 10));
+    DocumentElement.of(
+        Elements.main(Elements.h1("Guide")),
+        DocumentElement.of(Elements.p("Supported engines"), engine.reference()),
+        Documents.deferred(Modal.of("Help").scopeId("help"), 10));
 ```
+
+Use `DocumentElement.of(host, first, second)` when the children are ready together. It has the same effect as `DocumentElement.of(host).children(first, second)`. For a collection or stream, use `.children(...)`.
+
+In Kotlin, `hosts.map(DocumentElement::of)` infers the one-argument overload. When storing the reference on its own, give it a type with `val wrap: (TagHost) -> DocumentElement = DocumentElement::of`.
 
 Configure the host and bind any refs before calling `DocumentElement.of(host)`. It captures the attributes, styles, refs and child list at that call. Existing child objects remain shared. Added document children follow them, and `Documents.late` still runs during expansion. Wrap the host again to include later edits. Passing a portable tag directly as a child keeps that tag until expansion.
 

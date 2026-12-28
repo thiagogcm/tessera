@@ -34,7 +34,8 @@ The first lookup compiles the four libraries with Maven. The browser profile sup
 
 ## Choose a parent and a backend
 
-- A portable parent accepts portable children. For an automatic outline, wrap the nearest host in `DocumentElement.of(...)` and add `TableOfContents` there. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
+- Use `div("Total")` or `output("42")` for escaped text. Pass elements to compose markup, as in `div(span("Total"), output("42"))`.
+- A portable parent accepts portable children. For an automatic outline, pass the outline alongside its host with `DocumentElement.of(host, outline)`. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
 - For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, wrap the button with `LiveElement.of(...)` and call `onClick`. Use `root.update(change)` when the change should trigger another render.
 - Use a part published by the component you are styling. For example, `ContentTabs.SELECTED_TAB` belongs to `ContentTabs`. The compiler rejects a `CodeBlock` part in that scope.
 - Keep the value returned by `withCategory` or `withDescription`. Each call creates a changed copy.

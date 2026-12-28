@@ -9,11 +9,6 @@ import org.jspecify.annotations.Nullable;
 public record Diagnostic(
     String rule, String message, String fix, Location location, @Nullable Location firstOccurrence)
     implements Serializable {
-  /// An error with a single location.
-  public Diagnostic(String rule, String message, String fix, Location location) {
-    this(rule, message, fix, location, null);
-  }
-
   /// Formats the rule, contextual locations, message and suggested correction.
   public String format() {
     var where = location.describe();

@@ -298,7 +298,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                   "callback-failure",
                   phase + " callback failed: " + failure.getMessage(),
                   "Correct the callback before expanding again.",
-                  context.location())));
+                  context.location(),
+                  null)));
       throw failure;
     }
   }

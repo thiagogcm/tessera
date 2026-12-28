@@ -385,5 +385,10 @@ class CssValueTest {
         .contains("text-overflow:ellipsis")
         .contains("filter:blur(2px)");
     assertThat(page.html()).contains("<filter>").contains("<feGaussianBlur>");
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.brightness(-0.1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.contrast(Double.NaN));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.saturate(-1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(-0.1));
+    assertThatIllegalArgumentException().isThrownBy(() -> CssFilter.grayscale(1.1));
   }
 }

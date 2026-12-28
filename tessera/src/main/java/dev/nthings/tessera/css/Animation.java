@@ -188,7 +188,7 @@ public final class Animation {
 
   /// Sets the wait before the first step of a timed sequence or a one-shot reveal.
   public Animation delay(CssDuration delay) {
-    requireDelay();
+    requireTimed("delay()");
     var first = steps.getFirst();
     var result = new ArrayList<>(steps);
     result.set(
@@ -204,23 +204,26 @@ public final class Animation {
     return new Animation(List.copyOf(result), timeline, range, axis, staggerMilliseconds);
   }
 
-  /// Repeats each step `count` times on a timed animation or one-shot reveal. Throws
-  /// IllegalArgumentException if `count` is below 1, or IllegalStateException on scroll timelines.
+  /// Repeats each step `count` times on a timed animation or one-shot reveal. On a sequence built
+  /// with [#then(Animation)], each step repeats independently rather than looping the sequence as a
+  /// unit. Throws IllegalArgumentException if `count` is below 1, or IllegalStateException on
+  /// scroll timelines.
   public Animation repeat(int count) {
     if (count < 1) {
       throw new IllegalArgumentException("repeat count must be >= 1: " + count);
     }
-    return iterations(Integer.toString(count));
+    return iterations(Integer.toString(count), "repeat()");
   }
 
-  /// Repeats each step indefinitely on a timed animation or one-shot reveal. Throws
-  /// IllegalStateException on scroll timelines.
+  /// Repeats each step indefinitely on a timed animation or one-shot reveal. On a sequence built
+  /// with [#then(Animation)], each step repeats independently rather than looping the sequence as a
+  /// unit. Throws IllegalStateException on scroll timelines.
   public Animation infinite() {
-    return iterations("infinite");
+    return iterations("infinite", "infinite()");
   }
 
-  private Animation iterations(String value) {
-    requireDelay();
+  private Animation iterations(String value, String feature) {
+    requireTimed(feature);
     return new Animation(
         steps.stream()
             .map(s ->
@@ -246,9 +249,10 @@ public final class Animation {
         staggerMilliseconds);
   }
 
-  private void requireDelay() {
+  private void requireTimed(String feature) {
     if (timeline != Timeline.TIME && timeline != Timeline.ONCE_IN_VIEW) {
-      throw new IllegalStateException("Scroll-driven animations use progress instead of delays");
+      throw new IllegalStateException(
+          feature + " requires a time-based animation or one-shot reveal");
     }
   }
 
@@ -281,7 +285,7 @@ public final class Animation {
     if (stepMilliseconds < 0) {
       throw new IllegalArgumentException("stepMilliseconds must be >= 0");
     }
-    requireDelay();
+    requireTimed("staggerBySiblingIndex()");
     return new Animation(steps, timeline, range, axis, stepMilliseconds);
   }
 
@@ -289,9 +293,11 @@ public final class Animation {
   /// holds the first frame until it starts and every end frame until the transition ends. Later
   /// steps fill backwards only on request, because that masks the earlier ones.
   Animation forSnapshot() {
-    if (timeline != Timeline.TIME || staggerMilliseconds != 0) {
+    if (timeline != Timeline.TIME
+        || staggerMilliseconds != 0
+        || steps.stream().anyMatch(s -> s.iterations.equals("infinite"))) {
       throw new IllegalArgumentException(
-          "A view transition snapshot requires a timed animation without a sibling stagger");
+          "A view transition snapshot requires a finite timed animation without a sibling stagger");
     }
     var held = new ArrayList<Step>();
     for (var step : steps) {

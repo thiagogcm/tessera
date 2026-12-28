@@ -254,7 +254,8 @@ interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF
     return gridRow(GridPlacement.span(rows));
   }
 
-  /// A grid with as many columns as fit, each at least `minColumnWidth` wide.
+  /// A responsive grid emitting `repeat(auto-fit, minmax(min(100%, <minColumnWidth>), 1fr))`: as
+  /// many columns as fit, each at least `minColumnWidth` wide without overflowing narrow containers.
   default SELF gridAutoFit(CssLength minColumnWidth) {
     return grid().gridColumns(TrackList.autoFit(minColumnWidth));
   }

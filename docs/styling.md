@@ -2,6 +2,8 @@
 
 Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. All styling APIs live in `dev.nthings.tessera.css` and produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
 
+Tip: run `just api <query>` (for example `just api "grid tracks"` or `just api "shadow token"`) to find typed setters and helpers before dropping down to `css(property, value)`.
+
 ## Set a theme
 
 Built-in components reference CSS custom properties defined by `Tokens`. Start from `Theme.defaults()` and retain the returned immutable `Theme` from each `with(...)` call:
@@ -18,7 +20,9 @@ var site = Compiler.forSite().withTheme(theme).compile(siteDefinition);
 var page = Compiler.forPage().withTheme(theme).compile(document);
 ```
 
-Each token accepts only values from its own category: color, length, duration, easing, font family, or number. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, then register them with `theme.with(brand, value)`.
+Each token accepts only values from its own category: color, length, duration, easing, font family, number, shadow, or image. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, `new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightStack, darkRing))`, or `new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad))`, then register them with `theme.with(token, value)`.
+
+Because CSS `light-dark()` supports only `<color>` values, `Theme` automatically emits dark-scheme overrides for `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` tokens under `:root[data-color-scheme=dark]` and `@media (prefers-color-scheme:dark)` (or resolves the active branch directly on single-scheme themes).
 
 Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names throw immediately rather than being rewritten.
 
@@ -122,16 +126,17 @@ Elements.div()
 
 | Need | Values and operations |
 | --- | --- |
+| Grid tracks | `TrackList`: `of`, `equal`, `autoFit` (emits `minmax(min(100%, min), 1fr)` so narrow containers never overflow), `subgrid`. `GridTrack`: `fr`, `flexible` (`minmax(0, 1fr)`), `minmax`, `minContent`, `maxContent`, `repeat`. `CssLength` implements `GridTrack`, including `auto()` |
 | Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
-| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)` |
+| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
 | Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
-| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
-| Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then` |
-| Images and shapes | `CssImage.linearGradient(...)` and `radialGradient(...)` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
-| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset`; `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
-| Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
-| Single-purpose helpers | Methods such as `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
+| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
+| Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
+| Images and shapes | `CssImage`: `linearGradient`, `radialGradient`, `conicGradient`, `url`, `solid`, `of`, `none`, `lightDark`, and `DesignToken.Image` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
+| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` (accepting `CssLength` or unitless `double` for `pathLength="1"`); `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
+| Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `TransformOrigin`, `FontStack.Generic.UI_SANS_SERIF`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
+| Single-purpose helpers | Methods such as `contents()`, `justifySelfStart`/`Center`/`End`/`Stretch()`, `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
 | Grouped typography | `Typography` composes reusable text styles |
 

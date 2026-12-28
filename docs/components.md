@@ -2,7 +2,7 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core` and `dev.nthings.tessera.components` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md).
+For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `just api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
@@ -77,7 +77,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
 `Scope.expand(ViewContext)` returns the scope's single `TagElement` host. Expansion stamps `data-scope` and `data-scope-id` directly onto that host without inserting an extra `<div>`. Author the exact HTML tag the parent content model expects, such as `<ul>` for a list scope or `<tr>` for a table row. Place nested scopes inside the host; each keeps its own markers, and outer scope styles stop at nested scopes.
 
-- `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. Override it on anonymous implementations to avoid `unstable-scope-name`.
+- `scopeName()` defaults to the kebab-cased class name (such as `metric-card`) and drives `data-scope` and CSS scoping. The compiler appends a content hash suffix to `data-scope` (such as `metric-card-<hash>`), so target `data-scope-id` (or `[data-scope^="metric-card-"]`) in tests and selectors. Override `scopeName()` on anonymous implementations to avoid `unstable-scope-name`.
 - `scopeId()` names an instance inside its enclosing scope. The default (`null`) generates `<scopeName>-<n>` in encounter order. Supply an explicit ID when links must stay stable or when the scope contains [keyed items](#key-list-items-that-move).
 - `ViewContext.state(StateKey)` stores state for one expansion (one compiled page or one attempted browser render; a rejected render discards it). Keep expansion free of shared mutable application state because site compilation expands routes concurrently, and never retain the context for asynchronous work.
 - `ViewContext.report(rule, message, fix)` records a located diagnostic that fails the expansion.

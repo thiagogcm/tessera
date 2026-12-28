@@ -53,7 +53,8 @@ final class SiteValidator {
                     + location.route()
                     + "' must appear on at least two distinct routes site-wide to enable cross-document morphing.",
                 "Use the same key on the corresponding element of another route, or remove this transition key.",
-                location));
+                location,
+                null));
       }
     }
   }
@@ -70,7 +71,8 @@ final class SiteValidator {
                     "Invalid redirect from " + from + " to " + to,
                     "Target a published page, asset or dynamic endpoint directly."
                         + Spelling.hint("path", to, paths.claimed()),
-                    Location.ROOT));
+                    Location.ROOT,
+                    null));
           }
         });
   }
@@ -94,7 +96,8 @@ final class SiteValidator {
                   "not-found-relative-link",
                   "The not-found page links to \"" + href + "\" relative to its own URL",
                   "Start the link with / so it resolves from any URL the host serves the page at.",
-                  location));
+                  location,
+                  null));
           continue;
         }
         var local = page.address().resolvePath(reference).orElse(null);
@@ -113,7 +116,8 @@ final class SiteValidator {
                       + "\"",
                   "Register the destination route or asset, or correct the URL relative to this page's published URL."
                       + Spelling.hint("path", path, paths.claimed()),
-                  location));
+                  location,
+                  null));
           continue;
         }
         var target = paths.route(path);
@@ -136,7 +140,8 @@ final class SiteValidator {
                   "Correct the fragment or add the matching ID to the destination page."
                       + Spelling.hint(
                           "ID", fragment, Objects.requireNonNull(idsByRoute.get(target))),
-                  location));
+                  location,
+                  null));
         }
       }
     }
@@ -197,7 +202,8 @@ final class SiteValidator {
               "invalid-url",
               source + " loads \"" + url + "\", which is not a valid URI: " + invalid.getReason(),
               "Correct the URL syntax and percent-encode spaces and literal percent signs.",
-              location.get()));
+              location.get(),
+              null));
     }
     return address
         .resolvePath(reference)
@@ -209,7 +215,8 @@ final class SiteValidator {
                 source + " loads unregistered image \"" + url + "\"",
                 "Register the image as a site asset, or correct the URL passed to CssImage.url."
                     + Spelling.hint("path", path, paths.claimed()),
-                location.get()));
+                location.get(),
+                null));
   }
 
   /// The first element of `page` that `rule` styles directly or as the root of its scope, or the

@@ -152,7 +152,8 @@ public final class OutputPaths {
             claim.host() || existing.host() ? "host-route-conflict" : "file-path-collision",
             claim.label() + " takes " + path + " from " + existing.label(),
             "Give each page, file, endpoint and redirect its own path.",
-            route != null ? claim.location() : existing.location()));
+            route != null ? claim.location() : existing.location(),
+            null));
   }
 
   private void report(Claim claim, String message) {
@@ -161,6 +162,7 @@ public final class OutputPaths {
             "file-path-collision",
             message,
             "Move one of these outputs to another path.",
-            claim.location()));
+            claim.location(),
+            null));
   }
 }

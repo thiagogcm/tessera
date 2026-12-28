@@ -157,11 +157,13 @@ public final class PageCompiler {
 
   static Diagnostic locate(
       Diagnostic diagnostic, PageDocument document, @Nullable PageAddress address) {
+    var first = diagnostic.firstOccurrence();
     return new Diagnostic(
         diagnostic.rule(),
         diagnostic.message(),
         diagnostic.fix(),
-        locate(diagnostic.location(), document, address));
+        locate(diagnostic.location(), document, address),
+        first == null ? null : locate(first, document, address));
   }
 
   private static void validateMounts(

@@ -350,9 +350,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     String domId = null;
     var refs = element.refs;
     if (!refs.isEmpty()) {
-      domId = state.bind(refs, context.idScope(), location);
+      location = state.bind(refs, context.idScope(), location);
+      domId = Objects.requireNonNull(location.domId());
       attrs.put("id", domId);
-      location = ViewState.withDomId(location, domId);
     }
     validateNamespace(tagName, context.namespace(), location);
 

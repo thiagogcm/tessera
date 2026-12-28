@@ -143,7 +143,8 @@ public final class OutputPaths {
               "duplicate-route",
               "Route path \"" + route.path() + "\" is declared more than once",
               "Give each route a distinct path, or remove the duplicate route.",
-              claim.location()));
+              claim.location(),
+              existing.location()));
       return;
     }
     diagnostics.add(

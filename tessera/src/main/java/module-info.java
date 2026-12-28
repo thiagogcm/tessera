@@ -18,6 +18,10 @@ module dev.nthings.tessera {
   exports dev.nthings.tessera.internal.css to
       dev.nthings.tessera.compiler,
       dev.nthings.tessera.wasm;
+  exports dev.nthings.tessera.internal.diagnostic to
+      dev.nthings.tessera.compiler,
+      dev.nthings.tessera.markdown,
+      dev.nthings.tessera.wasm;
   exports dev.nthings.tessera.internal.foundation to
       dev.nthings.tessera.compiler;
   exports dev.nthings.tessera.internal.view to

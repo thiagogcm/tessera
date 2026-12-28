@@ -7,6 +7,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.FragmentElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewKey;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Registration;
 import java.util.List;
 import java.util.Map;

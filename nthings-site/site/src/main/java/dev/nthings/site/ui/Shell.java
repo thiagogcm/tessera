@@ -6,8 +6,6 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SeoMetadata;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
@@ -21,6 +19,8 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.SocialMeta;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.SeoMetadata;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -91,10 +91,12 @@ public final class Shell {
                 new TitleBlock(title.isEmpty() ? "Front page" : title.replace(" | ", ", "), source),
                 Documents.deferred(search, 10));
     var social =
-        SocialMeta.of(title.isEmpty() ? NAME : title).siteName(NAME).description(description);
+        SocialMeta.of(title.isEmpty() ? NAME : title)
+            .withSiteName(NAME)
+            .withDescription(description);
     return PageDocument.of(title.isEmpty() ? NAME : title + " | " + NAME, root)
         .withDescription(description)
-        .withSeo(SeoMetadata.defaults().social(social));
+        .withSeo(SeoMetadata.defaults().withSocial(social));
   }
 
   /// The name as the logo writes it: `n::things`.

@@ -19,6 +19,9 @@ import dev.nthings.adf4j.result.ParseResult;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.Wiring;
+import dev.nthings.tessera.browser.FetchResult;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
@@ -30,9 +33,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.wasm.FetchResult;
-import dev.nthings.tessera.wasm.LiveContent;
-import dev.nthings.tessera.wasm.LiveContext;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -84,7 +84,7 @@ public final class AdfBench {
     var root = live.root();
     if (context == null) {
       // On a phone the drawer opens over the document, so the bench moves up to make room for both.
-      root.host().afterRender(() -> root.host().scrollIntoView(BenchFrame.STATE));
+      root.services().afterRender(() -> root.services().scrollIntoView(BenchFrame.STATE));
     }
     context = live;
     return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status())));
@@ -125,7 +125,7 @@ public final class AdfBench {
     collect(document, "", pointers);
     var at = pointers.indexOf(selected);
     select(pointers.get(Math.clamp((long) at + step, 0, pointers.size() - 1)));
-    var host = live.root().host();
+    var host = live.root().services();
     host.afterRender(() -> host.scrollIntoView(AdfSheet.SELECTED));
   }
 
@@ -147,7 +147,7 @@ public final class AdfBench {
     }
     notice = "Loading the page\u2026";
     live.root()
-        .host()
+        .services()
         .fetchText(
             ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
             result -> {
@@ -178,7 +178,7 @@ public final class AdfBench {
 
   private void copy(String form, String text) {
     if (context != null) {
-      context.root().host().copyText(text, () -> copied = form, reason -> notice = reason);
+      context.root().services().copyText(text, () -> copied = form, reason -> notice = reason);
     }
   }
 

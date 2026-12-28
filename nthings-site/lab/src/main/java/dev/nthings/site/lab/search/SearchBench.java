@@ -15,6 +15,10 @@ import dev.nthings.site.lab.search.Answer.Hit;
 import dev.nthings.site.lab.search.Answer.Piece;
 import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
+import dev.nthings.tessera.browser.BrowserServices;
+import dev.nthings.tessera.browser.FetchResult;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.ElementRef;
@@ -25,10 +29,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.wasm.FetchResult;
-import dev.nthings.tessera.wasm.Host;
-import dev.nthings.tessera.wasm.LiveContent;
-import dev.nthings.tessera.wasm.LiveContext;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -84,8 +84,8 @@ public final class SearchBench {
   LiveContent view(LiveContext live) {
     var root = live.root();
     if (context == null) {
-      root.host().afterRender(() -> root.host().scrollIntoView(BenchFrame.STATE));
-      load(root.host());
+      root.services().afterRender(() -> root.services().scrollIntoView(BenchFrame.STATE));
+      load(root.services());
     }
     context = live;
     return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status())));
@@ -93,7 +93,7 @@ public final class SearchBench {
 
   // --- State --------------------------------------------------------------------------------
 
-  private void load(Host host) {
+  private void load(BrowserServices host) {
     host.fetchBytes(
         INDEX,
         result -> {
@@ -551,7 +551,7 @@ public final class SearchBench {
               s ->
                   s.textColor(Tokens.TEXT_PRIMARY)
                       .textDecorationNone()
-                      .on(State.HOVER, h -> h.textDecorationUnderline(CssLength.em(0.15))))
+                      .on(State.HOVER, h -> h.underlineOffset(CssLength.em(0.15))))
           .select(
               ":scope .text",
               s ->

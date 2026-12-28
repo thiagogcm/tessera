@@ -26,8 +26,6 @@ import dev.nthings.site.ui.Section;
 import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
-import dev.nthings.tessera.compiler.SearchMetadata;
-import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.components.DocPager;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Link;
@@ -42,6 +40,8 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.Fence;
 import dev.nthings.tessera.markdown.Markdown;
+import dev.nthings.tessera.site.SearchMetadata;
+import dev.nthings.tessera.site.SiteRoute;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -222,8 +222,8 @@ final class Pages {
 
   private static SearchMetadata search(
       String title, String category, @Nullable String description) {
-    var search = SearchMetadata.of(title).category(category);
-    return description == null ? search : search.description(description);
+    var search = SearchMetadata.of(title).withCategory(category);
+    return description == null ? search : search.withDescription(description);
   }
 
   private static TagElement opening(String title, @Nullable String lead) {

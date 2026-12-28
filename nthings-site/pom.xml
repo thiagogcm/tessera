@@ -50,7 +50,7 @@
             </dependency>
             <dependency>
                 <groupId>dev.nthings</groupId>
-                <artifactId>tessera-wasm</artifactId>
+                <artifactId>tessera-browser</artifactId>
                 <version>${tessera.version}</version>
             </dependency>
             <dependency>

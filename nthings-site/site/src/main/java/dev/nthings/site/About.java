@@ -6,10 +6,10 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import dev.nthings.site.ui.Article;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
-import dev.nthings.tessera.compiler.SearchMetadata;
-import dev.nthings.tessera.compiler.SiteRoute;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.markdown.Markdown;
+import dev.nthings.tessera.site.SearchMetadata;
+import dev.nthings.tessera.site.SiteRoute;
 
 /// The page about the author, written in Markdown.
 final class About {
@@ -29,6 +29,6 @@ final class About {
     return SiteRoute.of(
             "/about/",
             shell.page("/about/", "About", description, new Reading(title, null, body, null)))
-        .withSearch(SearchMetadata.of("About").category("Pages").description(description));
+        .withSearch(SearchMetadata.of("About").withCategory("Pages").withDescription(description));
   }
 }

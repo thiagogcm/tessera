@@ -5,7 +5,7 @@ import dev.nthings.site.content.Project;
 import dev.nthings.site.lab.adf.JsonText;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.lab.search.Entry.Kind;
-import dev.nthings.tessera.compiler.CompiledSite;
+import dev.nthings.tessera.site.CompiledSite;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

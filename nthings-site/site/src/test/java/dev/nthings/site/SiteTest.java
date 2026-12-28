@@ -7,8 +7,8 @@ import dev.nthings.site.content.Library;
 import dev.nthings.site.lab.search.Entry;
 import dev.nthings.site.lab.search.Entry.Kind;
 import dev.nthings.site.ui.Trial;
-import dev.nthings.tessera.compiler.CompiledSite;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -220,7 +220,7 @@ class SiteTest {
     assertThat(example.select(".api a").eachAttr("href"))
         .containsExactly("/projects/otlp4j/types/#Gate");
     assertThat(example.select("pre button, pre .api")).isEmpty();
-    assertThat(example.select("[data-search-ignore] button[hidden]").eachText())
+    assertThat(example.select("[data-tessera-code-controls] button").eachText())
         .containsExactly("Wrap", "Copy");
   }
 

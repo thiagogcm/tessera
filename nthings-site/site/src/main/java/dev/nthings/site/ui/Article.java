@@ -95,6 +95,6 @@ public record Article(DocumentContent text) implements DocumentScope {
 
   @Override
   public DocumentElement expand(DocumentContext context) {
-    return DocumentElement.of(div()).child(text);
+    return DocumentElement.of(div(), text);
   }
 }

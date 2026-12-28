@@ -14,6 +14,9 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.Station.Wire;
+import dev.nthings.tessera.browser.BlockingTask;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.IntoElement;
@@ -24,9 +27,6 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.TextAlign;
-import dev.nthings.tessera.wasm.BlockingTask;
-import dev.nthings.tessera.wasm.LiveContent;
-import dev.nthings.tessera.wasm.LiveContext;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -123,7 +123,7 @@ public final class OtlpBench {
     var root = live.root();
     if (context == null) {
       context = live;
-      root.host().thread(this::trade);
+      root.services().thread(this::trade);
     }
     var counts = station.counts();
     var status = counts.sent() + " traces with " + counts.spans() + " spans sent";
@@ -183,7 +183,7 @@ public final class OtlpBench {
     var live = context;
     if (live != null && !refreshing) {
       refreshing = true;
-      live.root().host().timeout(REFRESH, () -> refreshing = false);
+      live.root().services().timeout(REFRESH, () -> refreshing = false);
     }
   }
 

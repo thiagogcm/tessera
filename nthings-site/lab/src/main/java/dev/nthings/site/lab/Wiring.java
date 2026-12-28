@@ -1,12 +1,12 @@
 package dev.nthings.site.lab;
 
+import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.Live;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.wasm.BrowserRoot;
-import dev.nthings.tessera.wasm.Events;
-import dev.nthings.tessera.wasm.Live;
-import dev.nthings.tessera.wasm.LiveContent;
-import dev.nthings.tessera.wasm.LiveElement;
 import java.util.function.Consumer;
 import java.util.function.Function;
 

@@ -15,7 +15,7 @@
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>
-            <artifactId>tessera-wasm</artifactId>
+            <artifactId>tessera-browser</artifactId>
         </dependency>
         <dependency>
             <groupId>dev.nthings</groupId>

@@ -251,9 +251,9 @@ public record Reading(
                     .boolAttr("data-follow")
                     .boolAttr("data-search-ignore"))
             .child(Contents.of());
-    return DocumentElement.of(div())
-        .children(
-            ScrollProgressBar.of().thickness(px(3)).color(Look.SIGNAL_LINE),
-            frame.children(outline, main));
+    return DocumentElement.of(
+        div(),
+        ScrollProgressBar.of().thickness(px(3)).color(Look.SIGNAL_LINE),
+        frame.children(outline, main));
   }
 }

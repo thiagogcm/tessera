@@ -79,6 +79,9 @@ class PublishedIT {
       page.navigate(base + "/projects/otlp4j/transport/");
       for (int width : new int[] {390, 980, 1440, 390}) {
         page.setViewportSize(width, 844);
+        // ResizeObserver syncs each disclosure after the container query changes.
+        assertThat(page.locator("details.index[open]")).hasCount(width == 390 ? 0 : 1);
+        assertThat(page.locator("details.outline[open]")).hasCount(width == 1440 ? 1 : 0);
         var index = page.locator(".frame.indexed > .index").boundingBox();
         var contents = page.locator(".frame.indexed > .contents").boundingBox();
         var text = page.locator(".frame.indexed > .text").boundingBox();
@@ -120,10 +123,22 @@ class PublishedIT {
       assertThat(outline.locator("a").first()).isHidden();
 
       var example = page.locator("[data-example]:has(.api)").first();
-      var wrap = example.locator("[data-wrap]");
+      var wrap = example.locator("[data-code-wrap]");
       wrap.click();
       assertThat(wrap).hasAttribute("aria-pressed", "true");
       assertThat(example.locator(".code-line").first()).hasCSS("white-space", "pre-wrap");
+      page.evaluate(
+          """
+          () => {
+            Object.defineProperty(navigator, "clipboard", {
+              value: { writeText: async text => { window.copied = text; } }
+            });
+          }
+          """);
+      example.locator("[data-tessera-copy]").press("Enter");
+      assertThat(example.locator("[data-tessera-copy-status]")).hasText("Copied");
+      assertThat(page.evaluate("window.copied"))
+          .isEqualTo(String.join("\n", example.locator(".code-line").allTextContents()));
       example.locator(".api a").first().click();
       assertThat(page.locator("[data-types] details[open] .open:target")).isVisible();
 

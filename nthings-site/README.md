@@ -13,7 +13,7 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 Install Tessera first, from the root of its repository:
 
 ```sh
-./mvnw -Pwasm -pl tessera,tessera-compiler,tessera-markdown,tessera-wasm install
+./mvnw -Pwasm -pl tessera,tessera-compiler,tessera-markdown,tessera-browser install
 ```
 
 Then adf4j and otlp4j, each from the root of its repository. The bench of otlp4j needs a sampler that divides what is too large for the queue after it, and a test fails without one:

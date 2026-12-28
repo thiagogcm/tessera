@@ -1,0 +1,74 @@
+package dev.nthings.tessera.visualization;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.util.List;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+class ScaleTest {
+  @Test
+  void labelsUseTheSameProjectionAsPicking() {
+    var scale = new LinearScale(-20, 60);
+    assertThat(scale.valueAt(.25)).isZero();
+    assertThat(scale.fraction(100)).isOne();
+    assertThat(scale.ticks(4, x -> x + "°").get(1)).isEqualTo(new Tick<>(0.0, .25, "0.0°"));
+    assertThat(scale.valueAt(-2)).isEqualTo(-20);
+    assertThatIllegalArgumentException().isThrownBy(() -> scale.valueAt(Double.NaN));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new LinearScale(-Double.MAX_VALUE, Double.MAX_VALUE));
+    assertThatIllegalArgumentException().isThrownBy(() -> scale.ticks(1001, String::valueOf));
+    assertThatIllegalArgumentException().isThrownBy(() -> new Tick<>(1, Double.NaN, ""));
+  }
+
+  @Test
+  void shortWindowsAndExtremeEpochsStayExact() {
+    var window = new TimeWindow(Long.MAX_VALUE - 2, Long.MAX_VALUE);
+    assertThat(window.ticks(6, String::valueOf))
+        .extracting(Tick::value)
+        .containsExactly(window.start(), window.start() + 1, window.end());
+    var wide = new TimeWindow(Long.MIN_VALUE, -1);
+    assertThat(wide.ticks(1000, String::valueOf))
+        .hasSize(1001)
+        .last()
+        .isEqualTo(new Tick<>(-1L, 1, "-1"));
+    assertThatIllegalArgumentException().isThrownBy(() -> wide.ticks(0, String::valueOf));
+  }
+
+  @Test
+  void categoriesRoundTripAtEdgesAndCenters() {
+    var keys = IntStream.range(0, 97).boxed().toList();
+    var bands = new BandScale<>(keys);
+    for (int key : keys) {
+      assertThat(bands.keyAt(bands.start(key))).contains(key);
+      assertThat(bands.keyAt(bands.center(key))).contains(key);
+    }
+    assertThat(bands.keyAt(1)).contains(96);
+    assertThat(bands.keyAt(-.01)).isEmpty();
+    assertThat(bands.ticks(Object::toString).get(48).label()).isEqualTo("48");
+    assertThatIllegalArgumentException().isThrownBy(() -> bands.start(97));
+    assertThatIllegalArgumentException().isThrownBy(() -> new BandScale<>(List.of()));
+    assertThatIllegalArgumentException().isThrownBy(() -> new BandScale<>(List.of("x", "x")));
+  }
+
+  @Test
+  void navigationIsBoundedAndHonorsThePivot() {
+    var full = TimeViewport.full(new TimeWindow(-20, 80));
+    var detail = full.zoom(2, .2);
+    assertThat(detail.window()).isEqualTo(new TimeWindow(-10, 40));
+    assertThat(detail.zoom(.5, .2)).isEqualTo(full);
+    assertThat(detail.pan(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-20, 30));
+    assertThat(detail.pan(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(30, 80));
+    assertThat(detail.brush(200, 50).window()).isEqualTo(new TimeWindow(50, 80));
+    assertThat(detail.brush(70, 70)).isEqualTo(detail);
+    assertThat(detail.reset()).isEqualTo(full);
+    assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(0, .2));
+    assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(1, Double.NaN));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> new TimeViewport(detail.window(), full.domain()));
+    var extreme = TimeViewport.full(new TimeWindow(Long.MIN_VALUE, -1));
+    assertThat(extreme.zoom(1, .4)).isEqualTo(extreme);
+    assertThat(extreme.zoom(Double.MAX_VALUE, 1).window()).isEqualTo(new TimeWindow(-2, -1));
+  }
+}

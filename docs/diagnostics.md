@@ -34,6 +34,12 @@ Compilation failed with 1 error:
 | `message()` | What failed validation |
 | `fix()` | Actionable correction |
 | `location()` | Optional route, page title, component path, element tag, DOM ID, and source position |
+| `firstOccurrence()` | Earlier declaration for a duplicate, or `null` when unavailable |
+
+For duplicate DOM IDs, reference bindings, sibling keys, transition names and site routes,
+`location()` still points at the later declaration. Use `firstOccurrence()` to navigate back
+to the original. Enable [Java source tracking](#trace-elements-to-java-source) while building
+the content to include file positions. Formatted output shows both locations when they differ.
 
 Standalone pages omit routes from locations, and site-level file collisions and theme diagnostics omit both route and page. Deferred, head, and document-end content retains the component path that registered it.
 

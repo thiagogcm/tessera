@@ -12,7 +12,10 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.TransitionKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.inspect.PageTree;
@@ -22,6 +25,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.RenderedPage;
+import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +63,79 @@ class SourceTrackingTest {
     assertThat(page.elements("[data-src]"))
         .isNotEmpty()
         .allSatisfy(element -> assertThat(element.attr("data-src")).startsWith(THIS_FILE + ":"));
+  }
+
+  @Test
+  void bothEndsOfAConflictHavePageAndSourceContext() {
+    var document =
+        SourceTracking.run(
+            true,
+            () -> {
+              var first =
+                  div().id(ElementRef.page("title")).transitionKey(TransitionKey.of("hero", "a"));
+              var second =
+                  p("Two")
+                      .id(ElementRef.page("title"))
+                      .transitionKey(TransitionKey.of("hero", "b"));
+              var third = p("Three").id(ElementRef.page("title"));
+              return PageDocument.of("Guide", main(first, second, third));
+            });
+    var site = SiteDefinition.of(SiteRoute.of("/guide", document));
+    var failure =
+        catchThrowableOfType(CompilationException.class, () -> Compiler.forSite().compile(site));
+    assertThat(failure.diagnostics())
+        .extracting(Diagnostic::rule)
+        .containsExactlyInAnyOrder("duplicate-id", "duplicate-transition-key", "duplicate-id");
+    var original = failure.diagnostics().getFirst().firstOccurrence();
+    assertThat(failure.diagnostics())
+        .allSatisfy(issue -> {
+          var first = Objects.requireNonNull(issue.firstOccurrence());
+          assertThat(first).isEqualTo(original);
+          assertThat(first.tag()).isEqualTo("div");
+          assertThat(first.route()).isEqualTo("/guide");
+          assertThat(first.page()).isEqualTo("Guide");
+          assertThat(first.domId()).isEqualTo("title");
+          assertThat(issue.location().tag()).isEqualTo("p");
+          assertThat(first.source()).isNotNull().isNotEqualTo(issue.location().source());
+          assertThat(issue.format())
+              .containsSubsequence(issue.location().describe(), first.describe(), issue.fix());
+        });
+  }
+
+  @Test
+  void reportsBothKeyedSiblingsAndBothBindingsOfAReference() {
+    var ref = ElementRef.page("shared");
+    var document =
+        SourceTracking.run(
+            true,
+            () ->
+                PageDocument.of(
+                    "Test", main(div().key("a"), p("B").key("a"), div().id(ref), p("C").id(ref))));
+    var failure =
+        catchThrowableOfType(
+            CompilationException.class, () -> Compiler.forPage().compile(document));
+    assertThat(failure.diagnostics())
+        .extracting(Diagnostic::rule)
+        .containsExactlyInAnyOrder("duplicate-key", "duplicate-reference-binding");
+    assertThat(failure.diagnostics())
+        .allSatisfy(issue -> {
+          assertThat(Objects.requireNonNull(issue.firstOccurrence()).tag()).isEqualTo("div");
+          assertThat(issue.location().tag()).isEqualTo("p");
+        });
+  }
+
+  @Test
+  void duplicateRoutesPointToBothPageTitles() {
+    var site =
+        SiteDefinition.of(
+            SiteRoute.of("/guide", PageDocument.of("First", main())),
+            SiteRoute.of("/guide/", PageDocument.of("Second", main())));
+    var failure =
+        catchThrowableOfType(CompilationException.class, () -> Compiler.forSite().compile(site));
+    var issue = failure.diagnostics().getFirst();
+    assertThat(issue.rule()).isEqualTo("duplicate-route");
+    assertThat(issue.location().page()).isEqualTo("Second");
+    assertThat(Objects.requireNonNull(issue.firstOccurrence()).page()).isEqualTo("First");
   }
 
   @Test

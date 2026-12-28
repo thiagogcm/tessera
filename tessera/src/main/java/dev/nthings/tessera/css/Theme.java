@@ -101,7 +101,8 @@ public final class Theme {
     style.use(this);
     style.colorScheme(colorScheme);
     entries.forEach(
-        (name, entry) -> style.customProperty(CustomProperty.named(name), entry.value()));
+        (name, entry) ->
+            style.customProperty(CustomProperty.named(name), resolveValue(entry.value())));
   }
 
   /// The value this theme gives the token named `name`, or null if it does not define one.
@@ -111,11 +112,36 @@ public final class Theme {
   }
 
   /// The `--name:value` declarations, in theme order. Token names were validated when the tokens
-  /// were constructed.
+  /// were constructed. Non-color light/dark pairs emit their active scheme branch (or their light
+  /// branch when [#colorScheme()] is [ColorScheme#LIGHT_DARK], paired with [#darkDeclarations()]).
   List<String> declarations() {
     return entries.values().stream()
-        .map(entry -> "--" + entry.token().name() + ":" + entry.value().toCss())
+        .map(entry -> "--" + entry.token().name() + ":" + resolveValue(entry.value()).toCss())
         .toList();
+  }
+
+  /// Dark-mode overrides for non-color `lightDark(...)` tokens when [#colorScheme()] is
+  /// [ColorScheme#LIGHT_DARK]. Empty when the theme has no such tokens or is locked to one scheme.
+  List<String> darkDeclarations() {
+    if (colorScheme != ColorScheme.LIGHT_DARK) {
+      return List.of();
+    }
+    return entries.values().stream()
+        .filter(entry -> entry.value() instanceof SchemeValue)
+        .map(
+            entry ->
+                "--"
+                    + entry.token().name()
+                    + ":"
+                    + ((SchemeValue) entry.value()).darkValue().toCss())
+        .toList();
+  }
+
+  private CssValue resolveValue(CssValue value) {
+    if (value instanceof SchemeValue schemeValue) {
+      return colorScheme == ColorScheme.DARK ? schemeValue.darkValue() : schemeValue.lightValue();
+    }
+    return value;
   }
 
   /// The root theme for inspection, before serializing the custom properties.
@@ -124,7 +150,10 @@ public final class Theme {
         entries.values().stream()
             .map(entry ->
                 new StyleRule.Declaration(
-                    "--" + entry.token().name(), entry.value().toCss(), null, List.of()))
+                    "--" + entry.token().name(),
+                    resolveValue(entry.value()).toCss(),
+                    null,
+                    List.of()))
             .toList();
     return new StyleRule(List.of(), values, null);
   }
@@ -133,12 +162,14 @@ public final class Theme {
   public boolean equals(@Nullable Object other) {
     return other instanceof Theme theme
         && theme.colorScheme == colorScheme
-        && theme.declarations().equals(declarations());
+        && theme.declarations().equals(declarations())
+        && theme.darkDeclarations().equals(darkDeclarations());
   }
 
   @Override
   public int hashCode() {
-    return 31 * colorScheme.hashCode() + declarations().hashCode();
+    return 31 * (31 * colorScheme.hashCode() + declarations().hashCode())
+        + darkDeclarations().hashCode();
   }
 
   @Override

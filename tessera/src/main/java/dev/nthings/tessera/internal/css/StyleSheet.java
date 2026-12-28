@@ -263,7 +263,9 @@ public final class StyleSheet {
         .append(rulesIn(BASE))
         .append("}\n@layer theme{:root{")
         .append(tokenDeclarations(theme))
-        .append("}}\n")
+        .append("}")
+        .append(darkThemeRules(":root", theme))
+        .append("}\n")
         .append(rulesIn(null));
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       var registered = rulesIn(layer);
@@ -294,16 +296,12 @@ public final class StyleSheet {
   public static List<String> embeddedBaseRules(Theme theme) {
     var host = "[" + ROOT_ATTRIBUTE + "]";
     var declarations = tokenDeclarations(theme);
+    var dark = darkTokenDeclarations(theme);
+    var selector = "[" + THEME_ATTRIBUTE + "=\"" + themeKey(declarations, dark) + "\"]";
     return List.of(
         "@layer reset{" + resetRules(host, theme.colorScheme()) + "}",
         "@layer base{" + baseRules(host) + "}",
-        "@layer theme{["
-            + THEME_ATTRIBUTE
-            + "=\""
-            + themeKey(declarations)
-            + "\"]{"
-            + declarations
-            + "}}");
+        "@layer theme{" + selector + "{" + declarations + "}" + darkThemeRules(selector, dark) + "}");
   }
 
   /// Backend-facing: the rules registered here, for a root embedded with
@@ -369,14 +367,48 @@ public final class StyleSheet {
   /// Backend-facing: a content-addressed key of `theme`'s values, the [#THEME_ATTRIBUTE] value of
   /// an embedded host. Equal themes have equal keys.
   public static String themeKey(Theme theme) {
-    return themeKey(tokenDeclarations(theme));
+    return themeKey(tokenDeclarations(theme), darkTokenDeclarations(theme));
   }
 
-  private static String themeKey(String declarations) {
-    return "t-" + Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, declarations));
+  private static String themeKey(String declarations, String darkDeclarations) {
+    var hash = Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, declarations);
+    if (!darkDeclarations.isEmpty()) {
+      hash = Fnv1a64.updateChars(Fnv1a64.updateByte(hash, (byte) 0), darkDeclarations);
+    }
+    return "t-" + Fnv1a64.toBase36Hash(hash);
   }
 
   private static String tokenDeclarations(Theme theme) {
     return CssAccess.get().tokens(theme);
+  }
+
+  private static String darkTokenDeclarations(Theme theme) {
+    return CssAccess.get().darkTokens(theme);
+  }
+
+  private static String darkThemeRules(String target, Theme theme) {
+    return darkThemeRules(target, darkTokenDeclarations(theme));
+  }
+
+  private static String darkThemeRules(String target, String dark) {
+    if (dark.isEmpty()) {
+      return "";
+    }
+    if (target.equals(":root")) {
+      return ":root[data-color-scheme=dark]{"
+          + dark
+          + "}@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){"
+          + dark
+          + "}}";
+    }
+    return ":root[data-color-scheme=dark] "
+        + target
+        + "{"
+        + dark
+        + "}@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]) "
+        + target
+        + "{"
+        + dark
+        + "}}";
   }
 }

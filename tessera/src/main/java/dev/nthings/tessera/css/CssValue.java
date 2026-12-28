@@ -11,7 +11,7 @@ public sealed interface CssValue
         CssNumber,
         CssDuration,
         Easing,
-        Shadow,
+        CssShadow,
         Border,
         Background,
         ImageLayer,

@@ -15,20 +15,44 @@ import static dev.nthings.tessera.css.CssLength.px;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalSeries;
 import dev.nthings.tessera.visualization.TimeWindow;
+import java.util.Comparator;
 import java.util.List;
 
 /// Portable fixture and presentation shared by the document and each live instance.
 final class Checkout {
+  private static final Container CHART = Container.named("trace", Container.Type.INLINE_SIZE);
+  private static final TrackList COLUMNS = TrackList.of(pct(35), GridTrack.fr(1), px(64));
+
+  private final String context;
+
+  Checkout(String host) {
+    context =
+        switch (host) {
+          case "first" -> " · first range";
+          case "second" -> " · second range";
+          default -> "";
+        };
+  }
+
+  String label(String name) {
+    return name + context;
+  }
+
   enum Service {
     CHECKOUT("Checkout", 0x65e2cf),
     STOCK("Stock", 0xffc275),
@@ -113,9 +137,10 @@ final class Checkout {
 
   TagElement panel() {
     return Elements.section()
-        .ariaLabel("Request timing")
+        .ariaLabel(label("Request timing"))
+        .container(CHART)
         .maxInlineSize(px(940))
-        .mx(dev.nthings.tessera.css.CssLength.auto())
+        .mx(CssLength.auto())
         .fontFamily(FontStack.Generic.SYSTEM_UI)
         .tabularNums()
         .bg(srgb(0x101c2b))
@@ -129,23 +154,102 @@ final class Checkout {
         .child(h2("POST /checkout · 160 ms").my(px(8)));
   }
 
+  // Each cross-service parent edge is one call. The client and server intervals
+  // are two observations of that call. Counts always refer to the complete trace.
+  TagElement services(String selected) {
+    var active = trace.find(selected).map(row -> row.value().service());
+    var links =
+        Elements.nav()
+            .ariaLabel(label("Calls in this trace"))
+            .flex()
+            .flexWrap()
+            .gap(px(8))
+            .my(px(12));
+    for (var service : Service.values()) {
+      var entries =
+          trace.rows().stream()
+              .filter(row -> row.value().service() == service)
+              .filter(row ->
+                  trace
+                      .find(row.value().parent())
+                      .map(parent -> parent.value().service() != service)
+                      .orElse(true))
+              .toList();
+      if (entries.isEmpty()) {
+        continue;
+      }
+      var first = entries.getFirst().value();
+      var origin =
+          trace
+              .find(first.parent())
+              .map(parent -> parent.value().service().name + " → ")
+              .orElse("");
+      var link =
+          a(first.detail(), origin + service.name + " · " + entries.size())
+              .rounded(px(8))
+              .p(px(8))
+              .border(Border.hairline(service.color))
+              .textColor(service.color)
+              .on(
+                  State.CURRENT,
+                  s -> s.bg(service.color).textColor(srgb(0x101c2b)).fontWeight(700));
+      if (active.filter(service::equals).isPresent()) {
+        link.ariaCurrent(AriaCurrent.TRUE);
+      }
+      links.child(link);
+    }
+    return links;
+  }
+
   TagElement rows(TimeWindow window, String selected, boolean longest) {
-    var list = div().ariaLabel("Span durations").role(dev.nthings.tessera.core.Role.LIST);
+    var list = div().ariaLabel(label("Span durations")).role(Role.LIST);
     var rows = trace.rows().stream();
     if (longest) {
       rows =
-          rows.sorted(
-              java.util.Comparator.comparingLong((Interval<Span> row) -> row.duration())
-                  .reversed());
+          rows.sorted(Comparator.comparingLong((Interval<Span> row) -> row.duration()).reversed());
     }
-    rows.forEach(row -> list.child(lane(row, window, row.key().equals(selected)).key(row.key())));
-    return list;
+    var active = trace.find(selected).map(row -> row.value().service());
+    rows.forEach(row ->
+        list.child(
+            lane(
+                    row,
+                    window,
+                    row.key().equals(selected),
+                    active.filter(service -> service == row.value().service()).isPresent())
+                .key(row.key())));
+    var scale =
+        small()
+            .ariaHidden(true)
+            .grid()
+            .gridColumns(COLUMNS)
+            .gap(px(8))
+            .px(px(6))
+            .mt(px(16))
+            .textColor(srgb(0xc0cee0))
+            .on(CHART.below(px(540)), s -> s.block())
+            .child(span("Span").on(CHART.below(px(540)), s -> s.hidden()))
+            .child(
+                span(span(window.start() + " ms"), span(window.end() + " ms"))
+                    .flex()
+                    .justifyBetween())
+            .child(span("Elapsed").justifySelfEnd().on(CHART.below(px(540)), s -> s.hidden()));
+    return div(scale, list);
   }
 
-  private TagElement lane(Interval<Span> row, TimeWindow window, boolean selected) {
+  private TagElement lane(
+      Interval<Span> row, TimeWindow window, boolean selected, boolean related) {
     var span = row.value();
     var color = span.service().color;
-    var bar = span().ariaHidden(true).block().bg(srgb(0x293a50)).rounded(px(4)).blockSize(px(10));
+    var bar =
+        span()
+            .on(
+                CHART.below(px(540)),
+                s -> s.gridRow(GridPlacement.at(2)).gridColumn(GridPlacement.between(1, -1)))
+            .ariaHidden(true)
+            .block()
+            .bg(srgb(0x293a50))
+            .rounded(px(4))
+            .blockSize(px(10));
     window
         .clip(row)
         .ifPresent(mark ->
@@ -155,14 +259,15 @@ final class Checkout {
                     .bg(color)
                     .rounded(px(4))
                     .blockSize(px(10))
-                    .borderBlockStart(Border.hairline(color))
+                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))
                     .live(
                         s -> s.ms(pct(mark.offset() * 100)).inlineSize(pct(mark.length() * 100)))));
     var link =
         a(span.detail())
             .id(ElementRef.scoped("row-" + row.key()))
             .grid()
-            .gridColumns(TrackList.of(pct(35), GridTrack.fr(1), px(64)))
+            .gridColumns(COLUMNS)
+            .on(CHART.below(px(540)), s -> s.gridColumns(TrackList.of(GridTrack.fr(1), px(64))))
             .itemsCenter()
             .gap(px(8))
             .py(px(10))
@@ -180,10 +285,13 @@ final class Checkout {
                         .textColor(color)))
             .child(bar)
             .child(strong(row.duration() + " ms").justifySelfEnd());
+    if (related) {
+      link.bg(srgb(0x192e42));
+    }
     if (selected) {
       link.ariaCurrent(AriaCurrent.TRUE);
     }
-    return div(link).role(dev.nthings.tessera.core.Role.LISTITEM);
+    return div(link).role(Role.LISTITEM);
   }
 
   TagElement detail(Interval<Span> row) {

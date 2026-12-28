@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.pre;
 import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.text;
 
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
@@ -53,9 +54,14 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   public static final ComponentPart<CodeBlock> HIGHLIGHTED_LINE =
       new ComponentPart<>(LINE.selector() + ".is-highlighted");
 
+  /// Controls supplied by a document decorator, in the header or on a separate row.
+  public static final ComponentPart<CodeBlock> TOOLBAR =
+      new ComponentPart<>(":scope .code-toolbar");
+
   private static final Counter LINE_COUNTER = Counter.named("code-line");
 
   private final List<String> lines;
+  private final String source;
   private final Set<Integer> highlightedLines = new LinkedHashSet<>();
   private final Set<Integer> addedLines = new LinkedHashSet<>();
   private final Set<Integer> deletedLines = new LinkedHashSet<>();
@@ -71,19 +77,34 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   private CodeBlock(List<String> lines) {
     this.lines = lines;
+    source = String.join("\n", lines);
+  }
+
+  /// The source used for highlighting and annotation offsets, with LF line endings.
+  public String source() {
+    return source;
+  }
+
+  /// Whether the listing initially wraps long lines.
+  public boolean isWrapped() {
+    return wrapped;
+  }
+
+  private static String normalize(String code) {
+    return code.replace("\r\n", "\n").replace('\r', '\n');
   }
 
   /// Creates a block from `code`, splitting lines on `\n`, `\r\n`, or `\r`. A trailing newline adds
   /// an empty last line.
   public static CodeBlock of(String code) {
-    var normalized = code.replace("\r\n", "\n").replace('\r', '\n');
+    var normalized = normalize(code);
     return new CodeBlock(List.of(normalized.split("\n", -1)));
   }
 
   /// Creates a block with one line per element. An element is not split, so an embedded newline
   /// stays on one numbered line.
   public static CodeBlock ofLines(String... lines) {
-    return new CodeBlock(List.of(lines));
+    return new CodeBlock(Arrays.stream(lines).map(CodeBlock::normalize).toList());
   }
 
   @Override
@@ -203,6 +224,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             PRE.selector(), s -> s.py(Tokens.SPACE_3).fontSize(Tokens.FONT_SIZE_SM).lineHeight(1.6))
         .select(":scope .code-lines", s -> s.block())
+        .select(":scope .code-line:empty", s -> s.minBlockSize(CssLength.lh(1)))
         .select(
             LINE.selector(),
             s ->
@@ -254,8 +276,12 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
 
   @Override
   TagElement expand(ViewContext context) {
+    return listing(null, false, null);
+  }
+
+  TagElement listing(@Nullable TagElement toolbar, boolean separate, @Nullable ElementRef target) {
     var wrapper = div().attr("class", "code-block-wrapper");
-    if (filename != null || (language != null && !plain)) {
+    if (filename != null || (language != null && !plain) || (toolbar != null && !separate)) {
       var header = div().attr("class", "code-header");
       if (filename != null) {
         header.child(span().attr("class", "code-filename").text(filename));
@@ -263,21 +289,31 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
       if (language != null && !plain) {
         header.child(Badge.of(language).variant(Variant.OUTLINE).pill().size(Size.SM));
       }
+      if (toolbar != null && !separate) {
+        header.flexWrap().gap(Tokens.SPACE_2).child(toolbar);
+      }
       wrapper.child(header);
     }
 
-    return wrapper.child(
+    if (toolbar != null && separate) {
+      wrapper.child(toolbar.p(Tokens.SPACE_2));
+    }
+    var area =
         pre()
             .attr("class", "code-pre" + (plain ? " is-plain" : "") + (wrapped ? " is-wrapped" : ""))
             .tabIndex(0)
             .fontFamily(Tokens.FONT_MONO)
             .overflowX(Overflow.AUTO)
             .counterReset(LINE_COUNTER)
-            .child(code().attr("class", "code-lines").children(lineElements())));
+            .child(code().attr("class", "code-lines").children(lineElements()));
+    if (target != null) {
+      area.id(target);
+    }
+    return wrapper.child(area);
   }
 
   private List<TagElement> lineElements() {
-    var source = String.join("\n", lines);
+
     var painter =
         new Painter(source, language == null ? List.of() : Syntax.highlight(language, source));
     var elements = new ArrayList<TagElement>();
@@ -285,9 +321,6 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     for (var line : lines) {
       var element = span().attr("class", lineClass(elements.size() + 1, line));
       var end = start + line.length();
-      if (line.isEmpty()) {
-        element.text(" ");
-      }
       for (var annotation : annotations.subMap(start, end).entrySet()) {
         painter.paint(element, annotation.getKey());
         // The caller may still hold the element, and a block may expand more than once.

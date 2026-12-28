@@ -7,8 +7,8 @@ group=static
 module=example.pages
 artifact=tessera-compiler
 case "$target" in
-  static) names=(Outline Rail Trail Menu Metadata Inspect Tabs Notice Capture Crop) ;;
-  outline|rail|trail|menu|metadata|inspect|tabs|notice|capture|crop) names=("${target^}") ;;
+  static) names=(Outline Rail Trail Menu Metadata Inspect Tabs Notice Capture Crop Listing) ;;
+  outline|rail|trail|menu|metadata|inspect|tabs|notice|capture|crop|listing) names=("${target^}") ;;
   counter)
     names=(Counter)
     profile=(-Pwasm)
@@ -16,7 +16,7 @@ case "$target" in
     module=example.live
     artifact=tessera-browser
     ;;
-  *) echo "Choose static, outline, rail, trail, menu, metadata, inspect, tabs, notice, capture, crop or counter." >&2; exit 2 ;;
+  *) echo "Choose static, outline, rail, trail, menu, metadata, inspect, tabs, notice, capture, crop, listing or counter." >&2; exit 2 ;;
 esac
 
 ./mvnw -B -ntp -q "${profile[@]}" -pl "$artifact" -am -DskipTests package \

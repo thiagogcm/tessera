@@ -237,7 +237,7 @@ class CodeBlockTest {
 
     assertThat(code.children())
         .extracting(Element::wholeText)
-        .containsExactly("/* a", " ", " b */ int x;");
+        .containsExactly("/* a", "", " b */ int x;");
     assertThat(code.select(".tok-comment"))
         .extracting(Element::wholeText)
         .containsExactly("/* a", " b */");
@@ -274,7 +274,7 @@ class CodeBlockTest {
 
     assertThat(code.children())
         .extracting(Element::wholeText)
-        .containsExactly("var a = Duration.ofSeconds(5);", " ", "run(a);");
+        .containsExactly("var a = Duration.ofSeconds(5);", "", "run(a);");
     assertThat(code.select("a[href=/duration/] > .tok-type").text()).isEqualTo("Duration");
     assertThat(code.select("[title]")).extracting(Element::text).containsExactly("Duration", "run");
   }

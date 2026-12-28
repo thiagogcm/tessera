@@ -132,6 +132,21 @@ Footnotes.of().title("Notes");
 - **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(IntoElement)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
 - **Placement and IDs**: `Footnotes.of()` may appear before or after references; if omitted, the list is appended automatically at the end of the document. Placing a second `Footnotes` list repeats entries and reports `duplicate-id`. Call `id(...)` before the first reference to name the endnote `fn-<id>` in the footnotes scope.
 
+## Copy and wrap code
+
+Use `CodeControls` from `dev.nthings.tessera.document.components` to add either button or both. The buttons share the filename and language header by default. Call `separateToolbar()` for a row above the listing. Style either placement with `CodeBlock.TOOLBAR`.
+
+```java
+var listing = CodeBlock.of(source).filename("Task.java").language("java");
+var controls = CodeControls.of(listing).copyButton().wrapButton();
+```
+
+Copy sends `listing.source()` to the Clipboard API. It preserves spaces, tabs and final newlines, normalizes CRLF and CR to LF, and excludes tooltips and line numbers. Copy embeds one extra copy of the source in an escaped attribute. It requires a secure context such as HTTPS or localhost. The button reports success or failure beside it.
+
+Wrap starts from the block's `wrapped()` setting. Each placement toggles independently. A page with controls loads one module. A standalone portable block and a decorator with no buttons add no script.
+
+Run `just check-example listing` for the [annotated example](../examples/static/example/Listing.java).
+
 ## Preload a hero image
 
 Wrap a portable [`Image`](sites.md#register-assets-and-images) with `HeroImage.of(image)` from `dev.nthings.tessera.document.components` to mark the primary above-the-fold image. It configures eager loading, `fetchpriority="high"`, and a `<head>` preload link. Placing more than one hero image on the same page reports `duplicate-hero-image`.

@@ -40,6 +40,12 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Listing",
+              "CodeControls",
+              "listing copy clipboard wrap codeblock",
+              "Use CodeControls for document buttons. Copy uses CodeBlock.source(). Use wrapped()"
+                  + " on the block to start with wrapping enabled."),
+          new Task(
               "Capture",
               "TagHost",
               "host capture snapshot wrapping",

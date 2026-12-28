@@ -15,6 +15,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.State;
@@ -192,11 +193,12 @@ final class GettingStartedPage {
                 .borderBlockEnd(Border.solid(CssLength.px(2), CssColor.transparent()))
                 .bg(CssColor.transparent()).textColor(Tokens.TEXT_MUTED)
                 .fontSize(CssLength.rem(1)).fontWeight(500)
-                .px(CssLength.rem(1)).py(CssLength.rem(0.5)).cursor(Cursor.POINTER)
+                .px(CssLength.rem(1.25)).py(CssLength.rem(0.25)).cursor(Cursor.POINTER)
                 .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.textColor(Tokens.TEXT_PRIMARY))
                 .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))
                 .on(State.SELECTED, selected -> selected.textColor(Tokens.TEXT_PRIMARY)
                     .fontWeight(700).borderBlockEnd(Border.solid(CssLength.px(2), Tokens.ACCENT_PRIMARY))))
+            .select(":scope [role=tab] + [role=tab]", s -> s.borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE)))
             .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(1))))
         .tab("npm", "npm", terminal(npm))
         .tab("pnpm", "pnpm", terminal(pnpm))
@@ -207,7 +209,10 @@ final class GettingStartedPage {
     return CodeBlock.of(command).language("shell").filename("Terminal window").plain()
         .scopeStyles(scope -> scope
             .root(s -> s.my(CssLength.zero()).rounded(CssLength.zero()).bg(Tokens.SURFACE_SUBTLE))
-            .part(CodeBlock.HEADER, s -> s.py(CssLength.rem(0.25)))
-            .part(CodeBlock.PRE, s -> s.p(CssLength.rem(1))));
+            .part(CodeBlock.HEADER, s -> s.py(CssLength.rem(0.25)).gap(CssLength.rem(0.75)))
+            .select(":scope .code-header::before", s -> s.content(CssContent.decorative("● ● ●"))
+                .textColor(Tokens.BORDER_SUBTLE))
+            .part(CodeBlock.PRE, s -> s.py(CssLength.rem(0.875)))
+            .part(CodeBlock.LINE, s -> s.px(CssLength.rem(1))));
   }
 }

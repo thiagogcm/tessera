@@ -175,13 +175,15 @@ record StarlightChrome(
     var bar =
         div().attr("class", "header-bar").child(brand)
             .child(span().attr("class", "wide-search").child(searchTrigger))
-            .child(span().attr("class", "compact-search").child(search.triggerIcon()))
+            .child(span().attr("class", "compact-search").child(search.triggerIcon().fontSize(CssLength.rem(1.125)).inlineSize(CssLength.rem(2))))
             .child(right);
     if (showMenu) {
       bar.child(
           span()
               .attr("class", "menu-button")
-              .child(menu.triggerButton("☰").toTagElement().ariaLabel("Menu")));
+              .child(menu.triggerButton("☰").toTagElement().ariaLabel("Menu")
+                  .inlineSize(CssLength.rem(2)).blockSize(CssLength.rem(2)).p(CssLength.zero())
+                  .rounded(Tokens.RADIUS_FULL).bg(Tokens.SURFACE_CARD)));
     }
     return Elements.header().attr("class", "site-header").child(bar);
   }

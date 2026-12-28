@@ -127,7 +127,19 @@ class Api {
               "ContentTabs",
               "tabs tab selected part parts owner",
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
-                  + " SELECTED_TAB."));
+                  + " SELECTED_TAB."),
+          new Task(
+              "Site",
+              "SiteDefinition",
+              "site route routes link links pages navigation multipage",
+              "Give each page a route. Compile the site together so the compiler checks local"
+                  + " links across pages."),
+          new Task(
+              "Form",
+              "Field",
+              "form field select label hint validation invalid",
+              "Wrap Select in Field to connect the control, label and hint. Use validation for"
+                  + " a server error or error for browser validation."));
 
   private final JavacTask javac;
   private final Map<String, TypeElement> types = new TreeMap<>();

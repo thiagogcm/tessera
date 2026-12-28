@@ -1,0 +1,124 @@
+package dev.nthings.tessera.showcase.e2e;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.microsoft.playwright.Page;
+import dev.nthings.tessera.compiler.BrowserStyles;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+
+@DisplayName("Browser cascade diagnostics")
+class BrowserStylesIT {
+  private static Object inspect(Page page, String property, String expression) {
+    return page.locator("#probe")
+        .evaluate(
+            "(el, p) => {const result = ("
+                + BrowserStyles.script()
+                + ")(el, p); return "
+                + expression
+                + ";}",
+            property);
+  }
+
+  private static final String VALUES = "result.nodes[0].matches.map(m => m.value)";
+
+  @BrowserTest
+  @DisplayName(
+      "orders matching rules by layer, specificity and inline priority even for equal values")
+  void priority(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          @layer first, last;
+          @layer first {
+            #probe { color: red !important }
+            span { color: purple !important }
+          }
+          @layer last { #probe { color: red !important } }
+          span { color: blue }
+        </style>
+        <span id="probe" style="color: teal">text</span>
+        """);
+    assertThat(inspect(page, "color", "result.nodes[0].matches.map(m => m.path.join(' / '))"))
+        .isEqualTo(
+            List.of(
+                "@layer first / #probe",
+                "@layer first / span",
+                "@layer last / #probe",
+                "style attribute",
+                "span"));
+    page.locator("#probe").evaluate("el => el.style.setProperty('color','green','important')");
+    assertThat(inspect(page, "color", VALUES))
+        .isEqualTo(List.of("green", "red", "purple", "red", "blue"));
+    assertThat(inspect(page, "color", "result.computed")).isEqualTo("rgb(0, 128, 0)");
+  }
+
+  @BrowserTest
+  @DisplayName("checks native scopes, container queries, media queries and interactive states")
+  void conditions(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>
+          section {container-type: inline-size}
+          @scope ([data-scope="card-1"]) to (.stop) {
+            button {font-weight: 400;
+              @media (width > 800px) { font-weight: 500 }
+              @container (width > 600px) { &:focus { font-weight: 600 } }
+            }
+          }
+          @scope (body) to (.stop) { button {font-weight: 300} }
+        </style>
+        <section data-scope="card-1"><div><button id="probe">focus</button></div></section>
+        """);
+    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("500", "400", "300"));
+    page.locator("#probe").focus();
+    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("600", "500", "400", "300"));
+    assertThat(inspect(page, "font-weight", "result.nodes[0].matches[0].key")).isEqualTo("card-1");
+    page.locator("section").evaluate("el => el.style.width = '400px'");
+    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("500", "400", "300"));
+    session.width(390);
+    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of("400", "300"));
+    page.locator("div").evaluate("el => el.className = 'stop'");
+    assertThat(inspect(page, "font-weight", VALUES)).isEqualTo(List.of());
+  }
+
+  @BrowserTest
+  @DisplayName("separates inherited markers and restores adopted sheets and the DOM")
+  void ancestors(Session session) {
+    var page = session.page();
+    page.setContent(
+        """
+        <style>div {color: blue} #outer {color: green}</style>
+        <div id="outer"><div><span id="probe">text</span></div></div>
+        """);
+    page.evaluate(
+        """
+        () => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync("div {color: teal}");
+          document.adoptedStyleSheets = [sheet];
+        }
+        """);
+    var snapshot =
+        """
+        () => [document.documentElement.outerHTML, ...[...document.styleSheets, ...document.adoptedStyleSheets]
+          .map(s => Array.from(s.cssRules, r => r.cssText))]
+        """;
+    var before = page.evaluate(snapshot);
+    assertThat(
+            inspect(page, "color", "result.nodes.slice(0,3).map(n => n.matches.map(m => m.value))"))
+        .isEqualTo(List.of(List.of(), List.of("teal", "blue"), List.of("green", "teal", "blue")));
+    assertThat(inspect(page, "color", "result.computed")).isEqualTo("rgb(0, 128, 128)");
+    assertThat(page.evaluate(snapshot)).isEqualTo(before);
+  }
+
+  @BrowserTest
+  @DisplayName("recognizes the selected tab recipe in the published stylesheet")
+  void selectedTab(Session session) {
+    var tab = session.open("/navigation/").locator("[role=tab][aria-selected=true]");
+    var result = tab.evaluate(BrowserStyles.script(), "font-weight");
+    assertThat(result.toString()).contains("computed=700", "key=content-tabs-", "aria-selected");
+  }
+}

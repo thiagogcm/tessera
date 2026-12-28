@@ -3,7 +3,7 @@ package dev.nthings.tessera.internal.engine;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.TagHost;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
@@ -293,8 +293,8 @@ public final class ViewValidation {
       Location picture, List<? extends Element> children, DiagnosticSink reporter) {
     var tags =
         children.stream()
-            .filter(TagHost.class::isInstance)
-            .map(child -> AuthoringAccess.get().tag(((TagHost) child).toTagElement()))
+            .filter(TagElement.class::isInstance)
+            .map(child -> AuthoringAccess.get().tag((TagElement) child))
             .toList();
     if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
         && tags.stream()

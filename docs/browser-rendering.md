@@ -133,7 +133,7 @@ public final class Editor {
 }
 ```
 
-- `LiveElement.of(tag)` wraps a portable `TagElement` without mutating it, so portable subtrees remain safe for static compilation.
+- `LiveElement.of(host)` captures the host's current attributes, styles, refs and child list. Existing child objects stay shared. Bind refs before wrapping, as with `input.ref()` above. To reflect changing state on the host, create the wrapper inside the render function.
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.

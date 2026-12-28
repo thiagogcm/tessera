@@ -95,9 +95,10 @@ public final class TagElement
     return this;
   }
 
+  /// Captures this host just like [#copy()]. Ordinary [#intoElement()] placement keeps this tag.
   @Override
   public TagElement toTagElement() {
-    return this;
+    return copy();
   }
 
   // --- Attributes -------------------------------------------------------------------------------

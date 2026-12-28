@@ -333,7 +333,9 @@ var close =
 
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
-Buttons are portable and carry no Java event handlers. Because `Button` and `Image` implement `TagHost`, you can wrap them directly in `LiveElement.of(button)` or `DocumentElement.of(button)`.
+Buttons are portable and carry no Java event handlers. Wrap a configured button directly in `LiveElement.of(button)` or `DocumentElement.of(button)`. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
+
+`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. Both wrappers call it once. The [capture example](../examples/static/example/Capture.java) shows which edits carry through to a wrapper.
 
 ## Link elements with identity references
 

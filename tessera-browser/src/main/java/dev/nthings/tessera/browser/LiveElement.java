@@ -37,8 +37,8 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
     this.host = host;
   }
 
-  /// Wraps `host`, whose attributes, styles and children are read on each render. Accepts
-  /// [TagElement] and tag-backed components such as `Button` and `Image`.
+  /// Captures the current host and child list via [TagHost#toTagElement()]. Existing child objects
+  /// stay shared. Wrap inside the render function to pick up new host settings on each render.
   public static LiveElement of(TagHost host) {
     return new LiveElement(host.toTagElement());
   }

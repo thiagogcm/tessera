@@ -40,6 +40,12 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Capture",
+              "TagHost",
+              "host capture snapshot wrapping",
+              "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
+                  + " list and shares the child objects."),
+          new Task(
               "Rail",
               "DocLayout",
               "rail sidebar doclayout",

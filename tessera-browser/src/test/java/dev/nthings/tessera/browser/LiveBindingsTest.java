@@ -53,6 +53,28 @@ class LiveBindingsTest {
     return LiveElement.of(Elements.label()).text("Field").child(control);
   }
 
+  @Test
+  void renderingAgainReadsSharedChildrenButOnlyRewrappingReadsHostEdits() {
+    var child = Elements.span("Shared").title("Original");
+    var host = div(child).title("Before").live(s -> s.opacity(0.5));
+    var wrapped = LiveElement.of(host).child(Elements.span("Tail").title("Tail"));
+    assertThat(tags(render(wrapped).roots()).map(t -> t.attributes().get("title")))
+        .containsExactly("Before", "Original", "Tail");
+
+    child.title("Edited");
+    host.title("After").live(s -> s.opacity(0.8)).child(Elements.span("Added").title("Added"));
+    var again = tags(render(wrapped).roots()).toList();
+    var fresh = tags(render(LiveElement.of(host)).roots()).toList();
+    assertThat(again)
+        .extracting(t -> t.attributes().get("title"))
+        .containsExactly("Before", "Edited", "Tail");
+    assertThat(fresh)
+        .extracting(t -> t.attributes().get("title"))
+        .containsExactly("After", "Edited", "Added");
+    assertThat(again.getFirst().liveProperties()).containsValue("0.5");
+    assertThat(fresh.getFirst().liveProperties()).containsValue("0.8");
+  }
+
   static Stream<Arguments> incompatibleHosts() {
     return Stream.of(
         argumentSet("value on a div", LiveElement.of(div()).bindValue("text"), "control-value"),

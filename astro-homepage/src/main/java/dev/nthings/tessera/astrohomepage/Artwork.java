@@ -32,7 +32,7 @@ final class Artwork {
     var glow = CssImage.linearGradient(270, new Stop(srgb(0x40debf, 0.3), pct(0)),
         new Stop(srgb(0x334ba9, 0.3), pct(100)));
     return Layout.backdrop(s -> s.blockSize(rem(14)).opacity(0.75)
-        .css("transform", "rotate(-7deg) scale(1.5, 2.5)")
+        .transform(Transform.rotate(-7).then(Transform.scale(1.5, 2.5)))
         .mask(ImageLayer.of(fade)).backgroundImage(glow));
   }
 

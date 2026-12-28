@@ -9,6 +9,7 @@ import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssDuration;
+import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
@@ -72,10 +73,10 @@ final class Palette {
       StyleRecipe.component(ContentTabs.class, Treatment.LOGOS, Size.MD, Palette::tabs)
           .variant(Treatment.LOGOS, Palette::frameworks)
           .variant(Treatment.PILLS, Palette::categories)
-          .size(Size.MD, scope -> scope.part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(1.5))))
-          .size(Size.LG, scope -> scope.part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(2))))
-          .combination(Treatment.PILLS, Size.LG, scope ->
-              scope.part(ContentTabs.TAB, s -> s.py(CssLength.rem(0.5)).px(CssLength.rem(1.5))));
+          .size(Size.MD, ContentTabs.PANEL.styles(s -> s.pt(CssLength.rem(1.5))))
+          .size(Size.LG, ContentTabs.PANEL.styles(s -> s.pt(CssLength.rem(2))))
+          .combination(Treatment.PILLS, Size.LG,
+              ContentTabs.TAB.styles(s -> s.py(CssLength.rem(0.5)).px(CssLength.rem(1.5))));
 
   private static void tabs(ComponentStyle<ContentTabs> scope) {
     scope
@@ -98,7 +99,7 @@ final class Palette {
         .part(ContentTabs.TAB_LIST, s -> s.gap(CssLength.rem(1.5)))
         .part(ContentTabs.TAB, s -> s.inlineSize(CssLength.rem(4.5)))
         .part(ContentTabs.LABEL, label -> label.before(logo -> logo
-            .css("border", "2px solid var(--astro-gray-300)").css("filter", "grayscale(1)")))
+            .css("border", "2px solid var(--astro-gray-300)").filter(CssFilter.grayscale(1))))
         .part(ContentTabs.LABEL.whenParent(State.SELECTED), label -> label
             .css("color", "var(--accent)").before(logo -> logo
                 .borderColor(CssColor.currentColor()).css("filter", "none")))

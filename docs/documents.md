@@ -80,6 +80,35 @@ Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
 
 For a compact outline, use `TableOfContents.of("On this page").initiallyCollapsed()`. The built-in disclosure starts closed and opens with a click or the keyboard. Omit the call to start open. Use [`scopeStyles`](components.md#customize-a-scoped-component) to adjust the navigation and its links, including when the compiler collects the headings later.
 
+### Style a compact outline or a sidebar
+
+Use `TableOfContents` parts to style both fixed and automatically collected entries. The disclosure contains the summary row and the list. `CHEVRON` applies in either state and `OPEN_CHEVRON` overrides it while the disclosure is open.
+
+```java
+var compact = TableOfContents.of("On this page")
+    .initiallyCollapsed()
+    .scopeStyles(s -> s
+        .part(TableOfContents.DISCLOSURE, box -> box.border(Border.none()))
+        .part(TableOfContents.SUMMARY, label -> label.fontSize(CssLength.px(15)))
+        .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
+        .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1)));
+```
+
+For a sidebar, pass the configured outline to `DocLayout`. Use `LIST` for the list, `LINK` for every link, `linkAtLevel(1)` through `linkAtLevel(6)` for one heading level, and `CURRENT` for the link the browser marks with `:target-current`. The current link has a more specific selector than `LINK`. Use `CURRENT` to override its built-in font weight.
+
+```java
+var rail = TableOfContents.of("In this guide")
+    .levels(2, 3)
+    .scopeStyles(s -> s
+        .part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(19)))
+        .part(TableOfContents.CURRENT, link -> link.underline()));
+var layout = DocLayout.of(Section.of("install", "Install")).tableOfContents(rail);
+```
+
+To migrate, replace `.tocTitle(title)` with `.tableOfContents(TableOfContents.of(title))`. Declare reusable outline styles as `ComponentStyle.Block<TableOfContents>` in place of `ScopeBlock`. Inline `root`, `select` and `on` calls still work.
+
+Run `just check-example outline` for the [compact version](../examples/static/example/Outline.java) and `just check-example rail` for the [sidebar](../examples/static/example/Rail.java).
+
 ## Place footnotes
 
 A `Footnote` defines one note; `reference()` places an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.

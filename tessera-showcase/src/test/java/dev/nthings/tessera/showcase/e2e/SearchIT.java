@@ -176,9 +176,11 @@ class SearchIT {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
         """
-        window.fetch = () => new Promise(resolve => {
-          window.finishSearch = () => resolve(new Response("[]"));
-        });
+        () => {
+          window.fetch = () => new Promise(resolve => {
+            window.finishSearch = () => resolve(new Response("[]"));
+          });
+        }
         """);
     var dialog = openSearch(session);
     var query = dialog.getByRole(AriaRole.SEARCHBOX);

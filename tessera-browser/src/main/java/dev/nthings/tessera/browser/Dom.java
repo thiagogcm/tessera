@@ -424,6 +424,28 @@ final class Dom {
           """)
   static native JSObject observeSize(JSObject node, Runnable notify);
 
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value =
+          """
+          const hash=location.hash.slice(1);
+          try { return decodeURIComponent(hash) === node.id; }
+          catch { return hash === node.id; }
+          """)
+  static native boolean fragmentTarget(JSObject node);
+
+  @JS.Coerce
+  @JS(
+      args = {"changed"},
+      value =
+          """
+          const listener=()=>changed();
+          window.addEventListener('hashchange', listener);
+          return ()=>window.removeEventListener('hashchange',listener);
+          """)
+  static native JSObject listenFragment(Runnable changed);
+
   /// Dispatches an `input` event on `node`, as the browser does after an edit.
   @JS(
       args = {"node"},

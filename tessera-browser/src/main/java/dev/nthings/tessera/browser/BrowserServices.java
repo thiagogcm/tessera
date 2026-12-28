@@ -375,6 +375,19 @@ public final class BrowserServices {
     return node;
   }
 
+  /// Whether the URL fragment names this committed element, including after replacing fallback
+  /// content. Only the element's current id is considered.
+  public boolean fragmentTarget(ElementRef element) {
+    return Dom.fragmentTarget(root.resolve(element));
+  }
+
+  /// Runs on native fragment changes, including Back and Forward. Read the initial target
+  /// separately on mount with [#fragmentTarget]. History API writes do not emit hashchange.
+  public Cancellable onFragmentChange(Runnable changed) {
+    var update = root.update(changed);
+    return start(handle -> releasing(Dom.listenFragment(() -> handle.run(update))));
+  }
+
   /// Measures the committed element in viewport CSS pixels.
   public Bounds bounds(ElementRef element) {
     return measure(root.resolve(element));

@@ -104,7 +104,15 @@ final class ReferenceLinker<M> {
             // Unresolved attributes cannot be validated; other nodes still can.
             if (ids.size() == targets.size()) {
               var value = String.join(" ", ids);
-              linked.put(name, name.equals("href") ? "#" + fragment(value) : value);
+              var formatted =
+                  name.equals("href")
+                      ? "#" + fragment(value)
+                      : switch (name) {
+                        case "fill", "stroke", "clip-path", "mask", "filter" ->
+                            "url(#" + fragment(value) + ")";
+                        default -> value;
+                      };
+              linked.put(name, formatted);
             } else {
               linked.remove(name);
               missing.add(name);

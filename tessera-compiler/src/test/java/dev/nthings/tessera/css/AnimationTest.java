@@ -106,8 +106,11 @@ class AnimationTest {
     assertThatIllegalArgumentException().isThrownBy(() -> FADE.repeat(0));
     assertThatIllegalStateException().isThrownBy(() -> FADE.infinite().then(FADE));
     assertThatIllegalStateException()
-        .isThrownBy(() -> Animation.scrollProgress(Keyframes.FADE_IN).infinite());
+        .isThrownBy(() -> Animation.scrollProgress(Keyframes.FADE_IN).infinite())
+        .withMessageContaining("infinite()");
     assertThatIllegalStateException()
-        .isThrownBy(() -> Animation.enterViewport(Keyframes.FADE_IN).repeat(2));
+        .isThrownBy(() -> Animation.enterViewport(Keyframes.FADE_IN).repeat(2))
+        .withMessageContaining("repeat()");
+    assertThatIllegalArgumentException().isThrownBy(() -> FADE.infinite().forSnapshot());
   }
 }

@@ -19,4 +19,13 @@ class ShowcaseSiteTest {
             "replaced font-weight: 600")
         .doesNotContain("padding-inline:", "FormsPage.java");
   }
+
+  @Test
+  void tokenLookupStartsAtTheConfiguredRoot() {
+    var report = ShowcaseSite.styles("/forms/", List.of("--token", "--control-font-size"));
+    assertThat(report)
+        .containsSubsequence(
+            "theme  :root", "--control-font-size: var(--font-size-sm)", "--font-size-sm: 0.875rem")
+        .doesNotContain("--space-4:");
+  }
 }

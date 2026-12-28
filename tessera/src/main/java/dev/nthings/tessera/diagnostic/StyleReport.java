@@ -2,6 +2,8 @@ package dev.nthings.tessera.diagnostic;
 
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -15,7 +17,8 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
   }
 
   /// One registration. For elements, `key` is the utility class without a dot. For scopes it is the
-  /// `data-scope` value. Document styles have a `document-` key and [Location#ROOT] as owner.
+  /// `data-scope` value. The root theme uses `:root`. Document styles have a `document-` key and
+  /// [Location#ROOT] as owner.
   public record Block(String layer, String key, Location owner, List<StyleRule> rules) {
     public Block {
       rules = List.copyOf(rules);
@@ -31,6 +34,42 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
   /// A covering shorthand remains visible even if it removed the property's only write.
   public StyleReport forProperty(String name) {
     return filter(write -> mentions(write, name));
+  }
+
+  /// Follows direct `var(--name)` aliases from the root theme, showing the definitions in
+  /// dependency order and any local declarations of those properties. Pass a CSS custom property
+  /// including its two hyphens. Expressions, fallbacks and local values are left as authored.
+  public StyleReport forToken(String property) {
+    if (!property.startsWith("--") || property.length() == 2) {
+      throw new IllegalArgumentException(
+          "Expected a CSS custom property such as --control-font-size");
+    }
+    // Match whole var() values against known tokens. Compound expressions stay opaque.
+    var byReference = new HashMap<String, Declaration>();
+    blocks.stream()
+        .filter(block -> block.layer().equals("theme"))
+        .flatMap(block -> block.rules().stream())
+        .flatMap(rule -> rule.declarations().stream())
+        .forEach(write -> byReference.put("var(" + write.property() + ")", write));
+    var names = new HashSet<String>();
+    var chain = new ArrayList<Declaration>();
+    var next = byReference.get("var(" + property + ")");
+    while (next != null && names.add(next.property())) {
+      chain.add(next);
+      next = byReference.get(next.value());
+    }
+    names.add(property);
+    var matching = filter(write -> names.contains(write.property()));
+    var result = new ArrayList<Block>();
+    for (var block : matching.blocks()) {
+      if (block.layer().equals("theme")) {
+        var root = new StyleRule(List.of(), chain, null);
+        result.add(new Block(block.layer(), block.key(), block.owner(), List.of(root)));
+      } else {
+        result.add(block);
+      }
+    }
+    return new StyleReport(layerOrder, result);
   }
 
   /// Only declarations that replaced earlier writes, including repeated equal values.

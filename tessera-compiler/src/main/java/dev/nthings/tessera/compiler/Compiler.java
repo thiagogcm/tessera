@@ -114,8 +114,9 @@ public final class Compiler {
 
   /// Builds and validates one page with declaration tracing enabled. Construct the elements inside
   /// `build` so their authoring lines and previous values are available. A prebuilt element still
-  /// reports its emitted styles. The supplier and each style callback run once per placement. The
-  /// report covers document, component and utility rules. It does not run a browser.
+  /// reports its emitted styles. The supplier runs once. Style callbacks run as for ordinary
+  /// compilation. The report covers document, theme, component and utility rules. It does not run a
+  /// browser.
   public StyleReport explainStyles(Supplier<PageDocument> build) {
     return SourceTracking.run(
         true,
@@ -130,7 +131,7 @@ public final class Compiler {
                           document.seo().canonicalUrl(),
                           new BundlePublication(outputMode));
                   page.styles().registerDocument(documentStyles, Compiler::requireContrast);
-                  return page.styles().report();
+                  return page.styles().report(theme);
                 }));
   }
 

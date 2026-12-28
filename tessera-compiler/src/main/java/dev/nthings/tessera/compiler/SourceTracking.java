@@ -70,7 +70,15 @@ public final class SourceTracking {
         // Reached before any authoring code: a library component is expanding.
         return Optional.empty();
       }
-      if (LIBRARY_PACKAGES.contains(type.getPackageName()) || isPlatform(type)) {
+      if (LIBRARY_PACKAGES.contains(type.getPackageName())) {
+        // A shared preset such as Typography.LABEL belongs to the library. The first caller
+        // that happened to trigger its initialization did not author those declarations.
+        if (frame.getMethodName().equals("<clinit>")) {
+          return Optional.empty();
+        }
+        continue;
+      }
+      if (isPlatform(type)) {
         continue;
       }
       var file = frame.getFileName();

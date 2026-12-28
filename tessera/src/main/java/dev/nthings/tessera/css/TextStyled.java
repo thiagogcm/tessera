@@ -42,6 +42,11 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.FONT_WEIGHT, Integer.toString(weight));
   }
 
+  /// `font-style`.
+  default SELF fontStyle(FontStyle style) {
+    return put(this, CssProperty.FONT_STYLE, style);
+  }
+
   /// `font-optical-sizing`, for fonts with an optical size axis.
   default SELF opticalSizing(OpticalSizing sizing) {
     return put(this, CssProperty.FONT_OPTICAL_SIZING, sizing);
@@ -83,6 +88,17 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
   /// `text-wrap`: [TextWrap#BALANCE] for headings, [TextWrap#PRETTY] for body text.
   default SELF textWrap(TextWrap wrap) {
     return put(this, CssProperty.TEXT_WRAP, wrap);
+  }
+
+  /// `text-transform`, controlling letter casing.
+  default SELF textTransform(TextTransform transform) {
+    return put(this, CssProperty.TEXT_TRANSFORM, transform);
+  }
+
+  /// `text-overflow: ellipsis`, marking clipped single-line inline overflow. Pair with
+  /// `overflow(Overflow.HIDDEN)` and `whiteSpace(WhiteSpace.NOWRAP)`.
+  default SELF textOverflowEllipsis() {
+    return put(this, CssProperty.TEXT_OVERFLOW, "ellipsis");
   }
 
   /// `white-space`.

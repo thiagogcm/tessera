@@ -48,10 +48,17 @@ final class ContrastCheck {
   /// One pair evaluated in one scheme, when every color in it resolves statically.
   record Measurement(ColorMath.Lab text, ColorMath.Lab surface, double ratio) {}
 
-  /// The failures of `pairs` in `theme`, light scheme first, in the order given.
+  /// The failures of `pairs` in `theme` across its active color schemes, light scheme first, in the
+  /// order given.
   static List<Diagnostic> diagnostics(Theme theme, List<ContrastPair> pairs) {
+    var schemes =
+        switch (theme.colorScheme()) {
+          case LIGHT_DARK -> List.of(Scheme.LIGHT, Scheme.DARK);
+          case LIGHT -> List.of(Scheme.LIGHT);
+          case DARK -> List.of(Scheme.DARK);
+        };
     var diagnostics = new ArrayList<Diagnostic>();
-    for (var scheme : Scheme.values()) {
+    for (var scheme : schemes) {
       var colors = new Colors(theme, scheme);
       for (var pair : pairs) {
         var measured = colors.measure(pair.ink().color(), pair.surface().layers());
@@ -199,7 +206,7 @@ final class ContrastCheck {
             + " scheme, "
             + String.join(" or ", changes)
             + ".";
-    return flat
+    return flat && theme.colorScheme() == ColorScheme.LIGHT_DARK
         ? advice
             + " Use CssColor.lightDark(light, dark) to give a token separate light and dark values."
         : advice;

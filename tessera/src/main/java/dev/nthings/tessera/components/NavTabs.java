@@ -99,7 +99,7 @@ public final class NavTabs extends CustomizableScope<NavTabs> {
                         h -> h.textColor(Tokens.TEXT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
         .select(
             CURRENT.selector(),
-            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_PRIMARY).fontWeight(600));
+            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600));
   }
 
   @Override

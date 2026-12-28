@@ -48,4 +48,17 @@ class LayoutComponentsTest {
     assertThat(CssBlocks.block(page.css(), ":scope > blockquote, :scope section blockquote{"))
         .contains("border-inline-start:3px solid var(--accent-primary)");
   }
+
+  @Test
+  @DisplayName("StickyHeader exposes its surface part for styling")
+  void stickyHeaderSurfacePart() {
+    var page =
+        renderMain(
+            StickyHeader.of(p("Top"))
+                .scopeStyles(s ->
+                    s.part(
+                        StickyHeader.SURFACE,
+                        h -> h.colorScheme(dev.nthings.tessera.css.ColorScheme.DARK))));
+    assertThat(page.css()).contains(":scope > .sticky-surface").contains("color-scheme:dark");
+  }
 }

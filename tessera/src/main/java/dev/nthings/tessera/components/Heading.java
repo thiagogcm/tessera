@@ -128,7 +128,7 @@ public final class Heading extends BuiltinComponent
                     .opacity(0)
                     .on(PERMALINK.state(State.HOVER), s -> s.opacity(1))
                     .on(State.FOCUS_VISIBLE, s -> s.opacity(1))
-                    .on(State.HOVER, s -> s.textColor(Tokens.ACCENT_PRIMARY)));
+                    .on(State.HOVER, s -> s.textColor(Tokens.ACCENT_TEXT)));
       }
     }
     return tag;

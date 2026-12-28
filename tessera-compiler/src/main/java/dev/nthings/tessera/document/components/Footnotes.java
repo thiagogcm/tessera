@@ -174,7 +174,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
                 Elements.a(marker)
                     .role(Role.DOC_BACKLINK)
                     .ariaLabel(backLabel(entry.number(), occurrence))
-                    .textColor(Tokens.ACCENT_PRIMARY)
+                    .textColor(Tokens.ACCENT_TEXT)
                     .px(Tokens.SPACE_1)
                     .text("↩"));
         occurrence++;

@@ -46,7 +46,6 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.HeroImage;
 import org.jspecify.annotations.Nullable;
 
@@ -77,27 +76,18 @@ final class HomePage implements DocumentComponent {
   public DocumentContent expand(DocumentContext context) {
     context.contributeHead(
         Elements.el(HtmlTag.LINK).attr("rel", "stylesheet").attr("href", "/assets/astro-home.css"));
-    context.contributeScript(PageScript.fromResource("astro-copy", HomePage.class, "/copy.js"));
     return Documents.fragment(
         chrome.skipLink(),
         chrome.siteHeader(),
-        DocumentElement.of(main().id(ElementRef.page("main")).container(PAGE))
-            .children(
-                hero(),
-                intro(),
-                islands(),
-                lockin(),
-                features(),
-                themes(),
-                agencies(),
-                finalCta(),
-                sponsors()),
+        DocumentElement.of(
+            main().id(ElementRef.page("main")).container(PAGE),
+            hero(), intro(), islands(), lockin(), features(), themes(), agencies(), finalCta(), sponsors()),
         chrome.siteFooter());
   }
 
   private DocumentContent hero() {
-    return DocumentElement.of(section().attr("class", "hero").relative())
-        .children(
+    return DocumentElement.of(
+            section().attr("class", "hero").relative(),
             HeroImage.of(
                 ui.decorative("/assets/hero-background.png", 2353, 1969)
                     .element(el -> el.attr("class", "hero-bg"))),
@@ -827,8 +817,8 @@ final class HomePage implements DocumentComponent {
         .border(Border.hairline(CssColor.srgb(0x858b98, 0.2)))
         .rounded(CssLength.rem(0.75))
         .children(
-            image.element(img -> img.block().rounded(CssLength.rem(0.5))
-                .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto())),
+            image.block().rounded(CssLength.rem(0.5))
+                .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto()),
             div().absolute().inset(CssLength.zero()).flex().itemsCenter().justifyCenter()
                 .backgroundImage(SHADE)
                 .opacity(0)

@@ -1,7 +1,7 @@
 package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.FontFace;
+import dev.nthings.tessera.site.FontFace;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

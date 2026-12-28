@@ -2,10 +2,10 @@ package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.PageDocument;
-import dev.nthings.tessera.compiler.SiteDefinition;
-import dev.nthings.tessera.compiler.SiteRoute;
-import dev.nthings.tessera.compiler.SiteWriter;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.publish.SiteWriter;
 import java.nio.file.Path;
 
 /// Compiles the Astro marketing homepage into a static directory.

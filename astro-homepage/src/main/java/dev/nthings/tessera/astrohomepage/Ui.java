@@ -1,12 +1,11 @@
 package dev.nthings.tessera.astrohomepage;
 
 import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.code;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.span;
 
+import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.core.TagElement;
@@ -63,22 +62,12 @@ final class Ui {
         .children(
             Icon.stroked(14, Icon.path("M8 4l8 8-8 8")),
             code().text(INSTALL_COMMAND),
-            div()
-                .attr("class", "copy-wrap")
-                .children(
-                    button()
-                        .attr("type", "button")
-                        .attr("class", "copy-btn")
-                        .attr("data-copy", INSTALL_COMMAND)
-                        .attr("title", "Copy to clipboard")
-                        .ariaLabel("Copy to clipboard")
-                        .inlineFlex().itemsCenter().justifyCenter()
-                        .inlineSize(CssLength.rem(1.5)).blockSize(CssLength.rem(1.5))
-                        .child(Icon.stroked(20, Icon.path("M4 4h11v3M4 4v12h3M9 9h11v12H9Z"))),
-                    p().attr("class", "copy-tip")
-                        .attr("data-copied", "")
-                        .attr("data-visible", "false")
-                        .role(dev.nthings.tessera.core.Role.STATUS)));
+            div().attr("class", "copy-wrap")
+                .child(CopyButton.of(INSTALL_COMMAND).unstyled()
+                    .label("Copy to clipboard").copiedLabel("Copied!")
+                    .content(Icon.stroked(20, Icon.path("M4 4h11v3M4 4v12h3M9 9h11v12H9Z")))
+                    .inlineFlex().itemsCenter().justifyCenter()
+                    .inlineSize(CssLength.rem(1.5)).blockSize(CssLength.rem(1.5))));
   }
 
   static int[] svgSize(Path file) {

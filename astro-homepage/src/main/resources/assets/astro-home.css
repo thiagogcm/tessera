@@ -307,7 +307,7 @@ main {
   position: relative;
 }
 
-.copy-btn {
+.copy-wrap button {
   font-size: 1.25rem;
   line-height: 1;
   background: none;
@@ -316,7 +316,7 @@ main {
   cursor: pointer;
 }
 
-.copy-tip {
+.copy-wrap [aria-live] {
   position: absolute;
   left: 50%;
   top: calc(100% + 8px);
@@ -331,7 +331,7 @@ main {
   pointer-events: none;
 }
 
-.copy-tip[data-visible="true"] {
+.copy-wrap [aria-live]:not(:empty) {
   opacity: 1;
 }
 

@@ -78,12 +78,19 @@ public final class ShowcaseSite {
       var option = args.next();
       if (option.equals("--overrides")) {
         report = report.overrides();
-      } else if (option.equals("--key") || option.equals("--property")) {
+      } else if (option.equals("--key")
+          || option.equals("--property")
+          || option.equals("--token")) {
         if (!args.hasNext()) {
           throw new IllegalArgumentException(option + " requires a value");
         }
         var value = args.next();
-        report = option.equals("--key") ? report.forKey(value) : report.forProperty(value);
+        report =
+            switch (option) {
+              case "--key" -> report.forKey(value);
+              case "--token" -> report.forToken(value);
+              default -> report.forProperty(value);
+            };
       } else {
         throw new IllegalArgumentException("Unknown style filter " + option);
       }

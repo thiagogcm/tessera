@@ -76,9 +76,13 @@ public final class StyleSheet {
   }
 
   /// The declarations seen while inspecting this page, grouped in cascade layer order.
-  public StyleReport report() {
+  public StyleReport report(Theme theme) {
     var blocks = new ArrayList<StyleReport.Block>();
-    for (var layer : List.of(BASE, COMPONENTS, UTILITIES)) {
+    inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
+    blocks.add(
+        new StyleReport.Block(
+            "theme", ":root", Location.ROOT, List.of(CssAccess.get().themeRule(theme))));
+    for (var layer : List.of(COMPONENTS, UTILITIES)) {
       inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
     }
     return new StyleReport(LAYER_ORDER, blocks);

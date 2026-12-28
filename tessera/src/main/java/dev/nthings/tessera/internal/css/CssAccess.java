@@ -55,6 +55,9 @@ public abstract class CssAccess {
   /// The WCAG AA failures of `theme` over `pairs`, computed once for one theme and list.
   public abstract List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs);
 
+  /// The root custom properties, in the order in which the theme emits them.
+  public abstract StyleRule themeRule(Theme theme);
+
   public abstract String tokens(Theme theme);
 
   public abstract void writeLiveShape(

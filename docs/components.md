@@ -202,6 +202,24 @@ The base runs first, followed by the selected variant, size and exact combinatio
 
 Use `defaults()`, `forVariant(value)` or `forSize(value)` to use one or both defaults. Apply the resolved block with `scopeStyles`, or with `scope.styles(block)` inside a media or container query. Only applied choices contribute CSS.
 
+Derive a second recipe when a section of the site needs different defaults. A part's
+`styles` method turns a declaration block into a reusable treatment of that part.
+Java infers its component owner, so a tab preset cannot accidentally style a code block.
+
+```java
+var compact = tabs.withDefaults(Treatment.PILL, Size.SM)
+    .base(ContentTabs.TAB.styles(t -> t.fontWeight(550)));
+var emphasis = ContentTabs.SELECTED_TAB.styles(t -> t.fontWeight(800));
+var tools = ContentTabs.of("Tools")
+    .scopeStyles(compact.defaults())
+    .scopeStyles(emphasis);
+```
+
+`base` extends the original base before the variant, size and combination, even when called
+last. `withDefaults` also changes the omitted choice in `forSize` and `forVariant`. Neither
+operation changes `tabs`. For a local override, apply a second block to the same part after
+the recipe. CSS specificity still governs different selectors.
+
 For a single element, use `StyleRecipe.element`. `Button` and `Badge` implement `Styled`, so the same blocks and fluent properties work on both controls and ordinary elements. Controls run style callbacks when configured and merge the declarations after their built-in styles. These choices control your own declarations independently of a button's built-in size and variant. Use `unstyled()` on a button to start from its native appearance.
 
 ```java

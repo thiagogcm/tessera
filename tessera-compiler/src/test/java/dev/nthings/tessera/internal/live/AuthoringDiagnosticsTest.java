@@ -169,7 +169,7 @@ class AuthoringDiagnosticsTest {
             "select"),
         argumentSet(
             "selection on a single select",
-            Elements.select().initialSelectedValues(List.of("x")),
+            Elements.select().initialSelectedValues("x"),
             "initial-selection",
             "select"),
         argumentSet(

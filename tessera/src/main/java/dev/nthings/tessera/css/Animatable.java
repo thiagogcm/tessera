@@ -25,6 +25,7 @@ public enum Animatable implements CssKeyword {
   INSET,
   INLINE_SIZE,
   BLOCK_SIZE,
+  GRID_TEMPLATE_ROWS,
   CONTENT_VISIBILITY,
   DISPLAY,
   OVERLAY

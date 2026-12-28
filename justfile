@@ -51,7 +51,7 @@ guide output="target/guide":
 demo port="8080":
     {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
 
-# Find a public type, method or task, for example just api "mobile page outline".
+# Find a diagnostic rule, public type, method or task, for example just api "mobile page outline".
 [group('build')]
 api query="":
     @bash examples/api.sh {{quote(query)}}

@@ -16,6 +16,7 @@ public sealed interface FontStack extends CssValue
     SANS_SERIF,
     MONOSPACE,
     SYSTEM_UI,
+    UI_SANS_SERIF,
     UI_MONOSPACE
   }
 

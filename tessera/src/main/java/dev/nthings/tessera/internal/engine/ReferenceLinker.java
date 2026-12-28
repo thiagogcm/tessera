@@ -1,12 +1,14 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.diagnostic.Location;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -39,7 +41,7 @@ final class ReferenceLinker<M> {
     private final List<LinkedNode<M>> out;
 
     /// Created at the first key: most sibling lists have none.
-    private @Nullable Set<String> keys;
+    private @Nullable Map<String, Location> keys;
 
     private Siblings(List<LinkedNode<M>> out) {
       this.out = out;
@@ -64,24 +66,26 @@ final class ReferenceLinker<M> {
 
     private void link(ViewNode.Group<M> group) {
       var key = group.key();
-      if (key != null && !claim(key)) {
-        state.report(
-            group.location(),
-            "duplicate-key",
-            "Duplicate sibling key '" + key + "'",
-            "Give each child in this parent a distinct stable key.");
+      if (key != null) {
+        if (keys == null) {
+          keys = new HashMap<>();
+        }
+        var location = group.location();
+        if (group.children().size() == 1
+            && group.children().getFirst() instanceof ViewNode.Tag<M> tag) {
+          location = tag.location();
+        }
+        var first = keys.putIfAbsent(key, location);
+        if (first != null) {
+          state.report(
+              location,
+              "duplicate-key",
+              "Duplicate sibling key '" + key + "'",
+              "Give each child in this parent a distinct stable key.",
+              first);
+        }
       }
       out.add(new LinkedNode.Group<>(key, group.definition(), linkChildren(group.children())));
-    }
-
-    /// Whether `key` is new among these siblings.
-    private boolean claim(String key) {
-      var claimed = keys;
-      if (claimed == null) {
-        claimed = new HashSet<>();
-        keys = claimed;
-      }
-      return claimed.add(key);
     }
   }
 

@@ -2,6 +2,8 @@
 
 Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. All styling APIs live in `dev.nthings.tessera.css` and produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
 
+Tip: run `just api <query>` (for example `just api "grid tracks"` or `just api "shadow token"`) to find typed setters and helpers before dropping down to `css(property, value)`.
+
 ## Set a theme
 
 Built-in components reference CSS custom properties defined by `Tokens`. Start from `Theme.defaults()` and retain the returned immutable `Theme` from each `with(...)` call:
@@ -18,7 +20,9 @@ var site = Compiler.forSite().withTheme(theme).compile(siteDefinition);
 var page = Compiler.forPage().withTheme(theme).compile(document);
 ```
 
-Each token accepts only values from its own category: color, length, duration, easing, font family, or number. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, then register them with `theme.with(brand, value)`.
+Each token accepts only values from its own category: color, length, duration, easing, font family, number, shadow, or image. Because tokens are valid values of their own category, one token can alias another (such as `CONTROL_FG` referring to `ACCENT_TEXT`). Define application tokens with category records, such as `new DesignToken.Color("brand", CssColor.oklch(60, 0.2, 300))`, `new DesignToken.Shadow("card-shadow", CssShadow.lightDark(lightStack, darkRing))`, or `new DesignToken.Image("button-bg", CssImage.lightDark(lightGrad, darkGrad))`, then register them with `theme.with(token, value)`.
+
+Register `CssShadow.lightDark(...)` and `CssImage.lightDark(...)` pairs with `Theme.with`. A pair can occupy one layer of a `CssImage.of(...)` stack. Page, nested and mounted themes follow the reader’s explicit scheme choice, falling back to the system preference. A locked theme always uses its selected branch, even alongside another mounted theme. Outside a theme token, a pair emits its light value.
 
 Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names throw immediately rather than being rewritten.
 
@@ -50,7 +54,7 @@ Color tokens resolve through `light-dark()`, so the root's `color-scheme` picks 
 `ColorSchemeToggle.animated()` changes the scheme in a view transition of type `color-scheme`, unless the reader prefers reduced motion. The page fades as one picture by default. Style the transition in the [document styles](#style-what-no-component-owns) for another effect:
 
 ```java
-document.viewTransition(ViewTransition.root().during("color-scheme")
+document.styles(ViewTransition.root().during("color-scheme")
     .incoming(Animation.of(uncover, CssDuration.ms(700), Easing.easeInOut())));
 ```
 
@@ -97,6 +101,19 @@ var site =
 
 The rules sit in the `base` layer without a scope, so any component or element style wins over them. `root(...)` styles the `<html>` element. A later call replaces the rules of an earlier one.
 
+To keep multiple sets of rules, compose them before passing them to the compiler.
+`andThen` runs both blocks on the same receiver in order. This works for `ScopeBlock`,
+`StyleBlock`, `ComponentStyle.Block<C>` and `ElementBlock`.
+
+```java
+ScopeBlock headings = s -> s.select("h2", h -> h.fontWeight(650));
+ScopeBlock links = s -> s.select("a", a -> a.underline());
+var compiler = Compiler.forSite().withDocumentStyles(headings.andThen(links));
+```
+
+Inside a scope, use `scope.styles(headings).styles(links)` to mix presets with local rules.
+Inside `scopeStyles`, use `onlyIf` and `ifPresent` to keep the component's part type through a conditional.
+
 ## Write typed declarations
 
 `TagElement`, `Button`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.
@@ -122,16 +139,17 @@ Elements.div()
 
 | Need | Values and operations |
 | --- | --- |
+| Grid tracks | `TrackList`: `of`, `equal`, `autoFit` (emits `minmax(min(100%, min), 1fr)` so narrow containers never overflow), `subgrid`. `GridTrack`: `fr`, `flexible` (`minmax(0, 1fr)`), `minmax`, `minContent`, `maxContent`, `repeat`. `CssLength` implements `GridTrack`, including `auto()` |
 | Dimensions and math | `CssLength`: `plus`, `minus`, `times`, `dividedBy`, `min`, `max`, `dvw`, `dvh`, `anchor`. `CssLength` implements `GridTrack` directly, and `anchor(name, side)` reads an edge of a named `Anchor` |
 | Durations | `CssDuration.ms(double)` and `CssDuration.of(java.time.Duration)` |
-| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)` |
+| Easings and motion | `Easing.ease()`, `Easing.cubicBezier(...)`, and `Spring.easing()`; `Animation` supports `repeat(int)`, `infinite()`, and `direction(Animation.Direction)`; `Animatable` includes `GRID_TEMPLATE_ROWS` |
 | Colors | `CssColor`: `oklch`, `srgb(rgb[, alpha])`, `srgb(r, g, b[, alpha])`, `hex`, `parseHex`, `mix`, `mixTransparent`, `sameHue`, `lightDark`, `contrast` |
-| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
-| Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then` |
-| Images and shapes | `CssImage.linearGradient(...)` and `radialGradient(...)` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
-| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset`; `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
-| Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
-| Single-purpose helpers | Methods such as `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
+| Shadows and filters | `Shadow.drop(...)`, `Shadow.inset(...)` (including 5-arg `offsetX` overloads), `offsetX(...)`; `CssShadow.of(...)`, `none()`, `lightDark(...)`, and `DesignToken.Shadow`; `CssFilter`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `dropShadow`, `then` for `filter` and `backdropFilter` |
+| Transforms | `Transform`: `scale`, `scaleX`, `scaleY`, `scale(x, y)`, `rotate`, `rotateX`, `rotateY`, `skew`, `perspective`, `translateX`, `translateY`, `then`; `transformOrigin(TransformOrigin)` or `(CssLength, CssLength)` |
+| Images and shapes | `CssImage`: `linearGradient`, `radialGradient`, `conicGradient`, `url`, `solid`, `of`, `none`, `lightDark`, and `DesignToken.Image` for `backgroundImage(...)`; `CssShape.polygon(...)` for `clipPath(...)` |
+| SVG paint and refs | `fill`, `fillNone`, `stroke`, `strokeWidth`, `strokeDashes`, `strokeDashOffset` (accepting `CssLength` or unitless `double` for `pathLength="1"`); `TagElement` overloads `fill`, `stroke`, `clipPath`, `mask`, `filter` take `ElementRef` and emit `url(#id)`. `SvgTag` includes filter primitives (`FILTER`, `FE_GAUSSIAN_BLUR`, `FE_DROP_SHADOW`, `FE_MERGE`, ...) |
+| Keyword properties | Enums such as `ColorScheme`, `FontStyle`, `TextTransform`, `TransformOrigin`, `FontStack.Generic.UI_SANS_SERIF`, `Overflow.AUTO`, `TextWrap.BALANCE`, `Cursor.POINTER`, `Appearance.NONE`, `Resize.VERTICAL` |
+| Single-purpose helpers | Methods such as `contents()`, `justifySelfStart`/`Center`/`End`/`Stretch()`, `order(int)`, `textOverflowEllipsis()`, `underlineOffset(CssLength)`, `listStyleNone()`, and `tabularNums()` |
 | Named CSS handles | Validated `Container`, `Keyframes`, `Anchor`, `Counter`, and `CustomProperty` |
 | Grouped typography | `Typography` composes reusable text styles |
 
@@ -630,6 +648,21 @@ Callout.of(Callout.Kind.NOTE, "Details")
             s.inlineSize(mode == View.FULL ? CssLength.px(28) : CssLength.px(20)))));
 ```
 
+When the modes already select reusable blocks, pass the selector directly. A recipe can use
+your own enum or the built-in `Size`. The same form works for a component recipe in
+`scopeStyles(s -> s.responsive(widths, tabs::forSize))` and for functions returning a `ScopeBlock`
+inside document styles.
+
+```java
+var widths = Breakpoints.of(frame, Size.SM).at(CssLength.rem(36), Size.LG);
+var labels = StyleRecipe.element(Variant.SOLID, Size.SM, s -> s.fontWeight(600))
+    .size(Size.SM, s -> s.fontSize(CssLength.rem(0.75)))
+    .size(Size.LG, s -> s.fontSize(CssLength.rem(1.25)));
+Elements.div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
+```
+
+Run `just check-example responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
+
 Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 
 ## Add transitions and animations
@@ -751,7 +784,7 @@ Elements.button().on(State.HOVER,
     s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
 ```
 
-Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Only timed animations have a fixed end for `then`. Scroll timelines and reveals can run alongside a sequence.
+Each step starts after the previous duration plus any explicit `delay(CssDuration)`. CSS computes the offsets so theme tokens still work. Apply `staggerBySiblingIndex` after chaining to shift the entire sequence. Scroll-driven animations follow progress, so they reject both `delay` and `staggerBySiblingIndex`. Both operands of `then` must be finite timed animations. Use `repeat(count)` to repeat each step. `infinite()` loops a single animation and rejects sequences. Scroll timelines and reveals can run alongside a sequence.
 
 Timed steps release their properties when they finish. Use `fill(Animation.Fill.FORWARDS)` to hold an endpoint across a gap. If two steps affect the same property, the later active step wins, including during a backwards fill. A second `animation(...)` call replaces the entire list.
 
@@ -780,10 +813,10 @@ Attach the same `TransitionKey` to a counterpart on each page. Use document styl
 var hero = TransitionKey.of("docs-hero", "hero-morph");
 var fade = Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut());
 var compiler = Compiler.forSite().withDocumentStyles(document -> document
-    .viewTransition(ViewTransition.forKey(hero)
+    .styles(ViewTransition.forKey(hero)
         .timing(CssDuration.ms(420), Easing.easeInOut())
         .incoming(fade))
-    .viewTransition(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
+    .styles(ViewTransition.root().timing(CssDuration.ms(180), Easing.ease())));
 ```
 
 Here the old image fades over 420 ms while the browser interpolates the shared element's position and size. The new image finishes fading in at 280 ms. The remaining page fades over 180 ms. Use `outgoing` to replace the old snapshot's fade as well. Snapshot animations accept timed steps and sequences. They cannot wait on scroll or depend on a sibling index. A snapshot has no resting style, so it holds the first frame before its animation starts and the last frame until the transition ends.

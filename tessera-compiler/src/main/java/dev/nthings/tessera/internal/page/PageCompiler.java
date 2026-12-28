@@ -65,7 +65,8 @@ public final class PageCompiler {
               "ColorSchemeToggle or ColorSchemeSelect has no effect with a theme locked to "
                   + theme.colorScheme().toCss(),
               "Use ColorScheme.LIGHT_DARK on the theme, or remove the color scheme control.",
-              locate(Location.ROOT, page.document(), page.address())));
+              locate(Location.ROOT, page.document(), page.address()),
+              null));
     }
   }
 
@@ -93,7 +94,7 @@ public final class PageCompiler {
                   css,
                   page.scripts(),
                   (location, rule, message, fix) ->
-                      diagnostics.add(new Diagnostic(rule, message, fix, location)));
+                      diagnostics.add(new Diagnostic(rule, message, fix, location, null)));
     }
     if (!diagnostics.isEmpty()) {
       throw new CompilationException(diagnostics);
@@ -157,11 +158,13 @@ public final class PageCompiler {
 
   static Diagnostic locate(
       Diagnostic diagnostic, PageDocument document, @Nullable PageAddress address) {
+    var first = diagnostic.firstOccurrence();
     return new Diagnostic(
         diagnostic.rule(),
         diagnostic.message(),
         diagnostic.fix(),
-        locate(diagnostic.location(), document, address));
+        locate(diagnostic.location(), document, address),
+        first == null ? null : locate(first, document, address));
   }
 
   private static void validateMounts(

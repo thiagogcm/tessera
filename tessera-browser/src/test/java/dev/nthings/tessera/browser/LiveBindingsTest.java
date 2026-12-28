@@ -6,6 +6,8 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.components.Field;
+import dev.nthings.tessera.components.Select;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -52,6 +54,18 @@ class LiveBindingsTest {
 
   private static LiveElement labelled(LiveElement control) {
     return LiveElement.of(Elements.label()).text("Field").child(control);
+  }
+
+  @Test
+  void liveFieldRetainsTheSelectsOwnRulesAlongsideBindings() {
+    var size =
+        Select.of("size")
+            .option("s", "Small")
+            .scopeStyles(Select.OPTION.styles(s -> s.fontWeight(675)));
+    var field = LiveField.of(Field.of("Size", size), input -> input.bindValue("s"));
+    assertThat(render(field).styleRules())
+        .extracting(StyleSheet.Rule::css)
+        .anySatisfy(css -> assertThat(css).contains(":scope option", "font-weight:675"));
   }
 
   @Test
@@ -117,7 +131,7 @@ class LiveBindingsTest {
             "control-checked"),
         argumentSet(
             "selection on a single select",
-            LiveElement.of(Elements.select()).bindSelectedValues(List.of()),
+            LiveElement.of(Elements.select()).bindSelectedValues(),
             "control-selection"),
         argumentSet(
             "selection changes on a single select",

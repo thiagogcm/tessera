@@ -12,7 +12,7 @@ revision=$(git rev-parse --short HEAD)
 if [[ -n $(git status --porcelain -- "${inputs[@]}" examples) ]]; then
   revision+=-dirty
 fi
-sources=$(find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 git hash-object | git hash-object --stdin)
+sources=$(find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 shasum -a 256 | git hash-object --stdin)
 stamp=target/api.sources
 ready() {
   local output
@@ -31,4 +31,14 @@ if ! ready; then
 fi
 path=tessera-markdown/target/classes:tessera-browser/target/classes
 path+=":$(<tessera-markdown/target/api.path):$(<tessera-browser/target/api.path)"
-java examples/Api.java "$path" "$revision" "$@"
+# Publish complete class files together. Keep the tool separate from the library module path.
+tool=target/api-tool/$(git hash-object examples/Api.java).jar
+if [[ ! -s $tool ]]; then
+  mkdir -p target/api-tool
+  tmp=$(mktemp -d target/api-tool/build.XXXXXXXX)
+  trap 'rm -rf "$tmp"' EXIT
+  javac --release 25 -proc:none -d "$tmp/classes" examples/Api.java
+  jar --create --file "$tmp/api.jar" -C "$tmp/classes" .
+  mv "$tmp/api.jar" "$tool"
+fi
+java -cp "$tool" Api "$path" "$revision" "$@"

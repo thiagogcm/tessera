@@ -25,6 +25,7 @@ check 0 TableOfContents 'requires dev.nthings.tessera.compiler;' 'DocumentElemen
 check 0 Button.styles 'Button styles(dev.nthings.tessera.css.StyleBlock)'
 check 0 Drawer.triggerButton 'Button triggerButton(java.lang.String)'
 check 0 Button.onClick 'Drawer.triggerButton' 'LiveElement.of(button)' 'just api counter'
+check 0 'publish custom part' 'just check-example notice' 'ComponentStyle.of(Notice.class, scope)'
 check 0 Counter 'import dev.nthings.tessera.css.Counter;'
 check 0 counter 'just check-example counter' 'context.root().update'
 check 0 ContentTabs.SELECTED_TAB 'ComponentPart<dev.nthings.tessera.components.ContentTabs>'

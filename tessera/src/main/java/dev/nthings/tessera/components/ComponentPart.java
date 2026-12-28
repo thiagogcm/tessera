@@ -1,11 +1,29 @@
 package dev.nthings.tessera.components;
 
+import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.css.State;
+import java.util.Objects;
 
 /// A styling target published by component `C`. Use its constants, such as [CodeBlock#LINE], with
 /// [ComponentStyle#part]. The component owns the selector and may change its markup.
 public sealed class ComponentPart<C> {
   private final String selector;
+
+  /// Publishes a styling target for `owner`. Declare it once as a constant on the component. The
+  /// selector follows [dev.nthings.tessera.css.ScopeStyle#select]: it is trusted CSS relative to
+  /// this scope. Never interpolate user input.
+  ///
+  /// ```java
+  /// public static final ComponentPart<Notice> TITLE = ComponentPart.of(Notice.class, ":scope > h2");
+  /// ```
+  @CheckReturnValue
+  public static <C> ComponentPart<C> of(Class<C> owner, String selector) {
+    Objects.requireNonNull(owner);
+    if (selector.isBlank()) {
+      throw new IllegalArgumentException("A component part needs a selector");
+    }
+    return new ComponentPart<>(selector);
+  }
 
   ComponentPart(String selector) {
     this.selector = selector;

@@ -9,6 +9,7 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Add a search category and description to a route   | [Metadata](static/example/Metadata.java) | `just check-example metadata` |
 | Print the page tree with Java source locations     | [Inspect](static/example/Inspect.java)   | `just check-example inspect`  |
 | Style the selected tab through a typed part        | [Tabs](static/example/Tabs.java)         | `just check-example tabs`     |
+| Publish a typed styling part on your own scope     | [Notice](static/example/Notice.java)     | `just check-example notice`   |
 | Update Java state on click and request a render    | [Counter](live/example/Counter.java)     | `just check-example counter`  |
 
 ## Find a task or signature
@@ -21,7 +22,7 @@ just api Drawer.triggerButton
 just api Button.onClick
 ```
 
-The first command lists the six tasks. A task query prints the checked example, a placement or configuration hint, the source path and the command to run it. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
+The first command lists the available tasks. A task query prints the checked example, a placement or configuration hint, the source path and the command to run it. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
 
 Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 
@@ -36,7 +37,7 @@ The first lookup compiles the four libraries with Maven. The browser profile sup
 
 ## What the checks cover
 
-`just check-example` runs all five static examples against packaged jars without the browser backend. It also verifies that [two invalid calls](rejected/Rejected.java) fail at the marked lines for the expected types. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled.
+`just check-example` runs all static examples against packaged jars without the browser backend. It also verifies that [invalid calls](rejected/Rejected.java) fail at the marked lines for the expected types. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled.
 
 `just check-example counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
 

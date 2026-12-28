@@ -149,7 +149,7 @@ Each callback runs after the built-in rules, in registration order. Matching sel
 
 Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
 
-To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes still take `ScopeBlock`.
+To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes can expose typed parts too.
 
 `Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
@@ -197,6 +197,26 @@ var controls = StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.fontWeight(6
     .size(Size.SM, s -> s.p(Tokens.SPACE_2));
 var save = Button.of("Save").unstyled().styles(controls.forSize(Size.SM));
 ```
+
+### Publish parts on your own component
+
+Put each trusted selector in a constant on the component that owns the markup. Give your component a `ComponentStyle.Block<Notice>` for caller refinements. In `configureScope`, bind the scope to the same owner and apply those refinements after your defaults.
+
+```java
+public static final ComponentPart<Notice> TITLE =
+    ComponentPart.of(Notice.class, ":scope > h2");
+
+@Override
+public void configureScope(ScopeStyle scope) {
+  ComponentStyle.of(Notice.class, scope)
+      .part(TITLE, s -> s.fontWeight(600))
+      .styles(styles);
+}
+```
+
+Callers use `s.part(Notice.TITLE, t -> t.fontWeight(800))`. If you change the heading markup, update the selector with it. The class argument fixes the owner type for Java's type checker. The selector follows the same trust rules as `ScopeStyle.select`. Keep it in author code and never interpolate user input.
+
+Run `just check-example notice` to compile the [complete component](../examples/static/example/Notice.java) in a separate module and on the classpath.
 
 ### Own the presentation
 

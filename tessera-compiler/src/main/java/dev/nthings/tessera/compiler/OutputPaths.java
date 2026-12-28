@@ -108,6 +108,12 @@ final class OutputPaths {
     if (!claim.written()) {
       return true;
     }
+    // The writer owns this path. It is not a published URL that links may target.
+    var marker = "/" + SiteWriter.MARKER;
+    if (path.equals(marker) || path.startsWith(marker + "/")) {
+      report(claim, claim.label() + " conflicts with the publication marker " + marker);
+      return false;
+    }
     if (directories.contains(path)) {
       report(claim, claim.label() + " is written where other outputs need the directory " + path);
       return false;

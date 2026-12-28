@@ -2,6 +2,7 @@ package dev.nthings.tessera.css;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.internal.css.ContrastPair;
 import dev.nthings.tessera.internal.css.CssAccess;
 import java.util.LinkedHashMap;
@@ -99,6 +100,17 @@ public final class Theme {
     return entries.values().stream()
         .map(entry -> "--" + entry.token().name() + ":" + entry.value().toCss())
         .toList();
+  }
+
+  /// The root theme for inspection, before serializing the custom properties.
+  StyleRule rule() {
+    var values =
+        entries.values().stream()
+            .map(entry ->
+                new StyleRule.Declaration(
+                    "--" + entry.token().name(), entry.value().toCss(), null, List.of()))
+            .toList();
+    return new StyleRule(List.of(), values, null);
   }
 
   @Override

@@ -228,6 +228,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var registered =
         styles.registerScope(
             name,
+            child.location(),
             block ->
                 callback(
                     child,
@@ -375,7 +376,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
 
     var classes = new ArrayList<String>();
     element.groups.forEach(group -> classes.add(group.className()));
-    var styleClass = styles.registerElement(style, themesAt(location));
+    var styleClass = styles.registerElement(style, location, themesAt(location));
     if (styleClass != null) {
       classes.add(styleClass);
     }

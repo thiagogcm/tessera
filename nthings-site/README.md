@@ -41,6 +41,16 @@ tessera browsers install firefox
 
 Run `PublishedIT` after publishing the full site. It serves the actual files on loopback, follows a compiled example to the public API and runs all three WebAssembly images in both browsers. It expects the otlp4j transport guide and the `OtlpClient.flush` method.
 
+### Keyboard and accessibility inspection
+
+Run these against the full build. The first follows the skip link through to the project navigation. The second starts Java with Enter and reports the service, outcome and latency selectors, their available options and whether the reset button is disabled. The third opens the recorded samples in Firefox without loading Java. Compare the charts’ left and right edges and check the page for horizontal overflow. Each step includes the focused element and its accessible name when present.
+
+```sh
+tessera --json inspect /projects/otlp4j/transport/ --target full --reuse --press Tab --press Enter --press Tab --selector main --layout --width 390 --width 1440
+tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from 'button#bench-state' --press Enter --selector '.history [aria-label="Checkout filters"]' --accessibility --width 390 --width 1440
+tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from '.history summary' --press Enter --press Tab --selector '.history svg[role=img]' --layout --width 390 --width 1440 --engine firefox
+```
+
 ## Exploring the site
 
 - The front page draws 30 weeks of Git activity. Move the slider to compare projects for a week ending on the displayed date. The build uses full Git history, so a shallow local clone will undercount earlier weeks.
@@ -52,13 +62,17 @@ Run `PublishedIT` after publishing the full site. It serves the actual files on 
 
 `/projects/otlp4j/demo/` runs a complete gateway in the page: a filter, a mapper, a tail sampler, span metrics and an exporter with a queue. Only the shop that sends the traces and the backend that takes them are made up. The gateway is unchanged, so its virtual threads block on locks and queues as on a server; [browser rendering](../docs/browser-rendering.md#wait-in-a-thread) explains how Tessera runs them. The bench does not send telemetry anywhere, and the trace of the visitor's own page load stays in the page too.
 
-The charts share a rolling minute of shop traffic, grouped by completion time before sampling. Gaps mean no checkout completed that second. The dashed line marks one second and red ticks indicate errors. The median and p95 use every request in the selected window, including requests that never reach the backend.
+The charts share a rolling minute of shop traffic, grouped by completion time before sampling. Gaps mean no checkout completed that second. The dashed line marks one second and red ticks indicate errors. The median and p95 use every matching checkout in the selected window, including those that never reach the backend.
 
-Start Java, choose **10 / s** and send **A slow one**. Choose **Open slowest checkout** and look for **SELECT stock FOR UPDATE** in the waterfall. You can also move over either chart or use the arrow keys and press Enter to inspect one second. **Show samples** offers the same traces in a table. Focus a time to pause, then use **↑** and **↓** to move through reported seconds or **Home** and **End** for the first and last row. **15 seconds** zooms around a pin or the latest traffic.
+Start Java, choose **10 / s** and send **A slow one**. Choose **Open slowest checkout** and look for **SELECT stock FOR UPDATE** in the waterfall. You can also move over either chart or use the arrow keys and press Enter to inspect one second. **Show samples** pauses the window and offers the same traces in a table. Focus a time, then use **↑** and **↓** to move through reported seconds or **Home** and **End** for the first and last row. **15 seconds** zooms around a pin or the latest traffic.
 
 Drag across the overview or adjust **From** and **To**. The overview accepts the arrow keys to pan, **+** and **−** to zoom and **Home** to reset. When an equal number of earlier seconds fits in the minute, dotted lines compare previous peaks and traffic. The tooltip and table show the original UTC times. Missing seconds stay empty. **Follow latest** restores the rolling minute and keeps the inspector open.
 
-Only the display clock pauses when the history is hidden. Traffic continues. When a trace leaves the list of 200, the history retains the slowest example per second with its last known delivery state. A paused view keeps its snapshot until you resume.
+Send **A declined card** and **A slow one**. Set **Slowest downstream service** to **Payment** and **Outcome** to **Error**. The selection pauses the window. Both periods count each checkout once, even if its trace never reached the backend. The overview still shows the full traffic. Try **≥1000 ms** to see an empty result and restore **All latencies** to find the decline.
+
+Use **Matching checkout** to choose a request in the selected or previous second. Each entry shows its original UTC time, latency, slowest dependency and outcome. **Open trace** takes you to that exact request. **Back to checkout history** returns to the picker or plot. **Clear filters** keeps the window paused. **Follow latest** resumes the rolling minute with the current filters.
+
+Traffic continues while the display clock is paused or the panel is offscreen. The gateway keeps 200 recent traces and the slowest retired checkout per second for up to a minute. A paused view holds on to the traces available when you paused. An unavailable trace still counts in the statistics. Its entry stays visible with **Open trace** disabled.
 
 The first view is a recorded checkout generated on the JVM. Start Java in the page and send **A declined card**. Follow **checkout → payment**, then choose **authorize card**. Its row, parent, timing and attributes stay linked as the sampler and backend update. **OTLP bytes** shows the delivered spans encoded together, even when the export queue split them across multiple requests.
 

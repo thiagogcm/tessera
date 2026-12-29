@@ -6,6 +6,7 @@ import dev.nthings.site.design.Look;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
+import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Comparator;
 import java.util.List;
@@ -26,7 +27,10 @@ final class CheckoutPlots {
   static final SeriesMetric<CheckoutHistory> RATE =
       new SeriesMetric<>(CheckoutHistory::requests, n -> (int) n + " / s");
 
+  final TimeSeries<CheckoutHistory> source;
+  final CheckoutHistory.Filter filter;
   final TimeSeries<CheckoutHistory> data;
+  final TimeSeries<Aligned<CheckoutHistory>> readings;
   final Optional<SeriesReference<CheckoutHistory>> previous;
   final SeriesChart<CheckoutHistory> latency;
   final SeriesChart<CheckoutHistory> traffic;
@@ -34,11 +38,15 @@ final class CheckoutPlots {
   final String totals;
   final String comparison;
 
-  CheckoutPlots(SeriesView<CheckoutHistory> view) {
-    data = view.visible().series();
-    previous = view.overview().previous(data.window());
+  CheckoutPlots(SeriesView<CheckoutHistory> view, CheckoutHistory.Filter filter) {
+    this.filter = filter;
+    source = view.visible().series();
+    data = filter.apply(source);
+    var before = view.overview().previous(data.window());
+    previous = before.map(p -> new SeriesReference<>(filter.apply(p.source()), data.window()));
+    readings = data.align(previous);
     peak = data.samples().stream().max(Comparator.comparingDouble(s -> s.value().peakMillis()));
-    totals = summary(data);
+    totals = summary(data, source);
     comparison =
         previous
             .map(prior -> {
@@ -48,7 +56,7 @@ final class CheckoutPlots {
                   + " – "
                   + clock(source.window().end())
                   + " UTC · "
-                  + summary(source);
+                  + summary(source, before.orElseThrow().source());
             })
             .orElse("Select a shorter or later range to compare with the preceding period.");
     var ticks = data.window().ticks(5, CheckoutPlots::clock);
@@ -111,14 +119,17 @@ final class CheckoutPlots {
     return data.samples().stream().mapToInt(s -> s.value().requests()).max().orElse(0);
   }
 
-  private static String summary(TimeSeries<CheckoutHistory> data) {
-    if (data.samples().isEmpty()) return "No checkouts";
+  private String summary(TimeSeries<CheckoutHistory> data, TimeSeries<CheckoutHistory> population) {
+    int all = population.samples().stream().mapToInt(s -> s.value().requests()).sum();
+    if (all == 0) return "No checkouts";
+    if (data.samples().isEmpty()) return "0 of " + all + " checkouts · no matches";
     var latency =
         Distribution.combine(data.samples().stream().map(s -> s.value().latency()).toList());
     var errors = data.samples().stream().mapToInt(s -> s.value().errors()).sum();
     long slow = latency.histogram(Bands.splitAt(Settings.SLOW.toMillis())).getLast().count();
     return latency.size()
-        + (latency.size() == 1 ? " checkout" : " checkouts")
+        + (filter.equals(CheckoutHistory.Filter.ALL) ? "" : " of " + all)
+        + (all == 1 ? " checkout" : " checkouts")
         + " · "
         + errors
         + (errors == 1 ? " error" : " errors")
@@ -131,15 +142,20 @@ final class CheckoutPlots {
         + " at least 1 s";
   }
 
-  String describe(Sample<CheckoutHistory> sample) {
-    return reading(sample) + previous.map(p -> " · Previous " + prior(p, sample.time())).orElse("");
+  String describe(Sample<Aligned<CheckoutHistory>> sample) {
+    return sample
+            .value()
+            .current()
+            .map(CheckoutPlots::reading)
+            .orElseGet(() -> clock(sample.time()) + " · no matching checkout")
+        + previous.map(p -> " · Previous " + prior(p, sample.time())).orElse("");
   }
 
   static String prior(SeriesReference<CheckoutHistory> prior, long time) {
     return prior
         .at(time)
         .map(CheckoutPlots::reading)
-        .orElseGet(() -> clock(prior.sourceTime(time)) + " · no checkout");
+        .orElseGet(() -> clock(prior.sourceTime(time)) + " · no matching checkout");
   }
 
   private static String reading(Sample<CheckoutHistory> sample) {

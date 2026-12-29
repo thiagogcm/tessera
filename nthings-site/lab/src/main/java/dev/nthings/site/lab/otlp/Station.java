@@ -64,7 +64,10 @@ final class Station {
   private final Meter meter = new Meter(this::counted);
   private final Backend backend;
   private final Rates rates = new Rates();
-  private final RollingSeries<CheckoutHistory> retired = CheckoutHistory.minute();
+  private final RollingSeries<CheckoutHistory> history =
+      new RollingSeries<>(60, CheckoutHistory::combine);
+  private final RollingSeries<Journey> retired =
+      new RollingSeries<>(60, (a, b) -> a.duration().compareTo(b.duration()) >= 0 ? a : b);
   private final SequencedMap<String, Journey> journeys = new LinkedHashMap<>();
   private final Map<Wire, Integer> flows = new EnumMap<>(Wire.class);
 
@@ -154,13 +157,20 @@ final class Station {
     if (line == null) {
       throw new IllegalStateException("The gateway is not open");
     }
-    var id = Journey.id(trace);
+    var sentTrace = Journey.of(trace);
+    var id = sentTrace.id();
+    var checkout =
+        sentTrace.root().name().equals("POST /checkout")
+            ? CheckoutHistory.of(List.of(CheckoutHistory.Order.measure(sentTrace)))
+            : null;
     update(() -> {
       sent++;
       spans += trace.spanCount();
-      journeys.put(id, Journey.of(trace));
+      journeys.put(id, sentTrace);
+      if (checkout != null) history.add(second(sentTrace), checkout);
       if (journeys.size() > REMEMBERED) {
-        CheckoutHistory.record(retired, journeys.pollFirstEntry().getValue());
+        var evicted = journeys.pollFirstEntry().getValue();
+        if (evicted.root().name().equals("POST /checkout")) retired.add(second(evicted), evicted);
       }
       flow(Wire.SHOP);
       flow(Wire.RATES);
@@ -267,32 +277,29 @@ final class Station {
 
   // --- What the page reads ------------------------------------------------------------------
 
-  /// Copy the two disjoint sets together so a trace moving between them is counted once. Keep
-  /// delivery and sampling updates visible until the trace leaves the live list.
-  TimeSeries<CheckoutHistory> checkouts(long now) {
-    TimeSeries<CheckoutHistory> past;
-    List<Journey> active;
-    synchronized (this) {
-      past = retired.snapshot(now);
-      active = List.copyOf(journeys.values());
-    }
-    var minute = CheckoutHistory.minute();
-    past.samples().forEach(sample -> minute.add(sample.time(), sample.value()));
-    active.forEach(journey -> CheckoutHistory.record(minute, journey));
-    return minute.snapshot(past.window().end());
+  private static long second(Journey journey) {
+    return TimeUnit.NANOSECONDS.toSeconds(journey.root().endEpochNanos());
   }
 
-  /// A paused second may have been captured while its example was still in the sampler. Resolve
-  /// only that trace, even if another checkout later took its place as the slowest.
+  synchronized TimeSeries<CheckoutHistory> checkouts(long now) {
+    return history.snapshot(now);
+  }
+
+  /// Freeze only the traces still available at pause, including the slowest retired example of each
+  /// second. New delivery information can still be looked up by exact id when opening it.
+  synchronized Map<String, Journey> retained(long now) {
+    var result = new LinkedHashMap<String, Journey>();
+    retired.snapshot(now).samples().forEach(s -> result.put(s.value().id(), s.value()));
+    result.putAll(journeys);
+    return result;
+  }
+
   synchronized Journey lastKnown(Journey example) {
     var current = journeys.get(example.id());
-    if (current != null) {
-      return current;
-    }
-    long tick = TimeUnit.NANOSECONDS.toSeconds(example.root().endEpochNanos());
+    if (current != null) return current;
     return retired
-        .at(tick)
-        .map(sample -> sample.value().slowest())
+        .at(second(example))
+        .map(TimeSeries.Sample::value)
         .filter(journey -> journey.id().equals(example.id()))
         .orElse(example);
   }

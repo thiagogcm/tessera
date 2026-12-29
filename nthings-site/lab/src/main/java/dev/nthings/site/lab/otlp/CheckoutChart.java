@@ -7,39 +7,56 @@ import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
+import dev.nthings.site.lab.otlp.CheckoutHistory.Filter;
+import dev.nthings.site.lab.otlp.CheckoutHistory.Order;
 import dev.nthings.tessera.browser.*;
 import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
+import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import org.jspecify.annotations.Nullable;
 
 /// One clock, time window and selection for both the shop's latency and traffic.
 final class CheckoutChart {
   private final Station station;
   private final Consumer<Journey> inspect;
+  private final LiveSeries<CheckoutHistory> live;
   private final SeriesView<CheckoutHistory> view;
-  private final TimeCursor cursor = new TimeCursor();
+  private final TimeCursor cursor;
   private final TimeBrush brush;
   private final ElementRef panel = ElementRef.scoped("checkout-history");
   private final ElementRef latency = ElementRef.scoped("checkout-latency");
   private final ElementRef traffic = ElementRef.scoped("checkout-traffic");
   private final ElementRef keys = ElementRef.scoped("checkout-keys");
-  private Optional<Sample<CheckoutHistory>> pinned = Optional.empty();
+
+  private record Pin(long time, String id) {}
+
+  private Optional<Pin> pinned = Optional.empty();
+  private Filter filter = Filter.ALL;
+  private @Nullable Map<String, Journey> retained;
+  private String chosen = "";
+  private String notice = "";
+  private final ElementRef picker = ElementRef.scoped("matching-checkouts");
+  private ElementRef origin = latency;
   private CheckoutPlots plots;
   private @Nullable SeriesChart<CheckoutHistory> overview;
   private boolean tableOpen;
 
-  CheckoutChart(Station station, long now, Consumer<Journey> inspect) {
+  CheckoutChart(Station station, LongSupplier clock, Consumer<Journey> inspect) {
     this.station = station;
     this.inspect = inspect;
-    view = station.checkouts(now).regular(1).view();
-    plots = new CheckoutPlots(view);
+    live = new LiveSeries<>(1, () -> station.checkouts(clock.getAsLong()));
+    view = live.view();
+    cursor = live.cursor();
+    plots = new CheckoutPlots(view, filter);
     brush =
         TimeBrush.svg(
             WIDTH,
@@ -53,33 +70,68 @@ final class CheckoutChart {
             });
   }
 
-  private void refresh() {
-    if (!brush.dragging()) view.update(station.checkouts(System.currentTimeMillis() / 1000));
+  private void toggle() {
+    live.toggle();
+    if (view.following()) {
+      retained = null;
+      tableOpen = false;
+      notice = "";
+    }
   }
 
-  private void toggle() {
-    if (view.following()) {
-      view.pause();
-    } else {
-      cursor.clear();
-      refresh();
-      view.follow();
-    }
+  private void filter(Filter next) {
+    view.pause();
+    filter = next;
+    chosen = "";
+    notice = "";
+  }
+
+  private Map<String, Journey> freeze() {
+    view.pause();
+    if (retained == null) retained = station.retained(view.viewport().domain().end());
+    return retained;
   }
 
   private void zoom() {
     var range = view.viewport();
     var full = range.domain();
-    long at = pinned.map(Sample::time).filter(full::contains).orElse(full.end());
+    long at = pinned.map(Pin::time).filter(full::contains).orElse(full.end());
     view.navigate(range.window().equals(full) ? range.centered(at, 14) : range.reset());
     cursor.clear();
   }
 
-  private void open(Sample<CheckoutHistory> sample) {
-    view.pause();
-    cursor.seek(sample.time());
-    pinned = Optional.of(sample);
-    inspect.accept(station.lastKnown(sample.value().slowest()));
+  private void open(Sample<Aligned<CheckoutHistory>> sample) {
+    var pair = sample.value();
+    var match = pair.current().or(pair::reference).orElseThrow();
+    open(sample.time(), match.value().slowest());
+  }
+
+  private void open(long time, Order order) {
+    var trace = freeze().get(order.id());
+    cursor.seek(time);
+    chosen = order.id();
+    if (trace == null) {
+      notice = "Trace unavailable. This checkout still contributes to the totals.";
+      return;
+    }
+    notice = "";
+    pinned = Optional.of(new Pin(time, order.id()));
+    inspect.accept(station.lastKnown(trace));
+  }
+
+  IntoElement returnLink(Wiring wiring) {
+    if (pinned.isEmpty()) return fragment();
+    return wiring.enhance(
+        choice("Back to checkout history"),
+        (root, button) ->
+            LiveElement.of(button)
+                .onClick(() -> {
+                  var services = root.services();
+                  var target =
+                      view.following() || plots.readings.samples().isEmpty() ? panel : origin;
+                  services.focus(target);
+                  services.scrollIntoView(target);
+                }));
   }
 
   private static TagElement row() {
@@ -88,11 +140,13 @@ final class CheckoutChart {
 
   IntoElement markup(Wiring wiring, String selected) {
     var data = view.visible().series();
-    if (plots.data != data) {
+    if (plots.source != data || !plots.filter.equals(filter)) {
       if (!plots.data.window().equals(data.window()) && !view.following()) cursor.clear();
-      plots = new CheckoutPlots(view);
+      plots = new CheckoutPlots(view, filter);
+      notice = "";
     }
-    pinned = pinned.filter(p -> p.value().slowest().id().equals(selected));
+    pinned = pinned.filter(p -> p.id().equals(selected));
+    if (!view.following()) freeze();
     boolean live = wiring != Wiring.INERT;
     var title = row().child(h3("Checkout history"));
     if (live) {
@@ -111,20 +165,30 @@ final class CheckoutChart {
                               ? "15 seconds"
                               : "Full minute"),
                       this::zoom))
-              .child(wiring.button(open, () -> peak.ifPresent(this::open))));
+              .child(
+                  wiring.button(
+                      open,
+                      () ->
+                          peak.ifPresent(sample -> {
+                            origin = latency;
+                            open(sample.time(), sample.value().slowest());
+                          }))));
     }
-    var current = cursor.current(data);
+    var current = cursor.current(plots.readings);
     var chart =
         section(
                 title,
+                live ? filters(wiring) : fragment(),
                 small(
                         (live ? view.following() ? "Live" : "Paused" : "Recorded")
                             + " · "
-                            + plots.totals)
+                            + plots.totals
+                            + " · before sampling")
                     .block()
                     .mt(rem(.75))
                     .tabularNums())
             .id(panel)
+            .tabIndex(-1)
             .ariaLabel("Checkout history")
             .attr("class", "history")
             .mt(rem(2))
@@ -133,7 +197,7 @@ final class CheckoutChart {
       chart.child(small(plots.comparison).block().tabularNums().textColor(Tokens.TEXT_MUTED));
     }
     chart.child(
-        small(current.map(plots::describe).orElse("Waiting for a checkout"))
+        small(current.map(plots::describe).orElse("No matching checkouts in this interval"))
             .block()
             .tabularNums()
             .mt(rem(.5)));
@@ -155,22 +219,29 @@ final class CheckoutChart {
               .mt(rem(.5))
               .child(
                   small(
-                          "Use arrows to explore either chart. Click or press Enter to inspect a second’s slowest trace.")
+                          "Arrows pause and move between seconds. Enter opens the slowest match. Choose an individual checkout below.")
                       .id(keys)
                       .textColor(Tokens.TEXT_MUTED))
               .child(
                   wiring.button(
                       choice(tableOpen ? "Hide samples" : "Show samples").ariaExpanded(tableOpen),
-                      () -> tableOpen = !tableOpen)));
+                      () -> {
+                        tableOpen = !tableOpen;
+                        if (tableOpen) view.pause();
+                      })));
+      if (!view.following()) {
+        cursor.position(plots.readings).ifPresent(sample -> chart.child(matches(wiring, sample)));
+      }
+      chart.child(small(notice).role(Role.STATUS).block());
       if (tableOpen) {
         chart.child(
             small(
                     "Use Up and Down to move between rows, Home and End to jump and Enter to open a trace.")
                 .textColor(Tokens.TEXT_MUTED));
-        chart.child(samples(wiring));
+        chart.child(wiring.enhance(div(), this::sampleTable));
       }
     } else {
-      chart.child(details(summary("Checkout samples"), samples(wiring)));
+      chart.child(details(summary("Checkout samples"), samples(null)));
     }
     return chart;
   }
@@ -186,7 +257,14 @@ final class CheckoutChart {
                 Live.compose(at -> {
                   var binding =
                       cursor
-                          .link(root, at, plots.data, this::open)
+                          .link(
+                              root,
+                              at,
+                              plots.readings,
+                              sample -> {
+                                origin = root.services().focused(traffic) ? traffic : latency;
+                                open(sample);
+                              })
                           .tooltip((hint, sample) ->
                               hint.text(plots.describe(sample))
                                   .tabularNums()
@@ -200,13 +278,8 @@ final class CheckoutChart {
                           .textColor(Tokens.TEXT_MUTED),
                       charts(binding));
                 }));
-    if (view.following()) {
-      content.child(
-          Live.effect(
-              "checkout-clock",
-              owner -> owner.visibleInterval(panel, Duration.ofSeconds(1), this::refresh)));
-    }
-    return content;
+    return content.child(
+        live.watch("checkout-clock", panel, Duration.ofSeconds(1), brush::dragging));
   }
 
   private IntoElement endpoint(Placer<LiveContent> at, String name, TimeSlider end) {
@@ -229,15 +302,16 @@ final class CheckoutChart {
         .gap(rem(.5));
   }
 
-  private IntoElement charts(TimeCursor.@Nullable Binding<CheckoutHistory> binding) {
-    return div(surface(plots.latency, latency, binding), surface(plots.traffic, traffic, binding));
+  private IntoElement charts(TimeCursor.@Nullable Binding<Aligned<CheckoutHistory>> binding) {
+    return PlotFrame.stack(
+        surface(plots.latency, latency, binding), surface(plots.traffic, traffic, binding));
   }
 
-  private IntoElement surface(
+  private TagElement surface(
       SeriesChart<CheckoutHistory> chart,
       ElementRef id,
-      TimeCursor.@Nullable Binding<CheckoutHistory> binding) {
-    var current = cursor.current(plots.data);
+      TimeCursor.@Nullable Binding<Aligned<CheckoutHistory>> binding) {
+    var current = cursor.current(plots.readings);
     var header =
         row()
             .mt(rem(.75))
@@ -259,85 +333,164 @@ final class CheckoutChart {
               if (binding == null) return svg;
               return binding.plot(id, plot, plots::describe).apply(svg.ariaDescribedBy(keys));
             });
-    return div(
-        header,
-        frame
-            .gridColumns(TrackList.of(rem(1.75), GridTrack.flexible()))
-            .fontSize(px(11))
-            .tabularNums()
-            .mt(rem(.25)));
+    return PlotFrame.panel(header, frame.fontSize(px(11)).tabularNums().mt(rem(.25)));
   }
 
-  private IntoElement samples(Wiring wiring) {
+  private IntoElement filters(Wiring wiring) {
+    var dependencies =
+        select(option("", "All services"), option("stock", "Stock"), option("payment", "Payment"));
+    var results =
+        select(option("", "All outcomes"), option("error", "Error"), option("success", "Success"));
+    var bands = select(option("", "All latencies"));
+    for (var band : CheckoutHistory.BANDS.intervals()) {
+      bands.child(option(band.label(), band.label() + " ms"));
+    }
+    var reset = choice("Clear filters");
+    if (filter.equals(Filter.ALL)) reset.boolAttr("disabled");
+    return row()
+        .mt(rem(1))
+        .role(Role.GROUP)
+        .ariaLabel("Checkout filters")
+        .child(
+            field(
+                "Slowest downstream service",
+                wiring.edit(
+                    dependencies.ariaLabel("Slowest downstream service"),
+                    filter.service(),
+                    value -> filter(new Filter(value, filter.outcome(), filter.band())))))
+        .child(
+            field(
+                "Outcome",
+                wiring.edit(
+                    results.ariaLabel("Outcome"),
+                    filter.outcome(),
+                    value -> filter(new Filter(filter.service(), value, filter.band())))))
+        .child(
+            field(
+                "Latency",
+                wiring.edit(
+                    bands.ariaLabel("Latency"),
+                    filter.band(),
+                    value -> filter(new Filter(filter.service(), filter.outcome(), value)))))
+        .child(wiring.button(reset, () -> filter(Filter.ALL)));
+  }
+
+  private static TagElement field(String title, IntoElement control) {
+    return label(small(title).textColor(Tokens.TEXT_MUTED), control)
+        .grid()
+        .gap(rem(.25))
+        .minInlineSize(zero());
+  }
+
+  private IntoElement matches(Wiring wiring, Sample<Aligned<CheckoutHistory>> sample) {
+    var traces = freeze();
+    var orders = new ArrayList<Order>();
+    var options = select().id(picker).ariaLabel("Matching checkout");
+    var pair = sample.value();
+    pair.current().ifPresent(s -> addMatches(s, "Selected", orders, options, traces));
+    pair.reference().ifPresent(s -> addMatches(s, "Previous", orders, options, traces));
+    var order =
+        orders.stream().filter(o -> o.id().equals(chosen)).findFirst().orElse(orders.getFirst());
+    var trace = traces.get(order.id());
+    var open = choice("Open trace");
+    if (trace == null) open.boolAttr("disabled");
+    return row()
+        .mt(rem(.75))
+        .role(Role.GROUP)
+        .ariaLabel("Matching checkouts")
+        .child(
+            field(
+                "Matching checkout",
+                wiring.edit(
+                    options,
+                    order.id(),
+                    value -> {
+                      chosen = value;
+                      notice = "";
+                    })))
+        .child(small(trace == null ? "Trace unavailable" : station.lastKnown(trace).state().label))
+        .child(
+            wiring.button(
+                open,
+                () -> {
+                  origin = picker;
+                  open(sample.time(), order);
+                }));
+  }
+
+  private static void addMatches(
+      Sample<CheckoutHistory> sample,
+      String period,
+      List<Order> orders,
+      TagElement options,
+      Map<String, Journey> traces) {
+    for (var order : sample.value().orders()) {
+      orders.add(order);
+      options.child(
+          option(
+              order.id(),
+              period
+                  + " · "
+                  + clock(sample.time())
+                  + " · "
+                  + order.label()
+                  + " · #"
+                  + orders.size()
+                  + (traces.containsKey(order.id()) ? "" : " · unavailable")));
+    }
+  }
+
+  private LiveContent sampleTable(BrowserRoot root, TagElement host) {
+    var buttons = cursor.rows(root);
+    return LiveElement.of(host)
+        .child(
+            Live.compose(at ->
+                samples(sample -> {
+                  long time = sample.time();
+                  var button =
+                      choice(clock(time))
+                          .ariaLabel(
+                              (sample.value().current().isPresent()
+                                      ? "Open slowest checkout at "
+                                      : "Open previous checkout for ")
+                                  + plots.describe(sample));
+                  if (cursor.position(plots.readings).orElseThrow().time() == time)
+                    button.ariaCurrent(AriaCurrent.TRUE);
+                  return at.place(
+                      buttons.button(
+                          time,
+                          button,
+                          () -> {
+                            origin = latency;
+                            open(sample);
+                          }));
+                })));
+  }
+
+  private IntoElement samples(
+      java.util.function.@Nullable Function<Sample<Aligned<CheckoutHistory>>, IntoElement>
+          control) {
     var headers =
         tr(column("UTC"), column("Checkouts"), column("Errors"), column("Mean"), column("Peak"));
     plots.previous.ifPresent(_ -> headers.child(column("Previous period")));
     var body = tbody();
-    var position = cursor.position(plots.data);
-    var rows = new HashMap<Long, ElementRef>();
-    for (var sample : plots.data.samples().reversed()) {
-      var second = sample.value();
-      var at = clock(sample.time());
-      boolean current = position.filter(p -> p.time() == sample.time()).isPresent();
-      var open = wiring == Wiring.INERT ? span(at) : entry(wiring, rows, sample, current);
-      var row =
-          tr(
-              th(open).attr("scope", "row"),
-              td(Integer.toString(second.requests())),
-              td(Integer.toString(second.errors())),
-              td(MEAN.reading(second)),
-              td(PEAK.reading(second)));
+    for (var sample : plots.readings.samples().reversed()) {
+      var time = control == null ? span(clock(sample.time())) : control.apply(sample);
+      var row = tr(th(time).attr("scope", "row"));
+      var current = sample.value().current();
+      if (current.isPresent()) {
+        var second = current.orElseThrow().value();
+        row.children(
+            td(Integer.toString(second.requests())),
+            td(Integer.toString(second.errors())),
+            td(MEAN.reading(second)),
+            td(PEAK.reading(second)));
+      } else {
+        row.children(td("0"), td("0"), td("—"), td("—"));
+      }
       plots.previous.ifPresent(p -> row.child(td(prior(p, sample.time()))));
       body.child(row.key(Long.toString(sample.time())));
     }
     return scroller("Checkout samples", table(thead(headers), body)).maxBlockSize(rem(20));
-  }
-
-  /// Keep a single entry point in the newest-first table. Arrow keys follow actual reports,
-  /// skipping seconds with no checkouts. Pause before a focused row can roll out of the minute.
-  private IntoElement entry(
-      Wiring wiring, Map<Long, ElementRef> rows, Sample<CheckoutHistory> sample, boolean current) {
-    long time = sample.time();
-    var ref = ElementRef.scoped("checkout-" + time);
-    rows.put(time, ref);
-    var control =
-        choice(clock(time))
-            .id(ref)
-            .tabIndex(current ? 0 : -1)
-            .ariaLabel("Open slowest checkout at " + plots.describe(sample));
-    if (current) control.ariaCurrent(AriaCurrent.TRUE);
-    var data = plots.data;
-    return wiring.enhance(
-        control,
-        (root, button) ->
-            LiveElement.of(button)
-                .onClick(root.update(() -> open(sample)))
-                .on(
-                    Events.FOCUS,
-                    _ ->
-                        root.update(
-                                () -> {
-                                  view.pause();
-                                  cursor.seek(time);
-                                })
-                            .run())
-                .on(
-                    Events.KEYDOWN,
-                    event -> {
-                      if (event.composing() || event.altKey() || event.metaKey() || event.ctrlKey())
-                        return;
-                      var target =
-                          switch (event.key()) {
-                            case "ArrowDown" -> data.step(time, -1);
-                            case "ArrowUp" -> data.step(time, 1);
-                            case "Home" -> data.latest();
-                            case "End" -> Optional.of(data.samples().getFirst());
-                            default -> null;
-                          };
-                      if (target != null) {
-                        event.preventDefault();
-                        target.ifPresent(next -> root.services().focus(rows.get(next.time())));
-                      }
-                    }));
   }
 }

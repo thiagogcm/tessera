@@ -4,6 +4,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
@@ -78,6 +79,10 @@ class PublishedIT {
       assertThat(week.getAttribute("aria-valuetext")).contains("adf4j", "otlp4j");
 
       page.navigate(base + "/projects/otlp4j/transport/");
+      page.keyboard().press("Tab");
+      assertThat(page.getByText("Skip to content")).isFocused();
+      page.keyboard().press("Enter");
+      assertThat(page.locator("main")).isFocused();
       for (int width : new int[] {390, 980, 1440, 390}) {
         page.setViewportSize(width, 844);
         // ResizeObserver syncs each disclosure after the container query changes.
@@ -315,7 +320,8 @@ class PublishedIT {
     var times = history.locator("tbody button");
     assertThat(times.first()).isVisible();
     var first = Pattern.compile("^" + times.last().textContent() + " ·");
-    var last = Pattern.compile("^" + times.first().textContent() + " ·");
+    var newest = times.first().textContent();
+    var last = Pattern.compile("^" + newest + " ·");
     latency.press("Home");
     assertThat(latency).hasAttribute("aria-valuetext", first);
     assertThat(rate).hasAttribute("aria-valuetext", first);
@@ -358,9 +364,10 @@ class PublishedIT {
     mouse.up();
     assertThat(history).containsText("Previous period");
     assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
-    times.first().click();
+    // A later row can represent only the previous period. Open the checkout we measured.
+    times.filter(new Locator.FilterOptions().setHasText(newest)).click();
     assertThat(page.locator(".trace")).isFocused();
-    assertThat(page.locator(".trace h3")).hasText("POST /checkout");
+    assertThat(page.locator(".waterfall")).containsText("SELECT stock FOR UPDATE");
     assertThat(rate).hasAttribute("aria-valuetext", last);
     rate.press("Enter");
     assertThat(page.locator(".trace")).isFocused();
@@ -369,6 +376,42 @@ class PublishedIT {
     page.getByText("Follow latest", exact).click();
     assertThat(latency).hasAttribute("aria-valuemax", "59");
     assertThat(page.locator(".trace h3")).hasText("POST /checkout");
+
+    // Look for a payment failure even when a slower stock request is in the same history.
+    page.getByText("A declined card", exact).click();
+    assertThat(page.locator(".trace .story")).containsText("because it has an error");
+    page.getByText("A slow one", exact).click();
+    assertThat(page.locator(".trace .story")).containsText("because it took a second or longer");
+    history.scrollIntoViewIfNeeded();
+    var service = history.locator("select[aria-label='Slowest downstream service']");
+    var outcome = history.locator("select[aria-label='Outcome']");
+    var band = history.locator("select[aria-label='Latency']");
+    var matching = history.locator("select[aria-label='Matching checkout']");
+    service.selectOption("payment");
+    outcome.selectOption("error");
+    assertThat(matching.locator("option:checked")).containsText("payment · error");
+    band.selectOption("≥1000");
+    assertThat(history).containsText("no matches");
+    assertThat(matching).hasCount(0);
+    assertThat(page.getByText("Open slowest checkout", exact)).isDisabled();
+    band.selectOption("");
+    page.getByText("Open trace", exact).press("Enter");
+    assertThat(page.locator(".trace")).isFocused();
+    assertThat(page.locator(".trace .story")).containsText("because it has an error");
+    page.getByText("Back to checkout history", exact).press("Enter");
+    assertThat(matching).isFocused();
+    page.getByText("Clear filters", exact).click();
+    assertThat(service).hasValue("");
+    assertThat(outcome).hasValue("");
+    assertThat(band).hasValue("");
+    service.selectOption("stock");
+    band.selectOption("≥1000");
+    latency.press("End");
+    assertThat(matching.locator("option:checked")).containsText("stock · success");
+    latency.press("Enter");
+    assertThat(page.locator(".trace .story")).containsText("because it took a second or longer");
+    page.getByText("Back to checkout history", exact).press("Enter");
+    assertThat(latency).isFocused();
   }
 
   private static void awaitBrushPreview(Page page) {

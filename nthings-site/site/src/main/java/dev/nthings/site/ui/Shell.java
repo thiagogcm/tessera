@@ -87,7 +87,8 @@ public final class Shell {
                     .translate(Translation.y(CssLength.pct(-110)))
                     .on(State.FOCUS_VISIBLE, s -> s.translate(Translation.none())),
                 new Bar(path, search),
-                DocumentElement.of(main().id(CONTENT).flexGrow(1).minInlineSize(px(0))).child(body),
+                DocumentElement.of(main().id(CONTENT).tabIndex(-1).flexGrow(1).minInlineSize(px(0)))
+                    .child(body),
                 new TitleBlock(title.isEmpty() ? "Front page" : title.replace(" | ", ", "), source),
                 Documents.deferred(search, 10));
     var social =

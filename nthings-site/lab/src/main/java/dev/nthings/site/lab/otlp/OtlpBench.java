@@ -116,7 +116,7 @@ public final class OtlpBench {
     }
     bench.history =
         new CheckoutChart(
-            bench.station, TimeUnit.NANOSECONDS.toSeconds(clock.get()), bench::inspect);
+            bench.station, () -> TimeUnit.NANOSECONDS.toSeconds(clock.get()), bench::inspect);
     return bench.layout(Wiring.INERT, bench.station.counts(), start);
   }
 
@@ -220,7 +220,7 @@ public final class OtlpBench {
   private IntoElement layout(Wiring wiring, Station.Counts counts, IntoElement state) {
     var live = wiring != Wiring.INERT;
     if (history == null) {
-      history = new CheckoutChart(station, System.currentTimeMillis() / 1000, this::inspect);
+      history = new CheckoutChart(station, () -> System.currentTimeMillis() / 1000, this::inspect);
     }
     var latest = station.latest(LISTED);
     var found = station.journey(selected);
@@ -237,7 +237,7 @@ public final class OtlpBench {
             history.markup(wiring, selected),
             div(
                     section(list(latest, wiring)).attr("class", "list").ariaLabel("Traces"),
-                    section(detail(wiring))
+                    section(history.returnLink(wiring), detail(wiring))
                         .id(inspector)
                         .tabIndex(-1)
                         .attr("class", "trace")
@@ -474,6 +474,15 @@ public final class OtlpBench {
       tables(scope);
       scope
           .root(s -> s.container(FRAME))
+          .select(
+              ":scope .history select",
+              s ->
+                  s.minInlineSize(zero())
+                      .maxInlineSize(pct(100))
+                      .bg(Look.PACKAGE)
+                      .textColor(Tokens.TEXT_PRIMARY)
+                      .p(rem(.5))
+                      .border(Border.solid(px(1), Look.PACKAGE_EDGE)))
           .select(":scope .bar h2", s -> s.fontSize(rem(1.25)))
           .select(":scope h3", s -> s.fontSize(rem(1.0625)))
           .select(":scope :is(.work, .below)", s -> s.grid().gap(rem(2)).mt(rem(2.5)))

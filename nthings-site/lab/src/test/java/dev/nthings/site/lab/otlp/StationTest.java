@@ -47,13 +47,13 @@ class StationTest {
   }
 
   @Test
-  void countsCheckoutsBeforeSamplingAndKeepsOnlyOneExamplePerSecond() throws InterruptedException {
+  void aFilteredCheckoutCannotBeReplacedByASlowerTraceAfterEviction() throws InterruptedException {
     long now = 1_800_000_000;
     var slow = send(Shop.Event.SLOW);
-    var pending = station.checkouts(now).samples().getFirst().value().slowest();
+    var pending = journey(slow);
     assertThat(pending.received()).isNull();
     send(Shop.Event.PROBE);
-    send(Shop.Event.DECLINED);
+    var declined = send(Shop.Event.DECLINED);
     send(Shop.Event.ORDER);
     station.flush(SOON);
     var first = station.checkouts(now);
@@ -62,10 +62,20 @@ class StationTest {
     assertThat(report.errors()).isOne();
     assertThat(report.peakMillis()).isGreaterThan(report.meanMillis());
     assertThat(report.latency().percentile(50).orElseThrow()).isLessThan(1000);
-    assertThat(report.latency().percentile(95)).hasValue(report.slowest().duration().toMillis());
+    assertThat(report.latency().percentile(95)).hasValue(journey(slow).duration().toMillis());
     assertThat(report.slowest().id()).isEqualTo(slow);
-    assertThat(report.slowest().received()).isNotNull();
-    assertThat(station.lastKnown(pending)).isSameAs(report.slowest());
+    var failures = new CheckoutHistory.Filter("payment", "error", "");
+    var matches = failures.apply(first).samples().getFirst().value();
+    assertThat(matches.requests()).isOne();
+    assertThat(matches.slowest().id()).isEqualTo(declined);
+    assertThat(matches.latency().percentile(95)).hasValue(journey(declined).duration().toMillis());
+    var locks = new CheckoutHistory.Filter("stock", "success", "≥1000");
+    assertThat(locks.apply(first).samples().getFirst().value().orders())
+        .extracting(CheckoutHistory.Order::id)
+        .containsExactly(slow);
+    var frozen = station.retained(now);
+    assertThat(frozen.get(declined).received()).isNotNull();
+    assertThat(station.lastKnown(pending).received()).isNotNull();
     for (int i = 0; i < 200; i++) {
       send(Shop.Event.ORDER);
     }
@@ -76,12 +86,38 @@ class StationTest {
     assertThat(retained.requests()).isEqualTo(203);
     assertThat(retained.errors()).isOne();
     assertThat(retained.latency().percentile(95).orElseThrow()).isLessThan(1000);
-    assertThat(retained.slowest()).isSameAs(report.slowest());
-    assertThat(station.lastKnown(pending)).isSameAs(retained.slowest());
+    assertThat(retained.slowest().id()).isEqualTo(slow);
+    assertThat(failures.apply(later).samples().getFirst().value().orders())
+        .extracting(CheckoutHistory.Order::id)
+        .containsExactly(declined);
+    assertThat(station.retained(now + 59)).containsKey(slow).doesNotContainKey(declined);
+    assertThat(station.lastKnown(frozen.get(declined)).id()).isEqualTo(declined);
+    assertThat(station.lastKnown(pending).received()).isNotNull();
     assertThat(pending.received()).isNull();
     assertThat(station.checkouts(now + 60).samples()).isEmpty();
-    assertThat(station.lastKnown(pending)).isSameAs(pending);
+    assertThat(station.retained(now + 60)).doesNotContainKey(slow);
     assertThat(first.samples().getFirst().value().requests()).isEqualTo(3);
+  }
+
+  @Test
+  void keepsTheOriginalTimeAndIdentityOfAPreviousOnlyFailure() throws InterruptedException {
+    long start = 1_800_000_000;
+    var declined = send(Shop.Event.DECLINED);
+    send(Shop.Event.SLOW);
+    var next = new Shop(new Random(4), () -> TimeUnit.SECONDS.toNanos(start + 15));
+    station.send(next.trace(Shop.Event.ORDER));
+    var view = station.checkouts(start + 29).regular(1).view();
+    view.navigate(view.viewport().brush(start + 15, start + 29));
+
+    var plots = new CheckoutPlots(view, new CheckoutHistory.Filter("payment", "error", ""));
+    assertThat(plots.peak).isEmpty();
+    var reading = plots.readings.at(start + 15).orElseThrow().value();
+    assertThat(reading.current()).isEmpty();
+    var previous = reading.reference().orElseThrow();
+    assertThat(previous.time()).isEqualTo(start);
+    assertThat(previous.value().orders())
+        .extracting(CheckoutHistory.Order::id)
+        .containsExactly(declined);
   }
 
   @Test

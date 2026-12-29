@@ -1,39 +1,81 @@
 package dev.nthings.site.lab.otlp;
 
+import dev.nthings.otlp4j.model.Span;
+import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.Distribution;
-import dev.nthings.tessera.visualization.RollingSeries;
+import dev.nthings.tessera.visualization.TimeSeries;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
-/// The shop's checkout traffic before sampling. A second retains one example, even after the trace
-/// list has moved on. Keep the first example on ties.
-record CheckoutHistory(Distribution latency, int errors, long nanos, Journey slowest) {
-  static RollingSeries<CheckoutHistory> minute() {
-    return new RollingSeries<>(60, CheckoutHistory::combine);
-  }
+/// One second of pre-sampling measurements. Keep identifiers and measurements here, never span
+/// payloads. An unsampled or evicted trace still contributes to the same filtered population.
+record CheckoutHistory(
+    List<Order> orders, Distribution latency, int errors, long nanos, Order slowest) {
+  static final Bands BANDS = Bands.splitAt(100, Settings.SLOW.toMillis());
 
-  static void record(RollingSeries<CheckoutHistory> history, Journey journey) {
-    var root = journey.root();
-    if (root.name().equals("POST /checkout")) {
-      history.add(
-          TimeUnit.NANOSECONDS.toSeconds(root.endEpochNanos()),
-          new CheckoutHistory(
-              Distribution.of(root.duration().toMillis()),
-              journey.failed() ? 1 : 0,
-              root.duration().toNanos(),
-              journey));
+  record Order(String id, long nanos, boolean failed, String service) {
+    static Order measure(Journey journey) {
+      var root = journey.root();
+      var dependency =
+          journey.sent().spans().stream()
+              .filter(s -> s.kind() == Span.Kind.SERVER && !s.parentSpanId().isEmpty())
+              .max(Comparator.comparing(Span::duration));
+      return new Order(
+          journey.id(),
+          root.duration().toNanos(),
+          journey.failed(),
+          dependency.map(span -> Journey.service(journey.sent(), span)).orElse("unknown"));
+    }
+
+    long millis() {
+      return TimeUnit.NANOSECONDS.toMillis(nanos);
+    }
+
+    String label() {
+      return millis() + " ms · " + service + (failed ? " · error" : " · success");
     }
   }
 
-  private CheckoutHistory combine(CheckoutHistory other) {
+  record Filter(String service, String outcome, String band) {
+    static final Filter ALL = new Filter("", "", "");
+
+    boolean matches(Order order) {
+      return (service.isEmpty() || service.equals(order.service()))
+          && (outcome.isEmpty() || outcome.equals(order.failed() ? "error" : "success"))
+          && (band.isEmpty() || band.equals(BANDS.bandOf(order.millis()).label()));
+    }
+
+    TimeSeries<CheckoutHistory> apply(TimeSeries<CheckoutHistory> source) {
+      if (equals(ALL)) return source;
+      return source
+          .map(report -> report.orders.stream().filter(this::matches).toList())
+          .filter(orders -> !orders.isEmpty())
+          .map(CheckoutHistory::of);
+    }
+  }
+
+  static CheckoutHistory of(List<Order> orders) {
     return new CheckoutHistory(
+        orders,
+        Distribution.of(orders.stream().mapToLong(Order::millis).toArray()),
+        (int) orders.stream().filter(Order::failed).count(),
+        orders.stream().mapToLong(Order::nanos).sum(),
+        orders.stream().max(Comparator.comparingLong(Order::nanos)).orElseThrow());
+  }
+
+  CheckoutHistory combine(CheckoutHistory other) {
+    return new CheckoutHistory(
+        Stream.concat(orders.stream(), other.orders.stream()).toList(),
         latency.merge(other.latency),
         errors + other.errors,
         nanos + other.nanos,
-        slowest.duration().compareTo(other.slowest.duration()) >= 0 ? slowest : other.slowest);
+        slowest.nanos() >= other.slowest.nanos() ? slowest : other.slowest);
   }
 
   int requests() {
-    return Math.toIntExact(latency.size());
+    return orders.size();
   }
 
   double meanMillis() {
@@ -41,6 +83,6 @@ record CheckoutHistory(Distribution latency, int errors, long nanos, Journey slo
   }
 
   double peakMillis() {
-    return slowest.duration().toNanos() / 1_000_000.0;
+    return slowest.nanos() / 1_000_000.0;
   }
 }

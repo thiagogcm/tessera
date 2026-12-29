@@ -35,8 +35,8 @@ See [the CLI guide](cli.md) for packaging, offline discovery and inspecting trus
 | Install Playwright Chromium and Firefox | `just browsers` |
 | Install browsers and Linux OS packages | `just browsers --with-deps` |
 | Run unit tests, browser E2E, coverage, and quality gates | `just verify` |
-| Build static showcase site (`target/site`) | `just site` |
-| Build consumer guide example (`target/guide`) | `just guide` |
+| Build static showcase site (`target/site`) | `tessera build` |
+| Build consumer guide example (`target/guide`) | `tessera guide` |
 | Build and serve static showcase at `http://localhost:8080/` | `just demo` |
 | List site routes and resolve Maven dependencies | `tessera routes --resolve` |
 | Print linked element tree for one showcase route | `tessera explain /overlays/` |

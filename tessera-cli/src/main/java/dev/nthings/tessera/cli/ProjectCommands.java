@@ -19,31 +19,48 @@ abstract class ProjectCommands extends Action {
       description = "Allow Maven to resolve missing dependencies")
   private boolean resolve;
 
-  record Request(
-      String operation,
-      String route,
-      String property,
-      String key,
-      String token,
-      boolean overrides) {}
+  sealed interface Request {}
 
-  abstract Request request();
+  record ListRoutes() implements Request {}
+
+  record Tree(String route) implements Request {}
+
+  record Declarations(String route, String property, String key, String token, boolean overrides)
+      implements Request {}
+
+  record Publish(String output, boolean sources) implements Request {}
 
   @Override
   final Reply run(CommandInvocation invocation) throws InterruptedException {
-    var intent = request();
-    if (!intent.token().isEmpty()
-        && (!intent.token().startsWith("--") || intent.token().length() == 2)) {
-      return Reply.usage("Expected a CSS custom property such as --control-font-size");
+    return ProjectRun.open(Path.of(project), resolve, this);
+  }
+
+  abstract Reply execute(ProjectRun site) throws InterruptedException;
+
+  @CommandDefinition(name = "build", description = "Publish a trusted Maven site to disk")
+  public static final class Build extends ProjectCommands {
+    @Option(
+        name = "output",
+        description = "Site directory relative to the project, defaults to target/site")
+    private String output = "target/site";
+
+    @Option(name = "sources", hasValue = false, description = "Include authoring locations in HTML")
+    private boolean sources;
+
+    @Override
+    Reply execute(ProjectRun site) throws InterruptedException {
+      if (output.isBlank()) {
+        return Reply.usage("Choose a dedicated output directory.");
+      }
+      return site.invoke(new Publish(output, sources));
     }
-    return ProjectRun.invoke(Path.of(project), resolve, intent);
   }
 
   @CommandDefinition(name = "routes", description = "List site routes from a trusted Maven project")
   public static final class Routes extends ProjectCommands {
     @Override
-    Request request() {
-      return new Request("routes", "", "", "", "", false);
+    Reply execute(ProjectRun site) throws InterruptedException {
+      return site.invoke(new ListRoutes());
     }
   }
 
@@ -55,8 +72,8 @@ abstract class ProjectCommands extends Action {
     private String route = "";
 
     @Override
-    Request request() {
-      return new Request("explain", route, "", "", "", false);
+    Reply execute(ProjectRun site) throws InterruptedException {
+      return site.invoke(new Tree(route));
     }
   }
 
@@ -83,8 +100,11 @@ abstract class ProjectCommands extends Action {
     private boolean overrides;
 
     @Override
-    Request request() {
-      return new Request("styles", route, property, key, token, overrides);
+    Reply execute(ProjectRun site) throws InterruptedException {
+      if (!token.isEmpty() && (!token.startsWith("--") || token.length() == 2)) {
+        return Reply.usage("Expected a CSS custom property such as --control-font-size");
+      }
+      return site.invoke(new Declarations(route, property, key, token, overrides));
     }
   }
 }

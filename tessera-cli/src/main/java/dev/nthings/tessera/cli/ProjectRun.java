@@ -11,12 +11,10 @@ import java.util.Properties;
 
 /// Project commands explicitly opt into Maven and application code. The child processes never write
 /// to the CLI's result stream.
-final class ProjectRun {
+record ProjectRun(Path root, Path module, String site, boolean resolve) {
   private static final String CLASSPATH = "target/tessera-runtime.path";
 
-  private ProjectRun() {}
-
-  static Reply invoke(Path selected, boolean resolve, ProjectCommands.Request request)
+  static Reply open(Path selected, boolean resolve, ProjectCommands command)
       throws InterruptedException {
     if (!Files.isRegularFile(selected.resolve("tessera.properties"))) {
       return Reply.fail(
@@ -44,15 +42,23 @@ final class ProjectRun {
             "Set site to a SiteProject class and module to its Maven directory.",
             List.of());
       }
+      return command.execute(new ProjectRun(root, folder, site, resolve));
+    } catch (IOException failure) {
+      return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
+    }
+  }
+
+  Reply invoke(ProjectCommands.Request request) throws InterruptedException {
+    try {
       var work = Files.createTempDirectory("tessera-project-");
       try {
         var log = work.resolve("build.log");
-        var failure = ChildProcess.run(maven(root, folder, resolve), root, log, 300);
+        var failure = ChildProcess.run(maven(), root, log, 300);
         if (!failure.isEmpty()) {
           return Reply.fail(4, "project.build", failure, List.of());
         }
-        var classes = folder.resolve("target/classes");
-        var dependencies = Files.readString(folder.resolve(CLASSPATH)).strip();
+        var classes = module.resolve("target/classes");
+        var dependencies = Files.readString(module.resolve(CLASSPATH)).strip();
         var lib = Catalog.libraries();
         String path =
             lib.resolve("*") + File.pathSeparator + classes + File.pathSeparator + dependencies;
@@ -64,6 +70,7 @@ final class ProjectRun {
                 path,
                 ProjectWorker.class.getName(),
                 site,
+                request.getClass().getSimpleName(),
                 Catalog.JSON.toJson(request),
                 result.toString());
         failure = ChildProcess.run(cmd, root, log, 300);
@@ -84,7 +91,7 @@ final class ProjectRun {
     }
   }
 
-  private static List<String> maven(Path root, Path module, boolean resolve) {
+  private List<String> maven() {
     boolean windows = System.getProperty("os.name").startsWith("Windows");
     var wrapper = root.resolve(windows ? "mvnw.cmd" : "mvnw");
     var command = new ArrayList<String>();

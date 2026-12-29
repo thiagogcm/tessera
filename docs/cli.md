@@ -43,6 +43,20 @@ Checks compile the shipped source with annotation processing off and execute it 
 
 Use `tessera examples show rejected` for a guide to common type errors. A JVM check verifies live view construction. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
+## Publish a site
+
+Run `tessera guide` to publish the bundled two-page [guide](getting-started.md) without Maven or a network connection. The output defaults to `target/guide` under the working directory.
+
+Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. Relative output paths resolve against that root, even when invoking the command from elsewhere.
+
+```sh
+tessera guide --output "my guide"
+tessera build --resolve
+tessera --json build --project "/work/Another site" --output target/public
+```
+
+Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
+
 ## Inspect a trusted Maven site
 
 Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.

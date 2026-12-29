@@ -466,7 +466,7 @@ Changes within 100 ms of each other cause one rebuild. A failed rebuild prints i
 To inspect the written showcase directory as a static host sees it:
 
 ```sh
-just site
+tessera build
 jwebserver -b 127.0.0.1 -d target/site -p 8081
 ```
 

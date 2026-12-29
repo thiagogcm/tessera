@@ -2,7 +2,6 @@
 #
 # Quick start:  just            (list recipes)
 #               just verify     (unit tests + browser E2E + quality gates)
-#               just site       (compile multi-page showcase site into target/site)
 #               just demo       (serve multi-page showcase site at http://localhost:8080)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -34,16 +33,6 @@ wasm:
 [group('test')]
 wasm-verify:
     {{mvn}} -Pwasm -pl tessera-browser-showcase -am verify
-
-# Compile the multi-page showcase static site into target/site.
-[group('build')]
-site output="target/site":
-    {{mvn}} -q compile exec:java -Dexec.args="--output {{absolute_path(output)}}"
-
-# Build the runnable two-page example from the consumer guide.
-[group('build')]
-guide output="target/guide":
-    {{mvn}} -q compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.guide.GuideSite -Dexec.args="{{absolute_path(output)}}"
 
 # Build and serve the multi-page showcase site over HTTP for live browser/DevTools evaluation.
 [group('build')]

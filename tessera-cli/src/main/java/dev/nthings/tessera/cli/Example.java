@@ -123,6 +123,12 @@ record Example(String example, String type, String words, String guidance) {
               "Give each page a route. Compile the site together so the compiler checks local"
                   + " links across pages."),
           new Example(
+              "Guide",
+              "SiteProject",
+              "guide getting started starter publish theme",
+              "Run tessera guide for the two-page example. Copy Guide.java into a Maven project"
+                  + " and set site=example.Guide in tessera.properties to build your own site."),
+          new Example(
               "Form",
               "Field",
               "form field select label hint validation invalid",

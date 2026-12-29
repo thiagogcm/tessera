@@ -18,9 +18,10 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart",
-              "Use a PlotFrame for axes. Share a SeriesView and a TimeCursor across"
-                  + " plots. See ServiceDemo for synchronized charts and a static table."),
+              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "Share a SeriesView and a TimeCursor across plots. Use Distribution for exact"
+                  + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
+                  + " See ServiceDemo for synchronized charts and a static table."),
           new Example(
               "Waterfall",
               "TimeWindow",

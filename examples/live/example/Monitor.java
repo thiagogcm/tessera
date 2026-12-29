@@ -13,27 +13,32 @@ import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.SeriesView;
+import dev.nthings.tessera.visualization.TimeHeatmap;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 
 public class Monitor {
   private static final int WIDTH = 800;
-  private static final SeriesMetric<Integer> MAX =
-      new SeriesMetric<>("Max", CssColor.srgb(0x066e68), n -> n, n -> (int) n + " ms");
+  private static final SeriesMetric<Distribution> P95 =
+      new SeriesMetric<>("p95", CssColor.srgb(0x066e68),
+          data -> data.percentile(95).orElseThrow(), n -> (int) n + " ms");
 
-  private final RollingSeries<Integer> history = new RollingSeries<>(60, Math::max);
-  private final SeriesView<Integer> view;
+  private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
+  private final SeriesView<Distribution> view;
   private final TimeBrush brush;
-  private SeriesChart<Integer> overview;
-  private SeriesChart<Integer> detail;
+  private SeriesChart<Distribution> overview;
+  private SeriesChart<Distribution> detail;
+  private IntoElement distribution;
   private final TimeCursor cursor = new TimeCursor();
   private final ElementRef surface = ElementRef.scoped("latency");
 
@@ -45,24 +50,42 @@ public class Monitor {
     });
   }
 
-  // Call on the UI thread for each observed request. A second with no requests stays empty.
-  public void observe(long second, int millis) {
-    history.add(second, millis);
+  // Send batches of observed requests to the UI thread. Missing reports stay gaps.
+  public void observe(long second, long... millis) {
+    if (millis.length > 0) history.add(second, Distribution.of(millis));
   }
 
   private void refresh(long second) {
     if (!brush.dragging()) view.update(history.snapshot(second));
   }
 
-  private static String describe(Sample<Integer> s) {
-    return s.time() + " s · " + MAX.reading(s.value());
+  private static String describe(Sample<Distribution> s) {
+    return s.time() + " s · " + P95.reading(s.value());
   }
 
-  private static SeriesChart<Integer> chart(TimeSeries<Integer> data, String title, int height) {
+  private static SeriesChart<Distribution> chart(TimeSeries<Distribution> data, String title, int height) {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), WIDTH, height);
     return plot.chart(title, CssColor.srgb(0xd8e5eb),
         plot.window().ticks(2, t -> t + " s"),
-        plot.scale().ticks(2, n -> (int) n + " ms")).line(MAX);
+        plot.scale().ticks(2, n -> (int) n + " ms")).line(P95);
+  }
+
+  private static TimeHeatmap heatmap(TimeSeries<Distribution> data) {
+    return new TimeHeatmap(data, WIDTH, 112, 100, 200, 500);
+  }
+
+  private static IntoElement distribution(TimeHeatmap heat) {
+    var p95 = heat.total().percentile(95);
+    if (p95.isEmpty()) return div("Waiting for requests");
+    var frame = heat.frame(heat.window().ticks(2, n -> n + " s"), heat.ticks());
+    var gray = CssColor.srgb(0xd8e5eb);
+    var cells = heat.cells(count -> count == 0 ? gray : P95.color());
+    var svg = frame.svg("Latency in ms. Green marks observed requests.", gray).child(cells);
+    var card = div("Selected p95 " + p95.orElseThrow() + " ms").child(frame.layout(svg));
+    for (var band : heat.histogram()) {
+      card.child(div(band.label() + " ms · " + band.count() + " requests"));
+    }
+    return card;
   }
 
   private LiveContent render(BrowserRoot root) {
@@ -71,18 +94,20 @@ public class Monitor {
       overview = chart(view.overview(), "Select a range", 64);
     }
     if (detail == null || detail.plot().series() != data) {
-      detail = chart(data, "Maximum latency per second", 140);
+      detail = chart(data, "95th percentile per second", 140);
+      distribution = distribution(heatmap(data));
     }
     var chart = detail;
     var active = cursor.current(data);
     var panel = LiveElement.of(div())
-        .child(brush.overview(root, overview, view, MAX.color()))
+        .child(brush.overview(root, overview, view, P95.color()))
         .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
         .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
         .child(chart.legend(active))
         .child(Live.compose(at -> chart.layout(active, svg ->
             at.place(cursor.bind(root, surface, svg, chart.plot(), Monitor::describe, view::pin)))))
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
+        .child(distribution)
         .child(div(view.pinned().map(Monitor::describe).orElse("No pin")))
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
             .onClick(root.update(() -> {
@@ -110,14 +135,18 @@ public class Monitor {
     var monitor = new Monitor(0);
     monitor.observe(1, 220);
     monitor.observe(1, 170);
-    monitor.observe(3, 95);
+    monitor.observe(3, 95, 75, 82);
     monitor.refresh(3);
     var sample = monitor.view.visible().at(1).orElseThrow();
-    assert sample.value() == 220;
+    assert sample.value().percentile(95).orElseThrow() == 220;
+    var minute = heatmap(monitor.view.visible());
+    assert minute.total().percentile(50).orElseThrow() == 95;
+    assert minute.histogram().getFirst().count() == 3;
     assert monitor.view.visible().at(2).isEmpty();
     assert monitor.cursor.current(monitor.view.visible()).orElseThrow().time() == 3;
     monitor.view.navigate(monitor.view.viewport().brush(2, 3));
     assert monitor.view.visible().at(1).isEmpty();
+    assert heatmap(monitor.view.visible()).total().percentile(95).orElseThrow() == 95;
     assert monitor.view.overview().at(1).isPresent();
     monitor.view.navigate(monitor.view.viewport().reset());
     monitor.view.pin(sample);

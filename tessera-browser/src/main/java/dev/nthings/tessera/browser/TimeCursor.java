@@ -3,7 +3,7 @@ package dev.nthings.tessera.browser;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.visualization.SeriesPlot;
+import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Optional;
@@ -52,7 +52,7 @@ public final class TimeCursor {
       BrowserRoot root,
       ElementRef surface,
       TagElement svg,
-      SeriesPlot<T> plot,
+      SamplePlot<T> plot,
       Function<Sample<T>, String> label,
       Consumer<Sample<T>> select) {
     var series = plot.series();
@@ -88,7 +88,9 @@ public final class TimeCursor {
                 services
                     .svgPoint(surface, x, y)
                     .flatMap(p -> plot.pick(p.x()))
-                    .ifPresent(sample -> show(root, surface, sample.time(), false));
+                    .ifPresentOrElse(
+                        sample -> show(root, surface, sample.time(), false),
+                        () -> leave(root, surface, false));
               });
             })
         .on(

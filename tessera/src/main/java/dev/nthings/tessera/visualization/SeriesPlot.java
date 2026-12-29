@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 /// maximum gap, in the same integer units as the series window.
 public record SeriesPlot<T>(
     TimeSeries<T> series, LinearScale scale, int width, int height, long maxGap)
-    implements TimePlot {
+    implements SamplePlot<T> {
   /// By default a missing tick breaks the path.
   public SeriesPlot(TimeSeries<T> series, LinearScale scale, int width, int height) {
     this(series, scale, width, height, 1);
@@ -32,11 +32,6 @@ public record SeriesPlot<T>(
     if (maxGap < 1) {
       throw new IllegalArgumentException("Expected a positive maximum gap");
     }
-  }
-
-  @Override
-  public TimeWindow window() {
-    return series.window();
   }
 
   /// Compose this snapshot with axes, grid, legend and markers. Share the horizontal ticks between
@@ -71,6 +66,7 @@ public record SeriesPlot<T>(
   }
 
   /// Snap to an observation, including across gaps. Reject points outside the horizontal axis.
+  @Override
   public Optional<TimeSeries.Sample<T>> pick(double x) {
     var samples = series.samples();
     if (!(x >= 0 && x <= width) || samples.isEmpty()) {

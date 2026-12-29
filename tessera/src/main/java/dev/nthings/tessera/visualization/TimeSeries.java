@@ -3,6 +3,7 @@ package dev.nthings.tessera.visualization;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 /// An ordered snapshot in integer time units. Choose one tick per bucket for regular data or give
 /// [SeriesPlot] a maximum gap in those units for irregular observations. Absent ticks are gaps. A
@@ -79,6 +80,13 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
       i++;
     }
     return i >= 0 && i < samples.size() ? Optional.of(samples.get(i)) : Optional.empty();
+  }
+
+  /// Project reported values onto another measurement without filling gaps or moving the axes.
+  public <R> TimeSeries<R> map(Function<T, R> projection) {
+    return new TimeSeries<>(
+        window,
+        samples.stream().map(s -> new Sample<>(s.time(), projection.apply(s.value()))).toList());
   }
 
   /// Keep the requested axis limits, including gaps at either end.

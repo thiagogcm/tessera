@@ -166,6 +166,56 @@ the overview still describes the same time interval when the pointer is released
 gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
 shows the controls and refresh loop together.
 
+### Count the requests inside a range
+
+Use one unit per measurement. Here each tick is a second and each observation is a request
+duration in integer milliseconds. Feed a batch at a time. A late batch at the same tick
+adds its observations. When the source revises an entire report, replace the old distribution
+with the new one instead.
+
+```java
+var latency = new RollingSeries<Distribution>(60, Distribution::merge);
+latency.add(8, Distribution.of(23, 38, 110, 150, 190));
+latency.add(10, Distribution.of(230));
+latency.add(11, Distribution.of());
+var view = new SeriesView<>(latency.snapshot(11));
+view.navigate(view.viewport().brush(8, 11));
+
+var heat = new TimeHeatmap(view.visible(), 800, 120, 100, 200);
+var p95 = heat.total().percentile(95);         // 230 ms, the sixth of six requests
+var buckets = heat.histogram();                // <100, 100–199, ≥200 ms
+var frame = heat.frame(heat.window().ticks(2, t -> t + " s"), heat.ticks());
+var cells = heat.cells(n -> n == 0 ? gray : n < 3 ? teal : gold);
+var chart = frame.layout(frame.svg("Requests by latency in ms", grid).child(cells));
+```
+
+The three bucket counts are 2, 3 and 1. A split is the first integer in the higher band.
+`Bucket.first()` and `last()` are inclusive. Both tails are retained, even for extreme values.
+Call `distribution.histogram(100, 200)` for a histogram on its own. For reports with multiple
+fields, `view.visible().map(Report::latency)` projects the distribution without changing the window.
+
+**Exact percentiles.** `percentile(95)` takes the observed value at rank ⌈95 × N / 100⌉, counting
+from one. Use `quantile(999, 1000)` for p99.9. The endpoints give the minimum and maximum.
+An empty population returns an empty optional. Pool the original frequencies across ticks
+before taking the percentile so a busy second contributes every request. Integer ranks avoid
+floating-point rounding, including for counts above 2⁵³.
+
+**Storage.** `Distribution.counted` takes exact frequencies by individual value. Space grows
+with distinct values, so choose a useful resolution and bound retention. Frequencies must be
+nonnegative. Exceeding `Long.MAX_VALUE` observations throws `ArithmeticException`. The results
+are exact at the supplied resolution. If the source only provides coarse buckets, expose its
+resolution and label any percentile estimate as approximate.
+
+**Reading the heatmap.** The column at 9 is missing. At 11 the source reported zero requests.
+`heat.pick(x, y)` in local SVG units returns empty in a gap and a bucket with a count of zero
+in an observed empty cell. Each column is centered on its time tick and clipped at the ends
+to align with a line chart. The vertical bands have equal height regardless of the range of
+values they cover. Use a small palette to batch cells by color and render
+`heat.series().samples()` as a table for exact readings. Cache the prepared surface with the
+visible slice. Both series charts and heatmaps implement `SamplePlot`. Rebuild applications
+that use `TimeCursor.bind` to pick up its broader parameter type. Existing calls still compile.
+The [monitor consumer](../examples/live/example/Monitor.java) shows this pattern.
+
 ### Choose the clock and the aggregation
 
 Run `tessera api "live dashboard"` for the [complete consumer](../examples/live/example/Monitor.java). Run `tessera examples check monitor` to verify it on the classpath and module path.

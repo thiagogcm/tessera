@@ -63,7 +63,7 @@ public final class MealieSite implements SiteProject {
                             h1("Page not found"),
                             p("This rebuild includes the homepage and introduction page."),
                             a("/", "Home"))
-                        .id(dev.nthings.tessera.core.ElementRef.page("content")))));
+                        .id(dev.nthings.tessera.core.ElementRef.page("content")).tabIndex(-1))));
     return SiteDefinition.of(home, intro, notFound)
         .withAssets(assets())
         .withFonts(fonts())

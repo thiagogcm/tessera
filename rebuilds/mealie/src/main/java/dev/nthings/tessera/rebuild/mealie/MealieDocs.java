@@ -54,7 +54,6 @@ final class MealieDocs {
               .on(desktop, s -> s.gridColumns(columns).itemsStart());
       var frame =
           Elements.main()
-              .id(ElementRef.page("content"))
               .container(PAGE)
               .styles(Layout.center(MealieTheme.GRID))
               .px(CssLength.px(16))
@@ -91,7 +90,8 @@ final class MealieDocs {
               .child(TableOfContents.of("On this page").scopeId("mobile-toc").levels(2, 3)));
       var prose =
           DocumentElement.of(
-                  article()
+                  article().id(ElementRef.page("content")).tabIndex(-1)
+                      .scrollMarginBlockStart(CssLength.px(60))
                       .attr("class", "introduction")
                       .on(desktop, s -> s.gridColumn(columns.track("article")))
                       .typography(MealieTheme.ARTICLE)

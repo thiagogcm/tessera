@@ -62,7 +62,7 @@ final class MealieHome {
 
   static DocumentContent content() {
     return DocumentElement.of(
-        main().id(ElementRef.page("content")).container(PAGE),
+        main().id(ElementRef.page("content")).tabIndex(-1).container(PAGE),
         hero(), installation(), highlights(), features(), imports(), stack(), community());
   }
 

@@ -85,7 +85,11 @@ record MealieChrome(boolean docsPage, DocumentContent body)
   }
 
   private static TagElement skipLink() {
-    return a("#content", "Skip to content").visuallyHidden();
+    return a("#content", "Skip to content")
+        .fixed().insetInlineStart(CssLength.rem(1)).insetBlockStart(CssLength.rem(-8))
+        .zIndex(100).px(CssLength.rem(1)).py(CssLength.rem(.5))
+        .bg(Tokens.SURFACE_CANVAS).textColor(Tokens.TEXT_PRIMARY)
+        .on(State.FOCUS_VISIBLE, s -> s.insetBlockStart(CssLength.rem(1)).focusRing(Tokens.ACCENT_TEXT));
   }
 
   private static TagElement banner() {

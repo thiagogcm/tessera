@@ -21,8 +21,11 @@ Open `http://127.0.0.1:8090/` and `http://127.0.0.1:8090/documentation/getting-s
 
 Search uses Tessera's palette (`Ctrl+K` or `/`). Other documentation URLs open the live Mealie site.
 
-With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+## Keyboard inspection
+
+Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the article. The second exercises the controls on the same page. On mobile, open the navigation drawer and move from Close to the Mealie link.
 
 ```sh
-tessera --json inspect /documentation/getting-started/introduction/ --reuse --selector main --property width --width 390 --width 1440
+tessera --json inspect /documentation/getting-started/introduction/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
+tessera --json inspect /documentation/getting-started/introduction/ --reuse --from 'button[aria-label=Navigation]' --press Enter --press Tab --width 390 --selector 'dialog:modal' --accessibility
 ```

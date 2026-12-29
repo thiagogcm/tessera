@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
 
 /// A shared time crosshair across SVG plots in one root. Render each guide from [#preview]. Bind
 /// each surface with its own stable ref. A keyboard or table position follows focus between plots.
-/// Hover temporarily overrides it. Click or Enter selects. The application owns the pin and can
-/// retain it after the series rolls over.
+/// Hover previews a sample. Activation commits its time before selecting. The application owns the
+/// pin and can retain it after the series rolls over.
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
@@ -26,15 +26,19 @@ public final class TimeCursor {
 
   public TimeCursor() {}
 
-  /// Exact keyboard or table position in this snapshot. Use this for a roving tab stop that should
-  /// stay put while a pointer explores another chart.
+  /// Shared navigation target for keys, assistive technology and adjacent controls. Follow the
+  /// latest report until a time is chosen, or when that time has left the snapshot.
   public <T> Optional<Sample<T>> position(TimeSeries<T> series) {
-    return position.isPresent() ? series.at(position.orElseThrow()) : Optional.empty();
+    return (position.isPresent() ? series.at(position.orElseThrow()) : Optional.<Sample<T>>empty())
+        .or(series::latest);
   }
 
   /// Never silently move a preview to a different observation when its tick expires.
   public <T> Optional<Sample<T>> preview(TimeSeries<T> series) {
-    return pointer == null ? position(series) : series.at(pointer.tick());
+    if (pointer != null) {
+      return series.at(pointer.tick());
+    }
+    return position.isPresent() ? series.at(position.orElseThrow()) : Optional.empty();
   }
 
   /// Use this for a readout that follows the newest observation when no preview is available.
@@ -58,11 +62,6 @@ public final class TimeCursor {
     position = OptionalLong.empty();
   }
 
-  // A pointer preview on another plot must not redirect the next keyboard step or activation.
-  private <T> Sample<T> keyboard(TimeSeries<T> series) {
-    return position(series).or(() -> current(series)).orElseThrow();
-  }
-
   /// Bind a labelled SVG, with an accessible value for each observation. Crossing several samples
   /// in one frame previews only the last. Moving within one sample requests no render.
   public <T> LiveElement bind(
@@ -77,7 +76,7 @@ public final class TimeCursor {
     if (series.samples().isEmpty()) {
       return LiveElement.of(element.role(Role.IMG));
     }
-    var displayed = current(series).orElseThrow();
+    var displayed = position(series).orElseThrow();
     var window = series.window();
     element
         .role(Role.SLIDER)
@@ -112,15 +111,21 @@ public final class TimeCursor {
               cancel();
               var picked =
                   event.detail() == 0
-                      ? Optional.of(keyboard(series))
+                      ? position(series)
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x()));
-              // A click can cancel the last queued move. Resolve the hover now, including a gap.
-              if (event.detail() != 0 && !event.pointerType().equals("touch")) {
-                hover(root, surface, picked);
+              if (picked.isEmpty()) {
+                leave(root, surface);
+                return;
               }
-              picked.ifPresent(sample -> root.update(() -> select.accept(sample)).run());
+              var sample = picked.orElseThrow();
+              root.update(
+                      () -> {
+                        seek(sample.time());
+                        select.accept(sample);
+                      })
+                  .run();
             })
         .on(
             Events.KEYDOWN,
@@ -129,7 +134,7 @@ public final class TimeCursor {
                 return;
               }
               // Input changes the cursor synchronously. Several keys can precede the next render.
-              var current = keyboard(series);
+              var current = position(series).orElseThrow();
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->

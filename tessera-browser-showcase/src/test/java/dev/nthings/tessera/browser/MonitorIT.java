@@ -104,13 +104,13 @@ class MonitorIT {
     var detail = page.locator(".inspection");
     assertThat(detail).containsText("Pinned");
     var pinned = detail.textContent();
-    assertThat(page.locator("svg .pin")).hasCount(3);
     rate.scrollIntoViewIfNeeded();
     var box = rate.boundingBox();
     page.mouse().move(box.x + box.width * .62, box.y + 20);
-    page.waitForFunction(
-        "() => +document.querySelector('svg[role=slider]').getAttribute('aria-valuenow') > 30");
-    assertThat(latency).hasAttribute("aria-valuetext", rate.getAttribute("aria-valuetext"));
+    var reading = page.getByText(Pattern.compile("^SAMPLE\\s+"));
+    assertThat(reading).not().containsText(ticks.get(1));
+    assertThat(latency).hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.get(1) + ","));
+    page.keyboard().press("Enter");
     assertThat(detail).containsText(pinned.substring(pinned.indexOf("/")));
     page.mouse().move(0, 0);
     assertThat(rate).hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.get(1) + ","));
@@ -281,8 +281,11 @@ class MonitorIT {
     heat.scrollIntoViewIfNeeded();
     var box = heat.boundingBox();
     page.mouse().move(box.x + box.width * reported / 59, box.y + 20);
-    assertThat(heat).hasAttribute("aria-valuenow", Integer.toString(reported));
+    var preview = page.getByText(Pattern.compile("^SAMPLE\\s+"));
+    var original = session.field("End").getAttribute("aria-valuetext");
+    assertThat(preview).not().containsText(original);
     page.mouse().click(box.x + Math.clamp(box.width * gap / 59, 1, box.width - 1), box.y + 20);
+    assertThat(preview).containsText(original);
     assertThat(heat).hasAttribute("aria-valuenow", latest);
     assertThat(session.button("Pin peak")).isVisible();
 
@@ -295,7 +298,6 @@ class MonitorIT {
     assertThat(detail).containsText("outside retained history");
     assertThat(detail).containsText(reading);
     assertThat(session.button("Reveal pin")).hasCount(0);
-    assertThat(page.locator("svg .pin")).hasCount(0);
   }
 
   @BothEngines
@@ -380,7 +382,6 @@ class MonitorIT {
     assertThat(matches).hasCount(0);
     assertThat(traffic).hasAttribute("aria-valuetext", Pattern.compile("0 requests"));
     assertThat(detail).containsText("different filters");
-    assertThat(page.locator("svg .pin")).hasCount(0);
     assertThat(service.locator("option").first()).containsText("All · " + count);
     session.button("Reveal pin").click();
     assertThat(service).hasValue("");

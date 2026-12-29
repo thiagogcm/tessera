@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -14,7 +15,6 @@ import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
@@ -28,8 +28,8 @@ import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
-import java.util.Comparator;
 import java.util.function.BiFunction;
+import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
@@ -39,7 +39,10 @@ final class ServiceDemo {
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
+  private final ElementRef sampleList = ElementRef.scoped("samples");
+  private boolean expanded;
   private int divisions = 4;
+  private @Nullable ServiceChart prepared;
 
   static BrowserRoot mount(String host) {
     return BrowserRoot.mount(host, new ServiceDemo()::render);
@@ -48,27 +51,33 @@ final class ServiceDemo {
   static IntoElement fallback() {
     var demo = new ServiceDemo();
     var data = demo.view.visible();
-    var latest = data.samples().getLast();
-    var chart = new ServiceChart(data, latest, demo.view.pinned(), 2);
+    var latest = data.latest().orElseThrow();
+    var chart = new ServiceChart(data, 2);
     return demo.panel(data)
         .child(demo.title("Recorded minute"))
         .child(readout(latest))
-        .child(chart.chart(Metric.LATENCY, (_, svg) -> svg.role(Role.IMG)))
-        .child(chart.chart(Metric.TRAFFIC, (_, svg) -> svg.role(Role.IMG)))
-        .child(inspection(peak(data), "Peak p95"))
+        .child(chart.latency.render(latest, demo.view.pinned(), svg -> svg))
+        .child(chart.traffic.render(latest, demo.view.pinned(), svg -> svg))
+        .child(inspection(chart.peak, "Peak p95"))
         .child(note())
-        .child(chart.observations());
+        .child(chart.observations(true));
+  }
+
+  private ServiceChart chart(TimeSeries<Report> data) {
+    if (prepared == null || !prepared.matches(data, divisions)) {
+      prepared = new ServiceChart(data, divisions);
+    }
+    return prepared;
   }
 
   private LiveContent render(LiveContext context) {
     var root = context.root();
     var data = view.visible();
-    var active = cursor.preview(data).orElse(data.samples().getLast());
-    var chart = new ServiceChart(data, active, view.pinned(), divisions);
+    var active = cursor.current(data).orElseThrow();
+    var chart = chart(data);
     var pinned = view.pinned();
-    var inspected = pinned.isPresent() ? pinned.orElseThrow() : peak(data);
-    boolean outside =
-        inspected.time() < data.window().start() || inspected.time() > data.window().end();
+    var inspected = pinned.orElse(chart.peak);
+    boolean outside = !data.window().contains(inspected.time());
     var tree =
         LiveElement.of(panel(data))
             .child(
@@ -82,6 +91,20 @@ final class ServiceDemo {
                                         cursor.clear();
                                         run.run();
                                       })));
+                  BiFunction<Panel, ElementRef, IntoElement> interactive =
+                      (panel, surface) ->
+                          panel.render(
+                              active,
+                              pinned,
+                              svg ->
+                                  at.place(
+                                      cursor.bind(
+                                          root,
+                                          surface,
+                                          svg.cursor(Cursor.POINTER),
+                                          panel.plot(),
+                                          ServiceDemo::describe,
+                                          view::pin)));
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
@@ -104,34 +127,20 @@ final class ServiceDemo {
                       header,
                       navigation(action),
                       readout(active),
-                      chart.chart(
-                          Metric.LATENCY,
-                          (plot, svg) ->
-                              at.place(
-                                  cursor.bind(
-                                      root,
-                                      latency,
-                                      svg.cursor(Cursor.POINTER),
-                                      plot,
-                                      ServiceDemo::describe,
-                                      view::pin))),
-                      chart.chart(
-                          Metric.TRAFFIC,
-                          (plot, svg) ->
-                              at.place(
-                                  cursor.bind(
-                                      root,
-                                      requests,
-                                      svg.cursor(Cursor.POINTER),
-                                      plot,
-                                      ServiceDemo::describe,
-                                      view::pin))),
+                      interactive.apply(chart.latency, latency),
+                      interactive.apply(chart.traffic, requests),
                       detail,
                       small(
                               "Move over either chart or use the arrow keys. Click or press Enter to pin a second.")
                           .textColor(DIM),
                       note(),
-                      chart.observations());
+                      at.place(
+                          LiveElement.of(chart.observations(expanded).id(sampleList))
+                              .on(
+                                  Events.TOGGLE,
+                                  _ ->
+                                      root.update(() -> expanded = root.services().open(sampleList))
+                                          .run())));
                 }))
             .child(
                 Live.effect(
@@ -156,10 +165,6 @@ final class ServiceDemo {
       view.update(feed.read());
       view.follow();
     }
-  }
-
-  private static Sample<Report> peak(TimeSeries<Report> data) {
-    return data.samples().stream().max(Comparator.comparingInt(s -> s.value().p95())).orElseThrow();
   }
 
   private TagElement panel(TimeSeries<Report> data) {
@@ -195,7 +200,6 @@ final class ServiceDemo {
   private TagElement navigation(BiFunction<TagElement, Runnable, IntoElement> action) {
     var viewport = view.viewport();
     var window = viewport.window();
-    var domain = viewport.domain();
     var zoom = row();
     for (int n : new int[] {60, 30, 15}) {
       boolean selected = window.duration() == n - 1;
@@ -204,13 +208,13 @@ final class ServiceDemo {
           action.apply(
               button,
               () -> {
+                var current = view.viewport();
                 long center =
                     view.pinned()
                         .map(Sample::time)
-                        .filter(t -> t >= domain.start() && t <= domain.end())
-                        .orElse(window.timeAt(.5));
-                long start = Math.clamp(center - n / 2, domain.start(), domain.end() - n + 1);
-                view.navigate(viewport.brush(start, start + n - 1));
+                        .filter(current.domain()::contains)
+                        .orElse(current.window().timeAt(.5));
+                view.navigate(current.centered(center, n - 1L));
               }));
     }
     var pan = row();
@@ -220,7 +224,7 @@ final class ServiceDemo {
       if (next.equals(viewport)) {
         button.boolAttr("disabled").opacity(.5).cursor(Cursor.DEFAULT);
       }
-      pan.child(action.apply(button, () -> view.navigate(next)));
+      pan.child(action.apply(button, () -> view.navigate(view.viewport().pan(direction * 5L))));
     }
     return row().child(zoom).child(pan);
   }

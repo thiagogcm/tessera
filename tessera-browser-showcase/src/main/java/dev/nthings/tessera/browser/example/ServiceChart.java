@@ -17,20 +17,20 @@ import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
-import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
-import dev.nthings.tessera.css.TrackList;
-import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
+import java.util.Comparator;
 import java.util.Optional;
-import java.util.function.BiFunction;
+import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Shared axes and marks for both the static report and live dashboard.
 final class ServiceChart {
@@ -52,19 +52,23 @@ final class ServiceChart {
           CssDuration.ms(540),
           Easing.linear());
   private final TimeSeries<Report> series;
-  private final Sample<Report> active;
   private final int divisions;
-  private final Optional<Sample<Report>> pinned;
+  final Panel latency;
+  final Panel traffic;
+  private @Nullable IntoElement rows;
+  final Sample<Report> peak;
 
-  ServiceChart(
-      TimeSeries<Report> series,
-      Sample<Report> active,
-      Optional<Sample<Report>> pinned,
-      int divisions) {
+  ServiceChart(TimeSeries<Report> series, int divisions) {
     this.series = series;
-    this.active = active;
     this.divisions = divisions;
-    this.pinned = pinned;
+    latency = prepare(Metric.LATENCY);
+    traffic = prepare(Metric.TRAFFIC);
+    peak =
+        series.samples().stream().max(Comparator.comparingInt(s -> s.value().p95())).orElseThrow();
+  }
+
+  boolean matches(TimeSeries<Report> data, int ticks) {
+    return data == series && divisions == ticks;
   }
 
   static TagElement row() {
@@ -90,27 +94,17 @@ final class ServiceChart {
         : new SeriesPlot<>(series, new LinearScale(0, 240), WIDTH, 94);
   }
 
-  TagElement chart(Metric metric, BiFunction<SeriesPlot<Report>, TagElement, IntoElement> bind) {
+  private Panel prepare(Metric metric) {
     boolean latency = metric == Metric.LATENCY;
     var plot = plot(metric);
     var color = latency ? MINT : GOLD;
-    var sample = active.value();
     var title = latency ? "Response time" : "Requests per second";
-    var header = row().child(strong(title).fontSize(px(16)));
-    var reading = row();
-    if (latency) {
-      reading.child(small("p50  " + sample.median() + " ms").textColor(BLUE));
-    }
-    reading.child(
-        strong(latency ? "p95  " + sample.p95() + " ms" : sample.requests() + " req/s")
-            .textColor(color));
-    header.child(reading);
+    var frame =
+        plot.frame(
+            series.window().ticks(divisions, ServiceFeed::clock),
+            plot.scale().ticks(latency ? 4 : 2, n -> Integer.toString((int) n)));
     var surface =
-        plot.svg(title)
-            .block()
-            .inlineSize(pct(100))
-            .blockSize(px(plot.height()))
-            .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), color)));
+        frame.svg(title, GRID).on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), color)));
     var gradient =
         el(SvgTag.LINEAR_GRADIENT)
             .attr("x2", "0%")
@@ -120,29 +114,6 @@ final class ServiceChart {
                 el(SvgTag.STOP).attr("offset", "1").stopColor(color).attr("stop-opacity", ".035"));
     var clip = el(SvgTag.CLIP_PATH).child(Icon.rect(0, 0, WIDTH, plot.height(), 0));
     surface.child(el(SvgTag.DEFS).children(gradient, clip));
-    var labels = div().relative().ariaHidden(true).fontSize(px(11)).textColor(DIM);
-    for (var tick : plot.scale().ticks(latency ? 4 : 2, n -> Integer.toString((int) n))) {
-      var y = plot.y(tick.value());
-      surface.child(Icon.line(0, y, WIDTH, y).stroke(GRID).nonScalingStroke());
-      labels.child(
-          span(tick.label())
-              .absolute()
-              .insetInlineEnd(px(9))
-              .insetBlockStart(px(y))
-              .transform(Transform.translateY(pct(-50))));
-    }
-    var axis = div().relative().blockSize(px(18)).fontSize(px(11)).textColor(DIM).ariaHidden(true);
-    for (var tick : series.window().ticks(divisions, ServiceFeed::clock)) {
-      double position = tick.position();
-      var x = plot.x(tick.value());
-      surface.child(
-          Icon.line(x, 0, x, plot.height()).stroke(GRID).nonScalingStroke().strokeDashes(2, 4));
-      axis.child(
-          span(tick.label())
-              .absolute()
-              .transform(Transform.translateX(pct(position == 0 ? 0 : position == 1 ? -100 : -50)))
-              .live(s -> s.insetInlineStart(pct(100 * position))));
-    }
     var marks = el(SvgTag.G).clipPath(clip.ref());
     if (latency) {
       marks
@@ -155,50 +126,55 @@ final class ServiceChart {
           .child(line(plot.line(Report::requests), GOLD, 2.3));
     }
     surface.child(marks);
-    pinned
-        .filter(p -> p.time() >= series.window().start() && p.time() <= series.window().end())
-        .ifPresent(p -> {
-          var at = plot.x(p.time());
-          surface.child(
-              Icon.line(at, 0, at, plot.height())
-                  .attr("class", "pin")
-                  .stroke(RED)
-                  .strokeWidth(px(2))
-                  .nonScalingStroke());
-        });
-    var x = plot.x(active.time());
-    surface.child(
-        Icon.line(x, 0, x, plot.height())
-            .stroke(INK)
-            .nonScalingStroke()
-            .strokeWidth(px(1.5))
-            .strokeDashes(4, 3));
-    double y = plot.y(latency ? sample.p95() : sample.requests());
-    var point =
-        span()
-            .absolute()
-            .inlineSize(px(11))
-            .blockSize(px(11))
-            .rounded(pct(50))
-            .bg(color)
-            .border(Border.solid(px(2), BASE))
-            .ariaHidden(true)
-            .pointerEventsNone()
-            .transform(Transform.translateX(pct(-50)).then(Transform.translateY(pct(-50))))
-            .live(s -> s.insetInlineStart(pct(100 * x / WIDTH)).insetBlockStart(px(y)));
-    var chart = div(bind.apply(plot, surface), point).relative().minInlineSize(zero());
-    return div(
-            header,
-            div(labels, chart, div(), axis)
-                .grid()
-                .gridColumns(TrackList.of(px(37), GridTrack.flexible()))
-                .rowGap(px(10))
-                .mt(px(18)))
-        .p(px(16))
-        .bg(PANEL)
-        .border(Border.hairline(GRID))
-        .rounded(px(13))
-        .minInlineSize(zero());
+    return new Panel(metric, title, color, plot, frame, surface);
+  }
+
+  /// Only the guides, readout and binding vary during pointer exploration.
+  record Panel(
+      Metric metric,
+      String title,
+      CssColor color,
+      SeriesPlot<Report> plot,
+      PlotFrame frame,
+      TagElement base) {
+    TagElement render(
+        Sample<Report> active,
+        Optional<Sample<Report>> pinned,
+        Function<TagElement, IntoElement> bind) {
+      boolean latency = metric == Metric.LATENCY;
+      var sample = active.value();
+      var header = row().child(strong(title).fontSize(px(16)));
+      var reading = row();
+      if (latency) {
+        reading.child(small("p50  " + sample.median() + " ms").textColor(BLUE));
+      }
+      reading.child(
+          strong(latency ? "p95  " + sample.p95() + " ms" : sample.requests() + " req/s")
+              .textColor(color));
+      header.child(reading);
+      var surface = base.copy();
+      pinned
+          .filter(p -> plot.window().contains(p.time()))
+          .ifPresent(p ->
+              surface.child(
+                  plot.rule(p.time()).attr("class", "pin").stroke(RED).strokeWidth(px(2))));
+      surface.child(plot.rule(active.time()).stroke(INK).strokeWidth(px(1.5)).strokeDashes(4, 3));
+      var point =
+          plot.marker(active, latency ? Report::p95 : Report::requests)
+              .inlineSize(px(11))
+              .blockSize(px(11))
+              .rounded(pct(50))
+              .bg(color)
+              .border(Border.solid(px(2), BASE));
+      return div(
+              header,
+              frame.layout(bind.apply(surface), point).fontSize(px(11)).textColor(DIM).mt(px(18)))
+          .p(px(16))
+          .bg(PANEL)
+          .border(Border.hairline(GRID))
+          .rounded(px(13))
+          .minInlineSize(zero());
+    }
   }
 
   private static TagElement line(TagElement path, CssColor color, double width) {
@@ -210,7 +186,24 @@ final class ServiceChart {
         .on(Media.FORCED_COLORS, s -> s.stroke(CssColor.currentColor()));
   }
 
-  TagElement observations() {
+  TagElement observations(boolean includeRows) {
+    var disclosure =
+        details(
+                summary("View samples · " + series.samples().size() + " seconds reported")
+                    .cursor(Cursor.POINTER)
+                    .py(px(10))
+                    .textColor(DIM))
+            .minInlineSize(zero());
+    if (includeRows) {
+      if (rows == null) {
+        rows = samples().intoElement();
+      }
+      disclosure.child(rows);
+    }
+    return disclosure;
+  }
+
+  private TagElement samples() {
     var body = tbody();
     for (var sample : series.samples().reversed()) {
       var data = sample.value();
@@ -224,28 +217,22 @@ final class ServiceChart {
                   td("" + data.longest()))
               .key(Long.toString(sample.time())));
     }
-    return details(
-            summary("View samples · " + series.samples().size() + " seconds reported")
-                .cursor(Cursor.POINTER)
-                .py(px(10))
-                .textColor(DIM),
-            div(table(
-                        caption("Observed seconds, newest first. Durations in milliseconds."),
-                        thead(
-                            tr(
-                                th("Time"),
-                                th("Requests"),
-                                th("p50"),
-                                th("p95"),
-                                th("Errors"),
-                                th("Slowest"))),
-                        body)
-                    .inlineSize(pct(100))
-                    .textAlign(TextAlign.END)
-                    .fontSize(px(14)))
-                .overflowX(Overflow.AUTO)
-                .tabIndex(0)
-                .maxBlockSize(px(248)))
-        .minInlineSize(zero());
+    return div(table(
+                caption("Observed seconds, newest first. Durations in milliseconds."),
+                thead(
+                    tr(
+                        th("Time"),
+                        th("Requests"),
+                        th("p50"),
+                        th("p95"),
+                        th("Errors"),
+                        th("Slowest"))),
+                body)
+            .inlineSize(pct(100))
+            .textAlign(TextAlign.END)
+            .fontSize(px(14)))
+        .overflowX(Overflow.AUTO)
+        .tabIndex(0)
+        .maxBlockSize(px(248));
   }
 }

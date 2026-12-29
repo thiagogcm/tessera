@@ -30,13 +30,14 @@ class FormControlsIT {
     assertThat(choices).hasValues(new String[] {"a", "c"});
 
     username.fill("ada");
-    text.fill("Java text");
+    text.fill("Report 2: café 🚲");
     notes.fill("Java notes");
     check.uncheck();
     choice.selectOption("a");
     choices.selectOption(new String[] {"b", "c"});
     assertThat(preview)
-        .hasText("Text: Java text; notes: Java notes; checked: false; choice: a; choices: b,c");
+        .hasText(
+            "Text: Report 2: café 🚲; notes: Java notes; checked: false; choice: a; choices: b,c");
 
     session.button("Clear form").click();
     assertThat(text).hasValue("");

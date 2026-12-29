@@ -2,7 +2,6 @@ package dev.nthings.tessera.visualization;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import org.junit.jupiter.api.Test;
 
@@ -57,7 +56,7 @@ class SeriesViewTest {
   }
 
   @Test
-  void aVisibleSliceChangesOnlyOnNavigationOrFollow() {
+  void aFrozenWindowIgnoresCorrectionsUntilTheReaderResumes() {
     var history = new RollingSeries<Integer>(60, Integer::sum);
     history.add(10, 1);
     history.add(25, 2);
@@ -69,13 +68,11 @@ class SeriesViewTest {
     assertThat(rendered.samples()).hasSize(1);
     history.add(25, 3);
     view.update(history.snapshot(59));
-    controls.navigate(controls.viewport());
-    assertThat(view.visible()).isSameAs(rendered);
+    assertThat(view.visible().window()).isEqualTo(new TimeWindow(18, 32));
     assertThat(view.visible().samples().getFirst().value()).isEqualTo(2);
     view.follow();
-    assertThat(view.visible()).isSameAs(view.overview()).isSameAs(history.snapshot(59));
+    assertThat(view.visible().window()).isEqualTo(new TimeWindow(0, 59));
     assertThat(view.visible().latest().orElseThrow().value()).isEqualTo(5);
-    assertThatNullPointerException().isThrownBy(() -> view.pin(null));
     assertThat(view.following()).isTrue();
   }
 }

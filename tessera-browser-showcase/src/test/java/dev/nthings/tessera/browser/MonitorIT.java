@@ -40,10 +40,10 @@ class MonitorIT {
   @BothEngines
   void staticReportHasTwoGapsAndAReadableTable(Session session) {
     var page = session.open("/monitor/static/");
-    assertThat(page.locator("svg[role=img]")).hasCount(2);
-    assertThat(page.locator("clipPath")).hasCount(2);
-    assertThat(page.locator("linearGradient")).hasCount(2);
-    assertThat(page.locator("[data-tessera-bundle]")).hasCount(0);
+    assertThat(session.role(com.microsoft.playwright.options.AriaRole.IMG, "Response time"))
+        .isVisible();
+    assertThat(session.role(com.microsoft.playwright.options.AriaRole.IMG, "Requests per second"))
+        .isVisible();
     page.locator("summary").click();
     var rows = page.locator("tbody tr");
     assertThat(rows).hasCount(58);

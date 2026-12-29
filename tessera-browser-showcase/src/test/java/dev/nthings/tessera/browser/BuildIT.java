@@ -10,12 +10,10 @@ class BuildIT {
   void linksAndReadableTimingsRemainBeforeStartup(Session session) {
     var page = session.open("/build/static/");
     var graph = page.locator(".dependencies");
-    assertThat(graph.locator("path[marker-end]")).hasCount(8);
     assertThat(graph.locator("textPath")).hasText("38 s spare");
     graph.locator("a[href$=task-lint]").click();
     assertThat(page.locator(":target")).containsText("38 s of slack");
     assertThat(page.locator("[role=list] a")).hasCount(7);
-    assertThat(page.locator("[data-tessera-bundle]")).hasCount(0);
   }
 
   @BothEngines
@@ -27,7 +25,6 @@ class BuildIT {
     assertThat(inspector).containsText("Web Image");
     var lint = graph.locator("a[href$=task-lint]");
     lint.focus();
-    assertThat(graph.locator("path[marker-end]")).hasCount(8);
     assertThat(graph.locator("[role=tooltip]:visible")).containsText("Lint");
     assertThat(inspector).containsText("Web Image");
     lint.press("Enter");

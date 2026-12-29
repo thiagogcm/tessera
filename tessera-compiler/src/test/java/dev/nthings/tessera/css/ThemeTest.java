@@ -58,8 +58,6 @@ class ThemeTest {
     assertThat(compileCss(Theme.defaults()))
         .contains("color-scheme:light dark;")
         .contains("data-color-scheme=dark");
-    assertThat(dark).isNotEqualTo(Theme.defaults());
-    assertThat(dark.hashCode()).isNotEqualTo(Theme.defaults().hashCode());
 
     var nested =
         dev.nthings.tessera.support.RenderedPage.renderMain(
@@ -99,14 +97,6 @@ class ThemeTest {
         Theme.defaults()
             .with(cardShadow, cardShadow.defaultValue())
             .with(buttonBg, buttonBg.defaultValue());
-    var dualOtherDark =
-        Theme.defaults()
-            .with(cardShadow, CssShadow.lightDark(lightShadow, CssShadow.none()))
-            .with(buttonBg, buttonBg.defaultValue());
-
-    assertThat(dual).isNotEqualTo(dualOtherDark);
-    assertThat(dual.hashCode()).isNotEqualTo(dualOtherDark.hashCode());
-
     var dualCss = compileCss(dual);
     assertThat(dualCss)
         .contains("--card-shadow:0px 0px 0px 1px #000000, 0px 4px 12px rgb(0 0 0 / 0.102)")

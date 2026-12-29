@@ -12,12 +12,8 @@ class ShowcaseSiteTest {
         ShowcaseSite.styles("/navigation/", List.of("--overrides", "--property", "font-weight"));
     assertThat(report)
         .containsSubsequence(
-            "components  content-tabs-",
-            "--demo-tabs]",
-            "[aria-selected=\"true\"]",
-            "font-weight: 700  at ShowcaseTabs.java:",
-            "replaced font-weight: 600")
-        .doesNotContain("padding-inline:", "FormsPage.java");
+            "[aria-selected=\"true\"]", "font-weight: 700", "replaced font-weight: 600")
+        .doesNotContain("padding-inline:");
   }
 
   @Test

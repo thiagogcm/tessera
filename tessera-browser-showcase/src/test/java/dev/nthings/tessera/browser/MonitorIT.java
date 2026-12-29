@@ -203,6 +203,31 @@ class MonitorIT {
   }
 
   @BothEngines
+  void rowKeysFollowVisibleReportsAcrossGapsAndReturnToTheChart(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    page.locator("summary").press("Enter");
+    var times = page.locator("details tbody th button");
+    assertThat(times).hasCount(58);
+    var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    var beforeGap = times.filter(new Locator.FilterOptions().setHasText("00:15"));
+    beforeGap.focus();
+    page.keyboard().press("ArrowUp");
+    assertThat(times.filter(new Locator.FilterOptions().setHasText("00:18"))).isFocused();
+    assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^00:18,"));
+    page.keyboard().press("ArrowDown");
+    assertThat(beforeGap).isFocused();
+    page.keyboard().press("End");
+    assertThat(times.last()).isFocused();
+    page.keyboard().press("Home");
+    assertThat(times.first()).isFocused();
+    beforeGap.focus();
+    plot.press("ArrowRight");
+    assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^00:18,"));
+  }
+
+  @BothEngines
   void theSampleTableCanSetBothRangeEndsAndFollowARequestIntoTheFilteredList(Session session) {
     var page = session.open("/monitor/");
     session.button("Compare spike").press("Enter");

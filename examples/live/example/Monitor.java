@@ -13,6 +13,7 @@ import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
@@ -133,6 +134,19 @@ public class Monitor {
                 view.follow();
               }
             })));
+    if (!view.following()) {
+      panel.child(Live.compose(at -> {
+        var rows = cursor.rows(root);
+        var samples = Elements.tbody();
+        for (var report : data.samples().reversed()) {
+          var open = button(report.time() + " s").ariaLabel("Pin " + describe(report));
+          samples.child(Elements.tr(
+              Elements.th(at.place(rows.button(report.time(), open, () -> pin(report)))).attr("scope", "row"),
+              Elements.td(P95.reading(report.value()))));
+        }
+        return Elements.table(Elements.caption("p95 by second, newest first"), samples);
+      }));
+    }
     data.latest().ifPresent(latest -> panel.child(LiveElement.of(button("Inspect latest report"))
         .onClick(root.update(() -> {
           view.pause();

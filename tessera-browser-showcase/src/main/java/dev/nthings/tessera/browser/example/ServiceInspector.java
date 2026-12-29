@@ -56,16 +56,20 @@ final class ServiceInspector {
     return LiveElement.of(button.ariaHasPopup(AriaPopup.DIALOG))
         .onClick(
             root.update(() -> {
-              view.pause();
               cursor.seek(report.time());
-              sample = report;
-              sorted =
-                  report.value().checkouts().stream()
-                      .sorted(Comparator.comparingLong(Checkout::millis).reversed())
-                      .toList();
-              band = bucket;
-              id = checkout;
+              open(report, bucket, checkout);
             }));
+  }
+
+  void open(Sample<Report> report, @Nullable Band bucket, @Nullable String checkout) {
+    view.pause();
+    sample = report;
+    sorted =
+        report.value().checkouts().stream()
+            .sorted(Comparator.comparingLong(Checkout::millis).reversed())
+            .toList();
+    band = bucket;
+    id = checkout;
   }
 
   LiveContent dialog(BrowserRoot root, ElementRef fallback) {

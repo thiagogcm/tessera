@@ -52,7 +52,7 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     if (buckets < 2) {
       throw new IllegalArgumentException("Choose at least two buckets for a time range");
     }
-    return centered(time, Math.min(buckets - 1, domain.duration() / step) * step);
+    return centeredOnGrid(time, Math.min(buckets - 1, domain.duration() / step));
   }
 
   /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
@@ -62,7 +62,13 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
       throw new IllegalArgumentException("Choose a positive visible duration");
     }
     long end = snap(domain.start() + Math.min(duration, domain.duration()));
-    return place(Math.max(step, end - domain.start()), snap(time), .5);
+    return centeredOnGrid(time, Math.max(1, (end - domain.start()) / step));
+  }
+
+  private TimeViewport centeredOnGrid(long time, long intervals) {
+    // On a half-step tie snap picks the later report. Put the extra interval before it
+    // so centering on the same midpoint cannot advance the range by a report.
+    return place(intervals * step, snap(time), Math.ceilDiv(intervals, 2) * step);
   }
 
   /// A factor of two halves the visible duration. The anchor stays put up to rounding and boundary
@@ -77,14 +83,14 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     }
     long intervals = window.duration() / step;
     long length = step * Math.clamp(Math.round(intervals / factor), 1, domain.duration() / step);
-    return length == window.duration() ? this : place(length, window.timeAt(anchor), anchor);
+    return length == window.duration()
+        ? this
+        : place(length, window.timeAt(anchor), Math.min(length, Math.round(length * anchor)));
   }
 
-  private TimeViewport place(long length, long time, double anchor) {
+  private TimeViewport place(long length, long time, long before) {
     long pivot = time - domain.start();
-    long offset =
-        Math.clamp(
-            pivot - Math.min(length, Math.round(length * anchor)), 0, domain.duration() - length);
+    long offset = Math.clamp(pivot - before, 0, domain.duration() - length);
     long start = snap(domain.start() + offset);
     return new TimeViewport(domain, new TimeWindow(start, start + length), step);
   }

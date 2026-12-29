@@ -73,6 +73,20 @@ class ScaleTest {
   }
 
   @Test
+  void reapplyingTheHalfMinutePresetKeepsTheSameReportsInSecondsAndMilliseconds() {
+    for (long second : new long[] {1, 1000}) {
+      var minute = new TimeWindow(0, 59 * second);
+      var full = new TimeViewport(minute, minute, second);
+      var detail = full.centeredBuckets(30 * second, 30);
+      var expected = new TimeWindow(15 * second, 44 * second);
+      assertThat(detail.window()).isEqualTo(expected);
+      long midpoint = detail.window().timeAt(.5);
+      assertThat(detail.centeredBuckets(midpoint, 30).window()).isEqualTo(expected);
+      assertThat(detail.centered(midpoint, 29 * second).window()).isEqualTo(expected);
+    }
+  }
+
+  @Test
   void centeredWindowsKeepTheirDurationAtBothLimitsAndProjectRelativeToTheDomain() {
     var nearLimit = new TimeWindow(Long.MIN_VALUE, Long.MIN_VALUE + 100);
     var navigation = TimeNavigation.full(nearLimit);

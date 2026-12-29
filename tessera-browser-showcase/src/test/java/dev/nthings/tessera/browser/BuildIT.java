@@ -2,6 +2,8 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
 import org.assertj.core.api.Assertions;
 
@@ -44,6 +46,31 @@ class BuildIT {
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "6 s");
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
+  }
+
+  @BothEngines
+  void backRestoresTheLinkFromEachVisitEvenWhenTwoViewsLinkToTheSameTask(Session session) {
+    var page = session.open("/build/");
+    page.emulateMedia(
+        new Page.EmulateMediaOptions()
+            .setReducedMotion(ReducedMotion.REDUCE)
+            .setForcedColors(ForcedColors.ACTIVE));
+    var detail = page.locator("[role=status]");
+    assertThat(detail).containsText("Web Image");
+    var graph = page.locator(".dependencies a[href$=task-lint]");
+    var timeline = page.locator("[role=list] a[href$=task-publish]");
+    graph.press("Enter");
+    assertThat(detail).containsText("Lint");
+    timeline.press("Enter");
+    assertThat(detail).containsText("Publish");
+    page.goBack();
+    assertThat(detail).containsText("Lint");
+    assertThat(timeline).isFocused();
+    page.goBack();
+    assertThat(detail).containsText("Web Image");
+    assertThat(graph).isFocused();
+    page.goForward();
+    assertThat(detail).containsText("Lint");
   }
 
   @BothEngines

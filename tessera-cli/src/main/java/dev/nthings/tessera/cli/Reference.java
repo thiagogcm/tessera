@@ -154,7 +154,11 @@ final class Reference {
         } else {
           changed |= retry.removeIf(arg -> arg.startsWith(input.name() + "="));
           int i = retry.indexOf(input.name());
-          if (i >= 0 && i + 1 < retry.size() && !retry.get(i + 1).startsWith("--")) {
+          // A CSS custom property such as --control-font-size is itself a value.
+          if (i >= 0
+              && i + 1 < retry.size()
+              && entry.inputs().stream()
+                  .noneMatch(option -> option.name().equals(retry.get(i + 1)))) {
             retry.subList(i, i + 2).clear();
             changed = true;
           }

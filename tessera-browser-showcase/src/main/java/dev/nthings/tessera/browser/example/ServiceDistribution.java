@@ -128,8 +128,8 @@ final class ServiceDistribution {
   }
 
   TagElement panel(
-      Optional<Sample<Report>> active,
-      Optional<Sample<Report>> position,
+      Optional<? extends Sample<?>> active,
+      Optional<? extends Sample<?>> position,
       Optional<Sample<Report>> pinned,
       Function<TagElement, IntoElement> bind,
       BiFunction<Bucket, TagElement, IntoElement> inspect,
@@ -142,11 +142,11 @@ final class ServiceDistribution {
             .ariaLabel("Latency distribution")
             .grid()
             .gap(px(14));
-    if (active.isEmpty()) {
+    if (heat.series().samples().isEmpty()) {
       return card.child(small("No latency estimate is available.").textColor(DIM));
     }
     var second = position.orElseThrow().time();
-    var current = heat.series().at(second).orElseThrow();
+    var current = heat.series().at(second);
     var svg = guides(surface.copy(), heat, active, pinned);
     var scale =
         div(span("Latency (ms)"), frame.layout(bind.apply(svg)))
@@ -157,7 +157,9 @@ final class ServiceDistribution {
     var columns =
         div(
                 scale,
-                column(clock(second), current.value(), false, inspect),
+                current.isPresent()
+                    ? column(clock(second), current.orElseThrow().value(), false, inspect)
+                    : small(clock(second) + " · no report"),
                 column("Range", heat.histogram(), true, bar))
             .grid()
             .gridColumns(

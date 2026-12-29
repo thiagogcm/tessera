@@ -79,10 +79,7 @@ final class ServiceFeed {
   private long next;
 
   TimeSeries<Report> read() {
-    return through(59 + (System.nanoTime() - started) / 1_000_000_000L);
-  }
-
-  TimeSeries<Report> through(long last) {
+    long last = 59 + (System.nanoTime() - started) / 1_000_000_000L;
     for (next = Math.max(next, last - 59); next <= last; next++) {
       int phase = (int) (next % 60);
       if (phase != 16 && phase != 17) {

@@ -161,6 +161,24 @@ tessera --json serve --target web --reuse --port 0
 
 Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
 
+## Inspect accessible names and roles
+
+```sh
+tessera --json inspect /forms/ --accessibility --width 390 --width 1440
+tessera inspect /monitor/ --target web --reuse --accessibility \
+  --ready 'svg[role=slider]' --selector '[aria-label="Selected interval"]' --engine firefox
+```
+
+Use `--accessibility` for the body or give `--selector` one subtree. Each viewport's
+`report.tree` contains Playwright's ARIA snapshot with roles, computed names, states,
+text and nested children. A hidden match can have an empty tree. A missing match
+returns `selector.count`. The report gives the target's Java location when available.
+Read the indented view in the terminal or process the JSON tree directly. Use test
+data because visible text and form values can appear in the snapshot.
+
+Use these observations to check labels and content in context. A snapshot cannot
+establish WCAG conformance or predict what a particular screen reader will speak.
+
 ## Inspect layout and computed CSS
 
 The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.

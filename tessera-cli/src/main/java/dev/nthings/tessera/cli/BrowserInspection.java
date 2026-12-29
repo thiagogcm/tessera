@@ -5,6 +5,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ReducedMotion;
+import dev.nthings.tessera.cli.ProjectCommands.Inspection;
 import dev.nthings.tessera.cli.ProjectCommands.Measure;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
@@ -19,12 +20,14 @@ import java.util.Map;
 final class BrowserInspection {
   private BrowserInspection() {}
 
-  private sealed interface Viewport permits Styles, Layout {}
+  private sealed interface Viewport permits Styles, Layout, Accessibility {}
 
   private record Styles(int width, BrowserStyleReport report, StyleReport authored)
       implements Viewport {}
 
   private record Layout(int width, LayoutReport report) implements Viewport {}
+
+  private record Accessibility(int width, AccessibilityReport report) implements Viewport {}
 
   private record Result(
       String route,
@@ -99,7 +102,7 @@ final class BrowserInspection {
           // A live Java view may insert its target after the initial page load.
         }
         int count = target.count();
-        boolean group = request.layout() && request.state().equals("rest");
+        boolean group = request.mode() == Inspection.LAYOUT && request.state().equals("rest");
         if (count == 0 || (!group && count != 1)) {
           return Reply.fail(
               3,
@@ -137,7 +140,11 @@ final class BrowserInspection {
             .append(" ")
             .append(request.selector())
             .append('\n');
-        if (request.layout()) {
+        if (request.mode() == Inspection.ACCESSIBILITY) {
+          var report = AccessibilityReport.read(target);
+          views.add(new Accessibility(width, report));
+          output.append(report.toText());
+        } else if (request.mode() == Inspection.LAYOUT) {
           var report = LayoutReport.measure(target);
           if (report.boxes().isEmpty()) {
             return Reply.fail(

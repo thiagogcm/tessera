@@ -5,7 +5,7 @@
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["global_fetch_strictly_public"],
   "assets": {
-    "directory": "../site/target/site",
+    "directory": "../target/site",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Everything else is a static file, with the headers of the `_headers` file Tessera writes.

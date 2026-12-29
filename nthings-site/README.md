@@ -10,29 +10,36 @@ The site as a Tessera consumer. It has its own Maven parent and resolves Tessera
 
 ## Build
 
-Install Tessera first, from the root of its repository:
+From the Tessera repository root with JDK 25, install the libraries and add the matching CLI to PATH.
 
 ```sh
-./mvnw -Pwasm -pl tessera,tessera-compiler,tessera-markdown,tessera-browser install
+./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 ```
 
-Then adf4j and otlp4j, each from the root of its repository. The bench of otlp4j needs a sampler that divides what is too large for the queue after it, and a test fails without one:
+Install adf4j and otlp4j with `./mvnw -DskipTests install` in each repository. The sampler in otlp4j must split batches larger than the export queue.
+
+From `nthings-site`, use Oracle GraalVM and Binaryen as described in [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase). The `full` target compiles all three Java benches to WebAssembly and publishes the site to `target/site`.
 
 ```sh
-./mvnw -DskipTests install
+tessera build --target full --resolve
+tessera --json routes --target full --reuse
+tessera serve --port 8080
 ```
 
-Then, here, with the GraalVM and Binaryen that [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase) names:
+For page and content edits, `tessera build` and `tessera serve` use the existing images. Rebuild the full target after changing the lab code. The Worker serves `target/site`. The site reads the documented projects from GitHub into `site/target/sources`. To work offline, set `NTHINGS_SOURCES` to a directory containing local clones of adf4j, otlp4j and helm4j. It reads each clone’s `origin/main`.
+
+## Verification
 
 ```sh
-just lab      # compile the benches to WebAssembly, a few minutes
-just serve    # build the site and serve it at http://localhost:8080
-just test     # run Java and Worker tests
+./mvnw verify
+(cd worker && node --test 'src/**/*.test.ts')
+tessera browsers install chromium
+tessera browsers install firefox
+./mvnw -pl site -am -Dtest=PublishedIT -Dsurefire.failIfNoSpecifiedTests=false test
 ```
 
-`just site` clones the documented projects from GitHub into `site/target/sources`. With `just site --local <dir>`, an absolute path, it reads `origin/main` of the clones in that directory instead.
-
-To exercise the published files, install Chromium and Firefox with `just browsers` at the Tessera root. Run `just site` and then `just browser-test` from this directory. The test starts a local HTTP server, follows a compiled example into the public API, and starts all three real WebAssembly images in each browser. It expects the otlp4j transport guide and the `OtlpClient.flush` method.
+Run `PublishedIT` after publishing the full site. It serves the actual files on loopback, follows a compiled example to the public API and runs all three WebAssembly images in both browsers. It expects the otlp4j transport guide and the `OtlpClient.flush` method.
 
 ## Exploring the site
 

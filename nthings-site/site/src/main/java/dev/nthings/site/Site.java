@@ -13,11 +13,9 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.document.GraalWebImage;
-import dev.nthings.tessera.publish.SitePreviewServer;
-import dev.nthings.tessera.publish.SiteWriter;
-import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -32,31 +30,24 @@ import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 
 /// Builds nthings.dev.
-public final class Site {
-  private Site() {}
-
-  /// Options: `--output <dir>`, `--local <dir>` to read the projects from clones next to each other
-  /// instead of GitHub, `--lab <dir>` for the browser images, and `--serve <port>`.
-  public static void main(String[] args) throws IOException, InterruptedException {
-    var output = Path.of(option(args, "--output", "target/site"));
-    var local = option(args, "--local", null);
-    var images = Path.of(option(args, "--lab", "../lab/target"));
+public final class Site implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
+    var local = System.getenv("NTHINGS_SOURCES");
+    var images = Path.of("lab/target");
     // The images are large, so they are compressed while the projects are read.
     var labs =
         CompletableFuture.supplyAsync(
             () -> new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene")));
-    var library =
-        Library.read(
-            Path.of("content"), Path.of("target/sources"), local == null ? null : Path.of(local));
-    var site = compile(library, labs.join());
-    SiteWriter.writeToDirectory(site, output);
-    System.out.println("Wrote " + site.pages().size() + " pages to " + output.toAbsolutePath());
-    var port = option(args, "--serve", null);
-    if (port != null) {
-      try (var server = SitePreviewServer.start(site, Integer.parseInt(port))) {
-        System.out.println("Serving " + server.baseUrl());
-        Thread.currentThread().join();
-      }
+    try {
+      var library =
+          Library.read(
+              Path.of("site/content"),
+              Path.of("site/target/sources"),
+              local == null ? null : Path.of(local));
+      return definition(library, labs.join());
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
     }
   }
 
@@ -79,35 +70,37 @@ public final class Site {
     return sink.size();
   }
 
-  /// Compiles the site twice: the search and the related sections need the text of all pages.
-  static CompiledSite compile(Library library, Trial.Labs labs) throws IOException {
-    var entries = Entries.of(library, compile(library, labs, null));
+  /// Compile a first pass to feed search and related sections with the text of all pages.
+  SiteDefinition definition(Library library, Trial.Labs labs) throws IOException {
+    var entries = Entries.of(library, compiler().compile(pages(library, labs, null)));
     var related = new HashMap<String, List<Related>>();
     for (var project : library.projects()) {
       related.putAll(Related.of(Entries.docs(entries, project)));
     }
-    return compile(library, labs, new Pages.Findings(SearchIndex.write(entries), related));
+    return pages(library, labs, new Pages.Findings(SearchIndex.write(entries), related));
   }
 
-  private static CompiledSite compile(
+  private static SiteDefinition pages(
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
     if (findings != null) {
       assets.add(Asset.of(SearchBench.INDEX, findings.index()));
     }
-    var site =
-        SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
-            .withBaseUrl(URI.create("https://nthings.dev"))
-            .withAssets(assets)
-            .withFonts(fonts())
-            .withIcon(icon())
-            .withDynamicRoutes("/api/confluence-adf.json");
+    return SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
+        .withBaseUrl(URI.create("https://nthings.dev"))
+        .withAssets(assets)
+        .withFonts(fonts())
+        .withIcon(icon())
+        .withDynamicRoutes("/api/confluence-adf.json");
+  }
+
+  @Override
+  public Compiler compiler() {
     ScopeBlock base = Look::document;
     return Compiler.forSite()
         .withTheme(Look.theme())
-        .withDocumentStyles(base.andThen(Symbols::document).andThen(Reading::document))
-        .compile(site);
+        .withDocumentStyles(base.andThen(Symbols::document).andThen(Reading::document));
   }
 
   private static List<FontFace> fonts() throws IOException {
@@ -130,10 +123,5 @@ public final class Site {
     try (var file = Site.class.getResourceAsStream("fonts/" + name + ".woff2")) {
       return Asset.of("/fonts/" + name + ".woff2", Objects.requireNonNull(file).readAllBytes());
     }
-  }
-
-  private static @Nullable String option(String[] args, String name, @Nullable String fallback) {
-    var at = List.of(args).indexOf(name);
-    return at < 0 ? fallback : args[at + 1];
   }
 }

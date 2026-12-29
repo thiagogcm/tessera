@@ -4,8 +4,6 @@ import com.sun.source.util.JavacTask;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.net.URI;
-import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -52,13 +50,7 @@ final class Compilation implements AutoCloseable {
     return new Describer(task, codebase, jdk, guides, files, examples);
   }
 
-  /// What this program runs with, which Maven keeps in a class loader of its own.
   private static List<Path> classPath() {
-    if (Compilation.class.getClassLoader() instanceof URLClassLoader loader) {
-      return Arrays.stream(loader.getURLs())
-          .map(url -> Path.of(URI.create(url.toString())))
-          .toList();
-    }
     return Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
         .map(Path::of)
         .toList();

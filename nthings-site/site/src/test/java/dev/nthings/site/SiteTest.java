@@ -124,7 +124,8 @@ class SiteTest {
     library = Library.read(content, directory.resolve("cache"), clones);
     var bundle = new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
     var lab = new Trial.Lab(bundle, 1.5);
-    site = Site.compile(library, new Trial.Labs(lab, lab, lab));
+    var project = new Site();
+    site = project.compiler().compile(project.definition(library, new Trial.Labs(lab, lab, lab)));
   }
 
   private static String front(String title) {

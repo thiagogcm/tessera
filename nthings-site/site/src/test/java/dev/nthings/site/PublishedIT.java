@@ -24,7 +24,7 @@ class PublishedIT {
     var server =
         SimpleFileServer.createFileServer(
             new InetSocketAddress("127.0.0.1", 0),
-            Path.of("target/site").toAbsolutePath(),
+            Path.of("../target/site").normalize().toAbsolutePath(),
             SimpleFileServer.OutputLevel.NONE);
     server.start();
     var base = "http://127.0.0.1:" + server.getAddress().getPort();

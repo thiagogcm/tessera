@@ -55,8 +55,9 @@ record FocusStep(
     if (focus.inModal()) {
       out.append(" in modal");
     }
-    if (focus.expanded() != null) {
-      out.append(focus.expanded() ? " expanded" : " collapsed");
+    var expanded = focus.expanded();
+    if (expanded != null) {
+      out.append(expanded ? " expanded" : " collapsed");
     }
     if (focus.activeDescendant() != null) {
       out.append(" active descendant #").append(focus.activeDescendant());

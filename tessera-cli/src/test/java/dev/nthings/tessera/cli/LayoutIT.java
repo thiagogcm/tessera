@@ -32,7 +32,15 @@ class LayoutIT {
                 "/")
             .orElseThrow();
     var measure =
-        new ProjectCommands.Measure("/", "section", "", List.of(390, 1024), engine, "rest", "");
+        new ProjectCommands.Measure(
+            "/",
+            "section",
+            ProjectCommands.Inspection.LAYOUT,
+            "",
+            List.of(390, 1024),
+            engine,
+            "rest",
+            "");
     var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
@@ -67,7 +75,16 @@ class LayoutIT {
                 },
                 "/")
             .orElseThrow();
-    var measure = new ProjectCommands.Measure("/", "section", "", List.of(390), engine, "rest", "");
+    var measure =
+        new ProjectCommands.Measure(
+            "/",
+            "section",
+            ProjectCommands.Inspection.LAYOUT,
+            "",
+            List.of(390),
+            engine,
+            "rest",
+            "");
     var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =

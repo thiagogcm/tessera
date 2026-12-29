@@ -9,16 +9,13 @@ import org.aesh.command.option.OptionList;
 
 @CommandDefinition(
     name = "inspect",
-    description = "Inspect layout or trace computed CSS back to Java in a local browser")
+    description = "Inspect accessibility, layout or computed CSS in a local browser")
 @Reference.Effects({"listen-loopback", "launch-browser", "execute-page-scripts"})
 public final class Inspect extends ProjectCommands {
   @Argument(required = true, description = "Site route")
   private String route = "";
 
-  @Option(
-      name = "selector",
-      required = true,
-      description = "CSS selector. Match one element for CSS or interaction")
+  @Option(name = "selector", description = "CSS target. Defaults to the body for --accessibility")
   private String selector = "";
 
   @Option(
@@ -28,7 +25,17 @@ public final class Inspect extends ProjectCommands {
           "Measure boxes, overflow and edge alignment in CSS pixels instead of a property")
   private boolean layout;
 
-  @Option(name = "property", exclusiveWith = "layout", description = "CSS property or token")
+  @Option(
+      name = "accessibility",
+      hasValue = false,
+      exclusiveWith = "layout",
+      description = "Read the accessible roles, names, states and text of a page or subtree")
+  private boolean accessibility;
+
+  @Option(
+      name = "property",
+      exclusiveWith = {"layout", "accessibility"},
+      description = "CSS property or token")
   private String property = "";
 
   @OptionList(
@@ -51,9 +58,12 @@ public final class Inspect extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    if (selector.isBlank() || (!layout && property.isBlank())) {
-      return Reply.usage("Specify --selector and either --layout or a nonempty --property.");
+    if (!accessibility && (selector.isBlank() || (!layout && property.isBlank()))) {
+      return Reply.usage("Use --accessibility, or specify --selector with --layout or --property.");
     }
+    var mode =
+        accessibility ? Inspection.ACCESSIBILITY : layout ? Inspection.LAYOUT : Inspection.PROPERTY;
+    String target = selector.isBlank() ? "body" : selector;
     if (!Browsers.ENGINES.contains(engine) || !List.of("rest", "hover", "focus").contains(state)) {
       return Reply.usage("Choose chromium or firefox and one of rest, hover or focus.");
     }
@@ -61,6 +71,6 @@ public final class Inspect extends ProjectCommands {
       return Reply.usage("Specify a positive number of pixels for each --width.");
     }
     return site.invoke(
-        new Measure(route, selector, property, List.copyOf(widths), engine, state, ready));
+        new Measure(route, target, mode, property, List.copyOf(widths), engine, state, ready));
   }
 }

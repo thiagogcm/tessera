@@ -30,12 +30,19 @@ import org.jspecify.annotations.Nullable;
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
+  private final Runnable holdWindow;
   private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
   private @Nullable ElementRef pending;
   private BrowserServices.@Nullable PreviewFrame frame;
 
-  public TimeCursor() {}
+  public TimeCursor() {
+    this(() -> {});
+  }
+
+  TimeCursor(Runnable holdWindow) {
+    this.holdWindow = holdWindow;
+  }
 
   /// Shared navigation target for keys, assistive technology and adjacent controls. Follow the
   /// latest report until focus or selection, or when that time has left the snapshot.
@@ -64,6 +71,12 @@ public final class TimeCursor {
     cancel();
     pointer = null;
     position = OptionalLong.of(time);
+  }
+
+  // A live window can evict a focused row or the selected report between keystrokes.
+  private void navigate(long time) {
+    holdWindow.run();
+    seek(time);
   }
 
   /// Clear on navigation or when replacing the dataset.
@@ -115,7 +128,7 @@ public final class TimeCursor {
             tabStop = current;
             cached =
                 LiveElement.of(host.tabIndex(current ? 0 : -1))
-                    .on(Events.FOCUS, _ -> root.update(() -> seek(time)).run())
+                    .on(Events.FOCUS, _ -> root.update(() -> navigate(time)).run())
                     .on(Events.KEYDOWN, event -> move(event, index))
                     .onClick(
                         root.update(() -> {
@@ -290,11 +303,11 @@ public final class TimeCursor {
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->
-                    seek(series.step(current.time(), -1).orElse(current).time());
+                    navigate(series.step(current.time(), -1).orElse(current).time());
                 case "ArrowRight", "ArrowUp" ->
-                    seek(series.step(current.time(), 1).orElse(current).time());
-                case "Home" -> seek(samples.getFirst().time());
-                case "End" -> seek(samples.getLast().time());
+                    navigate(series.step(current.time(), 1).orElse(current).time());
+                case "Home" -> navigate(samples.getFirst().time());
+                case "End" -> navigate(samples.getLast().time());
                 case "Enter", " " -> {
                   seek(current.time());
                   root.update(() -> select.accept(current)).run();

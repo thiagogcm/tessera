@@ -359,6 +359,27 @@ class MonitorIT {
   }
 
   @BothEngines
+  void readingFromTheOldestSampleSurvivesNewReportsUntilFollowLive(Session session) {
+    var page = session.page();
+    page.clock().install();
+    session.open("/monitor/");
+    var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    plot.press("Home");
+    page.clock().runFor(3500);
+    // Even if both missing seconds are at the beginning, the first report is within two ticks.
+    assertThat(plot).hasAttribute("aria-valuenow", Pattern.compile("^[012]$"));
+    var first = plot.getAttribute("aria-valuetext");
+    plot.press("ArrowRight");
+    assertThat(plot).not().hasAttribute("aria-valuetext", first);
+    var next = plot.getAttribute("aria-valuetext").split(",")[0];
+    page.clock().runFor(3500);
+    plot.press("Enter");
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   " + next);
+    session.button("Follow live").click();
+    assertThat(page.locator(".inspection")).containsText("outside retained history");
+  }
+
+  @BothEngines
   void holdingTheBrushFreezesTheDomainAndCancelCatchesUpWithoutMovingThePin(Session session) {
     var page = session.page();
     page.clock().install();

@@ -289,7 +289,7 @@ final class ServiceChart {
       headers.child(th(column).px(px(6)));
     }
     for (var bucket : distribution.heat.histogram()) {
-      headers.child(th(bucket.label() + " ms").px(px(6)));
+      headers.child(th(ServiceDistribution.label(bucket.band())).px(px(6)));
     }
     previous.ifPresent(_ -> headers.child(th("Previous period").inlineSize(px(230))));
     headers.child(th("Timeline annotations").inlineSize(px(240)));

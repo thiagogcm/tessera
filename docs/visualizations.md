@@ -315,7 +315,8 @@ latency.add(11, Distribution.of());
 var view = new SeriesView<>(latency.snapshot(11));
 view.navigate(view.viewport().brush(8, 11));
 
-var heat = new TimeHeatmap(view.visible(), 800, 120, 100, 200);
+var bands = Bands.splitAt(100, 200);
+var heat = new TimeHeatmap(view.visible(), 800, 120, bands);
 var p95 = heat.total().percentile(95);         // 230 ms, the sixth of six requests
 var buckets = heat.histogram();                // <100, 100–199, ≥200 ms
 var frame = heat.frame(heat.window().ticks(2, t -> t + " s"), heat.ticks());
@@ -324,8 +325,8 @@ var chart = frame.layout(frame.svg("Requests by latency in ms", grid).child(cell
 ```
 
 The three bucket counts are 2, 3 and 1. A split is the first integer in the higher band.
-`Bucket.first()` and `last()` are inclusive. Both tails are retained, even for extreme values.
-Call `distribution.histogram(100, 200)` for a histogram on its own. For reports with multiple
+`bucket.band().first()` and `last()` are inclusive. Both tails are retained, even for extreme values.
+Reuse `bands` with `distribution.histogram(bands)` and `CrossFilter.by((Checkout c) -> bands.bandOf(c.millis()))`. The band stays the same as its count changes. For reports with multiple
 fields, `view.visible().map(Report::latency)` projects the distribution without changing the window.
 
 **Exact percentiles.** `percentile(95)` takes the observed value at rank ⌈95 × N / 100⌉, counting

@@ -184,10 +184,10 @@ final class ServiceDemo {
                               return value;
                             }
                             var report = position.orElseThrow();
-                            var band = bucket.label() + " ms";
+                            var band = bucket.band();
                             var name =
                                 "Inspect "
-                                    + band
+                                    + ServiceDistribution.label(band)
                                     + " at "
                                     + clock(report.time())
                                     + ", "
@@ -202,7 +202,7 @@ final class ServiceDemo {
                                         .inlineSize(pct(100)),
                                     report,
                                     band,
-                                    ""));
+                                    null));
                           },
                           (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
@@ -219,7 +219,7 @@ final class ServiceDemo {
                                       linkButton(text(checkout.id()))
                                           .ariaLabel("Open checkout " + checkout.id()),
                                       data.at(checkout.second()).orElseThrow(),
-                                      "",
+                                      null,
                                       checkout.id()))),
                       at.place(samples.render(root, chart, view, cursor, inspector)),
                       at.place(inspector.dialog(root, panel)));

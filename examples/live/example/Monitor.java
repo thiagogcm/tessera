@@ -20,6 +20,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.Distribution;
+import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
@@ -75,7 +76,7 @@ public class Monitor {
   }
 
   private static TimeHeatmap heatmap(TimeSeries<Distribution> data) {
-    return new TimeHeatmap(data, WIDTH, 112, 100, 200, 500);
+    return new TimeHeatmap(data, WIDTH, 112, Bands.splitAt(100, 200, 500));
   }
 
   private static IntoElement distribution(TimeHeatmap heat) {
@@ -86,8 +87,8 @@ public class Monitor {
     var cells = heat.cells(count -> count == 0 ? gray : P95.color());
     var svg = frame.svg("Latency in ms. Green marks observed requests.", gray).child(cells);
     var card = div("Selected p95 " + p95.orElseThrow() + " ms").child(frame.layout(svg));
-    for (var band : heat.histogram()) {
-      card.child(div(band.label() + " ms · " + band.count() + " requests"));
+    for (var bucket : heat.histogram()) {
+      card.child(div(bucket.band().label() + " ms · " + bucket.count() + " requests"));
     }
     return card;
   }

@@ -21,6 +21,7 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.CrossFilter;
 import dev.nthings.tessera.visualization.CrossFilter.Facet;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
@@ -38,7 +39,7 @@ import org.jspecify.annotations.Nullable;
 final class ServiceFilters {
   private static final Facet<Checkout, String> SERVICE = CrossFilter.by(Checkout::service);
   private static final Facet<Checkout, String> RESULT = CrossFilter.by(Checkout::result);
-  private static final Facet<Checkout, String> BAND = CrossFilter.by(ServiceDistribution::band);
+  private static final Facet<Checkout, Band> BAND = CrossFilter.by(ServiceDistribution::band);
   private static final int PAGE_SIZE = 12;
 
   private final SeriesView<Report> view;
@@ -62,7 +63,7 @@ final class ServiceFilters {
     final int total;
     final Map<String, Long> services;
     final Map<String, Long> results;
-    final Map<String, Long> bands;
+    final Map<Band, Long> bands;
 
     Interval(TimeSeries<Report> source, CrossFilter<Checkout> filter) {
       this.source = source;
@@ -153,9 +154,30 @@ final class ServiceFilters {
     var range = interval();
     var menus =
         div(
-                menu(at, "Service", SERVICE, SERVICES, range.services),
-                menu(at, "Error category", RESULT, RESULTS, range.results),
-                menu(at, "Latency band", BAND, ServiceDistribution.BANDS, range.bands))
+                menu(
+                    at,
+                    "Service",
+                    SERVICE,
+                    SERVICES,
+                    range.services,
+                    Function.identity(),
+                    Function.identity()),
+                menu(
+                    at,
+                    "Error category",
+                    RESULT,
+                    RESULTS,
+                    range.results,
+                    Function.identity(),
+                    Function.identity()),
+                menu(
+                    at,
+                    "Latency band",
+                    BAND,
+                    ServiceDistribution.BANDS.intervals(),
+                    range.bands,
+                    ServiceDistribution::key,
+                    ServiceDistribution::label))
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
@@ -182,19 +204,22 @@ final class ServiceFilters {
         .gap(px(10));
   }
 
-  private TagElement menu(
+  private <K> TagElement menu(
       Placer<LiveContent> at,
       String title,
-      Facet<Checkout, String> facet,
-      List<String> options,
-      Map<String, Long> counts) {
+      Facet<Checkout, K> facet,
+      List<K> options,
+      Map<K, Long> counts,
+      Function<K, String> encode,
+      Function<K, String> label) {
     long all = counts.values().stream().mapToLong(Long::longValue).sum();
     var choices = select(option("", "All · " + all));
     String value = "";
     for (var key : options) {
-      choices.child(option(key, key + " · " + counts.getOrDefault(key, 0L)));
+      choices.child(
+          option(encode.apply(key), label.apply(key) + " · " + counts.getOrDefault(key, 0L)));
       if (filter.selected(facet, key)) {
-        value = key;
+        value = encode.apply(key);
       }
     }
     var field =
@@ -213,7 +238,15 @@ final class ServiceFilters {
                 LiveElement.of(field)
                     .bindValue(value)
                     .onValueChange(key ->
-                        change(key.isEmpty() ? filter.without(facet) : filter.where(facet, key)))))
+                        change(
+                            key.isEmpty()
+                                ? filter.without(facet)
+                                : filter.where(
+                                    facet,
+                                    options.stream()
+                                        .filter(k -> encode.apply(k).equals(key))
+                                        .findFirst()
+                                        .orElseThrow())))))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))
@@ -223,13 +256,14 @@ final class ServiceFilters {
 
   IntoElement band(
       Bucket bucket, TagElement bar, BiFunction<TagElement, Runnable, IntoElement> action) {
-    var name = bucket.label() + " ms";
-    boolean selected = filter.selected(BAND, name);
+    var band = bucket.band();
+    var name = ServiceDistribution.label(band);
+    boolean selected = filter.selected(BAND, band);
     var options = interval().bands;
     long available =
         selected
             ? options.values().stream().mapToLong(Long::longValue).sum()
-            : options.getOrDefault(name, 0L);
+            : options.getOrDefault(band, 0L);
     var toggle =
         button(bar)
             .attr("type", "button")
@@ -259,11 +293,11 @@ final class ServiceFilters {
     return action.apply(
         toggle,
         () ->
-            change(filter.selected(BAND, name) ? filter.without(BAND) : filter.where(BAND, name)));
+            change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
   }
 
-  void filterBand(String name, long time) {
-    change(filter.where(BAND, name));
+  void filterBand(Band band, long time) {
+    change(filter.where(BAND, band));
     cursor.seek(time);
   }
 

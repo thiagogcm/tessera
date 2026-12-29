@@ -16,7 +16,8 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
-import dev.nthings.tessera.visualization.Distribution;
+import dev.nthings.tessera.visualization.Bands;
+import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.TimeHeatmap;
@@ -40,21 +41,22 @@ final class ServiceDistribution {
           new Swatch(50, "50–99", GOLD),
           new Swatch(100, "100+", srgb(0xff9065)));
 
-  private static final long[] SPLITS = {100, 200, 300, 400, 500, 600, 700};
-  private static final List<Bucket> INTERVALS = Distribution.of().histogram(SPLITS);
-  static final List<String> BANDS = INTERVALS.stream().map(b -> b.label() + " ms").toList();
+  static final Bands BANDS = Bands.splitAt(100, 200, 300, 400, 500, 600, 700);
 
   static List<Bucket> buckets(Report report) {
-    return report.latency().histogram(SPLITS);
+    return report.latency().histogram(BANDS);
   }
 
-  static String band(Checkout checkout) {
-    for (int i = 0; i < INTERVALS.size(); i++) {
-      if (INTERVALS.get(i).contains(checkout.millis())) {
-        return BANDS.get(i);
-      }
-    }
-    throw new AssertionError("Incomplete latency bands");
+  static Band band(Checkout checkout) {
+    return BANDS.bandOf(checkout.millis());
+  }
+
+  static String label(Band band) {
+    return band.label() + " ms";
+  }
+
+  static String key(Band band) {
+    return Long.toString(band.first());
   }
 
   final TimeHeatmap heat;
@@ -64,7 +66,7 @@ final class ServiceDistribution {
   private final TagElement key;
 
   ServiceDistribution(TimeSeries<Report> reports, int divisions, ServiceTimeline timeline) {
-    heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, SPLITS);
+    heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, BANDS);
     frame =
         heat.frame(heat.window().ticks(divisions <= 2 ? 1 : 4, ServiceFeed::clock), heat.ticks());
     surface =
@@ -112,8 +114,8 @@ final class ServiceDistribution {
     for (var bucket : sample.value()) {
       summary
           .append(", ")
-          .append(bucket.label())
-          .append(" ms, ")
+          .append(label(bucket.band()))
+          .append(", ")
           .append(bucket.count())
           .append(" requests");
     }
@@ -187,7 +189,7 @@ final class ServiceDistribution {
                 .live(s -> s.inlineSize(pct(100.0 * bucket.count() / peak))));
       }
       value.child(span(Long.toString(bucket.count())).relative().textColor(INK).px(px(4)));
-      var name = bucket.label() + " ms";
+      var name = label(bucket.band());
       list.child(dt(name).visuallyHidden())
           .child(dd().m(zero()).child(render.apply(bucket, value)));
     }

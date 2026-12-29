@@ -89,7 +89,7 @@ final class ServiceSamples {
                               "Inspect " + ServiceChart.describe(sample) + chart.context(time));
                   return at.place(
                       inspector
-                          .trigger(root, button, sample, "", "")
+                          .trigger(root, button, sample, null, null)
                           .on(Events.FOCUS, _ -> root.update(() -> cursor.seek(time)).run())
                           .on(
                               Events.KEYDOWN,

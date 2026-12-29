@@ -60,7 +60,7 @@ class MonitorIT {
     session.button("Compare spike").click();
     var totals = session.role(AriaRole.GROUP, "Selected interval");
     var latency = session.role(AriaRole.COMBOBOX, "Latency band");
-    latency.selectOption("≥700 ms");
+    latency.selectOption("700");
     assertThat(totals).containsText("4 requests");
     session.button("Filter <100 ms, 0 selected. Show 496 requests").click();
     assertThat(totals).containsText("496 requests · 2 errors");
@@ -191,7 +191,7 @@ class MonitorIT {
     assertThat(session.text("Previous · 00:34 – 00:36")).isVisible();
     slowSecond.press("Enter");
     var band = session.role(AriaRole.COMBOBOX, "Band in this second");
-    band.selectOption("≥700 ms");
+    band.selectOption("700");
     var checkout = session.role(AriaRole.COMBOBOX, "Checkout, slowest first");
     assertThat(checkout).hasValue("C38-108");
     checkout.selectOption("C38-66");
@@ -206,10 +206,10 @@ class MonitorIT {
     assertThat(filter).hasValue("");
     var count = session.button("Inspect ≥700 ms at 00:38, 4 requests");
     count.press("Enter");
-    assertThat(band).hasValue("≥700 ms");
+    assertThat(band).hasValue("700");
     assertThat(checkout).hasValue("C38-108");
     session.button("Filter charts by ≥700 ms").press("Enter");
-    assertThat(filter).hasValue("≥700 ms");
+    assertThat(filter).hasValue("700");
     session.button("View checkouts").press("Enter");
     var request = session.button("Open checkout C38-66");
     request.press("Enter");
@@ -535,7 +535,7 @@ class MonitorIT {
     result.selectOption("Timeout");
     tail.press("Enter");
     assertThat(tail).hasAttribute("aria-pressed", "true");
-    assertThat(band).hasValue("≥700 ms");
+    assertThat(band).hasValue("700");
     assertThat(totals).containsText(count + " requests · " + count + " errors");
     var comparison = session.role(AriaRole.TABLE, "Period comparison");
     assertThat(comparison.locator("tbody tr").nth(1).locator("td"))
@@ -600,7 +600,7 @@ class MonitorIT {
     service.selectOption("");
     assertThat(matches).hasCount(count);
     assertThat(result).hasValue("Timeout");
-    assertThat(band).hasValue("≥700 ms");
+    assertThat(band).hasValue("700");
     assertThat(start).hasAttribute("aria-valuetext", "00:37");
     assertThat(end).hasAttribute("aria-valuetext", "00:39");
     page.setViewportSize(320, 780);

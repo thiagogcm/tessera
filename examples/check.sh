@@ -10,14 +10,14 @@ case "$target" in
   static) names=(Site Form Outline Rail Trail Menu Metadata Inspect Diagnose Tabs Notice Capture Crop Listing Responsive Metric Waterfall) ;;
   site|form|outline|rail|trail|menu|metadata|inspect|diagnose|tabs|notice|capture|crop|listing|responsive|metric|waterfall) names=("${target^}") ;;
   rejected) names=() ;;
-  counter)
-    names=(Counter)
+  counter|brush)
+    names=("${target^}")
     profile=(-Pwasm)
     group=live
     module=example.live
     artifact=tessera-browser
     ;;
-  *) echo "Choose static, site, form, outline, rail, trail, menu, metadata, inspect, diagnose, rejected, tabs, notice, capture, crop, listing, responsive, metric, waterfall or counter." >&2; exit 2 ;;
+  *) echo "Choose static, site, form, outline, rail, trail, menu, metadata, inspect, diagnose, rejected, tabs, notice, capture, crop, listing, responsive, metric, waterfall, brush or counter." >&2; exit 2 ;;
 esac
 
 ./mvnw -B -ntp -q "${profile[@]}" -pl "$artifact" -am -DskipTests package \

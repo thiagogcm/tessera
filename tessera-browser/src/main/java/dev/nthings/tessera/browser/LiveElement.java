@@ -7,6 +7,7 @@ import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.visualization.LinkedSelection;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -70,6 +71,22 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   /// it may open a modal dialog.
   public LiveElement onClick(Runnable handler) {
     return on(Events.CLICK, _ -> handler.run());
+  }
+
+  /// Link focus and hover on this mark to other views. Leaves activation and pinned selection to
+  /// the caller. Clear the selection's previews before filtering out interactive marks. Installs
+  /// the pointerenter, pointerleave, focus and blur handlers.
+  public <K> LiveElement highlight(BrowserRoot root, LinkedSelection<K> selection, K key) {
+    return on(
+            Events.POINTERENTER,
+            event -> {
+              if (!event.pointerType().equals("touch")) {
+                root.update(() -> selection.hover(key)).run();
+              }
+            })
+        .on(Events.POINTERLEAVE, _ -> root.update(() -> selection.leave(key)).run())
+        .on(Events.FOCUS, _ -> root.update(() -> selection.focus(key)).run())
+        .on(Events.BLUR, _ -> root.update(() -> selection.blur(key)).run());
   }
 
   /// Binds the current value of a value-editable input, textarea or single select to application

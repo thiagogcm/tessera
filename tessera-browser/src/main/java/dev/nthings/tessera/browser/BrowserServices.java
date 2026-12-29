@@ -381,6 +381,12 @@ public final class BrowserServices {
     return Dom.fragmentTarget(root.resolve(element));
   }
 
+  /// Navigate to an element as a same-page link would. Use for stable, addressable items picked on
+  /// a shared canvas or SVG surface. Back and Forward stay native.
+  public void goToFragment(ElementRef element) {
+    Dom.goToFragment(root.resolve(element));
+  }
+
   /// Runs on native fragment changes, including Back and Forward. Read the initial target
   /// separately on mount with [#fragmentTarget]. History API writes do not emit hashchange.
   public Cancellable onFragmentChange(Runnable changed) {

@@ -23,6 +23,11 @@ public class Waterfall {
                 new Interval<>("lint", 4, 7, "Lint")));
     var window = new TimeWindow(0, 10);
     var body = dev.nthings.tessera.core.Elements.main(h1("Build"));
+    var axis = div().flex().justifyBetween();
+    for (var tick : window.ticks(2, seconds -> seconds + " s")) {
+      axis.child(dev.nthings.tessera.core.Elements.small(tick.label()));
+    }
+    body.child(axis);
     for (var task : tasks.rows()) {
       var lane = div(task.value() + " · " + task.duration() + " s");
       window

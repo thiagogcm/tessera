@@ -101,6 +101,15 @@ public final class PublishedWeb {
                             "second", "waterfall", demo, WaterfallDemo.fallback("second"))),
                     page(
                         "/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
+                    SiteRoute.of(
+                        "/build",
+                        PageDocument.of(
+                            "Release build",
+                            DocumentElement.of(Elements.main())
+                                .child(mount("build", demo, BuildDemo.fallback())))),
+                    SiteRoute.of(
+                        "/build/static",
+                        PageDocument.of("Release build", Elements.main(BuildDemo.fallback()))),
                     page("/events", "Events", mount("events", demo, p("Loading."))),
                     page("/services", "Services", mount("services", demo, p("Loading."))),
                     page("/threads", "Threads", mount("threads", demo, p("Loading."))),

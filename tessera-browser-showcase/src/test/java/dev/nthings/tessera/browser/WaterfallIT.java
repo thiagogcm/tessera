@@ -35,6 +35,36 @@ class WaterfallIT {
   }
 
   @BothEngines
+  void navigatesTheOverviewWithoutStealingBrowserZoom(Session session) {
+    var page = session.open("/waterfall/");
+    var ruler = page.locator("[aria-label='Trace overview']");
+    ruler.press("=");
+    assertThat(session.text("Showing 40–120 ms")).isVisible();
+    ruler.press("ArrowRight");
+    assertThat(session.text("Showing 48–128 ms")).isVisible();
+    assertThat(session.field("Start (ms)")).hasAttribute("aria-valuetext", "48 ms");
+    ruler.press("Home");
+    assertThat(session.text("Showing 0–160 ms")).isVisible();
+    String wheel =
+        """
+        (el, mode) => {
+          const rect=el.getBoundingClientRect();
+          return el.dispatchEvent(new WheelEvent('wheel', {
+            clientX: rect.left+rect.width/2, clientY: rect.top+4,
+            deltaY: -2, deltaMode: 2, cancelable:true, ...mode
+          }));
+        }
+        """;
+    org.assertj.core.api.Assertions.assertThat(
+            ruler.evaluate(wheel, java.util.Map.of("ctrlKey", true)))
+        .isEqualTo(true);
+    org.assertj.core.api.Assertions.assertThat(
+            ruler.evaluate(wheel, java.util.Map.of("altKey", true)))
+        .isEqualTo(false);
+    assertThat(session.text("Showing 40–120 ms")).isVisible();
+  }
+
+  @BothEngines
   void escapeDiscardsThePreview(Session session) {
     var page = session.open("/waterfall/");
     var ruler = page.locator("[aria-label='Trace overview']");

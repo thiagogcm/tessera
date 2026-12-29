@@ -1,6 +1,8 @@
 package dev.nthings.tessera.visualization;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.function.LongFunction;
 
 /// An increasing time domain in integer units. Subtracts the origin before converting to floating
 /// point, so short intervals survive large epoch timestamps. For empty data or a single instant
@@ -15,6 +17,23 @@ public record TimeWindow(long start, long end) {
               + end
               + "], expected a positive duration that fits in a long");
     }
+  }
+
+  public long duration() {
+    return end - start;
+  }
+
+  /// Divides the window in integer units. Includes the endpoints and at most one tick per instant.
+  /// Even near a long limit the intermediate product and the absolute time fit.
+  public List<Tick<Long>> ticks(int divisions, LongFunction<String> label) {
+    return Tick.divide(
+        divisions,
+        i ->
+            start
+                + duration() / divisions * i
+                + (duration() % divisions * i + divisions / 2) / divisions,
+        this::fraction,
+        label::apply);
   }
 
   /// Clamped position between 0 and 1.

@@ -196,17 +196,38 @@ class PublishedIT {
     assertThat(selected).hasText("POST /charge");
     page.locator(".waterfall").getByText("authorize card").click();
     assertThat(selected).hasText("authorize card");
+    // Exploring the other service should leave the selected span and its inspector pinned.
+    var stock = page.getByText("checkout → stock", exact);
+    stock.focus();
+    assertThat(page.locator(".plot [role=tooltip]:visible")).containsText("POST /reserve");
+    assertThat(page.locator(".waterfall button[data-preview]")).containsText("POST /reserve");
+    assertThat(page.locator(".waterfall button[aria-current]")).containsText("authorize card");
+    assertThat(selected).hasText("authorize card");
+    stock.press("Escape");
+    assertThat(page.locator(".plot [role=tooltip]:visible")).hasCount(0);
     var start = page.locator("[aria-label='Start of visible range']");
     var end = page.locator("[aria-label='End of visible range']");
     var full = end.inputValue();
     var ruler = page.locator("svg[aria-label='Full trace overview']");
+    ruler.press("=");
+    assertThat(start).not().hasValue("0");
+    var zoomedStart = Long.parseLong(start.inputValue());
+    ruler.press("ArrowRight");
+    page.waitForFunction(
+        "previous => +document.querySelector('.plot input[type=range]').value > previous",
+        zoomedStart);
+    ruler.press("Home");
+    assertThat(start).hasValue("0");
+    assertThat(start).hasAttribute("aria-valuetext", "0 ms");
+    assertThat(end).hasValue(full);
+    assertThat(selected).hasText("authorize card");
     ruler.scrollIntoViewIfNeeded();
     var box = ruler.boundingBox();
     var y = box.y + box.height / 2;
     var mouse = page.mouse();
     // A tap on the root and a slight wobble on the last span are selections, not zooms.
     var mid = box.x + box.width / 2;
-    mouse.click(mid, box.y + box.height / 8);
+    mouse.click(mid, box.y + box.height / 14);
     assertThat(selected).hasText("POST /checkout");
     var last = ruler.locator("rect").last().boundingBox();
     var center = last.x + last.width / 2;
@@ -219,8 +240,7 @@ class PublishedIT {
     mouse.move(box.x + box.width * .75, y);
     mouse.down();
     mouse.move(box.x + box.width * .25, y);
-    page.waitForFunction(
-        "() => document.querySelector('.plot [id$=preview]').style.getPropertyValue('--range-width') > 0.4");
+    awaitBrushPreview(page);
     assertThat(start).hasValue("0");
     page.keyboard().press("Escape");
     mouse.up();
@@ -245,14 +265,32 @@ class PublishedIT {
     assertThat(selected).hasText("POST /charge");
     page.getByText("OTLP bytes", exact).click();
     assertThat(page.locator(".trace .bytes table")).isVisible();
+    page.locator(".waterfall button").last().hover();
+    assertThat(page.locator(".waterfall button[data-preview]")).containsText("authorize card");
+    assertThat(selected).hasText("POST /charge");
+    assertThat(page.locator(".trace .bytes table")).isVisible();
     assertThat(page.locator(".read-position")).hasCSS("animation-name", "none");
     page.getByText("Attributes", exact).click();
     page.setViewportSize(390, 844);
     assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
-    page.getByText("A health probe", exact).click();
+    // Replacing the keyed trace during capture must retire its frame and pending range.
+    ruler.scrollIntoViewIfNeeded();
+    box = ruler.boundingBox();
+    mouse.move(box.x + box.width * .25, box.y + 10);
+    mouse.down();
+    mouse.move(box.x + box.width * .75, box.y + 10);
+    awaitBrushPreview(page);
+    page.getByText("A health probe", exact).dispatchEvent("click");
     assertThat(page.locator(".waterfall button")).hasCount(1);
+    mouse.up();
+    assertThat(page.locator(".plot [id$=preview]")).hasCSS("--brush-width", "0");
     assertThat(start).hasValue("0");
     page.setViewportSize(1440, 900);
+  }
+
+  private static void awaitBrushPreview(Page page) {
+    page.waitForFunction(
+        "() => document.querySelector('.plot [id$=preview]').style.getPropertyValue('--brush-width') > 0.4");
   }
 
   private static void checkSchemeTransition(Page page) {

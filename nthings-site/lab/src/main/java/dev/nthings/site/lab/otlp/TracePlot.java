@@ -11,33 +11,24 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
 import dev.nthings.tessera.browser.*;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.TimeWindow;
+import dev.nthings.tessera.visualization.*;
 import java.time.Duration;
-import java.util.OptionalLong;
-import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// One inspection session. The ruler always shows the whole trace. The rows show the selected time
 /// window and retain the actual durations even for spans beyond its edges.
 final class TracePlot {
-  private static final int UNITS = 1000;
-  private static final int PITCH = 8;
-  private static final int DRAG_THRESHOLD = 4;
-  private static final CustomProperty START = CustomProperty.named("range-start");
-  private static final CustomProperty WIDTH = CustomProperty.named("range-width");
-  private final ElementRef ruler = ElementRef.scoped("ruler");
-  private final ElementRef overlay = ElementRef.scoped("preview");
   final TraceIndex index;
-  private Interval<Row> selected;
-  private TimeWindow window;
-
-  private record Drag(int id, double clientX, long start, BrowserServices.PreviewFrame frame) {}
-
-  private @Nullable Drag drag;
+  private final ElementRef ruler = ElementRef.scoped("ruler");
+  private final ElementRef instructions = ElementRef.scoped("trace-keys");
+  private final LinkedSelection<Interval<Row>> selection;
+  private final IntervalPlot<Row> plot;
+  private final TimeBrush brush;
+  private TimeViewport viewport;
   private @Nullable Inspection inspection;
 
   private record Inspection(
@@ -47,61 +38,80 @@ final class TracePlot {
   IntoElement inspect(Journey journey, boolean bytes, Supplier<IntoElement> render) {
     if (inspection == null
         || inspection.received() != journey.received()
-        || !inspection.id().equals(selected.key())
+        || !inspection.id().equals(selected().key())
         || inspection.bytes() != bytes) {
-      inspection = new Inspection(journey.received(), selected.key(), bytes, render.get());
+      inspection = new Inspection(journey.received(), selected().key(), bytes, render.get());
     }
     return inspection.content();
   }
 
   TracePlot(TraceIndex index) {
     this.index = index;
-    selected = index.series.rows().getFirst();
-    window = index.full;
+    selection = new LinkedSelection<>(index.series.rows().getFirst());
+    viewport = TimeViewport.full(index.full);
+    plot = new IntervalPlot<>(index.series, index.full, 1000, 8);
+    brush =
+        TimeBrush.svg(
+            ruler,
+            plot.width(),
+            ElementRef.scoped("preview"),
+            (_, point) -> plot.pick(point.x(), point.y()).ifPresent(selection::select));
   }
 
   Interval<Row> selected() {
-    return selected;
+    return selection.selected();
   }
 
   IntoElement chart(Wiring wiring) {
     var live = wiring != Wiring.INERT;
-    var plot = div().attr("class", "plot").mt(rem(1));
+    var active = selection.highlighted();
+    var panel = div().attr("class", "plot").mt(rem(1));
     if (live) {
-      plot.child(calls(wiring));
+      panel.child(calls(wiring, active));
     }
-    plot.child(overview(wiring).key(Journey.id(index.sent)));
+    panel.child(overview(wiring, active).key(Journey.id(index.sent)));
     if (live) {
-      plot.child(controls(wiring));
+      panel.child(controls(wiring));
     }
     var list = ol().attr("class", "waterfall").ariaLabel("Spans");
     for (var item : index.series.rows()) {
-      list.child(li(bar(wiring, item)).key(item.key()));
+      list.child(li(bar(wiring, item, active)).key(item.key()));
     }
-    plot.child(list);
+    panel.child(list);
     if (index.duplicates > 0) {
-      plot.child(p("Repeated span IDs omitted · " + index.duplicates));
+      panel.child(p("Repeated span IDs omitted · " + index.duplicates));
     }
     if (live) {
-      var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
-      index
-          .parent(selected)
-          .ifPresent(parent ->
-              context.child(
-                  wiring.button(
-                      choice("Parent · " + parent.value().span().name()),
-                      () -> selected = parent)));
-      if (window.clip(selected).isEmpty()) {
-        context.child(strong("Outside the visible range"));
-      }
-      if (index.parent(selected).isPresent() || window.clip(selected).isEmpty()) {
-        plot.child(context);
+      var parent = index.parent(selected());
+      var outside = viewport.window().clip(selected()).isEmpty();
+      if (parent.isPresent() || outside) {
+        var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
+        parent.ifPresent(row ->
+            context.child(
+                wiring.button(
+                    choice("Parent · " + row.value().span().name()), () -> selection.select(row))));
+        if (outside) {
+          context.child(strong("Outside the visible range"));
+        }
+        panel.child(context);
       }
     }
-    return plot;
+    return panel;
   }
 
-  private IntoElement calls(Wiring wiring) {
+  private IntoElement linked(Wiring wiring, TagElement button, Interval<Row> row) {
+    if (wiring == Wiring.INERT) {
+      return button.boolAttr("disabled");
+    }
+    return wiring.enhance(
+        button,
+        (root, tag) ->
+            LiveElement.of(tag)
+                .highlight(root, selection, row)
+                .onClick(root.update(() -> selection.select(row))));
+  }
+
+  private IntoElement calls(Wiring wiring, Interval<Row> active) {
     var calls =
         div()
             .role(Role.GROUP)
@@ -115,157 +125,137 @@ final class TracePlot {
           (edge.caller().isEmpty() ? "" : edge.caller() + " → ")
               + edge.service()
               + (call.count() > 1 ? " × " + call.count() : "");
-      var link = choice(label);
-      if (selected.value().service().equals(edge.service())) {
+      var first = index.series.find(call.first()).orElseThrow();
+      var link =
+          choice(label)
+              .tooltip(t ->
+                  t.text(
+                          first.value().span().name()
+                              + " · "
+                              + at(first.start())
+                              + " – "
+                              + at(first.end()))
+                      .px(rem(.75))
+                      .py(rem(.375))
+                      .tabularNums());
+      if (selected().value().service().equals(edge.service())) {
         link.ariaCurrent(AriaCurrent.TRUE);
+      } else if (active.value().service().equals(edge.service())) {
+        link.attr("data-preview", "");
       }
-      calls.child(
-          wiring.button(link, () -> selected = index.series.find(call.first()).orElseThrow()));
+      calls.child(linked(wiring, link, first));
     }
     return calls;
   }
 
-  private IntoElement overview(Wiring wiring) {
+  private IntoElement overview(Wiring wiring, Interval<Row> active) {
     var live = wiring != Wiring.INERT;
-    var count = index.series.rows().size();
-    var height = (count + 1) * PITCH;
     var svg =
-        el(SvgTag.SVG)
+        plot.svg("Full trace overview")
             .id(ruler)
-            .attr("viewBox", "0 0 " + UNITS + " " + height)
-            .attr("preserveAspectRatio", "none")
-            .ariaLabel("Full trace overview")
             .block()
             .inlineSize(pct(100))
             .blockSize(rem(4))
-            .bg(Look.PACKAGE)
-            .touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
+            .bg(Look.PACKAGE);
     if (live) {
-      svg.tabIndex(0).cursor(Cursor.GRAB);
+      svg.tabIndex(0)
+          .ariaDescribedBy(instructions)
+          .cursor(Cursor.GRAB)
+          .touchAction(TouchAction.PAN_Y_PINCH_ZOOM)
+          .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)));
     }
     var full = index.full;
+    var window = viewport.window();
     var left = full.fraction(window.start());
     var right = full.fraction(window.end());
-    svg.child(rect(left, right - left, 0, height, Look.GRID));
-    for (int i = 1; i < 4; i++) {
-      svg.child(rect(i / 4.0, .001, 0, height, Look.PACKAGE_EDGE).opacity(.4));
+    svg.child(
+        Icon.rect(left * plot.width(), 0, (right - left) * plot.width(), plot.height(), 0)
+            .fill(Look.GRID));
+    var axis = small().attr("class", "scale").relative().block().blockSize(rem(1.5)).tabularNums();
+    for (var tick : full.ticks(4, TracePlot::at)) {
+      var x = tick.position();
+      var label =
+          span(tick.label())
+              .absolute()
+              .whiteSpace(WhiteSpace.NOWRAP)
+              .transform(Transform.translateX(pct(x == 0 ? 0 : x == 1 ? -100 : -50)))
+              .live(s -> s.insetInlineStart(pct(100 * x)));
+      axis.child(label);
+      if (x > 0 && x < 1) {
+        svg.child(Icon.rect(x * plot.width(), 0, 1, plot.height(), 0).fill(Look.PACKAGE_EDGE));
+      }
     }
-    int y = PITCH / 2 + 1;
-    for (var row : index.series.rows()) {
-      var mark = full.clip(row).orElseThrow();
+    for (var bar : plot.bars()) {
+      var row = bar.row();
       var color =
           row.value().span().status().code() == Span.Status.Code.ERROR
               ? Tokens.STATUS_DANGER
-              : row == selected
+              : row == selected()
                   ? Look.SIGNAL_LINE
-                  : row.value().service().equals(selected.value().service())
-                      ? Look.PAD
-                      : Look.TRACE;
-      svg.child(rect(mark.offset(), mark.length(), y, 5, color));
-      if (row == selected) {
-        svg.child(rect(mark.offset(), mark.length(), y + 5, 2, Look.SIGNAL));
+                  : row.value().service().equals(active.value().service()) ? Look.PAD : Look.TRACE;
+      var mark = bar.rect().fill(color);
+      if (row == selected()) {
+        mark.stroke(Look.SIGNAL_LINE).strokeWidth(px(1.5));
+      } else if (row == active) {
+        mark.stroke(Look.PAD).strokeWidth(px(2));
+      } else if (active != selected()) {
+        mark.opacity(.6);
       }
-      y += PITCH;
+      svg.child(mark);
     }
-    var ghost =
-        div()
-            .id(overlay)
-            .ariaHidden(true)
-            .absolute()
-            .pointerEventsNone()
-            .insetBlockStart(zero())
-            .insetBlockEnd(zero())
-            .bg(Look.SIGNAL)
-            .opacity(.65)
-            .styles(s ->
-                s.customProperty(START, CssNumber.of(0)).customProperty(WIDTH, CssNumber.of(0)))
-            .insetInlineStart(pct(100).times(CssNumber.property(START)))
-            .inlineSize(pct(100).times(CssNumber.property(WIDTH)));
-    var plot = live ? wiring.enhance(svg, this::bind) : svg;
-    return div(
-            div(
-                    small("0 ms"),
-                    small(live ? "Tap a span · Drag to zoom" : "Full trace"),
-                    small(at(full.end())))
-                .flex()
-                .justifyBetween()
-                .tabularNums(),
-            div(plot, ghost).relative().border(Border.hairline(Look.PACKAGE_EDGE)))
-        .mt(rem(.75));
-  }
-
-  private static long offset(double from) {
-    return Math.min(UNITS - 1, Math.round(UNITS * from));
-  }
-
-  private static long width(double length) {
-    return Math.max(1, Math.round(UNITS * length));
-  }
-
-  private static TagElement rect(double from, double length, int y, int height, CssColor color) {
-    return el(SvgTag.RECT)
-        .attr("x", "" + offset(from))
-        .attr("width", "" + width(length))
-        .attr("y", "" + y)
-        .attr("height", "" + height)
-        .attr("fill", "currentColor")
-        .textColor(color);
+    var surface =
+        wiring.enhance(
+            svg,
+            (root, tag) ->
+                brush.bind(root, LiveElement.of(tag), viewport, next -> viewport = next));
+    var frame = div(surface).relative().border(Border.hairline(Look.PACKAGE_EDGE));
+    if (live) {
+      frame.child(brush.overlay().bg(Look.SIGNAL).opacity(.65));
+    }
+    return div(axis, frame).mt(rem(.75));
   }
 
   private IntoElement controls(Wiring wiring) {
     var zoom = choice("Zoom to span");
-    if (selected.duration() == 0) {
+    var item = selected();
+    if (item.duration() == 0) {
       zoom.boolAttr("disabled");
     }
     return div(
             div(
-                    endpoint(
-                        wiring,
-                        "Start",
-                        0,
-                        window.end() - 1,
-                        window.start(),
-                        n -> window = new TimeWindow(n, window.end())),
-                    endpoint(
-                        wiring,
-                        "End",
-                        window.start() + 1,
-                        index.full.end(),
-                        window.end(),
-                        n -> window = new TimeWindow(window.start(), n)))
+                    endpoint(wiring, "Start", TimeSlider.START, viewport.window().start()),
+                    endpoint(wiring, "End", TimeSlider.END, viewport.window().end()))
                 .grid()
                 .gridColumns(TrackList.equal(2))
                 .gap(rem(1)),
             div(
-                    wiring.button(
-                        zoom, () -> window = new TimeWindow(selected.start(), selected.end())),
-                    wiring.button(choice("Reset range"), () -> window = index.full),
-                    small("Escape cancels a drag").textColor(Tokens.TEXT_MUTED))
+                    wiring.button(zoom, () -> viewport = viewport.brush(item.start(), item.end())),
+                    wiring.button(choice("Reset range"), () -> viewport = viewport.reset()),
+                    small("Tap a span · Drag to zoom · Escape cancels")
+                        .textColor(Tokens.TEXT_MUTED))
                 .flex()
                 .flexWrap()
                 .gap(rem(.5))
-                .itemsCenter())
+                .itemsCenter(),
+            small(
+                    "On the overview, use + or − to zoom, arrows to pan and Home to reset. Alt + wheel zooms at the pointer.")
+                .id(instructions)
+                .textColor(Tokens.TEXT_MUTED))
         .grid()
         .gap(rem(.5))
         .mt(rem(.5));
   }
 
-  private IntoElement endpoint(
-      Wiring wiring, String name, long min, long max, long value, LongConsumer set) {
-    var description = ElementRef.scoped("range-" + name);
+  private IntoElement endpoint(Wiring wiring, String name, TimeSlider end, long value) {
     var field =
         input(InputType.RANGE)
-            .attr("min", "" + min)
-            .attr("max", "" + max)
-            .attr("step", "any")
             .ariaLabel(name + " of visible range")
-            .ariaDescribedBy(description)
             .inlineSize(pct(100))
             .accentColor(Look.TRACE);
     return label(
-            small(name + " · " + at(value)).id(description),
-            wiring.edit(
-                field, "" + value, text -> set.accept(Math.round(Double.parseDouble(text)))))
+            small(name + " · " + at(value)),
+            wiring.enhance(
+                field, (_, tag) -> end.bind(tag, viewport, TracePlot::at, next -> viewport = next)))
         .minInlineSize(zero())
         .tabularNums();
   }
@@ -274,12 +264,13 @@ final class TracePlot {
     return time(Duration.ofNanos(nanos));
   }
 
-  private IntoElement bar(Wiring wiring, Interval<Row> item) {
+  private IntoElement bar(Wiring wiring, Interval<Row> item, Interval<Row> active) {
     var row = item.value();
     var span = row.span();
     var failed = span.status().code() == Span.Status.Code.ERROR;
     var track = span().attr("class", "track").ariaHidden(true).bg(Look.GRID);
-    window
+    viewport
+        .window()
         .clip(item)
         .ifPresent(mark ->
             track.child(
@@ -302,130 +293,14 @@ final class TracePlot {
                 track,
                 span((failed ? "Error, " : "") + time(span.duration()))
                     .attr("class", failed ? "time failed" : "time"));
-    if (item == selected) {
+    if (item == selected()) {
       control.ariaCurrent(AriaCurrent.TRUE);
-    } else if (row.service().equals(selected.value().service())) {
+    } else if (row.service().equals(active.value().service())) {
       control.attr("data-related", "");
     }
-    return wiring.button(control, () -> selected = item);
-  }
-
-  private LiveContent bind(BrowserRoot root, LiveElement host) {
-    var services = root.services();
-    return host.on(
-            Events.POINTERDOWN,
-            e -> {
-              if (drag != null || !e.isPrimary() || e.button() != 0) {
-                return;
-              }
-              var start = pick(services, e.clientX(), e.clientY());
-              if (start.isEmpty()) {
-                return;
-              }
-              services.focus(ruler);
-              services.capturePointer(ruler, e.pointerId());
-              drag =
-                  new Drag(e.pointerId(), e.clientX(), start.getAsLong(), services.previewFrame());
-            })
-        .on(
-            Events.POINTERMOVE,
-            e -> {
-              var active = drag;
-              if (active == null || active.id() != e.pointerId()) {
-                return;
-              }
-              var x = e.clientX();
-              var y = e.clientY();
-              active
-                  .frame()
-                  .submit(() ->
-                      pick(services, x, y)
-                          .ifPresent(end -> {
-                            var start = index.full.fraction(active.start());
-                            var stop = index.full.fraction(end);
-                            services.previewNumber(overlay, START, Math.min(start, stop));
-                            services.previewNumber(overlay, WIDTH, Math.abs(stop - start));
-                          }));
-            })
-        .on(
-            Events.POINTERUP,
-            e -> {
-              var active = drag;
-              if (active == null || active.id() != e.pointerId()) {
-                return;
-              }
-              var x = e.clientX();
-              var y = e.clientY();
-              cancel(services, active.id());
-              if (Math.abs(x - active.clientX()) < DRAG_THRESHOLD) {
-                services.svgPoint(ruler, x, y).ifPresent(point -> selectAt(root, point));
-                return;
-              }
-              var stop = pick(services, x, y);
-              stop.ifPresent(end -> {
-                if (end != active.start()) {
-                  root.update(() ->
-                          window =
-                              new TimeWindow(
-                                  Math.min(active.start(), end), Math.max(active.start(), end)))
-                      .run();
-                }
-              });
-            })
-        .on(Events.POINTERCANCEL, e -> cancel(services, e.pointerId()))
-        .on(Events.LOSTPOINTERCAPTURE, e -> cancel(services, e.pointerId()))
-        .on(
-            Events.BLUR,
-            _ -> {
-              if (drag != null) {
-                cancel(services, drag.id());
-              }
-            })
-        .on(
-            Events.KEYDOWN,
-            e -> {
-              if (e.key().equals("Escape") && drag != null) {
-                cancel(services, drag.id());
-              }
-            });
-  }
-
-  private void selectAt(BrowserRoot root, SvgPoint point) {
-    int row = (int) Math.floor(point.y() / PITCH - 0.5);
-    if (row < 0 || row >= index.series.rows().size()) {
-      return;
+    if (item == active && active != selected()) {
+      control.attr("data-preview", "");
     }
-    var item = index.series.rows().get(row);
-    var mark = index.full.clip(item).orElseThrow();
-    // Use the painted geometry, including the minimum target for an instantaneous span.
-    double left = offset(mark.offset());
-    if (point.x() >= left && point.x() <= left + width(mark.length())) {
-      root.update(() -> selected = item).run();
-    }
-  }
-
-  private OptionalLong pick(BrowserServices services, double x, double y) {
-    var point = services.svgPoint(ruler, x, y);
-    return point.isEmpty()
-        ? OptionalLong.empty()
-        : OptionalLong.of(index.full.timeAt(point.get().x() / UNITS));
-  }
-
-  private void cancel(BrowserServices services, int id) {
-    if (drag == null || drag.id() != id) {
-      return;
-    }
-    discard();
-    services.clearPreview(overlay, START);
-    services.clearPreview(overlay, WIDTH);
-    services.releasePointer(ruler, id);
-  }
-
-  /// A different trace replaces the entire keyed SVG and with it any native capture.
-  void discard() {
-    if (drag != null) {
-      drag.frame().cancel();
-      drag = null;
-    }
+    return linked(wiring, control, item);
   }
 }

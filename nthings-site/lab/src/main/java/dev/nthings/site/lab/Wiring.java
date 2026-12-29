@@ -53,8 +53,8 @@ public interface Wiring {
 
               @Override
               public IntoElement enhance(
-                  TagElement host, BiFunction<BrowserRoot, LiveElement, LiveContent> bind) {
-                return at.place(bind.apply(root, LiveElement.of(host)));
+                  TagElement host, BiFunction<BrowserRoot, TagElement, LiveContent> bind) {
+                return at.place(bind.apply(root, host));
               }
 
               @Override
@@ -67,9 +67,9 @@ public interface Wiring {
             }));
   }
 
-  /// Bind a gesture to the same host that the static page renders.
+  /// Enhance the same host that the static page renders.
   default IntoElement enhance(
-      TagElement host, BiFunction<BrowserRoot, LiveElement, LiveContent> bind) {
+      TagElement host, BiFunction<BrowserRoot, TagElement, LiveContent> bind) {
     return host;
   }
 

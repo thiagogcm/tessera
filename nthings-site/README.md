@@ -47,7 +47,9 @@ To exercise the published files, install Chromium and Firefox with `just browser
 
 The first view is a recorded checkout generated on the JVM. Start Java in the page and send **A declined card**. Follow **checkout → payment**, then choose **authorize card**. Its row, parent, timing and attributes stay linked as the sampler and backend update. **OTLP bytes** shows the delivered spans encoded together, even when the export queue split them across multiple requests.
 
-Tap a bar in the overview to select its span. Drag across the overview in either direction to zoom the waterfall, or adjust **Start** and **End** with the arrow keys. Escape cancels a drag. **Zoom to span** brings a selection outside the visible range back into view. **Reset range** restores the full trace. A new trace starts at its full range.
+Hover or focus **checkout → stock** to see when the request ran. Its row and overview bar light up while the inspector stays on **authorize card**. Activate a service, a row or a bar to pin another span. Selection belongs to this run and stays out of the URL.
+
+The overview always shows the full trace. Drag either way to zoom the waterfall. Escape cancels the drag. With the overview focused, use **+** and **−** to zoom, **←** and **→** to pan and **Home** to reset. **Alt + wheel** zooms around the pointer. **Start** and **End** are native range inputs with time values. **Zoom to span** brings a selection outside the visible range back into view. A new trace starts at its full range.
 
 ## The search with Lucene
 

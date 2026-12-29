@@ -349,9 +349,6 @@ public final class OtlpBench {
       return p("The gateway starts.");
     }
     if (plot == null || plot.index.sent != journey.sent()) {
-      if (plot != null) {
-        plot.discard();
-      }
       plot = new TracePlot(new TraceIndex(journey.sent()));
     }
     var expired = wiring != Wiring.INERT && station.journey(journey.id()) == null;
@@ -527,6 +524,7 @@ public final class OtlpBench {
                           s ->
                               s.gridColumn(GridPlacement.between(1, -1))
                                   .gridRow(GridPlacement.at(2)))
+                      .select(":scope .scale > :nth-child(even):not(:last-child)", s -> s.hidden())
                       .select(":scope .histogram", s -> s.minInlineSize(rem(3)).gap(px(1)))
                       .select(":scope .histogram > span", s -> s.inlineSize(px(4))));
     }
@@ -612,6 +610,8 @@ public final class OtlpBench {
           .select(
               ":scope .waterfall button[data-related] .service",
               s -> s.textColor(Tokens.TEXT_PRIMARY).fontWeight(600))
+          .select(
+              ":scope .plot button[data-preview]", s -> s.outline(Border.solid(px(2), Look.PAD)))
           .select(":scope .track", s -> s.relative().blockSize(px(12)))
           .select(
               ":scope .extent",

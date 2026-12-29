@@ -1,6 +1,9 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.GsonBuilder;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +14,8 @@ import org.aesh.command.option.Option;
 import org.aesh.command.option.OptionList;
 import org.aesh.command.option.OptionVisibility;
 import org.aesh.command.parser.CommandLineParserException;
+import org.aesh.util.completer.ShellCompletionGenerator;
+import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
 import org.aesh.util.doc.DocumentationGenerator;
 
 /// Describe the same annotated command tree that Aesh parses. Keep this format independent of the
@@ -124,44 +129,36 @@ final class Reference {
     }
   }
 
-  static String skill() {
+  static String completion(ShellType shell) {
     try {
-      return DocumentationGenerator.builder()
-              .commandClass(Tessera.class)
-              .programName("tessera")
-              .format(DocFormat.SKILL)
-              .generateSingle()
-          + """
+      return ShellCompletionGenerator.generate(shell, Tessera.class, "tessera");
+    } catch (CommandLineParserException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 
-          ## Work on a Tessera application
-
-          Begin with `tessera --json schema`. Inspect the command's inputs and effects before running it.
-          Offline discovery reads the installed release, even when the current project cannot compile.
-
-          1. Find a task with `tessera --json api "live dashboard"`.
-          2. Read a complete consumer with `tessera --json examples show monitor`.
-          3. Verify it with `tessera --json examples check monitor`. This runs only the shipped example.
-          4. Check a signature with `tessera --json api Button.styles`. Quote wildcard queries.
-          5. Pass a diagnostic as one argument to `tessera --json diagnose '[image-dimensions]'`.
-
-          Use guide to publish the bundled two-page example offline. Use build for an application.
-          Both publish into a dedicated directory and replace its previous Tessera output.
-          Only use serve, build, routes, explain, inspect and styles on a trusted project.
-          They launch Maven and a separate JVM. Use --resolve only to allow dependency downloads.
-          Choose a named site with --target. After a successful build use --reuse only when you
-          want the existing classes and assets. Run a fresh build to see newer source changes.
-
-          Check authored CSS with styles. To compare computed values use inspect with --selector,
-          --property and repeatable --width. It runs page scripts in a browser. Installation is explicit for
-          browsers and system packages.
-          For serve, read newline-delimited events until you stop the process.
-          For finite commands read one JSON document from stdout. On success use data and next.
-          On failure use error.code and error.next.
-          Follow a suggested argument array directly without a shell.
-          Resolve an ambiguous owner by the application's imports. Never guess between matches.
-          """;
-    } catch (CommandLineParserException failure) {
-      throw new IllegalStateException(failure);
+  static void writeTools(Path directory) throws IOException {
+    var scripts = Files.createDirectories(directory.resolve("completions"));
+    for (var shell : ShellType.values()) {
+      var name =
+          switch (shell) {
+            case BASH -> "tessera.bash";
+            case ZSH -> "_tessera";
+            case FISH -> "tessera.fish";
+            case PWSH -> "tessera.ps1";
+          };
+      Files.writeString(scripts.resolve(name), completion(shell));
+    }
+    var docs = Files.createDirectories(directory.resolve("skills/tessera/references"));
+    try {
+      DocumentationGenerator.builder()
+          .commandClass(Tessera.class)
+          .programName("tessera")
+          .format(DocFormat.MARKDOWN)
+          .outputDir(docs.toFile())
+          .generate();
+    } catch (CommandLineParserException e) {
+      throw new IllegalStateException(e);
     }
   }
 }

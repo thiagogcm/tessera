@@ -64,10 +64,13 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-      - name: Check consumers with the installed CLI
+      - name: Check consumers from an extracted CLI outside the checkout
         run: |
-          tessera-cli/target/tessera/bin/tessera examples check static
-          tessera-cli/target/tessera/bin/tessera examples check live
+          home="$RUNNER_TEMP/Tessera CLI"
+          unzip -q tessera-cli/target/tessera.zip -d "$home"
+          cd "$RUNNER_TEMP"
+          "$home/bin/tessera" examples check static
+          "$home/bin/tessera" examples check live
 
       - name: Follow a token and a tab override through the showcase
         run: |

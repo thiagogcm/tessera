@@ -17,7 +17,6 @@ import org.aesh.command.option.Option;
 import org.aesh.command.parser.CommandLineParserException;
 import org.aesh.command.validator.CommandValidatorException;
 import org.aesh.command.validator.OptionValidatorException;
-import org.aesh.util.completer.ShellCompletionGenerator;
 import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
 
 @CommandDefinition(
@@ -158,7 +157,7 @@ public final class Tessera extends Action {
   public static final class Skill extends Action {
     @Override
     Reply run(CommandInvocation invocation) {
-      return Reply.text(Reference.skill());
+      return Reply.text(Catalog.source("skills/tessera/SKILL.md"));
     }
   }
 
@@ -171,11 +170,9 @@ public final class Tessera extends Action {
     Reply run(CommandInvocation invocation) {
       try {
         var type = ShellType.valueOf(shell.toUpperCase(Locale.ROOT));
-        return Reply.text(ShellCompletionGenerator.generate(type, Tessera.class, "tessera"));
+        return Reply.text(Reference.completion(type));
       } catch (IllegalArgumentException e) {
         return Reply.usage("Choose bash, zsh, fish or pwsh.");
-      } catch (CommandLineParserException e) {
-        throw new IllegalStateException(e);
       }
     }
   }

@@ -4,7 +4,6 @@
 #               just verify     (unit tests + browser E2E + quality gates)
 #               just site       (compile multi-page showcase site into target/site)
 #               just demo       (serve multi-page showcase site at http://localhost:8080)
-#               just explain /overlays/  (print a route's element tree with Java source lines)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -50,16 +49,6 @@ guide output="target/guide":
 [group('build')]
 demo port="8080":
     {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
-
-# Print one showcase route's element tree with the Java line that built each element.
-[group('build')]
-explain route:
-    {{mvn}} -q compile exec:java -Dexec.args="--explain {{route}}"
-
-# Inspect a route's styles. Use --property, --token, --key or --overrides.
-[group('build')]
-styles route *filters:
-    {{mvn}} -q compile exec:java -Dexec.args={{quote("--styles " + route + " " + filters)}}
 
 # Inspect one element. Compare comma-separated viewport widths in a fresh browser.
 [group('build')]

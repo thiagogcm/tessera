@@ -21,7 +21,7 @@ tessera/
 `-- .github/workflows/        GitHub Actions verification and release workflows
 ```
 
-See [the CLI guide](cli.md) for packaging and offline discovery. The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-browser` and `tessera-browser-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
+See [the CLI guide](cli.md) for packaging, offline discovery and inspecting trusted Maven projects. The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-browser` and `tessera-browser-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
 
 ## Build and verify commands
 
@@ -38,9 +38,10 @@ See [the CLI guide](cli.md) for packaging and offline discovery. The default Mav
 | Build static showcase site (`target/site`) | `just site` |
 | Build consumer guide example (`target/guide`) | `just guide` |
 | Build and serve static showcase at `http://localhost:8080/` | `just demo` |
-| Print linked element tree for one showcase route | `just explain /overlays/` |
+| List site routes and resolve Maven dependencies | `tessera routes --resolve` |
+| Print linked element tree for one showcase route | `tessera explain /overlays/` |
 | Compare a tab’s active CSS at two widths | `just inspect /navigation/ '[role=tab][aria-selected=true]' font-weight 390,1440` |
-| Trace authored styles and earlier values | `just styles /navigation/ --property font-weight --overrides` |
+| Trace authored styles and earlier values | `tessera styles /navigation/ --property font-weight --overrides` |
 | Build Wasm showcase images and published site | `just wasm` |
 | Build and verify Wasm showcase in Chromium and Firefox | `just wasm-verify` |
 | Check for forbidden `@SuppressWarnings` annotations | `just no-suppress-warnings` |
@@ -59,7 +60,7 @@ Install Playwright browsers once per machine and whenever the Playwright version
 
 ## Quality checks
 
-The parent [pom.xml](../pom.xml) enforces uniform checks across all six modules:
+The parent [pom.xml](../pom.xml) enforces uniform checks across modules:
 
 | Gate | Requirement |
 | --- | --- |

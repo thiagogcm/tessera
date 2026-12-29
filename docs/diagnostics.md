@@ -171,11 +171,11 @@ var page =
 
 When enabled, emitted HTML elements carry `data-src="Page.java:42"` attributes and diagnostics include the exact Java source line. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
-Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). On the showcase:
+Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
 
 ```sh
-just demo
-just explain /overlays/
+tessera routes --resolve
+tessera explain /overlays/
 ```
 
 `just demo` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
@@ -185,7 +185,7 @@ just explain /overlays/
 Start with a property you expected to see on a showcase page. This command shows changes to font weight, including the recipe that refines the selected tab.
 
 ```sh
-just styles /navigation/ --property font-weight --overrides
+tessera styles /navigation/ --property font-weight --overrides
 ```
 
 The report groups declarations by layer and placement. Find the scope ending in `--demo-tabs]` and its selected tab selector. The recipe in `ShowcaseTabs.java` writes `700` over the built-in `600`. Edit that recipe to change every use of its line variant. To change just one instance, add a later `scopeStyles` call on that instance for the same part.
@@ -208,7 +208,7 @@ For rules that survive in different selectors or conditions, compare the paths i
 ### Follow a theme token
 
 ```sh
-just styles /forms/ --token --control-font-size
+tessera styles /forms/ --token --control-font-size
 ```
 
 `report.forToken("--control-font-size")` starts with the configured root theme. It follows `--control-font-size` to `--font-size-sm` and shows each definition once, even in a cycle. It also lists local declarations of either property in the page's component scopes and element utilities. Filters narrow the current report, so follow tokens before narrowing to a key.

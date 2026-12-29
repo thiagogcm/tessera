@@ -65,6 +65,18 @@ jobs:
           tessera-cli/target/tessera/bin/tessera examples check static
           tessera-cli/target/tessera/bin/tessera examples check live
 
+      - name: Follow a token and a tab override through the showcase
+        run: |
+          cli=tessera-cli/target/tessera/bin/tessera
+          "$cli" --json styles /forms/ --resolve --token --control-font-size |
+            jq -e '[.data.blocks[] | select(.key == ":root") | .rules[].declarations[]]
+              | any(.property == "--control-font-size" and .value == "var(--font-size-sm)")
+                and any(.property == "--font-size-sm" and .value == "0.875rem")'
+          "$cli" --json styles /navigation/ --property font-weight --overrides |
+            jq -e 'any(.data.blocks[].rules[].declarations[];
+              .source.file == "ShowcaseTabs.java" and .property == "font-weight"
+              and .value == "700" and any(.replaced[]; .value == "600"))'
+
       - name: Build Showcase and Consumer Guide
         run: |
           just site

@@ -3,7 +3,6 @@ package dev.nthings.tessera.cli;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -11,7 +10,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /// Run only the installed sources, independent of the caller's project, classpath and working tree.
@@ -123,31 +121,8 @@ final class ExampleCheck {
   private static String execute(Path work, String tool, List<String> args)
       throws IOException, InterruptedException {
     var command = new ArrayList<String>();
-    command.add(Path.of(System.getProperty("java.home"), "bin", tool).toString());
+    command.add(ChildProcess.javaTool(tool));
     command.addAll(args);
-    var log = work.resolve("log");
-    var process =
-        new ProcessBuilder(command)
-            .directory(work.toFile())
-            .redirectErrorStream(true)
-            .redirectOutput(log.toFile())
-            .start();
-    try {
-      if (!process.waitFor(90, TimeUnit.SECONDS)) {
-        return tool + " timed out";
-      }
-      if (process.exitValue() == 0) {
-        return "";
-      }
-      return tool
-          + " exited "
-          + process.exitValue()
-          + "\n"
-          + Files.readString(log, StandardCharsets.UTF_8);
-    } finally {
-      if (process.isAlive()) {
-        process.destroyForcibly().waitFor();
-      }
-    }
+    return ChildProcess.run(command, work, work.resolve("log"), 90);
   }
 }

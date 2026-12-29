@@ -96,6 +96,18 @@ class DiscoveryIT {
     assertThat(Files.readString(path)).isEqualTo("keep my changes");
   }
 
+  @Test
+  void rejectsAnUnknownProjectBeforeRunningItsBuild() throws Exception {
+    var root = Files.createDirectory(directory.resolve("Unconfigured site"));
+    Files.writeString(root.resolve("pom.xml"), "<project>");
+    var missing = run(3, "routes", "--project", root.toString()).getAsJsonObject("error");
+    assertThat(missing.get("message").getAsString()).contains("tessera.properties");
+    Files.writeString(root.resolve("tessera.properties"), "module=..\nsite=docs.Blog");
+    var error = run(4, "explain", "/", "--project", root.toString()).getAsJsonObject("error");
+    assertThat(error.get("message").getAsString()).contains("module");
+    assertThat(root.resolve("target")).doesNotExist();
+  }
+
   private JsonObject follow(JsonArray argv) throws Exception {
     return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
   }

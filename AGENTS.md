@@ -19,5 +19,6 @@ Use `tessera --json schema` for commands, arguments and effects. If the CLI is m
 ## Check a change
 
 - Run the matching [example](examples/README.md) first. `tessera examples check static` and `tessera examples check counter` run consumers on both the classpath and module path. Run `./mvnw -Pcli -pl tessera-cli -am verify` after changing discovery or packaging.
+- On a trusted site, use `tessera routes`, `tessera explain /overlays/` and `tessera styles /forms/ --token --control-font-size`. These run Maven and project code. Add `--resolve` to permit Maven dependency resolution.
 - Use `just test` for unit tests and `just verify` for the JVM gate including Chromium and Firefox. For Web Image changes use `just wasm-verify` with Oracle GraalVM and Binaryen.
 - Migrate callers, tests and docs together when changing public APIs. Omit compatibility shims. Use Conventional Commits and mark breaking changes with `!`.

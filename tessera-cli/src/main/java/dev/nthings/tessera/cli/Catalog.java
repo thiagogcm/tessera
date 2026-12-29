@@ -10,7 +10,12 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class Catalog {
-  static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+  static final Gson JSON =
+      new GsonBuilder()
+          .setObjectToNumberStrategy(com.google.gson.ToNumberPolicy.LONG_OR_DOUBLE)
+          .disableHtmlEscaping()
+          .serializeNulls()
+          .create();
   static final Build BUILD = read("build.json", Build.class);
 
   private Catalog() {}

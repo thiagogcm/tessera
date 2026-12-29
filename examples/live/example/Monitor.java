@@ -2,7 +2,9 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.input;
+import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
@@ -15,6 +17,8 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.PositionArea;
+import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.RollingSeries;
@@ -104,8 +108,15 @@ public class Monitor {
         .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
         .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
         .child(chart.legend(active))
-        .child(Live.compose(at -> chart.layout(active, svg ->
-            at.place(cursor.bind(root, surface, svg, chart.plot(), Monitor::describe, view::pin)))))
+        .child(Live.compose(at -> chart.layout(active, svg -> {
+          if (active.isEmpty()) return svg.id(surface);
+          var sample = active.orElseThrow();
+          var anchor = chart.plot().timeAnchor(sample.time());
+          svg.tooltip(t -> t.text(describe(sample)).p(px(6)).anchoredTo(anchor.ref(),
+              PositionArea.of(PositionArea.Part.BLOCK_START), PositionTry.flip(PositionTry.Flip.BLOCK)));
+          return fragment(anchor, at.place(cursor.bind(root, surface, svg,
+              chart.plot(), Monitor::describe, view::pin)));
+        })))
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
         .child(distribution)
         .child(div(view.pinned().map(Monitor::describe).orElse("No pin")))
@@ -119,6 +130,12 @@ public class Monitor {
                 view.follow();
               }
             })));
+    data.latest().ifPresent(latest -> panel.child(LiveElement.of(button("Inspect latest report"))
+        .onClick(root.update(() -> {
+          view.pause();
+          cursor.seek(latest.time());
+          root.services().focus(surface);
+        }))));
     if (view.following()) {
       panel.child(Live.effect("refresh", services ->
           services.visibleInterval(surface, Duration.ofSeconds(1),
@@ -144,7 +161,10 @@ public class Monitor {
     assert minute.histogram().getFirst().count() == 3;
     assert monitor.view.visible().at(2).isEmpty();
     assert monitor.cursor.current(monitor.view.visible()).orElseThrow().time() == 3;
+    monitor.cursor.seek(1);
+    assert monitor.cursor.current(monitor.view.visible()).orElseThrow().equals(sample);
     monitor.view.navigate(monitor.view.viewport().brush(2, 3));
+    assert monitor.cursor.preview(monitor.view.visible()).isEmpty();
     assert monitor.view.visible().at(1).isEmpty();
     assert heatmap(monitor.view.visible()).total().percentile(95).orElseThrow() == 95;
     assert monitor.view.overview().at(1).isPresent();

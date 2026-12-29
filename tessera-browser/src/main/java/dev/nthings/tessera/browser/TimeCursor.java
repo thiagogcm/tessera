@@ -7,28 +7,34 @@ import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// A shared time crosshair across SVG plots in one root. Render each guide from [#preview]. Bind
-/// each surface with its own stable ref. Hover and arrows preview, click or Enter selects. The
-/// application owns the pinned sample and can retain it after the series rolls over.
+/// each surface with its own stable ref. A keyboard or table position follows focus between plots.
+/// Hover temporarily overrides it. Click or Enter selects. The application owns the pin and can
+/// retain it after the series rolls over.
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
-  private @Nullable Position keyboard;
+  private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
-  private boolean keyboardLast;
   private @Nullable ElementRef pending;
   private BrowserServices.@Nullable PreviewFrame frame;
 
   public TimeCursor() {}
 
+  /// Exact keyboard or table position in this snapshot. Use this for a roving tab stop that should
+  /// stay put while a pointer explores another chart.
+  public <T> Optional<Sample<T>> position(TimeSeries<T> series) {
+    return position.isPresent() ? series.at(position.orElseThrow()) : Optional.empty();
+  }
+
   /// Never silently move a preview to a different observation when its tick expires.
   public <T> Optional<Sample<T>> preview(TimeSeries<T> series) {
-    var active = active();
-    return active == null ? Optional.empty() : series.at(active.tick());
+    return pointer == null ? position(series) : series.at(pointer.tick());
   }
 
   /// Use this for a readout that follows the newest observation when no preview is available.
@@ -36,14 +42,25 @@ public final class TimeCursor {
     return preview(series).or(series::latest);
   }
 
-  private @Nullable Position active() {
-    return keyboard != null && (keyboardLast || pointer == null) ? keyboard : pointer;
+  /// Set the shared keyboard position from another control, for example a row in a table. This
+  /// cancels pending hover work. It neither moves DOM focus nor pins the sample. Call inside an
+  /// update, just like [#clear]. An unreported tick gives an empty [#preview].
+  public void seek(long time) {
+    cancel();
+    pointer = null;
+    position = OptionalLong.of(time);
   }
 
   /// Clear on navigation or when replacing the dataset.
   public void clear() {
     cancel();
-    keyboard = pointer = null;
+    pointer = null;
+    position = OptionalLong.empty();
+  }
+
+  // A pointer preview on another plot must not redirect the next keyboard step or activation.
+  private <T> Sample<T> keyboard(TimeSeries<T> series) {
+    return position(series).or(() -> current(series)).orElseThrow();
   }
 
   /// Bind a labelled SVG, with an accessible value for each observation. Crossing several samples
@@ -95,7 +112,7 @@ public final class TimeCursor {
               cancel();
               var picked =
                   event.detail() == 0
-                      ? current(series)
+                      ? Optional.of(keyboard(series))
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x()));
@@ -112,57 +129,56 @@ public final class TimeCursor {
                 return;
               }
               // Input changes the cursor synchronously. Several keys can precede the next render.
-              var current = current(series).orElseThrow();
+              var current = keyboard(series);
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->
-                    show(
-                        root,
-                        surface,
-                        series.step(current.time(), -1).orElse(current).time(),
-                        true);
+                    seek(series.step(current.time(), -1).orElse(current).time());
                 case "ArrowRight", "ArrowUp" ->
-                    show(
-                        root, surface, series.step(current.time(), 1).orElse(current).time(), true);
-                case "Home" -> show(root, surface, samples.getFirst().time(), true);
-                case "End" -> show(root, surface, samples.getLast().time(), true);
-                case "Enter", " " -> root.update(() -> select.accept(current)).run();
-                case "Escape" -> root.update(this::clear).run();
+                    seek(series.step(current.time(), 1).orElse(current).time());
+                case "Home" -> seek(samples.getFirst().time());
+                case "End" -> seek(samples.getLast().time());
+                case "Enter", " " -> {
+                  seek(current.time());
+                  root.update(() -> select.accept(current)).run();
+                  event.preventDefault();
+                  return;
+                }
+                case "Escape" -> {
+                  // Let a describing tooltip handle the same Escape.
+                  root.update(this::clear).run();
+                  return;
+                }
                 default -> {
                   return;
                 }
               }
-              cancel();
+              root.invalidate();
               event.preventDefault();
             })
-        .on(Events.POINTERLEAVE, _ -> leave(root, surface, false))
-        .on(Events.POINTERCANCEL, _ -> leave(root, surface, false))
-        .on(Events.BLUR, _ -> leave(root, surface, true))
+        .on(
+            Events.FOCUS,
+            _ -> {
+              // Tab restores the shared position even if the mouse is still over a sibling.
+              if (pointer != null && pointer.source() != surface) {
+                leave(root, pointer.source());
+              }
+              cancel();
+            })
+        .on(Events.POINTERLEAVE, _ -> leave(root, surface))
+        .on(Events.POINTERCANCEL, _ -> leave(root, surface))
         .child(
-            Live.effect(
-                "time-cursor",
-                lifetime ->
-                    lifetime.onDispose(() -> {
-                      leave(root, surface, false);
-                      leave(root, surface, true);
-                    })));
+            Live.effect("time-cursor", lifetime -> lifetime.onDispose(() -> leave(root, surface))));
   }
 
   private void hover(BrowserRoot root, ElementRef surface, Optional<? extends Sample<?>> at) {
-    at.ifPresentOrElse(
-        sample -> show(root, surface, sample.time(), false), () -> leave(root, surface, false));
-  }
-
-  private void show(BrowserRoot root, ElementRef surface, long time, boolean fromKeyboard) {
-    var previous = active();
-    var at = new Position(surface, time);
-    if (fromKeyboard) {
-      keyboard = at;
-    } else {
-      pointer = at;
+    if (at.isEmpty()) {
+      leave(root, surface);
+      return;
     }
-    keyboardLast = fromKeyboard;
-    if (previous == null || previous.tick() != time) {
+    long time = at.orElseThrow().time();
+    if (pointer == null || pointer.source() != surface || pointer.tick() != time) {
+      pointer = new Position(surface, time);
       root.invalidate();
     }
   }
@@ -174,21 +190,12 @@ public final class TimeCursor {
     }
   }
 
-  private void leave(BrowserRoot root, ElementRef surface, boolean fromKeyboard) {
-    var previous = active();
-    if (fromKeyboard) {
-      if (keyboard != null && keyboard.source() == surface) {
-        keyboard = null;
-      }
-    } else {
-      if (pending == surface) {
-        cancel();
-      }
-      if (pointer != null && pointer.source() == surface) {
-        pointer = null;
-      }
+  private void leave(BrowserRoot root, ElementRef surface) {
+    if (pending == surface) {
+      cancel();
     }
-    if (previous != active()) {
+    if (pointer != null && pointer.source() == surface) {
+      pointer = null;
       root.invalidate();
     }
   }

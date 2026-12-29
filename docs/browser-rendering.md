@@ -13,7 +13,7 @@ The `wasm` profile requires:
 - **Oracle GraalVM 25.6.5.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-browser/pom.xml](../tessera-browser/pom.xml).
 - Native Image build prerequisites for your platform.
 - **Binaryen 119 or later** on `PATH`.
-- Playwright browsers installed once via `just browsers`.
+- Playwright browsers installed once via `tessera browsers install`.
 
 The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` recipes to build and verify:
 

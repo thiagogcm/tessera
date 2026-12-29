@@ -118,6 +118,19 @@ public final class ProjectWorker {
           var result = PageTree.of(page(site, tree.route()));
           yield Reply.ok(result, result.toText());
         }
+        case ProjectCommands.Measure measure -> {
+          var definition = site.definition();
+          var route =
+              definition
+                  .route(measure.route())
+                  .orElseThrow(() -> new MissingRoute(measure.route()));
+          var compiler = site.compiler();
+          yield BrowserInspection.inspect(
+              measure,
+              route.documentUri().toString(),
+              compiler.compile(definition),
+              compiler.explainStyles(() -> page(site, measure.route())));
+        }
         case Declarations styles -> styles(site, styles);
       };
     }

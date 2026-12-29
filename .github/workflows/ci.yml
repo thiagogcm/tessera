@@ -37,7 +37,9 @@ jobs:
           just-version: '1.59.0'
 
       - name: Install Playwright Browsers and System Dependencies
-        run: just browsers --with-deps
+        run: |
+          ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
+          tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
       - name: Verify libraries, showcase and the packaged CLI
         run: |
@@ -60,6 +62,15 @@ jobs:
           path: tessera-cli/target/tessera.zip
           if-no-files-found: error
 
+      - name: Upload optional browser tools
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tessera-browsers
+          path: tessera-cli/target/tessera/browser/
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Check consumers with the installed CLI
         run: |
           tessera-cli/target/tessera/bin/tessera examples check static
@@ -76,6 +87,18 @@ jobs:
             jq -e 'any(.data.blocks[].rules[].declarations[];
               .source.file == "ShowcaseTabs.java" and .property == "font-weight"
               and .value == "700" and any(.replaced[]; .value == "600"))'
+
+      - name: Compare the published tab with its Java declarations in both browsers
+        run: |
+          cli=tessera-cli/target/tessera/bin/tessera
+          for engine in chromium firefox; do
+            "$cli" --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
+              --property font-weight --width 390 --width 1440 --engine "$engine" --state focus |
+              jq -e '(.data.viewports | map(.width) == [390, 1440]) and
+                all(.data.viewports[]; .report.computed == "700" and
+                any(.authored.blocks[].rules[].declarations[];
+                  .source.file == "ShowcaseTabs.java" and .value == "700"))'
+          done
 
       - name: Build Showcase and Consumer Guide
         run: |
@@ -139,7 +162,9 @@ jobs:
           just-version: '1.59.0'
 
       - name: Install Playwright Browsers and System Dependencies
-        run: just browsers --with-deps
+        run: |
+          ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
+          tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: just wasm-verify

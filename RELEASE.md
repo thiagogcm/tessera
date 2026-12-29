@@ -50,7 +50,8 @@ The workflow defaults the next version to the next minor snapshot. Set it explic
 For local staging, use JDK 25 and Playwright's browser dependencies:
 
 ```sh
-just browsers --with-deps
+./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
+tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 just stage
 find target/staging-deploy/dev/nthings -type f | sort
 ```

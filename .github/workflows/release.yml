@@ -100,7 +100,9 @@ jobs:
         run: just set-version "$RELEASE_VERSION"
 
       - name: Install Playwright browsers and system dependencies
-        run: just browsers --with-deps
+        run: |
+          ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
+          tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
       - name: Verify and stage libraries
         run: just stage

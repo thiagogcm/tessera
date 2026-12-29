@@ -116,6 +116,18 @@ Supply the root with `--project` or run from it. The CLI uses the project's Mave
 
 Use `routes` for published paths and titles, `explain` for the expanded element tree and `styles` for authored CSS. Combine `--key`, `--token`, `--property` and `--overrides` to narrow the report. See [diagnostics](diagnostics.md#explain-a-style) for the distinction between declaration history and browser-computed values.
 
+## Inspect computed CSS
+
+The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. For a binary install, extract the matching `tessera-browsers` artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
+
+```sh
+tessera browsers install firefox
+tessera --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
+  --property font-weight --width 390 --width 1440 --engine firefox --state focus
+```
+
+Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
+
 ## Agent use
 
 ```sh

@@ -53,7 +53,7 @@ final class ServiceDemo {
     var data = demo.view.visible();
     var latest = data.latest().orElseThrow();
     var chart = new ServiceChart(data, 2);
-    return demo.panel(data)
+    return demo.panel()
         .child(demo.title("Recorded minute"))
         .child(readout(latest))
         .child(chart.latency.render(latest, demo.view.pinned(), svg -> svg))
@@ -79,7 +79,7 @@ final class ServiceDemo {
     var inspected = pinned.orElse(chart.peak);
     boolean outside = !data.window().contains(inspected.time());
     var tree =
-        LiveElement.of(panel(data))
+        LiveElement.of(panel())
             .child(
                 Live.compose(at -> {
                   BiFunction<TagElement, Runnable, IntoElement> action =
@@ -167,11 +167,10 @@ final class ServiceDemo {
     }
   }
 
-  private TagElement panel(TimeSeries<Report> data) {
+  private TagElement panel() {
     return section()
         .id(panel)
         .ariaLabel("Checkout service health")
-        .attr("data-through", Long.toString(data.window().end()))
         .bg(BASE)
         .textColor(INK)
         .fontFamily(FontStack.Generic.SYSTEM_UI)

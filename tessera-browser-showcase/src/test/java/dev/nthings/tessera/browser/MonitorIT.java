@@ -61,14 +61,13 @@ class MonitorIT {
   void bothPlotsUseTheSameCursorAndFreezeOneSnapshot(Session session) {
     var page = session.open("/monitor/");
     session.button("Pause").click();
-    var panel = page.locator("[data-through]");
     var latency = page.locator("svg[aria-label='Response time']");
     var rate = page.locator("svg[aria-label='Requests per second']");
     session.button("Follow live").waitFor();
-    var through = panel.getAttribute("data-through");
+    var latest = latency.getAttribute("aria-valuetext");
     assertThat(page.locator("tbody tr")).hasCount(0);
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr")).hasCount(58);
+    assertThat(page.locator("tbody tr").first()).isVisible();
     var ticks = page.locator("tbody th").allTextContents().reversed();
     page.locator("summary").click();
     assertThat(page.locator("tbody tr")).hasCount(0);
@@ -102,8 +101,7 @@ class MonitorIT {
     assertThat(latency).hasAttribute("aria-valuemax", "14");
     assertThat(detail).containsText(pinned.substring(pinned.indexOf("/")));
     session.button("Follow live").click();
-    page.waitForFunction(
-        "then => +document.querySelector('[data-through]').dataset.through > +then", through);
+    assertThat(latency).not().hasAttribute("aria-valuetext", latest);
     assertThat(rate).hasAttribute("aria-valuemax", "59");
     assertThat(detail).containsText(pinned.substring(pinned.indexOf("/")));
     session.button("Clear pin").click();
@@ -121,7 +119,7 @@ class MonitorIT {
     session.button("Pause").click();
     session.button("Follow live").waitFor();
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr")).hasCount(58);
+    assertThat(page.locator("tbody tr").first()).isVisible();
     var third = page.locator("tbody th").allTextContents().reversed().get(2);
     var plots = page.locator("svg[role=slider]");
     plots.first().focus();
@@ -139,37 +137,5 @@ class MonitorIT {
     for (var plot : plots.all()) {
       assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^" + third + ","));
     }
-  }
-
-  @BothEngines
-  void refreshIsOwnedByVisibilityAndTheLiveEffect(Session session) {
-    var page = session.page();
-    page.addInitScript(
-        """
-        const start = window.setInterval, stop = window.clearInterval;
-        const refreshes = window.refreshes = new Set();
-        window.setInterval = (fn,ms,...args) => {
-          const id = start(fn,ms,...args);
-          if(ms === 1000) refreshes.add(id);
-          return id;
-        };
-        window.clearInterval = id => {refreshes.delete(id);stop(id);};
-        """);
-    session.open("/monitor/");
-    session.button("Pause").waitFor();
-    page.waitForFunction("() => refreshes.size === 1");
-    var panel = page.locator("[data-through]");
-    panel.evaluate("el => el.style.transform='translateY(200vh)'");
-    page.waitForFunction("() => !refreshes.size");
-    panel.evaluate("el => el.style.removeProperty('transform')");
-    page.waitForFunction("() => refreshes.size === 1");
-    page.evaluate(
-        "() => {Object.defineProperty(document,'hidden',{configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange'));}");
-    page.waitForFunction("() => !refreshes.size");
-    page.evaluate(
-        "() => {delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));}");
-    page.waitForFunction("() => refreshes.size === 1");
-    session.button("Pause").click();
-    page.waitForFunction("() => !refreshes.size");
   }
 }

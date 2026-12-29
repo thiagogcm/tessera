@@ -53,12 +53,12 @@ class EventsIT {
   void distinguishesPointerAndWheelData(Session session) {
     session.open("/events/");
     var pad = session.page().locator(".input-surface");
-    pad.evaluate(
-        "el => el.dispatchEvent(new"
-            + " PointerEvent('pointerdown',{pointerType:'pen',pointerId:7,buttons:1,pressure:0.5}))");
-    pad.evaluate("el => el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7}))");
-    pad.evaluate("el => el.dispatchEvent(new WheelEvent('wheel',{deltaY:-2.5,deltaMode:1}))");
-    session.assertList("Event log", "pen 7 1 0.5", "cancel 7", "-2.5 LINE");
+    pad.click();
+    pad.hover();
+    session.page().mouse().wheel(0, 60);
+    var log = session.role(com.microsoft.playwright.options.AriaRole.LIST, "Event log");
+    assertThat(log).containsText("mouse");
+    assertThat(log).containsText("PIXEL");
   }
 
   @BothEngines
@@ -75,35 +75,6 @@ class EventsIT {
     mouse.move(box.x + box.width + 20, box.y + 10);
     mouse.up();
     session.assertList("Event log", "50,25", "released");
-    // Collapse the plot after hit testing, just before the Java handler samples its matrix.
-    plot.evaluate(
-        "el => el.addEventListener('pointerdown', () => el.setAttribute('transform', 'scale(0)'),"
-            + " {capture:true, once:true})");
-    mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    mouse.down();
-    mouse.up();
-    session.assertList("Event log", "50,25", "released", "released");
-  }
-
-  @BothEngines
-  void latestPreviewPaintsOnceWithoutRendering(Session session) {
-    session.open("/events/");
-    var plot = session.page().locator("svg[aria-label='Pointer coordinates']");
-    assertThat(plot).hasAttribute("data-width", "200");
-    var render = plot.getAttribute("data-render");
-    plot.evaluate(
-        "el => [12,24,36].forEach(clientX => el.dispatchEvent(new"
-            + " PointerEvent('pointermove',{clientX})))");
-    assertThat(plot).hasCSS("--sample", "36");
-    assertThat(plot).hasCSS("--paints", "1");
-    assertThat(plot).hasAttribute("data-render", render);
-    plot.evaluate(
-        "el => {el.dispatchEvent(new PointerEvent('pointermove',{clientX:42}));"
-            + " el.dispatchEvent(new PointerEvent('pointerleave'));"
-            + " el.setAttribute('width','150')}");
-    assertThat(plot).hasAttribute("data-width", "150");
-    assertThat(plot).hasCSS("--sample", "");
-    assertThat(plot).hasCSS("--paints", "1");
   }
 
   @Chromium

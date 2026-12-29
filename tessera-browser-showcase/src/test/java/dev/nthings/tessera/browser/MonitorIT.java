@@ -4,6 +4,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.ReducedMotion;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 
 class MonitorIT {
@@ -34,11 +35,14 @@ class MonitorIT {
     var panel = page.locator("[data-through]");
     var latency = page.locator("svg[aria-label='Response time']");
     var rate = page.locator("svg[aria-label='Requests per second']");
+    session.button("Follow live").waitFor();
     var through = panel.getAttribute("data-through");
+    var ticks = page.locator("tbody th").allTextContents().reversed();
     latency.press("Home");
-    var start = latency.getAttribute("aria-valuetext");
+    assertThat(latency)
+        .hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.getFirst() + ","));
     latency.press("ArrowRight");
-    assertThat(latency).not().hasAttribute("aria-valuetext", start);
+    assertThat(latency).hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.get(1) + ","));
     assertThat(rate).hasAttribute("aria-valuetext", latency.getAttribute("aria-valuetext"));
     latency.press("Enter");
     var detail = page.locator(".inspection");
@@ -70,6 +74,30 @@ class MonitorIT {
     page.setViewportSize(390, 830);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
+  }
+
+  @BothEngines
+  void rapidKeysMoveAndPinBeforeTheNextRender(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var third = page.locator("tbody th").allTextContents().reversed().get(2);
+    var plots = page.locator("svg[role=slider]");
+    plots.first().focus();
+    plots
+        .first()
+        .evaluate(
+            """
+            el => {
+              for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'Enter']) {
+                el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+              }
+            }
+            """);
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   " + third);
+    for (var plot : plots.all()) {
+      assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^" + third + ","));
+    }
   }
 
   @BothEngines

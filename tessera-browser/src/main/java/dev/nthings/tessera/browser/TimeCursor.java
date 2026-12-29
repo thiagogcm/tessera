@@ -27,6 +27,10 @@ public final class TimeCursor {
     return owner == null ? Optional.empty() : series.nearest(tick).filter(s -> s.time() == tick);
   }
 
+  private <T> Sample<T> current(TimeSeries<T> series) {
+    return preview(series).orElse(series.samples().getLast());
+  }
+
   /// Clear on navigation or when replacing the dataset.
   public void clear() {
     cancel();
@@ -47,15 +51,15 @@ public final class TimeCursor {
     if (series.samples().isEmpty()) {
       return LiveElement.of(element.role(Role.IMG));
     }
-    var current = preview(series).orElse(series.samples().getLast());
+    var displayed = current(series);
     var window = series.window();
     element
         .role(Role.SLIDER)
         .tabIndex(0)
         .ariaValueMin(0)
         .ariaValueMax(window.duration())
-        .ariaValueNow(current.time() - window.start())
-        .ariaValueText(label.apply(current));
+        .ariaValueNow(displayed.time() - window.start())
+        .ariaValueText(label.apply(displayed));
     var services = root.services();
     return LiveElement.of(element)
         .on(
@@ -84,7 +88,7 @@ public final class TimeCursor {
               cancel();
               var picked =
                   event.detail() == 0
-                      ? Optional.of(current)
+                      ? Optional.of(current(series))
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x()));
@@ -96,6 +100,8 @@ public final class TimeCursor {
               if (event.composing() || event.ctrlKey() || event.metaKey() || event.altKey()) {
                 return;
               }
+              // Input changes the cursor synchronously. Several keys can precede the next render.
+              var current = current(series);
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->

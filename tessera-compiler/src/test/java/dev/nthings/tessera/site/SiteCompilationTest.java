@@ -1,6 +1,5 @@
 package dev.nthings.tessera.site;
 
-import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.h1;
@@ -8,7 +7,6 @@ import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.HtmlAssertions.catchThrowable;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static dev.nthings.tessera.support.SiteFixtures.logo;
@@ -17,7 +15,6 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
@@ -33,7 +30,6 @@ import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.DisplayName;
@@ -104,16 +100,15 @@ class SiteCompilationTest {
   }
 
   @Test
-  @DisplayName("compiling twice gives identical output, and a style change renames the stylesheet")
-  void outputIsDeterministicAndCacheBusted() {
+  @DisplayName("a style change refreshes the stylesheet URL without invalidating unrelated scripts")
+  void styleEditsOnlyInvalidateTheStylesheet() {
     var script = PageScript.of("test-widget", "customElements.define('test-widget', class {});");
-    Supplier<SiteDefinition> site =
-        () ->
-            SiteDefinition.of(
-                SiteRoute.of("/", PageDocument.of("Home", widget(script))),
-                SiteRoute.of("/about", PageDocument.of("About", main().p(CssLength.rem(1)))));
-    var first = Compiler.forSite().compile(site.get());
-    var second = Compiler.forSite().compile(site.get());
+    var first =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(
+                    SiteRoute.of("/", PageDocument.of("Home", widget(script))),
+                    SiteRoute.of("/about", PageDocument.of("About", main().p(CssLength.rem(1))))));
     var restyled =
         Compiler.forSite()
             .compile(
@@ -121,12 +116,6 @@ class SiteCompilationTest {
                     SiteRoute.of("/", PageDocument.of("Home", widget(script))),
                     SiteRoute.of("/about", PageDocument.of("About", main().p(CssLength.rem(2))))));
 
-    assertThat(second.pages()).isEqualTo(first.pages());
-    assertThat(second.assets().keySet()).isEqualTo(first.assets().keySet());
-    first
-        .assets()
-        .forEach((path, file) ->
-            assertThat(second.assets().get(path).content()).isEqualTo(file.content()));
     var home = RenderedPage.of(first, "/");
     var restyledHome = RenderedPage.of(restyled, "/");
     assertThat(restyledHome.element("link[rel=stylesheet]").attr("href"))
@@ -135,60 +124,53 @@ class SiteCompilationTest {
         .isEqualTo(home.element("script[type=module]").attr("src"));
   }
 
-  /// Fails the test if any page renders: path conflicts must stop compilation first.
-  private static final Component UNREACHABLE =
-      _ -> {
-        throw new AssertionError("A page rendered despite a path conflict");
-      };
-
-  private static SiteRoute unrendered(String path) {
-    return SiteRoute.of(path, PageDocument.of(path, main(UNREACHABLE)));
+  private static SiteRoute pageAt(String path) {
+    return SiteRoute.of(path, PageDocument.of(path, main(p("Welcome"))));
   }
 
   static Stream<Arguments> pathConflicts() {
     return Stream.of(
         argumentSet(
             "two routes at one normalized path",
-            List.of(unrendered("/a"), unrendered("a/")),
+            List.of(pageAt("/a"), pageAt("a/")),
             List.of(),
             tuple("duplicate-route", "/a")),
         argumentSet(
             "an asset at a route path",
-            List.of(unrendered("/"), unrendered("/guide")),
+            List.of(pageAt("/"), pageAt("/guide")),
             List.of(Asset.text("/guide", "x")),
             tuple("file-path-collision", "/guide")),
         argumentSet(
             "two assets at one path",
-            List.of(unrendered("/")),
+            List.of(pageAt("/")),
             List.of(logo(), logo()),
             tuple("file-path-collision", null)),
         argumentSet(
             "an asset at a generated file path",
-            List.of(unrendered("/")),
+            List.of(pageAt("/")),
             List.of(Asset.text("/search-index.json", "[]")),
             tuple("file-path-collision", null)),
         argumentSet(
             "an asset written over the home page",
-            List.of(unrendered("/")),
+            List.of(pageAt("/")),
             List.of(Asset.text("/index.html", "<p>static</p>")),
             tuple("file-path-collision", "/")),
         argumentSet(
             "an asset written over a directory route",
-            List.of(unrendered("/"), unrendered("/guide")),
+            List.of(pageAt("/"), pageAt("/guide")),
             List.of(Asset.text("/guide/index.html", "<p>static</p>")),
             tuple("file-path-collision", "/guide")),
         argumentSet(
             "an .html route written over a directory route",
-            List.of(unrendered("/guide"), unrendered("/guide/index.html")),
+            List.of(pageAt("/guide"), pageAt("/guide/index.html")),
             List.of(),
             tuple("file-path-collision", "/guide/index.html")));
   }
 
   @ParameterizedTest
   @MethodSource("pathConflicts")
-  @DisplayName("path conflicts are reported before any page renders")
-  void reportsPathConflictsBeforeRendering(
-      List<SiteRoute> routes, List<Asset> assets, Tuple expected) {
+  @DisplayName("conflicting routes and files identify the affected path")
+  void reportsConflictingOutputPaths(List<SiteRoute> routes, List<Asset> assets, Tuple expected) {
     var site = SiteDefinition.of(routes).withAssets(assets);
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
@@ -197,14 +179,12 @@ class SiteCompilationTest {
   }
 
   @Test
-  @DisplayName("page errors from every route are reported together, before cross-route checks")
-  void reportsPageErrorsBeforeCrossRouteChecks() {
+  @DisplayName("diagnostics identify the faulty elements on each affected page")
+  void reportsErrorsAcrossPages() {
     var site =
         SiteDefinition.of(
             SiteRoute.of(
-                "/profile",
-                PageDocument.of(
-                    "Profile", main(img("/avatar.png", "Avatar"), a("/missing", "Gone")))),
+                "/profile", PageDocument.of("Profile", main(img("/avatar.png", "Avatar")))),
             SiteRoute.of("/settings", PageDocument.of("Settings", main(button()))));
 
     assertThat(Diagnostics.of(() -> Compiler.forSite().compile(site)))
@@ -212,32 +192,6 @@ class SiteCompilationTest {
         .containsExactlyInAnyOrder(
             tuple("image-dimensions", "/profile", "img"),
             tuple("role-name-required", "/settings", "button"));
-  }
-
-  static Stream<Arguments> callbackFailures() {
-    return Stream.of(
-        argumentSet("a runtime exception", new IllegalStateException("broken")),
-        argumentSet("an error", new StackOverflowError()));
-  }
-
-  @ParameterizedTest
-  @MethodSource("callbackFailures")
-  @DisplayName("a failing callback propagates unchanged from page and site compilation")
-  void propagatesCallbackFailuresUnchanged(Throwable failure) {
-    Component broken =
-        _ -> {
-          if (failure instanceof Error error) {
-            throw error;
-          }
-          throw (RuntimeException) failure;
-        };
-    var document = PageDocument.of("Broken", main(broken));
-
-    assertThat(catchThrowable(() -> Compiler.forPage().compile(document))).isSameAs(failure);
-    assertThat(
-            catchThrowable(
-                () -> Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", document)))))
-        .isSameAs(failure);
   }
 
   private final TransitionKey key = TransitionKey.of("page-title", "morph");

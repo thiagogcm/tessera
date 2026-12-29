@@ -25,9 +25,8 @@ class SiteSmokeIT {
 
   /// Every route, in navigation order.
   static List<String> routes() {
-    return ShowcaseSite.createDefinition().routes().stream()
-        .map(route -> route.path().value())
-        .toList();
+    return new ShowcaseSite()
+        .definition().routes().stream().map(route -> route.path().value()).toList();
   }
 
   @BrowserTest(cases = "routes")

@@ -15,6 +15,7 @@ import static dev.nthings.tessera.css.CssLength.px;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -29,9 +30,11 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalSeries;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.BiFunction;
 
 /// Portable fixture and presentation shared by the document and each live instance.
 final class Checkout {
@@ -201,21 +204,29 @@ final class Checkout {
     return links;
   }
 
-  TagElement rows(TimeWindow window, String selected, boolean longest) {
+  TagElement rows(
+      TimeWindow window,
+      String selected,
+      String highlight,
+      boolean longest,
+      BiFunction<String, TagElement, IntoElement> bind) {
     var list = div().ariaLabel(label("Span durations")).role(Role.LIST);
     var rows = trace.rows().stream();
     if (longest) {
       rows =
           rows.sorted(Comparator.comparingLong((Interval<Span> row) -> row.duration()).reversed());
     }
-    var active = trace.find(selected).map(row -> row.value().service());
+    var active = trace.find(highlight).map(row -> row.value().service());
     rows.forEach(row ->
         list.child(
-            lane(
-                    row,
-                    window,
-                    row.key().equals(selected),
-                    active.filter(service -> service == row.value().service()).isPresent())
+            div(bind.apply(
+                    row.key(),
+                    lane(
+                        row,
+                        window,
+                        row.key().equals(selected),
+                        active.filter(service -> service == row.value().service()).isPresent())))
+                .role(Role.LISTITEM)
                 .key(row.key())));
     var scale =
         small()
@@ -228,10 +239,7 @@ final class Checkout {
             .textColor(srgb(0xc0cee0))
             .on(CHART.below(px(540)), s -> s.block())
             .child(span("Span").on(CHART.below(px(540)), s -> s.hidden()))
-            .child(
-                span(span(window.start() + " ms"), span(window.end() + " ms"))
-                    .flex()
-                    .justifyBetween())
+            .child(PlotFrame.labels(window.ticks(2, n -> n + " ms")))
             .child(span("Elapsed").justifySelfEnd().on(CHART.below(px(540)), s -> s.hidden()));
     return div(scale, list);
   }
@@ -254,14 +262,11 @@ final class Checkout {
         .clip(row)
         .ifPresent(mark ->
             bar.child(
-                span()
-                    .block()
+                mark.bar()
                     .bg(color)
                     .rounded(px(4))
                     .blockSize(px(10))
-                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))
-                    .live(
-                        s -> s.ms(pct(mark.offset() * 100)).inlineSize(pct(mark.length() * 100)))));
+                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))));
     var link =
         a(span.detail())
             .id(ElementRef.scoped("row-" + row.key()))
@@ -291,7 +296,7 @@ final class Checkout {
     if (selected) {
       link.ariaCurrent(AriaCurrent.TRUE);
     }
-    return div(link).role(Role.LISTITEM);
+    return link;
   }
 
   TagElement detail(Interval<Span> row) {

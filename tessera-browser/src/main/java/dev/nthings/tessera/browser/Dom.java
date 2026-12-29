@@ -426,6 +426,39 @@ final class Dom {
 
   @JS.Coerce
   @JS(
+      args = {"node", "millis", "task"},
+      value =
+          """
+          let intersects = false, closed = false, timer = null;
+          const doc = node.ownerDocument;
+          const refresh = () => {
+            if (intersects && !doc.hidden) {
+              if (timer !== null) return;
+              timer = setInterval(() => task(), millis);
+              task();
+            } else if (timer !== null) {
+              clearInterval(timer);
+              timer = null;
+            }
+          };
+          const observer = new IntersectionObserver(entries => {
+            if (closed) return;
+            intersects = entries.at(-1).isIntersecting;
+            refresh();
+          });
+          doc.addEventListener('visibilitychange', refresh);
+          observer.observe(node);
+          return () => {
+            observer.disconnect();
+            closed = true;
+            doc.removeEventListener('visibilitychange', refresh);
+            clearInterval(timer);
+          };
+          """)
+  static native JSObject visibleInterval(JSObject node, int millis, Runnable task);
+
+  @JS.Coerce
+  @JS(
       args = {"node"},
       value =
           """
@@ -434,6 +467,11 @@ final class Dom {
           catch { return hash === node.id; }
           """)
   static native boolean fragmentTarget(JSObject node);
+
+  @JS(
+      args = {"node"},
+      value = "location.hash=encodeURIComponent(node.id);")
+  static native void goToFragment(JSObject node);
 
   @JS.Coerce
   @JS(
@@ -650,10 +688,10 @@ final class Dom {
       value = "node.close();")
   static native void closeDialog(JSObject node);
 
-  /// Shows a popover; `source`, if any, becomes its implicit anchor.
+  /// Only an HTML source can be a popover invoker. SVG triggers use a named CSS anchor.
   @JS(
       args = {"node", "source"},
-      value = "node.showPopover(source ? {source} : {});")
+      value = "node.showPopover(source instanceof HTMLElement ? {source} : {});")
   static native void showPopover(JSObject node, @Nullable JSObject source);
 
   @JS.Coerce

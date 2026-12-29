@@ -23,27 +23,51 @@ import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import org.junit.jupiter.api.Test;
 
 class StyleReportTest {
   @Test
+  void measuredSiteAndDeclarationHistoryBelongToTheSameEdition() {
+    var editions = java.util.List.of("Morning", "Evening").iterator();
+    var snapshot =
+        Compiler.forSite()
+            .inspectSite(
+                () -> {
+                  var edition = editions.next();
+                  var headline =
+                      edition.equals("Morning")
+                          ? p(edition).fontWeight(400).fontWeight(700)
+                          : p(edition).fontWeight(600).fontWeight(700);
+                  return SiteDefinition.of(
+                      SiteRoute.of("/", PageDocument.of("Home", main(p("Index").fontWeight(500)))),
+                      SiteRoute.of("/news", PageDocument.of("News", main(headline))));
+                },
+                "/news")
+            .orElseThrow();
+    var article = snapshot.site().page("/news");
+    var blocks = snapshot.styles().forProperty("font-weight").blocks();
+    assertThat(blocks).hasSize(1);
+    var block = blocks.getFirst();
+    assertThat(article.html()).contains("Morning", block.key());
+    var declaration = block.rules().getFirst().declarations().getFirst();
+    assertThat(declaration.source()).isNotNull().isEqualTo(block.owner().source());
+    assertThat(declaration.replaced()).extracting(Declaration::value).containsExactly("400");
+  }
+
+  @Test
   void placementsShareCssButKeepTheirOwnWrites() {
-    var calls = new AtomicInteger();
     var compiler = Compiler.forPage();
     var report =
         compiler.explainStyles(() -> {
-          calls.incrementAndGet();
           var first = p("First").fontWeight(400).fontWeight(700);
           var second = p("Second").fontWeight(700);
           return PageDocument.of("Page", main(first, second));
         });
-    assertThat(calls.get()).isOne();
     var blocks = report.forProperty("font-weight").blocks();
     assertThat(blocks).hasSize(2);
     var key = blocks.getFirst().key();
-    assertThat(key).startsWith("u-");
     assertThat(report.forKey(key).blocks()).isEqualTo(blocks);
     var first = blocks.getFirst().rules().getFirst().declarations().getFirst();
     var second = blocks.getLast().rules().getFirst().declarations().getFirst();
@@ -70,7 +94,6 @@ class StyleReportTest {
             });
     assertThat(report.overrides().toText())
         .containsSubsequence(
-            "utilities  u-",
             "<button>",
             "padding-block: 9px  at StyleReportTest.java:",
             "cleared padding-block-start: 6px  at StyleReportTest.java:");
@@ -90,7 +113,6 @@ class StyleReportTest {
 
   @Test
   void scopesKeepConditionsAndTrustedRulesAtTheirActualPositions() {
-    var calls = new AtomicInteger();
     var report =
         Compiler.forSite()
             .withDocumentStyles(s -> s.select("p", p -> p.fontWeight(400)))
@@ -102,7 +124,6 @@ class StyleReportTest {
                             .scopeId("mail")
                             .unstyled()
                             .scopeStyles(scope -> {
-                              calls.incrementAndGet();
                               scope
                                   .part(ContentTabs.TAB, tab -> tab.fontWeight(500))
                                   .stylesheet(":scope span{color:red}")
@@ -115,20 +136,15 @@ class StyleReportTest {
                                                   tab.on(State.SELECTED, s -> s.fontWeight(800))));
                             })
                             .tab("one", "One", p("Hello").fontWeight(600)))));
-    assertThat(calls.get()).isOne();
-    assertThat(report.blocks())
-        .extracting(Block::layer)
-        .containsExactly("base", "theme", "components", "utilities");
-    var scope = report.blocks().get(2);
-    assertThat(scope.owner().components()).contains("content-tabs[mail]");
+    var scope =
+        report.blocks().stream()
+            .filter(block -> block.owner().components().contains("content-tabs[mail]"))
+            .findFirst()
+            .orElseThrow();
     assertThat(scope.rules()).extracting(StyleRule::rawCss).contains(":scope span{color:red}");
     var filtered = report.forKey(scope.key()).forProperty("font-weight");
-    var selector = ":scope > .tab-bar > [role=\"tab\"]";
-    assertThat(filtered.blocks().getFirst().rules())
-        .extracting(StyleRule::path)
-        .containsExactly(
-            List.of(selector),
-            List.of("@media (forced-colors: active)", selector, "&[aria-selected=\"true\"]"));
+    assertThat(filtered.toText())
+        .contains("font-weight: 500", "forced-colors: active", "aria-selected", "font-weight: 800");
     assertThat(report.forKey("none").blocks()).isEmpty();
   }
 

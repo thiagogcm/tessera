@@ -33,8 +33,11 @@ class Tooltip {
     change();
     clearTimeout(this.#timer);
     if (this.#overTrigger || this.#overPopup || this.#focused) {
-      // The source makes the trigger the implicit anchor that positions the tooltip beside it.
-      if (!this.#dismissed) this.#popup.showPopover({ source: this.#trigger });
+      // Only HTML elements can be popover invokers. SVG triggers use named CSS anchors.
+      if (!this.#dismissed) {
+        const source = this.#trigger;
+        this.#popup.showPopover(source instanceof HTMLElement ? { source } : {});
+      }
     } else {
       this.#dismissed = false;
       this.#timer = setTimeout(() => this.#popup.hidePopover(), LEAVE_DELAY);

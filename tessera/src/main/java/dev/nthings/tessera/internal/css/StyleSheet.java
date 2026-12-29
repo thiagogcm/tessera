@@ -246,6 +246,9 @@ public final class StyleSheet {
   /// order.
   public void mergeFrom(StyleSheet other) {
     other.rules.forEach(rules::putIfAbsent);
+    if (!other.inspected.isEmpty()) {
+      inspected.addAll(other.inspected);
+    }
   }
 
   /// Compiler-facing: renders the complete stylesheet, with `theme`'s tokens as the `:root` custom

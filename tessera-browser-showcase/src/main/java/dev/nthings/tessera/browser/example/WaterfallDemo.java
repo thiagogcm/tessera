@@ -11,7 +11,8 @@ import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.visualization.TimeWindow;
+import dev.nthings.tessera.visualization.LinkedSelection;
+import dev.nthings.tessera.visualization.TimeNavigation;
 
 final class WaterfallDemo {
   private final Checkout checkout;
@@ -20,15 +21,18 @@ final class WaterfallDemo {
     checkout = new Checkout(host);
   }
 
-  private String selected = "request";
-  private TimeWindow window = Checkout.FULL;
-  private final RangeBrush brush = new RangeBrush(next -> window = next);
+  private final LinkedSelection<String> selection = new LinkedSelection<>("request");
+  private final TimeNavigation navigation = TimeNavigation.full(Checkout.FULL);
+  private final RangeBrush brush = new RangeBrush(navigation);
 
   private boolean longest;
 
   static IntoElement fallback(String host) {
     var data = new Checkout(host);
-    var panel = data.panel().child(data.services("")).child(data.rows(Checkout.FULL, "", false));
+    var panel =
+        data.panel()
+            .child(data.services(""))
+            .child(data.rows(Checkout.FULL, "", "", false, (_, link) -> link));
     for (var row : data.trace.rows()) {
       panel.child(data.detail(row).id(row.value().detail()));
     }
@@ -40,16 +44,18 @@ final class WaterfallDemo {
   }
 
   private void restore(BrowserServices services) {
-    selected =
+    selection.select(
         checkout.trace.rows().stream()
             .filter(row -> services.fragmentTarget(row.value().detail()))
             .findFirst()
             .map(row -> row.key())
-            .orElse("request");
+            .orElse("request"));
   }
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
+    var window = navigation.viewport().window();
+    var selected = selection.selected();
     var inspector = Elements.aside().ariaLabel(checkout.label("Span details"));
     // Keep every public fragment addressable, including while the selected row is off screen.
     for (var row : checkout.trace.rows()) {
@@ -67,19 +73,31 @@ final class WaterfallDemo {
     inspector.child(card);
     return LiveElement.of(checkout.panel())
         .child(checkout.services(selected))
-        .child(brush.view(root, window))
+        .child(brush.view(root))
         .child(
             LiveElement.of(Elements.div().flex().flexWrap().gap(px(8)))
                 .child(
                     Ui.button(
                         "Zoom to span",
-                        root.update(() -> window = new TimeWindow(pinned.start(), pinned.end()))))
-                .child(Ui.button("Reset range", root.update(() -> window = Checkout.FULL)))
+                        root.update(() ->
+                            navigation.navigate(
+                                navigation.viewport().brush(pinned.start(), pinned.end())))))
+                .child(
+                    Ui.button(
+                        "Reset range",
+                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
                 .child(
                     Ui.button(
                         longest ? "Order by start" : "Longest first",
                         root.update(() -> longest = !longest))))
-        .child(checkout.rows(window, selected, longest))
+        .child(
+            Live.compose(at ->
+                checkout.rows(
+                    window,
+                    selected,
+                    selection.highlighted(),
+                    longest,
+                    (key, link) -> at.place(LiveElement.of(link).highlight(root, selection, key)))))
         .child(inspector)
         .child(
             Live.effect(

@@ -219,10 +219,15 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
       opener = null;
       var active = Dom.activeElement();
       if (!Dom.noFocus(active) && !WidgetDom.contains(node, active)) {
+        // Native dismissal restores focus without scrolling. A resize while the dialog was
+        // open can leave the opener outside the viewport or a nested scroller.
+        if (target != null && Dom.same(active, target)) {
+          Dom.scrollIntoView(target);
+        }
         return;
       }
       if (target != null && !Dom.noFocus(target)) {
-        Dom.returnFocus(target);
+        Dom.focus(target);
         if (Dom.same(Dom.activeElement(), target)) {
           return;
         }
@@ -230,7 +235,7 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
       var fallback = binding.fallback();
       var replacement = fallback == null ? null : root.findReference(fallback);
       if (replacement != null) {
-        Dom.returnFocus(replacement);
+        Dom.focus(replacement);
       }
     }
 

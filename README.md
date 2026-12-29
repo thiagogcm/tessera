@@ -8,13 +8,15 @@ Tessera requires **JDK 25** and targets current stable **Chromium and Firefox**.
 
 ## Try the showcase
 
-From the repository root, with JDK 25 and [Just](https://just.systems/) installed:
+From the repository root with JDK 25, build and launch the [CLI](docs/cli.md).
 
 ```sh
-just demo
+./mvnw -Pcli -pl tessera-cli -am package -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+tessera serve --resolve
 ```
 
-Open `http://localhost:8080/` to browse the component showcase. The preview serves a compiled snapshot; run the command again after making edits.
+Open `http://localhost:8080/` to browse the component showcase. The preview recompiles edits and keeps serving the last good build through compilation errors.
 
 For a minimal two-page application, follow [Getting started](docs/getting-started.md).
 

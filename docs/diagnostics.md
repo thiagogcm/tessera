@@ -178,7 +178,7 @@ tessera routes --resolve
 tessera explain /overlays/
 ```
 
-`just demo` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+`tessera serve` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
 
 ## Explain a style
 

@@ -14,7 +14,6 @@
 
     <properties>
         <exec.skip>false</exec.skip>
-        <exec.mainClass>dev.nthings.tessera.showcase.ShowcaseSite</exec.mainClass>
     </properties>
 
     <dependencies>

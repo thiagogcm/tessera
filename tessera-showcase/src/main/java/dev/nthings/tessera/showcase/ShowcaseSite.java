@@ -8,17 +8,14 @@ import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.ViewTransition;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.publish.SitePreviewServer;
-import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/// Entry point; the list of pages drives routes, navigation, search and pagers.
+/// The list of pages drives routes, navigation, search and pagers.
 public final class ShowcaseSite implements SiteProject {
 
   /// Uses the same transition styles for the published site and browser tests.
@@ -56,54 +53,5 @@ public final class ShowcaseSite implements SiteProject {
     return SiteDefinition.of(routes)
         .withBaseUrl(URI.create("http://localhost:8188"))
         .withAssets(Art.assets());
-  }
-
-  public static void main(String[] args) throws InterruptedException {
-    var project = new ShowcaseSite();
-    var outputDir = Path.of("target/site");
-    var serve = false;
-    var port = 8080;
-    var sources = false;
-
-    for (var i = 0; i < args.length; i++) {
-      switch (args[i]) {
-        case "--output" -> {
-          if (++i == args.length) {
-            throw new IllegalArgumentException("--output requires a directory");
-          }
-          outputDir = Path.of(args[i]);
-        }
-        case "--serve" -> {
-          serve = true;
-          if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
-            port = Integer.parseInt(args[++i]);
-          }
-        }
-        case "--sources" -> sources = true;
-        default ->
-            throw new IllegalArgumentException(
-                "Unknown option "
-                    + args[i]
-                    + "; usage: [--output <dir>] [--serve [port]] [--sources]");
-      }
-    }
-
-    var compiled =
-        SourceTracking.run(sources, () -> project.compiler().compile(project.definition()));
-    SiteWriter.writeToDirectory(compiled, outputDir);
-    System.out.println(
-        "Compiled "
-            + compiled.pages().size()
-            + " routes and "
-            + compiled.assets().size()
-            + " files to "
-            + outputDir.toAbsolutePath());
-
-    if (serve) {
-      try (var server = SitePreviewServer.start(compiled, port)) {
-        System.out.println("Serving Tessera showcase at " + server.baseUrl() + " (Ctrl+C to stop)");
-        Thread.currentThread().join();
-      }
-    }
   }
 }

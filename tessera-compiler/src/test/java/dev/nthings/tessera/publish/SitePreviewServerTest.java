@@ -23,7 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AutoClose;
@@ -153,52 +154,36 @@ class SitePreviewServerTest {
   @DisplayName("watch mode rebuilds on a file change, keeps the last good site, and reloads pages")
   void rebuildsWatchedSources(@TempDir Path sources) throws Exception {
     var content = Files.writeString(sources.resolve("home.txt"), "https://example.org/first");
-    var rejected = new CountDownLatch(1);
+    var rejected = new LinkedBlockingQueue<Throwable>();
+    var published = new Semaphore(0);
+    var nested = sources.resolve("posts/story.txt");
     Supplier<CompiledSite> build =
         () -> {
-          var link = a(readString(content), "Read more");
+          var link = a(readString(Files.exists(nested) ? nested : content), "Read more");
           var home = SiteRoute.of("/", PageDocument.of("Home", main(link)));
-          try {
-            return Compiler.forSite().compile(SiteDefinition.of(home));
-          } catch (CompilationException invalid) {
-            rejected.countDown();
-            throw invalid;
-          }
+          return Compiler.forSite().compile(SiteDefinition.of(home));
         };
 
-    try (var watching = SitePreviewServer.watch(0, build, sources)) {
+    try (var watching =
+        SitePreviewServer.watch(0, build, published::release, rejected::add, sources)) {
       var initial = fetch(watching, "/_tessera/version");
       assertThat(fetch(watching, "/")).contains("https://example.org/first");
 
       Files.writeString(content, "/missing-page/");
-      assertThat(rejected.await(5, TimeUnit.SECONDS)).as("invalid link rejected").isTrue();
+      assertThat(rejected.poll(5, TimeUnit.SECONDS)).isInstanceOf(CompilationException.class);
       assertThat(fetch(watching, "/_tessera/version")).isEqualTo(initial);
       assertThat(fetch(watching, "/")).contains("https://example.org/first");
 
       Files.writeString(content, "https://example.org/second");
-      await(() -> !fetch(watching, "/_tessera/version").equals(initial));
+      assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(fetch(watching, "/_tessera/version")).isNotEqualTo(initial);
       assertThat(fetch(watching, "/")).contains("https://example.org/second");
 
-      var version = fetch(watching, "/_tessera/version");
-      var posts = Files.createDirectory(sources.resolve("posts"));
-      await(() -> !fetch(watching, "/_tessera/version").equals(version));
-      var afterDirectory = fetch(watching, "/_tessera/version");
-      Files.writeString(posts.resolve("a.txt"), "nested");
-      await(() -> !fetch(watching, "/_tessera/version").equals(afterDirectory));
-    }
-  }
-
-  private interface Condition {
-    boolean holds() throws Exception;
-  }
-
-  private static void await(Condition condition) throws Exception {
-    var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-    while (!condition.holds()) {
-      if (System.nanoTime() > deadline) {
-        throw new AssertionError("timed out waiting for a rebuild");
-      }
-      Thread.sleep(25);
+      Files.createDirectory(sources.resolve("posts"));
+      assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+      Files.writeString(nested, "https://example.org/story");
+      assertThat(published.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(fetch(watching, "/")).contains("https://example.org/story");
     }
   }
 

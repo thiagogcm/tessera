@@ -110,6 +110,9 @@ public final class ProjectWorker {
     private static Reply inspect(SiteProject site, Request request) {
       return switch (request) {
         case ProjectCommands.ListRoutes routes -> routes(site);
+        case ProjectCommands.Snapshot snapshot ->
+            PreviewSnapshot.write(
+                Path.of(snapshot.destination()), site.compiler().compile(site.definition()));
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
           var result = PageTree.of(page(site, tree.route()));

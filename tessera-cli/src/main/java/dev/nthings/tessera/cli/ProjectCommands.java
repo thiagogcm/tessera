@@ -30,6 +30,8 @@ abstract class ProjectCommands extends Action {
 
   record Publish(String output, boolean sources) implements Request {}
 
+  record Snapshot(String destination) implements Request {}
+
   @Override
   final Reply run(CommandInvocation invocation) throws InterruptedException {
     return ProjectRun.open(Path.of(project), resolve, this);

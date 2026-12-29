@@ -2,7 +2,6 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.input;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
@@ -11,11 +10,10 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
 import dev.nthings.tessera.browser.SeriesOverview;
+import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.browser.TimeCursor;
-import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.Distribution;
@@ -110,10 +108,13 @@ public class Monitor {
     }
     var chart = detail;
     var active = cursor.current(data);
+    var range = new TimeControls(root, view, n -> n + " s");
     var panel = LiveElement.of(div())
         .child(overview)
-        .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
-        .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
+        .child(range.endpoints("Start", "End"))
+        .child(range.preset(button("15 seconds"), 15))
+        .child(range.pan(button("Earlier"), -5))
+        .child(range.pan(button("Later"), 5))
         .child(chart.legend(active))
         .child(Live.compose(at -> chart.layout(active,
             cursor.link(root, at, data, this::pin)

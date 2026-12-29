@@ -12,11 +12,10 @@ import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
 import dev.nthings.tessera.browser.SeriesOverview;
+import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.browser.TimeCursor;
-import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
@@ -101,6 +100,7 @@ final class ServiceDemo {
 
   private LiveContent render(LiveContext context) {
     var root = context.root();
+    var time = new TimeControls(root, view, ServiceFeed::clock);
     var data = filters.visible();
     var chart = chart(data);
     var active = cursor.current(chart.readings);
@@ -139,8 +139,8 @@ final class ServiceDemo {
                                   this::toggle));
                   return fragment(
                       header,
-                      navigation(action),
-                      range(at),
+                      navigation(time, at, action),
+                      range(time, at),
                       filters.controls(at, action),
                       chart.totals,
                       chart.comparison,
@@ -225,28 +225,16 @@ final class ServiceDemo {
         .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
   }
 
-  private IntoElement range(Placer<LiveContent> at) {
+  private IntoElement range(TimeControls time, Placer<LiveContent> at) {
     return div(
             div(at.place(overview)).fontSize(px(11)).textColor(DIM),
-            row()
-                .child(endpoint(at, "Start", TimeSlider.START))
-                .child(endpoint(at, "End", TimeSlider.END)),
+            div(at.place(time.endpoints("Start", "End"))).accentColor(MINT).fontSize(px(14)),
             small(
                     "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
                 .textColor(DIM))
         .grid()
         .gap(px(8))
         .minInlineSize(zero());
-  }
-
-  private TagElement endpoint(Placer<LiveContent> at, String name, TimeSlider end) {
-    var slider = end.bind(input(InputType.RANGE).accentColor(MINT), view, ServiceFeed::clock);
-    return dev.nthings.tessera.core.Elements.label(name)
-        .child(at.place(slider))
-        .flex()
-        .itemsCenter()
-        .gap(px(8))
-        .fontSize(px(14));
   }
 
   private IntoElement detail(
@@ -323,28 +311,28 @@ final class ServiceDemo {
                 .child(ServiceChart.label(clock(view.viewport().domain().end()))));
   }
 
-  private TagElement navigation(BiFunction<TagElement, Runnable, IntoElement> action) {
-    var viewport = view.viewport();
-    var window = viewport.window();
+  private TagElement navigation(
+      TimeControls time,
+      Placer<LiveContent> at,
+      BiFunction<TagElement, Runnable, IntoElement> action) {
     var zoom = row();
     for (int n : new int[] {60, 30, 15}) {
-      boolean selected = window.duration() == n - 1;
-      var button = control(n + " s", selected).ariaPressed(selected);
+      var button =
+          control(n + " s", false)
+              .on(State.PRESSED, s -> s.bg(MINT).textColor(BASE).border(Border.hairline(MINT)));
       zoom.child(
-          action.apply(
-              button,
-              () -> {
-                var current = view.viewport();
-                long center =
-                    filters
-                        .pinned()
-                        .map(Sample::time)
-                        .filter(current.domain()::contains)
-                        .orElse(current.window().timeAt(.5));
-                view.navigate(current.centeredBuckets(center, n));
-              }));
+          at.place(
+              time.preset(
+                  button,
+                  n,
+                  current ->
+                      filters
+                          .pinned()
+                          .map(Sample::time)
+                          .filter(current.domain()::contains)
+                          .orElse(current.window().timeAt(.5)))));
     }
-    var spike = ServiceTimeline.comparableSpike(viewport.domain());
+    var spike = ServiceTimeline.comparableSpike(view.viewport().domain());
     zoom.child(
         action.apply(
             control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s", false),
@@ -359,12 +347,10 @@ final class ServiceDemo {
             }));
     var pan = row();
     for (int direction : new int[] {-1, 1}) {
-      var next = viewport.pan(direction * 5L);
-      var button = control(direction < 0 ? "Earlier" : "Later", false);
-      if (next.equals(viewport)) {
-        button.boolAttr("disabled").opacity(.5).cursor(Cursor.DEFAULT);
-      }
-      pan.child(action.apply(button, () -> view.navigate(view.viewport().pan(direction * 5L))));
+      var button =
+          control(direction < 0 ? "Earlier" : "Later", false)
+              .on(State.DISABLED, s -> s.opacity(.5).cursor(Cursor.DEFAULT));
+      pan.child(at.place(time.pan(button, direction * 5L)));
     }
     return row().child(zoom).child(pan);
   }

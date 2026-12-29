@@ -10,13 +10,13 @@ Tessera validates theme contrast, markup, references, form controls, accessibili
 
 ## Look up a rule
 
-Run `just api rules` to list rule codes. Pass a code or the first line of a formatted
-diagnostic to see the check, a correction and the matching line of this guide.
-These lookups work without Maven or a JDK.
+Run `tessera diagnose` to list rule codes. Pass a code or the first line of a formatted
+diagnostic to see the check, a correction and the corresponding [rule](rules.md).
+The installed CLI works offline, even for a project that fails to compile.
 
 ```sh
-just api duplicate-id
-just api '[missing-route-fragment] Route "/manual"'
+tessera diagnose duplicate-id
+tessera diagnose '[missing-route-fragment] Route "/manual"'
 ```
 
 ## Read a diagnostic
@@ -80,68 +80,17 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 
 ### Identity, markup, and security
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `duplicate-id` | Two elements on the same page or root bind the same DOM ID | Compare `firstOccurrence()` with `location()`. Give repeated scopes distinct `scopeId` values or use different local ids. |
-| `conflicting-element-id` | Multiple named `ElementRef` bindings on one element request different DOM IDs | Bind one named ref and get additional handles with `element.ref()`. |
-| `duplicate-reference-binding` | One `ElementRef` is bound to more than one element | Allocate a separate `ElementRef` for each target and reuse it only in references. |
-| `unbound-reference` | An attribute, command, or outline targets an `ElementRef` that is never bound | Apply `.id(ref)` to the intended target using the same ref instance. |
-| `duplicate-key` | Two sibling elements, components, or effects in the same parent share a key | Choose a stable item identifier unique among this parent's children. |
-| `generated-scope-id` | Keyed content sits inside a scope whose `scopeId()` was generated from encounter order | Set `.scopeId(...)` on enclosing scoped builders or implement `Scope.scopeId()`. |
-| `unstable-scope-name` | An anonymous `Scope` omits `scopeName()` | Use a named class or return a stable name from `scopeName()`. |
-| `cross-root-id` | A browser root introduces a DOM ID already owned by the host element or external document markup | Use `ElementRef.scoped(...)` inside the root and reserve the host id for the mount. |
-| `svg-namespace` | An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>` | Place shapes inside SVG and move HTML outside the SVG namespace. |
-| `script-url` | A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively) | Remove executable URLs and use a trusted resource URL or a live event handler. |
-| `invalid-url` | A URL in `href`, `src`, `poster`, `srcset` or `imagesrcset`, or on a site a root-relative one in `CssImage.url`, cannot be parsed | Check the URL syntax and percent-encode literal spaces and percent signs. |
-| `missing-fragment` | A same-page `#fragment` link does not match any DOM ID on the page | Use `.href(ref)` with the bound reference or match the exact DOM id. |
-| `missing-command-target` | A command targets a missing element | Bind the command's target ref to a rendered control. |
-| `incompatible-command-target` | A built-in command targets an incompatible element | Match the command to its required host, such as a dialog for a modal command. |
-| `foreign-placement` | A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition | Return the placed content inside the same composition that called `place`. |
-| `image-alt` | An image lacks an `alt` attribute | Supply meaningful text through `Image.of(src, alt)` for informative images. |
-| `decorative-image` | Empty alternative text lacks presentation or hidden semantics | For decorative markup use empty alt text and `.ariaHidden(true)`. Otherwise provide descriptive text. |
-| `image-dimensions` | An image lacks dimensions, an aspect ratio or an explicit opt-out | Reserve space with `.dimensions(width, height)` or `.aspectRatio(...)`. Use `.unknownDimensions()` only when necessary. |
-| `picture-ratio` | The fallback of a `<picture>` with sources has a CSS `aspect-ratio` without an `object-fit` that crops or fits the artwork. See [Change composition with the viewport](sites.md#change-composition-with-the-viewport) | Choose a fitting mode such as `.objectFit(ObjectFit.COVER)` when cropping. |
-| `image-generated-box` | An `<img>` has `before` or `after` styles, including those of `Layout.backdrop` and `Layout.overlay`. See [Decorate a host](styling.md#decorate-a-host) | Put the decoration on a wrapper around the image. |
-| `frame-placement` | A direct child of a `Layout.frame` or its band has no placement, or text sits there without an element. See [Place every child](styling.md#place-every-child) | Choose a frame placement for each direct child and wrap bare text in an element. |
-| `duplicate-hero-image` | More than one `HeroImage` is placed on the same page | Keep one `HeroImage` and use `Image` for the other pictures. |
-| `social-meta-url` | A `SocialMeta` image is not a valid URL, or is relative on a page without an absolute URL | Supply an absolute image URL or set the site origin with `withBaseUrl`. |
-| `heading-permalink` | A `Heading` asks for a permalink without an anchor set by `id(...)` | Bind the heading's anchor with `.id(...)` before requesting the permalink. |
-| `callback-failure` | An expansion or styling callback throws; attached as a suppressed diagnostic to the original exception | Inspect the original exception and its suppressed diagnostic for the failing component. |
+See [`duplicate-id`](rules.md#duplicate-id), [`conflicting-element-id`](rules.md#conflicting-element-id), [`duplicate-reference-binding`](rules.md#duplicate-reference-binding), [`unbound-reference`](rules.md#unbound-reference), [`duplicate-key`](rules.md#duplicate-key), [`generated-scope-id`](rules.md#generated-scope-id), [`unstable-scope-name`](rules.md#unstable-scope-name), [`cross-root-id`](rules.md#cross-root-id), [`svg-namespace`](rules.md#svg-namespace), [`script-url`](rules.md#script-url), [`invalid-url`](rules.md#invalid-url), [`missing-fragment`](rules.md#missing-fragment), [`missing-command-target`](rules.md#missing-command-target), [`incompatible-command-target`](rules.md#incompatible-command-target), [`foreign-placement`](rules.md#foreign-placement), [`image-alt`](rules.md#image-alt), [`decorative-image`](rules.md#decorative-image), [`image-dimensions`](rules.md#image-dimensions), [`picture-ratio`](rules.md#picture-ratio), [`image-generated-box`](rules.md#image-generated-box), [`frame-placement`](rules.md#frame-placement), [`duplicate-hero-image`](rules.md#duplicate-hero-image), [`social-meta-url`](rules.md#social-meta-url), [`heading-permalink`](rules.md#heading-permalink), [`callback-failure`](rules.md#callback-failure).
 
 ### Form controls
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `initial-value` | `initialValue` is set on an unsupported host, such as a file input or multiple select | Use `initialValue` for a text control or single select. For multiple selections use `initialSelectedValues`. |
-| `initial-checked` | `initialChecked` is set outside a checkbox or radio input | Apply `initialChecked` to a checkbox or radio input. |
-| `initial-selection` | `initialSelectedValues` is set outside a multiple select, or raw HTML prevents option matching | Use `initialSelectedValues` on a multiple select with typed options. |
-| `initial-control-conflict` | A typed default conflicts with a generic attribute, authored textarea text, or an option's `selected` attribute | Choose one source of defaults and remove competing attributes or text. |
-| `control-value` | A live value binding or change callback uses an incompatible host | Bind the value of a supported input, textarea or single select. |
-| `control-checked` | A checked binding or change callback uses an incompatible host | Use `bindChecked` on a checkbox or radio input. |
-| `control-selection` | A multiple-selection binding or change callback uses an incompatible host | Use `bindSelectedValues` on a multiple select. |
+See [`initial-value`](rules.md#initial-value), [`initial-checked`](rules.md#initial-checked), [`initial-selection`](rules.md#initial-selection), [`initial-control-conflict`](rules.md#initial-control-conflict), [`control-value`](rules.md#control-value), [`control-checked`](rules.md#control-checked), [`control-selection`](rules.md#control-selection).
 
 See [Set form defaults](components.md#set-form-defaults) and [Bind form values](browser-rendering.md#bind-form-values).
 
 ### Widgets, mounts, and sites
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `empty-content-tabs` | `ContentTabs` has no tabs | Add at least one `.tab(key, label, content)`. Run `just check-example diagnose`. |
-| `duplicate-tab` | Two tabs in one `ContentTabs` share a key | Choose a unique tab key and check for collisions after id sanitization. |
-| `tab-selection` | A static or live tab selection names an absent or disabled tab, or a live binding is empty while an enabled tab exists | Select an enabled tab by its key and update the selection when tabs change. |
-| `wasm-mount-placement` | A `Documents.wasmMount(...)` sits in `<head>`, inside another mount, or inside a non-host container | Move each mount to an independent body container outside other mounts. |
-| `script-module-conflict` | Page scripts of one page import two different `ScriptModule` sources under one name | Share one module definition or give different sources separate names. |
-| `unembeddable-module` | Under inline output, a vendored module computes the path of a file it loads, names a file it does not contain, or loads by URL a script that loads other files | Use external output and include every file the script loads. |
-| `page-script-conflict` | A page registers different source or imports under one script ID | Reuse one script definition per id or give distinct scripts different ids. |
-| `host-route-conflict` | An endpoint or redirect overlaps another handler, page or file | Give each dynamic endpoint, redirect and static resource a separate path. |
-| `invalid-redirect` | A redirect targets a path no page, file or endpoint answers | Target a published page, file or endpoint directly. |
-| `duplicate-route` | Two `SiteRoute` entries declare the same normalized path | Compare the page titles at both locations and change one normalized route path. |
-| `file-path-collision` | Two outputs claim the same URL or file, or a file is also needed as a directory | Move one output and check each parent directory for competing file paths. |
-| `not-found-relative-link` | The page at `/404.html` links relative to its own URL instead of from `/` | Start internal paths with `/` so they work at any depth. |
-| `missing-route-or-asset` | An internal link or root-relative style image has no registered destination | Check the resolved path against registered routes, assets and dynamic endpoints. |
-| `missing-route-fragment` | An internal link names an absent anchor on its destination page | Check the destination page's DOM ids after redirects and scope prefixes. |
-| `duplicate-transition-key` | A transition name occurs twice on one page | Use a distinct transition name per element on the page, even for different classes. |
-| `unshared-transition-key` | A transition key appears on fewer than two site routes | Give the corresponding element on another route the same name and transition class. |
+See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
 
 ### Theme contrast
 
@@ -158,10 +107,7 @@ A backend checks each `Theme` it receives, before anything renders, and each one
   Fix: To reach 4.5:1 in the light scheme, darken --accent-primary. Use CssColor.lightDark(light, dark) to give a token separate light and dark values.
 ```
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `theme-contrast` | A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme | Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`. |
-| `color-scheme-toggle-locked` | A page places `ColorSchemeToggle` or `ColorSchemeSelect` while the compiler theme is locked to `ColorScheme.LIGHT` or `ColorScheme.DARK` | Allow both schemes in the theme or remove the switcher. |
+See [`theme-contrast`](rules.md#theme-contrast), [`color-scheme-toggle-locked`](rules.md#color-scheme-toggle-locked).
 
 `Compiler.withTheme(...)` checks all built-in pairs eagerly, including `SYNTAX_*` tokens and table of contents tints, so adding a `CodeBlock` or `TableOfContents` later cannot silently introduce a contrast failure. For any opaque color, `contrast-color()` always reaches at least `4.58:1` (`sqrt(21)`), so solid tones remain readable automatically; checks focus on text tokens, translucent fills, and tinted surfaces.
 
@@ -201,25 +147,11 @@ Fix a failure by adjusting the named token for the reported scheme. For dual-sch
 
 Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Names are not required inside `aria-hidden` subtrees. A form field takes its name from a `<label>`, an ARIA label, or a `title`; a placeholder does not count, because it disappears once the field has a value. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `role-name-required` | A declared role that requires an accessible name, or a native link, `<button>`, form field, `<iframe>`, `<dialog>`, or heading, has none | Provide visible text, `.ariaLabel(...)` or `.ariaLabelledBy(...)` as appropriate for the control. |
-| `role-required-children` | A role such as `tablist`, `list`, `listbox`, `menu`, or `tree` lacks required owned roles | Add a child with the role listed in the diagnostic or change the parent role. |
-| `role-required-attribute` | A declared role lacks a required state (`aria-checked`, `aria-level`, `aria-valuenow`, `aria-selected`) not provided natively | Set the required state using the matching typed ARIA setter. |
-| `aria-attribute-not-allowed` | An ARIA attribute is neither global nor valid on the declared role | Remove the unsupported state or use the appropriate native control. |
-| `landmark-name-unique` | Repeated landmarks of the same kind lack distinct accessible names | Give repeated landmarks distinct names using `.ariaLabel(...)` or `.ariaLabelledBy(...)`. |
-| `multiple-main` | A page contains more than one `main` landmark | Keep one main landmark and use sections for subdivisions. |
-| `heading-level-skip` | Heading levels jump by more than one in document order | Choose the next heading level in document order and style its size separately. |
-| `tabindex-positive` | A positive `tabindex` disrupts natural keyboard focus order | Order controls in the DOM and use `.tabIndex(0)` only for a custom focusable element. |
-| `label-target` | A `<label>` targets a non-labellable element | Point `.labelFor(ref)` at the actual control or use `Field.of(label, control)`. |
-| `aria-hidden-focusable` | An `aria-hidden="true"` subtree contains a focusable control in the tab order | Remove hidden semantics from interactive content or remove focusability from a decoration. |
-| `nested-interactive` | A link or `<button>` contains interactive content, such as another link, a form control or an element with a `tabindex` | Make interactive controls siblings and keep each action on its own element. |
+See [`role-name-required`](rules.md#role-name-required), [`role-required-children`](rules.md#role-required-children), [`role-required-attribute`](rules.md#role-required-attribute), [`aria-attribute-not-allowed`](rules.md#aria-attribute-not-allowed), [`landmark-name-unique`](rules.md#landmark-name-unique), [`multiple-main`](rules.md#multiple-main), [`heading-level-skip`](rules.md#heading-level-skip), [`tabindex-positive`](rules.md#tabindex-positive), [`label-target`](rules.md#label-target), [`aria-hidden-focusable`](rules.md#aria-hidden-focusable), [`nested-interactive`](rules.md#nested-interactive).
 
 ## Trace Markdown diagnostics
 
-| Rule | Reported when | How to fix it |
-| --- | --- | --- |
-| `markdown-front-matter` | A Markdown document has invalid YAML front matter | Correct the YAML at the file, line and column in the parse diagnostic. |
+See [`markdown-front-matter`](rules.md#markdown-front-matter).
 
 
 `diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links and images use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.

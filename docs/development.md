@@ -11,6 +11,7 @@ tessera/
 |-- tessera-compiler/         Document authoring, static site compiler, and preview server
 |-- tessera-markdown/         Markdown pages converted to document content
 |-- tessera-showcase/         Static showcase examples and Playwright E2E suite
+|-- tessera-cli/                 JVM command line with bundled discovery data (-Pcli)
 |-- tessera-browser/             Opt-in GraalVM Web Image browser runtime (-Pwasm)
 |-- tessera-browser-showcase/    Web Image builds and real-image browser acceptance (-Pwasm)
 |-- examples/                 External Java consumers and compile-time checks
@@ -20,7 +21,7 @@ tessera/
 `-- .github/workflows/        GitHub Actions verification and release workflows
 ```
 
-The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-browser` and `tessera-browser-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
+See [the CLI guide](cli.md) for packaging and offline discovery. The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdown`, and `tessera-showcase`. Adding `-Pwasm` activates `tessera-browser` and `tessera-browser-showcase`; see [Browser rendering](browser-rendering.md#build-and-verify-the-showcase) for its separate toolchain prerequisites. Playwright is test-scoped in the showcases and never enters library dependencies.
 
 ## Build and verify commands
 
@@ -28,7 +29,7 @@ The default Maven reactor builds `tessera`, `tessera-compiler`, `tessera-markdow
 | --- | --- |
 | Package jars without running tests | `just build` |
 | Compile main and test sources | `just compile` |
-| Find an example or inspect an exported member | `just api "mobile page outline"`, `just api Button.styles` |
+| Find an example or inspect an exported member | `tessera api "mobile page outline"`, `tessera api Button.styles` |
 | Check static public examples or the live counter | `just check-example`, `just check-example counter` |
 | Run JVM unit tests (no browsers) | `just test` |
 | Install Playwright Chromium and Firefox | `just browsers` |

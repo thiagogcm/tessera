@@ -51,11 +51,6 @@ guide output="target/guide":
 demo port="8080":
     {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
 
-# Find a diagnostic rule, public type, method or task, for example just api "mobile page outline".
-[group('build')]
-api query="":
-    @bash examples/api.sh {{quote(query)}}
-
 # Print one showcase route's element tree with the Java line that built each element.
 [group('build')]
 explain route:
@@ -137,7 +132,7 @@ doctor:
 [group('release')]
 [positional-arguments]
 set-version version:
-    {{mvn}} -Pwasm org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$1" -DprocessAllModules -DgenerateBackupPoms=false
+    {{mvn}} -Pwasm,cli org.codehaus.mojo:versions-maven-plugin:2.25.3:set -DnewVersion="$1" -DprocessAllModules -DgenerateBackupPoms=false
 
 # Verify the JVM reactor and stage the three published modules locally.
 [group('release')]

@@ -1,0 +1,201 @@
+package dev.nthings.tessera.cli;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.tools.ToolProvider;
+import org.aesh.command.AeshCommandRuntimeBuilder;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.CommandNotFoundException;
+import org.aesh.command.HelpFeature;
+import org.aesh.command.impl.registry.AeshCommandRegistryBuilder;
+import org.aesh.command.invocation.CommandInvocation;
+import org.aesh.command.option.Argument;
+import org.aesh.command.option.Option;
+import org.aesh.command.parser.CommandLineParserException;
+import org.aesh.command.validator.CommandValidatorException;
+import org.aesh.command.validator.OptionValidatorException;
+import org.aesh.util.completer.ShellCompletionGenerator;
+import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
+
+@CommandDefinition(
+    name = "tessera",
+    description = "Find Tessera Java APIs, examples and fixes for compiler diagnostics",
+    groupCommands = {
+      Tessera.Api.class,
+      Tessera.Examples.class,
+      Tessera.Diagnose.class,
+      Tessera.Schema.class,
+      Tessera.Skill.class,
+      Tessera.Completion.class,
+      Tessera.Doctor.class,
+      Tessera.Version.class
+    })
+public final class Tessera extends Action {
+  @Option(
+      name = "json",
+      hasValue = false,
+      description = "Write one versioned JSON response to stdout")
+  private boolean json;
+
+  public static void main(String... args) {
+    var cli = new Tessera();
+    var result = cli.invoke(args);
+    // A parser failure can happen before Aesh populates the root options.
+    if (cli.json || args.length > 0 && args[0].equals("--json")) {
+      System.out.writeBytes(
+          (result.json() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } else {
+      (result.exit() == 0 ? System.out : System.err).println(result.human());
+    }
+    System.exit(result.exit());
+  }
+
+  private Reply invoke(String[] args) {
+    try {
+      var registry =
+          AeshCommandRegistryBuilder.<CommandInvocation>builder()
+              .helpDefaults(EnumSet.of(HelpFeature.FAIL_ON_DUPLICATE_OPTIONS))
+              .command(this)
+              .create();
+      try (var runtime =
+          AeshCommandRuntimeBuilder.<CommandInvocation>builder()
+              .commandRegistry(registry)
+              .argumentFiles(false)
+              .ansiColors(false)
+              .build()) {
+        // Pretokenized argv avoids shell evaluation and the runner's file-writing meta-commands.
+        var execution = runtime.buildExecutor("tessera", args).getExecutions().getFirst();
+        execution.execute();
+        return ((Action) execution.getCommand()).reply();
+      }
+    } catch (CommandLineParserException
+        | CommandNotFoundException
+        | OptionValidatorException
+        | CommandValidatorException failure) {
+      return Reply.usage(failure.getMessage());
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return Reply.fail(1, "cli.interrupted", "Interrupted", List.of());
+    } catch (Exception failure) {
+      return Reply.fail(1, "cli.failure", failure.toString(), List.of(Reply.command("doctor")));
+    }
+  }
+
+  @CommandDefinition(
+      name = "version",
+      description = "Show the installed Tessera release and source revision")
+  public static final class Version extends Action {
+    @Override
+    Reply run(CommandInvocation invocation) {
+      var build = Catalog.BUILD;
+      return Reply.ok(build, "Tessera " + build.version() + " (" + build.revision() + ")");
+    }
+  }
+
+  @CommandDefinition(name = "doctor", description = "Check the local JDK and packaged API index")
+  public static final class Doctor extends Action {
+    @Override
+    Reply run(CommandInvocation invocation) {
+      if (ToolProvider.getSystemJavaCompiler() == null) {
+        return Reply.fail(
+            4, "jdk.missingCompiler", "Set JAVA_HOME to a full JDK 25 installation.", List.of());
+      }
+      int count = Catalog.types().size();
+      return Reply.ok(
+          Map.of("java", Runtime.version().toString(), "types", count),
+          "JDK " + Runtime.version() + " · " + count + " indexed types");
+    }
+  }
+
+  @CommandDefinition(
+      name = "schema",
+      description = "Describe commands, arguments, effects and recovery")
+  public static final class Schema extends Action {
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Reference.schema();
+    }
+  }
+
+  @CommandDefinition(name = "skill", description = "Print a Markdown skill for coding agents")
+  public static final class Skill extends Action {
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Reply.text(Reference.skill());
+    }
+  }
+
+  @CommandDefinition(name = "completion", description = "Print a static shell completion script")
+  public static final class Completion extends Action {
+    @Argument(required = true, description = "bash, zsh, fish or pwsh")
+    private String shell = "";
+
+    @Override
+    Reply run(CommandInvocation invocation) {
+      try {
+        var type = ShellType.valueOf(shell.toUpperCase(Locale.ROOT));
+        return Reply.text(ShellCompletionGenerator.generate(type, Tessera.class, "tessera"));
+      } catch (IllegalArgumentException e) {
+        return Reply.usage("Choose bash, zsh, fish or pwsh.");
+      } catch (CommandLineParserException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+  }
+
+  @CommandDefinition(
+      name = "api",
+      description = "Find a task, exported type, member or signature prefix")
+  public static final class Api extends Action {
+    @Argument(description = "Task phrase, Type.member, Type.prefix* or *.member")
+    private String query = "";
+
+    @Option(name = "offset", description = "Start at this zero-based result number")
+    private int offset;
+
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Lookup.find(query.strip(), offset);
+    }
+  }
+
+  @CommandDefinition(
+      name = "diagnose",
+      description = "Find fixes by code or pasted diagnostic, or list all rules")
+  public static final class Diagnose extends Action {
+    @Argument(description = "Rule code or formatted diagnostic")
+    private String diagnostic = "";
+
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Rules.lookup(diagnostic.strip());
+    }
+  }
+
+  @CommandDefinition(
+      name = "examples",
+      description = "Explore the Java examples bundled with this release",
+      groupCommands = {ListExamples.class, Show.class})
+  public static final class Examples extends Action {}
+
+  @CommandDefinition(name = "list", description = "List tasks and example names")
+  public static final class ListExamples extends Action {
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Example.list();
+    }
+  }
+
+  @CommandDefinition(name = "show", description = "Show Java source and usage guidance")
+  public static final class Show extends Action {
+    @Argument(required = true, description = "Example name or rejected for common Java mistakes")
+    private String name = "";
+
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Example.show(name);
+    }
+  }
+}

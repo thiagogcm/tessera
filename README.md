@@ -39,9 +39,11 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 ## Find an API
 
-See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML timelines. Try `just api "live dashboard"` for a rolling chart with a pinned inspector. Try `just api waterfall` for a static chart or `just api brush` for keyboard and pointer navigation.
+[Install the Tessera CLI](docs/cli.md) to search exported Java symbols, read complete examples and resolve diagnostics offline. Agents can start with `tessera --json schema`.
 
-Run `just api "mobile page outline"` for a complete example, then `just check-example outline` to verify it. Use `just api Button.styles` to see a method signature or `just api` to list [available tasks](examples/README.md).
+See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML timelines. Try `tessera api "live dashboard"` for a rolling chart with a pinned inspector. Try `tessera api waterfall` for a static chart or `tessera api brush` for keyboard and pointer navigation.
+
+Run `tessera api "mobile page outline"` for a complete example, then `just check-example outline` to verify it. Use `tessera api Button.styles` to see a method signature or `tessera api` to list [available tasks](examples/README.md).
 
 See the [coding agent guide](AGENTS.md) for module choices, API searches and verification commands.
 

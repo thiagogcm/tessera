@@ -2,7 +2,7 @@
 
 Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. All styling APIs live in `dev.nthings.tessera.css` and produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
 
-Tip: run `just api <query>` (for example `just api "grid tracks"` or `just api "shadow token"`) to find typed setters and helpers before dropping down to `css(property, value)`.
+Run `tessera api <query>` (for example `tessera api NamedTracks` or `tessera api DesignToken.Shadow`) to find typed setters and helpers before dropping down to `css(property, value)`.
 
 ## Set a theme
 

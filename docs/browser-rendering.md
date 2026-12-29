@@ -32,7 +32,7 @@ just wasm-verify
 
 Open `/build/` for a dependency graph, an overview and a filtered timeline. `/build/static/`
 keeps all seven task details and their links available without starting Java.
-Try `just api brush` and [Linked visualizations](visualizations.md) for the shared API.
+Try `tessera api brush` and [Linked visualizations](visualizations.md) for the shared API.
 
 ### Explore a checkout trace
 
@@ -41,7 +41,7 @@ or `/waterfall/compare/` for two independent time windows on the same request. T
 one span on the page. The service links count calls in the whole trace by crossing service
 boundaries. Child spans overlap their parents, so durations do not add up to the request time.
 
-Start with `just api waterfall` for a portable build-task example. In the
+Start with `tessera api waterfall` for a portable build-task example. In the
 [checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)

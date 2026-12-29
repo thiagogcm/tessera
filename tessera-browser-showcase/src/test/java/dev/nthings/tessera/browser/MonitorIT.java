@@ -256,6 +256,36 @@ class MonitorIT {
     assertThat(page.locator(".inspection")).containsText("Pinned   /   " + latest[0]);
   }
 
+  @BothEngines
+  void clickingAGapClearsThePreviewAndAnExpiredPinKeepsItsOriginalReading(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    var from = second(session.field("Start").getAttribute("aria-valuetext"));
+    int gap = Math.floorMod(16 - from, 60);
+    var latest = heat.getAttribute("aria-valuenow");
+    int reported = gap > 4 ? gap - 2 : gap + 4;
+    heat.scrollIntoViewIfNeeded();
+    var box = heat.boundingBox();
+    page.mouse().move(box.x + box.width * reported / 59, box.y + 20);
+    assertThat(heat).hasAttribute("aria-valuenow", Integer.toString(reported));
+    page.mouse().click(box.x + Math.clamp(box.width * gap / 59, 1, box.width - 1), box.y + 20);
+    assertThat(heat).hasAttribute("aria-valuenow", latest);
+    assertThat(session.button("Pin peak")).isVisible();
+
+    heat.press("Home");
+    heat.press("Enter");
+    var detail = page.locator(".inspection");
+    assertThat(detail).containsText("Pinned");
+    var reading = detail.textContent().split("/", 2)[1];
+    session.button("Follow live").click();
+    assertThat(detail).containsText("outside retained history");
+    assertThat(detail).containsText(reading);
+    assertThat(session.button("Reveal pin")).hasCount(0);
+    assertThat(page.locator("svg .pin")).hasCount(0);
+  }
+
   private static int second(String clock) {
     var parts = clock.split(":");
     return 60 * Integer.parseInt(parts[0]) + Integer.parseInt(parts[1]);

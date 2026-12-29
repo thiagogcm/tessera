@@ -85,12 +85,8 @@ public final class TimeCursor {
               pending = surface;
               frame.submit(() -> {
                 pending = null;
-                services
-                    .svgPoint(surface, x, y)
-                    .flatMap(p -> plot.pick(p.x()))
-                    .ifPresentOrElse(
-                        sample -> show(root, surface, sample.time(), false),
-                        () -> leave(root, surface, false));
+                hover(
+                    root, surface, services.svgPoint(surface, x, y).flatMap(p -> plot.pick(p.x())));
               });
             })
         .on(
@@ -103,6 +99,10 @@ public final class TimeCursor {
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x()));
+              // A click can cancel the last queued move. Resolve the hover now, including a gap.
+              if (event.detail() != 0 && !event.pointerType().equals("touch")) {
+                hover(root, surface, picked);
+              }
               picked.ifPresent(sample -> root.update(() -> select.accept(sample)).run());
             })
         .on(
@@ -146,6 +146,11 @@ public final class TimeCursor {
                       leave(root, surface, false);
                       leave(root, surface, true);
                     })));
+  }
+
+  private void hover(BrowserRoot root, ElementRef surface, Optional<? extends Sample<?>> at) {
+    at.ifPresentOrElse(
+        sample -> show(root, surface, sample.time(), false), () -> leave(root, surface, false));
   }
 
   private void show(BrowserRoot root, ElementRef surface, long time, boolean fromKeyboard) {

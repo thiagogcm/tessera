@@ -73,8 +73,18 @@ final class ServiceChart {
     this.series = series;
     this.divisions = divisions;
     var times = series.window().ticks(divisions, ServiceFeed::clock);
-    var duration = new SeriesPlot<>(series, new LinearScale(0, 800), WIDTH, 192);
-    var volume = new SeriesPlot<>(series, new LinearScale(0, 240), WIDTH, 94);
+    var populated = series.filter(Report::hasMatches);
+    var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
+    // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
+    long busiest = series.samples().stream().mapToLong(s -> s.value().requests()).max().orElse(0);
+    int ceiling = 240;
+    for (int step : new int[] {4, 10, 20, 40, 80, 120}) {
+      if (busiest <= step) {
+        ceiling = step;
+        break;
+      }
+    }
+    var volume = new SeriesPlot<>(series, new LinearScale(0, ceiling), WIDTH, 94);
     var band = gradient(P95.color());
     latency =
         duration
@@ -91,7 +101,7 @@ final class ServiceChart {
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE, path -> animate(path, 2.3));
     distribution = new ServiceDistribution(series, divisions);
-    peak = series.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
+    peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
     var time = series.window();
     totals =
         row()
@@ -213,10 +223,10 @@ final class ServiceChart {
           tr(
               th(clock(sample.time())).attr("scope", "row"),
               td("" + data.requests()),
-              td("" + data.median()),
-              td("" + data.p95()),
+              td(data.hasMatches() ? "" + data.median() : "—"),
+              td(data.hasMatches() ? "" + data.p95() : "—"),
               td("" + data.failed()),
-              td("" + data.longest()));
+              td(data.hasMatches() ? "" + data.longest() : "—"));
       for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
         row.child(td(Long.toString(bucket.count())));
       }
@@ -224,7 +234,7 @@ final class ServiceChart {
     }
     return div(table(
                 caption(
-                    "Observed seconds, newest first. Durations are in milliseconds. The last columns count requests in each latency band."),
+                    "Observed seconds, newest first. Durations are in milliseconds. A dash means no matching requests. The last columns count requests in each latency band."),
                 thead(headers),
                 body)
             .inlineSize(pct(100))

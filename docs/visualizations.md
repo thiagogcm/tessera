@@ -127,16 +127,18 @@ The [build graph](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/
 
 ## Follow a live service
 
-Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) simulates one batch of requests per second. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The dashed line is the median and the solid line is p95. The shaded region spans the two. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
+Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) retains 60 seconds of simulated traffic. Each checkout has an ID, one responsible service, an outcome and a duration. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The dashed line is the median and the solid line is p95. The shaded region spans the two. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
 
 1. Choose **Pin peak** to inspect the second with the highest p95. The pin includes the slowest request in that second.
 2. Drag over the small latency overview. The preview follows the pointer until release. **Escape** cancels. The totals, line charts, heatmap and **View samples** now describe the same reported seconds. A selection containing only missing seconds shows no traffic or latency estimate.
 3. Move **Start** or **End** with the arrow keys, or select **15 s**. Use **Earlier** and **Later** to pan. Choose **Reveal pin** to return to a pinned time outside the visible range while it remains in the minute.
 4. Read **Request latency** across the row for a slow band. Its cells show request counts per second. The next column gives the exact count at the inspected time and **Range** counts the whole selection. Compare the bands with the last columns of **View samples**.
-5. Hover over any detail plot or focus it and use the arrow keys. The same time appears on all three plots. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
-6. On the overview, **Home** shows the full frozen minute. **Follow live** advances to the current minute. The inspector retains its pinned sample even after that sample leaves the history.
+5. Choose **Timeout** in **Error category**. Select the **≥700 ms** range bar with the pointer or Enter. The latency menu shows the same choice. Open **View checkouts** for the individual requests. Every listed request contributes exactly once to the traffic plot, percentile calculation and histogram.
+6. Choose **Inventory lookup** in **Service**. The payment timeouts disappear. Reported seconds now show zero requests and a dash for latency. **All** in **Service** restores the matching timeouts while keeping the duration and error filters. **Clear filters** retains the time range.
+7. Hover over any detail plot or focus it and use the arrow keys. The same time appears on all three plots. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
+8. On the overview, **Home** shows the full frozen minute. **Follow live** advances the window with the current filters. The inspector keeps the pinned reading after eviction. While the report remains available, **Reveal pin** restores the filters and brings its time back into view.
 
-The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from all reported requests in the selected interval. Its p50, p95 and p99 describe the pooled requests. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
+The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from matching requests in the selected interval. The small overview always shows all traffic so readers can move the range without losing context. Its p50, p95 and p99 describe the pooled requests. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
 
 ### Link a full overview and filtered details
 
@@ -203,6 +205,8 @@ reported seconds with zero matches. Keep those ticks on the traffic plot and hea
 fixed and a tick without a latency estimate breaks the line. The [portable consumer](../examples/static/example/Checkouts.java)
 shows the complete aggregation. Try `tessera api "cross filtering"` followed by
 `tessera examples check checkouts`.
+
+The [live filters](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFilters.java) rebuild the matching reports, menu counts and list of checkouts when the range or filters change. Opening a page of results pauses the feed. The cursor can then move without scanning every checkout. The [simulator](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFeed.java) caps each batch below 240 checkouts. A pin retains one selected report independently of the rolling minute.
 
 ### Count the requests inside a range
 

@@ -41,6 +41,7 @@ final class ServiceDemo {
   private final ServiceFeed feed = new ServiceFeed();
   private final SeriesView<Report> view = new SeriesView<>(feed.through(59));
   private final TimeCursor cursor = new TimeCursor();
+  private final ServiceFilters filters = new ServiceFilters(view, cursor);
   private final TimeBrush brush =
       TimeBrush.svg(
           WIDTH,
@@ -73,10 +74,11 @@ final class ServiceDemo {
     return demo.panel()
         .child(demo.title("Recorded minute"))
         .child(chart.totals)
+        .child(ServiceFilters.summary(data))
         .child(readout(latest.orElseThrow()))
         .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
         .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
-        .child(chart.distribution.panel(latest, demo.view.pinned(), svg -> svg))
+        .child(chart.distribution.panel(latest, demo.view.pinned(), svg -> svg, (_, bar) -> bar))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
         .child(chart.observations(true));
@@ -91,10 +93,10 @@ final class ServiceDemo {
 
   private LiveContent render(LiveContext context) {
     var root = context.root();
-    var data = view.visible();
+    var data = filters.visible();
     var active = cursor.current(data);
     var chart = chart(data);
-    var pinned = view.pinned();
+    var pinned = view.pinned().filter(_ -> filters.sameFilters());
     var tree =
         LiveElement.of(panel())
             .child(
@@ -120,9 +122,10 @@ final class ServiceDemo {
                                           root,
                                           surface,
                                           svg.cursor(Cursor.POINTER),
-                                          panel.plot(),
+                                          // Keep reported zeros reachable when latency has a gap.
+                                          chart.traffic.plot(),
                                           ServiceDemo::describe,
-                                          view::pin)));
+                                          filters::pin)));
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
@@ -133,6 +136,7 @@ final class ServiceDemo {
                       header,
                       navigation(action),
                       range(root, at),
+                      filters.controls(at, action),
                       chart.totals,
                       active.isPresent()
                           ? readout(active.orElseThrow())
@@ -150,12 +154,14 @@ final class ServiceDemo {
                                       svg.cursor(Cursor.POINTER),
                                       chart.distribution.heat,
                                       ServiceDistribution::describe,
-                                      column -> data.at(column.time()).ifPresent(view::pin)))),
+                                      column -> data.at(column.time()).ifPresent(filters::pin))),
+                          (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
                       small(
-                              "Move over any chart or use the arrow keys. Click or press Enter to pin a second.")
+                              "Use the pointer or arrows to inspect each second. Click or press Enter to pin it. Choose a range bar to filter by latency.")
                           .textColor(DIM),
                       note(),
+                      filters.checkouts(action),
                       at.place(
                           LiveElement.of(chart.observations(expanded).id(sampleList))
                               .on(
@@ -199,7 +205,7 @@ final class ServiceDemo {
                 .child(endpoint(at, "Start", TimeSlider.START))
                 .child(endpoint(at, "End", TimeSlider.END)),
             small(
-                    "Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
+                    "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
                 .textColor(DIM))
         .grid()
         .gap(px(8))
@@ -228,22 +234,27 @@ final class ServiceDemo {
       var title =
           expired
               ? "Pinned · outside retained history"
-              : outside ? "Pinned · outside this window" : "Pinned";
+              : !filters.sameFilters()
+                  ? "Pinned · different filters"
+                  : outside ? "Pinned · outside this window" : "Pinned";
       row.child(inspection(pin, title));
-      if (outside && !expired) {
+      if ((outside || !filters.sameFilters()) && !expired) {
         row.child(
             action.apply(
                 control("Reveal pin", false),
                 () -> {
-                  var latest = view.viewport();
-                  view.navigate(latest.centered(pin.time(), latest.window().duration()));
+                  filters.restorePin();
+                  if (outside) {
+                    var latest = view.viewport();
+                    view.navigate(latest.centered(pin.time(), latest.window().duration()));
+                  }
                 }));
       }
       row.child(action.apply(control("Clear pin", false), view::unpin));
     } else {
       chart.peak.ifPresent(peak ->
           row.child(inspection(peak, "Peak p95"))
-              .child(action.apply(control("Pin peak", false), () -> view.pin(peak))));
+              .child(action.apply(control("Pin peak", false), () -> filters.pin(peak))));
     }
     return row;
   }
@@ -253,6 +264,7 @@ final class ServiceDemo {
       view.pause();
     } else {
       view.update(feed.read());
+      filters.collapse();
       view.follow();
     }
   }
@@ -318,7 +330,7 @@ final class ServiceDemo {
     return row().child(zoom).child(pan);
   }
 
-  private static TagElement control(String text, boolean selected) {
+  static TagElement control(String text, boolean selected) {
     return button(text)
         .attr("type", "button")
         .fontInherit()
@@ -336,6 +348,9 @@ final class ServiceDemo {
   }
 
   private static String describe(Sample<Report> s) {
+    if (!s.value().hasMatches()) {
+      return clock(s.time()) + ", 0 requests, no matching latency";
+    }
     return clock(s.time())
         + ", p95 "
         + s.value().p95()
@@ -348,11 +363,21 @@ final class ServiceDemo {
 
   private static TagElement readout(Sample<Report> active) {
     var sample = active.value();
-    return row()
-        .attr("class", "reading")
-        .child(ServiceChart.label("SAMPLE   " + clock(active.time())).textColor(INK))
+    var reading =
+        row()
+            .attr("class", "reading")
+            .child(ServiceChart.label("SAMPLE   " + clock(active.time())).textColor(INK));
+    if (!sample.hasMatches()) {
+      return reading.child(small("No matching requests this second").textColor(DIM));
+    }
+    return reading
         .child(
-            small("Slowest   ·   " + sample.cause() + "   ·   " + sample.longest() + " ms")
+            small(
+                    "Slowest   ·   "
+                        + sample.slowest().service()
+                        + "   ·   "
+                        + sample.longest()
+                        + " ms")
                 .textColor(DIM))
         .child(
             small(sample.failed() == 1 ? "1 error" : sample.failed() + " errors")
@@ -361,13 +386,15 @@ final class ServiceDemo {
 
   private static TagElement inspection(Sample<Report> point, String mode) {
     var report = point.value();
+    var checkout = report.slowest();
     return div(
             ServiceChart.label(
                     mode + "   /   " + clock(point.time()) + "   /   p95 " + report.p95() + " ms")
                 .textColor(MINT),
             div(
-                    strong(report.cause() + " · " + report.longest() + " ms"),
-                    small("Slowest request").textColor(DIM))
+                    strong(checkout.service() + " · " + checkout.millis() + " ms"),
+                    small("Slowest request " + checkout.id() + " · " + checkout.result())
+                        .textColor(DIM))
                 .flex()
                 .itemsCenter()
                 .flexWrap()
@@ -381,7 +408,8 @@ final class ServiceDemo {
 
   private static TagElement note() {
     return small(
-            text("Gaps mark missing reports. The dashed line is the median. The band extends to "),
+            text(
+                "Traffic gaps mark missing reports. Latency also skips seconds without matches. The dashed line is the median. The band extends to "),
             span("p95")
                 .underline()
                 .tabIndex(0)

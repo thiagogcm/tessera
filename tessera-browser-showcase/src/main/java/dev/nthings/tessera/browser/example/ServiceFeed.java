@@ -3,12 +3,51 @@ package dev.nthings.tessera.browser.example;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.TimeSeries;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Random;
 
 /// Reproducible one-second request batches. The two missing reports in every minute are unknown,
 /// not idle periods. Reconstruct at most one minute when a hidden tab becomes visible again.
 final class ServiceFeed {
-  record Report(Distribution latency, int failed, String cause) {
+  private static final String PAYMENT = "Payment authorization";
+  private static final String OK = "No error";
+  private static final String TIMEOUT = "Timeout";
+  private static final String UNAVAILABLE = "Unavailable";
+  static final List<String> SERVICES = List.of(PAYMENT, "Inventory lookup", "Shipping rates");
+  static final List<String> RESULTS = List.of(OK, TIMEOUT, UNAVAILABLE);
+
+  /// One responsible service per simulated checkout, even when its trace would have several spans.
+  record Checkout(long second, int sequence, String service, String result, long millis) {
+    String id() {
+      return "C" + second + "-" + sequence;
+    }
+  }
+
+  record Report(List<Checkout> checkouts, Distribution latency, int failed) {
+    static Report summarize(List<Checkout> observations) {
+      var rows = List.copyOf(observations);
+      var times = new long[rows.size()];
+      int failed = 0;
+      for (int i = 0; i < times.length; i++) {
+        var row = rows.get(i);
+        times[i] = row.millis();
+        if (!row.result().equals(OK)) {
+          failed++;
+        }
+      }
+      return new Report(rows, Distribution.of(times), failed);
+    }
+
+    boolean hasMatches() {
+      return !checkouts.isEmpty();
+    }
+
+    Checkout slowest() {
+      return checkouts.stream().max(Comparator.comparingLong(Checkout::millis)).orElseThrow();
+    }
+
     long requests() {
       return latency.size();
     }
@@ -49,19 +88,17 @@ final class ServiceFeed {
     random.setSeed(7193L * tick + 451);
     int surge = Math.max(0, 6 - Math.abs(phase - 38));
     int count = 88 + (int) (20 * Math.sin(tick * .28)) + random.nextInt(38) + 14 * surge;
-    long[] times = new long[count];
-    int failures = 0;
+    var checkouts = new ArrayList<Checkout>(count);
     int jitter = random.nextInt(65);
     for (int i = 0; i < count; i++) {
       int normal = 34 + jitter + random.nextInt(80);
       int delay = random.nextInt(100) < 16 ? 75 + random.nextInt(45) + 83 * surge : 0;
-      times[i] = normal + delay;
-      if (times[i] > 600 || random.nextInt(180) == 0) {
-        failures++;
-      }
+      long millis = normal + delay;
+      String service = surge > 0 && delay > 0 ? PAYMENT : SERVICES.get(i % SERVICES.size());
+      String result = millis > 600 ? TIMEOUT : random.nextInt(180) == 0 ? UNAVAILABLE : OK;
+      checkouts.add(new Checkout(tick, i + 1, service, result, millis));
     }
-    return new Report(
-        Distribution.of(times), failures, surge > 0 ? "Payment authorization" : "Inventory lookup");
+    return Report.summarize(checkouts);
   }
 
   static String clock(long tick) {

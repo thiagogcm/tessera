@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.IntoElement;
@@ -15,6 +16,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.TimeHeatmap;
@@ -22,7 +24,9 @@ import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Each row reads across from activity over time to the inspected second and the interval total.
 final class ServiceDistribution {
@@ -37,17 +41,27 @@ final class ServiceDistribution {
           new Swatch(50, "50–99", GOLD),
           new Swatch(100, "100+", srgb(0xff9065)));
 
+  private static final long[] SPLITS = {100, 200, 300, 400, 500, 600, 700};
+  private static final List<Bucket> INTERVALS = Distribution.of().histogram(SPLITS);
+  static final List<String> BANDS = INTERVALS.stream().map(b -> b.label() + " ms").toList();
+
+  static String band(Checkout checkout) {
+    for (int i = 0; i < INTERVALS.size(); i++) {
+      if (INTERVALS.get(i).contains(checkout.millis())) {
+        return BANDS.get(i);
+      }
+    }
+    throw new AssertionError("Incomplete latency bands");
+  }
+
   final TimeHeatmap heat;
   private final PlotFrame frame;
   private final TagElement surface;
   private final TagElement heading;
-  private final TagElement histogram;
   private final TagElement key;
 
   ServiceDistribution(TimeSeries<Report> reports, int divisions) {
-    heat =
-        new TimeHeatmap(
-            reports.map(Report::latency), WIDTH, 192, 100, 200, 300, 400, 500, 600, 700);
+    heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, SPLITS);
     frame =
         heat.frame(heat.window().ticks(divisions <= 2 ? 1 : 4, ServiceFeed::clock), heat.ticks());
     surface =
@@ -64,7 +78,6 @@ final class ServiceDistribution {
       }
       heading.child(quantiles);
     }
-    histogram = column("Range", heat.histogram(), true);
     key = row().fontSize(px(12)).textColor(DIM);
     // Match the heatmap's SVG fills when forced colors replace HTML backgrounds.
     var legend = row().child(span("Requests per second"));
@@ -106,7 +119,8 @@ final class ServiceDistribution {
   TagElement panel(
       Optional<Sample<Report>> active,
       Optional<Sample<Report>> pinned,
-      Function<TagElement, IntoElement> bind) {
+      Function<TagElement, IntoElement> bind,
+      BiFunction<Bucket, TagElement, IntoElement> bar) {
     var card = box(heading).role(Role.GROUP).ariaLabel("Latency distribution").grid().gap(px(14));
     if (active.isEmpty()) {
       return card.child(small("No latency estimate is available.").textColor(DIM));
@@ -120,7 +134,10 @@ final class ServiceDistribution {
             .gap(px(6))
             .minInlineSize(zero());
     var columns =
-        div(scale, column(clock(second), current.value(), false), histogram)
+        div(
+                scale,
+                column(clock(second), current.value(), null),
+                column("Range", heat.histogram(), bar))
             .grid()
             .gridColumns(
                 TrackList.of(GridTrack.flexible(), px(38), fluid(px(52), pct(22), px(184))))
@@ -131,22 +148,25 @@ final class ServiceDistribution {
         .child(key)
         .child(
             small(
-                    "Range percentiles use every reported request. Counts for each second are in View samples.")
+                    "Percentiles use the matching requests across this range. See View samples for counts by second.")
                 .textColor(DIM));
   }
 
   // The row labels live on the SVG axis. Repeat them as definition terms for assistive technology.
-  private TagElement column(String title, List<Bucket> buckets, boolean bars) {
+  private TagElement column(
+      String title,
+      List<Bucket> buckets,
+      @Nullable BiFunction<Bucket, TagElement, IntoElement> bar) {
     var list =
         dl().m(zero())
             .grid()
             .gridRows(TrackList.equal(buckets.size()))
             .blockSize(px(heat.height()))
             .itemsCenter();
-    long peak = bars ? buckets.stream().mapToLong(Bucket::count).max().orElse(0) : 0;
+    long peak = bar != null ? buckets.stream().mapToLong(Bucket::count).max().orElse(0) : 0;
     for (var bucket : buckets.reversed()) {
-      var value = dd().m(zero()).relative();
-      if (bars && bucket.count() > 0) {
+      var value = span().block().relative();
+      if (bar != null && bucket.count() > 0) {
         value.child(
             Icon.svg(1, 1)
                 .attr("preserveAspectRatio", "none")
@@ -160,11 +180,13 @@ final class ServiceDistribution {
                 .live(s -> s.inlineSize(pct(100.0 * bucket.count() / peak))));
       }
       value.child(span(Long.toString(bucket.count())).relative().textColor(INK));
-      list.child(dt(bucket.label() + " ms").visuallyHidden()).child(value);
+      var name = bucket.label() + " ms";
+      list.child(dt(name).visuallyHidden())
+          .child(dd().m(zero()).child(bar == null ? value : bar.apply(bucket, value)));
     }
     return div(span(title), list)
         .role(Role.GROUP)
-        .ariaLabel(bars ? "Range histogram" : "Requests at " + title)
+        .ariaLabel(bar != null ? "Range histogram" : "Requests at " + title)
         .grid()
         .gap(px(6))
         .selfStart()

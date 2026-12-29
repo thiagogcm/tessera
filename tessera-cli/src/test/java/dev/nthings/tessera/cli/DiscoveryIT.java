@@ -20,17 +20,14 @@ class DiscoveryIT {
 
   @Test
   void findsJavaBeforeCheckoutAndAfterCompilationBreaks() throws Exception {
-    var data = example("live dashboard");
-    assertThat(data.get("java").getAsString())
-        .contains("class Monitor", "import dev.nthings.tessera.");
+    assertThat(example("live dashboard").get("name").getAsString()).isEqualTo("monitor");
     Files.writeString(directory.resolve("pom.xml"), "<project>");
     Files.writeString(directory.resolve("Broken.java"), "class Broken {");
     var fix =
         run(0, "diagnose", "[image-dimensions] page \"Gallery\" > <img>").getAsJsonObject("data");
     assertThat(fix.getAsJsonObject("rule").get("fix").getAsString())
         .contains(".dimensions(width, height)");
-    var sample = example("wrong part owner");
-    assertThat(sample.get("java").getAsString()).contains("ContentTabs.SELECTED_TAB");
+    assertThat(example("wrong part owner").get("name").getAsString()).isEqualTo("tabs");
   }
 
   @Test
@@ -129,12 +126,25 @@ class DiscoveryIT {
 
   @Test
   void followsTheRelevantTaskAndFindsTheArgumentsToConstructAPlot() throws Exception {
-    assertThat(example("tab navigation").get("java").getAsString()).contains("ContentTabs");
-    assertThat(example("accessible table").get("java").getAsString()).contains("caption(");
+    assertThat(example("tab navigation").get("name").getAsString()).isEqualTo("tabs");
+    var table = run(0, "api", "accessible table");
+    var report =
+        follow(table.getAsJsonArray("next").get(1).getAsJsonArray()).getAsJsonObject("data");
+    assertThat(report.getAsJsonArray("examples").get(0).getAsString()).isEqualTo("samples");
     var plot = run(0, "api", "SeriesPlot").getAsJsonObject("data");
     assertThat(plot.getAsJsonArray("items").get(0).getAsString())
         .contains("SeriesPlot(", "int width", "int height");
-    assertThat(example("TimeHeatmap.pick").get("java").getAsString()).contains("TimeHeatmap");
+    assertThat(example("TimeHeatmap.pick").get("name").getAsString()).isEqualTo("monitor");
+  }
+
+  @Test
+  void imageComponentsAndImageTokensHaveDistinctExamples() throws Exception {
+    assertThat(example("components.Image.of").get("name").getAsString()).isEqualTo("crop");
+    var token = run(0, "api", "DesignToken.Image").getAsJsonArray("next");
+    assertThat(token.asList())
+        .noneMatch(args ->
+            args.getAsJsonArray().asList().stream()
+                .anyMatch(arg -> arg.getAsString().equals("crop")));
   }
 
   @Test

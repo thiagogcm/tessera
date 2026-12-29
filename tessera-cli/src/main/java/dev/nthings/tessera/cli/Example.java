@@ -190,7 +190,14 @@ record Example(String example, String type, String words, String guidance) {
     var items = summaries();
     var text =
         items.stream()
-            .map(t -> t.name() + "  " + String.join(", ", t.types()) + "  " + t.guidance())
+            .map(t ->
+                t.name()
+                    + "  "
+                    + t.types().stream()
+                        .map(type -> type.substring(type.lastIndexOf('.') + 1))
+                        .collect(Collectors.joining(", "))
+                    + "  "
+                    + t.guidance())
             .collect(Collectors.joining("\n"));
     return Reply.ok(items, text);
   }

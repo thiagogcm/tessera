@@ -7,6 +7,7 @@ import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animation;
@@ -27,6 +28,7 @@ import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -42,7 +44,7 @@ final class ServiceChart {
   static final CssColor BLUE = srgb(0x7eb5ff);
   static final CssColor GOLD = srgb(0xffc879);
   static final CssColor RED = srgb(0xff9691);
-  private static final int WIDTH = 960;
+  static final int WIDTH = 960;
   private static final Animation ENTER =
       Animation.of(
           Keyframes.named("monitor-line")
@@ -62,7 +64,8 @@ final class ServiceChart {
   final SeriesChart<Report> latency;
   final SeriesChart<Report> traffic;
   private @Nullable IntoElement rows;
-  final Sample<Report> peak;
+  final Optional<Sample<Report>> peak;
+  final TagElement totals;
 
   ServiceChart(TimeSeries<Report> series, int divisions) {
     this.series = series;
@@ -85,8 +88,38 @@ final class ServiceChart {
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE, path -> animate(path, 2.3));
-    peak =
-        series.samples().stream().max(Comparator.comparingInt(s -> s.value().p95())).orElseThrow();
+    peak = series.samples().stream().max(Comparator.comparingInt(s -> s.value().p95()));
+    var time = series.window();
+    totals =
+        row()
+            .role(Role.GROUP)
+            .ariaLabel("Selected interval")
+            .child(strong(clock(time.start()) + " – " + clock(time.end())))
+            .child(
+                small(
+                        series.samples().size()
+                            + " of "
+                            + (time.duration() + 1)
+                            + " seconds reported")
+                    .textColor(DIM));
+    if (!series.samples().isEmpty()) {
+      int requests = 0;
+      int errors = 0;
+      for (var sample : series.samples()) {
+        requests += sample.value().requests();
+        errors += sample.value().failed();
+      }
+      totals.child(
+          strong(requests + " requests · " + errors + (errors == 1 ? " error" : " errors")));
+    }
+  }
+
+  static SeriesChart<Report> overview(TimeSeries<Report> data) {
+    var plot = new SeriesPlot<>(data, new LinearScale(0, 800), WIDTH, 58);
+    return plot.chart(
+            "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())
+        .layer(plot.area(P95, 0).fill(MINT).opacity(.12))
+        .line(P95);
   }
 
   boolean matches(TimeSeries<Report> data, int ticks) {

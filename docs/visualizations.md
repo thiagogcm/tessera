@@ -130,9 +130,41 @@ The [build graph](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/
 Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) simulates one batch of requests per second. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The dashed line is the median and the solid line is p95. The shaded region spans the two. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
 
 1. Choose **Pin peak** to inspect the second with the highest p95. The pin includes the slowest request in that second.
-2. Select **15 s** to zoom both plots. Use **Earlier** and **Later** to pan. A pin outside the window remains in the inspector.
-3. Follow a point with the pointer or focus a plot and use the arrow keys. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
-4. Choose **Follow live**. The charts return to the current minute. The inspector retains its pinned sample even after that sample leaves the history.
+2. Drag over the small latency overview. The preview follows the pointer until release. **Escape** cancels. The time interval, totals, both plots and **View samples** now describe the same reported seconds. An interval with only missing reports shows no traffic estimate.
+3. Move **Start** or **End** with the arrow keys, or select **15 s**. Use **Earlier** and **Later** to pan. Choose **Reveal pin** to return to a pinned time outside the visible range while it remains in the minute.
+4. Follow a point with the pointer or focus a detail plot and use the arrow keys. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
+5. On the overview, **Home** shows the full frozen minute. **Follow live** advances to the current minute. The inspector retains its pinned sample even after that sample leaves the history.
+
+### Link a full overview and filtered details
+
+Use one `SeriesView` for all the panels that describe the same observations. Prepare the overview
+from `view.overview()` and details from `view.visible()`. A brush or slider commits into that
+same view, so no panel has to forward events to another. The full domain keeps its coordinates
+while the selected interval changes.
+
+```java
+// Create once per host. A tap centers 15 one-second buckets.
+var brush = TimeBrush.svg(width, (_, point) -> {
+  var current = view.viewport();
+  long second = current.domain().timeAt(point.x() / width);
+  view.navigate(current.centered(second, 14));
+});
+
+// During rendering, use the same width as the brush.
+var full = new SeriesPlot<>(view.overview(), scale, width, 64);
+var chart = full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
+    .line(p95);
+var overview = brush.overview(root, chart, view, accent);
+var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, format);
+var end = TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, format);
+var reports = view.visible().samples();
+```
+
+Cache the overview by snapshot identity and detail geometry by visible slice and tick density.
+Keep recording as usual. Defer a rolling display refresh while `brush.dragging()` is true so
+the overview still describes the same time interval when the pointer is released. A cancelled
+gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
+shows the controls and refresh loop together.
 
 ### Choose the clock and the aggregation
 

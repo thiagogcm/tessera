@@ -3,13 +3,18 @@ package dev.nthings.tessera.browser;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.CustomProperty;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.TouchAction;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalPlot;
+import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.TimeNavigation;
 import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
@@ -60,6 +65,12 @@ public final class TimeBrush {
     this.pick = pick;
   }
 
+  /// Keep the overview's domain fixed while the pointer owns a drag. A live display can defer
+  /// advancing its rolling window until release or cancellation, while recording continues.
+  public boolean dragging() {
+    return drag != null;
+  }
+
   /// The surface's bounding rectangle spans the domain and receives the preview properties.
   public static TimeBrush html() {
     return new TimeBrush(0, (_, _) -> {});
@@ -101,6 +112,37 @@ public final class TimeBrush {
         .insetBlockEnd(CssLength.zero())
         .insetInlineStart(CssLength.pct(100).times(CssNumber.property(START)))
         .inlineSize(CssLength.pct(100).times(CssNumber.property(WIDTH)));
+  }
+
+  /// Show the full series with the current interval outlined and a translucent drag preview. Keep
+  /// the chart prepared from [dev.nthings.tessera.visualization.SeriesView#overview], and render
+  /// all linked details from its visible slice. For custom layers use [#bind] directly.
+  public LiveContent overview(
+      BrowserRoot root, SeriesChart<?> chart, TimeNavigation navigation, CssColor accent) {
+    var plot = chart.plot();
+    var viewport = navigation.viewport();
+    if (Double.compare(svgWidth, plot.width()) != 0 || !plot.window().equals(viewport.domain())) {
+      throw new IllegalArgumentException("Use the full time domain and the brush's SVG width");
+    }
+    var selection =
+        plot.range(viewport.window())
+            .orElseThrow()
+            .fill(accent)
+            .attr("fill-opacity", ".18")
+            .stroke(accent)
+            .strokeWidth(CssLength.px(2))
+            .nonScalingStroke();
+    return Live.compose(at ->
+        chart.layout(
+            Optional.empty(),
+            svg -> {
+              svg.cursor(Cursor.GRAB)
+                  .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(CssLength.px(2), accent)))
+                  .child(selection);
+              return Elements.div(
+                      at.place(bind(root, svg, navigation)), overlay().bg(accent).opacity(.3))
+                  .relative();
+            }));
   }
 
   /// Installs pointer capture, cancellation and navigation. Changes and taps invalidate the root. A

@@ -147,9 +147,7 @@ final class Lookup {
     var items = all.subList(offset, limit);
     var header = owner.isEmpty() ? "" : "import " + owner + ";\nrequires " + module + ";\n";
     var tasks =
-        Example.summaries().stream()
-            .filter(t -> t.types().stream().anyMatch(type -> owner.endsWith("." + type)))
-            .toList();
+        Example.summaries().stream().filter(t -> t.types().contains(owner)).limit(3).toList();
     String guidance = tasks.size() == 1 ? tasks.getFirst().guidance() : "";
     var reply =
         Reply.ok(

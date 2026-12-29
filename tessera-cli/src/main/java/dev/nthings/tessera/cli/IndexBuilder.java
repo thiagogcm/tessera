@@ -145,13 +145,23 @@ public final class IndexBuilder {
     var imported = java.util.regex.Pattern.compile("(?m)^import ([\\w.]+);");
     for (var task : Example.TASKS) {
       var names = new java.util.LinkedHashSet<String>();
-      names.add(task.type());
       var imports = imported.matcher(Files.readString(output.resolve(task.path())));
       while (imports.find()) {
-        var type = types.get(imports.group(1));
-        if (type != null) {
-          names.add(type.getSimpleName().toString());
+        var name = imports.group(1);
+        if (types.containsKey(name)) {
+          names.add(name);
         }
+      }
+      // A type inferred from a fluent call may have no import. Use its short name only
+      // when the public API has exactly one matching owner.
+      String suffix = "." + task.type();
+      if (names.stream().noneMatch(name -> name.endsWith(suffix))) {
+        var candidates = types.keySet().stream().filter(name -> name.endsWith(suffix)).toList();
+        if (candidates.size() != 1) {
+          throw new IllegalStateException(
+              "Import the intended " + task.type() + " in " + task.path());
+        }
+        names.addFirst(candidates.getFirst());
       }
       examples.add(
           new Example.Summary(task.name(), List.copyOf(names), task.guidance(), task.group()));

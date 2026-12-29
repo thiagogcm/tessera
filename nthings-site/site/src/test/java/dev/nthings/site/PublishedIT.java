@@ -286,7 +286,7 @@ class PublishedIT {
     page.getByText("A health probe", exact).dispatchEvent("click");
     assertThat(page.locator(".waterfall button")).hasCount(1);
     mouse.up();
-    assertThat(page.locator(".plot [id$=preview]")).hasCSS("--brush-width", "0");
+    assertThat(page.locator(".plot svg + [aria-hidden=true]")).not().isVisible();
     assertThat(start).hasValue("0");
     page.setViewportSize(1440, 900);
     inspectCheckouts(page);
@@ -313,9 +313,17 @@ class PublishedIT {
     latency.press("Home");
     assertThat(latency).hasAttribute("aria-valuetext", first);
     assertThat(rate).hasAttribute("aria-valuetext", first);
+    assertThat(times.last()).hasAttribute("aria-current", "true");
+    assertThat(history.locator("[role=tooltip]:visible")).containsText(times.last().textContent());
     rate.press("End");
     assertThat(latency).hasAttribute("aria-valuetext", last);
     assertThat(rate).hasAttribute("aria-valuetext", last);
+    times.first().press("End");
+    assertThat(times.last()).isFocused();
+    assertThat(rate).hasAttribute("aria-valuetext", first);
+    times.last().press("Home");
+    assertThat(times.first()).isFocused();
+    assertThat(latency).hasAttribute("aria-valuetext", last);
     page.getByText("Open slowest checkout", exact).click();
     assertThat(page.locator(".trace")).isFocused();
     assertThat(page.locator(".trace h3")).hasText("POST /checkout");
@@ -323,6 +331,34 @@ class PublishedIT {
     page.getByText("15 seconds", exact).click();
     assertThat(latency).hasAttribute("aria-valuemax", "14");
     assertThat(rate).hasAttribute("aria-valuemax", "14");
+    assertThat(history).containsText("Previous period");
+    assertThat(history).containsText("p95");
+    var from = history.locator("input[aria-label='From UTC']");
+    from.press("ArrowLeft");
+    assertThat(rate).hasAttribute("aria-valuemax", "15");
+    assertThat(latency).hasAttribute("aria-valuemax", "15");
+    var overview = history.locator("svg[aria-label='Checkout range']");
+    overview.press("Home");
+    assertThat(rate).hasAttribute("aria-valuemax", "59");
+    assertThat(history).not().containsText("Previous period");
+    // Include the newest checkout, then open it from the table on a narrow display.
+    page.setViewportSize(390, 844);
+    overview.scrollIntoViewIfNeeded();
+    var box = overview.boundingBox();
+    var mouse = page.mouse();
+    mouse.move(box.x + box.width * .7, box.y + 12);
+    mouse.down();
+    mouse.move(box.x + box.width + 5, box.y + 12);
+    mouse.up();
+    assertThat(history).containsText("Previous period");
+    assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+    times.first().click();
+    assertThat(page.locator(".trace")).isFocused();
+    assertThat(page.locator(".trace h3")).hasText("POST /checkout");
+    assertThat(rate).hasAttribute("aria-valuetext", last);
+    rate.press("Enter");
+    assertThat(page.locator(".trace")).isFocused();
+    page.setViewportSize(1440, 900);
     page.getByText("Hide samples", exact).click();
     page.getByText("Follow latest", exact).click();
     assertThat(latency).hasAttribute("aria-valuemax", "59");
@@ -331,7 +367,12 @@ class PublishedIT {
 
   private static void awaitBrushPreview(Page page) {
     page.waitForFunction(
-        "() => document.querySelector('.plot [id$=preview]').style.getPropertyValue('--brush-width') > 0.4");
+        """
+        () => {
+          const ruler = document.querySelector('.plot svg');
+          return ruler.nextElementSibling.getBoundingClientRect().width > ruler.getBoundingClientRect().width * .4;
+        }
+        """);
   }
 
   private static void checkSchemeTransition(Page page) {

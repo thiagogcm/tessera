@@ -551,7 +551,6 @@ public final class OtlpBench {
                           s ->
                               s.gridColumn(GridPlacement.between(1, -1))
                                   .gridRow(GridPlacement.at(2)))
-                      .select(":scope .scale > :nth-child(even):not(:last-child)", s -> s.hidden())
                       .select(":scope .histogram", s -> s.minInlineSize(rem(3)).gap(px(1)))
                       .select(":scope .histogram > span", s -> s.inlineSize(px(4))));
     }

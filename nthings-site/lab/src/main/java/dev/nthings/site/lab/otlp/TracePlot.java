@@ -11,7 +11,6 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
 import dev.nthings.tessera.browser.*;
-import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
@@ -23,12 +22,11 @@ import org.jspecify.annotations.Nullable;
 /// window and retain the actual durations even for spans beyond its edges.
 final class TracePlot {
   final TraceIndex index;
-  private final ElementRef ruler = ElementRef.scoped("ruler");
   private final ElementRef instructions = ElementRef.scoped("trace-keys");
   private final LinkedSelection<Interval<Row>> selection;
   private final IntervalPlot<Row> plot;
   private final TimeBrush brush;
-  private TimeViewport viewport;
+  private final TimeNavigation range;
   private @Nullable Inspection inspection;
 
   private record Inspection(
@@ -48,14 +46,9 @@ final class TracePlot {
   TracePlot(TraceIndex index) {
     this.index = index;
     selection = new LinkedSelection<>(index.series.rows().getFirst());
-    viewport = TimeViewport.full(index.full);
+    range = TimeNavigation.full(index.full);
     plot = new IntervalPlot<>(index.series, index.full, 1000, 8);
-    brush =
-        TimeBrush.svg(
-            ruler,
-            plot.width(),
-            ElementRef.scoped("preview"),
-            (_, point) -> plot.pick(point.x(), point.y()).ifPresent(selection::select));
+    brush = TimeBrush.svg(plot, (_, row) -> selection.select(row));
   }
 
   Interval<Row> selected() {
@@ -83,7 +76,7 @@ final class TracePlot {
     }
     if (live) {
       var parent = index.parent(selected());
-      var outside = viewport.window().clip(selected()).isEmpty();
+      var outside = range.viewport().window().clip(selected()).isEmpty();
       if (parent.isPresent() || outside) {
         var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
         parent.ifPresent(row ->
@@ -152,37 +145,23 @@ final class TracePlot {
     var live = wiring != Wiring.INERT;
     var svg =
         plot.svg("Full trace overview")
-            .id(ruler)
             .block()
             .inlineSize(pct(100))
             .blockSize(rem(4))
             .bg(Look.PACKAGE);
     if (live) {
-      svg.tabIndex(0)
-          .ariaDescribedBy(instructions)
+      svg.ariaDescribedBy(instructions)
           .cursor(Cursor.GRAB)
-          .touchAction(TouchAction.PAN_Y_PINCH_ZOOM)
           .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)));
     }
     var full = index.full;
-    var window = viewport.window();
-    var left = full.fraction(window.start());
-    var right = full.fraction(window.end());
-    svg.child(
-        Icon.rect(left * plot.width(), 0, (right - left) * plot.width(), plot.height(), 0)
-            .fill(Look.GRID));
-    var axis = small().attr("class", "scale").relative().block().blockSize(rem(1.5)).tabularNums();
-    for (var tick : full.ticks(4, TracePlot::at)) {
-      var x = tick.position();
-      var label =
-          span(tick.label())
-              .absolute()
-              .whiteSpace(WhiteSpace.NOWRAP)
-              .transform(Transform.translateX(pct(x == 0 ? 0 : x == 1 ? -100 : -50)))
-              .live(s -> s.insetInlineStart(pct(100 * x)));
-      axis.child(label);
-      if (x > 0 && x < 1) {
-        svg.child(Icon.rect(x * plot.width(), 0, 1, plot.height(), 0).fill(Look.PACKAGE_EDGE));
+    var window = range.viewport().window();
+    svg.child(plot.range(window).orElseThrow().fill(Look.GRID));
+    var ticks = full.ticks(4, TracePlot::at);
+    var axis = PlotFrame.labels(ticks).fontSize(rem(.875)).tabularNums();
+    for (var tick : ticks) {
+      if (tick.position() > 0 && tick.position() < 1) {
+        svg.child(plot.rule(tick.value()).stroke(Look.PACKAGE_EDGE));
       }
     }
     for (var bar : plot.bars()) {
@@ -203,11 +182,7 @@ final class TracePlot {
       }
       svg.child(mark);
     }
-    var surface =
-        wiring.enhance(
-            svg,
-            (root, tag) ->
-                brush.bind(root, LiveElement.of(tag), viewport, next -> viewport = next));
+    var surface = wiring.enhance(svg, (root, tag) -> brush.bind(root, tag, range));
     var frame = div(surface).relative().border(Border.hairline(Look.PACKAGE_EDGE));
     if (live) {
       frame.child(brush.overlay().bg(Look.SIGNAL).opacity(.65));
@@ -223,14 +198,17 @@ final class TracePlot {
     }
     return div(
             div(
-                    endpoint(wiring, "Start", TimeSlider.START, viewport.window().start()),
-                    endpoint(wiring, "End", TimeSlider.END, viewport.window().end()))
+                    endpoint(wiring, "Start", TimeSlider.START, range.viewport().window().start()),
+                    endpoint(wiring, "End", TimeSlider.END, range.viewport().window().end()))
                 .grid()
                 .gridColumns(TrackList.equal(2))
                 .gap(rem(1)),
             div(
-                    wiring.button(zoom, () -> viewport = viewport.brush(item.start(), item.end())),
-                    wiring.button(choice("Reset range"), () -> viewport = viewport.reset()),
+                    wiring.button(
+                        zoom,
+                        () -> range.navigate(range.viewport().brush(item.start(), item.end()))),
+                    wiring.button(
+                        choice("Reset range"), () -> range.navigate(range.viewport().reset())),
                     small("Tap a span · Drag to zoom · Escape cancels")
                         .textColor(Tokens.TEXT_MUTED))
                 .flex()
@@ -254,8 +232,7 @@ final class TracePlot {
             .accentColor(Look.TRACE);
     return label(
             small(name + " · " + at(value)),
-            wiring.enhance(
-                field, (_, tag) -> end.bind(tag, viewport, TracePlot::at, next -> viewport = next)))
+            wiring.enhance(field, (_, tag) -> end.bind(tag, range, TracePlot::at)))
         .minInlineSize(zero())
         .tabularNums();
   }
@@ -269,7 +246,8 @@ final class TracePlot {
     var span = row.span();
     var failed = span.status().code() == Span.Status.Code.ERROR;
     var track = span().attr("class", "track").ariaHidden(true).bg(Look.GRID);
-    viewport
+    range
+        .viewport()
         .window()
         .clip(item)
         .ifPresent(mark ->

@@ -61,6 +61,8 @@ class StationTest {
     assertThat(report.requests()).isEqualTo(3);
     assertThat(report.errors()).isOne();
     assertThat(report.peakMillis()).isGreaterThan(report.meanMillis());
+    assertThat(report.latency().percentile(50).orElseThrow()).isLessThan(1000);
+    assertThat(report.latency().percentile(95)).hasValue(report.slowest().duration().toMillis());
     assertThat(report.slowest().id()).isEqualTo(slow);
     assertThat(report.slowest().received()).isNotNull();
     assertThat(station.lastKnown(pending)).isSameAs(report.slowest());
@@ -73,6 +75,7 @@ class StationTest {
     var retained = later.samples().getFirst().value();
     assertThat(retained.requests()).isEqualTo(203);
     assertThat(retained.errors()).isOne();
+    assertThat(retained.latency().percentile(95).orElseThrow()).isLessThan(1000);
     assertThat(retained.slowest()).isSameAs(report.slowest());
     assertThat(station.lastKnown(pending)).isSameAs(retained.slowest());
     assertThat(pending.received()).isNull();

@@ -291,9 +291,7 @@ final class Station {
     }
     long tick = TimeUnit.NANOSECONDS.toSeconds(example.root().endEpochNanos());
     return retired
-        .snapshot(tick)
-        .nearest(tick)
-        .filter(sample -> sample.time() == tick)
+        .at(tick)
         .map(sample -> sample.value().slowest())
         .filter(journey -> journey.id().equals(example.id()))
         .orElse(example);

@@ -82,6 +82,18 @@ jobs:
           tessera-cli/target/tessera/bin/tessera build
           tessera-cli/target/tessera/bin/tessera guide
 
+      - name: Read the installed preview URL and fetch a tracked page
+        shell: bash
+        run: |
+          coproc SERVER { exec tessera-cli/target/tessera/bin/tessera --json serve --port 0; }
+          pid=$SERVER_PID
+          trap 'kill "$pid" || true' EXIT
+          read -r -t 240 ready <&"${SERVER[0]}"
+          url=$(jq -er 'select(.data.event == "ready") | .data.url' <<<"$ready")
+          curl -fsS "$url/navigation/" > "$RUNNER_TEMP/navigation.html"
+          grep -Eq 'data-src="[^"]+\.java:[0-9]+' "$RUNNER_TEMP/navigation.html"
+          grep -q '/_tessera/live.js' "$RUNNER_TEMP/navigation.html"
+
   wasm:
     name: Verify Wasm (GraalVM Web Image)
     runs-on: ubuntu-latest

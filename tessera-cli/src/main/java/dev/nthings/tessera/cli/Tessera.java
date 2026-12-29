@@ -4,6 +4,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.tools.ToolProvider;
 import org.aesh.command.AeshCommandRuntimeBuilder;
 import org.aesh.command.CommandDefinition;
@@ -28,6 +29,7 @@ import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
       Tessera.Diagnose.class,
       ProjectCommands.Build.class,
       Tessera.Guide.class,
+      Serve.class,
       ProjectCommands.Routes.class,
       ProjectCommands.Explain.class,
       ProjectCommands.Styles.class,
@@ -41,20 +43,33 @@ public final class Tessera extends Action {
   @Option(
       name = "json",
       hasValue = false,
-      description = "Write one versioned JSON response to stdout")
+      description = "Write versioned JSON to stdout, one event per line for serve")
   private boolean json;
+
+  static final ScopedValue<Consumer<Reply>> EVENTS = ScopedValue.newInstance();
 
   public static void main(String... args) {
     var cli = new Tessera();
-    var result = cli.invoke(args);
+    var result =
+        ScopedValue.where(EVENTS, event -> write(event, cli.json || machineMode(args)))
+            .call(() -> cli.invoke(args));
     // A parser failure can happen before Aesh populates the root options.
-    if (cli.json || args.length > 0 && args[0].equals("--json")) {
+    write(result, cli.json || machineMode(args));
+    System.exit(result.exit());
+  }
+
+  private static boolean machineMode(String[] args) {
+    return args.length > 0 && args[0].equals("--json");
+  }
+
+  private static void write(Reply result, boolean machine) {
+    if (machine) {
       System.out.writeBytes(
           (result.json() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      System.out.flush();
     } else {
       (result.exit() == 0 ? System.out : System.err).println(result.human());
     }
-    System.exit(result.exit());
   }
 
   private Reply invoke(String[] args) {

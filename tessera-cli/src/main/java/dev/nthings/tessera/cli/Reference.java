@@ -98,6 +98,10 @@ final class Reference {
       effects = new ArrayList<>(effects);
       effects.add("publish-directory");
     }
+    if (type == Serve.class) {
+      effects = new ArrayList<>(effects);
+      effects.addAll(List.of("listen-loopback", "watch-by-default", "stream-events"));
+    }
     entries.add(new Entry(path, definition.description(), inputs, effects));
     for (Class<?> child : definition.groupCommands()) {
       collect(child, path, entries);
@@ -126,10 +130,12 @@ final class Reference {
 
           Use guide to publish the bundled two-page example offline. Use build for an application.
           Both publish into a dedicated directory and replace its previous Tessera output.
-          Only use build, routes, explain and styles on a trusted project with permission to run its code.
+          Only use serve, build, routes, explain and styles on a trusted project with permission to run its code.
           They launch Maven and a separate JVM. Use --resolve only to allow dependency downloads.
 
-          Read one JSON document from stdout. On success use data and next. On failure use
+          For serve, read newline-delimited events until you stop the process.
+          For finite commands read one JSON document from stdout. On success use data and next.
+          On failure use
           error.code and error.next. Follow a suggested argument array directly without a shell.
           Resolve an ambiguous owner by the application's imports. Never guess between matches.
           """;

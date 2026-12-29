@@ -57,6 +57,21 @@ tessera --json build --project "/work/Another site" --output target/public
 
 Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
 
+## Preview and recover from an edit
+
+```sh
+tessera serve --resolve
+tessera --json serve --port 0
+tessera serve --watch content
+tessera serve --no-watch --port 8081
+```
+
+The loopback server uses port 8080 by default. Port 0 requests a free port. It preserves response headers, redirects, assets and custom 404 pages. It includes source locations for inspection. Stop with Ctrl+C.
+
+By default, edits under the site module's `src/main` trigger a new Maven build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
+
+In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A rebuild error uses `error.code` equal to `preview.rebuild` and leaves the process running. An initial failure exits with an error.
+
 ## Inspect a trusted Maven site
 
 Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.
@@ -110,7 +125,7 @@ tessera --json diagnose '[duplicate-id]'
 tessera skill
 ```
 
-Put `--json` before the command. Read a single UTF-8 JSON document on stdout, including on a usage error. Use `v` for the response format, `version` for the library release and `revision` for the source snapshot. Read `data` and optional follow-ups in `next` on success. On failure read `error.code`, `error.message` and `error.next`. Each suggestion is a complete argument array. Pass the chosen array directly to a process API. The CLI never expands argument files.
+Put `--json` before the command. For finite commands, read a single UTF-8 JSON document on stdout, including on a usage error. Use `v` for the response format, `version` for the library release and `revision` for the source snapshot. Read `data` and optional follow-ups in `next` on success. On failure read `error.code`, `error.message` and `error.next`. Each suggestion is a complete argument array. Pass the chosen array directly to a process API. The CLI never expands argument files.
 
 | Exit | Meaning |
 | --- | --- |

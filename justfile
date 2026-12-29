@@ -2,7 +2,6 @@
 #
 # Quick start:  just            (list recipes)
 #               just verify     (unit tests + browser E2E + quality gates)
-#               just demo       (serve multi-page showcase site at http://localhost:8080)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -33,11 +32,6 @@ wasm:
 [group('test')]
 wasm-verify:
     {{mvn}} -Pwasm -pl tessera-browser-showcase -am verify
-
-# Build and serve the multi-page showcase site over HTTP for live browser/DevTools evaluation.
-[group('build')]
-demo port="8080":
-    {{mvn}} -q compile exec:java -Dexec.args="--output {{justfile_directory()}}/target/site --sources --serve {{port}}"
 
 # Inspect one element. Compare comma-separated viewport widths in a fresh browser.
 [group('build')]

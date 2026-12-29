@@ -356,7 +356,7 @@ Keep a shared `TimeCursor` for the whole dashboard. A table control can move the
 position with `cursor.seek(sample.time())` inside a root update. Move focus separately with
 `root.services().focus(surface)` when the control promises to take the user to a plot. Moving
 or clearing the cursor leaves `SeriesView.pinned()` alone. Use `cursor.position(series)`
-to choose the one table row in the tab order. A pointer can change `cursor.preview(series)`
+for the tab stop and any actionable controls. It follows the latest report until activation. Click, touch and Enter commit the time before invoking the selector. The slider exposes this navigation target even during hover. A pointer can change `cursor.preview(series)`
 without moving that tab stop. Use `cursor.current(series)` when the latest report is a useful default.
 
 Within `chart.layout(active, svg -> …)`, place the time anchor and bound surface together.

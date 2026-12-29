@@ -18,11 +18,12 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cursor crosshair keyboard accessible seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
-              "Share a SeriesView and a TimeCursor across plots. Use Distribution for exact"
-                  + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
-                  + " TimeCursor.seek(time) moves the keyboard target in the series time units"
-                  + " without moving focus or pinning. Use cursor.link for an anchored tooltip."),
+              "monitor live dashboard streaming stream rolling series cadence regular cursor crosshair keyboard accessible seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "Create a SeriesView with data.regular(step).view(). Use 1000 for one-second"
+                  + " reports timestamped in milliseconds. Share a TimeCursor across plots."
+                  + " TimeCursor.seek(time) sets the keyboard target in the series time units"
+                  + " without moving focus or pinning. Use cursor.link for an anchored tooltip."
+                  + " Pass view.visible() to TimeHeatmap for counts and a range histogram."),
           new Example(
               "Comparison",
               "SeriesChart",

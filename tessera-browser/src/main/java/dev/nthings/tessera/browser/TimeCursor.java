@@ -15,8 +15,11 @@ import org.jspecify.annotations.Nullable;
 /// each surface with its own stable ref. Hover and arrows preview, click or Enter selects. The
 /// application owns the pinned sample and can retain it after the series rolls over.
 public final class TimeCursor {
-  private @Nullable ElementRef owner;
-  private long tick;
+  private record Position(ElementRef source, long tick) {}
+
+  private @Nullable Position keyboard;
+  private @Nullable Position pointer;
+  private boolean keyboardLast;
   private @Nullable ElementRef pending;
   private BrowserServices.@Nullable PreviewFrame frame;
 
@@ -24,17 +27,23 @@ public final class TimeCursor {
 
   /// Never silently move a preview to a different observation when its tick expires.
   public <T> Optional<Sample<T>> preview(TimeSeries<T> series) {
-    return owner == null ? Optional.empty() : series.nearest(tick).filter(s -> s.time() == tick);
+    var active = active();
+    return active == null ? Optional.empty() : series.at(active.tick());
   }
 
-  private <T> Sample<T> current(TimeSeries<T> series) {
-    return preview(series).orElse(series.samples().getLast());
+  /// Use this for a readout that follows the newest observation when no preview is available.
+  public <T> Optional<Sample<T>> current(TimeSeries<T> series) {
+    return preview(series).or(series::latest);
+  }
+
+  private @Nullable Position active() {
+    return keyboard != null && (keyboardLast || pointer == null) ? keyboard : pointer;
   }
 
   /// Clear on navigation or when replacing the dataset.
   public void clear() {
     cancel();
-    owner = null;
+    keyboard = pointer = null;
   }
 
   /// Bind a labelled SVG, with an accessible value for each observation. Crossing several samples
@@ -51,7 +60,7 @@ public final class TimeCursor {
     if (series.samples().isEmpty()) {
       return LiveElement.of(element.role(Role.IMG));
     }
-    var displayed = current(series);
+    var displayed = current(series).orElseThrow();
     var window = series.window();
     element
         .role(Role.SLIDER)
@@ -79,7 +88,7 @@ public final class TimeCursor {
                 services
                     .svgPoint(surface, x, y)
                     .flatMap(p -> plot.pick(p.x()))
-                    .ifPresent(sample -> show(root, surface, sample.time()));
+                    .ifPresent(sample -> show(root, surface, sample.time(), false));
               });
             })
         .on(
@@ -88,7 +97,7 @@ public final class TimeCursor {
               cancel();
               var picked =
                   event.detail() == 0
-                      ? Optional.of(current(series))
+                      ? current(series)
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
                           .flatMap(p -> plot.pick(p.x()));
@@ -101,17 +110,22 @@ public final class TimeCursor {
                 return;
               }
               // Input changes the cursor synchronously. Several keys can precede the next render.
-              var current = current(series);
+              var current = current(series).orElseThrow();
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->
-                    show(root, surface, series.step(current.time(), -1).orElse(current).time());
+                    show(
+                        root,
+                        surface,
+                        series.step(current.time(), -1).orElse(current).time(),
+                        true);
                 case "ArrowRight", "ArrowUp" ->
-                    show(root, surface, series.step(current.time(), 1).orElse(current).time());
-                case "Home" -> show(root, surface, samples.getFirst().time());
-                case "End" -> show(root, surface, samples.getLast().time());
+                    show(
+                        root, surface, series.step(current.time(), 1).orElse(current).time(), true);
+                case "Home" -> show(root, surface, samples.getFirst().time(), true);
+                case "End" -> show(root, surface, samples.getLast().time(), true);
                 case "Enter", " " -> root.update(() -> select.accept(current)).run();
-                case "Escape" -> leave(root, surface);
+                case "Escape" -> root.update(this::clear).run();
                 default -> {
                   return;
                 }
@@ -119,31 +133,30 @@ public final class TimeCursor {
               cancel();
               event.preventDefault();
             })
-        .on(Events.POINTERLEAVE, _ -> leave(root, surface))
-        .on(Events.POINTERCANCEL, _ -> leave(root, surface))
-        .on(Events.BLUR, _ -> leave(root, surface))
+        .on(Events.POINTERLEAVE, _ -> leave(root, surface, false))
+        .on(Events.POINTERCANCEL, _ -> leave(root, surface, false))
+        .on(Events.BLUR, _ -> leave(root, surface, true))
         .child(
             Live.effect(
                 "time-cursor",
                 lifetime ->
                     lifetime.onDispose(() -> {
-                      if (pending == surface) {
-                        cancel();
-                      }
-                      if (owner == surface) {
-                        owner = null;
-                      }
+                      leave(root, surface, false);
+                      leave(root, surface, true);
                     })));
   }
 
-  private void show(BrowserRoot root, ElementRef surface, long time) {
-    if (owner != surface || tick != time) {
-      root.update(
-              () -> {
-                owner = surface;
-                tick = time;
-              })
-          .run();
+  private void show(BrowserRoot root, ElementRef surface, long time, boolean fromKeyboard) {
+    var previous = active();
+    var at = new Position(surface, time);
+    if (fromKeyboard) {
+      keyboard = at;
+    } else {
+      pointer = at;
+    }
+    keyboardLast = fromKeyboard;
+    if (previous == null || previous.tick() != time) {
+      root.invalidate();
     }
   }
 
@@ -154,12 +167,22 @@ public final class TimeCursor {
     }
   }
 
-  private void leave(BrowserRoot root, ElementRef surface) {
-    if (pending == surface) {
-      cancel();
+  private void leave(BrowserRoot root, ElementRef surface, boolean fromKeyboard) {
+    var previous = active();
+    if (fromKeyboard) {
+      if (keyboard != null && keyboard.source() == surface) {
+        keyboard = null;
+      }
+    } else {
+      if (pending == surface) {
+        cancel();
+      }
+      if (pointer != null && pointer.source() == surface) {
+        pointer = null;
+      }
     }
-    if (owner == surface) {
-      root.update(() -> owner = null).run();
+    if (previous != active()) {
+      root.invalidate();
     }
   }
 }

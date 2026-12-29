@@ -61,8 +61,7 @@ public class Comparison {
     var html = Compiler.forPage().compile(PageDocument.of("Checkout traffic", body)).html();
     assert html.contains("4 s · no report · change unknown · previous 0 s · 85 req/s");
     assert html.contains("5 s · 140 req/s · change 30 req/s");
-    assert html.contains("6 s · 155 req/s · change unknown");
-    assert html.contains("4 s · no report · change unknown · previous 0 s · 85 req/s");
+    assert html.contains("6 s · 155 req/s · change unknown · previous unavailable");
     assert html.contains("5 s · Rollout · Deployment log");
   }
 }

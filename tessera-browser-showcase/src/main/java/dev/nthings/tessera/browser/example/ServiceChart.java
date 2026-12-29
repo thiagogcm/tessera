@@ -32,6 +32,7 @@ import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.SeriesReference;
 import dev.nthings.tessera.visualization.TimePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
+import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Comparator;
 import java.util.List;
@@ -66,6 +67,7 @@ final class ServiceChart {
       new SeriesMetric<>(Report::requests, n -> (int) n + " req/s");
 
   private final TimeSeries<Report> series;
+  final TimeSeries<Aligned<Report>> readings;
   private final Optional<SeriesReference<Report>> previous;
   final ServiceTimeline timeline;
   final TagElement comparison;
@@ -78,6 +80,7 @@ final class ServiceChart {
 
   ServiceChart(TimeSeries<Report> series, Optional<SeriesReference<Report>> previous) {
     this.previous = previous;
+    readings = series.align(previous);
     timeline = new ServiceTimeline(series.window());
     this.series = series;
     var times = series.window().ticks(6, ServiceFeed::clock);
@@ -170,8 +173,12 @@ final class ServiceChart {
   }
 
   // The tooltip is also the slider's accessible description. Add to the value read on focus.
-  static String hint(Sample<Report> sample) {
-    var report = sample.value();
+  String hint(Sample<Aligned<Report>> sample) {
+    var current = sample.value().current();
+    if (current.isEmpty()) {
+      return reading(sample);
+    }
+    var report = current.orElseThrow().value();
     var time = clock(sample.time());
     if (!report.hasMatches()) {
       return time + " · Clear filters to see all checkouts";
@@ -186,7 +193,24 @@ final class ServiceChart {
         + ")";
   }
 
-  String context(long time) {
+  String reading(Sample<Aligned<Report>> sample) {
+    var current =
+        sample
+            .value()
+            .current()
+            .map(ServiceChart::describe)
+            .orElseGet(() -> clock(sample.time()) + ", no report");
+    return current + context(sample.time());
+  }
+
+  String heatReading(Sample<Aligned<Report>> sample) {
+    var column = distribution.heat.series().at(sample.time());
+    return column.isPresent()
+        ? ServiceDistribution.describe(column.orElseThrow()) + context(sample.time())
+        : reading(sample);
+  }
+
+  private String context(long time) {
     String events = timeline.at(time);
     return previous.map(prior -> ", previous " + priorReading(prior, time)).orElse("")
         + (events.isEmpty() ? "" : ", " + events);
@@ -239,7 +263,7 @@ final class ServiceChart {
 
   static TagElement card(
       SeriesChart<Report> chart,
-      Optional<Sample<Report>> active,
+      Optional<? extends Sample<?>> active,
       Optional<Sample<Report>> pinned,
       Function<TagElement, IntoElement> bind) {
     var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
@@ -250,7 +274,7 @@ final class ServiceChart {
   static TagElement guides(
       TagElement svg,
       TimePlot plot,
-      Optional<Sample<Report>> active,
+      Optional<? extends Sample<?>> active,
       Optional<Sample<Report>> pinned) {
     svg.on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
     pinned
@@ -284,7 +308,8 @@ final class ServiceChart {
         .minInlineSize(zero());
   }
 
-  TagElement samples(Optional<ElementRef> keys, Function<Sample<Report>, IntoElement> time) {
+  TagElement samples(
+      Optional<ElementRef> keys, Function<Sample<Aligned<Report>>, IntoElement> time) {
     var headers = tr();
     for (String column : List.of("Time", "Requests", "p50", "p95", "Errors", "Slowest")) {
       headers.child(th(column).px(px(6)));
@@ -295,18 +320,24 @@ final class ServiceChart {
     previous.ifPresent(_ -> headers.child(th("Previous period").inlineSize(px(230))));
     headers.child(th("Timeline annotations").inlineSize(px(240)));
     var body = tbody();
-    for (var sample : series.samples().reversed()) {
-      var data = sample.value();
-      var row =
-          tr(
-              th(time.apply(sample)).attr("scope", "row"),
-              td("" + data.requests()),
-              td(data.hasMatches() ? "" + data.median() : "—"),
-              td(data.hasMatches() ? "" + data.p95() : "—"),
-              td("" + data.failed()),
-              td(data.hasMatches() ? "" + data.longest() : "—"));
-      for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
-        row.child(td(Long.toString(bucket.count())));
+    for (var sample : readings.samples().reversed()) {
+      var current = sample.value().current();
+      var row = tr(th(time.apply(sample)).attr("scope", "row"));
+      if (current.isEmpty()) {
+        row.child(
+            td("No report · inspect previous period")
+                .attr("colspan", Integer.toString(5 + distribution.heat.histogram().size())));
+      } else {
+        var data = current.orElseThrow().value();
+        row.children(
+            td("" + data.requests()),
+            td(data.hasMatches() ? "" + data.median() : "—"),
+            td(data.hasMatches() ? "" + data.p95() : "—"),
+            td("" + data.failed()),
+            td(data.hasMatches() ? "" + data.longest() : "—"));
+        for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
+          row.child(td(Long.toString(bucket.count())));
+        }
       }
       previous.ifPresent(prior -> row.child(td(priorReading(prior, sample.time()))));
       row.child(td(timeline.at(sample.time())).ps(px(12)));

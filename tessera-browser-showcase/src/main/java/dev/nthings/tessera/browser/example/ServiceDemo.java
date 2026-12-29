@@ -31,6 +31,7 @@ import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
+import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
@@ -110,9 +111,9 @@ final class ServiceDemo {
   private LiveContent render(LiveContext context) {
     var root = context.root();
     var data = filters.visible();
-    var active = cursor.current(data);
-    var position = cursor.position(data);
     var chart = chart(data);
+    var active = cursor.current(chart.readings);
+    var position = cursor.position(chart.readings);
     var pinned = filters.pinned().filter(_ -> filters.sameFilters());
     var tree =
         LiveElement.of(panel())
@@ -122,17 +123,23 @@ final class ServiceDemo {
                       (tag, run) -> at.place(LiveElement.of(tag).onClick(root.update(run)));
                   var plots =
                       cursor
-                          .link(root, at, data, filters::pin)
+                          .link(
+                              root,
+                              at,
+                              chart.readings,
+                              sample -> {
+                                var pair = sample.value();
+                                pair.current().or(pair::reference).ifPresent(filters::pin);
+                              })
                           .tooltip((hint, sample) ->
-                              hint.text(ServiceChart.hint(sample))
+                              hint.text(chart.hint(sample))
                                   .maxInlineSize(CssLength.min(dvw(85), rem(21)))
                                   .p(px(10))
                                   .rounded(px(8))
                                   .bg(INK)
                                   .textColor(BASE)
                                   .fontSize(rem(.875)));
-                  Function<Sample<Report>, String> label =
-                      sample -> describe(sample) + chart.context(sample.time());
+                  Function<Sample<Aligned<Report>>, String> label = chart::reading;
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
@@ -147,9 +154,7 @@ final class ServiceDemo {
                       chart.totals,
                       chart.comparison,
                       chart.timeline.key(),
-                      active.isPresent()
-                          ? readout(active.orElseThrow())
-                          : strong("No reports in this interval").textColor(GOLD),
+                      readout(chart, active),
                       PlotFrame.stack(
                               card(
                                   chart.latency,
@@ -166,23 +171,12 @@ final class ServiceDemo {
                           active,
                           position,
                           pinned,
-                          plots.plot(
-                              density,
-                              chart.distribution.heat,
-                              sample ->
-                                  ServiceDistribution.describe(
-                                          chart
-                                              .distribution
-                                              .heat
-                                              .series()
-                                              .at(sample.time())
-                                              .orElseThrow())
-                                      + chart.context(sample.time())),
+                          plots.plot(density, chart.distribution.heat, chart::heatReading),
                           (bucket, value) -> {
                             if (bucket.count() == 0) {
                               return value;
                             }
-                            var report = position.orElseThrow();
+                            var report = position.orElseThrow().value().current().orElseThrow();
                             var band = bucket.band();
                             var name =
                                 "Inspect "
@@ -423,6 +417,17 @@ final class ServiceDemo {
         .textColor(selected ? BASE : INK)
         .on(State.HOVER, s -> s.bg(selected ? INK : GRID))
         .on(Media.FORCED_COLORS, s -> s.underline());
+  }
+
+  private static TagElement readout(ServiceChart chart, Optional<Sample<Aligned<Report>>> active) {
+    if (chart.series().samples().isEmpty()) {
+      return strong("No reports in this interval").textColor(GOLD);
+    }
+    var reading = active.orElseThrow();
+    var report = reading.value().current();
+    return report.isPresent()
+        ? readout(report.orElseThrow())
+        : strong(chart.reading(reading)).textColor(GOLD);
   }
 
   private static TagElement readout(Sample<Report> active) {

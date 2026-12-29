@@ -23,7 +23,7 @@ public class Comparison {
   public static void main(String[] args) {
     var history = new TimeSeries<>(new TimeWindow(0, 7), List.of(
         new Sample<>(0, 85), new Sample<>(1, 110), new Sample<>(3, 90),
-        new Sample<>(4, 94), new Sample<>(5, 140), new Sample<>(6, 155), new Sample<>(7, 96)));
+        new Sample<>(5, 140), new Sample<>(6, 155), new Sample<>(7, 96)));
     var current = history.slice(new TimeWindow(4, 7));
     var previous = history.regular(1).previous(current.window());
     var rate = new SeriesMetric<Integer>(n -> n, n -> (int) n + " req/s");
@@ -46,17 +46,23 @@ public class Comparison {
 
     chart.step(rate.as("Traffic", srgb(0x086957)));
     previous.ifPresent(data -> chart.step(rate.as("Previous", srgb(0x6347ae)).against(data)));
-    var active = current.at(5);
+    var aligned = current.align(previous);
+    var active = aligned.at(4);
     body.child(chart.legend(active)).child(chart.layout(active));
-    for (var sample : current.samples()) {
-      String delta = previous.flatMap(data -> data.at(sample.time()))
-          .map(before -> (sample.value() - before.value()) + " req/s")
-          .orElse("unknown");
-      body.child(p(sample.time() + " s · " + sample.value() + " req/s · change " + delta));
+    for (var row : aligned.samples()) {
+      var pair = row.value();
+      String delta = pair.current().flatMap(now -> pair.reference()
+          .map(before -> (now.value() - before.value()) + " req/s")).orElse("unknown");
+      String value = pair.current().map(s -> rate.reading(s.value())).orElse("no report");
+      String prior = pair.reference().map(s -> s.time() + " s · " + rate.reading(s.value()))
+          .orElse("unavailable");
+      body.child(p(row.time() + " s · " + value + " · change " + delta + " · previous " + prior));
     }
     var html = Compiler.forPage().compile(PageDocument.of("Checkout traffic", body)).html();
+    assert html.contains("4 s · no report · change unknown · previous 0 s · 85 req/s");
     assert html.contains("5 s · 140 req/s · change 30 req/s");
     assert html.contains("6 s · 155 req/s · change unknown");
+    assert html.contains("4 s · no report · change unknown · previous 0 s · 85 req/s");
     assert html.contains("5 s · Rollout · Deployment log");
   }
 }

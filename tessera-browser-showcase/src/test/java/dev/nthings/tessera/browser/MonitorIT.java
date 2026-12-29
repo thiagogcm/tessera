@@ -512,9 +512,22 @@ class MonitorIT {
     assertThat(distribution).containsText("No latency estimate");
     assertThat(session.role(AriaRole.GROUP, "Range histogram")).hasCount(0);
     page.locator("summary").click();
-    assertThat(page.locator("details tbody tr")).hasCount(0);
+    var rows = page.locator("details tbody tr");
+    assertThat(rows).hasCount(2);
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    traffic.press("Home");
+    assertThat(traffic)
+        .hasAttribute("aria-valuetext", Pattern.compile("^00:16, no report, previous 00:14,"));
+    assertThat(rows.last()).containsText("No report");
+    assertThat(rows.last()).containsText("00:14");
+    rows.last().locator("button").press("Enter");
+    var earlier = session.role(AriaRole.DIALOG, "Checkout details");
+    assertThat(earlier).containsText("00:14");
+    page.keyboard().press("Escape");
+    assertThat(rows.last().locator("button")).isFocused();
     end.press("ArrowRight");
-    assertThat(page.locator("details tbody tr")).hasCount(1);
+    assertThat(rows).hasCount(3);
+    assertThat(totals).containsText("1 of 3 seconds reported");
     assertThat(session.button("Pin peak")).isVisible();
     var p95 = page.locator("details tbody tr td").nth(2).textContent();
     assertThat(distribution).containsText("p95 · " + p95 + " ms");

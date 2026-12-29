@@ -112,7 +112,14 @@ final class ReferenceLinker<M> {
                   name.equals("href")
                       ? "#" + fragment(value)
                       : switch (name) {
-                        case "fill", "stroke", "clip-path", "mask", "filter" ->
+                        case "fill",
+                            "stroke",
+                            "clip-path",
+                            "mask",
+                            "filter",
+                            "marker-start",
+                            "marker-mid",
+                            "marker-end" ->
                             "url(#" + fragment(value) + ")";
                         default -> value;
                       };

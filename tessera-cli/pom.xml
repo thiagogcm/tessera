@@ -79,7 +79,6 @@
                         <phase>process-classes</phase>
                         <goals><goal>exec</goal></goals>
                         <configuration>
-                            <skip>false</skip>
                             <executable>${java.home}/bin/java</executable>
                             <classpathScope>compile</classpathScope>
                             <arguments>

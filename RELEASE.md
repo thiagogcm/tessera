@@ -33,26 +33,28 @@ Make sure the signing key is available from a public keyserver.
 2. Open **Actions > Release > Run workflow** on `main`, enter `1.0.0` and `1.1.0-SNAPSHOT`, and leave **dryRun** enabled. From a checkout, the equivalent is:
 
    ```sh
-   just release 1.0.0 1.1.0-SNAPSHOT
-   just release-watch
+   gh workflow run release.yml --ref main -f releaseVersion=1.0.0 -f nextVersion=1.1.0-SNAPSHOT -f dryRun=true
+   gh run list --workflow release.yml --branch main
+   gh run watch RUN_ID --exit-status
    ```
 
 3. Inspect the `release-diagnostics` artifact. The dry run sets the version in the runner, runs the JVM and browser checks, stages the Maven artifacts, and invokes `jreleaser full-release --dry-run`.
 4. Dispatch again with **dryRun** disabled. The workflow commits the release version, publishes to Central, tags the exact release commit, creates the GitHub release, then commits the next snapshot version.
 
    ```sh
-   just release 1.0.0 1.1.0-SNAPSHOT false
-   just release-watch
+   gh workflow run release.yml --ref main -f releaseVersion=1.0.0 -f nextVersion=1.1.0-SNAPSHOT -f dryRun=false
+   gh run list --workflow release.yml --branch main
+   gh run watch RUN_ID --exit-status
    ```
 
-The workflow defaults the next version to the next minor snapshot. Set it explicitly for release candidates, for example `1.0.0-rc.1` followed by `1.0.0-SNAPSHOT`.
+Use the ID of your dispatch from `gh run list` in place of `RUN_ID`. The workflow defaults the next version to the next minor snapshot. Set it explicitly for release candidates, for example `1.0.0-rc.1` followed by `1.0.0-SNAPSHOT`.
 
 For local staging, use JDK 25 and Playwright's browser dependencies:
 
 ```sh
 ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
 tessera-cli/target/tessera/bin/tessera browsers install --with-deps
-just stage
+./mvnw -Ppublication clean deploy
 find target/staging-deploy/dev/nthings -type f | sort
 ```
 
@@ -62,5 +64,5 @@ find target/staging-deploy/dev/nthings -type f | sort
 - Resolve `dev.nthings:tessera-compiler:1.0.0` in a fresh Maven repository and confirm its transitive `dev.nthings:tessera:1.0.0` dependency resolves. Build the [consumer example](docs/getting-started.md) with the published artifacts.
 - After the first release, make [Getting started](docs/getting-started.md) and the [README](README.md) depend on the published version instead of a source install.
 - If a run fails, inspect the JReleaser diagnostics, the Central Portal deployment, and the GitHub tag and release before retrying. When no artifact has been published and no tag exists, correct the failure and dispatch again.
-- If Central published successfully but GitHub release creation failed, ensure `v1.0.0` points to the exact release commit and run `jreleaser release --exclude-deployer-name=sonatype` from that commit with the release credentials and `JRELEASER_PROJECT_VERSION=1.0.0`. If only the final snapshot push failed, update the current `main` to the next development version with `just set-version` and push the version commit.
+- If Central published successfully but GitHub release creation failed, ensure `v1.0.0` points to the exact release commit and run `jreleaser release --exclude-deployer-name=sonatype` from that commit with the release credentials and `JRELEASER_PROJECT_VERSION=1.0.0`. If only the final snapshot push failed, update the current `main` to the next development version with `./mvnw -Pcli,wasm versions:set -DnewVersion=1.1.0-SNAPSHOT` and push the version commit.
 - Central releases are immutable. Publish a new patch version to correct an artifact that reached Central.

@@ -7,7 +7,7 @@ Use one snapshot and several views of it. The [checkout](../tessera-browser-show
 | [Static HTML bars](../examples/static/example/Waterfall.java) | `tessera api waterfall` then `tessera examples check waterfall` |
 | [Brush, pick and zoom](../examples/live/example/Brush.java) | `tessera api brush` then `tessera examples check brush` |
 | [Axes, gaps and linked cursors](../examples/live/example/Monitor.java) | `tessera api "plot frame"` then `tessera examples check monitor` |
-| Real browser tests with the published images | `just wasm-verify` |
+| Real browser tests with the published images | `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` |
 
 Follow the [browser setup](browser-rendering.md#build-and-verify-the-showcase) to build and serve the examples. Visit `/build/` and choose **Lint**. Bundle waits for Web Image, so Lint could finish 38 seconds later without delaying release. Turn on **Critical path**. Lint leaves the timeline and stays pinned in the inspector. **Zoom to task** reveals it. Go Back to revisit the previous selection.
 

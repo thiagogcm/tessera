@@ -1,6 +1,6 @@
 # Working in Tessera
 
-Run commands from the repository root with JDK 25, Bash and Just. Use `just doctor` to check tooling.
+Use JDK 25 and the Maven wrapper from the repository root. Run `./mvnw -v` to check the selected JDK and Maven version. Use `tessera doctor` to check the installed CLI.
 
 ## Find a working call
 
@@ -22,5 +22,5 @@ Use `tessera --json schema` for commands, arguments and effects. If the CLI is m
 - Use `tessera guide` to try publication offline. Use `tessera build` for a trusted application. Both replace previous generated output in their dedicated directory. For a live preview use `tessera --json serve --port 0` and read the first event for the URL.
 - On a trusted site, use `tessera routes`, `tessera explain /overlays/` and `tessera styles /forms/ --token --control-font-size`. These run Maven and project code. Add `--resolve` to permit Maven dependency resolution.
 - Compare computed CSS with `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440`. This executes the page in a local browser. Install the requested engine explicitly with `tessera browsers install chromium`.
-- Use `just test` for unit tests and `just verify` for the JVM gate including Chromium and Firefox. For Web Image changes use `just wasm-verify` with Oracle GraalVM and Binaryen.
+- Use `./mvnw test` for unit tests and `./mvnw -Pcli clean verify` for the JVM gate including Chromium and Firefox. For Web Image changes use `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` with Oracle GraalVM and Binaryen.
 - Migrate callers, tests and docs together when changing public APIs. Omit compatibility shims. Use Conventional Commits and mark breaking changes with `!`.

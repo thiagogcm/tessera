@@ -12,10 +12,6 @@
     <artifactId>tessera-showcase</artifactId>
     <name>Tessera Showcase and Browser Tests</name>
 
-    <properties>
-        <exec.skip>false</exec.skip>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>

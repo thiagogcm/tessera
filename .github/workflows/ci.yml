@@ -31,20 +31,13 @@ jobs:
           distribution: 'oracle'
           cache: 'maven'
 
-      - name: Install just
-        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-        with:
-          just-version: '1.59.0'
-
       - name: Install Playwright Browsers and System Dependencies
         run: |
           ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
           tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
       - name: Verify libraries, showcase and the packaged CLI
-        run: |
-          just no-suppress-warnings
-          ./mvnw -B -ntp -Pcli clean verify
+        run: ./mvnw -B -ntp -Pcli clean verify
 
       - name: Upload Browser Traces and Failure Screenshots
         if: failure()
@@ -156,18 +149,13 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/binaryen" --strip-components=1
           echo "$RUNNER_TEMP/binaryen/bin" >> "$GITHUB_PATH"
 
-      - name: Install just
-        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-        with:
-          just-version: '1.59.0'
-
       - name: Install Playwright Browsers and System Dependencies
         run: |
           ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
           tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
-        run: just wasm-verify
+        run: ./mvnw -B -ntp -Pwasm -pl tessera-browser-showcase -am verify
 
       - name: Upload Test Reports
         if: failure()

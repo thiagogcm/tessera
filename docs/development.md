@@ -1,6 +1,6 @@
 # Development
 
-Build, test, verify, and contribute to Tessera. You need **JDK 25** and the repository's Maven wrapper (`./mvnw`). [Just](https://just.systems/) wraps all build and verification recipes; run `just` with no arguments to list them.
+Use **JDK 25** and the repository’s Maven wrapper. Run `./mvnw -v` to check the JDK and Maven selected by your shell. On Windows use `mvnw.cmd`. The [Tessera CLI](cli.md) provides application commands, API search and offline examples.
 
 ## Repository layout
 
@@ -11,13 +11,12 @@ tessera/
 |-- tessera-compiler/         Document authoring, static site compiler, and preview server
 |-- tessera-markdown/         Markdown pages converted to document content
 |-- tessera-showcase/         Static showcase examples and Playwright E2E suite
-|-- tessera-cli/                 JVM command line with bundled discovery data (-Pcli)
-|-- tessera-browser/             Opt-in GraalVM Web Image browser runtime (-Pwasm)
-|-- tessera-browser-showcase/    Web Image builds and real-image browser acceptance (-Pwasm)
+|-- tessera-cli/              JVM command line with bundled discovery data (-Pcli)
+|-- tessera-browser/          Opt-in GraalVM Web Image browser runtime (-Pwasm)
+|-- tessera-browser-showcase/ Web Image builds and real-image browser acceptance (-Pwasm)
 |-- examples/                 External Java consumers and compile-time checks
 |-- config/                   Checkstyle and SpotBugs rule configurations
 |-- docs/                     User guides and architecture
-|-- justfile                  Local and CI task definitions
 `-- .github/workflows/        GitHub Actions verification and release workflows
 ```
 
@@ -25,16 +24,25 @@ See [the CLI guide](cli.md) for packaging, offline discovery and inspecting trus
 
 ## Build and verify commands
 
+For a fresh clone, build the CLI and install the test browsers before the JVM gate. The Web Image gate has [additional prerequisites](browser-rendering.md#build-and-verify-the-showcase).
+
+```sh
+./mvnw -Pcli -pl tessera-cli -am package -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+tessera browsers install
+./mvnw -Pcli clean verify
+```
+
 | Task | Command |
 | --- | --- |
-| Package jars without running tests | `just build` |
-| Compile main and test sources | `just compile` |
+| Package jars without running tests | `./mvnw clean package -DskipTests` |
+| Compile main and test sources | `./mvnw clean test-compile` |
 | Find an example or inspect an exported member | `tessera api "mobile page outline"`, `tessera api Button.styles` |
 | Check static public examples or the live counter | `tessera examples check static`, `tessera examples check counter` |
-| Run JVM unit tests (no browsers) | `just test` |
+| Run JVM unit tests (no browsers) | `./mvnw test` |
 | Install Playwright Chromium and Firefox | `tessera browsers install` |
 | Install browsers and Linux OS packages | `tessera browsers install --with-deps` |
-| Run unit tests, browser E2E, coverage, and quality gates | `just verify` |
+| Run unit tests, browser E2E, coverage, and quality gates | `./mvnw -Pcli clean verify` |
 | Build static showcase site (`target/site`) | `tessera build` |
 | Build consumer guide example (`target/guide`) | `tessera guide` |
 | Build and serve static showcase at `http://localhost:8080/` | `tessera serve` |
@@ -42,15 +50,15 @@ See [the CLI guide](cli.md) for packaging, offline discovery and inspecting trus
 | Print linked element tree for one showcase route | `tessera explain /overlays/` |
 | Compare a tab’s active CSS at two widths | `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440` |
 | Trace authored styles and earlier values | `tessera styles /navigation/ --property font-weight --overrides` |
-| Build Wasm showcase images and published site | `just wasm` |
-| Build and verify Wasm showcase in Chromium and Firefox | `just wasm-verify` |
-| Check for forbidden `@SuppressWarnings` annotations | `just no-suppress-warnings` |
-| Check Java formatting | `just format-check` |
-| Format Java source files in place | `just format` |
-| Print local tool versions | `just doctor` |
-| Remove Maven build outputs | `just clean` |
+| Build Wasm showcase images and published site | `./mvnw -Pwasm -pl tessera-browser-showcase -am package -DskipTests` |
+| Build and verify Wasm showcase in Chromium and Firefox | `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` |
+| Check for forbidden `@SuppressWarnings` annotations | `./mvnw -Pcli,wasm validate` |
+| Check Java formatting | `./mvnw -Pcli,wasm spotless:check` |
+| Format Java source files in place | `./mvnw -Pcli,wasm spotless:apply` |
+| Print local tool versions | `./mvnw -v`, `tessera doctor` |
+| Remove Maven build outputs | `./mvnw -Pcli,wasm clean` |
 
-`just verify` checks for forbidden `@SuppressWarnings` annotations, then executes `./mvnw -B -ntp clean verify`:
+Maven runs these checks during verification. Checkstyle also runs at `validate` on the main and test sources of every selected module, including module descriptors.
 
 1. Surefire runs unit tests on the classpath during `test`.
 2. Failsafe runs Playwright browser integration tests (`*IT`) during `integration-test` and checks outcomes at `verify`.
@@ -70,7 +78,7 @@ The parent [pom.xml](../pom.xml) enforces uniform checks across modules:
 | Checkstyle | Enforces style rules, including `///` Markdown documentation comments |
 | SpotBugs | Bytecode analysis at maximum effort and low threshold |
 | Spotless | Google Java Format, sorted imports, and clean whitespace |
-| Warning-suppression check | Zero `@SuppressWarnings` annotations anywhere under `*/src` |
+| Warning-suppression check | Checkstyle forbids `@SuppressWarnings` on Java declarations. Comments and literals can discuss diagnostics. |
 
 Read existing tests before changing test fixtures or adding coverage. Focus tests on observable output and browser behavior rather than private internal structures.
 
@@ -108,7 +116,7 @@ Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb`
 
 Shared browser scenarios run in Chromium and Firefox. The Chromium-only cases exercise IME composition, event handling and root lifetime. Use Playwright’s clock to advance timers. Drive the showcase through visible controls and assert the behavior a visitor can observe. Keep fault injection in the test, for example by interrupting a real download through Playwright. Failsafe reports live under `tessera-browser-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
 
-CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-browser/pom.xml](../tessera-browser/pom.xml) names.
+CI runs `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-browser/pom.xml](../tessera-browser/pom.xml) names.
 
 ## Change policy
 

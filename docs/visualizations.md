@@ -68,7 +68,7 @@ var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), nav
 
 The [brush example](../examples/live/example/Brush.java) shows the complete mount. When migrating an existing brush, remove the render-time viewport and setter from both bindings. Pass a labelled `TagElement` directly and place the returned `LiveElement` using `Live.compose` when a portable layout needs it.
 
-Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
+Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. The SVG band is optional. To show it, place `brush.overlay()` beside the bound SVG in a positioned container. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
 
 The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two custom properties once per animation frame. Release commits a nonempty range once. Escape, cancellation, blur, lost capture and disposal discard a pending preview. Keep the binding stable during unrelated updates and key the surface by snapshot when replacing it.
 

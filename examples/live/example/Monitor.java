@@ -9,6 +9,7 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.LiveSeries;
 import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
@@ -31,6 +32,8 @@ import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 public class Monitor {
   private static final int WIDTH = 800;
@@ -40,17 +43,24 @@ public class Monitor {
           data -> data.percentile(95).orElseThrow(), n -> (int) n + " ms");
 
   private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
+  private final LiveSeries<Distribution> live;
   private final SeriesView<Distribution> view;
   private final TimeBrush brush;
   private SeriesChart<Distribution> overview;
   private SeriesChart<Distribution> detail;
   private IntoElement distribution;
   private Optional<Sample<Distribution>> pinned = Optional.empty();
-  private final TimeCursor cursor = new TimeCursor();
+  private final TimeCursor cursor;
   private final ElementRef surface = ElementRef.scoped("latency");
 
-  public Monitor(long second) {
-    view = history.snapshot(second).regular(1).view();
+  public Monitor() {
+    this(() -> System.currentTimeMillis() / 1000);
+  }
+
+  public Monitor(LongSupplier second) {
+    live = new LiveSeries<>(1, () -> history.snapshot(second.getAsLong()));
+    view = live.view();
+    cursor = live.cursor();
     brush = TimeBrush.svg(WIDTH, (_, point) -> {
       var current = view.viewport();
       view.navigate(current.centered(current.domain().timeAt(point.x() / WIDTH), 14));
@@ -60,10 +70,6 @@ public class Monitor {
   // Send batches of observed requests to the UI thread. Missing reports stay gaps.
   public void observe(long second, long... millis) {
     if (millis.length > 0) history.add(second, Distribution.of(millis));
-  }
-
-  private boolean refresh(long second) {
-    return !brush.dragging() && view.update(history.snapshot(second));
   }
 
   private static String describe(Sample<Distribution> s) {
@@ -125,15 +131,7 @@ public class Monitor {
         .child(distribution)
         .child(div(pinned.map(Monitor::describe).orElse("No pin")))
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
-            .onClick(root.update(() -> {
-              cursor.clear();
-              if (view.following()) {
-                view.pause();
-              } else {
-                refresh(System.currentTimeMillis() / 1000);
-                view.follow();
-              }
-            })));
+            .onClick(root.update(live::toggle))));
     if (!view.following()) {
       panel.child(Live.compose(at -> {
         var rows = cursor.rows(root);
@@ -153,12 +151,7 @@ public class Monitor {
           cursor.seek(latest.time());
           root.services().focus(surface);
         }))));
-    if (view.following()) {
-      panel.child(Live.effect("refresh", services ->
-          services.pollVisible(surface, Duration.ofSeconds(1),
-              () -> refresh(System.currentTimeMillis() / 1000))));
-    }
-    return panel;
+    return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), brush::dragging));
   }
 
   public BrowserRoot mount(String host) {
@@ -166,11 +159,13 @@ public class Monitor {
   }
 
   public static void main(String[] args) {
-    var monitor = new Monitor(0);
+    var second = new AtomicLong();
+    var monitor = new Monitor(second::get);
     monitor.observe(1, 220);
     monitor.observe(1, 170);
     monitor.observe(3, 95, 75, 82);
-    monitor.refresh(3);
+    second.set(3);
+    monitor.live.refresh();
     var data = monitor.view.visible().series();
     var sample = data.at(1).orElseThrow();
     assert sample.value().percentile(95).orElseThrow() == 220;
@@ -188,9 +183,10 @@ public class Monitor {
     assert monitor.view.overview().series().at(1).isPresent();
     monitor.view.navigate(monitor.view.viewport().reset());
     monitor.pin(sample);
-    monitor.refresh(80);
+    second.set(80);
+    monitor.live.refresh();
     assert monitor.view.visible().series().samples().size() == 2;
-    monitor.view.follow();
+    monitor.live.toggle();
     assert monitor.view.visible().series().samples().isEmpty();
     assert monitor.pinned.orElseThrow().equals(sample);
   }

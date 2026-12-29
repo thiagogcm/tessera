@@ -359,6 +359,35 @@ class MonitorIT {
   }
 
   @BothEngines
+  void holdingTheBrushFreezesTheDomainAndCancelCatchesUpWithoutMovingThePin(Session session) {
+    var page = session.page();
+    page.clock().install();
+    session.open("/monitor/");
+    session.button("Pin peak").click();
+    session.button("Follow live").click();
+    session.button("Pause").waitFor();
+    var pin = page.locator(".inspection");
+    assertThat(pin).containsText("Pinned");
+    var reading = pin.textContent().split("/", 2)[1];
+    var ruler = page.locator("svg[aria-label='Latency overview']");
+    ruler.scrollIntoViewIfNeeded();
+    var box = ruler.boundingBox();
+    page.mouse().move(box.x + box.width * .7, box.y + 10);
+    page.mouse().down();
+    page.mouse().move(box.x + box.width * .3, box.y + 10);
+    var end = session.field("End");
+    var held = end.getAttribute("aria-valuetext");
+    page.clock().runFor(3000);
+    assertThat(end).hasAttribute("aria-valuetext", held);
+    page.keyboard().press("Escape");
+    page.mouse().up();
+    page.clock().runFor(1500);
+    assertThat(end).not().hasAttribute("aria-valuetext", held);
+    assertThat(pin).containsText(reading);
+    assertThat(session.button("Pause")).isVisible();
+  }
+
+  @BothEngines
   void bothPlotsUseTheSameCursorAndFreezeOneSnapshot(Session session) {
     var page = session.open("/monitor/");
     session.button("Pause").click();

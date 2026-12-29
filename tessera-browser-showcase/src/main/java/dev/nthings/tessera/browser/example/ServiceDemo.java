@@ -10,6 +10,7 @@ import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.LiveSeries;
 import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
@@ -41,9 +42,9 @@ import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
-  private final ServiceFeed feed = new ServiceFeed();
-  private final SeriesView<Report> view = feed.through(59).regular(1).view();
-  private final TimeCursor cursor = new TimeCursor();
+  private final LiveSeries<Report> live = new LiveSeries<>(1, new ServiceFeed()::read);
+  private final SeriesView<Report> view = live.view();
+  private final TimeCursor cursor = live.cursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
   private final TimeBrush brush =
       TimeBrush.svg(
@@ -217,17 +218,7 @@ final class ServiceDemo {
                       at.place(samples.render(root, chart, view, cursor, inspector)),
                       at.place(inspector.dialog(root, panel)));
                 }));
-    if (view.following()) {
-      tree.child(
-          Live.effect(
-              "feed",
-              services ->
-                  services.pollVisible(
-                      panel,
-                      Duration.ofSeconds(1),
-                      () -> !brush.dragging() && view.update(feed.read()))));
-    }
-    return tree;
+    return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), brush::dragging));
   }
 
   static TagElement linkButton(IntoElement content) {
@@ -312,13 +303,9 @@ final class ServiceDemo {
   }
 
   private void toggle() {
-    cursor.clear();
+    live.toggle();
     if (view.following()) {
-      view.pause();
-    } else {
-      view.update(feed.read());
       filters.collapse();
-      view.follow();
     }
   }
 

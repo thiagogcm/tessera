@@ -394,6 +394,24 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 
 ### Connect plots and timers
 
+For a browser panel that pulls its data, keep one [LiveSeries](../tessera-browser/src/main/java/dev/nthings/tessera/browser/LiveSeries.java) for the lifetime of the panel. Its source returns an immutable snapshot on the UI thread. Record observations independently, including while the reader inspects an older interval.
+
+```java
+// Set up once. Each timestamp unit in this history is one second.
+var live = new LiveSeries<>(1, () -> history.snapshot(System.currentTimeMillis() / 1000));
+var view = live.view();
+var cursor = live.cursor();
+
+// During render, use view.visible() and the shared cursor for all the plots and rows.
+panel.child(live.watch("feed", panelRef, Duration.ofSeconds(1), brush::dragging));
+panel.child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
+    .onClick(root.update(live::toggle)));
+```
+
+Bind `panelRef` to a stable element. Omit the last argument if there is no brush. The effect reads the source on entry and on each visible tick. Holding the brush skips reads. Navigating or calling `view.pause()` removes the timer. Resuming reads the current window immediately, clears the cursor and keeps application pins separate. The step describes timestamps and the period controls how often the display checks for a change. Keep the same key while those dependencies stay the same.
+
+For pushed snapshots, use [SeriesView](../tessera/src/main/java/dev/nthings/tessera/visualization/SeriesView.java) directly.
+
 - For regular reports, create the view with `data.regular(1000).view()` when each second spans 1000 timestamp units. Brush, zoom, pan and native range inputs then snap to the same reporting grid as the heatmap. Missing reports still occupy their positions. Each new snapshot must follow that cadence. Use `TimeViewport.full(domain)` for an unrestricted integer timeline.
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
 - Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.

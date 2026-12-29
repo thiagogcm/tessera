@@ -29,8 +29,11 @@ import dev.nthings.tessera.visualization.SeriesReference;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -59,64 +62,92 @@ final class ServiceFilters {
     this.cursor = cursor;
   }
 
-  // Project the selected range once per edit or tick. Hovering never scans the window.
+  // The feed reuses immutable reports across snapshots. A late correction supplies a new report,
+  // even at the same second. Counts must include the alternatives under the other active facets.
+  private record Breakdown(
+      Report selection,
+      Map<String, Long> services,
+      Map<String, Long> results,
+      Map<Band, Long> bands) {
+    static Breakdown of(Report report, CrossFilter<Checkout> filter) {
+      var rows = report.checkouts();
+      return new Breakdown(
+          matching(report, filter),
+          filter.counts(SERVICE, rows),
+          filter.counts(RESULT, rows),
+          filter.counts(BAND, rows));
+    }
+  }
+
   private static final class Interval {
     final TimeSeries<Report> source;
     final TimeSeries<Report> reports;
+    private final Map<Report, Breakdown> parts = new IdentityHashMap<>();
     private @Nullable List<Checkout> selected;
     final long count;
-    final int total;
-    final Map<String, Long> services;
-    final Map<String, Long> results;
-    final Map<Band, Long> bands;
+    final long total;
+    final Map<String, Long> services = new HashMap<>();
+    final Map<String, Long> results = new HashMap<>();
+    final Map<Band, Long> bands = new HashMap<>();
 
-    Interval(TimeSeries<Report> source, CrossFilter<Checkout> filter) {
+    Interval(TimeSeries<Report> source, CrossFilter<Checkout> filter, @Nullable Interval previous) {
       this.source = source;
-      reports = matching(source, filter);
-      var all = rows(source);
-      total = all.size();
-      if (reports == source) {
-        selected = all;
-        count = total;
-      } else {
-        count = reports.samples().stream().mapToLong(s -> s.value().requests()).sum();
+      long size = 0;
+      long matches = 0;
+      for (var sample : source.samples()) {
+        var report = sample.value();
+        var part = previous == null ? null : previous.parts.get(report);
+        if (part == null) {
+          part = Breakdown.of(report, filter);
+        }
+        parts.put(report, part);
+        size += report.requests();
+        matches += part.selection().requests();
+        add(services, part.services());
+        add(results, part.results());
+        add(bands, part.bands());
       }
-      services = filter.counts(SERVICE, all);
-      results = filter.counts(RESULT, all);
-      bands = filter.counts(BAND, all);
+      total = size;
+      count = matches;
+      reports =
+          filter.isFiltered()
+              ? source.map(report -> Objects.requireNonNull(parts.get(report)).selection())
+              : source;
+    }
+
+    private static <K> void add(Map<K, Long> totals, Map<K, Long> counts) {
+      counts.forEach((key, count) -> totals.merge(key, count, Long::sum));
     }
 
     List<Checkout> matches() {
       if (selected == null) {
-        selected = rows(reports);
+        selected =
+            reports.samples().reversed().stream()
+                .flatMap(s -> s.value().checkouts().stream())
+                .toList();
       }
       return selected;
     }
-
-    private static List<Checkout> rows(TimeSeries<Report> series) {
-      return series.samples().reversed().stream()
-          .flatMap(s -> s.value().checkouts().stream())
-          .toList();
-    }
   }
 
-  private static TimeSeries<Report> matching(
-      TimeSeries<Report> source, CrossFilter<Checkout> filter) {
-    return filter.isFiltered()
-        ? source.map(r -> Report.summarize(filter.matches(r.checkouts())))
-        : source;
+  private static Report matching(Report report, CrossFilter<Checkout> filter) {
+    return filter.isFiltered() ? Report.summarize(filter.matches(report.checkouts())) : report;
   }
 
   Optional<SeriesReference<Report>> previous() {
-    return view.overview()
-        .previous(view.viewport().window())
-        .map(prior -> new SeriesReference<>(matching(prior.source(), filter), prior.window()));
+    var earlier = view.overview().previous(view.viewport().window());
+    if (!filter.isFiltered()) {
+      return earlier;
+    }
+    return earlier.map(prior ->
+        new SeriesReference<>(
+            prior.source().map(report -> matching(report, filter)), prior.window()));
   }
 
   private Interval interval() {
     var data = view.visible().series();
     if (cached == null || cached.source != data) {
-      cached = new Interval(data, filter);
+      cached = new Interval(data, filter, cached);
       page = 0;
     }
     return cached;
@@ -161,7 +192,7 @@ final class ServiceFilters {
   }
 
   static TagElement summary(TimeSeries<Report> series) {
-    var range = new Interval(series, new CrossFilter<>());
+    var range = new Interval(series, new CrossFilter<>(), null);
     var services = row().fontSize(px(14));
     for (String name : SERVICES) {
       services.child(span(name + " · " + range.services.getOrDefault(name, 0L)));

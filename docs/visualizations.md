@@ -95,6 +95,9 @@ window hides the markers. Each trace skips its own missing readings. Corrections
 the displayed values. Use `chart.layout(active, svg -> …)`
 to add a guide to the fresh SVG host or attach the [live cursor](../examples/live/example/Monitor.java).
 The underlying paths remain shared. Use `layer` for additional SVG elements in paint order.
+For an axis-aligned edge, `path.horizontalTo(x)` or `path.verticalTo(y)` changes just one
+coordinate. Both take absolute positions. The heatmap uses these for each cell, preserving
+the cell boundaries with fewer coordinates to send to the browser.
 
 ### Compare periods and mark events
 
@@ -194,6 +197,12 @@ Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verif
 8. On the overview, **Home** shows the full frozen minute. **Follow live** advances the window with the current filters. The inspector keeps the pinned reading after eviction. While the report remains available, **Reveal pin** restores the filters and brings its time back into view.
 
 The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from matching requests in the selected interval. Its p50, p95 and p99 describe the pooled requests. The small overview always shows all traffic so readers can move the range without losing context. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
+
+[ServiceFilters](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceFilters.java)
+keeps a filtered result and facet counts for each immutable report in the visible window.
+A new tick reuses the summaries of overlapping reports and drops expired ones. A late correction
+replaces the report even when its timestamp stays the same. Changing the filters discards the
+summaries. Only opening **View checkouts** needs a flattened list of matching requests.
 
 ### Investigate a request with the keyboard
 

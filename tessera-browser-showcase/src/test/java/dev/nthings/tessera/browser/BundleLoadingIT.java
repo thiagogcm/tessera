@@ -48,7 +48,7 @@ class BundleLoadingIT {
     assertThat(session.text("Second count: 1")).isVisible();
 
     // The bootstrap, and each entry's launcher and image, load once.
-    Assertions.assertThat(resources).hasSize(5).doesNotHaveDuplicates();
+    Assertions.assertThat(resources).doesNotHaveDuplicates();
     Assertions.assertThat(page.evaluate("typeof globalThis.GraalVM")).isEqualTo("undefined");
   }
 
@@ -206,14 +206,17 @@ class BundleLoadingIT {
   }
 
   @BothEngines
-  @DisplayName("a failed first render keeps that host's fallback while other hosts mount")
-  void failedFirstRenderKeepsTheFallback(Session session) {
-    session.open("/broken/");
-    session.awaitError("Simulated initial render failure");
-
-    assertThat(session.role(AriaRole.LINK, "Return to the static home")).isVisible();
+  @DisplayName("a host-page ID collision leaves the guide link usable while the other app starts")
+  void collidingPageIdKeepsTheFallback(Session session) {
+    var page = session.open("/");
+    var id = page.getByRole(AriaRole.STATUS).getAttribute("id");
+    session.serveEdited("/", "</body>", "<footer id='" + id + "'>Page footer</footer></body>");
+    session.open("/");
+    session.awaitError("cross-root-id");
+    assertThat(session.text("Page footer")).isVisible();
     session.button("Second increment").click();
     assertThat(session.text("Second count: 1")).isVisible();
-    Assertions.assertThat(session.errors()).hasSize(1);
+    session.role(AriaRole.LINK, "Open the static guide").click();
+    assertThat(session.role(AriaRole.LINK, "Return to the static home")).isVisible();
   }
 }

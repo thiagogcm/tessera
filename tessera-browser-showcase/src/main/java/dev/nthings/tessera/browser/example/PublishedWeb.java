@@ -70,11 +70,6 @@ public final class PublishedWeb {
                         counter),
                     page("/guide", "Static guide", a("/", "Return to the static home"), counter),
                     page(
-                        "/broken",
-                        "Failed initial render",
-                        mount("broken", demo, a("/", "Return to the static home")),
-                        counter),
-                    page(
                         "/forms",
                         "Forms",
                         mount("forms", demo, p("The profile form is loading.")),
@@ -149,21 +144,8 @@ public final class PublishedWeb {
                         "Lifecycle",
                         mount("toolbar", demo, p("Loading.")),
                         mount("lifetime", demo, p("Loading.")),
-                        mount("closure", demo, p("Loading.")),
                         mount("activity", demo, p("Loading."))),
-                    page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())),
-                    page(
-                        "/failures",
-                        "Failures",
-                        p("A note owned by the page").id(ElementRef.page("page-note")),
-                        mount("schedule", demo, p("Loading.")),
-                        mount("collisions", demo, p("Loading.")),
-                        counter),
-                    page(
-                        "/failures/shadowed",
-                        "Shadowed ids",
-                        mount("claim", demo, p("The claim is loading.")),
-                        p("A footer owned by the page").id(ElementRef.page("page-footer"))))
+                    page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())))
                 .withAssets(
                     List.of(
                         Asset.text("/greeting.txt", "hello from tessera"),

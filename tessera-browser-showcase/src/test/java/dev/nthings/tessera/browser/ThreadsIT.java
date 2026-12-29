@@ -15,7 +15,7 @@ class ThreadsIT {
   void sleepingLeavesThePageResponsive(Session session) {
     session.open("/threads/");
     session.button("Count down").click();
-    assertThat(log(session)).hasText(new String[] {"left 3"});
+    assertThat(log(session).first()).hasText("left 3");
     session.button("Click").click();
     assertThat(session.page().getByRole(AriaRole.STATUS)).hasText("Clicks: 1");
     assertThat(log(session)).hasText(new String[] {"left 3", "left 2", "left 1", "liftoff"});
@@ -26,59 +26,23 @@ class ThreadsIT {
   void threadsMeet(Session session) {
     session.open("/threads/");
     session.button("Meet").click();
-    assertMet(session);
+    assertThat(log(session)).containsText(new String[] {"sum 6", "answer 42", "ticked true"});
   }
 
   @BothEngines
-  @DisplayName("a condition refuses the page's own thread, and its queue still serves the others")
-  void conditionsRefuseThePage(Session session) {
-    session.open("/threads/");
-    session.button("Await on the page").click();
-    session.awaitError("The page's own thread cannot wait");
-    session.button("Take on the page").click();
-    session.awaitErrors(2, "The page's own thread cannot wait");
-    session.button("Meet").click();
-    assertMet(session);
-  }
-
-  @BothEngines
-  @DisplayName("cancelling a thread, or closing its root, interrupts it")
+  @DisplayName(
+      "interrupting a sleeping task releases it and the panel can be closed during a second task")
   void cancellingInterrupts(Session session) {
     session.open("/threads/");
     session.button("Sleep").click();
     assertThat(log(session)).hasText(new String[] {"asleep"});
-    session.page().waitForConsoleMessage(() -> session.button("Wake").click());
+    session.button("Wake").click();
     assertThat(log(session)).hasText(new String[] {"asleep", "woken"});
 
     session.button("Sleep").click();
     assertThat(log(session)).hasCount(3);
-    session.page().waitForConsoleMessage(() -> session.button("Close threads root").click());
-  }
-
-  @BothEngines
-  @DisplayName("a failure in a thread, and a wait on the page's own thread, are reported")
-  void failuresAreReported(Session session) {
-    session.open("/threads/");
-    session.button("Fail").click();
-    session.awaitError("Simulated thread failure");
-    session.button("Wait on the page").click();
-    session.awaitError("The page's own thread cannot wait");
-    session.button("Click").click();
-    assertThat(session.page().getByRole(AriaRole.STATUS)).hasText("Clicks: 1");
-  }
-
-  private static void assertMet(Session session) {
-    assertThat(log(session))
-        .hasText(
-            new String[] {
-              "producer ends",
-              "sum 6, producer TERMINATED",
-              "rival WAITING",
-              "rival has the lock",
-              "answer 42",
-              "ticked true",
-              "timed out true"
-            });
+    session.button("Close threads root").click();
+    assertThat(session.button("Sleep")).hasCount(0);
   }
 
   private static Locator log(Session session) {

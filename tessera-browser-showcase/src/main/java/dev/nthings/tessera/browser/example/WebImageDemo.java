@@ -43,19 +43,9 @@ public final class WebImageDemo {
     var home = new WebImageDemo();
     var activity = new ActivityLog();
     var lifetime = new LifetimeDemo(activity);
-    var closure = new ClosureDemo(activity);
-    var scheduling = new SchedulingDemo();
     BrowserEntry.start(
         args,
         Map.ofEntries(
-            Map.entry(
-                "broken",
-                host ->
-                    BrowserRoot.mount(
-                        host,
-                        _ -> {
-                          throw new IllegalStateException("Simulated initial render failure");
-                        })),
             Map.entry("app", host -> BrowserRoot.mount(host, home::view)),
             Map.entry(
                 "notes",
@@ -83,19 +73,7 @@ public final class WebImageDemo {
             Map.entry("activity", activity::mount),
             Map.entry("lifetime", lifetime::mount),
             Map.entry("toolbar", lifetime::mountToolbar),
-            Map.entry("closure", closure::mount),
-            Map.entry("schedule", scheduling::mount),
-            Map.entry("handoff", HandoffDemo::mount),
-            Map.entry("collisions", CollisionsDemo::mount),
-            // Claims the id of the page's footer in its first render.
-            Map.entry(
-                "claim",
-                host ->
-                    BrowserRoot.mount(
-                        host,
-                        _ ->
-                            LiveContent.of(
-                                p().id(ElementRef.page("page-footer")).text("Claimed footer"))))));
+            Map.entry("handoff", HandoffDemo::mount)));
   }
 
   private LiveContent view(LiveContext context) {

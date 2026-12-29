@@ -72,9 +72,21 @@ var card = div(strong(chart.title()), chart.legend(active), chart.layout(active)
 
 Use `step(metric.as("Running", blue))` for values that hold between changes, as in the
 [concurrent tasks example](../examples/static/example/Waterfall.java). Share `times` between
-different panels on the same window. The surrounding HTML and each SVG scale independently.
-Axis labels and markers keep their CSS size. Choose a lower tick density when the container
-narrows and keep an equivalent table for exact readings.
+different panels on the same window. Use `PlotFrame.stack` to give them the same drawing
+edges even when the vertical labels use different units. A heading or legend can span both
+columns with `PlotFrame.panel`.
+
+```java
+var plots = PlotFrame.stack(
+    PlotFrame.panel(h2("Latency"), latency.layout(active)),
+    PlotFrame.panel(h2("Throughput"), traffic.layout(active)))
+    .rowGap(rem(1));
+```
+
+The stack also takes plain layouts. It applies CSS column subgrids to the rows you pass in.
+Give the rows equal horizontal padding. The browser sizes the shared column after text
+resizes. Horizontal axes hide interior labels as space runs out, keeping the endpoints
+anchored even when they need ellipses. Keep exact readings in the table and live labels.
 
 Assemble the chart once per visible snapshot and tick density. A cursor move needs only a
 new legend and layout. Pass the same optional sample from this series to both. An empty

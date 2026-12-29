@@ -39,13 +39,23 @@ class MonitorIT {
     session.button("Compare spike").click();
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
-    var counts = session.role(AriaRole.GROUP, "Requests at 00:43");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    latency.press("Home");
+    latency.press("ArrowRight");
+    var counts = session.role(AriaRole.GROUP, "Requests at 00:34");
+    assertThat(counts).isVisible();
     for (int width : new int[] {280, 390}) {
       page.setViewportSize(width, 810);
       if (width == 390) {
         heat.evaluate(
             "svg => svg.parentElement.parentElement.lastElementChild.style.fontSize = '17px'");
       }
+      var duration = Objects.requireNonNull(latency.boundingBox());
+      var volume = Objects.requireNonNull(traffic.boundingBox());
+      Assertions.assertThat(Math.abs(duration.x - volume.x)).isLessThan(1);
+      Assertions.assertThat(Math.abs(duration.width - volume.width)).isLessThan(1);
+      assertThat(traffic).hasAttribute("aria-valuetext", Pattern.compile("^00:34"));
       var plot = Objects.requireNonNull(heat.boundingBox());
       Assertions.assertThat(Objects.requireNonNull(counts.boundingBox()).y)
           .isGreaterThanOrEqualTo(plot.y + plot.height);

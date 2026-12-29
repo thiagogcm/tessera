@@ -225,11 +225,24 @@ final class ServiceFilters {
       Bucket bucket, TagElement bar, BiFunction<TagElement, Runnable, IntoElement> action) {
     var name = bucket.label() + " ms";
     boolean selected = filter.selected(BAND, name);
+    var options = interval().bands;
+    long available =
+        selected
+            ? options.values().stream().mapToLong(Long::longValue).sum()
+            : options.getOrDefault(name, 0L);
     var toggle =
         button(bar)
             .attr("type", "button")
             .ariaPressed(selected)
-            .ariaLabel("Filter " + name + ", " + bucket.count() + " requests")
+            .ariaLabel(
+                "Filter "
+                    + name
+                    + ", "
+                    + bucket.count()
+                    + " selected. "
+                    + (selected ? "Clear band to show " : "Show ")
+                    + available
+                    + " requests")
             .blockSize(px(24))
             .cursor(Cursor.POINTER)
             .fontInherit()

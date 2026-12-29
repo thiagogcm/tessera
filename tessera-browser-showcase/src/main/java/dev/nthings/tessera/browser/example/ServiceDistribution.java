@@ -122,6 +122,7 @@ final class ServiceDistribution {
 
   TagElement panel(
       Optional<Sample<Report>> active,
+      Optional<Sample<Report>> position,
       Optional<Sample<Report>> pinned,
       Function<TagElement, IntoElement> bind,
       BiFunction<Bucket, TagElement, IntoElement> inspect,
@@ -130,7 +131,7 @@ final class ServiceDistribution {
     if (active.isEmpty()) {
       return card.child(small("No latency estimate is available.").textColor(DIM));
     }
-    var second = active.orElseThrow().time();
+    var second = position.orElseThrow().time();
     var current = heat.series().at(second).orElseThrow();
     var svg = guides(surface.copy(), heat, active, pinned);
     var scale =

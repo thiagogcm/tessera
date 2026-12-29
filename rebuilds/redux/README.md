@@ -8,21 +8,25 @@ sidebar, breadcrumbs, table of contents, and footer.
 Other Redux docs routes exist as chrome-complete stubs so sidebar and pager links stay local. Their
 body text is not copied from the full docset.
 
-## Build
+## Build and preview
 
-From the Tessera repository root, install the local Tessera artifacts, then compile this site:
-
-```sh
-./mvnw -pl tessera-markdown -am install -DskipTests
-./mvnw -f rebuilds/redux/pom.xml compile exec:java -Dexec.args="$PWD/rebuilds/redux/target/site"
-```
-
-Preview:
+Use JDK 25 and Maven on PATH. From the repository root, install the local Tessera build and select this standalone site.
 
 ```sh
-jwebserver -b 127.0.0.1 -d rebuilds/redux/target/site -p 8088
+./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+cd rebuilds/redux
+tessera build --resolve --output target/site-cli
+tessera --json routes --reuse
+tessera serve --reuse --port 8088
 ```
 
 Open `http://localhost:8088/` and `http://localhost:8088/introduction/getting-started/`.
 
 Search uses Tessera's palette (`Ctrl+K` or `/`). Color mode cycles system, light, and dark.
+
+With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+
+```sh
+tessera --json inspect /introduction/getting-started/ --reuse --selector main --property width --width 390 --width 1440
+```

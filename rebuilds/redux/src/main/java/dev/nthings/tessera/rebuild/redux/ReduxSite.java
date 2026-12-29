@@ -8,10 +8,9 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteNavigation;
-import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.SiteRoute;
-import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssLength;
@@ -19,15 +18,13 @@ import dev.nthings.tessera.css.ImageFocus;
 import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public final class ReduxSite {
-  private ReduxSite() {}
-
-  public static SiteDefinition createDefinition() {
+public final class ReduxSite implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
     var routes = new ArrayList<SiteRoute>();
     var navigation = Collections.unmodifiableList(routes);
     // Pager order follows the sidebar, including nested categories.
@@ -93,57 +90,38 @@ public final class ReduxSite {
             dev.nthings.tessera.site.SearchMetadata.of(page.title()).withCategory(page.category()));
   }
 
-  public static void main(String[] args) throws InterruptedException {
-    var output = Path.of("target/site");
-    var serve = false;
-    var port = 8088;
-    for (var i = 0; i < args.length; i++) {
-      switch (args[i]) {
-        case "--serve" -> serve = true;
-        case "--port" -> port = Integer.parseInt(args[++i]);
-        default -> output = Path.of(args[i]);
-      }
-    }
-    var compiled =
-        Compiler.forSite()
-            .withTheme(ReduxTheme.theme())
-            .withDocumentStyles(
-                document ->
-                    document
-                        .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).fontSize(CssLength.px(17)).scrollPaddingBlockStart(CssLength.rem(5)))
-                        .select("body", s -> s.m(CssLength.zero()))
-                        .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.rem(1.25)))
-                        .select("article > ul, article > ol", s -> s.ps(CssLength.rem(2)))
-                        .select("article > ul > li + li", s -> s.mt(CssLength.em(0.25)))
-                        .select("article h2", s -> s.typography(ReduxTheme.SECTION)
-                            .mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
-                        .select("article h3", s -> s.typography(ReduxTheme.SUBSECTION)
-                            .mt(CssLength.rem(2)).mb(CssLength.rem(1)))
-                        .select("article img", s -> s.maxInlineSize(CssLength.pct(100)).blockSize(CssLength.auto()))
-                        // The 480 × 360 thumbnail includes black bars around a 16:9 frame.
-                        .select("article img[src$='learn-modern-redux.jpg']",
-                            new ImageFocus(480, 360, 240, 180).crop(16, 9))
-                        .select("article a", s -> s.textDecorationNone())
-                        .select("article a:hover, article a:focus-visible", s -> s.underline())
-                        .select("article nav", s -> s.fontSize(CssLength.rem(0.8)))
-                        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), q -> q
-                            .select("article nav", s -> s.fontSize(CssLength.rem(0.7)))
-                            .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.em(1.25)))
-                            .select("article h2", s -> s.fontSize(CssLength.px(22.5))
-                                .mt(CssLength.px(37.5)).mb(CssLength.px(18.75)))
-                            .select("article h3", s -> s.fontSize(CssLength.px(18.75))
-                                .mt(CssLength.px(30)).mb(CssLength.px(18.75))))
-                        .select(
-                            "a",
-                            s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT)))
-            .compile(createDefinition());
-    SiteWriter.writeToDirectory(compiled, output);
-    System.out.println("Wrote Redux rebuild to " + output.toAbsolutePath());
-    if (serve) {
-      try (var server = SitePreviewServer.start(compiled, port)) {
-        System.out.println("Serving " + server.baseUrl());
-        Thread.currentThread().join();
-      }
-    }
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite()
+        .withTheme(ReduxTheme.theme())
+        .withDocumentStyles(
+            document ->
+                document
+                    .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).fontSize(CssLength.px(17)).scrollPaddingBlockStart(CssLength.rem(5)))
+                    .select("body", s -> s.m(CssLength.zero()))
+                    .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.rem(1.25)))
+                    .select("article > ul, article > ol", s -> s.ps(CssLength.rem(2)))
+                    .select("article > ul > li + li", s -> s.mt(CssLength.em(0.25)))
+                    .select("article h2", s -> s.typography(ReduxTheme.SECTION)
+                        .mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
+                    .select("article h3", s -> s.typography(ReduxTheme.SUBSECTION)
+                        .mt(CssLength.rem(2)).mb(CssLength.rem(1)))
+                    .select("article img", s -> s.maxInlineSize(CssLength.pct(100)).blockSize(CssLength.auto()))
+                    // The 480 × 360 thumbnail includes black bars around a 16:9 frame.
+                    .select("article img[src$='learn-modern-redux.jpg']",
+                        new ImageFocus(480, 360, 240, 180).crop(16, 9))
+                    .select("article a", s -> s.textDecorationNone())
+                    .select("article a:hover, article a:focus-visible", s -> s.underline())
+                    .select("article nav", s -> s.fontSize(CssLength.rem(0.8)))
+                    .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), q -> q
+                        .select("article nav", s -> s.fontSize(CssLength.rem(0.7)))
+                        .select("article > p, article > ul, article > ol", s -> s.mb(CssLength.em(1.25)))
+                        .select("article h2", s -> s.fontSize(CssLength.px(22.5))
+                            .mt(CssLength.px(37.5)).mb(CssLength.px(18.75)))
+                        .select("article h3", s -> s.fontSize(CssLength.px(18.75))
+                            .mt(CssLength.px(30)).mb(CssLength.px(18.75))))
+                    .select(
+                        "a",
+                        s -> s.textColor(dev.nthings.tessera.css.Tokens.ACCENT_TEXT)));
   }
 }

@@ -211,7 +211,14 @@ final class CheckoutChart {
 
   private IntoElement endpoint(Placer<LiveContent> at, String name, TimeSlider end) {
     return label(
-            small(name),
+            small(
+                    name
+                        + " · "
+                        + clock(
+                            end == TimeSlider.START
+                                ? view.viewport().window().start()
+                                : view.viewport().window().end()))
+                .tabularNums(),
             at.place(
                 end.bind(
                     input(InputType.RANGE).ariaLabel(name + " UTC").accentColor(Look.SIGNAL_LINE),
@@ -252,7 +259,13 @@ final class CheckoutChart {
               if (binding == null) return svg;
               return binding.plot(id, plot, plots::describe).apply(svg.ariaDescribedBy(keys));
             });
-    return div(header, frame.fontSize(px(11)).tabularNums().mt(rem(.25)));
+    return div(
+        header,
+        frame
+            .gridColumns(TrackList.of(rem(1.75), GridTrack.flexible()))
+            .fontSize(px(11))
+            .tabularNums()
+            .mt(rem(.25)));
   }
 
   private IntoElement samples(Wiring wiring) {

@@ -171,7 +171,13 @@ class PublishedIT {
           assertThat(page.locator(".waterfall button:disabled")).hasCount(7);
           assertThat(page.locator(".plot svg")).isVisible();
           assertThat(page.locator(".history svg[role=img]")).hasCount(2);
-          assertThat(page.locator(".history tbody tr")).hasCount(7);
+          var history = page.locator(".history");
+          history.locator("summary").click();
+          var counts = history.locator("tbody td:first-of-type");
+          assertThat(counts.first()).isVisible();
+          int total = counts.allTextContents().stream().mapToInt(Integer::parseInt).sum();
+          assertThat(history).containsText(total + " checkouts");
+          history.locator("summary").click();
         }
         launcher.click();
         assertThat(page.locator("#bench-state strong"))

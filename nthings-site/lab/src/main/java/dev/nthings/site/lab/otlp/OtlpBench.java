@@ -93,26 +93,21 @@ public final class OtlpBench {
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
   public static IntoElement still(IntoElement start) {
-    // The same traces on every build: only their ids and times are made up.
-    var clock = new AtomicLong(1_800_000_000_000_000_000L);
-    var bench =
-        new OtlpBench(
-            new Random(11), Duration.ZERO, () -> clock.addAndGet(Duration.ofSeconds(3).toNanos()));
+    // Run the shop for a minute on a fixed clock, including a lunchtime rush and a declined
+    // card. This uses the same gateway and pre-sampling measurements as the live page.
+    var clock = new AtomicLong(1_800_014_400_000_000_000L);
+    var bench = new OtlpBench(new Random(11), Duration.ZERO, clock::get);
     try {
       bench.station.open(bench.settings);
-      for (var event :
-          List.of(
-              Shop.Event.ORDER,
-              Shop.Event.PROBE,
-              Shop.Event.ORDER,
-              Shop.Event.SLOW,
-              Shop.Event.ORDER,
-              Shop.Event.ORDER,
-              Shop.Event.PROBE,
-              Shop.Event.ORDER,
-              Shop.Event.DECLINED)) {
-        bench.place(event);
+      for (int second = 0; second < 60; second++) {
+        clock.addAndGet(TimeUnit.SECONDS.toNanos(1));
+        boolean rush = second >= 32 && second < 44;
+        int orders = (rush ? 5 : 1) + bench.random.nextInt(3);
+        for (int i = 0; i < orders; i++) {
+          bench.place(bench.shop.any());
+        }
       }
+      bench.place(Shop.Event.DECLINED);
       bench.station.flush(Duration.ofSeconds(20));
       bench.station.close();
     } catch (InterruptedException interrupted) {

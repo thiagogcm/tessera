@@ -3,6 +3,7 @@ package dev.nthings.site.lab.otlp;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
@@ -13,6 +14,11 @@ import java.util.Optional;
 /// Reuse the projected paths and the pooled distribution while the cursor moves.
 final class CheckoutPlots {
   static final int WIDTH = 960;
+  // Plot colors also carry small text in the legend, on both paper and navy.
+  private static final CssColor BLUE =
+      Look.TRACE.mix(CssColor.Space.OKLAB, 74, Tokens.TEXT_PRIMARY);
+  private static final CssColor LIME =
+      Look.SIGNAL_LINE.mix(CssColor.Space.OKLAB, 74, Tokens.TEXT_PRIMARY);
   static final SeriesMetric<CheckoutHistory> PEAK =
       new SeriesMetric<>(CheckoutHistory::peakMillis, CheckoutPlots::millis);
   static final SeriesMetric<CheckoutHistory> MEAN =
@@ -54,10 +60,14 @@ final class CheckoutPlots {
                 Look.GRID,
                 ticks,
                 duration.scale().ticks(3, n -> (int) (n / 1000) + " s"))
-            .layer(duration.level(1000).stroke(Look.PACKAGE_EDGE).strokeDashes(5, 4))
+            .layer(
+                duration
+                    .level(Settings.SLOW.toMillis())
+                    .stroke(Look.PACKAGE_EDGE)
+                    .strokeDashes(5, 4))
             .layer(duration.band(MEAN, PEAK).fill(Look.SIGNAL_LINE).opacity(.22))
-            .line(MEAN.as("Mean", Look.TRACE))
-            .line(PEAK.as("Peak", Look.SIGNAL_LINE), path -> path.strokeWidth(px(3)));
+            .line(MEAN.as("Mean", BLUE))
+            .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
     int max = Math.max(busiest(data), previous.map(p -> busiest(p.source())).orElse(0));
     int ceiling = Math.max(2, (max + 1) / 2 * 2);
     var volume = new SeriesPlot<>(data, new LinearScale(0, ceiling), WIDTH, 66);
@@ -71,16 +81,16 @@ final class CheckoutPlots {
             .step(RATE.as("Traffic", Look.PAD), path -> path.strokeWidth(px(3)));
     previous.ifPresent(prior -> {
       latency.line(PEAK.as("Previous peak", Look.PAD).against(prior));
-      traffic.step(RATE.as("Previous", Look.TRACE).against(prior));
+      traffic.step(RATE.as("Previous", BLUE).against(prior));
     });
     for (var sample : data.samples()) {
       if (sample.value().errors() > 0) {
+        double x = volume.x(sample.time());
         traffic.layer(
-            volume
-                .rule(sample.time())
+            Icon.line(x, volume.height() - 8, x, volume.height())
+                .nonScalingStroke()
                 .stroke(Tokens.STATUS_DANGER)
-                .strokeWidth(px(4))
-                .opacity(.65));
+                .strokeWidth(px(4)));
       }
     }
   }
@@ -90,7 +100,7 @@ final class CheckoutPlots {
     return plot.chart(
             "Checkout range", Look.GRID, data.window().ticks(4, CheckoutPlots::clock), List.of())
         .layer(plot.area(PEAK, 0).fill(Look.SIGNAL_LINE).opacity(.24))
-        .line(PEAK.as("Peak", Look.SIGNAL_LINE), path -> path.strokeWidth(px(3)));
+        .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
   }
 
   private static SeriesPlot<CheckoutHistory> latency(TimeSeries<CheckoutHistory> data, int height) {
@@ -106,7 +116,7 @@ final class CheckoutPlots {
     var latency =
         Distribution.combine(data.samples().stream().map(s -> s.value().latency()).toList());
     var errors = data.samples().stream().mapToInt(s -> s.value().errors()).sum();
-    long slow = latency.histogram(Bands.splitAt(1000)).getLast().count();
+    long slow = latency.histogram(Bands.splitAt(Settings.SLOW.toMillis())).getLast().count();
     return latency.size()
         + (latency.size() == 1 ? " checkout" : " checkouts")
         + " · "

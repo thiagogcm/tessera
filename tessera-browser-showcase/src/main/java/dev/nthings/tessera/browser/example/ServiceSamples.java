@@ -68,13 +68,18 @@ final class ServiceSamples {
                 Optional.of(hint),
                 sample -> {
                   long time = sample.time();
+                  var pair = sample.value();
+                  var report = pair.current().or(pair::reference).orElseThrow();
                   var button =
                       ServiceDemo.linkButton(text(clock(time)))
                           .ariaHasPopup(AriaPopup.DIALOG)
                           .ariaLabel(
-                              "Inspect " + ServiceChart.describe(sample) + chart.context(time));
+                              (pair.current().isPresent()
+                                      ? "Inspect "
+                                      : "Inspect previous period for ")
+                                  + chart.reading(sample));
                   return at.place(
-                      buttons.button(time, button, () -> inspector.open(sample, null, null)));
+                      buttons.button(time, button, () -> inspector.open(report, null, null)));
                 })));
   }
 }

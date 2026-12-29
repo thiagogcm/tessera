@@ -114,6 +114,12 @@ chart.line(p95.as("p95", green));
 previous.ifPresent(ref -> chart.line(p95.as("Previous p95", violet).against(ref)));
 ```
 
+Pass `current.align(previous)` to the cursor and iterate its samples for the table. The outer
+time is the displayed coordinate. Each row has `current()` and `reference()` with the original
+reports, including their timestamps. An offset with only an earlier report is still reachable.
+An offset missing from both sides contributes no row. Feed the same active row to
+`chart.legend` and `chart.layout`. The reference marker can then appear by itself.
+
 - `previous` returns empty when part of the earlier window has expired. Inside retention, check
   the actual sample count. Show coverage for each period and withhold totals-based changes when
   reports are missing. Pool the underlying observations before comparing percentiles.

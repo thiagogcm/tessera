@@ -172,7 +172,7 @@ final class ServiceInspector {
     if (report.hasMatches()) {
       actions.child(action(at, root, "Pin second", () -> filters.pin(selected)));
     }
-    if (current != null) {
+    if (current != null && window.contains(time)) {
       actions.child(
           action(
               at,

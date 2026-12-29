@@ -28,9 +28,10 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Comparison",
               "SeriesChart",
-              "comparison comparisons compare periods period previous baseline delta changes align series chart charts annotate annotations annotation event events anomaly",
+              "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",
               "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
-                  + " durations and preserves gaps. TimePlot.annotation clips points and spans."),
+                  + " durations. Use current.align(previous) to reach reports from either period"
+                  + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
               "Checkouts",
               "CrossFilter",

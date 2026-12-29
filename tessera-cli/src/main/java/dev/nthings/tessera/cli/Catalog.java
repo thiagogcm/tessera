@@ -4,7 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 
 final class Catalog {
@@ -12,6 +14,12 @@ final class Catalog {
   static final Build BUILD = read("build.json", Build.class);
 
   private Catalog() {}
+
+  static Path libraries() throws URISyntaxException {
+    return Path.of(Catalog.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+        .resolveSibling(".")
+        .normalize();
+  }
 
   record Build(String version, String revision) {
     String link(String path) {

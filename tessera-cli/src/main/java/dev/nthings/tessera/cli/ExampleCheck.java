@@ -32,13 +32,10 @@ final class ExampleCheck {
       return Example.unknown(name);
     }
     try {
-      var home =
-          Path.of(ExampleCheck.class.getProtectionDomain().getCodeSource().getLocation().toURI())
-              .getParent()
-              .getParent();
+      var jars = Catalog.libraries().resolveSibling("examples");
       var work = Files.createTempDirectory("tessera-examples-");
       try {
-        return check(home.resolve("examples"), work, examples, output);
+        return check(jars, work, examples, output);
       } finally {
         try (var files = Files.walk(work)) {
           for (var file : files.sorted(Comparator.reverseOrder()).toList()) {

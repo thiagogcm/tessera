@@ -103,9 +103,9 @@ class MonitorIT {
       page.keyboard().press("ArrowRight");
     }
     assertThat(hint).containsText("00:36");
-    checkHint(latency, hint, .3);
+    checkHint(latency, .3);
     page.evaluate("scrollBy(0, 80)");
-    checkHint(latency, hint, .3);
+    checkHint(latency, .3);
     page.keyboard().press("Tab");
     assertThat(traffic).isFocused();
     assertThat(traffic)
@@ -125,7 +125,7 @@ class MonitorIT {
     page.setViewportSize(390, 830);
     heat.evaluate("plot => plot.scrollIntoView({block:'center'})");
     assertThat(hint).containsText("00:38");
-    checkHint(heat, hint, .5);
+    checkHint(heat, .5);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
     page.keyboard().press("Escape");
@@ -135,16 +135,26 @@ class MonitorIT {
     assertThat(page.locator(".inspection")).containsText("Pinned   /   00:38");
   }
 
-  private static void checkHint(Locator plot, Locator hint, double fraction) {
-    var area = Objects.requireNonNull(plot.boundingBox());
-    var box = Objects.requireNonNull(hint.boundingBox());
-    double tick = area.x + fraction * area.width;
-    Assertions.assertThat(tick).isBetween(box.x - 1, box.x + box.width + 1);
-    double gap = Math.max(box.y - area.y - area.height, area.y - box.y - box.height);
-    Assertions.assertThat(gap).isBetween(-1.0, 24.0);
-    Assertions.assertThat(box.x).isGreaterThanOrEqualTo(-1.0);
-    Assertions.assertThat(box.x + box.width)
-        .isLessThanOrEqualTo(((Number) hint.evaluate("() => innerWidth")).doubleValue() + 1);
+  private static void checkHint(Locator plot, double fraction) {
+    assertThat(plot).isFocused();
+    // The browser repositions a top-layer anchor on the next layout after scrolling or
+    // resizing. Read both rectangles in the same frame and wait for that placement.
+    plot.page()
+        .waitForFunction(
+            """
+            fraction => {
+              const plot = document.activeElement;
+              const hint = document.getElementById(plot.getAttribute('aria-describedby'));
+              if (!hint?.matches(':popover-open')) return false;
+              const area = plot.getBoundingClientRect();
+              const box = hint.getBoundingClientRect();
+              const tick = area.left + fraction * area.width;
+              const gap = Math.max(box.top - area.bottom, area.top - box.bottom);
+              return tick >= box.left - 1 && tick <= box.right + 1
+                  && gap >= -1 && gap <= 24 && box.left >= -1 && box.right <= innerWidth + 1;
+            }
+            """,
+            fraction);
   }
 
   @BothEngines

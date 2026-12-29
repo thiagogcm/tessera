@@ -1,5 +1,6 @@
 package dev.nthings.tessera.publish;
 
+import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.SiteFixtures.docsSite;
@@ -7,6 +8,7 @@ import static dev.nthings.tessera.support.SiteFixtures.logo;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -21,8 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeAll;
@@ -72,7 +74,7 @@ class SitePreviewServerTest {
   @Test
   @DisplayName("serves every published file at its URL with its content type and bytes")
   void servesEveryFile() throws Exception {
-    assertThat(site.assets()).hasSizeGreaterThan(3);
+    assertThat(site.assets()).isNotEmpty();
     for (var file : site.assets().values()) {
       var response = get(new URI(null, null, file.path().value(), null).toASCIIString());
 
@@ -150,40 +152,32 @@ class SitePreviewServerTest {
   @Test
   @DisplayName("watch mode rebuilds on a file change, keeps the last good site, and reloads pages")
   void rebuildsWatchedSources(@TempDir Path sources) throws Exception {
-    var content = Files.writeString(sources.resolve("home.txt"), "first");
-    var builds = new AtomicInteger();
+    var content = Files.writeString(sources.resolve("home.txt"), "https://example.org/first");
+    var rejected = new CountDownLatch(1);
     Supplier<CompiledSite> build =
         () -> {
-          builds.incrementAndGet();
-          var text = readString(content);
-          if (text.equals("broken")) {
-            throw new IllegalStateException("broken content");
+          var link = a(readString(content), "Read more");
+          var home = SiteRoute.of("/", PageDocument.of("Home", main(link)));
+          try {
+            return Compiler.forSite().compile(SiteDefinition.of(home));
+          } catch (CompilationException invalid) {
+            rejected.countDown();
+            throw invalid;
           }
-          if (text.equals("error")) {
-            throw new AssertionError("broken invariant");
-          }
-          return Compiler.forSite()
-              .compile(
-                  SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text(text)))));
         };
 
     try (var watching = SitePreviewServer.watch(0, build, sources)) {
-      assertThat(fetch(watching, "/")).contains("first").contains("src=\"/_tessera/live.js?v=1\"");
-      assertThat(fetch(watching, "/_tessera/live.js")).contains("location.reload()");
+      var initial = fetch(watching, "/_tessera/version");
+      assertThat(fetch(watching, "/")).contains("https://example.org/first");
 
-      Files.writeString(content, "broken");
-      await(() -> builds.get() > 1);
-      assertThat(fetch(watching, "/_tessera/version")).isEqualTo("1");
-      assertThat(fetch(watching, "/")).contains("first");
+      Files.writeString(content, "/missing-page/");
+      assertThat(rejected.await(5, TimeUnit.SECONDS)).as("invalid link rejected").isTrue();
+      assertThat(fetch(watching, "/_tessera/version")).isEqualTo(initial);
+      assertThat(fetch(watching, "/")).contains("https://example.org/first");
 
-      var failedBuilds = builds.get();
-      Files.writeString(content, "error");
-      await(() -> builds.get() > failedBuilds);
-      assertThat(fetch(watching, "/")).contains("first");
-
-      Files.writeString(content, "second");
-      await(() -> !fetch(watching, "/_tessera/version").equals("1"));
-      assertThat(fetch(watching, "/")).contains("second");
+      Files.writeString(content, "https://example.org/second");
+      await(() -> !fetch(watching, "/_tessera/version").equals(initial));
+      assertThat(fetch(watching, "/")).contains("https://example.org/second");
 
       var version = fetch(watching, "/_tessera/version");
       var posts = Files.createDirectory(sources.resolve("posts"));

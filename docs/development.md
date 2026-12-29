@@ -104,7 +104,7 @@ Inspect static test failures here:
 
 Under `-Pwasm`, the suite publishes the built Wasm images through `PublishedWeb` and serves them with full deployment response headers (`Content-Security-Policy` and `Speculation-Rules`). Each engine launches once per JVM with a fresh browser context per test, failing on any undeclared page error, `console.error`, or CSP violation.
 
-Engine-dependent behavior (typing, IME composition, focus, dialogs, event defaults, media, CSP, and bundle loading) runs in both Chromium and Firefox; pure Java runtime logic (scheduling, render rejection, effect lifecycles, ID ownership, and failure reporting) runs in Chromium. Timers use Playwright's clock instead of sleeps. Failsafe reports live under `tessera-browser-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
+Shared browser scenarios run in Chromium and Firefox. The Chromium-only cases exercise IME composition, event handling and root lifetime. Use Playwright’s clock to advance timers. Drive the showcase through visible controls and assert the behavior a visitor can observe. Keep fault injection in the test, for example by interrupting a real download through Playwright. Failsafe reports live under `tessera-browser-showcase/target/failsafe-reports/` and, when CI fails, in the `wasm-diagnostics` artifact.
 
 CI runs `just wasm-verify` in its own job, on the Oracle GraalVM release that `webimage.version` in [tessera-browser/pom.xml](../tessera-browser/pom.xml) names.
 

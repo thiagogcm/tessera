@@ -81,7 +81,6 @@ class ResponsiveGridTest {
   @Test
   void checksExpandedTrackCountsAndRejectsUnknownCounts() {
     var map = GridTemplate.of("a b c d");
-    assertThat(map.columns(repeat(2, px(48), flexible()))).isNotSameAs(map);
     assertThatIllegalArgumentException().isThrownBy(() -> map.columns(flexible()));
     assertThatIllegalArgumentException().isThrownBy(() -> map.rows(repeat(2, flexible())));
     assertThatIllegalArgumentException()

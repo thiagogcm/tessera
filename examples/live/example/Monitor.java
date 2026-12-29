@@ -131,7 +131,7 @@ public class Monitor {
         .child(distribution)
         .child(div(pinned.map(Monitor::describe).orElse("No pin")))
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
-            .onClick(root.update(live::toggle))));
+            .onClick(root.update(live::toggle)));
     if (!view.following()) {
       panel.child(Live.compose(at -> {
         var rows = cursor.rows(root);

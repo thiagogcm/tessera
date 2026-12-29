@@ -201,7 +201,7 @@ final class ServiceDemo {
                           (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
                       small(
-                              "Arrows inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
+                              "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
                           .textColor(DIM),
                       note(),
                       filters.checkouts(

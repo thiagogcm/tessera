@@ -13,13 +13,14 @@ import java.util.function.Supplier;
 public final class LiveSeries<T> {
   private final Supplier<TimeSeries<T>> source;
   private final SeriesView<T> view;
-  private final TimeCursor cursor = new TimeCursor();
+  private final TimeCursor cursor;
 
   /// Read the initial snapshot now. The step is in source timestamp units and is independent of the
   /// refresh period.
   public LiveSeries(long step, Supplier<TimeSeries<T>> source) {
     this.source = source;
     view = source.get().regular(step).view();
+    cursor = new TimeCursor(view::pause);
   }
 
   /// Use the same view for navigation, projections and pausing on selection.
@@ -27,7 +28,9 @@ public final class LiveSeries<T> {
     return view;
   }
 
-  /// Share this cursor between plots and rows. Application pins outlive the cursor.
+  /// Share this cursor between plots and rows. Navigating a plot with the keyboard or focusing a
+  /// row pauses the window before an incoming report can displace the reading. Application pins
+  /// outlive the cursor.
   public TimeCursor cursor() {
     return cursor;
   }

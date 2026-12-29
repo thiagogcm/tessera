@@ -426,6 +426,39 @@ final class Dom {
 
   @JS.Coerce
   @JS(
+      args = {"node", "millis", "task"},
+      value =
+          """
+          let intersects = false, closed = false, timer = null;
+          const doc = node.ownerDocument;
+          const refresh = () => {
+            if (intersects && !doc.hidden) {
+              if (timer !== null) return;
+              timer = setInterval(() => task(), millis);
+              task();
+            } else if (timer !== null) {
+              clearInterval(timer);
+              timer = null;
+            }
+          };
+          const observer = new IntersectionObserver(entries => {
+            if (closed) return;
+            intersects = entries.at(-1).isIntersecting;
+            refresh();
+          });
+          doc.addEventListener('visibilitychange', refresh);
+          observer.observe(node);
+          return () => {
+            observer.disconnect();
+            closed = true;
+            doc.removeEventListener('visibilitychange', refresh);
+            clearInterval(timer);
+          };
+          """)
+  static native JSObject visibleInterval(JSObject node, int millis, Runnable task);
+
+  @JS.Coerce
+  @JS(
       args = {"node"},
       value =
           """

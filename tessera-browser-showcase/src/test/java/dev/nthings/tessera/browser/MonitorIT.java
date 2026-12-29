@@ -467,6 +467,28 @@ class MonitorIT {
   }
 
   @BothEngines
+  void tappingTheOverviewOpensAPresetThenRecentersTheEditedRange(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var overview = session.role(AriaRole.IMG, "Latency overview");
+    var start = session.field("Start");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    overview.scrollIntoViewIfNeeded();
+    var box = Objects.requireNonNull(overview.boundingBox());
+    page.mouse().click(box.x + 2, box.y + 10);
+    assertThat(latency).hasAttribute("aria-valuemax", "14");
+    assertThat(start).hasValue("0");
+    start.press("ArrowRight");
+    assertThat(latency).hasAttribute("aria-valuemax", "13");
+    overview.scrollIntoViewIfNeeded();
+    box = Objects.requireNonNull(overview.boundingBox());
+    page.mouse().click(box.x + box.width - 2, box.y + 10);
+    assertThat(start).hasValue("46");
+    assertThat(latency).hasAttribute("aria-valuemax", "13");
+  }
+
+  @BothEngines
   void oneBrushedIntervalFiltersBothPlotsTotalsAndRowsAndCanRevealAPin(Session session) {
     var page = session.open("/monitor/");
     session.button("Pause").click();

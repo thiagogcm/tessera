@@ -10,7 +10,7 @@ import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
-import dev.nthings.tessera.browser.TimeBrush;
+import dev.nthings.tessera.browser.SeriesOverview;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.core.ElementRef;
@@ -45,8 +45,7 @@ public class Monitor {
   private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
   private final LiveSeries<Distribution> live;
   private final SeriesView<Distribution> view;
-  private final TimeBrush brush;
-  private SeriesChart<Distribution> overview;
+  private final SeriesOverview<Distribution> overview;
   private SeriesChart<Distribution> detail;
   private IntoElement distribution;
   private Optional<Sample<Distribution>> pinned = Optional.empty();
@@ -61,10 +60,7 @@ public class Monitor {
     live = new LiveSeries<>(1, () -> history.snapshot(second.getAsLong()));
     view = live.view();
     cursor = live.cursor();
-    brush = TimeBrush.svg(WIDTH, (_, point) -> {
-      var current = view.viewport();
-      view.navigate(current.centered(current.domain().timeAt(point.x() / WIDTH), 14));
-    });
+    overview = new SeriesOverview<>(view, 15, GREEN, data -> chart(data, "Select a range", 64));
   }
 
   // Send batches of observed requests to the UI thread. Missing reports stay gaps.
@@ -108,10 +104,6 @@ public class Monitor {
 
   private LiveContent render(BrowserRoot root) {
     var data = view.visible().series();
-    var full = view.overview().series();
-    if (overview == null || overview.plot().series() != full) {
-      overview = chart(full, "Select a range", 64);
-    }
     if (detail == null || detail.plot().series() != data) {
       detail = chart(data, "95th percentile per second", 140);
       distribution = distribution(heatmap(view.visible()));
@@ -119,7 +111,7 @@ public class Monitor {
     var chart = detail;
     var active = cursor.current(data);
     var panel = LiveElement.of(div())
-        .child(brush.overview(root, overview, view, GREEN))
+        .child(overview)
         .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
         .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
         .child(chart.legend(active))
@@ -151,7 +143,7 @@ public class Monitor {
           cursor.seek(latest.time());
           root.services().focus(surface);
         }))));
-    return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), brush::dragging));
+    return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), overview::dragging));
   }
 
   public BrowserRoot mount(String host) {

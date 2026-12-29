@@ -45,6 +45,16 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     return new TimeViewport(domain, new TimeWindow(start, start + window.duration()), step);
   }
 
+  /// Center a preset on a report time. Count both endpoints and any gaps on the grid. A preset
+  /// larger than the overview shows the full domain, even when the requested duration would
+  /// overflow in the source units.
+  public TimeViewport centeredBuckets(long time, long buckets) {
+    if (buckets < 2) {
+      throw new IllegalArgumentException("Choose at least two buckets for a time range");
+    }
+    return centered(time, Math.min(buckets - 1, domain.duration() / step) * step);
+  }
+
   /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
   /// the edges. A duration of 14 spans 15 integer sample positions.
   public TimeViewport centered(long time, long duration) {

@@ -11,7 +11,7 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
-import dev.nthings.tessera.browser.TimeBrush;
+import dev.nthings.tessera.browser.SeriesOverview;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
@@ -29,7 +29,6 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.PlotFrame;
-import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
@@ -46,16 +45,8 @@ final class ServiceDemo {
   private final SeriesView<Report> view = live.view();
   private final TimeCursor cursor = live.cursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
-  private final TimeBrush brush =
-      TimeBrush.svg(
-          WIDTH,
-          (_, point) -> {
-            var current = view.viewport();
-            long at = current.domain().timeAt(point.x() / WIDTH);
-            long duration =
-                current.window().equals(current.domain()) ? 14 : current.window().duration();
-            view.navigate(current.centered(at, duration));
-          });
+  private final SeriesOverview<Report> overview =
+      new SeriesOverview<>(view, 15, MINT, ServiceChart::overview);
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
@@ -63,7 +54,6 @@ final class ServiceDemo {
   private final ServiceInspector inspector = new ServiceInspector(view, filters, cursor);
   private final ServiceSamples samples = new ServiceSamples();
   private @Nullable ServiceChart prepared;
-  private @Nullable SeriesChart<Report> overview;
 
   static BrowserRoot mount(String host) {
     return BrowserRoot.mount(host, new ServiceDemo()::render);
@@ -150,7 +140,7 @@ final class ServiceDemo {
                   return fragment(
                       header,
                       navigation(action),
-                      range(root, at),
+                      range(at),
                       filters.controls(at, action),
                       chart.totals,
                       chart.comparison,
@@ -218,7 +208,7 @@ final class ServiceDemo {
                       at.place(samples.render(root, chart, view, cursor, inspector)),
                       at.place(inspector.dialog(root, panel)));
                 }));
-    return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), brush::dragging));
+    return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
   static TagElement linkButton(IntoElement content) {
@@ -235,15 +225,9 @@ final class ServiceDemo {
         .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
   }
 
-  private IntoElement range(BrowserRoot root, Placer<LiveContent> at) {
-    var data = view.overview().series();
-    if (overview == null || overview.plot().series() != data) {
-      overview = ServiceChart.overview(data);
-    }
+  private IntoElement range(Placer<LiveContent> at) {
     return div(
-            div(at.place(brush.overview(root, overview, view, MINT)))
-                .fontSize(px(11))
-                .textColor(DIM),
+            div(at.place(overview)).fontSize(px(11)).textColor(DIM),
             row()
                 .child(endpoint(at, "Start", TimeSlider.START))
                 .child(endpoint(at, "End", TimeSlider.END)),
@@ -357,7 +341,7 @@ final class ServiceDemo {
                         .map(Sample::time)
                         .filter(current.domain()::contains)
                         .orElse(current.window().timeAt(.5));
-                view.navigate(current.centered(center, n - 1L));
+                view.navigate(current.centeredBuckets(center, n));
               }));
     }
     var spike = ServiceTimeline.comparableSpike(viewport.domain());
@@ -370,7 +354,7 @@ final class ServiceDemo {
                 var range = spike.orElseThrow();
                 view.navigate(current.brush(range.start(), range.end()));
               } else {
-                view.navigate(current.centered(current.domain().end(), 14));
+                view.navigate(current.centeredBuckets(current.domain().end(), 15));
               }
             }));
     var pan = row();

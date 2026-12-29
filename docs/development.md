@@ -32,15 +32,15 @@ See [the CLI guide](cli.md) for packaging, offline discovery and inspecting trus
 | Find an example or inspect an exported member | `tessera api "mobile page outline"`, `tessera api Button.styles` |
 | Check static public examples or the live counter | `tessera examples check static`, `tessera examples check counter` |
 | Run JVM unit tests (no browsers) | `just test` |
-| Install Playwright Chromium and Firefox | `just browsers` |
-| Install browsers and Linux OS packages | `just browsers --with-deps` |
+| Install Playwright Chromium and Firefox | `tessera browsers install` |
+| Install browsers and Linux OS packages | `tessera browsers install --with-deps` |
 | Run unit tests, browser E2E, coverage, and quality gates | `just verify` |
 | Build static showcase site (`target/site`) | `tessera build` |
 | Build consumer guide example (`target/guide`) | `tessera guide` |
 | Build and serve static showcase at `http://localhost:8080/` | `tessera serve` |
 | List site routes and resolve Maven dependencies | `tessera routes --resolve` |
 | Print linked element tree for one showcase route | `tessera explain /overlays/` |
-| Compare a tab’s active CSS at two widths | `just inspect /navigation/ '[role=tab][aria-selected=true]' font-weight 390,1440` |
+| Compare a tab’s active CSS at two widths | `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440` |
 | Trace authored styles and earlier values | `tessera styles /navigation/ --property font-weight --overrides` |
 | Build Wasm showcase images and published site | `just wasm` |
 | Build and verify Wasm showcase in Chromium and Firefox | `just wasm-verify` |

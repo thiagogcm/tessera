@@ -50,6 +50,12 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
 
   Reply invoke(ProjectCommands.Request request) throws InterruptedException {
     try {
+      var lib = Catalog.libraries();
+      var browser = lib.resolveSibling("browser");
+      boolean inspect = request instanceof ProjectCommands.Measure;
+      if (inspect && !Files.isDirectory(browser)) {
+        return Browsers.unavailable();
+      }
       var work = Files.createTempDirectory("tessera-project-");
       try {
         var log = work.resolve("build.log");
@@ -59,9 +65,13 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
         }
         var classes = module.resolve("target/classes");
         var dependencies = Files.readString(module.resolve(CLASSPATH)).strip();
-        var lib = Catalog.libraries();
         String path =
-            lib.resolve("*") + File.pathSeparator + classes + File.pathSeparator + dependencies;
+            lib.resolve("*")
+                + File.pathSeparator
+                + (inspect ? browser.resolve("*") + File.pathSeparator : "")
+                + classes
+                + File.pathSeparator
+                + dependencies;
         var result = work.resolve("reply.json");
         var cmd =
             List.of(

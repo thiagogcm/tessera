@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import java.nio.file.Path;
+import java.util.List;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Argument;
@@ -26,6 +27,15 @@ abstract class ProjectCommands extends Action {
   record Tree(String route) implements Request {}
 
   record Declarations(String route, String property, String key, String token, boolean overrides)
+      implements Request {}
+
+  record Measure(
+      String route,
+      String selector,
+      String property,
+      List<Integer> widths,
+      String engine,
+      String state)
       implements Request {}
 
   record Publish(String output, boolean sources) implements Request {}

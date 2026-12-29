@@ -33,11 +33,6 @@ wasm:
 wasm-verify:
     {{mvn}} -Pwasm -pl tessera-browser-showcase -am verify
 
-# Inspect one element. Compare comma-separated viewport widths in a fresh browser.
-[group('build')]
-inspect $route $selector $property $widths="1440" $engine="chromium" $state="rest":
-    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 {{mvn}} -q test-compile exec:java -Dexec.mainClass=dev.nthings.tessera.showcase.e2e.InspectStyles -Dexec.classpathScope=test
-
 # Remove Maven build outputs.
 [group('build')]
 clean:
@@ -49,11 +44,6 @@ clean:
 [group('test')]
 test:
     {{mvn}} test
-
-# Install Playwright Chromium and Firefox; pass --with-deps to install Linux system packages too.
-[group('test')]
-browsers options="":
-    {{mvn}} -q test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install {{options}} chromium firefox"
 
 # Canonical gate: unit tests, browser E2E, strict compilation, coverage, and quality checks.
 [group('test')]

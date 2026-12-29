@@ -107,7 +107,6 @@ public record BrowserStyleReport(
     var out =
         new StringBuilder("Computed ").append(property).append(": ").append(computed).append('\n');
     warnings.forEach(warning -> out.append("Warning: ").append(warning).append('\n'));
-    var keys = new HashSet<String>();
     for (int i = 0; i < nodes.size(); i++) {
       var node = nodes.get(i);
       if (i > 0 && node.matches().isEmpty()) {
@@ -126,9 +125,6 @@ public record BrowserStyleReport(
       }
       for (int rank = 0; rank < node.matches().size(); rank++) {
         var match = node.matches().get(rank);
-        if (match.key() != null) {
-          keys.add(match.key());
-        }
         out.append(rank == 0 ? "  Strongest  " : "  Overridden ").append(match.value());
         if (!match.priority().isEmpty()) {
           out.append(" !").append(match.priority());
@@ -157,14 +153,29 @@ public record BrowserStyleReport(
         out.append('\n');
       }
     }
-    var related =
+    var related = related(authored);
+    if (!related.blocks().isEmpty()) {
+      out.append("\nRelated Java declarations for these keys (all placements and conditions)\n")
+          .append(related.toText());
+    }
+    return out.toString();
+  }
+
+  /// All placements for the generated keys seen on the target and its ancestors. This includes
+  /// inactive conditions, which can explain why another viewport computes a different value.
+  public StyleReport related(StyleReport authored) {
+    var keys = new HashSet<String>();
+    for (var node : nodes) {
+      for (var match : node.matches()) {
+        if (match.key() != null) {
+          keys.add(match.key());
+        }
+      }
+    }
+    var blocks =
         authored.forProperty(property).blocks().stream()
             .filter(block -> keys.contains(block.key()))
             .toList();
-    if (!related.isEmpty()) {
-      out.append("\nRelated Java declarations for these keys (all placements and conditions)\n")
-          .append(new StyleReport(authored.layerOrder(), related).toText());
-    }
-    return out.toString();
+    return new StyleReport(authored.layerOrder(), blocks);
   }
 }

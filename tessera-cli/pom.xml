@@ -22,6 +22,16 @@
             <artifactId>gson</artifactId>
             <version>2.15.0</version>
         </dependency>
+        <!-- Only the optional inspection worker uses Playwright. -->
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${playwright.version}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion><groupId>org.junit.jupiter</groupId><artifactId>*</artifactId></exclusion>
+            </exclusions>
+        </dependency>
         <!-- Consumer jars stay off the CLI classpath. The indexer uses all four modules. -->
         <dependency>
             <groupId>dev.nthings</groupId>
@@ -97,6 +107,22 @@
                         <id>distribution</id>
                         <phase>package</phase>
                         <goals><goal>single</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.9.0</version>
+                <executions>
+                    <execution>
+                        <id>browser-tools</id>
+                        <phase>package</phase>
+                        <goals><goal>copy-dependencies</goal></goals>
+                        <configuration>
+                            <includeScope>compile</includeScope>
+                            <includeGroupIds>com.microsoft.playwright,org.opentest4j</includeGroupIds>
+                            <outputDirectory>${project.build.directory}/tessera/browser</outputDirectory>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

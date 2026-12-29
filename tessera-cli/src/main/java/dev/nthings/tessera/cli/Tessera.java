@@ -30,6 +30,8 @@ import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
       ProjectCommands.Build.class,
       Tessera.Guide.class,
       Serve.class,
+      Inspect.class,
+      Browsers.class,
       ProjectCommands.Routes.class,
       ProjectCommands.Explain.class,
       ProjectCommands.Styles.class,

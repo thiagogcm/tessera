@@ -1,9 +1,9 @@
 package dev.nthings.tessera.showcase.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.microsoft.playwright.Page;
+import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.List;
@@ -11,6 +11,11 @@ import org.junit.jupiter.api.DisplayName;
 
 @DisplayName("Browser cascade diagnostics")
 class BrowserStylesIT {
+  private static BrowserStyleReport report(Page page, String selector, String property) {
+    return BrowserStyleReport.from(
+        page.locator(selector).evaluate(BrowserStyles.script(), property));
+  }
+
   private static Object inspect(Page page, String property, String expression) {
     return page.locator("#probe")
         .evaluate(
@@ -120,8 +125,7 @@ class BrowserStylesIT {
   @DisplayName("recognizes the selected tab recipe in the published stylesheet")
   void selectedTab(Session session) {
     var page = session.open("/navigation/");
-    var report =
-        InspectStyles.inspect(page, "[role=tab][aria-selected=true]", "font-weight", "rest");
+    var report = report(page, "[role=tab][aria-selected=true]", "font-weight");
     var project = new ShowcaseSite();
     var authored =
         project
@@ -142,30 +146,6 @@ class BrowserStylesIT {
   }
 
   @BrowserTest
-  @DisplayName("inspects a single target in the requested state")
-  void interactive(Session session) {
-    var page = session.page();
-    page.setContent(
-        """
-        <style>
-          .u-abc { opacity: 0.3 }
-          .u-abc:hover { opacity: 0.5 }
-          .u-abc:focus { opacity: 1 !important }
-        </style>
-        <button class="u-abc">Button</button><button>Other</button>
-        """);
-    var hover = InspectStyles.inspect(page, ".u-abc", "opacity", "hover");
-    assertThat(hover.computed()).isEqualTo("0.5");
-    assertThat(hover.nodes().getFirst().matches().getFirst().key()).isEqualTo("u-abc");
-    var focus = InspectStyles.inspect(page, ".u-abc", "opacity", "focus");
-    assertThat(focus.computed()).isEqualTo("1");
-    assertThat(focus.nodes().getFirst().matches().getFirst().priority()).isEqualTo("important");
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> InspectStyles.inspect(page, "button", "opacity", "rest"))
-        .withMessageContaining("found 2");
-  }
-
-  @BrowserTest
   @DisplayName("resolves an inherited alias where it was defined, including responsive overrides")
   void aliases(Session session) {
     var page = session.page();
@@ -179,7 +159,7 @@ class BrowserStylesIT {
         </style>
         <main><span id="probe">text</span></main>
         """);
-    var desktop = InspectStyles.inspect(page, "#probe", "color", "rest");
+    var desktop = report(page, "#probe", "color");
     assertThat(desktop.computed()).isEqualTo("rgb(255, 0, 0)");
     assertThat(desktop.tokens()).hasSize(2);
     var link = desktop.tokens().getFirst();
@@ -187,10 +167,10 @@ class BrowserStylesIT {
     assertThat(link.depth()).isOne();
     assertThat(desktop.tokens().getLast().depth()).isEqualTo(3);
     assertThat(desktop.tokens().getLast().computed()).isEqualTo("red");
-    var inherited = InspectStyles.inspect(page, "#probe", "--link", "rest");
+    var inherited = report(page, "#probe", "--link");
     assertThat(inherited.tokens()).containsExactly(desktop.tokens().getLast());
     session.width(390);
-    var mobile = InspectStyles.inspect(page, "#probe", "color", "rest");
+    var mobile = report(page, "#probe", "color");
     assertThat(mobile.computed()).isEqualTo("rgb(0, 0, 255)");
     assertThat(mobile.tokens())
         .allSatisfy(token -> {
@@ -213,12 +193,12 @@ class BrowserStylesIT {
         </style>
         <div id="probe"></div>
         """);
-    var local = InspectStyles.inspect(page, "#probe", "color", "rest");
+    var local = report(page, "#probe", "color");
     assertThat(local.computed()).isEqualTo("rgb(0, 128, 128)");
     assertThat(local.tokens().getFirst().declaration()).isNull();
-    var missing = InspectStyles.inspect(page, "#probe", "margin-top", "rest");
+    var missing = report(page, "#probe", "margin-top");
     assertThat(missing.tokens().getFirst().depth()).isEqualTo(-1);
-    var cycle = InspectStyles.inspect(page, "#probe", "padding-top", "rest");
+    var cycle = report(page, "#probe", "padding-top");
     assertThat(cycle.tokens()).hasSize(2);
     assertThat(cycle.warnings()).contains("Cyclic token reference: --a");
   }

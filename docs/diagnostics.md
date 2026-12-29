@@ -217,14 +217,14 @@ A local change to `--font-size-sm` alone leaves an inherited alias computed on t
 
 ### Compare live styles across widths
 
-Install the test browsers with `just browsers`. Select exactly one element and a property.
+Set up the [optional browser tools](cli.md#inspect-computed-css), then install the test browsers with `tessera browsers install`. Select exactly one element and a property.
 
 ```sh
-just inspect /navigation/ '[role="tab"][aria-selected="true"]' font-weight
-just inspect /navigation/ '[role="tab"][aria-selected="true"]' color 390,1440 firefox hover
+tessera inspect /navigation/ --selector '[role="tab"][aria-selected="true"]' --property font-weight
+tessera inspect /navigation/ --selector '[role="tab"][aria-selected="true"]' --property color --width 390 --width 1440 --engine firefox --state hover
 ```
 
-The optional arguments are widths in CSS pixels (default `1440`), engine (`chromium` or `firefox`) and state (`rest`, `hover` or `focus`). Each width gets a fresh page at 900px height with reduced motion requested. The command serves a temporary local build with source tracking and prints each result in order.
+The optional flags select widths in CSS pixels (default `1440`), engine (`chromium` or `firefox`) and state (`rest`, `hover` or `focus`). Each width gets a fresh page at 900px height with reduced motion requested. The command serves a temporary local build with source tracking and prints each result in order.
 
 For the selected tab, the browser ranks the selected rule at `700` ahead of the general tab rule at `500`. The Java section shows why `600` never entered that competition. The line variant replaced it with `700` in `ShowcaseTabs.java`. This section includes all placements and conditions for the matching keys, even inactive ones.
 
@@ -248,7 +248,7 @@ Use a light DOM element and a CSS longhand or custom property. Results cover dec
 ### Find the definition behind a live token
 
 ```sh
-just inspect /navigation/ '[role=tab][aria-selected=true]' color 390,1440
+tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property color --width 390 --width 1440
 ```
 
 For a direct `var(--name)` value, `result.tokens()` follows the strongest matching declaration, recording the computed token at each use and the node and rule where it was defined. You can inspect a custom property directly as well. If a parent defines `--link: var(--brand)`, a child's local `--brand` cannot change that inherited `--link`. Look at the parent's definition of `--brand` or redeclare `--link` on the child.

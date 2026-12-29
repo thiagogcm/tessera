@@ -20,7 +20,7 @@ public final class LiveSeries<T> {
   public LiveSeries(long step, Supplier<TimeSeries<T>> source) {
     this.source = source;
     view = source.get().regular(step).view();
-    cursor = new TimeCursor(view::pause);
+    cursor = new TimeCursor(view);
   }
 
   /// Use the same view for navigation, projections and pausing on selection.

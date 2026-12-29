@@ -364,6 +364,8 @@ class MonitorIT {
     page.clock().install();
     session.open("/monitor/");
     var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    plot.press("End");
+    assertThat(session.button("Follow live")).isVisible();
     plot.press("Home");
     page.clock().runFor(3500);
     // Even if both missing seconds are at the beginning, the first report is within two ticks.

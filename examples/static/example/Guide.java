@@ -1,4 +1,4 @@
-package dev.nthings.tessera.showcase.guide;
+package example;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.div;
@@ -30,13 +30,17 @@ import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.file.Path;
 import java.util.List;
 
 /// Runnable two-page site example using only public library APIs.
-public final class GuideSite {
-  private GuideSite() {}
+public final class Guide implements SiteProject {
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite().withTheme(theme());
+  }
 
   public static Theme theme() {
     return Theme.defaults()
@@ -47,7 +51,8 @@ public final class GuideSite {
         .with(Tokens.RADIUS_XL, CssLength.rem(1));
   }
 
-  public static SiteDefinition createDefinition() {
+  @Override
+  public SiteDefinition definition() {
     return SiteDefinition.of(
             SiteRoute.of(
                 "/",
@@ -128,8 +133,8 @@ public final class GuideSite {
 
   public static void main(String[] args) {
     var output = Path.of(args.length == 0 ? "target/guide" : args[0]);
-    SiteWriter.writeToDirectory(
-        Compiler.forSite().withTheme(theme()).compile(createDefinition()), output);
+    var guide = new Guide();
+    SiteWriter.writeToDirectory(guide.compiler().compile(guide.definition()), output);
     System.out.println("Wrote guide example to " + output.toAbsolutePath());
   }
 }

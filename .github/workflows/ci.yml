@@ -79,8 +79,8 @@ jobs:
 
       - name: Build Showcase and Consumer Guide
         run: |
-          just site
-          just guide
+          tessera-cli/target/tessera/bin/tessera build
+          tessera-cli/target/tessera/bin/tessera guide
 
   wasm:
     name: Verify Wasm (GraalVM Web Image)

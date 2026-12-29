@@ -92,6 +92,12 @@ final class Reference {
               "write-build-files",
               "resolve-with-flag");
     }
+    if (type == Tessera.Guide.class) {
+      effects = List.of("run-bundled-example", "write-temporary-files", "publish-directory");
+    } else if (type == ProjectCommands.Build.class) {
+      effects = new ArrayList<>(effects);
+      effects.add("publish-directory");
+    }
     entries.add(new Entry(path, definition.description(), inputs, effects));
     for (Class<?> child : definition.groupCommands()) {
       collect(child, path, entries);
@@ -118,7 +124,9 @@ final class Reference {
           4. Check a signature with `tessera --json api Button.styles`. Quote wildcard queries.
           5. Pass a diagnostic as one argument to `tessera --json diagnose '[image-dimensions]'`.
 
-          Only use routes, explain and styles on a trusted project with permission to run its code.
+          Use guide to publish the bundled two-page example offline. Use build for an application.
+          Both publish into a dedicated directory and replace its previous Tessera output.
+          Only use build, routes, explain and styles on a trusted project with permission to run its code.
           They launch Maven and a separate JVM. Use --resolve only to allow dependency downloads.
 
           Read one JSON document from stdout. On success use data and next. On failure use

@@ -29,11 +29,43 @@ final class ExampleCheck {
     if (examples.isEmpty()) {
       return Example.unknown(name);
     }
+    return temporary((jars, work) -> check(jars, work, examples, output));
+  }
+
+  static Reply guide(String output) throws InterruptedException {
+    return temporary((jars, work) -> {
+      var target = Path.of(output).toAbsolutePath().normalize();
+      var guide = Example.named("guide").orElseThrow();
+      var source = Files.createDirectory(work.resolve("example")).resolve("Guide.java");
+      Files.writeString(source, Catalog.source(guide.path()));
+      String failure =
+          execute(
+              work,
+              "java",
+              List.of(
+                  "--class-path",
+                  libraries(jars, guide.group()),
+                  source.toString(),
+                  target.toString()));
+      if (!failure.isEmpty()) {
+        return Reply.fail(
+            4, "guide.publish", failure, List.of(Reply.command("examples", "show", "guide")));
+      }
+      return Reply.ok(java.util.Map.of("output", target.toString()), "Published guide to " + target)
+          .then(Reply.command("examples", "show", "guide"));
+    });
+  }
+
+  private interface Task {
+    Reply run(Path jars, Path work) throws IOException, InterruptedException;
+  }
+
+  private static Reply temporary(Task task) throws InterruptedException {
     try {
       var jars = Catalog.libraries().resolveSibling("examples");
       var work = Files.createTempDirectory("tessera-examples-");
       try {
-        return check(jars, work, examples, output);
+        return task.run(jars, work);
       } finally {
         try (var files = Files.walk(work)) {
           for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
@@ -43,7 +75,10 @@ final class ExampleCheck {
       }
     } catch (FileAlreadyExistsException error) {
       return Reply.fail(
-          4, "output.exists", "Choose a new file. " + output + " already exists.", List.of());
+          4,
+          "output.exists",
+          "Choose a new file. " + error.getFile() + " already exists.",
+          List.of());
     } catch (InvalidPathException error) {
       return Reply.usage(error.getMessage());
     } catch (IOException | URISyntaxException error) {
@@ -55,8 +90,7 @@ final class ExampleCheck {
       throws IOException, InterruptedException {
     var group = examples.getFirst().group();
     String module = group.equals("static") ? "example.pages" : "example.live";
-    String libraries =
-        path(jars.resolve("common")) + File.pathSeparator + path(jars.resolve(group));
+    String libraries = libraries(jars, group);
     var descriptor = "examples/" + group + "/module-info.java";
     Files.writeString(work.resolve("module-info.java"), Catalog.source(descriptor));
     var sources = new ArrayList<String>();
@@ -106,6 +140,10 @@ final class ExampleCheck {
       text += "\nSaved " + output;
     }
     return Reply.ok(new Checks(names, modes, output), text);
+  }
+
+  private static String libraries(Path jars, String group) throws IOException {
+    return path(jars.resolve("common")) + File.pathSeparator + path(jars.resolve(group));
   }
 
   private static String path(Path directory) throws IOException {

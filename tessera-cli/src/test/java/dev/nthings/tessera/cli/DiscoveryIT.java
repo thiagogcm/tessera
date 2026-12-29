@@ -108,6 +108,20 @@ class DiscoveryIT {
     assertThat(root.resolve("target")).doesNotExist();
   }
 
+  @Test
+  void publishesAnOfflineGuideAndProtectsAnUnownedDirectory() throws Exception {
+    var output = directory.resolve("guide with spaces");
+    run(0, "guide", "--output", output.toString());
+    assertThat(Files.readString(output.resolve("index.html")))
+        .contains("Read the installation guide");
+    assertThat(Files.readString(output.resolve("guide/index.html"))).contains("Installation");
+    assertThat(Files.readString(output.resolve("search-index.json"))).contains("Publishing");
+    var other = Files.createDirectory(directory.resolve("my site"));
+    Files.writeString(other.resolve("index.html"), "my homepage");
+    run(4, "guide", "--output", other.toString());
+    assertThat(Files.readString(other.resolve("index.html"))).isEqualTo("my homepage");
+  }
+
   private JsonObject follow(JsonArray argv) throws Exception {
     return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
   }

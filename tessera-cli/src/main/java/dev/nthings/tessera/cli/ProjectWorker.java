@@ -1,16 +1,21 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.ProjectCommands.Declarations;
+import dev.nthings.tessera.cli.ProjectCommands.Publish;
+import dev.nthings.tessera.cli.ProjectCommands.Request;
+import dev.nthings.tessera.cli.ProjectCommands.Tree;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteProject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /// Launched on the project's runtime classpath. The request and result use plain data only.
@@ -18,12 +23,17 @@ public final class ProjectWorker {
   private ProjectWorker() {}
 
   public static void main(String... args) throws IOException {
-    var request = Catalog.JSON.fromJson(args[1], ProjectCommands.Request.class);
+    var type =
+        Arrays.stream(Request.class.getPermittedSubclasses())
+            .filter(t -> t.getSimpleName().equals(args[1]))
+            .findFirst()
+            .orElseThrow();
+    var request = Catalog.JSON.fromJson(args[2], type.asSubclass(Request.class));
     var reply = run(args[0], request);
-    Files.writeString(Path.of(args[2]), Catalog.JSON.toJson(reply));
+    Files.writeString(Path.of(args[3]), Catalog.JSON.toJson(reply));
   }
 
-  private static Reply run(String site, ProjectCommands.Request request) throws IOException {
+  private static Reply run(String site, Request request) throws IOException {
     var pom = new Properties();
     try (var input =
         ProjectWorker.class.getResourceAsStream(
@@ -61,17 +71,17 @@ public final class ProjectWorker {
   private static final class Inspector {
     private Inspector() {}
 
-    static Reply load(String site, ProjectCommands.Request request)
-        throws ReflectiveOperationException {
+    static Reply load(String site, Request request) throws ReflectiveOperationException {
       try {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
-        return SourceTracking.run(true, () -> inspect(project, request));
+        var track = !(request instanceof Publish publish) || publish.sources();
+        return SourceTracking.run(track, () -> inspect(project, request));
       } catch (MissingRoute missing) {
         return Reply.fail(
             3,
             "route.notFound",
-            "No route " + request.route(),
+            "No route " + missing.getMessage(),
             List.of(Reply.command("routes", "--project", Path.of("").toAbsolutePath().toString())));
       } catch (CompilationException failure) {
         return Reply.fail(
@@ -87,30 +97,59 @@ public final class ProjectWorker {
 
     private static final class MissingRoute extends RuntimeException {
       private static final long serialVersionUID = 1L;
+
+      MissingRoute(String route) {
+        super(route);
+      }
     }
 
     private record Route(String path, String title) {}
 
-    private static Reply inspect(SiteProject site, ProjectCommands.Request request) {
-      if (request.operation().equals("routes")) {
-        var routes =
-            site.definition().routes().stream()
-                .map(r -> new Route(r.documentUri().toString(), r.document().title()))
-                .toList();
-        return Reply.ok(
-            routes,
-            routes.stream()
-                .map(r -> r.path() + "  " + r.title())
-                .collect(Collectors.joining("\n")));
+    private record Published(String output, int pages, int assets) {}
+
+    private static Reply inspect(SiteProject site, Request request) {
+      return switch (request) {
+        case ProjectCommands.ListRoutes routes -> routes(site);
+        case Publish publish -> publish(site, publish);
+        case Tree tree -> {
+          var result = PageTree.of(page(site, tree.route()));
+          yield Reply.ok(result, result.toText());
+        }
+        case Declarations styles -> styles(site, styles);
+      };
+    }
+
+    private static Reply publish(SiteProject site, Publish request) {
+      var output = Path.of(request.output()).toAbsolutePath().normalize();
+      var compiled = site.compiler().compile(site.definition());
+      try {
+        SiteWriter.writeToDirectory(compiled, output);
+      } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {
+        return Reply.fail(4, "site.publish", failure.getMessage(), List.of());
       }
-      // Build the site once, inside the compiler's declaration-history scope for style queries.
-      Supplier<PageDocument> page =
-          () -> site.definition().route(request.route()).orElseThrow(MissingRoute::new).document();
-      if (request.operation().equals("explain")) {
-        var tree = PageTree.of(page.get());
-        return Reply.ok(tree, tree.toText());
-      }
-      var styles = site.compiler().explainStyles(page);
+      var result =
+          new Published(output.toString(), compiled.pages().size(), compiled.assets().size());
+      return Reply.ok(
+          result,
+          "Published " + result.pages() + " pages and " + result.assets() + " assets to " + output);
+    }
+
+    private static Reply routes(SiteProject site) {
+      var routes =
+          site.definition().routes().stream()
+              .map(r -> new Route(r.documentUri().toString(), r.document().title()))
+              .toList();
+      return Reply.ok(
+          routes,
+          routes.stream().map(r -> r.path() + "  " + r.title()).collect(Collectors.joining("\n")));
+    }
+
+    private static PageDocument page(SiteProject site, String route) {
+      return site.definition().route(route).orElseThrow(() -> new MissingRoute(route)).document();
+    }
+
+    private static Reply styles(SiteProject site, Declarations request) {
+      var styles = site.compiler().explainStyles(() -> page(site, request.route()));
       if (!request.token().isEmpty()) {
         styles = styles.forToken(request.token());
       }

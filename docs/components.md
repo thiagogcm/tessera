@@ -48,7 +48,7 @@ A `Component` can be a concise lambda:
 Component notice = context -> Elements.p().text("Build completed");
 ```
 
-A `Scope` can be a Java record. This example also appears in [GuideSite.java](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/guide/GuideSite.java):
+A `Scope` can be a Java record. This example also appears in [Guide.java](../examples/static/example/Guide.java):
 
 ```java
 public record MetricCard(String id, String title, String value) implements Scope {

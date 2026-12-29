@@ -21,11 +21,13 @@ import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
 
 @CommandDefinition(
     name = "tessera",
-    description = "Find Tessera APIs and examples, diagnose errors and inspect trusted projects",
+    description = "Find Tessera APIs, publish sites and inspect trusted projects",
     groupCommands = {
       Tessera.Api.class,
       Tessera.Examples.class,
       Tessera.Diagnose.class,
+      ProjectCommands.Build.class,
+      Tessera.Guide.class,
       ProjectCommands.Routes.class,
       ProjectCommands.Explain.class,
       ProjectCommands.Styles.class,
@@ -83,6 +85,19 @@ public final class Tessera extends Action {
       return Reply.fail(1, "cli.interrupted", "Interrupted", List.of());
     } catch (Exception failure) {
       return Reply.fail(1, "cli.failure", failure.toString(), List.of(Reply.command("doctor")));
+    }
+  }
+
+  @CommandDefinition(
+      name = "guide",
+      description = "Publish the bundled two-page guide offline, without reading a project")
+  public static final class Guide extends Action {
+    @Option(name = "output", description = "Dedicated directory, defaults to target/guide")
+    private String output = "target/guide";
+
+    @Override
+    Reply run(CommandInvocation invocation) throws InterruptedException {
+      return ExampleCheck.guide(output);
     }
   }
 

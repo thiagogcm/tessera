@@ -122,10 +122,12 @@ class BrowserStylesIT {
     var page = session.open("/navigation/");
     var report =
         InspectStyles.inspect(page, "[role=tab][aria-selected=true]", "font-weight", "rest");
+    var project = new ShowcaseSite();
     var authored =
-        ShowcaseSite.compiler()
-            .explainStyles(() ->
-                ShowcaseSite.createDefinition().route("/navigation/").orElseThrow().document());
+        project
+            .compiler()
+            .explainStyles(
+                () -> project.definition().route("/navigation/").orElseThrow().document());
     assertThat(report.computed()).isEqualTo("700");
     var selected = report.nodes().getFirst().matches().getFirst();
     assertThat(selected.key()).startsWith("content-tabs-");

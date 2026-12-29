@@ -20,14 +20,14 @@ public final class InspectStyles {
     var property = System.getenv("property");
     var state = System.getenv("state");
     var engine = Engine.valueOf(System.getenv("engine").toUpperCase(Locale.ROOT));
-    var compiler = ShowcaseSite.compiler();
-    var definition = SourceTracking.run(true, ShowcaseSite::createDefinition);
+    var project = new ShowcaseSite();
+    var compiler = project.compiler();
+    var definition = SourceTracking.run(true, project::definition);
     var route =
         definition.route(path).orElseThrow(() -> new IllegalArgumentException("No route " + path));
     var site = SourceTracking.run(true, () -> compiler.compile(definition));
     var authored =
-        compiler.explainStyles(
-            () -> ShowcaseSite.createDefinition().route(path).orElseThrow().document());
+        compiler.explainStyles(() -> project.definition().route(path).orElseThrow().document());
     try (var server = SitePreviewServer.start(site, 0);
         var playwright = Playwright.create();
         var browser = engine.type(playwright).launch()) {

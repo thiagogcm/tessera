@@ -21,11 +21,14 @@ import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
 
 @CommandDefinition(
     name = "tessera",
-    description = "Find Tessera Java APIs, examples and fixes for compiler diagnostics",
+    description = "Find Tessera APIs and examples, diagnose errors and inspect trusted projects",
     groupCommands = {
       Tessera.Api.class,
       Tessera.Examples.class,
       Tessera.Diagnose.class,
+      ProjectCommands.Routes.class,
+      ProjectCommands.Explain.class,
+      ProjectCommands.Styles.class,
       Tessera.Schema.class,
       Tessera.Skill.class,
       Tessera.Completion.class,

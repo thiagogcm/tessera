@@ -84,6 +84,14 @@ final class Reference {
         type == Tessera.Check.class
             ? List.of("run-bundled-example", "write-temporary-files", "write-file-with-output")
             : List.<String>of();
+    if (ProjectCommands.class.isAssignableFrom(type)) {
+      effects =
+          List.of(
+              "build-maven-project",
+              "execute-project-code",
+              "write-build-files",
+              "resolve-with-flag");
+    }
     entries.add(new Entry(path, definition.description(), inputs, effects));
     for (Class<?> child : definition.groupCommands()) {
       collect(child, path, entries);
@@ -109,6 +117,9 @@ final class Reference {
           3. Verify it with `tessera --json examples check monitor`. This runs only the shipped example.
           4. Check a signature with `tessera --json api Button.styles`. Quote wildcard queries.
           5. Pass a diagnostic as one argument to `tessera --json diagnose '[image-dimensions]'`.
+
+          Only use routes, explain and styles on a trusted project with permission to run its code.
+          They launch Maven and a separate JVM. Use --resolve only to allow dependency downloads.
 
           Read one JSON document from stdout. On success use data and next. On failure use
           error.code and error.next. Follow a suggested argument array directly without a shell.

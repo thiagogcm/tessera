@@ -1,6 +1,6 @@
 # Tessera CLI
 
-Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. It works in an empty directory or a broken Maven checkout and needs no network, Git, Maven, Just or browser at run time.
+Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven, Just or a browser. Project inspection separately runs a trusted Maven build.
 
 ## Install
 
@@ -43,6 +43,50 @@ Checks compile the shipped source with annotation processing off and execute it 
 
 Use `tessera examples show rejected` for a guide to common type errors. A JVM check verifies live view construction. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
+## Inspect a trusted Maven site
+
+Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.
+
+```sh
+tessera routes --resolve
+tessera explain /overlays/
+tessera styles /navigation/ --property font-weight --overrides
+tessera styles /forms/ --token --control-font-size
+tessera --json routes --project "/work/Another site"
+```
+
+**Use project commands only on code you trust.** Each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
+
+To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
+
+```java
+package sample;
+
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.site.SiteRoute;
+
+public final class Docs implements SiteProject {
+  public SiteDefinition definition() {
+    var home = PageDocument.of("Docs", Elements.main(Elements.h1("Docs")));
+    return SiteDefinition.of(SiteRoute.of("/", home));
+  }
+}
+```
+
+Add `tessera.properties` beside the root `pom.xml`. A single-module project needs only the first line. For a reactor, set `module` to the site directory relative to the root.
+
+```properties
+site=sample.Docs
+module=docs
+```
+
+Supply the root with `--project` or run from it. The CLI uses the project's Maven wrapper when present and otherwise looks for Maven on PATH. It runs `package` with tests skipped for the module and its reactor dependencies, then launches a separate JVM with the CLI's JDK, the module's standard `target/classes` and Maven's runtime dependencies. Project code should leave the process running until inspection returns.
+
+Use `routes` for published paths and titles, `explain` for the expanded element tree and `styles` for authored CSS. Combine `--key`, `--token`, `--property` and `--overrides` to narrow the report. See [diagnostics](diagnostics.md#explain-a-style) for the distinction between declaration history and browser-computed values.
+
 ## Agent use
 
 ```sh
@@ -60,7 +104,7 @@ Put `--json` before the command. Read a single UTF-8 JSON document on stdout, in
 | 1 | Unexpected failure |
 | 2 | Invalid command or arguments |
 | 3 | Missing or ambiguous lookup target |
-| 4 | A requested check failed |
+| 4 | A requested check or project operation failed |
 
 Use `tessera skill` to generate a Markdown skill with the command reference and recovery workflow. The command only prints the document. The public schema and completion scripts use the same Aesh declarations.
 

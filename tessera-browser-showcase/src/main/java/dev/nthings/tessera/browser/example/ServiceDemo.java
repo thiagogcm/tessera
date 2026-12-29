@@ -132,9 +132,9 @@ final class ServiceDemo {
                       navigation(action),
                       range(root, at),
                       chart.totals,
-                      active
-                          .map(ServiceDemo::readout)
-                          .orElseGet(() -> strong("No reports in this interval").textColor(GOLD)),
+                      active.isPresent()
+                          ? readout(active.orElseThrow())
+                          : strong("No reports in this interval").textColor(GOLD),
                       interactive.apply(chart.latency, latency),
                       interactive.apply(chart.traffic, requests),
                       detail(chart, action),

@@ -40,8 +40,19 @@ public interface TimePlot {
 
   /// Visible part of a selection or annotation. A disjoint range paints nothing.
   default Optional<TagElement> range(TimeWindow range) {
+    return window().clip(range).map(this::band);
+  }
+
+  /// Project a data annotation onto this plot. Style the returned line for an instant or rectangle
+  /// for a span. Offscreen events disappear, including points beyond either edge. Use the original
+  /// interval and payload for the timestamp, source and text in an accompanying table.
+  default Optional<TagElement> annotation(Interval<?> event) {
     return window()
-        .clip(range)
-        .map(mark -> Icon.rect(mark.offset() * width(), 0, mark.length() * width(), height(), 0));
+        .clip(event)
+        .map(mark -> event.duration() == 0 ? rule(event.start()) : band(mark));
+  }
+
+  private TagElement band(TimeWindow.Mark mark) {
+    return Icon.rect(mark.offset() * width(), 0, mark.length() * width(), height(), 0);
   }
 }

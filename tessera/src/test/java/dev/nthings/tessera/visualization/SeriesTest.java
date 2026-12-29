@@ -69,4 +69,35 @@ class SeriesTest {
     assertThat(reports.snapshot(13).latest()).isEmpty();
     assertThat(reports.at(8)).isEmpty();
   }
+
+  @Test
+  void adjacentPeriodsKeepBothEndpointsAndTranslateGapsByElapsedTime() {
+    var history =
+        new TimeSeries<>(
+            new TimeWindow(34, 39),
+            List.of(
+                new Sample<>(34, 12),
+                new Sample<>(36, 0),
+                new Sample<>(37, 5),
+                new Sample<>(38, 3)));
+    var selection = new TimeWindow(37, 39);
+    var previous = history.previous(selection).orElseThrow();
+    assertThat(previous.window()).isEqualTo(new TimeWindow(34, 36));
+    var aligned = previous.alignTo(selection);
+    assertThat(aligned.samples()).containsExactly(new Sample<>(37, 12), new Sample<>(39, 0));
+    assertThat(history.previous(new TimeWindow(36, 38))).isEmpty();
+    assertThatIllegalArgumentException().isThrownBy(() -> previous.alignTo(new TimeWindow(37, 40)));
+  }
+
+  @Test
+  void aRetainedOutageDiffersFromAnEvictedBaselineAtTheEarliestTick() {
+    long start = Long.MIN_VALUE;
+    var history =
+        new TimeSeries<>(new TimeWindow(start, start + 7), List.of(new Sample<>(start + 5, 3)));
+    assertThat(history.previous(history.window())).isEmpty();
+    var outage = history.previous(new TimeWindow(start + 4, start + 7)).orElseThrow();
+    assertThat(outage.samples()).isEmpty();
+    var later = history.alignTo(new TimeWindow(Long.MAX_VALUE - 7, Long.MAX_VALUE));
+    assertThat(later.at(Long.MAX_VALUE - 2)).contains(new Sample<>(Long.MAX_VALUE - 2, 3));
+  }
 }

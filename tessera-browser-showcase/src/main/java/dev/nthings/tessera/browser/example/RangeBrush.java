@@ -70,7 +70,6 @@ final class RangeBrush {
         .child(
             LiveElement.of(Elements.div().my(px(8)).accentColor(Checkout.Service.CHECKOUT.color))
                 .child(
-                    new TimeControls(root, navigation, n -> n + " ms")
-                        .endpoints("Start (ms)", "End (ms)")));
+                    new TimeControls(root, navigation, n -> n + " ms").endpoints("Start", "End")));
   }
 }

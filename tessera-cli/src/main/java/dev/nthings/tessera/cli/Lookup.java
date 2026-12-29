@@ -12,7 +12,13 @@ final class Lookup {
   private Lookup() {}
 
   private record Page(
-      String kind, String owner, String module, int total, int offset, List<String> items) {}
+      String kind,
+      String owner,
+      String module,
+      int total,
+      int offset,
+      List<String> items,
+      String guidance) {}
 
   static Reply find(String query, int offset) {
     if (offset < 0) {
@@ -20,19 +26,6 @@ final class Lookup {
     }
     if (query.isEmpty()) {
       return Example.list();
-    }
-    if (query.equals("Button.onClick")) {
-      return Reply.text(
-              "For a native command use Button.command. For Java callbacks use"
-                  + " LiveElement.of(button).onClick(root.update(change)).")
-          .then(Reply.command("api", "menu"))
-          .then(Reply.command("api", "counter"));
-    }
-    if (Character.isLowerCase(query.charAt(0)) && !query.contains(".")) {
-      var task = Example.best(query);
-      if (task.isPresent()) {
-        return Example.show(task.orElseThrow().name());
-      }
     }
     var types = Catalog.types();
     if (query.startsWith("*.")) {
@@ -78,9 +71,9 @@ final class Lookup {
     }
     if (candidates.isEmpty()) {
       if (!query.contains(".")) {
-        var task = Example.best(query);
+        var task = Example.search(query);
         if (task.isPresent()) {
-          return Example.show(task.orElseThrow().name());
+          return task.orElseThrow();
         }
       }
       return Reply.fail(
@@ -91,7 +84,19 @@ final class Lookup {
     }
     var symbol = candidates.getFirst();
     if (pattern.isEmpty()) {
-      return page(query, offset, "members", symbol.name(), symbol.module(), symbol.members());
+      String simple = symbol.name().substring(symbol.name().lastIndexOf('.') + 1);
+      var entries = new java.util.ArrayList<String>();
+      if (symbol.members().contains(simple) || !symbol.factories().isEmpty()) {
+        symbol.signatures().stream()
+            .filter(m -> m.member().equals(simple) || symbol.factories().contains(m.member()))
+            .sorted(java.util.Comparator.comparing(m -> !m.member().equals(simple)))
+            .map(Signature::declaration)
+            .forEach(entries::add);
+      }
+      symbol.members().stream()
+          .filter(name -> !name.equals(simple) && !symbol.factories().contains(name))
+          .forEach(entries::add);
+      return page(query, offset, "members", symbol.name(), symbol.module(), entries);
     }
     var items =
         symbol.signatures().stream()
@@ -99,6 +104,10 @@ final class Lookup {
             .map(Signature::declaration)
             .toList();
     if (items.isEmpty()) {
+      var task = Example.search(query);
+      if (task.isPresent()) {
+        return task.orElseThrow();
+      }
       String prefix = pattern.substring(0, Math.min(3, pattern.length()));
       String suggestion =
           symbol.members().stream().anyMatch(m -> m.startsWith(prefix)) ? "." + prefix + "*" : "";
@@ -137,19 +146,20 @@ final class Lookup {
     int limit = Math.min(offset + PAGE, all.size());
     var items = all.subList(offset, limit);
     var header = owner.isEmpty() ? "" : "import " + owner + ";\nrequires " + module + ";\n";
+    var tasks =
+        Example.summaries().stream()
+            .filter(t -> t.types().stream().anyMatch(type -> owner.endsWith("." + type)))
+            .toList();
+    String guidance = tasks.size() == 1 ? tasks.getFirst().guidance() : "";
     var reply =
         Reply.ok(
-            new Page(kind, owner, module, all.size(), offset, items),
-            header + String.join("\n", items));
+            new Page(kind, owner, module, all.size(), offset, items, guidance),
+            header + String.join("\n", items) + (guidance.isEmpty() ? "" : "\n" + guidance));
     if (limit < all.size()) {
       reply = reply.then(Reply.command("api", query, "--offset", Integer.toString(limit)));
     }
-    if (!owner.isEmpty()) {
-      for (var task : Example.TASKS) {
-        if (owner.endsWith("." + task.type())) {
-          reply = reply.then(Reply.command("examples", "show", task.name()));
-        }
-      }
+    for (var task : tasks) {
+      reply = reply.then(Reply.command("examples", "show", task.name()));
     }
     return reply;
   }

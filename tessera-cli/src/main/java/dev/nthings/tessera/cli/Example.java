@@ -43,6 +43,11 @@ record Example(String example, String type, String words, String guidance) {
               "Use stable interval keys and a shared TimeWindow for bars and picking. See"
                   + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
           new Example(
+              "Samples",
+              "TimeSeries",
+              "samples accessible table tabular reading row rows",
+              "Use a caption and scoped headers. Look up the exact report for each row so a missing report stays distinct from a zero."),
+          new Example(
               "Diagnose",
               "CompilationException",
               "diagnose diagnostic diagnostics validation error",
@@ -69,7 +74,7 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Responsive",
               "StyleRecipe",
-              "responsive breakpoints container recipe presets compose scopeblock",
+              "responsive breakpoints container recipe presets compose scopeblock style button",
               "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
                   + " document rules with ScopeBlock.andThen."),
           new Example(
@@ -92,13 +97,13 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Menu",
               "Drawer",
-              "menu drawer modal dialog native command",
+              "menu drawer modal dialog native command button.onclick",
               "Use the drawer's triggerButton for a native command. Configure it before"
                   + " placement."),
           new Example(
               "Counter",
               "LiveElement",
-              "counter live callback click onclick interaction backend",
+              "counter live callback click onclick interaction backend button.onclick",
               "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
                   + " a change."),
           new Example(
@@ -128,7 +133,7 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Tabs",
               "ContentTabs",
-              "tabs tab selected part parts owner",
+              "tabs tab navigation selected part parts owner",
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
                   + " SELECTED_TAB."),
           new Example(
@@ -162,15 +167,30 @@ record Example(String example, String type, String words, String guidance) {
     return "examples/" + group() + "/example/" + example + ".java";
   }
 
-  record Summary(String name, String type, String guidance) {}
+  record Summary(String name, List<String> types, String guidance, String group) {}
+
+  private static final class Index {
+    static final List<Summary> ITEMS = List.of(Catalog.read("examples.json", Summary[].class));
+  }
+
+  static List<Summary> summaries() {
+    return Index.ITEMS;
+  }
+
+  private Summary summary() {
+    return summaries().stream()
+        .filter(item -> item.name().equals(name()))
+        .findFirst()
+        .orElseThrow();
+  }
 
   record Source(String name, String path, String link, String guidance, String java) {}
 
   static Reply list() {
-    var items = TASKS.stream().map(t -> new Summary(t.name(), t.type(), t.guidance())).toList();
+    var items = summaries();
     var text =
         items.stream()
-            .map(t -> t.name() + "  " + t.type() + "  " + t.guidance())
+            .map(t -> t.name() + "  " + String.join(", ", t.types()) + "  " + t.guidance())
             .collect(Collectors.joining("\n"));
     return Reply.ok(items, text);
   }
@@ -179,18 +199,46 @@ record Example(String example, String type, String words, String guidance) {
     return TASKS.stream().filter(t -> t.name().equals(name)).findFirst();
   }
 
-  static Optional<Example> best(String query) {
-    var tokens = Arrays.asList(query.toLowerCase(Locale.ROOT).split("\\W+"));
-    Optional<Example> best = Optional.empty();
+  static Optional<Reply> search(String query) {
+    var words = query.toLowerCase(Locale.ROOT).strip();
+    var tokens = Arrays.asList(words.split("[^a-z0-9.]+"));
+    var best = new java.util.ArrayList<Example>();
     long score = 0;
     for (var task : TASKS) {
+      if (task.name().equals(words)) {
+        return Optional.of(task.suggest());
+      }
       long hits = Arrays.stream(task.words.split(" ")).filter(tokens::contains).count();
       if (hits > score) {
-        best = Optional.of(task);
+        best.clear();
         score = hits;
       }
+      if (hits > 0 && hits == score) {
+        best.add(task);
+      }
     }
-    return best;
+    if (best.isEmpty()) {
+      return Optional.empty();
+    }
+    if (best.size() == 1) {
+      return Optional.of(best.getFirst().suggest());
+    }
+    var reply =
+        Reply.ok(
+            best.stream().map(Example::summary).toList(),
+            best.stream()
+                .map(t -> t.name() + "  " + t.guidance())
+                .collect(Collectors.joining("\n")));
+    for (var task : best) {
+      reply = reply.then(Reply.command("examples", "show", task.name()));
+    }
+    return Optional.of(reply);
+  }
+
+  private Reply suggest() {
+    return Reply.ok(summary(), name() + "  " + guidance)
+        .then(Reply.command("examples", "show", name()))
+        .then(Reply.command("examples", "check", name()));
   }
 
   static Reply show(String name) {

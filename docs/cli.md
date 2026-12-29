@@ -43,7 +43,7 @@ tessera api '*.scopeStyles'
 tessera diagnose '[image-dimensions] page "Gallery" > <img>'
 ```
 
-Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns member names. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
+Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns public constructors, factory signatures and member names. Task matches give a summary and suggested source and check commands. Ties list the alternatives. Use `tessera examples show NAME` to read the complete source. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
 
 Use `tessera --help` or help on a subcommand. The ZIP includes a generated [command reference](#agent-use) and four static scripts in `completions/`. Review the script before installing it. To print a fresh copy from the same Aesh command definitions, run `tessera completion bash` with the desired shell name (`bash`, `zsh`, `fish` or `pwsh`).
 
@@ -65,7 +65,7 @@ tessera examples check inspect --output "inspect example.html"
 
 Checks compile the shipped source with annotation processing off and execute it with assertions on, first on the classpath and then on the module path. Static and live checks use different libraries. Neither reads or executes the caller's project. The working directory is temporary. Only an explicit `--output` on the Inspect example writes a persistent file. Choose an unused path. Open the HTML and switch tabs to compare authored and computed styles.
 
-Use `tessera examples show rejected` for a guide to common type errors. A JVM check verifies live view construction. Use the [Web Image suite](browser-rendering.md) for browser interaction.
+Use `tessera examples show rejected` for a guide to common type errors. A JVM check runs the example’s main method on the classpath and module path. A live example can check its data model there. Browser mounting and input require Web Image tests. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
 ## Publish a site
 
@@ -94,7 +94,7 @@ The loopback server uses port 8080 by default. Port 0 requests a free port. It p
 
 By default, edits under the site module's `src/main` trigger a new Maven build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
 
-In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A rebuild error uses `error.code` equal to `preview.rebuild` and leaves the process running. An initial failure exits with an error.
+In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A failed build retains its original error code and follow-up commands. Other reload failures use `preview.rebuild`. The last good site stays available. An initial failure exits with an error.
 
 ## Inspect a trusted Maven site
 
@@ -192,7 +192,7 @@ Put `--json` before the command. For finite commands, read a single UTF-8 JSON d
 | 3 | Missing or ambiguous lookup target |
 | 4 | A requested check or project operation failed |
 
-The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Use `tessera --json schema` for machine-readable inputs and effects. The reference, schema and completions all use the same Aesh declarations.
+The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
 
 ## Maintain the catalog
 

@@ -95,7 +95,7 @@ public final class Tessera extends Action {
         | CommandNotFoundException
         | OptionValidatorException
         | CommandValidatorException failure) {
-      return Reply.usage(failure.getMessage());
+      return Reference.invalid(args, failure.getMessage());
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();
       return Reply.fail(1, "cli.interrupted", "Interrupted", List.of());
@@ -107,8 +107,12 @@ public final class Tessera extends Action {
   @CommandDefinition(
       name = "guide",
       description = "Publish the bundled two-page guide offline, without reading a project")
+  @Reference.Effects({"run-bundled-example", "write-temporary-files", "publish-directory"})
   public static final class Guide extends Action {
-    @Option(name = "output", description = "Dedicated directory, defaults to target/guide")
+    @Option(
+        name = "output",
+        defaultValue = "target/guide",
+        description = "Dedicated directory, defaults to target/guide")
     private String output = "target/guide";
 
     @Override
@@ -184,7 +188,10 @@ public final class Tessera extends Action {
     @Argument(description = "Task phrase, Type.member, Type.prefix* or *.member")
     private String query = "";
 
-    @Option(name = "offset", description = "Start at this zero-based result number")
+    @Option(
+        name = "offset",
+        defaultValue = "0",
+        description = "Start at this zero-based result number")
     private int offset;
 
     @Override
@@ -234,6 +241,7 @@ public final class Tessera extends Action {
   @CommandDefinition(
       name = "check",
       description = "Compile and run the bundled examples on both Java paths")
+  @Reference.Effects({"run-bundled-example", "write-temporary-files", "write-file-with-output"})
   public static final class Check extends Action {
     @Argument(required = true, description = "Example name, static or live")
     private String name = "";

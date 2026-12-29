@@ -45,7 +45,7 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML timelines. Try `tessera api "live dashboard"` for a rolling chart with a pinned inspector. Try `tessera api waterfall` for a static chart or `tessera api brush` for keyboard and pointer navigation.
 
-Run `tessera api "mobile page outline"` for a complete example, then `tessera examples check outline` to verify it. Use `tessera api Button.styles` to see a method signature or `tessera api` to list [available tasks](examples/README.md).
+Run `tessera api "mobile page outline"` to find an example, `tessera examples show outline` for its source, then `tessera examples check outline` to verify it. Use `tessera api Button.styles` to see a method signature or `tessera api` to list [available tasks](examples/README.md).
 
 Use `./mvnw test` for unit tests. After `tessera browsers install`, run `./mvnw -Pcli clean verify` for browser tests, CLI checks and static analysis. See [Development](docs/development.md) for the Web Image toolchain.
 

@@ -49,7 +49,14 @@ record ProjectRun(
       String prefix = target.isEmpty() ? "" : target + ".";
       if (!target.isEmpty() && !config.containsKey(prefix + "site")) {
         return Reply.fail(
-            3, "project.target", "No " + prefix + "site in tessera.properties.", List.of());
+            3,
+            "project.target",
+            "No " + prefix + "site in tessera.properties.",
+            config.stringPropertyNames().stream()
+                .filter(k -> k.equals("site") || k.endsWith(".site"))
+                .sorted()
+                .map(k -> routes(root, k.equals("site") ? "" : k.substring(0, k.length() - 5)))
+                .toList());
       }
       var site = config.getProperty(prefix + "site", "").strip();
       var module = config.getProperty(prefix + "module", ".").strip();

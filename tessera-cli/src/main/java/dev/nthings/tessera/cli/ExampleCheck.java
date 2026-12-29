@@ -16,7 +16,8 @@ import java.util.stream.Collectors;
 final class ExampleCheck {
   private ExampleCheck() {}
 
-  private record Checks(List<String> examples, List<String> paths, String output) {}
+  private record Checks(
+      List<String> examples, List<String> paths, String output, String execution) {}
 
   static Reply run(String name, String output) throws InterruptedException {
     if (!output.isEmpty() && !name.equals("inspect")) {
@@ -134,12 +135,12 @@ final class ExampleCheck {
       }
     }
     var names = examples.stream().map(Example::name).toList();
-    String text = "Passed on classpath and module path\n" + String.join(", ", names);
+    String text = "Passed on the JVM using classpath and module path\n" + String.join(", ", names);
     if (!output.isEmpty()) {
       Files.copy(work.resolve("target/inspect-example.html"), Path.of(output));
       text += "\nSaved " + output;
     }
-    return Reply.ok(new Checks(names, modes, output), text);
+    return Reply.ok(new Checks(names, modes, output, "jvm"), text);
   }
 
   private static String libraries(Path jars, String group) throws IOException {

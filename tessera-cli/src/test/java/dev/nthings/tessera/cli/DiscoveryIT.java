@@ -20,7 +20,7 @@ class DiscoveryIT {
 
   @Test
   void findsJavaBeforeCheckoutAndAfterCompilationBreaks() throws Exception {
-    var data = run(0, "api", "live dashboard").getAsJsonObject("data");
+    var data = example("live dashboard");
     assertThat(data.get("java").getAsString())
         .contains("class Monitor", "import dev.nthings.tessera.");
     Files.writeString(directory.resolve("pom.xml"), "<project>");
@@ -29,7 +29,7 @@ class DiscoveryIT {
         run(0, "diagnose", "[image-dimensions] page \"Gallery\" > <img>").getAsJsonObject("data");
     assertThat(fix.getAsJsonObject("rule").get("fix").getAsString())
         .contains(".dimensions(width, height)");
-    var sample = run(0, "api", "wrong part owner").getAsJsonObject("data");
+    var sample = example("wrong part owner");
     assertThat(sample.get("java").getAsString()).contains("ContentTabs.SELECTED_TAB");
   }
 
@@ -72,8 +72,8 @@ class DiscoveryIT {
     var schema =
         follow(error.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
     var query = schema.getAsJsonArray("examples").get(0).getAsJsonArray();
-    assertThat(follow(query).getAsJsonObject("data").get("java").getAsString())
-        .contains("class Monitor");
+    assertThat(follow(query).getAsJsonObject("data").get("name").getAsString())
+        .isEqualTo("monitor");
   }
 
   @Test
@@ -81,7 +81,7 @@ class DiscoveryIT {
     Files.writeString(directory.resolve("pom.xml"), "broken project");
     var task = run(0, "api", "linked range");
     var report =
-        follow(task.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
+        follow(task.getAsJsonArray("next").get(1).getAsJsonArray()).getAsJsonObject("data");
     assertThat(report.getAsJsonArray("examples").get(0).getAsString()).isEqualTo("monitor");
     assertThat(directory.resolve("target")).doesNotExist();
   }
@@ -120,6 +120,32 @@ class DiscoveryIT {
     Files.writeString(other.resolve("index.html"), "my homepage");
     run(4, "guide", "--output", other.toString());
     assertThat(Files.readString(other.resolve("index.html"))).isEqualTo("my homepage");
+  }
+
+  private JsonObject example(String query) throws Exception {
+    var result = run(0, "api", query);
+    return follow(result.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
+  }
+
+  @Test
+  void followsTheRelevantTaskAndFindsTheArgumentsToConstructAPlot() throws Exception {
+    assertThat(example("tab navigation").get("java").getAsString()).contains("ContentTabs");
+    assertThat(example("accessible table").get("java").getAsString()).contains("caption(");
+    var plot = run(0, "api", "SeriesPlot").getAsJsonObject("data");
+    assertThat(plot.getAsJsonArray("items").get(0).getAsString())
+        .contains("SeriesPlot(", "int width", "int height");
+    assertThat(example("TimeHeatmap.pick").get("java").getAsString()).contains("TimeHeatmap");
+  }
+
+  @Test
+  void removingAConflictingWatchOptionPreservesTheChosenProject() throws Exception {
+    var error =
+        run(2, "serve", "--project", "test site", "--reuse", "--watch", "src")
+            .getAsJsonObject("error");
+    var retry = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    var result = invoke(3, retry.asList().stream().map(JsonElement::getAsString).toList());
+    assertThat(result.getAsJsonObject("error").get("code").getAsString())
+        .isEqualTo("project.missing");
   }
 
   private JsonObject follow(JsonArray argv) throws Exception {

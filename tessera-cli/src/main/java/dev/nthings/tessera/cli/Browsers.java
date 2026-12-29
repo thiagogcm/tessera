@@ -27,6 +27,7 @@ public final class Browsers extends Action {
   }
 
   @CommandDefinition(name = "install", description = "Download the matching browsers explicitly")
+  @Reference.Effects({"download-browser", "install-os-packages-with-flag"})
   public static final class Install extends Action {
     @Argument(description = "chromium or firefox. Defaults to both")
     private String engine = "";

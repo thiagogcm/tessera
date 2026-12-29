@@ -1,14 +1,30 @@
 package dev.nthings.tessera.browser.example;
 
+import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.TimeSeries;
-import java.util.Arrays;
 import java.util.Random;
 
 /// Reproducible one-second request batches. The two missing reports in every minute are unknown,
 /// not idle periods. Reconstruct at most one minute when a hidden tab becomes visible again.
 final class ServiceFeed {
-  record Report(int requests, int failed, int median, int p95, int longest, String cause) {}
+  record Report(Distribution latency, int failed, String cause) {
+    long requests() {
+      return latency.size();
+    }
+
+    long median() {
+      return latency.percentile(50).orElseThrow();
+    }
+
+    long p95() {
+      return latency.percentile(95).orElseThrow();
+    }
+
+    long longest() {
+      return latency.percentile(100).orElseThrow();
+    }
+  }
 
   private final long started = System.nanoTime();
   private final RollingSeries<Report> history = new RollingSeries<>(60, (_, report) -> report);
@@ -33,7 +49,7 @@ final class ServiceFeed {
     random.setSeed(7193L * tick + 451);
     int surge = Math.max(0, 6 - Math.abs(phase - 38));
     int count = 88 + (int) (20 * Math.sin(tick * .28)) + random.nextInt(38) + 14 * surge;
-    int[] times = new int[count];
+    long[] times = new long[count];
     int failures = 0;
     int jitter = random.nextInt(65);
     for (int i = 0; i < count; i++) {
@@ -44,14 +60,8 @@ final class ServiceFeed {
         failures++;
       }
     }
-    Arrays.sort(times);
     return new Report(
-        count,
-        failures,
-        times[(count - 1) / 2],
-        times[(count * 95 - 1) / 100],
-        times[count - 1],
-        surge > 0 ? "Payment authorization" : "Inventory lookup");
+        Distribution.of(times), failures, surge > 0 ? "Payment authorization" : "Inventory lookup");
   }
 
   static String clock(long tick) {

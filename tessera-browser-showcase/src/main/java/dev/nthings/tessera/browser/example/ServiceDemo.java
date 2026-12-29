@@ -54,6 +54,7 @@ final class ServiceDemo {
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
+  private final ElementRef density = ElementRef.scoped("request-latencies");
   private final ElementRef sampleList = ElementRef.scoped("samples");
   private boolean expanded;
   private int divisions = 4;
@@ -75,6 +76,7 @@ final class ServiceDemo {
         .child(readout(latest.orElseThrow()))
         .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
         .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
+        .child(chart.distribution.panel(latest, demo.view.pinned(), svg -> svg))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
         .child(chart.observations(true));
@@ -137,9 +139,21 @@ final class ServiceDemo {
                           : strong("No reports in this interval").textColor(GOLD),
                       interactive.apply(chart.latency, latency),
                       interactive.apply(chart.traffic, requests),
+                      chart.distribution.panel(
+                          active,
+                          pinned,
+                          svg ->
+                              at.place(
+                                  cursor.bind(
+                                      root,
+                                      density,
+                                      svg.cursor(Cursor.POINTER),
+                                      chart.distribution.heat,
+                                      ServiceDistribution::describe,
+                                      column -> data.at(column.time()).ifPresent(view::pin)))),
                       detail(chart, action),
                       small(
-                              "Move over either chart or use the arrow keys. Click or press Enter to pin a second.")
+                              "Move over any chart or use the arrow keys. Click or press Enter to pin a second.")
                           .textColor(DIM),
                       note(),
                       at.place(

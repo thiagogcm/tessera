@@ -25,6 +25,7 @@ import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
+import dev.nthings.tessera.visualization.TimePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Comparator;
@@ -63,6 +64,7 @@ final class ServiceChart {
   private final int divisions;
   final SeriesChart<Report> latency;
   final SeriesChart<Report> traffic;
+  final ServiceDistribution distribution;
   private @Nullable IntoElement rows;
   final Optional<Sample<Report>> peak;
   final TagElement totals;
@@ -88,7 +90,8 @@ final class ServiceChart {
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE, path -> animate(path, 2.3));
-    peak = series.samples().stream().max(Comparator.comparingInt(s -> s.value().p95()));
+    distribution = new ServiceDistribution(series, divisions);
+    peak = series.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
     var time = series.window();
     totals =
         row()
@@ -103,12 +106,8 @@ final class ServiceChart {
                             + " seconds reported")
                     .textColor(DIM));
     if (!series.samples().isEmpty()) {
-      int requests = 0;
-      int errors = 0;
-      for (var sample : series.samples()) {
-        requests += sample.value().requests();
-        errors += sample.value().failed();
-      }
+      long requests = distribution.heat.total().size();
+      int errors = series.samples().stream().mapToInt(s -> s.value().failed()).sum();
       totals.child(
           strong(requests + " requests · " + errors + (errors == 1 ? " error" : " errors")));
     }
@@ -157,23 +156,27 @@ final class ServiceChart {
       Optional<Sample<Report>> pinned,
       Function<TagElement, IntoElement> bind) {
     var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
-    var plot = chart.plot();
-    var body =
-        chart.layout(
-            active,
-            svg -> {
-              svg.on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
-              pinned
-                  .filter(p -> plot.window().contains(p.time()))
-                  .ifPresent(p ->
-                      svg.child(
-                          plot.rule(p.time()).attr("class", "pin").stroke(RED).strokeWidth(px(2))));
-              active.ifPresent(p ->
-                  svg.child(
-                      plot.rule(p.time()).stroke(INK).strokeWidth(px(1.5)).strokeDashes(4, 3)));
-              return bind.apply(svg);
-            });
-    return div(header, body.fontSize(px(11)).textColor(DIM).mt(px(18)))
+    var body = chart.layout(active, svg -> bind.apply(guides(svg, chart.plot(), active, pinned)));
+    return box(header).child(body.fontSize(px(11)).textColor(DIM).mt(px(18)));
+  }
+
+  static TagElement guides(
+      TagElement svg,
+      TimePlot plot,
+      Optional<Sample<Report>> active,
+      Optional<Sample<Report>> pinned) {
+    svg.on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
+    pinned
+        .filter(p -> plot.window().contains(p.time()))
+        .ifPresent(p ->
+            svg.child(plot.rule(p.time()).attr("class", "pin").stroke(RED).strokeWidth(px(2))));
+    active.ifPresent(
+        p -> svg.child(plot.rule(p.time()).stroke(INK).strokeWidth(px(1.5)).strokeDashes(4, 3)));
+    return svg;
+  }
+
+  static TagElement box(TagElement heading) {
+    return div(heading)
         .p(px(16))
         .bg(PANEL)
         .border(Border.hairline(GRID))
@@ -199,29 +202,30 @@ final class ServiceChart {
   }
 
   private TagElement samples() {
+    var headers = tr(th("Time"), th("Requests"), th("p50"), th("p95"), th("Errors"), th("Slowest"));
+    for (var bucket : distribution.heat.histogram()) {
+      headers.child(th(bucket.label() + " ms"));
+    }
     var body = tbody();
     for (var sample : series.samples().reversed()) {
       var data = sample.value();
-      body.child(
+      var row =
           tr(
-                  th(clock(sample.time())).attr("scope", "row"),
-                  td("" + data.requests()),
-                  td("" + data.median()),
-                  td("" + data.p95()),
-                  td("" + data.failed()),
-                  td("" + data.longest()))
-              .key(Long.toString(sample.time())));
+              th(clock(sample.time())).attr("scope", "row"),
+              td("" + data.requests()),
+              td("" + data.median()),
+              td("" + data.p95()),
+              td("" + data.failed()),
+              td("" + data.longest()));
+      for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
+        row.child(td(Long.toString(bucket.count())));
+      }
+      body.child(row.key(Long.toString(sample.time())));
     }
     return div(table(
-                caption("Observed seconds, newest first. Durations in milliseconds."),
-                thead(
-                    tr(
-                        th("Time"),
-                        th("Requests"),
-                        th("p50"),
-                        th("p95"),
-                        th("Errors"),
-                        th("Slowest"))),
+                caption(
+                    "Observed seconds, newest first. Durations are in milliseconds. The last columns count requests in each latency band."),
+                thead(headers),
                 body)
             .inlineSize(pct(100))
             .textAlign(TextAlign.END)

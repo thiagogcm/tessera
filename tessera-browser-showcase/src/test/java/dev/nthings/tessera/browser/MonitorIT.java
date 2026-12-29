@@ -3,7 +3,9 @@ package dev.nthings.tessera.browser;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ReducedMotion;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 
@@ -48,10 +50,8 @@ class MonitorIT {
   @BothEngines
   void staticReportHasTwoGapsAndAReadableTable(Session session) {
     var page = session.open("/monitor/static/");
-    assertThat(session.role(com.microsoft.playwright.options.AriaRole.IMG, "Response time"))
-        .isVisible();
-    assertThat(session.role(com.microsoft.playwright.options.AriaRole.IMG, "Requests per second"))
-        .isVisible();
+    assertThat(session.role(AriaRole.IMG, "Response time")).isVisible();
+    assertThat(session.role(AriaRole.IMG, "Requests per second")).isVisible();
     page.locator("summary").click();
     var rows = page.locator("tbody tr");
     assertThat(rows).hasCount(58);
@@ -60,6 +60,9 @@ class MonitorIT {
     assertThat(page.locator("tbody")).not().containsText("00:16");
     assertThat(page.locator("tbody")).not().containsText("00:17");
     assertThat(page.locator(".inspection")).containsText("Payment authorization");
+    assertThat(session.role(AriaRole.IMG, "Requests by second and latency")).isVisible();
+    assertThat(session.role(AriaRole.GROUP, "Range histogram")).containsText("≥700 ms");
+    assertThat(page.locator("thead")).containsText("<100 ms");
     page.setViewportSize(320, 780);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
@@ -89,7 +92,7 @@ class MonitorIT {
     var detail = page.locator(".inspection");
     assertThat(detail).containsText("Pinned");
     var pinned = detail.textContent();
-    assertThat(page.locator("svg .pin")).hasCount(2);
+    assertThat(page.locator("svg .pin")).hasCount(3);
     rate.scrollIntoViewIfNeeded();
     var box = rate.boundingBox();
     page.mouse().move(box.x + box.width * .62, box.y + 20);
@@ -163,15 +166,25 @@ class MonitorIT {
     Assertions.assertThat(rows.allInnerTexts()).isEqualTo(expected);
     assertThat(latency).hasAttribute("aria-valuemax", "20");
     assertThat(traffic).hasAttribute("aria-valuemax", "20");
-    var totals = session.role(com.microsoft.playwright.options.AriaRole.GROUP, "Selected interval");
+    var totals = session.role(AriaRole.GROUP, "Selected interval");
     int requests = 0;
     int errors = 0;
+    int[] bands = new int[8];
     for (var row : expected) {
       var cells = row.split("\\s+");
       requests += Integer.parseInt(cells[1]);
       errors += Integer.parseInt(cells[4]);
+      for (int i = 0; i < bands.length; i++) {
+        // The histogram runs from slow to fast. Table columns run from fast to slow.
+        bands[i] += Integer.parseInt(cells[cells.length - 1 - i]);
+      }
     }
     assertThat(totals).containsText(requests + " requests · " + errors + " error");
+    Assertions.assertThat(Arrays.stream(bands).sum()).isEqualTo(requests);
+    assertThat(session.role(AriaRole.GROUP, "Range histogram").locator("dd"))
+        .hasText(Arrays.stream(bands).mapToObj(Integer::toString).toArray(String[]::new));
+    assertThat(session.role(AriaRole.SLIDER, "Requests by second and latency"))
+        .hasAttribute("aria-valuemax", "20");
     assertThat(page.locator(".inspection")).containsText("outside this window");
     session.button("Reveal pin").click();
     assertThat(start).hasValue("0");
@@ -201,15 +214,46 @@ class MonitorIT {
     assertThat(end).hasAttribute("max", Integer.toString(58 - gap));
     end.fill("0");
     assertThat(session.text("No reports in this interval")).isVisible();
-    var totals = session.role(com.microsoft.playwright.options.AriaRole.GROUP, "Selected interval");
+    var totals = session.role(AriaRole.GROUP, "Selected interval");
     assertThat(totals).containsText("0 of 2 seconds reported");
     assertThat(totals).not().containsText("requests");
     assertThat(session.button("Pin peak")).hasCount(0);
+    var distribution = session.role(AriaRole.GROUP, "Latency distribution");
+    assertThat(distribution).containsText("No latency estimate");
+    assertThat(session.role(AriaRole.GROUP, "Range histogram")).hasCount(0);
     page.locator("summary").click();
     assertThat(page.locator("tbody tr")).hasCount(0);
     end.press("ArrowRight");
     assertThat(page.locator("tbody tr")).hasCount(1);
     assertThat(session.button("Pin peak")).isVisible();
+    var p95 = page.locator("tbody tr td").nth(2).textContent();
+    assertThat(distribution).containsText("p95 · " + p95 + " ms");
+  }
+
+  @BothEngines
+  void inspectingAHeatmapColumnUpdatesBothPlotsAndReportsTheActualBucketCounts(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    page.locator("summary").click();
+    var rows = page.locator("tbody tr");
+    assertThat(rows).hasCount(58);
+    var latest = rows.first().innerText().split("\\s+");
+    var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    heat.press("Home");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    var first = rows.last().locator("th").textContent();
+    assertThat(latency).hasAttribute("aria-valuetext", Pattern.compile("^" + first + ","));
+    heat.press("End");
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    assertThat(traffic).hasAttribute("aria-valuetext", Pattern.compile("^" + latest[0] + ","));
+    assertThat(heat)
+        .hasAttribute("aria-valuetext", Pattern.compile("<100 ms, " + latest[6] + " requests"));
+    var counts = session.role(AriaRole.GROUP, "Requests at " + latest[0]).locator("dd");
+    assertThat(counts.last()).hasText(latest[6]);
+    assertThat(counts.first()).hasText(latest[latest.length - 1]);
+    heat.press("Enter");
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   " + latest[0]);
   }
 
   private static int second(String clock) {

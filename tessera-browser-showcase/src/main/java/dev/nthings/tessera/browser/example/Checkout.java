@@ -30,6 +30,7 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalSeries;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Comparator;
 import java.util.List;
@@ -238,14 +239,7 @@ final class Checkout {
             .textColor(srgb(0xc0cee0))
             .on(CHART.below(px(540)), s -> s.block())
             .child(span("Span").on(CHART.below(px(540)), s -> s.hidden()))
-            .child(
-                span()
-                    .flex()
-                    .justifyBetween()
-                    .children(
-                        window.ticks(2, n -> n + " ms").stream()
-                            .map(tick -> span(tick.label()))
-                            .toList()))
+            .child(PlotFrame.labels(window.ticks(2, n -> n + " ms")))
             .child(span("Elapsed").justifySelfEnd().on(CHART.below(px(540)), s -> s.hidden()));
     return div(scale, list);
   }
@@ -268,14 +262,11 @@ final class Checkout {
         .clip(row)
         .ifPresent(mark ->
             bar.child(
-                span()
-                    .block()
+                mark.bar()
                     .bg(color)
                     .rounded(px(4))
                     .blockSize(px(10))
-                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))
-                    .live(
-                        s -> s.ms(pct(mark.offset() * 100)).inlineSize(pct(mark.length() * 100)))));
+                    .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))));
     var link =
         a(span.detail())
             .id(ElementRef.scoped("row-" + row.key()))

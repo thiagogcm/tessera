@@ -1,5 +1,9 @@
 package dev.nthings.tessera.visualization;
 
+import static dev.nthings.tessera.css.CssLength.*;
+
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.TagElement;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.LongFunction;
@@ -68,7 +72,20 @@ public record TimeWindow(long start, long end) {
 
   /// Normalized visible geometry. A point has zero length. Give it a separate minimum paint size
   /// and keep the original interval for accessible labels and inspection.
-  public record Mark(double offset, double length) {}
+  public record Mark(double offset, double length) {
+    /// A horizontal HTML bar. Keep at least one pixel visible for points, even at the right edge.
+    public TagElement bar() {
+      // SVG coordinates increase to the right even in an RTL document. Give the trailing
+      // margin the remaining space so the containing block cannot reverse the offset.
+      return Elements.span()
+          .attr("dir", "ltr")
+          .block()
+          .me(auto())
+          .minInlineSize(px(1))
+          .live(s ->
+              s.ms(min(pct(100 * offset), pct(100).minus(px(1)))).inlineSize(pct(100 * length)));
+    }
+  }
 
   /// Positive intervals must overlap the window. Points at either endpoint are visible.
   public Optional<Mark> clip(Interval<?> row) {

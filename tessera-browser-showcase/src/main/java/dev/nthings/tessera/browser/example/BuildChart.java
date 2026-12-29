@@ -39,6 +39,7 @@ import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.TransformOrigin;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.function.BiFunction;
 
@@ -138,7 +139,13 @@ final class BuildChart {
             .inlineSize(pct(100))
             .blockSize(pct(100))
             .child(el(SvgTag.DEFS).child(tip));
-    var canvas = div().relative().blockSize(px(HEIGHT)).minInlineSize(px(820)).child(paths);
+    var canvas =
+        div()
+            .attr("dir", "ltr")
+            .relative()
+            .blockSize(px(HEIGHT))
+            .minInlineSize(px(820))
+            .child(paths);
     for (var task : run.tasks.rows()) {
       for (var key : task.value().needs()) {
         var source = run.row(key);
@@ -253,15 +260,7 @@ final class BuildChart {
       boolean critical,
       BiFunction<String, TagElement, IntoElement> bind) {
     var cols = TrackList.of(px(92), GridTrack.minmax(zero(), GridTrack.fr(1)), px(38));
-    var ticks = span().relative().textColor(MUTED);
-    for (var tick : window.ticks(divisions, n -> n + "s")) {
-      double shift = tick.position() == 0 ? 0 : tick.position() == 1 ? -100 : -50;
-      ticks.child(
-          span(tick.label())
-              .absolute()
-              .transform(Transform.translateX(pct(shift)))
-              .live(s -> s.insetInlineStart(pct(100 * tick.position()))));
-    }
+    var ticks = PlotFrame.labels(window.ticks(divisions, n -> n + "s"));
     var scale =
         small(span("Task"), ticks, span("Time").justifySelfEnd())
             .ariaHidden(true)
@@ -288,14 +287,13 @@ final class BuildChart {
           .clip(task)
           .ifPresent(mark ->
               lane.child(
-                  span()
-                      .block()
+                  mark.bar()
                       .rounded(px(4))
                       .blockSize(px(10))
                       .bg(task.key().equals(selected) ? INK : color)
-                      .on(Media.FORCED_COLORS, s -> s.borderBlockStart(Border.solid(px(4), color)))
-                      .live(s ->
-                          s.ms(pct(mark.offset() * 100)).inlineSize(pct(mark.length() * 100)))));
+                      .on(
+                          Media.FORCED_COLORS,
+                          s -> s.borderBlockStart(Border.solid(px(4), color)))));
       var item =
           link(task, selected, highlighted)
               .grid()

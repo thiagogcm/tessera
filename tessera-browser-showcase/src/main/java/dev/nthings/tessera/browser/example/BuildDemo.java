@@ -26,7 +26,6 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Cursor;
@@ -135,12 +134,7 @@ final class BuildDemo {
             .inlineSize(pct(100))
             .blockSize(px(plot.height()))
             .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), PAPER)));
-    svg.child(
-        Elements.el(SvgTag.RECT)
-            .attr("x", Double.toString(run.full.fraction(window.start()) * plot.width()))
-            .attr("width", Double.toString(run.full.fraction(window.duration()) * plot.width()))
-            .attr("height", "100%")
-            .fill(GRID));
+    plot.range(window).ifPresent(rect -> svg.child(rect.fill(GRID)));
     for (var bar : plot.bars()) {
       var key = bar.row().key();
       var rect = bar.rect().attr("rx", "3").fill(chart.color(key));

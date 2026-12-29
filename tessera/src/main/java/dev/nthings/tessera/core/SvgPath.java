@@ -31,7 +31,13 @@ public final class SvgPath {
   }
 
   public SvgPath curveTo(double cx1, double cy1, double cx2, double cy2, double x, double y) {
-    return append('C', cx1, cy1, cx2, cy2, x, y);
+    check(cx1, cy1);
+    check(cx2, cy2);
+    check(x, y);
+    pair('C', cx1, cy1);
+    pair(' ', cx2, cy2);
+    pair(' ', x, y);
+    return this;
   }
 
   public SvgPath close() {
@@ -39,20 +45,23 @@ public final class SvgPath {
     return this;
   }
 
-  private SvgPath append(char command, double... values) {
-    for (double value : values) {
-      if (!Double.isFinite(value)) {
-        throw new IllegalArgumentException("Use finite coordinates in an SVG path");
-      }
-    }
-    commands.append(command);
-    for (int i = 0; i < values.length; i++) {
-      if (i > 0) {
-        commands.append(' ');
-      }
-      commands.append(Decimals.format(values[i]));
-    }
+  private SvgPath append(char command, double x, double y) {
+    check(x, y);
+    pair(command, x, y);
     return this;
+  }
+
+  private static void check(double x, double y) {
+    if (!Double.isFinite(x) || !Double.isFinite(y)) {
+      throw new IllegalArgumentException("Use finite coordinates in an SVG path");
+    }
+  }
+
+  private void pair(char command, double x, double y) {
+    commands.append(command);
+    Decimals.append(commands, x);
+    commands.append(' ');
+    Decimals.append(commands, y);
   }
 
   public TagElement path() {

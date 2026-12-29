@@ -83,10 +83,12 @@ public final class Serve extends ProjectCommands {
 
   private static Reply failed(Throwable failure) {
     String message = "Keeping the last good site. ";
-    if (failure instanceof BuildFailure build && build.reply.error() != null) {
+    if (failure instanceof BuildFailure build) {
       var problem = build.reply.error();
-      return Reply.fail(
-          build.reply.exit(), problem.code(), message + problem.message(), problem.next());
+      if (problem != null) {
+        return Reply.fail(
+            build.reply.exit(), problem.code(), message + problem.message(), problem.next());
+      }
     }
     return Reply.fail(4, "preview.rebuild", message + failure, List.of());
   }

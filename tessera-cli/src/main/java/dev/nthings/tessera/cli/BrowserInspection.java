@@ -19,7 +19,12 @@ import java.util.Map;
 final class BrowserInspection {
   private BrowserInspection() {}
 
-  private record Viewport(int width, BrowserStyleReport report, StyleReport authored) {}
+  private sealed interface Viewport permits Styles, Layout {}
+
+  private record Styles(int width, BrowserStyleReport report, StyleReport authored)
+      implements Viewport {}
+
+  private record Layout(int width, LayoutReport report) implements Viewport {}
 
   private record Result(
       String route,
@@ -94,11 +99,12 @@ final class BrowserInspection {
           // A live Java view may insert its target after the initial page load.
         }
         int count = target.count();
-        if (count != 1) {
+        boolean group = request.layout() && request.state().equals("rest");
+        if (count == 0 || (!group && count != 1)) {
           return Reply.fail(
               3,
               "selector.count",
-              "Expected one match for "
+              (group ? "Expected at least one match for " : "Expected one match for ")
                   + request.selector()
                   + " at "
                   + width
@@ -122,9 +128,6 @@ final class BrowserInspection {
               "Cannot " + request.state() + " " + request.selector() + " at " + width + "px.",
               List.of());
         }
-        var report =
-            BrowserStyleReport.from(target.evaluate(BrowserStyles.script(), request.property()));
-        views.add(new Viewport(width, report, report.related(authored)));
         output
             .append(request.engine())
             .append(" ")
@@ -133,8 +136,24 @@ final class BrowserInspection {
             .append(request.state())
             .append(" ")
             .append(request.selector())
-            .append('\n')
-            .append(report.toText(authored));
+            .append('\n');
+        if (request.layout()) {
+          var report = LayoutReport.measure(target);
+          if (report.boxes().isEmpty()) {
+            return Reply.fail(
+                3,
+                "selector.count",
+                "No matches remaining for " + request.selector() + " at " + width + "px.",
+                List.of());
+          }
+          views.add(new Layout(width, report));
+          output.append(report.toText());
+        } else {
+          var report =
+              BrowserStyleReport.from(target.evaluate(BrowserStyles.script(), request.property()));
+          views.add(new Styles(width, report, report.related(authored)));
+          output.append(report.toText(authored));
+        }
       }
     }
     return Reply.ok(

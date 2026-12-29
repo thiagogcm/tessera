@@ -9,16 +9,25 @@ import org.aesh.command.option.OptionList;
 
 @CommandDefinition(
     name = "inspect",
-    description = "Trace computed CSS back to Java in a local browser")
+    description = "Inspect layout or trace computed CSS back to Java in a local browser")
 @Reference.Effects({"listen-loopback", "launch-browser", "execute-page-scripts"})
 public final class Inspect extends ProjectCommands {
   @Argument(required = true, description = "Site route")
   private String route = "";
 
-  @Option(name = "selector", required = true, description = "CSS selector matching one element")
+  @Option(
+      name = "selector",
+      required = true,
+      description = "CSS selector. Match one element for CSS or interaction")
   private String selector = "";
 
-  @Option(name = "property", required = true, description = "CSS property or token")
+  @Option(
+      name = "layout",
+      hasValue = false,
+      description = "Measure matched boxes and overflow in CSS pixels instead of a property")
+  private boolean layout;
+
+  @Option(name = "property", exclusiveWith = "layout", description = "CSS property or token")
   private String property = "";
 
   @OptionList(
@@ -41,8 +50,8 @@ public final class Inspect extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    if (selector.isBlank() || property.isBlank()) {
-      return Reply.usage("Specify a nonempty --selector and --property.");
+    if (selector.isBlank() || (!layout && property.isBlank())) {
+      return Reply.usage("Specify --selector and either --layout or a nonempty --property.");
     }
     if (!Browsers.ENGINES.contains(engine) || !List.of("rest", "hover", "focus").contains(state)) {
       return Reply.usage("Choose chromium or firefox and one of rest, hover or focus.");

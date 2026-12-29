@@ -11,6 +11,8 @@ import dev.nthings.otlp4j.model.MetricsData;
 import dev.nthings.otlp4j.model.SignalData;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.otlp4j.service.Gateway;
+import dev.nthings.tessera.visualization.RollingSeries;
+import dev.nthings.tessera.visualization.TimeSeries;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -18,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
+import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 
 /// A running gateway, and what happened to every trace sent to it.
@@ -61,6 +64,7 @@ final class Station {
   private final Meter meter = new Meter(this::counted);
   private final Backend backend;
   private final Rates rates = new Rates();
+  private final RollingSeries<CheckoutHistory> retired = CheckoutHistory.minute();
   private final SequencedMap<String, Journey> journeys = new LinkedHashMap<>();
   private final Map<Wire, Integer> flows = new EnumMap<>(Wire.class);
 
@@ -156,7 +160,7 @@ final class Station {
       spans += trace.spanCount();
       journeys.put(id, Journey.of(trace));
       if (journeys.size() > REMEMBERED) {
-        journeys.pollFirstEntry();
+        CheckoutHistory.record(retired, journeys.pollFirstEntry().getValue());
       }
       flow(Wire.SHOP);
       flow(Wire.RATES);
@@ -262,6 +266,38 @@ final class Station {
   }
 
   // --- What the page reads ------------------------------------------------------------------
+
+  /// Copy the two disjoint sets together so a trace moving between them is counted once. Keep
+  /// delivery and sampling updates visible until the trace leaves the live list.
+  TimeSeries<CheckoutHistory> checkouts(long now) {
+    TimeSeries<CheckoutHistory> past;
+    List<Journey> active;
+    synchronized (this) {
+      past = retired.snapshot(now);
+      active = List.copyOf(journeys.values());
+    }
+    var minute = CheckoutHistory.minute();
+    past.samples().forEach(sample -> minute.add(sample.time(), sample.value()));
+    active.forEach(journey -> CheckoutHistory.record(minute, journey));
+    return minute.snapshot(past.window().end());
+  }
+
+  /// A paused second may have been captured while its example was still in the sampler. Resolve
+  /// only that trace, even if another checkout later took its place as the slowest.
+  synchronized Journey lastKnown(Journey example) {
+    var current = journeys.get(example.id());
+    if (current != null) {
+      return current;
+    }
+    long tick = TimeUnit.NANOSECONDS.toSeconds(example.root().endEpochNanos());
+    return retired
+        .snapshot(tick)
+        .nearest(tick)
+        .filter(sample -> sample.time() == tick)
+        .map(sample -> sample.value().slowest())
+        .filter(journey -> journey.id().equals(example.id()))
+        .orElse(example);
+  }
 
   /// The latest traces, newest first.
   synchronized List<Journey> latest(int count) {

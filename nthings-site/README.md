@@ -45,6 +45,12 @@ To exercise the published files, install Chromium and Firefox with `just browser
 
 `/projects/otlp4j/demo/` runs a complete gateway in the page: a filter, a mapper, a tail sampler, span metrics and an exporter with a queue. Only the shop that sends the traces and the backend that takes them are made up. The gateway is unchanged, so its virtual threads block on locks and queues as on a server; [browser rendering](../docs/browser-rendering.md#wait-in-a-thread) explains how Tessera runs them. The bench does not send telemetry anywhere, and the trace of the visitor's own page load stays in the page too.
 
+The two charts share a rolling minute of shop traffic, grouped by completion time before the sampler decides what to keep. Mean and peak latency use the same seconds as checkout volume. Red ticks indicate errors. Gaps mean no checkout completed that second. The dashed line marks the one-second threshold for the slow rule.
+
+Start Java, choose **10 / s** and send **A slow one**. Choose **Open slowest checkout** and look for **SELECT stock FOR UPDATE** in the waterfall. You can also move over either chart or use the arrow keys and press Enter to inspect one second. **Show samples** offers the same traces in a table. **15 seconds** zooms around a pin or the latest traffic. **Follow latest** restores the rolling minute and keeps the inspector open.
+
+Only the display clock pauses when the history is hidden. Traffic continues. When a trace leaves the list of 200, the history retains the slowest example per second with its last known delivery state. A paused view keeps its snapshot until you resume.
+
 The first view is a recorded checkout generated on the JVM. Start Java in the page and send **A declined card**. Follow **checkout → payment**, then choose **authorize card**. Its row, parent, timing and attributes stay linked as the sampler and backend update. **OTLP bytes** shows the delivered spans encoded together, even when the export queue split them across multiple requests.
 
 Hover or focus **checkout → stock** to see when the request ran. Its row and overview bar light up while the inspector stays on **authorize card**. Activate a service, a row or a bar to pin another span. Selection belongs to this run and stays out of the URL.

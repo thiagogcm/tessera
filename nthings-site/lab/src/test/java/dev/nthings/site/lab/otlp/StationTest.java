@@ -47,6 +47,41 @@ class StationTest {
   }
 
   @Test
+  void countsCheckoutsBeforeSamplingAndKeepsOnlyOneExamplePerSecond() throws InterruptedException {
+    long now = 1_800_000_000;
+    var slow = send(Shop.Event.SLOW);
+    var pending = station.checkouts(now).samples().getFirst().value().slowest();
+    assertThat(pending.received()).isNull();
+    send(Shop.Event.PROBE);
+    send(Shop.Event.DECLINED);
+    send(Shop.Event.ORDER);
+    station.flush(SOON);
+    var first = station.checkouts(now);
+    var report = first.samples().getFirst().value();
+    assertThat(report.requests()).isEqualTo(3);
+    assertThat(report.errors()).isOne();
+    assertThat(report.peakMillis()).isGreaterThan(report.meanMillis());
+    assertThat(report.slowest().id()).isEqualTo(slow);
+    assertThat(report.slowest().received()).isNotNull();
+    assertThat(station.lastKnown(pending)).isSameAs(report.slowest());
+    for (int i = 0; i < 200; i++) {
+      send(Shop.Event.ORDER);
+    }
+    assertThat(station.journey(slow)).isNull();
+    var later = station.checkouts(now + 59);
+    assertThat(later.samples()).hasSize(1);
+    var retained = later.samples().getFirst().value();
+    assertThat(retained.requests()).isEqualTo(203);
+    assertThat(retained.errors()).isOne();
+    assertThat(retained.slowest()).isSameAs(report.slowest());
+    assertThat(station.lastKnown(pending)).isSameAs(retained.slowest());
+    assertThat(pending.received()).isNull();
+    assertThat(station.checkouts(now + 60).samples()).isEmpty();
+    assertThat(station.lastKnown(pending)).isSameAs(pending);
+    assertThat(first.samples().getFirst().value().requests()).isEqualTo(3);
+  }
+
+  @Test
   void followsEveryTraceToItsEnd() throws InterruptedException {
     var order = send(Shop.Event.ORDER);
     var probe = send(Shop.Event.PROBE);

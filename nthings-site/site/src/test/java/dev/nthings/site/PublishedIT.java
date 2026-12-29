@@ -12,6 +12,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -169,6 +170,8 @@ class PublishedIT {
         if (path.contains("otlp4j")) {
           assertThat(page.locator(".waterfall button:disabled")).hasCount(7);
           assertThat(page.locator(".plot svg")).isVisible();
+          assertThat(page.locator(".history svg[role=img]")).hasCount(2);
+          assertThat(page.locator(".history tbody tr")).hasCount(7);
         }
         launcher.click();
         assertThat(page.locator("#bench-state strong"))
@@ -286,6 +289,44 @@ class PublishedIT {
     assertThat(page.locator(".plot [id$=preview]")).hasCSS("--brush-width", "0");
     assertThat(start).hasValue("0");
     page.setViewportSize(1440, 900);
+    inspectCheckouts(page);
+  }
+
+  private static void inspectCheckouts(Page page) {
+    var exact = new Page.GetByTextOptions().setExact(true);
+    var history = page.locator(".history");
+    var latency = history.locator("svg[aria-label='Checkout latency']");
+    var rate = history.locator("svg[aria-label='Checkouts per second']");
+    page.getByText("A slow one", exact).click();
+    assertThat(page.locator(".trace")).containsText("7 of 7 spans delivered");
+    page.getByText("A health probe", exact).click();
+    assertThat(page.locator(".waterfall button")).hasCount(1);
+    history.scrollIntoViewIfNeeded();
+    page.waitForFunction(
+        "() => /peak [1-9]\\d{3} ms/.test(document.querySelector('.history').textContent)");
+    page.getByText("Pause history", exact).click();
+    page.getByText("Show samples", exact).click();
+    var times = history.locator("tbody button");
+    assertThat(times.first()).isVisible();
+    var first = Pattern.compile("^" + times.last().textContent() + " ·");
+    var last = Pattern.compile("^" + times.first().textContent() + " ·");
+    latency.press("Home");
+    assertThat(latency).hasAttribute("aria-valuetext", first);
+    assertThat(rate).hasAttribute("aria-valuetext", first);
+    rate.press("End");
+    assertThat(latency).hasAttribute("aria-valuetext", last);
+    assertThat(rate).hasAttribute("aria-valuetext", last);
+    page.getByText("Open slowest checkout", exact).click();
+    assertThat(page.locator(".trace")).isFocused();
+    assertThat(page.locator(".trace h3")).hasText("POST /checkout");
+    assertThat(page.locator(".waterfall")).containsText("SELECT stock FOR UPDATE");
+    page.getByText("15 seconds", exact).click();
+    assertThat(latency).hasAttribute("aria-valuemax", "14");
+    assertThat(rate).hasAttribute("aria-valuemax", "14");
+    page.getByText("Hide samples", exact).click();
+    page.getByText("Follow latest", exact).click();
+    assertThat(latency).hasAttribute("aria-valuemax", "59");
+    assertThat(page.locator(".trace h3")).hasText("POST /checkout");
   }
 
   private static void awaitBrushPreview(Page page) {

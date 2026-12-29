@@ -19,6 +19,7 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.AriaCurrent;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
@@ -66,6 +67,8 @@ public final class OtlpBench {
   private Settings settings = Settings.FIRST;
   private int traffic = 1;
   private String selected = "";
+  private final ElementRef inspector = ElementRef.scoped("selected-trace");
+  private @Nullable CheckoutChart history;
   private @Nullable TracePlot plot;
   private boolean bytes;
   private boolean refreshing;
@@ -116,6 +119,9 @@ public final class OtlpBench {
       Thread.currentThread().interrupt();
       throw new IllegalStateException("The build stopped the bench", interrupted);
     }
+    bench.history =
+        new CheckoutChart(
+            bench.station, TimeUnit.NANOSECONDS.toSeconds(clock.get()), bench::inspect);
     return bench.layout(Wiring.INERT, bench.station.counts(), start);
   }
 
@@ -177,6 +183,19 @@ public final class OtlpBench {
     selected = id;
   }
 
+  private void inspect(Journey journey) {
+    selected = journey.id();
+    shown = journey;
+    var live = context;
+    if (live != null) {
+      var services = live.root().services();
+      services.afterRender(() -> {
+        services.focus(inspector);
+        services.scrollIntoView(inspector);
+      });
+    }
+  }
+
   /// Renders soon, and once for all the steps until then.
   private void changed() {
     var live = context;
@@ -205,6 +224,9 @@ public final class OtlpBench {
 
   private IntoElement layout(Wiring wiring, Station.Counts counts, IntoElement state) {
     var live = wiring != Wiring.INERT;
+    if (history == null) {
+      history = new CheckoutChart(station, System.currentTimeMillis() / 1000, this::inspect);
+    }
     var latest = station.latest(LISTED);
     var found = station.journey(selected);
     if (found != null) {
@@ -217,9 +239,14 @@ public final class OtlpBench {
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
             controls(wiring),
             new Circuit(counts, station.backend().up(), settings, live ? pulses() : Map.of()),
+            history.markup(wiring, selected),
             div(
                     section(list(latest, wiring)).attr("class", "list").ariaLabel("Traces"),
-                    section(detail(wiring)).attr("class", "trace").ariaLabel("Selected trace"))
+                    section(detail(wiring))
+                        .id(inspector)
+                        .tabIndex(-1)
+                        .attr("class", "trace")
+                        .ariaLabel("Selected trace"))
                 .attr("class", "work"),
             div(
                     section(

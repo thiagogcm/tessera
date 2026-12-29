@@ -41,7 +41,7 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 ## Find an API
 
-[Install the Tessera CLI](docs/cli.md) to search exported Java symbols, read complete examples and resolve diagnostics offline. Agents can start with `tessera --json schema`.
+[Install the Tessera CLI](docs/cli.md) to search exported Java symbols, read complete examples and resolve diagnostics offline. Release ZIPs include an agent skill and shell completions. Agents can start with `tessera --json schema`.
 
 See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML timelines. Try `tessera api "live dashboard"` for a rolling chart with a pinned inspector. Try `tessera api waterfall` for a static chart or `tessera api brush` for keyboard and pointer navigation.
 

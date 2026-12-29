@@ -67,14 +67,13 @@ jobs:
 
       - name: Check release secrets
         env:
-          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
           JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
           JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
           JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
           JRELEASER_MAVENCENTRAL_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_PASSWORD }}
         shell: bash
         run: |
-          for name in JRELEASER_GPG_PUBLIC_KEY JRELEASER_GPG_SECRET_KEY JRELEASER_GPG_PASSPHRASE \
+          for name in JRELEASER_GPG_SECRET_KEY JRELEASER_GPG_PASSPHRASE \
               JRELEASER_MAVENCENTRAL_USERNAME JRELEASER_MAVENCENTRAL_PASSWORD; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Missing repository secret $name."
@@ -89,32 +88,59 @@ jobs:
           distribution: oracle
           cache: maven
 
-      - name: Set release version
-        env:
-          RELEASE_VERSION: ${{ steps.versions.outputs.release }}
-        run: ./mvnw -B -ntp -Pcli,wasm versions:set -DnewVersion="$RELEASE_VERSION"
-
-      - name: Install Playwright browsers and system dependencies
-        run: |
-          ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
-          tessera-cli/target/tessera/bin/tessera browsers install --with-deps
-
-      - name: Verify and stage libraries
-        run: ./mvnw -B -ntp -Ppublication clean deploy
-
       - name: Commit release version
-        if: ${{ !inputs.dryRun }}
         env:
           RELEASE_VERSION: ${{ steps.versions.outputs.release }}
         shell: bash
         run: |
+          ./mvnw -B -ntp -Pcli,wasm versions:set -DnewVersion="$RELEASE_VERSION"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- pom.xml '*/pom.xml'
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): $RELEASE_VERSION"
           fi
-          git push origin HEAD:main
+
+      - name: Install Playwright browsers and system dependencies
+        run: |
+          ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -Dmaven.test.skip=true
+          tessera-cli/target/tessera/bin/tessera browsers install --with-deps
+
+      - name: Verify the CLI and stage libraries
+        run: ./mvnw -B -ntp -Ppublication,cli clean deploy
+
+      - name: Package and verify the release downloads
+        env:
+          RELEASE_VERSION: ${{ steps.versions.outputs.release }}
+        shell: bash
+        run: |
+          cli="target/tessera-cli-$RELEASE_VERSION.zip"
+          tools="target/tessera-browsers-$RELEASE_VERSION.zip"
+          cp tessera-cli/target/tessera.zip "$cli"
+          jar --create --no-manifest --no-compress --file "$tools" -C tessera-cli/target/tessera/browser .
+
+          home="$RUNNER_TEMP/Tessera CLI"
+          unzip -q "$cli" -d "$home"
+          "$home/bin/tessera" --json version | jq -e --arg revision "$(git rev-parse HEAD)" \
+            '.version == env.RELEASE_VERSION and .revision == $revision'
+          "$home/bin/tessera" examples check monitor
+          unzip -q "$tools" -d "$home/browser"
+          "$home/bin/tessera" inspect /navigation/ --resolve --selector '[role=tab][aria-selected=true]' \
+            --property font-weight --width 390
+
+      - name: Import the signing key into an isolated GnuPG home
+        id: signing
+        env:
+          SIGNING_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
+        shell: bash
+        run: |
+          home=$(mktemp -d "$RUNNER_TEMP/gnupg.XXXXXXXX")
+          echo "home=$home" >> "$GITHUB_OUTPUT"
+          gpg --homedir "$home" --batch --import <<< "$SIGNING_KEY"
+
+      - name: Push verified release commit
+        if: ${{ !inputs.dryRun }}
+        run: git push origin HEAD:main
 
       - name: Validate or publish to Maven Central
         uses: jreleaser/release-action@90ac653bb9c79d11179e65d81499f3f34527dcd5 # 2.5.0
@@ -125,8 +151,7 @@ jobs:
         env:
           JRELEASER_PROJECT_VERSION: ${{ steps.versions.outputs.release }}
           JRELEASER_GITHUB_TOKEN: ${{ github.token }}
-          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
-          JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
+          GNUPGHOME: ${{ steps.signing.outputs.home }}
           JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
           JRELEASER_MAVENCENTRAL_SONATYPE_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
           JRELEASER_MAVENCENTRAL_SONATYPE_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_PASSWORD }}
@@ -150,11 +175,18 @@ jobs:
         env:
           JRELEASER_PROJECT_VERSION: ${{ steps.versions.outputs.release }}
           JRELEASER_GITHUB_TOKEN: ${{ github.token }}
-          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
-          JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
+          GNUPGHOME: ${{ steps.signing.outputs.home }}
           JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
           JRELEASER_MAVENCENTRAL_SONATYPE_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
           JRELEASER_MAVENCENTRAL_SONATYPE_PASSWORD: ${{ secrets.JRELEASER_MAVENCENTRAL_PASSWORD }}
+
+      - name: Remove the temporary keyring
+        if: always() && steps.signing.outputs.home != ''
+        env:
+          GNUPGHOME: ${{ steps.signing.outputs.home }}
+        run: |
+          gpgconf --kill gpg-agent
+          rm -rf -- "$GNUPGHOME"
 
       - name: Commit next development version
         if: ${{ !inputs.dryRun }}
@@ -174,9 +206,11 @@ jobs:
           name: release-diagnostics
           path: |
             out/jreleaser/trace.log
+            out/jreleaser/checksums/
             out/jreleaser/output.properties
             out/jreleaser/release/CHANGELOG.md
             out/github-release/jreleaser/trace.log
+            out/github-release/jreleaser/checksums/
             out/github-release/jreleaser/output.properties
             out/github-release/jreleaser/release/CHANGELOG.md
             tessera-showcase/target/playwright/

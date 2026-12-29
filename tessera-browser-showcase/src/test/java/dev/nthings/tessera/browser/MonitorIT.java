@@ -122,6 +122,102 @@ class MonitorIT {
   }
 
   @BothEngines
+  void oneBrushedIntervalFiltersBothPlotsTotalsAndRowsAndCanRevealAPin(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    page.locator("summary").click();
+    var rows = page.locator("tbody tr");
+    assertThat(rows).hasCount(58);
+    var all = rows.allInnerTexts();
+    var latency = page.locator("svg[aria-label='Response time']");
+    var traffic = page.locator("svg[aria-label='Requests per second']");
+    var ruler = page.locator("svg[aria-label='Latency overview']");
+    var start = session.field("Start");
+    var end = session.field("End");
+    var domainStart = second(start.getAttribute("aria-valuetext"));
+    var expected =
+        all.stream()
+            .filter(row -> {
+              int t = second(row.split("\\s+")[0]) - domainStart;
+              return t >= 20 && t <= 40;
+            })
+            .toList();
+    latency.press("Home");
+    latency.press("Enter");
+    assertThat(page.locator(".inspection")).containsText("Pinned");
+    ruler.scrollIntoViewIfNeeded();
+    var box = ruler.boundingBox();
+    var mouse = page.mouse();
+    for (boolean cancel : new boolean[] {true, false}) {
+      mouse.move(box.x + box.width * 40 / 59, box.y + 12);
+      mouse.down();
+      mouse.move(box.x + box.width * 20 / 59, box.y + 12);
+      assertThat(rows).hasCount(58);
+      if (cancel) {
+        page.keyboard().press("Escape");
+      }
+      mouse.up();
+    }
+    assertThat(rows).hasCount(expected.size());
+    Assertions.assertThat(rows.allInnerTexts()).isEqualTo(expected);
+    assertThat(latency).hasAttribute("aria-valuemax", "20");
+    assertThat(traffic).hasAttribute("aria-valuemax", "20");
+    var totals = session.role(com.microsoft.playwright.options.AriaRole.GROUP, "Selected interval");
+    int requests = 0;
+    int errors = 0;
+    for (var row : expected) {
+      var cells = row.split("\\s+");
+      requests += Integer.parseInt(cells[1]);
+      errors += Integer.parseInt(cells[4]);
+    }
+    assertThat(totals).containsText(requests + " requests · " + errors + " error");
+    assertThat(page.locator(".inspection")).containsText("outside this window");
+    session.button("Reveal pin").click();
+    assertThat(start).hasValue("0");
+    assertThat(latency).hasAttribute("aria-valuemax", "20");
+    assertThat(page.locator(".inspection")).not().containsText("outside");
+    start.press("ArrowRight");
+    end.press("ArrowLeft");
+    assertThat(traffic).hasAttribute("aria-valuemax", "18");
+    ruler.press("Home");
+    assertThat(rows).hasCount(58);
+    assertThat(latency).hasAttribute("aria-valuemax", "59");
+    assertThat(session.button("Follow live")).isVisible();
+    session.button("Follow live").click();
+    assertThat(session.button("Pause")).isVisible();
+    assertThat(page.locator(".inspection")).containsText("Pinned");
+  }
+
+  @BothEngines
+  void selectingOnlyMissingReportsKeepsControlsAndDoesNotInventIdleTraffic(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var start = session.field("Start");
+    var end = session.field("End");
+    int gap = Math.floorMod(16 - second(start.getAttribute("aria-valuetext")), 60);
+    start.fill(Integer.toString(gap));
+    assertThat(end).hasAttribute("max", Integer.toString(58 - gap));
+    end.fill("0");
+    assertThat(session.text("No reports in this interval")).isVisible();
+    var totals = session.role(com.microsoft.playwright.options.AriaRole.GROUP, "Selected interval");
+    assertThat(totals).containsText("0 of 2 seconds reported");
+    assertThat(totals).not().containsText("requests");
+    assertThat(session.button("Pin peak")).hasCount(0);
+    page.locator("summary").click();
+    assertThat(page.locator("tbody tr")).hasCount(0);
+    end.press("ArrowRight");
+    assertThat(page.locator("tbody tr")).hasCount(1);
+    assertThat(session.button("Pin peak")).isVisible();
+  }
+
+  private static int second(String clock) {
+    var parts = clock.split(":");
+    return 60 * Integer.parseInt(parts[0]) + Integer.parseInt(parts[1]);
+  }
+
+  @BothEngines
   void rapidKeysMoveAndPinBeforeTheNextRender(Session session) {
     var page = session.open("/monitor/");
     session.button("Pause").click();

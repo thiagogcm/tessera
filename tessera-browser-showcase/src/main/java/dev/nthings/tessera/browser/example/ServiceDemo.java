@@ -27,6 +27,7 @@ import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
@@ -80,8 +81,11 @@ final class ServiceDemo {
         .child(ServiceFilters.summary(data))
         .child(chart.timeline.key())
         .child(readout(latest.orElseThrow()))
-        .child(card(chart.latency, latest, Optional.empty(), svg -> svg))
-        .child(card(chart.traffic, latest, Optional.empty(), svg -> svg))
+        .child(
+            PlotFrame.stack(
+                    card(chart.latency, latest, Optional.empty(), svg -> svg),
+                    card(chart.traffic, latest, Optional.empty(), svg -> svg))
+                .rowGap(px(14)))
         .child(
             chart.distribution.panel(
                 latest, latest, Optional.empty(), svg -> svg, (_, value) -> value, (_, bar) -> bar))
@@ -146,16 +150,18 @@ final class ServiceDemo {
                       active.isPresent()
                           ? readout(active.orElseThrow())
                           : strong("No reports in this interval").textColor(GOLD),
-                      card(
-                          chart.latency,
-                          active,
-                          pinned,
-                          plots.plot(latency, chart.latency.plot(), label)),
-                      card(
-                          chart.traffic,
-                          active,
-                          pinned,
-                          plots.plot(requests, chart.traffic.plot(), label)),
+                      PlotFrame.stack(
+                              card(
+                                  chart.latency,
+                                  active,
+                                  pinned,
+                                  plots.plot(latency, chart.latency.plot(), label)),
+                              card(
+                                  chart.traffic,
+                                  active,
+                                  pinned,
+                                  plots.plot(requests, chart.traffic.plot(), label)))
+                          .rowGap(px(14)),
                       chart.distribution.panel(
                           active,
                           position,

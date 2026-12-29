@@ -25,6 +25,7 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
@@ -243,7 +244,7 @@ final class ServiceChart {
       Function<TagElement, IntoElement> bind) {
     var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
     var body = chart.layout(active, svg -> bind.apply(guides(svg, chart.plot(), active, pinned)));
-    return box(header).child(body.fontSize(px(11)).textColor(DIM).mt(px(18)));
+    return decorate(PlotFrame.panel(header, body.fontSize(px(11)).textColor(DIM).mt(px(18))));
   }
 
   static TagElement guides(
@@ -262,7 +263,11 @@ final class ServiceChart {
   }
 
   static TagElement box(TagElement heading) {
-    return div(heading)
+    return decorate(div(heading));
+  }
+
+  private static TagElement decorate(TagElement content) {
+    return content
         .p(px(16))
         .bg(PANEL)
         .border(Border.hairline(GRID))

@@ -4,25 +4,16 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
-import dev.nthings.tessera.publish.SiteWriter;
 import java.nio.file.Path;
 
 /// Compiles the Astro marketing homepage into a static directory.
-public final class AstroHomepageSite {
-  private AstroHomepageSite() {}
-
-  public static void main(String[] args) {
-    var output = Path.of("target/site");
-    var resources = Path.of("src/main/resources");
-    for (var i = 0; i < args.length; i++) {
-      switch (args[i]) {
-        case "--output" -> output = Path.of(args[++i]);
-        case "--resources" -> resources = Path.of(args[++i]);
-        default -> throw new IllegalArgumentException("Unknown argument: " + args[i]);
-      }
-    }
-    var assets = new SiteAssets(resources.toAbsolutePath());
+public final class AstroHomepageSite implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
+    var resources = Path.of("src/main/resources").toAbsolutePath();
+    var assets = new SiteAssets(resources);
     var ui = new Ui(assets.resources());
     var chrome = new Chrome(ui);
     var page =
@@ -30,20 +21,16 @@ public final class AstroHomepageSite {
             .withDescription(
                 "Astro builds fast content sites, powerful web applications, dynamic server APIs,"
                     + " and everything in-between.");
-    var site =
-        SiteDefinition.of(SiteRoute.of("/", page))
-            .withIcon(
-                Asset.file(
-                    "/assets/favicon.svg",
-                    resources.toAbsolutePath().resolve("assets/favicon.svg")))
-            .withFonts(assets.fonts())
-            .withAssets(assets.files());
-    SiteWriter.writeToDirectory(
-        Compiler.forSite()
-            .withTheme(Palette.theme())
-            .withDocumentStyles(Palette::documentStyles)
-            .compile(site),
-        output.toAbsolutePath());
-    System.out.println("Wrote Astro homepage to " + output.toAbsolutePath());
+    return SiteDefinition.of(SiteRoute.of("/", page))
+        .withIcon(Asset.file("/assets/favicon.svg", resources.resolve("assets/favicon.svg")))
+        .withFonts(assets.fonts())
+        .withAssets(assets.files());
+  }
+
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite()
+        .withTheme(Palette.theme())
+        .withDocumentStyles(Palette::documentStyles);
   }
 }

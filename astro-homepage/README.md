@@ -6,13 +6,21 @@ The live homepage reports Astro v7.5.2. This rebuild copies the visible homepage
 
 ## Build and preview
 
-From the Tessera repository root, with JDK 25:
+Use JDK 25 and Maven on PATH. From the repository root, install the local Tessera build and select this standalone site.
 
 ```sh
-./mvnw -pl tessera-compiler -am install -DskipTests
-./mvnw -f astro-homepage/pom.xml compile exec:java \
-  -Dexec.args="--output astro-homepage/target/site --resources astro-homepage/src/main/resources"
-jwebserver -b 127.0.0.1 -d astro-homepage/target/site -p 8090
+./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+cd astro-homepage
+tessera build --resolve --output target/site-cli
+tessera --json routes --reuse
+tessera serve --reuse --port 8090
 ```
 
 Open `http://127.0.0.1:8090/`.
+
+With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+
+```sh
+tessera --json inspect / --reuse --selector main --property width --width 390 --width 1440
+```

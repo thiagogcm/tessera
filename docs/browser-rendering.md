@@ -36,6 +36,15 @@ jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 
 Open `/build/` for a dependency graph, an overview and a filtered timeline. `/build/static/`
 keeps all seven task details and their links available without starting Java.
+On the interactive page, follow a task in the graph and another in the timing list.
+Back restores the preceding selection and returns focus to the link that opened the next task.
+
+Use `services.restoreFragmentFocus(region)` in a keyed effect on a stable container of
+ordinary fragment links. On browsers with the Navigation API the effect remembers the
+origin per history entry. Native fragment scrolling, URLs, Back and Forward stay under
+browser control. The effect leaves focus alone if the link was removed or its destination
+changed. Read `fragmentTarget` on mount and in `onFragmentChange` to update the detail
+for a deep link. Keep transient selections and zoom out of the history.
 Try `tessera api brush` and [Linked visualizations](visualizations.md) for the shared API.
 
 ### Explore a checkout trace

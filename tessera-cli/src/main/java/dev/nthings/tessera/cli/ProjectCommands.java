@@ -54,7 +54,11 @@ abstract class ProjectCommands extends Action {
       String engine,
       String state,
       String ready)
-      implements Request {}
+      implements Request {
+    boolean layout() {
+      return property.isBlank();
+    }
+  }
 
   record Publish(String output, boolean sources) implements Request {}
 

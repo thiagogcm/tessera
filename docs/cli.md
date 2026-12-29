@@ -161,7 +161,7 @@ tessera --json serve --target web --reuse --port 0
 
 Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
 
-## Inspect computed CSS
+## Inspect layout and computed CSS
 
 The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
 
@@ -170,6 +170,21 @@ tessera browsers install firefox
 tessera --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
   --property font-weight --width 390 --width 1440 --engine firefox --state focus
 ```
+
+To measure a group in the same rendering pass, use `--layout` in place of `--property`.
+For example, measure the tab strip and its controls at two widths.
+
+```sh
+tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=tab]' --width 390 --width 1440
+```
+
+Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
+`boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
+include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
+Each box includes its own `data-src` location when available. Nodes created at runtime may have none.
+Element overflow is the excess of scroll size over client size on each axis. A scrollable table
+can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
+Property inspection, hover and focus require exactly one match.
 
 Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
 

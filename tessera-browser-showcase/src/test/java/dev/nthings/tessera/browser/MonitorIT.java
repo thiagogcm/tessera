@@ -479,13 +479,19 @@ class MonitorIT {
     page.mouse().click(box.x + 2, box.y + 10);
     assertThat(latency).hasAttribute("aria-valuemax", "14");
     assertThat(start).hasValue("0");
+    assertThat(session.button("Earlier")).isDisabled();
+    assertThat(session.button("15 s")).hasAttribute("aria-pressed", "true");
     start.press("ArrowRight");
     assertThat(latency).hasAttribute("aria-valuemax", "13");
+    assertThat(session.button("15 s")).hasAttribute("aria-pressed", "false");
     overview.scrollIntoViewIfNeeded();
     box = Objects.requireNonNull(overview.boundingBox());
     page.mouse().click(box.x + box.width - 2, box.y + 10);
     assertThat(start).hasValue("46");
     assertThat(latency).hasAttribute("aria-valuemax", "13");
+    assertThat(session.button("Later")).isDisabled();
+    session.button("Earlier").evaluate("button => { button.click(); button.click(); }");
+    assertThat(start).hasValue("36");
   }
 
   @BothEngines
@@ -819,6 +825,8 @@ class MonitorIT {
     session.button("Compare spike").press("Enter");
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
     assertThat(session.field("End")).hasAttribute("aria-valuetext", "00:43");
+    assertThat(session.field("Start").locator("..")).containsText("00:33");
+    assertThat(session.field("End").locator("..")).containsText("00:43");
     assertThat(comparison.locator("tbody tr").last().locator("td"))
         .hasText(new String[] {"+215", "+66", "+361"});
     var rollout = samples.filter(new Locator.FilterOptions().setHasText("Checkout rollout"));

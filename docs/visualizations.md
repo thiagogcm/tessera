@@ -278,8 +278,11 @@ var overview = new SeriesOverview<>(view, 15, accent, series -> {
 
 // During rendering
 panel.child(overview).child(live.watch("feed", host, period, overview::dragging));
-var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, format);
-var end = TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, format);
+var range = new TimeControls(root, view, format);
+panel.child(range.endpoints("Start", "End"))
+    .child(range.preset(button("15 seconds"), 15))
+    .child(range.pan(button("Earlier"), -5))
+    .child(range.pan(button("Later"), 5));
 var reports = view.visible().series().samples();
 ```
 
@@ -292,6 +295,17 @@ Keep recording as usual. Defer a rolling display refresh while `overview.draggin
 the overview still describes the same time interval when the pointer is released. A cancelled
 gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
 shows the controls and refresh loop together.
+
+The two native sliders display the formatted time alongside a stable label. Each uses that
+same time for `aria-valuetext`. Set the text and accent colors on a parent. You can still
+bind an individual `TimeSlider` for a custom layout.
+
+A preset counts grid positions. Pan takes a signed delta in timestamp units, so five seconds
+is `5000` on a millisecond clock. Style `State.PRESSED` on preset buttons and `State.DISABLED`
+on pan buttons. To center on the latest report instead of the middle of the displayed range,
+use `range.preset(button("Latest 15 s"), 15, current -> current.domain().end())`. The center
+is read when the button is activated. Returning to the full range keeps the display paused
+until the reader resumes the live feed.
 
 ### Cross-filter individual requests
 

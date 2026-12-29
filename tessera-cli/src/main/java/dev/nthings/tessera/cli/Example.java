@@ -12,13 +12,13 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Brush",
               "TimeBrush",
-              "brush brushing linked selection zoom pan picking svg viewport drag sliders navigation",
-              "Share a TimeNavigation across the brush and each native"
-                  + " slider. See BuildDemo for linked views, history and filtering."),
+              "brush brushing linked selection zoom pan picking svg viewport drag sliders navigation endpoints",
+              "Share TimeNavigation between the brush and TimeControls. Use endpoints"
+                  + " for two labelled sliders with current readings. See BuildDemo for linked views."),
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "monitor live dashboard presets preset buckets timecontrols streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
               "Use LiveSeries(step, source) for a rolling display. Give SeriesOverview the"
                   + " same view and a tap preset in buckets. Pass overview::dragging to live.watch"
                   + " and bind live::toggle to pause or resume. Use 1000 for"

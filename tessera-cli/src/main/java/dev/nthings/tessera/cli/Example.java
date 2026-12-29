@@ -26,7 +26,7 @@ record Example(String example, String type, String words, String guidance) {
               "Comparison",
               "SeriesChart",
               "comparison comparisons compare periods period previous baseline delta changes align series chart charts annotate annotations annotation event events anomaly",
-              "Use TimeSeries.previous for adjacent periods. SeriesChart.compare aligns equal"
+              "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
                   + " durations and preserves gaps. TimePlot.annotation clips points and spans."),
           new Example(
               "Checkouts",

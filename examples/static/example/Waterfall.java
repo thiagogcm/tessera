@@ -46,9 +46,9 @@ public class Waterfall {
         new Sample<>(0, 1), new Sample<>(4, 2), new Sample<>(7, 1), new Sample<>(10, 0)));
     var plot = new SeriesPlot<>(changes, new LinearScale(0, 2), 500, 96, window.duration());
     var running = new SeriesMetric<Integer>(
-        "Running", CssColor.srgb(0x028477), n -> n, n -> (int) n + " tasks");
+        n -> n, n -> (int) n + " tasks");
     var chart = plot.chart("Concurrent tasks", CssColor.srgb(0xcbd5e1),
-        ticks, plot.scale().ticks(2, n -> Integer.toString((int) n))).step(running);
+        ticks, plot.scale().ticks(2, n -> Integer.toString((int) n))).step(running.as("Running", CssColor.srgb(0x028477)));
     var atFour = changes.at(4);
     body.child(div("At 4 s").child(chart.legend(atFour))).child(chart.layout(atFour));
     var page = Compiler.forPage().compile(PageDocument.of("Build", body));

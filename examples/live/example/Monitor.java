@@ -34,8 +34,9 @@ import java.time.Duration;
 
 public class Monitor {
   private static final int WIDTH = 800;
+  private static final CssColor GREEN = CssColor.srgb(0x066e68);
   private static final SeriesMetric<Distribution> P95 =
-      new SeriesMetric<>("p95", CssColor.srgb(0x066e68),
+      new SeriesMetric<>(
           data -> data.percentile(95).orElseThrow(), n -> (int) n + " ms");
 
   private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
@@ -72,11 +73,11 @@ public class Monitor {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), WIDTH, height);
     return plot.chart(title, CssColor.srgb(0xd8e5eb),
         plot.window().ticks(2, t -> t + " s"),
-        plot.scale().ticks(2, n -> (int) n + " ms")).line(P95);
+        plot.scale().ticks(2, n -> (int) n + " ms")).line(P95.as("p95", GREEN));
   }
 
   private static TimeHeatmap heatmap(TimeSeries<Distribution> data) {
-    return new TimeHeatmap(data, WIDTH, 112, Bands.splitAt(100, 200, 500));
+    return new TimeHeatmap(data.regular(1), WIDTH, 112, Bands.splitAt(100, 200, 500));
   }
 
   private static IntoElement distribution(TimeHeatmap heat) {
@@ -84,7 +85,7 @@ public class Monitor {
     if (p95.isEmpty()) return div("Waiting for requests");
     var frame = heat.frame(heat.window().ticks(2, n -> n + " s"), heat.ticks());
     var gray = CssColor.srgb(0xd8e5eb);
-    var cells = heat.cells(count -> count == 0 ? gray : P95.color());
+    var cells = heat.cells(count -> count == 0 ? gray : GREEN);
     var svg = frame.svg("Latency in ms. Green marks observed requests.", gray).child(cells);
     var card = div("Selected p95 " + p95.orElseThrow() + " ms").child(frame.layout(svg));
     for (var bucket : heat.histogram()) {
@@ -105,7 +106,7 @@ public class Monitor {
     var chart = detail;
     var active = cursor.current(data);
     var panel = LiveElement.of(div())
-        .child(brush.overview(root, overview, view, P95.color()))
+        .child(brush.overview(root, overview, view, GREEN))
         .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
         .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
         .child(chart.legend(active))

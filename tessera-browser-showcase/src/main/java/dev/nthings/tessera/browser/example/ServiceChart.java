@@ -28,6 +28,7 @@ import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
+import dev.nthings.tessera.visualization.SeriesReference;
 import dev.nthings.tessera.visualization.TimePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
@@ -57,19 +58,14 @@ final class ServiceChart {
           CssDuration.ms(540),
           Easing.linear());
   private static final SeriesMetric<Report> MEDIAN =
-      new SeriesMetric<>("p50", BLUE, Report::median, n -> (int) n + " ms");
+      new SeriesMetric<>(Report::median, n -> (int) n + " ms");
   private static final SeriesMetric<Report> P95 =
-      new SeriesMetric<>("p95", MINT, Report::p95, n -> (int) n + " ms");
+      new SeriesMetric<>(Report::p95, n -> (int) n + " ms");
   private static final SeriesMetric<Report> RATE =
-      new SeriesMetric<>("Traffic", GOLD, Report::requests, n -> (int) n + " req/s");
-
-  private static final SeriesMetric<Report> PRIOR_P95 =
-      new SeriesMetric<>("Previous p95", VIOLET, P95.value(), P95.format());
-  private static final SeriesMetric<Report> PRIOR_RATE =
-      new SeriesMetric<>("Previous", VIOLET, RATE.value(), RATE.format());
+      new SeriesMetric<>(Report::requests, n -> (int) n + " req/s");
 
   private final TimeSeries<Report> series;
-  private final Optional<TimeSeries<Report>> previous;
+  private final Optional<SeriesReference<Report>> previous;
   final ServiceTimeline timeline;
   final TagElement comparison;
   private final int divisions;
@@ -80,7 +76,8 @@ final class ServiceChart {
   final Optional<Sample<Report>> peak;
   final TagElement totals;
 
-  ServiceChart(TimeSeries<Report> series, Optional<TimeSeries<Report>> previous, int divisions) {
+  ServiceChart(
+      TimeSeries<Report> series, Optional<SeriesReference<Report>> previous, int divisions) {
     this.previous = previous;
     timeline = new ServiceTimeline(series.window());
     this.series = series;
@@ -89,7 +86,8 @@ final class ServiceChart {
     var populated = series.filter(Report::hasMatches);
     var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
     // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
-    long busiest = Math.max(busiest(series), previous.map(ServiceChart::busiest).orElse(0L));
+    long busiest =
+        Math.max(busiest(series), previous.map(prior -> busiest(prior.source())).orElse(0L));
     int ceiling = 240;
     for (int step : new int[] {4, 10, 20, 40, 80, 120}) {
       if (busiest <= step) {
@@ -98,15 +96,15 @@ final class ServiceChart {
       }
     }
     var volume = new SeriesPlot<>(series, new LinearScale(0, ceiling), WIDTH, 94);
-    var band = gradient(P95.color());
+    var band = gradient(MINT);
     latency =
         duration
             .chart("Response time", GRID, times, duration.scale().ticks(4, n -> "" + (int) n))
             .layer(timeline.marks(duration))
             .layer(band)
             .layer(duration.band(MEDIAN, P95).fill(band.ref()))
-            .line(MEDIAN, path -> path.strokeDashes(px(5), px(3)))
-            .line(P95, path -> animate(path, 2.7));
+            .line(MEDIAN.as("p50", BLUE), path -> path.strokeDashes(px(5), px(3)))
+            .line(P95.as("p95", MINT), path -> animate(path, 2.7));
     // A filtered interval can contain just one matching second between two zeroes. Give each
     // isolated point a round cap wide enough to remain visible behind the vertical pin.
     var isolated =
@@ -122,28 +120,28 @@ final class ServiceChart {
               WIDTH,
               duration.height());
       latency
-          .layer(points.line(MEDIAN).stroke(MEDIAN.color()).strokeWidth(px(10)))
-          .layer(points.line(P95).stroke(P95.color()).strokeWidth(px(6)));
+          .layer(points.line(MEDIAN).stroke(BLUE).strokeWidth(px(10)))
+          .layer(points.line(P95).stroke(MINT).strokeWidth(px(6)));
     }
-    var area = gradient(RATE.color());
+    var area = gradient(GOLD);
     traffic =
         volume
             .chart("Requests per second", GRID, times, volume.scale().ticks(2, n -> "" + (int) n))
             .layer(timeline.marks(volume))
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
-            .line(RATE, path -> animate(path, 2.3));
+            .line(RATE.as("Traffic", GOLD), path -> animate(path, 2.3));
     distribution = new ServiceDistribution(series, divisions, timeline);
     peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
     var selected = ServicePeriod.of(series, distribution.heat.total());
     totals = selected.totals();
     if (previous.isPresent()) {
       var prior = previous.orElseThrow();
-      latency.compare(prior.filter(Report::hasMatches), PRIOR_P95);
-      traffic.compare(prior, PRIOR_RATE);
+      latency.line(P95.as("Previous p95", VIOLET).against(prior.filter(Report::hasMatches)));
+      traffic.line(RATE.as("Previous", VIOLET).against(prior));
       comparison =
           selected
-              .compare(ServicePeriod.of(prior))
+              .compare(ServicePeriod.of(prior.source()))
               .child(
                   small("Dotted lines show previous p95 and traffic at the same offset.")
                       .textColor(DIM));
@@ -196,10 +194,11 @@ final class ServiceChart {
         + (events.isEmpty() ? "" : ", " + events);
   }
 
-  private String priorReading(TimeSeries<Report> prior, long time) {
-    long then = prior.window().start() + (time - series.window().start());
-    var report = prior.at(then);
-    return report.isPresent() ? describe(report.orElseThrow()) : clock(then) + ", no report";
+  private static String priorReading(SeriesReference<Report> prior, long time) {
+    var report = prior.at(time);
+    return report.isPresent()
+        ? describe(report.orElseThrow())
+        : clock(prior.sourceTime(time)) + ", no report";
   }
 
   static SeriesChart<Report> overview(TimeSeries<Report> data) {
@@ -208,7 +207,7 @@ final class ServiceChart {
             "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())
         .layer(new ServiceTimeline(data.window()).marks(plot))
         .layer(plot.area(P95, 0).fill(MINT).opacity(.12))
-        .line(P95);
+        .line(P95.as("p95", MINT));
   }
 
   boolean matches(TimeSeries<Report> data, int ticks) {

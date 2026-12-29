@@ -25,6 +25,7 @@ import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.CrossFilter;
 import dev.nthings.tessera.visualization.CrossFilter.Facet;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
+import dev.nthings.tessera.visualization.SeriesReference;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
@@ -90,8 +91,11 @@ final class ServiceFilters {
         : source;
   }
 
-  Optional<TimeSeries<Report>> previous() {
-    return view.overview().previous(view.visible().window()).map(data -> matching(data, filter));
+  Optional<SeriesReference<Report>> previous() {
+    return view.overview()
+        .regular(1)
+        .previous(view.visible().window())
+        .map(prior -> new SeriesReference<>(matching(prior.source(), filter), prior.window()));
   }
 
   private Interval interval() {

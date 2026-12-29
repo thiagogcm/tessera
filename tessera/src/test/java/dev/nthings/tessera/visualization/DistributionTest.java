@@ -11,6 +11,26 @@ import org.junit.jupiter.api.Test;
 
 class DistributionTest {
   @Test
+  void reportsEveryThousandMillisecondsShareOneGridAcrossPeriodsAndCells() {
+    var data =
+        new TimeSeries<>(
+            new TimeWindow(0, 5000),
+            java.util.stream.LongStream.rangeClosed(0, 5)
+                .mapToObj(i -> new TimeSeries.Sample<>(1000 * i, Distribution.of(10 * i)))
+                .toList());
+    var seconds = data.regular(1000);
+    var earlier = seconds.previous(new TimeWindow(3000, 5000)).orElseThrow();
+    assertThat(earlier.source().window()).isEqualTo(new TimeWindow(0, 2000));
+    assertThat(earlier.at(4000).orElseThrow().time()).isEqualTo(1000);
+    var heat = new TimeHeatmap(seconds, 500, 60, Bands.splitAt(25));
+    assertThat(heat.pick(100.5).orElseThrow().time()).isEqualTo(1000);
+    assertThat(heat.pick(150).orElseThrow().time()).isEqualTo(2000);
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> seconds.previous(new TimeWindow(3100, 4100)));
+    assertThatIllegalArgumentException().isThrownBy(() -> data.regular(2500));
+  }
+
+  @Test
   void aPickedBandFiltersNewReportsEvenWhenTheirCountsChange() {
     var bands = Bands.splitAt(100, 700);
     var tail = Distribution.of(700).histogram(bands).getLast().band();
@@ -32,7 +52,7 @@ class DistributionTest {
     history.add(first, Distribution.of(40, 40, 40, 40, 40, 40, 40, 40, 40, 200));
     var view = new SeriesView<>(history.snapshot(first + 4));
     view.navigate(view.viewport().brush(first, first + 3));
-    var heat = new TimeHeatmap(view.visible(), 300, 80, Bands.splitAt(100, 200, 400));
+    var heat = new TimeHeatmap(view.visible().regular(1), 300, 80, Bands.splitAt(100, 200, 400));
 
     // 19 fast checkouts, then 200, 300 and 400. The 21st request is the 95th percentile.
     assertThat(heat.total().size()).isEqualTo(22);
@@ -77,7 +97,10 @@ class DistributionTest {
   void anUnreportedIntervalHasNoLatencyEstimateOrPickableCells() {
     var heat =
         new TimeHeatmap(
-            new TimeSeries<>(new TimeWindow(8, 9), List.of()), 200, 60, Bands.splitAt(100));
+            new TimeSeries<Distribution>(new TimeWindow(8, 9), List.of()).regular(1),
+            200,
+            60,
+            Bands.splitAt(100));
     assertThat(heat.total().percentile(95)).isEmpty();
     assertThat(heat.histogram()).extracting(Bucket::count).containsExactly(0L, 0L);
     assertThat(heat.pick(20, 50)).isEmpty();

@@ -53,24 +53,24 @@ For a categorical or numeric chart, construct `new PlotFrame(width, height, cate
 
 ### Share a series definition
 
-Give each measurement its label, stroke, value and unit formatter once. A `SeriesMetric<T>` is
+Define each measurement and its unit formatter once. Choose a label and color per trace. A `SeriesMetric<T>` is
 also a `ToDoubleFunction<T>`, so a shaded band, legend and marker can all use the same readings.
 
 ```java
 record Report(int median, int p95) {}
-var median = new SeriesMetric<Report>("p50", blue, Report::median, n -> (int) n + " ms");
-var p95 = new SeriesMetric<Report>("p95", green, Report::p95, n -> (int) n + " ms");
+var median = new SeriesMetric<Report>(Report::median, n -> (int) n + " ms");
+var p95 = new SeriesMetric<Report>(Report::p95, n -> (int) n + " ms");
 var plot = new SeriesPlot<>(data, new LinearScale(0, 800), 960, 180);
 var times = data.window().ticks(4, t -> t + " s");
 var chart = plot.chart("Response time", grid, times, plot.scale().ticks(4, v -> (int) v + " ms"))
     .layer(plot.band(median, p95).fill(green).opacity(.18))
-    .line(median)
-    .line(p95, path -> path.strokeWidth(px(3)));
+    .line(median.as("p50", blue))
+    .line(p95.as("p95", green), path -> path.strokeWidth(px(3)));
 var active = data.latest();
 var card = div(strong(chart.title()), chart.legend(active), chart.layout(active));
 ```
 
-Use `step(metric)` for values that hold between changes, as in the
+Use `step(metric.as("Running", blue))` for values that hold between changes, as in the
 [concurrent tasks example](../examples/static/example/Waterfall.java). Share `times` between
 different panels on the same window. The surrounding HTML and each SVG scale independently.
 Axis labels and markers keep their CSS size. Choose a lower tick density when the container
@@ -93,23 +93,25 @@ Use the same snapshot and filters for both periods. For one-second buckets, sele
 ```java
 var selected = new TimeWindow(37, 39);
 var current = history.slice(selected);
-var previous = history.previous(selected);
+var previous = history.regular(1).previous(selected);
 var plot = new SeriesPlot<>(current, new LinearScale(0, 800), 960, 180);
 var chart = plot.chart("Response time", grid, selected.ticks(2, clock), vertical);
 var rollout = new Interval<>("release", 38, 38, "Deployment log");
 plot.annotation(rollout).ifPresent(mark -> chart.layer(mark.stroke(gold)));
-chart.line(p95);
-var prior = new SeriesMetric<Report>("Previous p95", violet, p95.value(), p95.format());
-previous.ifPresent(data -> chart.compare(data, prior));
+chart.line(p95.as("p95", green));
+previous.ifPresent(ref -> chart.line(p95.as("Previous p95", violet).against(ref)));
 ```
 
 - `previous` returns empty when part of the earlier window has expired. Inside retention, check
   the actual sample count. Show coverage for each period and withhold totals-based changes when
   reports are missing. Pool the underlying observations before comparing percentiles.
-- `compare` projects an equal-duration series onto the chart's time and value axes. It uses the
-  same gap limit, a dotted line and square markers. Include both series when choosing a scale.
-  For an exact pair outside the chart, prepare `baseline.alignTo(selected)` once and look up
-  `at(time)`. Keep the original baseline for its absolute timestamps.
+- `regular(step)` specifies the number of time units per bucket. Use `regular(1000)` for
+  one-second observations in milliseconds. Both endpoints and all reports must lie on that
+  grid. Gaps are allowed. `bucketCount()` includes the two endpoints.
+- Pass the reference to `against` on a line or a step trace. Include both periods when
+  choosing a scale. `ref.at(time)` returns the original earlier sample, `ref.sourceTime(time)`
+  gives the earlier time even in a gap, and `ref.source()` provides the original series.
+  For arbitrary equal-duration periods, use `new SeriesReference<>(baseline, selected)`.
 - `annotation` projects a zero-duration interval as a vertical line and clips a longer span to
   a rectangle. Offscreen events disappear. Supply the same intervals to each plot, including
   the overview. Publish their unmodified times, sources and labels alongside the drawing.
@@ -250,7 +252,7 @@ var brush = TimeBrush.svg(width, (_, point) -> {
 // During rendering, use the same width as the brush.
 var full = new SeriesPlot<>(view.overview(), scale, width, 64);
 var chart = full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
-    .line(p95);
+    .line(p95.as("p95", green));
 var overview = brush.overview(root, chart, view, accent);
 var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, format);
 var end = TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, format);
@@ -316,7 +318,7 @@ var view = new SeriesView<>(latency.snapshot(11));
 view.navigate(view.viewport().brush(8, 11));
 
 var bands = Bands.splitAt(100, 200);
-var heat = new TimeHeatmap(view.visible(), 800, 120, bands);
+var heat = new TimeHeatmap(view.visible().regular(1), 800, 120, bands);
 var p95 = heat.total().percentile(95);         // 230 ms, the sixth of six requests
 var buckets = heat.histogram();                // <100, 100–199, ≥200 ms
 var frame = heat.frame(heat.window().ticks(2, t -> t + " s"), heat.ticks());

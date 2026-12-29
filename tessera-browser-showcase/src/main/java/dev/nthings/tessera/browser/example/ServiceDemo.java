@@ -77,7 +77,7 @@ final class ServiceDemo {
     var latest = data.latest();
     var chart = new ServiceChart(data, Optional.empty(), 2);
     var spike = data.slice(ServiceFeed.spike(0));
-    var prior = data.previous(spike.window()).orElseThrow();
+    var prior = data.regular(1).previous(spike.window()).orElseThrow().source();
     var selected = ServicePeriod.of(spike);
     return demo.panel()
         .child(demo.title("Recorded minute"))

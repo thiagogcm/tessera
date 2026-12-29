@@ -8,6 +8,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.visualization.SeriesMetric.Trace;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,12 +25,14 @@ public final class SeriesChart<T> {
   private final PlotFrame frame;
   private final String title;
   private final TagElement surface;
-  private final List<Trace<T>> traces = new ArrayList<>();
+  private final List<Layer<T>> traces = new ArrayList<>();
 
-  private record Trace<T>(TimeSeries<T> data, SeriesMetric<T> metric, boolean comparison) {
-    // A pin can outlive its snapshot. Read only the value drawn at this exact time.
+  private record Layer<T>(SeriesPlot<T> geometry, Trace<T> trace) {
     Optional<Sample<T>> reading(Optional<Sample<T>> active) {
-      return active.flatMap(sample -> data.at(sample.time()));
+      return active.flatMap(sample ->
+          trace.reference().isPresent()
+              ? trace.reference().orElseThrow().at(sample.time())
+              : geometry.series().at(sample.time()));
     }
   }
 
@@ -55,40 +58,47 @@ public final class SeriesChart<T> {
   }
 
   /// Draw a line and include this measurement in the legend and cursor markers.
-  public SeriesChart<T> line(SeriesMetric<T> metric) {
-    return line(metric, _ -> {});
+  public SeriesChart<T> line(Trace<T> trace) {
+    return line(trace, _ -> {});
   }
 
-  /// Refine the path at preparation time, before adding it to the shared surface.
-  public SeriesChart<T> line(SeriesMetric<T> metric, Consumer<TagElement> refine) {
-    return trace(new Trace<>(plot.series(), metric, false), plot.line(metric), refine);
-  }
-
-  /// Overlay an equal-duration reference series on the same axes, with the same gap limit. Give the
-  /// reference its own legend label and color. A dotted line and square cursor markers distinguish
-  /// it from the primary measurements. Each trace reads its own reported ticks.
-  public SeriesChart<T> compare(TimeSeries<T> reference, SeriesMetric<T> metric) {
-    var aligned = reference.alignTo(plot.window());
-    var other = new SeriesPlot<>(aligned, plot.scale(), plot.width(), plot.height(), plot.maxGap());
-    return trace(
-        new Trace<>(aligned, metric, true), other.line(metric), path -> path.strokeDashes(2, 5));
+  public SeriesChart<T> line(Trace<T> trace, Consumer<TagElement> refine) {
+    return draw(trace, false, refine);
   }
 
   /// Hold the previous observation until the next, respecting the plot's gap limit.
-  public SeriesChart<T> step(SeriesMetric<T> metric) {
-    return step(metric, _ -> {});
+  public SeriesChart<T> step(Trace<T> trace) {
+    return step(trace, _ -> {});
   }
 
-  public SeriesChart<T> step(SeriesMetric<T> metric, Consumer<TagElement> refine) {
-    return trace(new Trace<>(plot.series(), metric, false), plot.step(metric), refine);
+  public SeriesChart<T> step(Trace<T> trace, Consumer<TagElement> refine) {
+    return draw(trace, true, refine);
   }
 
-  private SeriesChart<T> trace(Trace<T> trace, TagElement path, Consumer<TagElement> refine) {
-    path.stroke(trace.metric().color())
+  private SeriesChart<T> draw(Trace<T> trace, boolean step, Consumer<TagElement> refine) {
+    var geometry =
+        trace
+            .reference()
+            .map(period -> {
+              if (!period.window().equals(plot.window())) {
+                throw new IllegalArgumentException(
+                    "Project the reference onto this chart's window");
+              }
+              // Equal durations project identically. Draw directly in source time without copying
+              // samples.
+              return new SeriesPlot<>(
+                  period.source(), plot.scale(), plot.width(), plot.height(), plot.maxGap());
+            })
+            .orElse(plot);
+    var path = step ? geometry.step(trace.metric()) : geometry.line(trace.metric());
+    path.stroke(trace.color())
         .strokeWidth(px(2))
         .on(Media.FORCED_COLORS, s -> s.stroke(CssColor.currentColor()));
+    if (trace.reference().isPresent()) {
+      path.strokeDashes(2, 5);
+    }
     refine.accept(path);
-    traces.add(trace);
+    traces.add(new Layer<>(geometry, trace));
     return layer(path);
   }
 
@@ -96,10 +106,12 @@ public final class SeriesChart<T> {
   /// observation it still identifies the measurements.
   public TagElement legend(Optional<Sample<T>> active) {
     var legend = div().flex().itemsCenter().flexWrap().gap(em(.9)).tabularNums();
-    for (var trace : traces) {
-      var metric = trace.metric();
-      var item = span(metric.label()).textColor(metric.color());
-      trace.reading(active).ifPresent(sample -> item.text("  " + metric.reading(sample.value())));
+    for (var layer : traces) {
+      var appearance = layer.trace();
+      var item = span(appearance.label()).textColor(appearance.color());
+      layer
+          .reading(active)
+          .ifPresent(sample -> item.text("  " + appearance.metric().reading(sample.value())));
       legend.child(item);
     }
     return legend;
@@ -123,17 +135,19 @@ public final class SeriesChart<T> {
       return frame.layout(svg);
     }
     var markers = new ArrayList<IntoElement>(traces.size());
-    for (var trace : traces) {
-      var metric = trace.metric();
-      trace
+    for (var layer : traces) {
+      var appearance = layer.trace();
+      layer
           .reading(active)
           .ifPresent(sample ->
               markers.add(
-                  plot.marker(sample, metric)
+                  layer
+                      .geometry()
+                      .marker(sample, appearance.metric())
                       .inlineSize(px(10))
                       .blockSize(px(10))
-                      .rounded(trace.comparison() ? zero() : pct(50))
-                      .bg(metric.color())
+                      .rounded(appearance.reference().isPresent() ? zero() : pct(50))
+                      .bg(appearance.color())
                       .border(Border.solid(px(2), CssColor.currentColor()))));
     }
     return frame.layout(svg, markers.toArray(IntoElement[]::new));

@@ -37,7 +37,7 @@ public class Checkouts {
     var matches = requests.map(filter::matches);
     var latency = matches.map(rows ->
         Distribution.of(rows.stream().mapToLong(Checkout::millis).toArray()));
-    var heat = new TimeHeatmap(latency, 400, 60, BANDS);
+    var heat = new TimeHeatmap(latency.regular(1), 400, 60, BANDS);
     var body = Elements.main(h1("Slow payment failures"));
     heat.total().percentile(95).ifPresent(ms -> body.child(p("p95 " + ms + " ms")));
     for (var sample : matches.samples()) {

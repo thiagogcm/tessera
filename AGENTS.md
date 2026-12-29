@@ -6,7 +6,7 @@ Use JDK 25 and the Maven wrapper from the repository root. Run `./mvnw -v` to ch
 
 Use `tessera --json schema` for commands, arguments and effects. If the CLI is missing or you changed the library, run `./mvnw -Pcli -pl tessera-cli -am package -DskipTests` and add `$PWD/tessera-cli/target/tessera/bin` to PATH. The index belongs to the installed build. The ZIP includes `skills/tessera/SKILL.md` and a command reference. Use `tessera skill` to read the instructions without installing them. See [CLI](docs/cli.md).
 
-- Run `tessera api` for the task list. Try `tessera api "link two pages"` or `tessera api "form validation"`. A task match includes the example source and guidance.
+- Run `tessera api` for the task list. Try `tessera api "link two pages"` or `tessera api "form validation"`. A task match gives guidance and follow-up commands. Use `tessera examples show NAME` for source.
 - Look up an exact signature with `tessera api Button.styles`. Quote wildcards, as in `tessera api 'Button.st*'`, `tessera api 'Button.*'` or `tessera api '*.scopeStyles'`. Qualify ambiguous types with their owner, as in `Dropdown.Item`.
 - Paste a diagnostic into `tessera diagnose '[duplicate-id]'` or list codes with `tessera diagnose`. These work even when compilation fails. For Java type errors, `tessera examples show rejected` shows invalid calls and replacements.
 

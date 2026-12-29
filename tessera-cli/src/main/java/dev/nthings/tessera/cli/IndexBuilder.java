@@ -75,16 +75,30 @@ public final class IndexBuilder {
             && type.getModifiers().contains(Modifier.ABSTRACT));
   }
 
+  private static String memberName(Element member) {
+    return (member.getKind() == ElementKind.CONSTRUCTOR ? member.getEnclosingElement() : member)
+        .getSimpleName()
+        .toString();
+  }
+
   private String signature(DeclaredType owner, Element member) {
     var type = javac.getTypes().asMemberOf(owner, member);
-    var name = member.getSimpleName().toString();
+    var name = memberName(member);
     var prefix = member.getModifiers().contains(Modifier.PROTECTED) ? "protected " : "";
     if (member.getModifiers().contains(Modifier.STATIC)) {
       prefix += "static ";
     }
     if (member instanceof ExecutableElement method && type instanceof ExecutableType call) {
-      var parameters =
-          call.getParameterTypes().stream().map(Object::toString).collect(Collectors.joining(", "));
+      var parameters = new java.util.StringJoiner(", ");
+      var types = call.getParameterTypes();
+      for (int i = 0; i < types.size(); i++) {
+        String parameter = types.get(i).toString();
+        if (method.isVarArgs() && i == types.size() - 1) {
+          parameter = parameter.substring(0, parameter.length() - 2) + "...";
+        }
+        var label = method.getParameters().get(i).getSimpleName().toString();
+        parameters.add(label.matches("arg[0-9]+") ? parameter : parameter + " " + label);
+      }
       if (!call.getTypeVariables().isEmpty()) {
         prefix +=
             call.getTypeVariables().stream()
@@ -94,9 +108,6 @@ public final class IndexBuilder {
                         : v + " extends " + v.getUpperBound())
                 .collect(Collectors.joining(", ", "<", "> "));
       }
-      if (method.isVarArgs()) {
-        parameters = parameters.replaceFirst("\\[\\]$", "...");
-      }
       var exceptions = call.getThrownTypes();
       var suffix =
           exceptions.isEmpty()
@@ -104,7 +115,8 @@ public final class IndexBuilder {
               : exceptions.stream()
                   .map(Object::toString)
                   .collect(Collectors.joining(", ", " throws ", ""));
-      return prefix + call.getReturnType() + " " + name + "(" + parameters + ")" + suffix;
+      var result = method.getKind() == ElementKind.CONSTRUCTOR ? "" : call.getReturnType() + " ";
+      return prefix + result + name + "(" + parameters + ")" + suffix;
     }
     return prefix + type + " " + name;
   }
@@ -112,7 +124,12 @@ public final class IndexBuilder {
   private List<? extends Element> members(TypeElement type) {
     return javac.getElements().getAllMembers(type).stream()
         .filter(m -> visible(type, m))
-        .filter(m -> m.getKind() == ElementKind.METHOD || m.getKind().isField())
+        .filter(m ->
+            m.getKind() == ElementKind.METHOD
+                || m.getKind().isField()
+                || (m.getKind() == ElementKind.CONSTRUCTOR
+                    && m.getEnclosingElement().equals(type)
+                    && !type.getModifiers().contains(Modifier.ABSTRACT)))
         .filter(m -> !m.getEnclosingElement().toString().equals("java.lang.Object"))
         .toList();
   }
@@ -122,18 +139,45 @@ public final class IndexBuilder {
     var gson = new Gson();
     var directory = new ArrayList<Symbol>();
     var folder = Files.createDirectories(output.resolve("symbols"));
+    // Derive secondary links from the installed consumers at packaging time. Lookup stays
+    // offline and never has to read example source until the user asks for it.
+    var examples = new ArrayList<Example.Summary>();
+    var imported = java.util.regex.Pattern.compile("(?m)^import ([\\w.]+);");
+    for (var task : Example.TASKS) {
+      var names = new java.util.LinkedHashSet<String>();
+      names.add(task.type());
+      var imports = imported.matcher(Files.readString(output.resolve(task.path())));
+      while (imports.find()) {
+        var type = types.get(imports.group(1));
+        if (type != null) {
+          names.add(type.getSimpleName().toString());
+        }
+      }
+      examples.add(
+          new Example.Summary(task.name(), List.copyOf(names), task.guidance(), task.group()));
+    }
+    Files.writeString(output.resolve("examples.json"), gson.toJson(examples));
     for (var entry : types.entrySet()) {
       var receiver = entry.getValue();
       var owner = (DeclaredType) receiver.asType();
+      var members = members(receiver);
+      var factories =
+          ElementFilter.methodsIn(members).stream()
+              .filter(m -> m.getModifiers().contains(Modifier.STATIC))
+              .filter(m -> receiver.equals(javac.getTypes().asElement(m.getReturnType())))
+              .map(IndexBuilder::memberName)
+              .distinct()
+              .sorted()
+              .toList();
       var signatures =
-          members(receiver).stream()
-              .map(m -> new Signature(m.getSimpleName().toString(), signature(owner, m)))
+          members.stream()
+              .map(m -> new Signature(memberName(m), signature(owner, m)))
               .distinct()
               .sorted(Comparator.comparing(Signature::declaration))
               .toList();
       var names = signatures.stream().map(Signature::member).distinct().sorted().toList();
       var module = javac.getElements().getModuleOf(receiver).getQualifiedName().toString();
-      directory.add(new Symbol(entry.getKey(), module, names));
+      directory.add(new Symbol(entry.getKey(), module, names, factories));
       Files.writeString(folder.resolve(entry.getKey() + ".json"), gson.toJson(signatures));
     }
     Files.writeString(output.resolve("symbols.json"), gson.toJson(directory));
@@ -148,6 +192,7 @@ public final class IndexBuilder {
     var options =
         List.of(
             "-proc:none",
+            "-parameters",
             "--module-path",
             System.getProperty("java.class.path"),
             "--limit-modules",

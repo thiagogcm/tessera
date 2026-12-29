@@ -23,8 +23,20 @@ import org.aesh.util.doc.DocumentationGenerator;
 final class Reference {
   private Reference() {}
 
+  @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+  @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE)
+  @interface Effects {
+    String[] value();
+  }
+
   private record Input(
-      String name, String kind, String type, boolean required, String description) {}
+      String name,
+      String kind,
+      String type,
+      boolean required,
+      String description,
+      List<String> excludes,
+      List<String> defaults) {}
 
   private record Entry(
       List<String> path, String description, List<Input> inputs, List<String> effects) {}
@@ -40,7 +52,7 @@ final class Reference {
     collect(Tessera.class, List.of(), entries);
     var schema =
         new Schema(
-            1,
+            2,
             entries,
             Map.of(
                 0,
@@ -66,7 +78,12 @@ final class Reference {
     var path = new ArrayList<>(parent);
     path.add(definition.name());
     var inputs = new ArrayList<Input>();
+    var effects = new ArrayList<String>();
     for (Class<?> owner = type; owner != null; owner = owner.getSuperclass()) {
+      var declared = owner.getDeclaredAnnotation(Effects.class);
+      if (declared != null) {
+        effects.addAll(0, List.of(declared.value()));
+      }
       for (var field : owner.getDeclaredFields()) {
         var argument = field.getAnnotation(Argument.class);
         var option = field.getAnnotation(Option.class);
@@ -75,7 +92,13 @@ final class Reference {
         if (argument != null) {
           inputs.add(
               new Input(
-                  field.getName(), "argument", kind, argument.required(), argument.description()));
+                  field.getName(),
+                  "argument",
+                  kind,
+                  argument.required(),
+                  argument.description(),
+                  List.of(),
+                  List.of()));
         } else if (list != null) {
           inputs.add(
               new Input(
@@ -83,7 +106,9 @@ final class Reference {
                   "repeatable",
                   field.getGenericType().getTypeName(),
                   list.required(),
-                  list.description()));
+                  list.description(),
+                  List.of(),
+                  List.of(list.defaultValue())));
         } else if (option != null && option.visibility() != OptionVisibility.HIDDEN) {
           inputs.add(
               new Input(
@@ -91,42 +116,56 @@ final class Reference {
                   option.hasValue() ? "option" : "flag",
                   kind,
                   option.required(),
-                  option.description()));
+                  option.description(),
+                  java.util.Arrays.stream(option.exclusiveWith()).map(n -> "--" + n).toList(),
+                  List.of(option.defaultValue())));
         }
       }
-    }
-    var effects =
-        type == Tessera.Check.class
-            ? List.of("run-bundled-example", "write-temporary-files", "write-file-with-output")
-            : List.<String>of();
-    if (ProjectCommands.class.isAssignableFrom(type)) {
-      effects =
-          List.of(
-              "build-maven-project",
-              "execute-project-code",
-              "write-build-files",
-              "resolve-with-flag");
-    }
-    if (type == Tessera.Guide.class) {
-      effects = List.of("run-bundled-example", "write-temporary-files", "publish-directory");
-    } else if (type == ProjectCommands.Build.class) {
-      effects = new ArrayList<>(effects);
-      effects.add("publish-directory");
-    }
-    if (type == Serve.class) {
-      effects = new ArrayList<>(effects);
-      effects.addAll(List.of("listen-loopback", "watch-by-default", "stream-events"));
-    }
-    if (type == Inspect.class) {
-      effects = new ArrayList<>(effects);
-      effects.addAll(List.of("listen-loopback", "launch-browser", "execute-page-scripts"));
-    } else if (type == Browsers.Install.class) {
-      effects = List.of("download-browser", "install-os-packages-with-flag");
     }
     entries.add(new Entry(path, definition.description(), inputs, effects));
     for (Class<?> child : definition.groupCommands()) {
       collect(child, path, entries);
     }
+  }
+
+  // A parser error can precede command construction. Offer a valid retry for conflicting
+  // flags while retaining the user's project, target and offline behavior.
+  static Reply invalid(String[] args, String message) {
+    var retry = new ArrayList<>(List.of(args));
+    retry.remove("--json");
+    if (retry.isEmpty()) {
+      return Reply.usage(message);
+    }
+    var commands = new ArrayList<Entry>();
+    collect(Tessera.class, List.of(), commands);
+    for (var entry : commands) {
+      if (entry.path().size() != 2 || !entry.path().getLast().equals(retry.getFirst())) {
+        continue;
+      }
+      boolean changed = false;
+      for (var input : entry.inputs()) {
+        if (input.excludes().stream().noneMatch(retry::contains)) {
+          continue;
+        }
+        if (input.kind().equals("flag")) {
+          if (retry.contains(input.name())) {
+            changed |= retry.removeAll(input.excludes());
+          }
+        } else {
+          changed |= retry.removeIf(arg -> arg.startsWith(input.name() + "="));
+          int i = retry.indexOf(input.name());
+          if (i >= 0 && i + 1 < retry.size() && !retry.get(i + 1).startsWith("--")) {
+            retry.subList(i, i + 2).clear();
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        return Reply.fail(
+            2, "cli.usage", message, List.of(Reply.command(retry.toArray(String[]::new))));
+      }
+    }
+    return Reply.usage(message);
   }
 
   static String completion(ShellType shell) {

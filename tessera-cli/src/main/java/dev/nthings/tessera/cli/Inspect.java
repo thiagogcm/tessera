@@ -10,6 +10,7 @@ import org.aesh.command.option.OptionList;
 @CommandDefinition(
     name = "inspect",
     description = "Trace computed CSS back to Java in a local browser")
+@Reference.Effects({"listen-loopback", "launch-browser", "execute-page-scripts"})
 public final class Inspect extends ProjectCommands {
   @Argument(required = true, description = "Site route")
   private String route = "";
@@ -22,11 +23,12 @@ public final class Inspect extends ProjectCommands {
 
   @OptionList(
       name = "width",
+      defaultValue = "1440",
       valueSeparator = OptionList.NO_SEPARATOR,
       description = "Viewport width in pixels, repeat for comparison. Defaults to 1440")
   private List<Integer> widths = new ArrayList<>();
 
-  @Option(name = "engine", description = "chromium (default) or firefox")
+  @Option(name = "engine", defaultValue = "chromium", description = "chromium (default) or firefox")
   private String engine = "chromium";
 
   @Option(
@@ -34,7 +36,7 @@ public final class Inspect extends ProjectCommands {
       description = "Wait for this CSS selector to be visible before measuring a live page")
   private String ready = "";
 
-  @Option(name = "state", description = "rest (default), hover or focus")
+  @Option(name = "state", defaultValue = "rest", description = "rest (default), hover or focus")
   private String state = "rest";
 
   @Override
@@ -49,13 +51,6 @@ public final class Inspect extends ProjectCommands {
       return Reply.usage("Specify a positive number of pixels for each --width.");
     }
     return site.invoke(
-        new Measure(
-            route,
-            selector,
-            property,
-            widths.isEmpty() ? List.of(1440) : List.copyOf(widths),
-            engine,
-            state,
-            ready));
+        new Measure(route, selector, property, List.copyOf(widths), engine, state, ready));
   }
 }

@@ -14,16 +14,18 @@ import org.aesh.command.option.Option;
 @CommandDefinition(
     name = "serve",
     description = "Preview a trusted Maven site on loopback and rebuild on edits")
+@Reference.Effects({"listen-loopback", "watch-by-default", "stream-events"})
 public final class Serve extends ProjectCommands {
   @Option(
       name = "port",
+      defaultValue = "8080",
       description = "Loopback port, defaults to 8080. Use 0 for an available port")
   private int port = 8080;
 
   @Option(
       name = "watch",
       description = "Source directory relative to the project, defaults to the module's src/main",
-      exclusiveWith = "no-watch")
+      exclusiveWith = {"no-watch", "reuse"})
   private String watch = "";
 
   @Option(
@@ -36,9 +38,6 @@ public final class Serve extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    if (site.reuse() && !watch.isEmpty()) {
-      return Reply.usage("Remove --reuse to watch sources and rebuild on changes.");
-    }
     boolean live = !fixed && !site.reuse();
     var events = Tessera.EVENTS.get();
     if (port < 0 || port > 65535) {
@@ -83,8 +82,13 @@ public final class Serve extends ProjectCommands {
   }
 
   private static Reply failed(Throwable failure) {
-    String detail = failure instanceof BuildFailure build ? build.reply.text() : failure.toString();
-    return Reply.fail(4, "preview.rebuild", "Keeping the last good site. " + detail, List.of());
+    String message = "Keeping the last good site. ";
+    if (failure instanceof BuildFailure build && build.reply.error() != null) {
+      var problem = build.reply.error();
+      return Reply.fail(
+          build.reply.exit(), problem.code(), message + problem.message(), problem.next());
+    }
+    return Reply.fail(4, "preview.rebuild", message + failure, List.of());
   }
 
   private static CompiledSite build(ProjectRun site) {

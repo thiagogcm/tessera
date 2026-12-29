@@ -7,9 +7,16 @@ import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.Option;
 
+@Reference.Effects({
+  "build-maven-project",
+  "execute-project-code",
+  "write-build-files",
+  "resolve-with-flag"
+})
 abstract class ProjectCommands extends Action {
   @Option(
       name = "project",
+      defaultValue = ".",
       description =
           "Trusted Maven root containing tessera.properties, defaults to the current directory")
   private String project = ".";
@@ -61,9 +68,11 @@ abstract class ProjectCommands extends Action {
   abstract Reply execute(ProjectRun site) throws InterruptedException;
 
   @CommandDefinition(name = "build", description = "Publish a trusted Maven site to disk")
+  @Reference.Effects({"publish-directory"})
   public static final class Build extends ProjectCommands {
     @Option(
         name = "output",
+        defaultValue = "target/site",
         description = "Site directory relative to the project, defaults to target/site")
     private String output = "target/site";
 

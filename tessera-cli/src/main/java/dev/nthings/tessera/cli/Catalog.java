@@ -32,7 +32,7 @@ final class Catalog {
     }
   }
 
-  record Symbol(String name, String module, List<String> members) {
+  record Symbol(String name, String module, List<String> members, List<String> factories) {
     List<Signature> signatures() {
       return List.of(read("symbols/" + name + ".json", Signature[].class));
     }

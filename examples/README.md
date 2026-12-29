@@ -19,6 +19,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `tessera examples check listing`  |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
+| Distinguish zero requests from a missing report in a table     | [Samples](static/example/Samples.java)     | `tessera examples check samples`   |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `tessera examples check waterfall` |
 | Compare equal periods and annotate a chart                  | [Comparison](static/example/Comparison.java) | `tessera examples check comparison` |
 | Cross-filter checkouts by service, result and duration        | [Checkouts](static/example/Checkouts.java) | `tessera examples check checkouts` |
@@ -38,7 +39,7 @@ tessera api Drawer.triggerButton
 tessera api Button.onClick
 ```
 
-The first command lists the available tasks. A task query prints the checked example, a placement or configuration hint and the source link. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
+The first command lists the available tasks. A task query returns guidance and the commands to read and check a matching example. Ties offer more than one example. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
 
 Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `tessera api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 

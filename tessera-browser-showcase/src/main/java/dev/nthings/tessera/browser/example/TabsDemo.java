@@ -92,7 +92,6 @@ public final class TabsDemo {
             .scopeId("mailboxes")
             .initialSelected("Drafts")
             .unstyled()
-            .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
             .scopeStyles(s ->
                 s.part(ContentTabs.TAB_LIST, row -> row.flex().flexWrap().gap(Tokens.SPACE_2))
                     .part(ContentTabs.TAB, button -> button.p(Tokens.SPACE_2))

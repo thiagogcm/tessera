@@ -688,10 +688,10 @@ final class Dom {
       value = "node.close();")
   static native void closeDialog(JSObject node);
 
-  /// Shows a popover; `source`, if any, becomes its implicit anchor.
+  /// Only an HTML source can be a popover invoker. SVG triggers use a named CSS anchor.
   @JS(
       args = {"node", "source"},
-      value = "node.showPopover(source ? {source} : {});")
+      value = "node.showPopover(source instanceof HTMLElement ? {source} : {});")
   static native void showPopover(JSObject node, @Nullable JSObject source);
 
   @JS.Coerce

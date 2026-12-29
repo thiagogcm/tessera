@@ -77,16 +77,25 @@ public final class LiveElement implements LiveContent, FluentBuilder<LiveElement
   /// the caller. Clear the selection's previews before filtering out interactive marks. Installs
   /// the pointerenter, pointerleave, focus and blur handlers.
   public <K> LiveElement highlight(BrowserRoot root, LinkedSelection<K> selection, K key) {
+    Consumer<Runnable> preview =
+        change -> {
+          var before = selection.highlighted();
+          change.run();
+          if (!before.equals(selection.highlighted())) {
+            root.invalidate();
+          }
+        };
     return on(
             Events.POINTERENTER,
             event -> {
               if (!event.pointerType().equals("touch")) {
-                root.update(() -> selection.hover(key)).run();
+                preview.accept(() -> selection.hover(key));
               }
             })
-        .on(Events.POINTERLEAVE, _ -> root.update(() -> selection.leave(key)).run())
-        .on(Events.FOCUS, _ -> root.update(() -> selection.focus(key)).run())
-        .on(Events.BLUR, _ -> root.update(() -> selection.blur(key)).run());
+        .on(Events.POINTERLEAVE, _ -> preview.accept(() -> selection.leave(key)))
+        .on(Events.POINTERCANCEL, _ -> preview.accept(() -> selection.leave(key)))
+        .on(Events.FOCUS, _ -> preview.accept(() -> selection.focus(key)))
+        .on(Events.BLUR, _ -> preview.accept(() -> selection.blur(key)));
   }
 
   /// Binds the current value of a value-editable input, textarea or single select to application

@@ -73,7 +73,7 @@ public interface Styled<SELF extends Styled<SELF>>
   SELF styles(StyleBlock preset);
 
   /// Sets one CSS declaration from trusted author code, for example `css("text-box-trim",
-  /// "trim-both")`. Prefer typed setters first (run `just api <query>` to find them, for example
+  /// "trim-both")`. Prefer typed setters first (run `tessera api <query>` to find them, for example
   /// `gridColumns(TrackList...)`, `gridRows(TrackList...)`, `bg(token)`, `shadow(token)`). Pass a
   /// plain property name and a value without a trailing semicolon or `!important`. Never pass user
   /// input. Known properties share the typed setters' precedence. Other names are emitted after

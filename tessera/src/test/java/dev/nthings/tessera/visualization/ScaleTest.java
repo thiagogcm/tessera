@@ -41,8 +41,8 @@ class ScaleTest {
     var keys = IntStream.range(0, 97).boxed().toList();
     var bands = new BandScale<>(keys);
     for (int key : keys) {
-      assertThat(bands.keyAt(bands.start(key))).contains(key);
-      assertThat(bands.keyAt(bands.center(key))).contains(key);
+      assertThat(bands.keyAt(key / 97.0)).contains(key);
+      assertThat(bands.keyAt((key + .5) / 97)).contains(key);
     }
     assertThat(bands.keyAt(1)).contains(96);
     assertThat(bands.keyAt(-.01)).isEmpty();
@@ -66,9 +66,29 @@ class ScaleTest {
     assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(0, .2));
     assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(1, Double.NaN));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new TimeViewport(detail.window(), full.domain()));
+        .isThrownBy(() -> new TimeViewport(detail.window(), full.domain(), 1));
     var extreme = TimeViewport.full(new TimeWindow(Long.MIN_VALUE, -1));
     assertThat(extreme.zoom(1, .4)).isEqualTo(extreme);
     assertThat(extreme.zoom(Double.MAX_VALUE, 1).window()).isEqualTo(new TimeWindow(-2, -1));
+  }
+
+  @Test
+  void centeredWindowsKeepTheirDurationAtBothLimitsAndProjectRelativeToTheDomain() {
+    var nearLimit = new TimeWindow(Long.MIN_VALUE, Long.MIN_VALUE + 100);
+    var navigation = TimeNavigation.full(nearLimit);
+    var full = navigation.viewport();
+    assertThat(full.centered(Long.MIN_VALUE, 14).window().start()).isEqualTo(Long.MIN_VALUE);
+    var right = full.centered(Long.MAX_VALUE, 14);
+    navigation.navigate(right);
+    assertThat(navigation.viewport().window().end()).isEqualTo(nearLimit.end());
+    assertThat(nearLimit.clip(right.window())).contains(new TimeWindow.Mark(.86, .14));
+    assertThat(right.centered(0, Long.MAX_VALUE)).isEqualTo(full);
+    assertThatIllegalArgumentException().isThrownBy(() -> full.centered(0, 0));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> navigation.navigate(TimeViewport.full(new TimeWindow(0, 50))));
+    assertThat(navigation.viewport().window())
+        .isEqualTo(new TimeWindow(Long.MIN_VALUE + 86, Long.MIN_VALUE + 100));
+    var high = TimeViewport.full(new TimeWindow(Long.MAX_VALUE - 50, Long.MAX_VALUE));
+    assertThat(high.centered(Long.MAX_VALUE, 1).window().start()).isEqualTo(Long.MAX_VALUE - 1);
   }
 }

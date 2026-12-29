@@ -10,6 +10,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.site.SiteCompiler;
@@ -18,8 +19,11 @@ import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
 /// (default theme, inline CSS and scripts) or [#forSite()] (default theme, external assets under
@@ -104,9 +108,36 @@ public final class Compiler {
   /// mode, throwing [CompilationException] on authoring errors. The pages of a site share their
   /// files, so the output mode must be external; throws IllegalStateException for inline output.
   public CompiledSite compile(SiteDefinition site) {
+    return compile(site, new StyleSheet(), null);
+  }
+
+  /// Published output and authored declarations for one route in that exact build.
+  public record SiteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
+
+  /// Evaluate the site once with declaration tracking enabled. An unknown route returns empty. Only
+  /// the selected page and shared document styles contribute placements to the report.
+  public Optional<SiteInspection> inspectSite(Supplier<SiteDefinition> build, String route) {
+    return SourceTracking.run(
+        true,
+        () ->
+            CssAccess.get()
+                .inspect(() -> {
+                  var definition = build.get();
+                  return definition
+                      .route(route)
+                      .map(selected -> {
+                        var styles = new StyleSheet();
+                        var site = compile(definition, styles, selected);
+                        return new SiteInspection(
+                            site, selected.documentUri().toString(), styles.report(theme));
+                      });
+                }));
+  }
+
+  private CompiledSite compile(SiteDefinition site, StyleSheet styles, @Nullable SiteRoute traced) {
     return switch (outputMode) {
       case OutputMode.External external ->
-          SiteCompiler.compile(site, theme, documentStyles, external);
+          SiteCompiler.compile(site, theme, documentStyles, external, styles, traced);
       case OutputMode.Inline() ->
           throw new IllegalStateException(
               "Inline output holds one standalone page: compile a site with"

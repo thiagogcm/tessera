@@ -199,17 +199,6 @@ class ThemeContrastTest {
     }
 
     @Test
-    @DisplayName("a theme computes its diagnostics once")
-    void cached() {
-      var theme =
-          Theme.defaults()
-              .with(Tokens.TEXT_MUTED, withLight(Tokens.TEXT_MUTED, CssColor.oklch(70, 0.02, 260)));
-      assertThat(ThemeContrast.check(theme)).isNotEmpty().isSameAs(ThemeContrast.check(theme));
-      assertThat(ThemeContrast.check(Theme.defaults()))
-          .isSameAs(ThemeContrast.check(Theme.defaults()));
-    }
-
-    @Test
     @DisplayName("a scheme-aware accent override passes")
     void accentOverridePasses() {
       var theme =

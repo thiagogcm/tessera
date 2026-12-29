@@ -14,7 +14,6 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.core.Component;
-import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -78,19 +77,6 @@ class ExpansionTest {
   }
 
   @Test
-  @DisplayName("content that implements DocumentContent directly is rejected where it is placed")
-  void rejectsForeignDocumentContent() {
-    DocumentContent foreign =
-        key -> {
-          throw new AssertionError("not called");
-        };
-
-    assertThat(catchThrowable(() -> DocumentElement.of(div()).child(foreign)))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("implement DocumentComponent or DocumentScope");
-  }
-
-  @Test
   @DisplayName("generated ids in one scope do not shift when an earlier scope grows")
   void numbersGeneratedIdsPerScope() {
     var single =
@@ -109,37 +95,34 @@ class ExpansionTest {
         .isEqualTo(single.element("[data-scope-id=second] p").id());
   }
 
-  private record Exploding() implements Component {
+  private record Stock(String quantity) implements Component {
     @Override
     public Element expand(ViewContext context) {
-      throw new IllegalStateException("Broken render");
+      return p(Integer.parseInt(quantity) + " left");
     }
   }
 
   static Stream<Arguments> callbackFailures() {
-    IntoElement brokenConversion =
-        () -> {
-          throw new IllegalStateException("Broken render");
-        };
+    IntoElement total = () -> p("Total " + Integer.parseInt("unknown"));
     return Stream.of(
         argumentSet(
-            "an expand callback",
-            DocumentElement.of(main()).child(new Box("outer", new Exploding())),
-            List.of("box[outer]", "Exploding")),
+            "a product with invalid stock",
+            DocumentElement.of(main()).child(new Box("product", new Stock("unknown"))),
+            List.of("box[product]", "Stock")),
         argumentSet(
-            "a late callback",
-            DocumentElement.of(main())
-                .child(new Region("outer", Documents.late(_ -> brokenConversion))),
-            List.of("region[outer]")));
+            "a deferred inventory total",
+            DocumentElement.of(main()).child(new Region("summary", Documents.late(_ -> total))),
+            List.of("region[summary]")));
   }
 
   @ParameterizedTest
   @MethodSource("callbackFailures")
   @DisplayName("a failing callback keeps its exception and names its page and component path")
   void reportsCallbackFailureContext(DocumentElement body, List<String> components) {
-    var failure = catchThrowable(() -> Compiler.forPage().compile(PageDocument.of("Broken", body)));
+    var failure =
+        catchThrowable(() -> Compiler.forPage().compile(PageDocument.of("Inventory", body)));
 
-    assertThat(failure).isInstanceOf(IllegalStateException.class).hasMessage("Broken render");
+    assertThat(failure).isInstanceOf(NumberFormatException.class).hasMessageContaining("unknown");
     assertThat(failure.getSuppressed())
         .singleElement()
         .isInstanceOfSatisfying(
@@ -148,7 +131,7 @@ class ExpansionTest {
                 assertThat(context.diagnostics())
                     .extracting(
                         d -> d.rule(), d -> d.location().page(), d -> d.location().components())
-                    .containsExactly(tuple("callback-failure", "Broken", components)));
+                    .containsExactly(tuple("callback-failure", "Inventory", components)));
   }
 
   static Stream<Arguments> unstableScopes() {

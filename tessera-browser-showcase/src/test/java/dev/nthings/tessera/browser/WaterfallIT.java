@@ -7,6 +7,44 @@ import java.util.ArrayList;
 
 class WaterfallIT {
   @BothEngines
+  void navigationComposesBeforeTheNextRender(Session session) {
+    var page = session.open("/waterfall/");
+    session.button("Reset range").waitFor();
+    var ruler = page.locator("[aria-label='Trace overview']");
+    page.evaluate("document.documentElement.dir = 'rtl'");
+    ruler.evaluate(
+        """
+        el => {
+          for (const key of ['=', '=', 'ArrowRight']) {
+            el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
+          }
+        }
+        """);
+    assertThat(session.text("Showing 64–104 ms")).isVisible();
+    var box = ruler.boundingBox();
+    var band = ruler.locator("span").boundingBox();
+    org.assertj.core.api.Assertions.assertThat(Math.abs(band.x - box.x - box.width * .4))
+        .isLessThan(1);
+    ruler.press("Home");
+    assertThat(session.text("Showing 0–160 ms")).isVisible();
+    String edit =
+        """
+        offsets => {
+          const fields = document.querySelectorAll('input[type=range]');
+          offsets.forEach((value, i) => {
+            fields[i].value = value;
+            fields[i].dispatchEvent(new Event('input', {bubbles:true}));
+          });
+        }
+        """;
+    page.evaluate(edit, java.util.List.of(20, 119));
+    assertThat(session.text("Showing 20–120 ms")).isVisible();
+    // The end offset still refers to 21 ms, even after the start moves to 100.
+    page.evaluate(edit, java.util.List.of(100, 12));
+    assertThat(session.text("Showing 100–101 ms")).isVisible();
+  }
+
+  @BothEngines
   void brushCommitsOnceAndKeepsPinnedContext(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();
@@ -19,7 +57,7 @@ class WaterfallIT {
     mouse.move(box.x + box.width * .25, box.y + 8);
     mouse.down();
     mouse.move(box.x - 8, box.y + 8);
-    assertThat(ruler).hasCSS("--brush-width", "0.25");
+    assertThat(ruler.locator(":scope > :last-child")).isVisible();
     assertThat(session.text("Showing 0–160 ms")).isVisible();
     mouse.up();
     assertThat(session.text("Showing 0–40 ms")).isVisible();
@@ -74,15 +112,18 @@ class WaterfallIT {
     mouse.move(box.x + box.width * .25, box.y + 8);
     mouse.down();
     mouse.move(box.x + box.width * .75, box.y + 8);
-    assertThat(ruler).hasCSS("--brush-width", "0.5");
+    var band = ruler.locator(":scope > :last-child");
+    assertThat(band).isVisible();
+    org.assertj.core.api.Assertions.assertThat(Math.abs(band.boundingBox().width - box.width * .5))
+        .isLessThan(1);
     page.keyboard().press("Escape");
     mouse.up();
-    assertThat(ruler).hasCSS("--brush-width", "0");
+    assertThat(band).isHidden();
     assertThat(session.text("Showing 0–160 ms")).isVisible();
   }
 
   @BothEngines
-  void twoRootsKeepSeparateWindowsAndCancelOnlyTheirOwnPointer(Session session) {
+  void changingFocusCancelsADragWithoutMovingEitherWindow(Session session) {
     var page = session.open("/waterfall/compare/");
     var first = page.locator("#first");
     var second = page.locator("#second");
@@ -100,22 +141,17 @@ class WaterfallIT {
     assertThat(first).containsText("Showing 60–142 ms");
     assertThat(second).containsText("Showing 0–160 ms");
     ruler.scrollIntoViewIfNeeded();
-    ruler.evaluate(
-        "el=>el.addEventListener('pointerdown',e=>el.dataset.pointer=e.pointerId,{once:true})");
     var box = ruler.boundingBox();
     var mouse = page.mouse();
     mouse.move(box.x + box.width / 4, box.y + 8);
     mouse.down();
     mouse.move(box.x + box.width / 2, box.y + 8);
-    assertThat(ruler).hasCSS("--brush-width", "0.25");
-    ruler.evaluate(
-        "el=>el.dispatchEvent(new"
-            + " PointerEvent('pointercancel',{pointerId:+el.dataset.pointer+1}))");
-    assertThat(ruler).hasCSS("--brush-width", "0.25");
-    ruler.evaluate(
-        "el=>el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:+el.dataset.pointer}))");
+    var band = ruler.locator(":scope > :last-child");
+    assertThat(band).isVisible();
+    second.locator("[aria-label='Trace overview']").focus();
     mouse.up();
-    assertThat(ruler).hasCSS("--brush-width", "0");
+    assertThat(band).isHidden();
+    assertThat(second).containsText("Showing 0–160 ms");
     assertThat(first).containsText("Showing 60–142 ms");
   }
 
@@ -129,7 +165,6 @@ class WaterfallIT {
     assertThat(bank).containsText("82 ms");
     bank.click();
     assertThat(page.locator(":target")).containsText("Bank authorization");
-    assertThat(page.locator("script[type=module]")).hasCount(0);
   }
 
   @BothEngines

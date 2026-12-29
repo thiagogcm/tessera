@@ -1,0 +1,199 @@
+# Tessera CLI
+
+Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection separately runs a trusted Maven build.
+
+## Install
+
+Use a full JDK 25. Choose a [GitHub release](https://github.com/thiagogcm/tessera/releases) matching your application. Download `tessera-cli-<version>.zip` and `checksums_sha512.txt`. For computed CSS inspection, download `tessera-browsers-<version>.zip` from the same release. The CLI works without it.
+
+On Linux, from the download directory, verify the files and install into a new directory. Replace the example version with the release you selected. To verify the signature, use the [release guide](../RELEASE.md#verify-and-recover).
+
+```sh
+version=1.0.0
+sha512sum --check --ignore-missing checksums_sha512.txt
+home="$HOME/.local/opt/tessera-$version"
+unzip "tessera-cli-$version.zip" -d "$home"
+if [ -f "tessera-browsers-$version.zip" ]; then
+  unzip "tessera-browsers-$version.zip" -d "$home/browser"
+fi
+export PATH="$home/bin:$PATH"
+tessera doctor
+tessera version
+```
+
+Keep `lib` and `examples` next to `bin`. Use `tessera.cmd` on Windows. For an unreleased build, extract `tessera.zip` from the `tessera-cli` CI artifact or build from a checkout.
+
+```sh
+./mvnw -Pcli -pl tessera-cli -am package -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+tessera doctor
+tessera version
+```
+
+The CLI profile compiles the browser library for symbol indexing. It does not build a Web Image. Repackage after library or example edits. Source links use the packaging checkout's HEAD, or main for a source archive without Git. Local edits appear in the index but only committed changes appear at the links.
+
+## Find a working call
+
+```sh
+tessera api 'live dashboard'
+tessera examples list
+tessera examples show monitor
+tessera api 'Button.st*'
+tessera api '*.scopeStyles'
+tessera diagnose '[image-dimensions] page "Gallery" > <img>'
+```
+
+Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns public constructors, factory signatures and member names. Task matches give a summary and suggested source and check commands. Ties list the alternatives. Use `tessera examples show NAME` to read the complete source. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
+
+Use `tessera --help` or help on a subcommand. The ZIP includes a generated [command reference](#agent-use) and four static scripts in `completions/`. Review the script before installing it. To print a fresh copy from the same Aesh command definitions, run `tessera completion bash` with the desired shell name (`bash`, `zsh`, `fish` or `pwsh`).
+
+| Shell | Install from the extracted directory |
+| --- | --- |
+| Bash | Run `source completions/tessera.bash` |
+| Zsh | Put `completions/_tessera` in a directory on `fpath` before running `compinit` |
+| Fish | Copy `completions/tessera.fish` to `~/.config/fish/completions/` |
+| PowerShell | Run `. ./completions/tessera.ps1` |
+
+## Verify an example
+
+```sh
+tessera examples check monitor
+tessera examples check static
+tessera examples check live
+tessera examples check inspect --output "inspect example.html"
+```
+
+Checks compile the shipped source with annotation processing off and execute it with assertions on, first on the classpath and then on the module path. Static and live checks use different libraries. Neither reads or executes the caller's project. The working directory is temporary. Only an explicit `--output` on the Inspect example writes a persistent file. Choose an unused path. Open the HTML and switch tabs to compare authored and computed styles.
+
+Use `tessera examples show rejected` for a guide to common type errors. A JVM check runs the example’s main method on the classpath and module path. A live example can check its data model there. Browser mounting and input require Web Image tests. Use the [Web Image suite](browser-rendering.md) for browser interaction.
+
+## Publish a site
+
+Run `tessera guide` to publish the bundled two-page [guide](getting-started.md) without Maven or a network connection. The output defaults to `target/guide` under the working directory.
+
+Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. Relative output paths resolve against that root, even when invoking the command from elsewhere.
+
+```sh
+tessera guide --output "my guide"
+tessera build --resolve
+tessera --json build --project "/work/Another site" --output target/public
+```
+
+Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
+
+## Preview and recover from an edit
+
+```sh
+tessera serve --resolve
+tessera --json serve --port 0
+tessera serve --watch content
+tessera serve --no-watch --port 8081
+```
+
+The loopback server uses port 8080 by default. Port 0 requests a free port. It preserves response headers, redirects, assets and custom 404 pages. It includes source locations for inspection. Stop with Ctrl+C.
+
+By default, edits under the site module's `src/main` trigger a new Maven build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
+
+In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A failed build retains its original error code and follow-up commands. Other reload failures use `preview.rebuild`. The last good site stays available. An initial failure exits with an error.
+
+## Inspect a trusted Maven site
+
+Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.
+
+```sh
+tessera routes --resolve
+tessera explain /overlays/
+tessera styles /navigation/ --property font-weight --overrides
+tessera styles /forms/ --token --control-font-size
+tessera --json routes --project "/work/Another site"
+```
+
+**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
+
+Each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
+
+To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
+
+```java
+package sample;
+
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.site.SiteRoute;
+
+public final class Docs implements SiteProject {
+  public SiteDefinition definition() {
+    var home = PageDocument.of("Docs", Elements.main(Elements.h1("Docs")));
+    return SiteDefinition.of(SiteRoute.of("/", home));
+  }
+}
+```
+
+Add `tessera.properties` beside the root `pom.xml`. A single-module project needs only the first line. For a reactor, set `module` to the site directory relative to the root.
+
+```properties
+site=sample.Docs
+module=docs
+```
+
+Supply the root with `--project` or run from it. The CLI uses the project's Maven wrapper when present and otherwise looks for Maven on PATH. It runs `package` with tests skipped for the module and its reactor dependencies, then launches a separate JVM with the CLI's JDK, the module's standard `target/classes` and Maven's runtime dependencies. Project code should leave the process running until inspection returns.
+
+Use `routes` for published paths and titles, `explain` for the expanded element tree and `styles` for authored CSS. Combine `--key`, `--token`, `--property` and `--overrides` to narrow the report. See [diagnostics](diagnostics.md#explain-a-style) for the distinction between declaration history and browser-computed values.
+
+## Work with multiple sites
+
+Use a named target when two applications share one Maven root. Each name selects its own site class, module and optional Maven profile. The default site uses unprefixed keys. Names start with a letter or digit and may also contain underscores and hyphens. This checkout adds a Web Image target.
+
+```properties
+web.site=dev.nthings.tessera.browser.example.PublishedWeb
+web.module=tessera-browser-showcase
+web.profile=wasm
+```
+
+```sh
+tessera build --target web --resolve --output target/web
+tessera routes --target web --reuse
+tessera inspect /monitor/static/ --target web --reuse --selector h1 --property font-size
+tessera --json serve --target web --reuse --port 0
+```
+
+Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
+
+## Inspect computed CSS
+
+The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
+
+```sh
+tessera browsers install firefox
+tessera --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
+  --property font-weight --width 390 --width 1440 --engine firefox --state focus
+```
+
+Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
+
+## Agent use
+
+```sh
+tessera --json schema
+tessera --json api 'brush zoom'
+tessera --json diagnose '[duplicate-id]'
+tessera skill
+```
+
+Put `--json` before the command. For finite commands, read a single UTF-8 JSON document on stdout, including on a usage error. Use `v` for the response format, `version` for the library release and `revision` for the source snapshot. Read `data` and optional follow-ups in `next` on success. On failure read `error.code`, `error.message` and `error.next`. Each suggestion is a complete argument array. Pass the chosen array directly to a process API. The CLI never expands argument files.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Unexpected failure |
+| 2 | Invalid command or arguments |
+| 3 | Missing or ambiguous lookup target |
+| 4 | A requested check or project operation failed |
+
+The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
+
+## Maintain the catalog
+
+Edit [rules.json](../tessera-cli/src/main/resources/rules.json), repackage and run `tessera diagnose > docs/rules.md` to refresh the [rule reference](rules.md). The offline reader uses the structured records directly. The Java indexer uses javac on the four library modules to resolve inherited signatures and public, unqualified exports. Run `./mvnw -Pcli -pl tessera-cli -am verify` to exercise the installed commands.

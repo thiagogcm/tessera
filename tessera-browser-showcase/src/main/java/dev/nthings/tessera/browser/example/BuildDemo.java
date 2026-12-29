@@ -21,21 +21,18 @@ import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
-import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
-import dev.nthings.tessera.css.TouchAction;
 import dev.nthings.tessera.visualization.IntervalPlot;
 import dev.nthings.tessera.visualization.LinkedSelection;
-import dev.nthings.tessera.visualization.TimeViewport;
+import dev.nthings.tessera.visualization.TimeNavigation;
 import java.util.function.BiFunction;
 
 /// All three views use the same application keys. Only deliberate navigation changes the URL.
@@ -43,20 +40,12 @@ final class BuildDemo {
   private final BuildChart chart = new BuildChart();
   private final BuildRun run = chart.run;
   private final LinkedSelection<String> selection = new LinkedSelection<>("image");
-  private TimeViewport view = TimeViewport.full(run.full);
+  private final TimeNavigation navigation = TimeNavigation.full(run.full);
   private boolean critical;
-  private int divisions = 4;
 
   private final IntervalPlot<Task> plot = new IntervalPlot<>(run.tasks, run.full, 1000, 10);
-  private final ElementRef ruler = ElementRef.scoped("overview");
   private final TimeBrush brush =
-      TimeBrush.svg(
-          ruler,
-          plot.width(),
-          ElementRef.scoped("brush"),
-          (services, point) ->
-              plot.pick(point.x(), point.y())
-                  .ifPresent(row -> services.goToFragment(row.value().detail())));
+      TimeBrush.svg(plot, (services, row) -> services.goToFragment(row.value().detail()));
 
   static IntoElement fallback() {
     var chart = new BuildChart();
@@ -64,7 +53,7 @@ final class BuildDemo {
         chart
             .panel()
             .child(chart.graph("", "", (_, link) -> link))
-            .child(chart.rows(chart.run.full, "", "", 3, false, (_, link) -> link));
+            .child(chart.rows(chart.run.full, "", "", false, (_, link) -> link));
     for (var row : chart.run.tasks.rows()) {
       panel.child(
           chart
@@ -98,7 +87,8 @@ final class BuildDemo {
       inspector.child(Elements.span().id(row.value().detail()));
     }
     inspector.child(chart.detail(pinned).role(Role.STATUS));
-    if (critical && run.slack(selected) > 0 || view.window().clip(pinned).isEmpty()) {
+    if (critical && run.slack(selected) > 0
+        || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
     }
     return LiveElement.of(chart.panel())
@@ -111,7 +101,7 @@ final class BuildDemo {
                   inspector,
                   at.place(controls(root)),
                   at.place(overview(root)),
-                  chart.rows(view.window(), selected, active, divisions, critical, bind));
+                  chart.rows(navigation.viewport().window(), selected, active, critical, bind));
             }))
         .child(
             Live.effect(
@@ -119,28 +109,19 @@ final class BuildDemo {
                 services -> {
                   services.onFragmentChange(() -> restore(services));
                   root.update(() -> restore(services)).run();
-                  services.observeSize(ruler, bounds -> divisions = bounds.width() < 560 ? 2 : 6);
                 }));
   }
 
   private LiveContent overview(BrowserRoot root) {
-    var window = view.window();
+    var window = navigation.viewport().window();
     var svg =
         plot.svg("Build overview")
-            .id(ruler)
-            .tabIndex(0)
-            .touchAction(TouchAction.PAN_Y_PINCH_ZOOM)
             .cursor(Cursor.GRAB)
             .block()
             .inlineSize(pct(100))
             .blockSize(px(plot.height()))
             .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), PAPER)));
-    svg.child(
-        Elements.el(SvgTag.RECT)
-            .attr("x", Double.toString(run.full.fraction(window.start()) * plot.width()))
-            .attr("width", Double.toString(run.full.fraction(window.duration()) * plot.width()))
-            .attr("height", "100%")
-            .fill(GRID));
+    plot.range(window).ifPresent(rect -> svg.child(rect.fill(GRID)));
     for (var bar : plot.bars()) {
       var key = bar.row().key();
       var rect = bar.rect().attr("rx", "3").fill(chart.color(key));
@@ -152,7 +133,7 @@ final class BuildDemo {
       svg.child(rect);
     }
     return LiveElement.of(div().relative().my(px(10)))
-        .child(brush.bind(root, LiveElement.of(svg), view, next -> view = next))
+        .child(brush.bind(root, svg, navigation))
         .child(brush.overlay().bg(PAPER).opacity(.32));
   }
 
@@ -164,9 +145,9 @@ final class BuildDemo {
                 .child(
                     BuildChart.kicker(
                             "TIMELINE   /   "
-                                + view.window().start()
+                                + navigation.viewport().window().start()
                                 + "–"
-                                + view.window().end()
+                                + navigation.viewport().window().end()
                                 + " s")
                         .me(px(6)))
                 .child(
@@ -174,9 +155,13 @@ final class BuildDemo {
                         "Zoom to task",
                         root.update(() -> {
                           critical = false;
-                          view = view.brush(pinned.start(), pinned.end());
+                          navigation.navigate(
+                              navigation.viewport().brush(pinned.start(), pinned.end()));
                         })))
-                .child(action("Reset range", root.update(() -> view = view.reset())))
+                .child(
+                    action(
+                        "Reset range",
+                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
                 .child(
                     LiveElement.of(
                             button("Critical path")
@@ -209,7 +194,7 @@ final class BuildDemo {
                 .minInlineSize(zero())
                 .flexGrow(1)
                 .fontSize(px(13)))
-        .child(end.bind(field, view, n -> n + " s", next -> view = next));
+        .child(end.bind(field, navigation, n -> n + " s"));
   }
 
   private static TagElement button(String label) {

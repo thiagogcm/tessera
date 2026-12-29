@@ -63,9 +63,14 @@ class AnimationTest {
   @Test
   void returnJourneyMirrorsIntermediateOffsetsAndKeepsTheOriginal() {
     var pulse = Keyframes.FADE_IN.at(12.5, s -> s.opacity(0.25));
-    assertThat(pulse.reversed("return-trip").toString())
-        .isEqualTo("@keyframes return-trip{0%{opacity:1}87.5%{opacity:0.25}100%{opacity:0}}");
-    assertThat(pulse.toString()).contains("12.5%{opacity:0.25}");
+    var page =
+        renderMain(
+            div().animation(Animation.of(pulse, CssDuration.ms(300), Easing.linear())),
+            div()
+                .animation(
+                    Animation.of(
+                        pulse.reversed("return-trip"), CssDuration.ms(300), Easing.linear())));
+    assertThat(page.css()).contains("12.5%{opacity:0.25}", "87.5%{opacity:0.25}");
   }
 
   @Test

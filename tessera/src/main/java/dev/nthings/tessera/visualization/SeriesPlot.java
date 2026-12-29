@@ -1,31 +1,64 @@
 package dev.nthings.tessera.visualization;
 
+import static dev.nthings.tessera.css.CssLength.*;
+
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.SvgPath;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.Transform;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
 import org.jspecify.annotations.Nullable;
 
 /// A time axis and a clamped value axis in local SVG units. Each layer is a single path with
-/// separate subpaths for consecutive runs. Missing ticks never become sloping lines or zeros.
-public record SeriesPlot<T>(TimeSeries<T> series, LinearScale scale, int width, int height) {
+/// separate subpaths for consecutive runs. Adjacent samples connect only within the specified
+/// maximum gap, in the same integer units as the series window.
+public record SeriesPlot<T>(
+    TimeSeries<T> series, LinearScale scale, int width, int height, long maxGap)
+    implements SamplePlot<T> {
+  /// By default a missing tick breaks the path.
+  public SeriesPlot(TimeSeries<T> series, LinearScale scale, int width, int height) {
+    this(series, scale, width, height, 1);
+  }
+
   public SeriesPlot {
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Expected positive plot dimensions");
     }
+    if (maxGap < 1) {
+      throw new IllegalArgumentException("Expected a positive maximum gap");
+    }
   }
 
-  public TagElement svg(String label) {
-    return Elements.el(SvgTag.SVG)
-        .ariaLabel(label)
-        .attr("viewBox", "0 0 " + width + " " + height)
-        .attr("preserveAspectRatio", "none");
+  /// Compose this snapshot with axes, grid, legend and markers. Share the horizontal ticks between
+  /// plots of the same time window.
+  public SeriesChart<T> chart(
+      String title, CssColor grid, List<Tick<Long>> horizontal, List<Tick<Double>> vertical) {
+    return new SeriesChart<>(this, frame(horizontal, vertical), title, grid);
   }
 
-  public double x(long time) {
-    return width * series.window().fraction(time);
+  /// A horizontal reference line at a value on the measurement scale.
+  public TagElement level(double value) {
+    double at = y(value);
+    return Icon.line(0, at, width, at).nonScalingStroke();
+  }
+
+  /// Position an HTML overlay inside the plot area. Both coordinates scale with the surface, while
+  /// the marker keeps its CSS size. Supply a sample from the displayed series.
+  public TagElement marker(TimeSeries.Sample<T> sample, ToDoubleFunction<T> value) {
+    double left = 100 * window().fraction(sample.time());
+    double top = 100 * (1 - scale.fraction(value.applyAsDouble(sample.value())));
+    return Elements.span()
+        .attr("dir", "ltr")
+        .absolute()
+        .pointerEventsNone()
+        .ariaHidden(true)
+        .transform(Transform.translateX(pct(-50)).then(Transform.translateY(pct(-50))))
+        .live(s -> s.insetInlineStart(pct(left)).insetBlockStart(pct(top)));
   }
 
   public double y(double value) {
@@ -33,8 +66,9 @@ public record SeriesPlot<T>(TimeSeries<T> series, LinearScale scale, int width, 
   }
 
   /// Snap to an observation, including across gaps. Reject points outside the horizontal axis.
-  public Optional<TimeSeries.Sample<T>> pick(double x) {
-    var samples = series.samples();
+  @Override
+  public <R> Optional<TimeSeries.Sample<R>> pick(double x, TimeSeries<R> reports) {
+    var samples = reports.samples();
     if (!(x >= 0 && x <= width) || samples.isEmpty()) {
       return Optional.empty();
     }
@@ -54,25 +88,50 @@ public record SeriesPlot<T>(TimeSeries<T> series, LinearScale scale, int width, 
   }
 
   public TagElement line(ToDoubleFunction<T> value) {
-    return path(value, null, false).fillNone().nonScalingStroke().attr("stroke-linecap", "round");
+    return stroke(value, false);
   }
 
   /// Hold the previous observation up to the next tick.
   public TagElement step(ToDoubleFunction<T> value) {
-    return path(value, null, true).fillNone().nonScalingStroke().attr("stroke-linecap", "round");
+    return stroke(value, true);
+  }
+
+  private TagElement stroke(ToDoubleFunction<T> value, boolean step) {
+    return path(value, step, null).fillNone().nonScalingStroke().attr("stroke-linecap", "round");
   }
 
   public TagElement area(ToDoubleFunction<T> value, double baseline) {
-    return path(value, _ -> baseline, false);
+    double base = y(baseline);
+    return path(
+        value,
+        false,
+        (path, start, end) -> {
+          path.lineTo(x(series.samples().get(end).time()), base);
+          if (start != end) {
+            path.lineTo(x(series.samples().get(start).time()), base);
+          }
+        });
   }
 
   /// Close the upper boundary along the lower boundary in reverse time order.
   public TagElement band(ToDoubleFunction<T> lower, ToDoubleFunction<T> upper) {
-    return path(upper, lower, false);
+    return path(
+        upper,
+        false,
+        (path, start, end) -> {
+          for (int i = end; i >= start; i--) {
+            var sample = series.samples().get(i);
+            path.lineTo(x(sample.time()), y(lower.applyAsDouble(sample.value())));
+          }
+        });
   }
 
-  private TagElement path(
-      ToDoubleFunction<T> upper, @Nullable ToDoubleFunction<T> lower, boolean step) {
+  @FunctionalInterface
+  private interface Boundary {
+    void trace(SvgPath path, int start, int end);
+  }
+
+  private TagElement path(ToDoubleFunction<T> upper, boolean step, @Nullable Boundary lower) {
     var samples = series.samples();
     if (samples.isEmpty()) {
       return Elements.el(SvgTag.PATH);
@@ -94,14 +153,11 @@ public record SeriesPlot<T>(TimeSeries<T> series, LinearScale scale, int width, 
         path.lineTo(x, y);
       }
       previous = y;
-      if (i + 1 < samples.size() && samples.get(i + 1).time() - sample.time() == 1) {
+      if (i + 1 < samples.size() && samples.get(i + 1).time() - sample.time() <= maxGap) {
         continue;
       }
       if (lower != null) {
-        for (int j = i; j >= start; j--) {
-          var back = samples.get(j);
-          path.lineTo(x(back.time()), y(lower.applyAsDouble(back.value())));
-        }
+        lower.trace(path, start, i);
         path.close();
       } else if (i == start) {
         // With round caps a zero-length segment makes a single observation visible.

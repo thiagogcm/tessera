@@ -41,9 +41,7 @@ final class LifetimeDemo {
         host,
         _ ->
             LiveElement.of(Elements.nav().ariaLabel("Panel toolbar"))
-                .children(
-                    Ui.button("Reopen panel", () -> mount(this.host)),
-                    Ui.button("Open panel again", () -> BrowserRoot.mount(this.host, this::view))));
+                .children(Ui.button("Reopen panel", () -> mount(this.host))));
   }
 
   private LiveContent view(LiveContext context) {

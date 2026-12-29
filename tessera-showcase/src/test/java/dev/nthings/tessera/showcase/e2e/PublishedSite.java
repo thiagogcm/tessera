@@ -45,8 +45,8 @@ final class PublishedSite implements AutoCloseable {
   private static PublishedSite publish() {
     try {
       var root = Files.createTempDirectory("tessera-showcase");
-      SiteWriter.writeToDirectory(
-          ShowcaseSite.compiler().compile(ShowcaseSite.createDefinition()), root);
+      var project = new ShowcaseSite();
+      SiteWriter.writeToDirectory(project.compiler().compile(project.definition()), root);
       for (var fixture : Fixtures.all().entrySet()) {
         SiteWriter.writeToDirectory(
             fixture.getValue(), root.resolve(Path.of("fixtures", fixture.getKey())));

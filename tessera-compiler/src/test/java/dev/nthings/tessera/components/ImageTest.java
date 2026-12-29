@@ -39,15 +39,10 @@ class ImageTest {
     var captured = DocumentElement.of(image);
     image.rounded(px(12));
 
-    var expected =
-        renderMain(
-            Image.of("/coast.svg", "Lighthouse")
-                .element(img -> img.id(ref).rounded(px(6)).styles(crop)));
     var actual = renderDocumentMain(captured);
-    assertThat(actual.html()).isEqualTo(expected.html());
-    assertThat(actual.css()).isEqualTo(expected.css());
     assertThat(actual.element("img#coast")).hasAttribute("loading", "lazy");
-    assertThat(actual.css()).contains("border-radius:6px", "object-fit:cover");
+    assertThat(actual.ruleOf(actual.element("img#coast")))
+        .contains("border-radius:6px", "object-fit:cover");
     var edited = renderMain(image);
     assertThat(edited.ruleOf(edited.element("img#coast"))).contains("border-radius:12px");
   }

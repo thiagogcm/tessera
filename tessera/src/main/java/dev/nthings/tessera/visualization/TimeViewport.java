@@ -1,33 +1,58 @@
 package dev.nthings.tessera.visualization;
 
-/// A fixed overview and its visible detail. Navigation never changes the source data. Pan in
-/// integer units, zoom around a position on the visible axis, brush in overview time.
-public record TimeViewport(TimeWindow domain, TimeWindow window) {
+/// A fixed overview and its visible detail. Navigation never changes the source data. Pan in source
+/// units, zoom around a position on the visible axis, brush in overview time. A step greater than
+/// one keeps the endpoints on the reporting grid, including across gaps.
+public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
   public TimeViewport {
     if (window.start() < domain.start() || window.end() > domain.end()) {
       throw new IllegalArgumentException("Keep the visible window inside the overview domain");
     }
+    if (step <= 0
+        || domain.duration() % step != 0
+        || window.duration() % step != 0
+        || (window.start() - domain.start()) % step != 0) {
+      throw new IllegalArgumentException("Keep the window on the reporting grid");
+    }
   }
 
   public static TimeViewport full(TimeWindow domain) {
-    return new TimeViewport(domain, domain);
+    return new TimeViewport(domain, domain, 1);
   }
 
   public TimeViewport reset() {
-    return full(domain);
+    return new TimeViewport(domain, domain, step);
   }
 
   /// Reverse drags work too. A click or a drag entirely outside the overview leaves it unchanged.
   public TimeViewport brush(long first, long last) {
-    long a = Math.max(domain.start(), Math.min(first, last));
-    long b = Math.min(domain.end(), Math.max(first, last));
-    return a < b ? new TimeViewport(domain, new TimeWindow(a, b)) : this;
+    long a = snap(Math.min(first, last));
+    long b = snap(Math.max(first, last));
+    return a < b ? new TimeViewport(domain, new TimeWindow(a, b), step) : this;
+  }
+
+  // Work relative to the origin, in integers. Even half a step can overflow an epoch value.
+  private long snap(long time) {
+    long bounded = Math.clamp(time, domain.start(), domain.end());
+    long remainder = (bounded - domain.start()) % step;
+    return bounded - remainder + (remainder >= step - remainder ? step : 0);
   }
 
   /// Slide the window up to either boundary without shrinking it.
   public TimeViewport pan(long delta) {
     long shift = Math.clamp(delta, domain.start() - window.start(), domain.end() - window.end());
-    return new TimeViewport(domain, new TimeWindow(window.start() + shift, window.end() + shift));
+    long start = snap(window.start() + shift);
+    return new TimeViewport(domain, new TimeWindow(start, start + window.duration()), step);
+  }
+
+  /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
+  /// the edges. A duration of 14 spans 15 integer sample positions.
+  public TimeViewport centered(long time, long duration) {
+    if (duration < 1) {
+      throw new IllegalArgumentException("Choose a positive visible duration");
+    }
+    long end = snap(domain.start() + Math.min(duration, domain.duration()));
+    return place(Math.max(step, end - domain.start()), snap(time), .5);
   }
 
   /// A factor of two halves the visible duration. The anchor stays put up to rounding and boundary
@@ -40,12 +65,17 @@ public record TimeViewport(TimeWindow domain, TimeWindow window) {
     if (factor == 1) {
       return this;
     }
-    long length = Math.clamp(Math.round(window.duration() / factor), 1, domain.duration());
-    long pivot = window.timeAt(anchor) - domain.start();
+    long intervals = window.duration() / step;
+    long length = step * Math.clamp(Math.round(intervals / factor), 1, domain.duration() / step);
+    return length == window.duration() ? this : place(length, window.timeAt(anchor), anchor);
+  }
+
+  private TimeViewport place(long length, long time, double anchor) {
+    long pivot = time - domain.start();
     long offset =
         Math.clamp(
             pivot - Math.min(length, Math.round(length * anchor)), 0, domain.duration() - length);
-    long start = domain.start() + offset;
-    return new TimeViewport(domain, new TimeWindow(start, start + length));
+    long start = snap(domain.start() + offset);
+    return new TimeViewport(domain, new TimeWindow(start, start + length), step);
   }
 }

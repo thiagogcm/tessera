@@ -3,29 +3,37 @@ package dev.nthings.tessera.browser;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
+import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.CustomProperty;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.StyleBlock;
+import dev.nthings.tessera.css.TouchAction;
+import dev.nthings.tessera.visualization.Interval;
+import dev.nthings.tessera.visualization.IntervalPlot;
+import dev.nthings.tessera.visualization.SeriesChart;
+import dev.nthings.tessera.visualization.TimeNavigation;
 import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
+import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
 /// Horizontal range selection on a full-domain overview. Keep one instance per stable host and key
-/// the host when replacing the brush or dataset. The host must be focusable. Use
-/// `TouchAction.PAN_Y_PINCH_ZOOM` to preserve page scrolling and browser zoom. Apply [#PREVIEW] to
-/// the preview target. Its descendants can read [#START] and [#WIDTH].
+/// the host when replacing the brush or dataset. The binding owns focusability, pointer capture and
+/// touch policy. Label the surface and provide equivalent controls for tap actions.
 public final class TimeBrush {
   public static final CustomProperty START = CustomProperty.named("brush-start");
   public static final CustomProperty WIDTH = CustomProperty.named("brush-width");
-  public static final StyleBlock PREVIEW =
+  private static final StyleBlock PREVIEW =
       s -> s.customProperty(START, CssNumber.of(0)).customProperty(WIDTH, CssNumber.of(0));
   private static final int TAP_SLOP = 4;
 
-  private final ElementRef surface;
+  private final ElementRef surface = ElementRef.anonymous();
   private final ElementRef preview;
   private final double svgWidth;
   private final BiConsumer<BrowserServices, SvgPoint> pick;
@@ -38,39 +46,56 @@ public final class TimeBrush {
       long start,
       TimeWindow domain,
       BrowserServices.PreviewFrame frame,
-      Runnable cleanup) {}
+      JSObject target,
+      @Nullable JSObject overlay) {
 
-  private TimeBrush(
-      ElementRef surface,
-      ElementRef preview,
-      double svgWidth,
-      BiConsumer<BrowserServices, SvgPoint> pick) {
-    this.surface = surface;
-    this.preview = preview;
+    void release() {
+      frame.cancel();
+      if (overlay != null) {
+        Dom.removeStyleProperty(overlay, START.toCss());
+        Dom.removeStyleProperty(overlay, WIDTH.toCss());
+      }
+      Dom.releasePointer(target, id);
+    }
+  }
+
+  private TimeBrush(double svgWidth, BiConsumer<BrowserServices, SvgPoint> pick) {
+    preview = svgWidth == 0 ? surface : ElementRef.anonymous();
     this.svgWidth = svgWidth;
     this.pick = pick;
   }
 
+  /// Keep the overview's domain fixed while the pointer owns a drag. A live display can defer
+  /// advancing its rolling window until release or cancellation, while recording continues.
+  public boolean dragging() {
+    return drag != null;
+  }
+
   /// The surface's bounding rectangle spans the domain and receives the preview properties.
-  public static TimeBrush html(ElementRef surface) {
-    return new TimeBrush(surface, surface, 0, (_, _) -> {});
+  public static TimeBrush html() {
+    return new TimeBrush(0, (_, _) -> {});
+  }
+
+  /// Tap a visible bar using the same projection as the overview.
+  public static <T> TimeBrush svg(
+      IntervalPlot<T> plot, BiConsumer<BrowserServices, Interval<T>> pick) {
+    return svg(
+        plot.width(),
+        (services, point) ->
+            plot.pick(point.x(), point.y()).ifPresent(row -> pick.accept(services, row)));
   }
 
   /// The surface spans x = 0 through `width` in local SVG units. The preview may be a sibling HTML
   /// overlay. A tap delivers the unmodified local point for
   /// [dev.nthings.tessera.visualization.IntervalPlot#pick].
-  public static TimeBrush svg(
-      ElementRef surface,
-      double width,
-      ElementRef preview,
-      BiConsumer<BrowserServices, SvgPoint> pick) {
+  public static TimeBrush svg(double width, BiConsumer<BrowserServices, SvgPoint> pick) {
     if (!(width > 0 && Double.isFinite(width))) {
       throw new IllegalArgumentException("Expected a positive finite SVG width");
     }
-    return new TimeBrush(surface, preview, width, pick);
+    return new TimeBrush(width, pick);
   }
 
-  /// Place this band over the SVG inside a positioned wrapper and give it a background. It follows
+  /// Place this optional band over the SVG in a positioned wrapper with a background. It follows
   /// the pointer without invalidating the root and never intercepts events.
   public TagElement overlay() {
     if (svgWidth == 0) {
@@ -78,6 +103,7 @@ public final class TimeBrush {
     }
     return Elements.div()
         .id(preview)
+        .attr("dir", "ltr")
         .ariaHidden(true)
         .absolute()
         .pointerEventsNone()
@@ -88,20 +114,62 @@ public final class TimeBrush {
         .inlineSize(CssLength.pct(100).times(CssNumber.property(WIDTH)));
   }
 
+  /// Show the full series with the current interval outlined and a translucent drag preview. Keep
+  /// the chart prepared from [dev.nthings.tessera.visualization.SeriesView#overview], and render
+  /// all linked details from its visible slice. For custom layers use [#bind] directly.
+  public LiveContent overview(
+      BrowserRoot root, SeriesChart<?> chart, TimeNavigation navigation, CssColor accent) {
+    var plot = chart.plot();
+    var viewport = navigation.viewport();
+    if (Double.compare(svgWidth, plot.width()) != 0 || !plot.window().equals(viewport.domain())) {
+      throw new IllegalArgumentException("Use the full time domain and the brush's SVG width");
+    }
+    var selection =
+        plot.range(viewport.window())
+            .orElseThrow()
+            .fill(accent)
+            .attr("fill-opacity", ".18")
+            .stroke(accent)
+            .strokeWidth(CssLength.px(2))
+            .nonScalingStroke();
+    return Live.compose(at ->
+        chart.layout(
+            Optional.empty(),
+            svg -> {
+              var keys = ElementRef.anonymous();
+              svg.ariaDescribedBy(keys)
+                  .cursor(Cursor.GRAB)
+                  .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(CssLength.px(2), accent)))
+                  .child(selection);
+              return Elements.div(
+                      Elements.span(
+                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
+                          .id(keys)
+                          .visuallyHidden(),
+                      at.place(bind(root, svg, navigation)),
+                      overlay().bg(accent).opacity(.3))
+                  .relative();
+            }));
+  }
+
   /// Installs pointer capture, cancellation and navigation. Changes and taps invalidate the root. A
   /// move only updates the CSS preview. Arrow keys pan, +/- zoom, Home resets. Alt+wheel zooms
   /// toward the cursor. Other wheel events and pinch gestures retain their browser defaults.
-  public LiveElement bind(
-      BrowserRoot root, LiveElement host, TimeViewport view, Consumer<TimeViewport> change) {
+  public LiveElement bind(BrowserRoot root, TagElement host, TimeNavigation navigation) {
     var services = root.services();
-    return host.on(Events.POINTERDOWN, e -> begin(root, e, view.domain()))
+    var element = host.copy().id(surface).tabIndex(0).touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
+    if (svgWidth == 0) {
+      element.attr("dir", "ltr").styles(PREVIEW);
+    }
+    return LiveElement.of(element)
+        .on(Events.POINTERDOWN, e -> begin(root, e, navigation.viewport().domain()))
         .on(Events.POINTERMOVE, e -> move(services, e))
-        .on(Events.POINTERUP, e -> finish(root, e, view, change))
+        .on(Events.POINTERUP, e -> finish(root, e, navigation))
         .on(Events.POINTERCANCEL, e -> cancel(e.pointerId()))
         .on(Events.LOSTPOINTERCAPTURE, e -> cancel(e.pointerId()))
         .on(Events.BLUR, _ -> cancel())
-        .on(Events.KEYDOWN, e -> key(root, e, view, change))
-        .on(Events.WHEEL, e -> wheel(root, e, view, change))
+        .on(Events.KEYDOWN, e -> key(root, e, navigation))
+        .on(Events.WHEEL, e -> wheel(root, e, navigation))
         .child(Live.effect("time-brush", owner -> owner.onDispose(this::cancel)));
   }
 
@@ -116,7 +184,7 @@ public final class TimeBrush {
     }
     // Retire the exact nodes that received capture and styles, even after a keyed replacement.
     var target = root.resolve(surface);
-    var overlay = root.resolve(preview);
+    var overlay = svgWidth == 0 ? target : root.findReference(preview);
     int id = e.pointerId();
     services.focus(surface);
     services.capturePointer(surface, id);
@@ -128,16 +196,17 @@ public final class TimeBrush {
             time(domain, at.orElseThrow()),
             domain,
             services.previewFrame(),
-            () -> {
-              Dom.removeStyleProperty(overlay, START.toCss());
-              Dom.removeStyleProperty(overlay, WIDTH.toCss());
-              Dom.releasePointer(target, id);
-            });
+            target,
+            overlay);
   }
 
   private void move(BrowserServices services, PointerEvent e) {
     var active = drag;
     if (active == null || active.id() != e.pointerId()) {
+      return;
+    }
+    var overlay = active.overlay();
+    if (overlay == null) {
       return;
     }
     double x = e.clientX();
@@ -150,19 +219,19 @@ public final class TimeBrush {
                   var domain = active.domain();
                   double start = domain.fraction(active.start());
                   double end = domain.fraction(time(domain, p));
-                  services.previewNumber(preview, START, Math.min(start, end));
-                  services.previewNumber(preview, WIDTH, Math.abs(end - start));
+                  Dom.setStyleNumber(overlay, START.toCss(), Math.min(start, end));
+                  Dom.setStyleNumber(overlay, WIDTH.toCss(), Math.abs(end - start));
                 }));
   }
 
-  private void finish(
-      BrowserRoot root, PointerEvent e, TimeViewport view, Consumer<TimeViewport> change) {
+  private void finish(BrowserRoot root, PointerEvent e, TimeNavigation navigation) {
     var active = drag;
     if (active == null || active.id() != e.pointerId()) {
       return;
     }
     var at = point(root.services(), e.clientX(), e.clientY());
     cancel();
+    var view = navigation.viewport();
     if (at.isEmpty() || !active.domain().equals(view.domain())) {
       return;
     }
@@ -174,9 +243,7 @@ public final class TimeBrush {
       return;
     }
     var next = view.brush(active.start(), time(view.domain(), p));
-    if (!next.equals(view)) {
-      root.update(() -> change.accept(next)).run();
-    }
+    commit(root, navigation, next);
   }
 
   private Optional<SvgPoint> point(BrowserServices services, double x, double y) {
@@ -203,13 +270,11 @@ public final class TimeBrush {
     var active = drag;
     if (active != null) {
       drag = null;
-      active.frame().cancel();
-      active.cleanup().run();
+      active.release();
     }
   }
 
-  private void key(
-      BrowserRoot root, KeyboardEvent e, TimeViewport view, Consumer<TimeViewport> change) {
+  private void key(BrowserRoot root, KeyboardEvent e, TimeNavigation navigation) {
     if (e.composing() || e.ctrlKey() || e.metaKey() || e.altKey()) {
       return;
     }
@@ -219,7 +284,8 @@ public final class TimeBrush {
       }
       return;
     }
-    long step = Math.max(1, view.window().duration() / 10);
+    var view = navigation.viewport();
+    long step = Math.max(view.step(), view.window().duration() / 10);
     var next =
         switch (e.key()) {
           case "ArrowLeft" -> view.pan(-step);
@@ -231,12 +297,11 @@ public final class TimeBrush {
         };
     if (next != null) {
       e.preventDefault();
-      root.update(() -> change.accept(next)).run();
+      commit(root, navigation, next);
     }
   }
 
-  private void wheel(
-      BrowserRoot root, WheelEvent e, TimeViewport view, Consumer<TimeViewport> change) {
+  private void wheel(BrowserRoot root, WheelEvent e, TimeNavigation navigation) {
     if (drag != null || !e.altKey() || e.ctrlKey() || e.metaKey() || e.deltaY() == 0) {
       return;
     }
@@ -245,6 +310,7 @@ public final class TimeBrush {
       return;
     }
     e.preventDefault();
+    var view = navigation.viewport();
     var anchor = view.window().fraction(time(view.domain(), at.orElseThrow()));
     var delta =
         e.deltaY()
@@ -254,8 +320,12 @@ public final class TimeBrush {
               case PAGE -> .5;
             };
     var next = view.zoom(Math.pow(2, -Math.clamp(delta, -1, 1)), anchor);
-    if (!next.equals(view)) {
-      root.update(() -> change.accept(next)).run();
+    commit(root, navigation, next);
+  }
+
+  private static void commit(BrowserRoot root, TimeNavigation navigation, TimeViewport next) {
+    if (!next.equals(navigation.viewport())) {
+      root.update(() -> navigation.navigate(next)).run();
     }
   }
 }

@@ -1,27 +1,26 @@
 package dev.nthings.tessera.visualization;
 
-import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import java.util.Optional;
-
-/// A live chart and its inspector. Feed snapshots to [#update] on the UI thread. Navigation and
-/// pinning freeze the visible history, while producers continue replacing the latest snapshot. The
-/// view retains at most two snapshots and one independently pinned observation.
-public final class SeriesView<T> {
-  private TimeSeries<T> latest;
-  private TimeSeries<T> displayed;
+/// Create with [RegularSeries#view]. Keeps the latest and displayed snapshots of a time series.
+/// Navigation freezes the displayed snapshot while producers keep replacing the latest one.
+/// [#follow] resumes live updates. Keep application selections separately with the filters or
+/// metadata that identify them.
+public final class SeriesView<T> implements TimeNavigation {
+  private RegularSeries<T> latest;
+  private RegularSeries<T> displayed;
   private TimeViewport viewport;
+  private RegularSeries<T> visible;
   private boolean following = true;
-  private Optional<Sample<T>> pinned = Optional.empty();
 
-  public SeriesView(TimeSeries<T> initial) {
+  SeriesView(RegularSeries<T> initial) {
     latest = initial;
     displayed = initial;
-    viewport = TimeViewport.full(initial.window());
+    visible = initial;
+    viewport = initial.viewport();
   }
 
   public void update(TimeSeries<T> next) {
-    latest = next;
-    if (following) {
+    latest = next.regular(latest.step());
+    if (following && displayed.series() != next) {
       follow();
     }
   }
@@ -34,44 +33,37 @@ public final class SeriesView<T> {
     following = false;
   }
 
-  /// Return to the current full horizon. An older selection remains available to the inspector.
+  /// Return to the current full horizon.
   public void follow() {
     following = true;
     displayed = latest;
-    viewport = TimeViewport.full(displayed.window());
+    visible = latest;
+    viewport = displayed.viewport();
   }
 
+  @Override
   public TimeViewport viewport() {
     return viewport;
   }
 
   /// Synchronize every detail plot, keeping the overview fixed until [#follow].
+  @Override
   public void navigate(TimeViewport next) {
-    if (!displayed.window().equals(next.domain())) {
+    if (!viewport.domain().equals(next.domain()) || next.step() != viewport.step()) {
       throw new IllegalArgumentException("Navigate within the displayed snapshot");
     }
     pause();
-    viewport = next;
+    if (!next.equals(viewport)) {
+      visible = displayed.series().slice(next.window()).regular(next.step());
+      viewport = next;
+    }
   }
 
-  public TimeSeries<T> overview() {
+  public RegularSeries<T> overview() {
     return displayed;
   }
 
-  public TimeSeries<T> visible() {
-    return displayed.slice(viewport.window());
-  }
-
-  public void pin(Sample<T> sample) {
-    pause();
-    pinned = Optional.of(sample);
-  }
-
-  public Optional<Sample<T>> pinned() {
-    return pinned;
-  }
-
-  public void unpin() {
-    pinned = Optional.empty();
+  public RegularSeries<T> visible() {
+    return visible;
   }
 }

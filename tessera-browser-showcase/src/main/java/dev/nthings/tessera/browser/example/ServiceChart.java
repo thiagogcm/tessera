@@ -6,8 +6,9 @@ import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
-import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animation;
@@ -19,18 +20,22 @@ import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Keyframes;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
-import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.SeriesChart;
+import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
+import dev.nthings.tessera.visualization.SeriesReference;
+import dev.nthings.tessera.visualization.TimePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /// Shared axes and marks for both the static report and live dashboard.
 final class ServiceChart {
@@ -42,8 +47,9 @@ final class ServiceChart {
   static final CssColor MINT = srgb(0x61e8c7);
   static final CssColor BLUE = srgb(0x7eb5ff);
   static final CssColor GOLD = srgb(0xffc879);
+  static final CssColor VIOLET = srgb(0xd0b2ff);
   static final CssColor RED = srgb(0xff9691);
-  private static final int WIDTH = 960;
+  static final int WIDTH = 960;
   private static final Animation ENTER =
       Animation.of(
           Keyframes.named("monitor-line")
@@ -51,20 +57,158 @@ final class ServiceChart {
               .end(s -> s.strokeDashOffset(0)),
           CssDuration.ms(540),
           Easing.linear());
-  private final TimeSeries<Report> series;
-  private final Sample<Report> active;
-  private final int divisions;
-  private final Optional<Sample<Report>> pinned;
+  private static final SeriesMetric<Report> MEDIAN =
+      new SeriesMetric<>(Report::median, n -> (int) n + " ms");
+  private static final SeriesMetric<Report> P95 =
+      new SeriesMetric<>(Report::p95, n -> (int) n + " ms");
+  private static final SeriesMetric<Report> RATE =
+      new SeriesMetric<>(Report::requests, n -> (int) n + " req/s");
 
-  ServiceChart(
-      TimeSeries<Report> series,
-      Sample<Report> active,
-      Optional<Sample<Report>> pinned,
-      int divisions) {
+  private final TimeSeries<Report> series;
+  private final Optional<SeriesReference<Report>> previous;
+  final ServiceTimeline timeline;
+  final TagElement comparison;
+  final SeriesChart<Report> latency;
+  final SeriesChart<Report> traffic;
+  final ServiceDistribution distribution;
+
+  final Optional<Sample<Report>> peak;
+  final TagElement totals;
+
+  ServiceChart(TimeSeries<Report> series, Optional<SeriesReference<Report>> previous) {
+    this.previous = previous;
+    timeline = new ServiceTimeline(series.window());
     this.series = series;
-    this.active = active;
-    this.divisions = divisions;
-    this.pinned = pinned;
+    var times = series.window().ticks(6, ServiceFeed::clock);
+    var populated = series.filter(Report::hasMatches);
+    var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
+    // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
+    long busiest =
+        Math.max(busiest(series), previous.map(prior -> busiest(prior.source())).orElse(0L));
+    int ceiling = 240;
+    for (int step : new int[] {4, 10, 20, 40, 80, 120}) {
+      if (busiest <= step) {
+        ceiling = step;
+        break;
+      }
+    }
+    var volume = new SeriesPlot<>(series, new LinearScale(0, ceiling), WIDTH, 94);
+    var band = gradient(MINT);
+    latency =
+        duration
+            .chart("Response time", GRID, times, duration.scale().ticks(4, n -> "" + (int) n))
+            .layer(timeline.marks(duration))
+            .layer(band)
+            .layer(duration.band(MEDIAN, P95).fill(band.ref()))
+            .line(MEDIAN.as("p50", BLUE), path -> path.strokeDashes(px(5), px(3)))
+            .line(P95.as("p95", MINT), path -> animate(path, 2.7));
+    // A filtered interval can contain just one matching second between two zeroes. Give each
+    // isolated point a round cap wide enough to remain visible behind the vertical pin.
+    var isolated =
+        populated.samples().stream()
+            .filter(
+                s -> populated.at(s.time() - 1).isEmpty() && populated.at(s.time() + 1).isEmpty())
+            .toList();
+    if (!isolated.isEmpty()) {
+      var points =
+          new SeriesPlot<>(
+              new TimeSeries<>(series.window(), isolated),
+              duration.scale(),
+              WIDTH,
+              duration.height());
+      latency
+          .layer(points.line(MEDIAN).stroke(BLUE).strokeWidth(px(10)))
+          .layer(points.line(P95).stroke(MINT).strokeWidth(px(6)));
+    }
+    var area = gradient(GOLD);
+    traffic =
+        volume
+            .chart("Requests per second", GRID, times, volume.scale().ticks(2, n -> "" + (int) n))
+            .layer(timeline.marks(volume))
+            .layer(area)
+            .layer(volume.area(RATE, 0).fill(area.ref()))
+            .line(RATE.as("Traffic", GOLD), path -> animate(path, 2.3));
+    distribution = new ServiceDistribution(series, timeline);
+    peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
+    var selected = ServicePeriod.of(series, distribution.heat.total());
+    totals = selected.totals();
+    if (previous.isPresent()) {
+      var prior = previous.orElseThrow();
+      latency.line(P95.as("Previous p95", VIOLET).against(prior.filter(Report::hasMatches)));
+      traffic.line(RATE.as("Previous", VIOLET).against(prior));
+      comparison =
+          selected
+              .compare(ServicePeriod.of(prior.source()))
+              .child(
+                  small("Dotted lines show previous p95 and traffic at the same offset.")
+                      .textColor(DIM));
+    } else {
+      comparison =
+          small(
+                  "Previous period outside the retained minute. Select a shorter or later interval to compare.")
+              .textColor(DIM);
+    }
+  }
+
+  private static long busiest(TimeSeries<Report> data) {
+    return data.samples().stream().mapToLong(s -> s.value().requests()).max().orElse(0);
+  }
+
+  static String describe(Sample<Report> s) {
+    if (!s.value().hasMatches()) {
+      return clock(s.time()) + ", 0 requests, no matching latency";
+    }
+    return clock(s.time())
+        + ", p95 "
+        + s.value().p95()
+        + " ms, "
+        + s.value().requests()
+        + " requests, "
+        + s.value().failed()
+        + (s.value().failed() == 1 ? " error" : " errors");
+  }
+
+  // The tooltip is also the slider's accessible description. Add to the value read on focus.
+  static String hint(Sample<Report> sample) {
+    var report = sample.value();
+    var time = clock(sample.time());
+    if (!report.hasMatches()) {
+      return time + " · Clear filters to see all checkouts";
+    }
+    return time
+        + " · Median "
+        + report.median()
+        + " ms · Slowest "
+        + report.longest()
+        + " ms ("
+        + report.slowest().service()
+        + ")";
+  }
+
+  String context(long time) {
+    String events = timeline.at(time);
+    return previous.map(prior -> ", previous " + priorReading(prior, time)).orElse("")
+        + (events.isEmpty() ? "" : ", " + events);
+  }
+
+  private static String priorReading(SeriesReference<Report> prior, long time) {
+    var report = prior.at(time);
+    return report.isPresent()
+        ? describe(report.orElseThrow())
+        : clock(prior.sourceTime(time)) + ", no report";
+  }
+
+  static SeriesChart<Report> overview(TimeSeries<Report> data) {
+    var plot = new SeriesPlot<>(data, new LinearScale(0, 800), WIDTH, 58);
+    return plot.chart(
+            "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())
+        .layer(new ServiceTimeline(data.window()).marks(plot))
+        .layer(plot.area(P95, 0).fill(MINT).opacity(.12))
+        .line(P95.as("p95", MINT));
+  }
+
+  TimeSeries<Report> series() {
+    return series;
   }
 
   static TagElement row() {
@@ -79,121 +223,46 @@ final class ServiceChart {
         .textColor(DIM);
   }
 
-  enum Metric {
-    LATENCY,
-    TRAFFIC
+  private static TagElement gradient(CssColor color) {
+    return el(SvgTag.LINEAR_GRADIENT)
+        .attr("x2", "0%")
+        .attr("y2", "100%")
+        .children(
+            el(SvgTag.STOP).attr("offset", "0").stopColor(color).attr("stop-opacity", ".5"),
+            el(SvgTag.STOP).attr("offset", "1").stopColor(color).attr("stop-opacity", ".035"));
   }
 
-  private SeriesPlot<Report> plot(Metric metric) {
-    return metric == Metric.LATENCY
-        ? new SeriesPlot<>(series, new LinearScale(0, 800), WIDTH, 192)
-        : new SeriesPlot<>(series, new LinearScale(0, 240), WIDTH, 94);
+  private static void animate(TagElement path, double width) {
+    path.strokeWidth(px(width)).attr("pathLength", "1").strokeDashes(1, 1).animation(ENTER);
   }
 
-  TagElement chart(Metric metric, BiFunction<SeriesPlot<Report>, TagElement, IntoElement> bind) {
-    boolean latency = metric == Metric.LATENCY;
-    var plot = plot(metric);
-    var color = latency ? MINT : GOLD;
-    var sample = active.value();
-    var title = latency ? "Response time" : "Requests per second";
-    var header = row().child(strong(title).fontSize(px(16)));
-    var reading = row();
-    if (latency) {
-      reading.child(small("p50  " + sample.median() + " ms").textColor(BLUE));
-    }
-    reading.child(
-        strong(latency ? "p95  " + sample.p95() + " ms" : sample.requests() + " req/s")
-            .textColor(color));
-    header.child(reading);
-    var surface =
-        plot.svg(title)
-            .block()
-            .inlineSize(pct(100))
-            .blockSize(px(plot.height()))
-            .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), color)));
-    var gradient =
-        el(SvgTag.LINEAR_GRADIENT)
-            .attr("x2", "0%")
-            .attr("y2", "100%")
-            .children(
-                el(SvgTag.STOP).attr("offset", "0").stopColor(color).attr("stop-opacity", ".5"),
-                el(SvgTag.STOP).attr("offset", "1").stopColor(color).attr("stop-opacity", ".035"));
-    var clip = el(SvgTag.CLIP_PATH).child(Icon.rect(0, 0, WIDTH, plot.height(), 0));
-    surface.child(el(SvgTag.DEFS).children(gradient, clip));
-    var labels = div().relative().ariaHidden(true).fontSize(px(11)).textColor(DIM);
-    for (var tick : plot.scale().ticks(latency ? 4 : 2, n -> Integer.toString((int) n))) {
-      var y = plot.y(tick.value());
-      surface.child(Icon.line(0, y, WIDTH, y).stroke(GRID).nonScalingStroke());
-      labels.child(
-          span(tick.label())
-              .absolute()
-              .insetInlineEnd(px(9))
-              .insetBlockStart(px(y))
-              .transform(Transform.translateY(pct(-50))));
-    }
-    var axis = div().relative().blockSize(px(18)).fontSize(px(11)).textColor(DIM).ariaHidden(true);
-    for (var tick : series.window().ticks(divisions, ServiceFeed::clock)) {
-      double position = tick.position();
-      var x = plot.x(tick.value());
-      surface.child(
-          Icon.line(x, 0, x, plot.height()).stroke(GRID).nonScalingStroke().strokeDashes(2, 4));
-      axis.child(
-          span(tick.label())
-              .absolute()
-              .transform(Transform.translateX(pct(position == 0 ? 0 : position == 1 ? -100 : -50)))
-              .live(s -> s.insetInlineStart(pct(100 * position))));
-    }
-    var marks = el(SvgTag.G).clipPath(clip.ref());
-    if (latency) {
-      marks
-          .child(plot.band(Report::median, Report::p95).fill(gradient.ref()))
-          .child(line(plot.line(Report::median), BLUE, 1.8))
-          .child(line(plot.line(Report::p95), MINT, 2.7));
-    } else {
-      marks
-          .child(plot.area(Report::requests, 0).fill(gradient.ref()))
-          .child(line(plot.line(Report::requests), GOLD, 2.3));
-    }
-    surface.child(marks);
+  static TagElement card(
+      SeriesChart<Report> chart,
+      Optional<Sample<Report>> active,
+      Optional<Sample<Report>> pinned,
+      Function<TagElement, IntoElement> bind) {
+    var header = row().child(strong(chart.title())).child(chart.legend(active).fontSize(px(14)));
+    var body = chart.layout(active, svg -> bind.apply(guides(svg, chart.plot(), active, pinned)));
+    return box(header).child(body.fontSize(px(11)).textColor(DIM).mt(px(18)));
+  }
+
+  static TagElement guides(
+      TagElement svg,
+      TimePlot plot,
+      Optional<Sample<Report>> active,
+      Optional<Sample<Report>> pinned) {
+    svg.on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
     pinned
-        .filter(p -> p.time() >= series.window().start() && p.time() <= series.window().end())
-        .ifPresent(p -> {
-          var at = plot.x(p.time());
-          surface.child(
-              Icon.line(at, 0, at, plot.height())
-                  .attr("class", "pin")
-                  .stroke(RED)
-                  .strokeWidth(px(2))
-                  .nonScalingStroke());
-        });
-    var x = plot.x(active.time());
-    surface.child(
-        Icon.line(x, 0, x, plot.height())
-            .stroke(INK)
-            .nonScalingStroke()
-            .strokeWidth(px(1.5))
-            .strokeDashes(4, 3));
-    double y = plot.y(latency ? sample.p95() : sample.requests());
-    var point =
-        span()
-            .absolute()
-            .inlineSize(px(11))
-            .blockSize(px(11))
-            .rounded(pct(50))
-            .bg(color)
-            .border(Border.solid(px(2), BASE))
-            .ariaHidden(true)
-            .pointerEventsNone()
-            .transform(Transform.translateX(pct(-50)).then(Transform.translateY(pct(-50))))
-            .live(s -> s.insetInlineStart(pct(100 * x / WIDTH)).insetBlockStart(px(y)));
-    var chart = div(bind.apply(plot, surface), point).relative().minInlineSize(zero());
-    return div(
-            header,
-            div(labels, chart, div(), axis)
-                .grid()
-                .gridColumns(TrackList.of(px(37), GridTrack.flexible()))
-                .rowGap(px(10))
-                .mt(px(18)))
+        .filter(p -> plot.window().contains(p.time()))
+        .ifPresent(p ->
+            svg.child(plot.rule(p.time()).attr("class", "pin").stroke(RED).strokeWidth(px(2))));
+    active.ifPresent(
+        p -> svg.child(plot.rule(p.time()).stroke(INK).strokeWidth(px(1.5)).strokeDashes(4, 3)));
+    return svg;
+  }
+
+  static TagElement box(TagElement heading) {
+    return div(heading)
         .p(px(16))
         .bg(PANEL)
         .border(Border.hairline(GRID))
@@ -201,51 +270,65 @@ final class ServiceChart {
         .minInlineSize(zero());
   }
 
-  private static TagElement line(TagElement path, CssColor color, double width) {
-    return path.stroke(color)
-        .strokeWidth(px(width))
-        .attr("pathLength", "1")
-        .strokeDashes(1, 1)
-        .animation(ENTER)
-        .on(Media.FORCED_COLORS, s -> s.stroke(CssColor.currentColor()));
-  }
-
   TagElement observations() {
-    var body = tbody();
-    for (var sample : series.samples().reversed()) {
-      var data = sample.value();
-      body.child(
-          tr(
-                  th(clock(sample.time())).attr("scope", "row"),
-                  td("" + data.requests()),
-                  td("" + data.median()),
-                  td("" + data.p95()),
-                  td("" + data.failed()),
-                  td("" + data.longest()))
-              .key(Long.toString(sample.time())));
-    }
     return details(
             summary("View samples · " + series.samples().size() + " seconds reported")
                 .cursor(Cursor.POINTER)
                 .py(px(10))
-                .textColor(DIM),
-            div(table(
-                        caption("Observed seconds, newest first. Durations in milliseconds."),
-                        thead(
-                            tr(
-                                th("Time"),
-                                th("Requests"),
-                                th("p50"),
-                                th("p95"),
-                                th("Errors"),
-                                th("Slowest"))),
-                        body)
-                    .inlineSize(pct(100))
-                    .textAlign(TextAlign.END)
-                    .fontSize(px(14)))
-                .overflowX(Overflow.AUTO)
-                .tabIndex(0)
-                .maxBlockSize(px(248)))
+                .textColor(DIM))
         .minInlineSize(zero());
+  }
+
+  TagElement samples(Optional<ElementRef> keys, Function<Sample<Report>, IntoElement> time) {
+    var headers = tr();
+    for (String column : List.of("Time", "Requests", "p50", "p95", "Errors", "Slowest")) {
+      headers.child(th(column).px(px(6)));
+    }
+    for (var bucket : distribution.heat.histogram()) {
+      headers.child(th(ServiceDistribution.label(bucket.band())).px(px(6)));
+    }
+    previous.ifPresent(_ -> headers.child(th("Previous period").inlineSize(px(230))));
+    headers.child(th("Timeline annotations").inlineSize(px(240)));
+    var body = tbody();
+    for (var sample : series.samples().reversed()) {
+      var data = sample.value();
+      var row =
+          tr(
+              th(time.apply(sample)).attr("scope", "row"),
+              td("" + data.requests()),
+              td(data.hasMatches() ? "" + data.median() : "—"),
+              td(data.hasMatches() ? "" + data.p95() : "—"),
+              td("" + data.failed()),
+              td(data.hasMatches() ? "" + data.longest() : "—"));
+      for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
+        row.child(td(Long.toString(bucket.count())));
+      }
+      previous.ifPresent(prior -> row.child(td(priorReading(prior, sample.time()))));
+      row.child(td(timeline.at(sample.time())).ps(px(12)));
+      body.child(row.key(Long.toString(sample.time())));
+    }
+    var grid =
+        div(table(
+                    caption("Observed seconds, newest first").textAlign(TextAlign.START),
+                    thead(headers),
+                    body)
+                .inlineSize(pct(100))
+                .minInlineSize(px(previous.isPresent() ? 1460 : 1190))
+                .textAlign(TextAlign.END)
+                .fontSize(px(14)))
+            .overflowX(Overflow.AUTO)
+            .tabIndex(0)
+            .role(Role.REGION)
+            .ariaLabel("Sample history")
+            .maxBlockSize(px(248));
+    keys.ifPresent(grid::ariaDescribedBy);
+    return div(
+            small(
+                    "Durations are in milliseconds. A dash means no matching requests. Scroll across for earlier readings and event sources. Band counts use the selected period. Annotations describe the whole service.")
+                .textColor(DIM),
+            grid)
+        .grid()
+        .gap(px(8))
+        .gridColumns(TrackList.of(GridTrack.flexible()));
   }
 }

@@ -163,6 +163,7 @@ public final class IndexBuilder {
         }
       }
     }
+    Reference.writeTools(Path.of(args[2]));
     var build = new Catalog.Build(args[1], revision());
     Files.writeString(output.resolve("build.json"), new Gson().toJson(build));
   }

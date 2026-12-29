@@ -8,6 +8,14 @@
             <outputDirectory>bin</outputDirectory>
             <fileMode>0755</fileMode>
         </fileSet>
+        <fileSet>
+            <directory>src/main/resources/skills</directory>
+            <outputDirectory>skills</outputDirectory>
+        </fileSet>
+        <fileSet>
+            <directory>${project.build.directory}/tools</directory>
+            <outputDirectory>/</outputDirectory>
+        </fileSet>
     </fileSets>
     <files>
         <file><source>../LICENSE</source></file>

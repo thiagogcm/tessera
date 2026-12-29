@@ -28,7 +28,14 @@ tessera diagnose '[image-dimensions] page "Gallery" > <img>'
 
 Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns member names. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
 
-Use `tessera --help` or help on a subcommand. To print a static completion script run `tessera completion bash` with your shell of choice. Supported shells are Bash, Zsh, Fish and PowerShell (`pwsh`). Review the output before installing it.
+Use `tessera --help` or help on a subcommand. The ZIP includes a generated [command reference](#agent-use) and four static scripts in `completions/`. Review the script before installing it. To print a fresh copy from the same Aesh command definitions, run `tessera completion bash` with the desired shell name (`bash`, `zsh`, `fish` or `pwsh`).
+
+| Shell | Install from the extracted directory |
+| --- | --- |
+| Bash | Run `source completions/tessera.bash` |
+| Zsh | Put `completions/_tessera` in a directory on `fpath` before running `compinit` |
+| Fish | Copy `completions/tessera.fish` to `~/.config/fish/completions/` |
+| PowerShell | Run `. ./completions/tessera.ps1` |
 
 ## Verify an example
 
@@ -166,7 +173,7 @@ Put `--json` before the command. For finite commands, read a single UTF-8 JSON d
 | 3 | Missing or ambiguous lookup target |
 | 4 | A requested check or project operation failed |
 
-Use `tessera skill` to generate a Markdown skill with the command reference and recovery workflow. The command only prints the document. The public schema and completion scripts use the same Aesh declarations.
+The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Use `tessera --json schema` for machine-readable inputs and effects. The reference, schema and completions all use the same Aesh declarations.
 
 ## Maintain the catalog
 

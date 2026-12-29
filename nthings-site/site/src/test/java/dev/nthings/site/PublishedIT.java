@@ -199,12 +199,53 @@ class PublishedIT {
     }
   }
 
+  private static void inspectDelayedPayment(Page page) {
+    var exact = new Page.GetByTextOptions().setExact(true);
+    var trace = page.locator(".trace");
+    var backend = page.locator("[aria-label='Backend'][role=group]");
+    page.getByText("None", exact).first().click();
+    backend.getByText("Delay payment").click();
+    page.getByText("A declined card", exact).click();
+    assertThat(trace).containsText("5 of 7 spans delivered");
+    var rows = trace.locator(".waterfall");
+    assertThat(rows.locator("button")).hasCount(7);
+    var waiting = rows.getByText("payment · pending");
+    assertThat(waiting).hasCount(2);
+    trace.locator(".waterfall").getByText("authorize card").click();
+    page.getByText("OTLP bytes", exact).click();
+    assertThat(trace).containsText("This span has not reached the backend yet.");
+
+    // Inspect the stock call while payment is still in flight.
+    trace.locator(".waterfall").getByText("SELECT stock FOR UPDATE").click();
+    var start = trace.locator("[aria-label='Start of visible range']");
+    var end = trace.locator("[aria-label='End of visible range']");
+    trace.locator("svg[aria-label='Full trace overview']").press("=");
+    assertThat(start).not().hasValue("0");
+    var left = start.inputValue();
+    var right = end.inputValue();
+    var bytes = trace.locator(".bytes");
+    var length = trace.locator(".nothing").textContent();
+    var offset = bytes.evaluate("node => {node.scrollTop = 240; return node.scrollTop}");
+    assertThat(((Number) offset).intValue()).isPositive();
+
+    backend.getByText("Up", new Locator.GetByTextOptions().setExact(true)).press("Enter");
+    assertThat(trace).containsText("7 of 7 spans delivered");
+    assertThat(waiting).hasCount(0);
+    assertThat(trace.locator(".nothing")).not().hasText(length);
+    assertThat(trace.locator("h4")).hasText("SELECT stock FOR UPDATE");
+    assertThat(start).hasValue(left);
+    assertThat(end).hasValue(right);
+    assertThat(bytes.evaluate("node => node.scrollTop")).isEqualTo(offset);
+
+    trace.locator(".waterfall").getByText("authorize card").click();
+    assertThat(bytes).containsText("bank.example");
+    page.getByText("Attributes", exact).click();
+    page.getByText("Reset range", exact).click();
+  }
+
   private static void inspectTrace(Page page) {
     var exact = new Page.GetByTextOptions().setExact(true);
-    page.getByText("None", exact).first().click();
-    page.getByText("A declined card", exact).click();
-    assertThat(page.locator(".waterfall button")).hasCount(7);
-    assertThat(page.locator(".trace")).containsText("7 of 7 spans delivered");
+    inspectDelayedPayment(page);
     page.getByText("checkout → payment", exact).click();
     var selected = page.locator(".trace h4");
     assertThat(selected).hasText("POST /charge");

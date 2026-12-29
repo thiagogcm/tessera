@@ -72,9 +72,13 @@ Send **A declined card** and **A slow one**. Set **Slowest downstream service** 
 
 Use **Matching checkout** to choose a request in the selected or previous second. Each entry shows its original UTC time, latency, slowest dependency and outcome. **Open trace** takes you to that exact request. **Back to checkout history** returns to the picker or plot. **Clear filters** keeps the window paused. **Follow latest** resumes the rolling minute with the current filters.
 
-Traffic continues while the display clock is paused or the panel is offscreen. The gateway keeps 200 recent traces and the slowest retired checkout per second for up to a minute. A paused view holds on to the traces available when you paused. An unavailable trace still counts in the statistics. Its entry stays visible with **Open trace** disabled.
+Traffic continues while the display clock is paused or the panel is offscreen. The gateway keeps 200 recent traces and the slowest retired checkout per second for up to a minute. A paused view holds on to the traces available when you paused. An unavailable trace still counts in the statistics. Its entry stays visible with **Open trace** disabled. An open inspector keeps following its trace even after that trace leaves recent history and you resume the rolling minute.
 
 The first view is a recorded checkout generated on the JVM. Start Java in the page and send **A declined card**. Follow **checkout → payment**, then choose **authorize card**. Its row, parent, timing and attributes stay linked as the sampler and backend update. **OTLP bytes** shows the delivered spans encoded together, even when the export queue split them across multiple requests.
+
+To catch a checkout in transit, set **Traffic** to **None**, choose **Delay payment** under **Backend** and send **A declined card**. Five of the seven spans arrive. The waterfall marks the two missing payment spans as **pending**. Select **authorize card** and open **OTLP bytes** to see what is still missing. Select **SELECT stock FOR UPDATE**, scroll the bytes and zoom the waterfall. Choose **Up**. The last two spans arrive in a second request and the inspector keeps your span, zoom and reading position. Return to **authorize card** to inspect the payment bytes.
+
+Each delayed batch occupies one of the two trace export workers until you choose **Up**. With continuous traffic, both workers can be waiting for payment and later checkouts can queue behind them.
 
 Hover or focus **checkout → stock** to see when the request ran. Its row and overview bar light up while the inspector stays on **authorize card**. Activate a service, a row or a bar to pin another span. Selection belongs to this run and stays out of the URL.
 

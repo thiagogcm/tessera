@@ -66,13 +66,11 @@ public final class OtlpBench {
   private final Map<Wire, Long> started = new EnumMap<>(Wire.class);
   private Settings settings = Settings.FIRST;
   private int traffic = 1;
-  private String selected = "";
   private final ElementRef inspector = ElementRef.scoped("selected-trace");
   private @Nullable CheckoutChart history;
   private @Nullable TracePlot plot;
   private boolean bytes;
   private boolean refreshing;
-  private @Nullable Journey shown;
   private @Nullable LiveContext context;
 
   OtlpBench() {
@@ -137,11 +135,9 @@ public final class OtlpBench {
   /// one is due.
   private void trade() throws InterruptedException {
     station.open(settings);
-    var page = PageLoad.read(random);
-    for (var trace : page) {
-      station.send(trace);
+    for (var trace : PageLoad.read(random)) {
+      send(trace);
     }
-    select(page.isEmpty() ? "" : Journey.id(page.getLast()));
     while (true) {
       var next =
           traffic == 0 ? orders.take() : orders.poll(1_000_000 / traffic, TimeUnit.MICROSECONDS);
@@ -159,8 +155,7 @@ public final class OtlpBench {
   }
 
   private void send(TracesData trace) throws InterruptedException {
-    select(Journey.id(trace));
-    station.send(trace);
+    station.inspect(station.send(trace));
   }
 
   private void change(Settings next) {
@@ -174,13 +169,8 @@ public final class OtlpBench {
     orders.add(() -> {});
   }
 
-  private void select(String id) {
-    selected = id;
-  }
-
   private void inspect(Journey journey) {
-    selected = journey.id();
-    shown = journey;
+    station.inspect(journey);
     var live = context;
     if (live != null) {
       var services = live.root().services();
@@ -218,26 +208,27 @@ public final class OtlpBench {
   // --- Markup -------------------------------------------------------------------------------
 
   private IntoElement layout(Wiring wiring, Station.Counts counts, IntoElement state) {
-    var live = wiring != Wiring.INERT;
     if (history == null) {
       history = new CheckoutChart(station, () -> System.currentTimeMillis() / 1000, this::inspect);
     }
     var latest = station.latest(LISTED);
-    var found = station.journey(selected);
-    if (found != null) {
-      shown = found;
-    } else if (shown == null && !latest.isEmpty()) {
-      shown = latest.getFirst();
-    }
+    var shown = station.inspected();
+    var selected = shown == null ? "" : shown.id();
     return new Bench(
         div(
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
             controls(wiring),
-            new Circuit(counts, station.backend().up(), settings, live ? pulses() : Map.of()),
+            new Circuit(
+                counts,
+                station.backend().mode(),
+                settings,
+                wiring != Wiring.INERT ? pulses() : Map.of()),
             history.markup(wiring, selected),
             div(
-                    section(list(latest, wiring)).attr("class", "list").ariaLabel("Traces"),
-                    section(history.returnLink(wiring), detail(wiring))
+                    section(list(latest, selected, wiring))
+                        .attr("class", "list")
+                        .ariaLabel("Traces"),
+                    section(history.returnLink(wiring), detail(shown, wiring))
                         .id(inspector)
                         .tabIndex(-1)
                         .attr("class", "trace")
@@ -268,47 +259,60 @@ public final class OtlpBench {
   // --- Controls -----------------------------------------------------------------------------
 
   private IntoElement controls(Wiring wiring) {
-    return div(
-            group(
-                "Send",
-                order("An order", Shop.Event.ORDER, wiring),
-                order("A declined card", Shop.Event.DECLINED, wiring),
-                order("A slow one", Shop.Event.SLOW, wiring),
-                order("A health probe", Shop.Event.PROBE, wiring)),
-            group(
-                "Traffic",
-                rate("None", 0, wiring),
-                rate("1 / s", 1, wiring),
-                rate("10 / s", 10, wiring),
-                rate("50 / s", 50, wiring)),
-            group(
-                "Sampler keeps",
-                toggle(
-                    "Errors",
-                    settings.errors(),
-                    () ->
-                        change(new Settings(!settings.errors(), settings.slow(), settings.share())),
-                    wiring),
-                toggle(
-                    "Over 1 s",
-                    settings.slow(),
-                    () ->
-                        change(new Settings(settings.errors(), !settings.slow(), settings.share())),
-                    wiring)),
-            group(
-                "And of the others",
-                share("None", 0, wiring),
-                share("10 %", 10, wiring),
-                share("All", 100, wiring)),
-            group(
-                "Backend",
-                toggle("Up", station.backend().up(), () -> turn(true), wiring),
-                toggle("Down", !station.backend().up(), () -> turn(false), wiring)))
-        .attr("class", "controls");
+    var controls =
+        div(
+                group(
+                    "Send",
+                    order("An order", Shop.Event.ORDER, wiring),
+                    order("A declined card", Shop.Event.DECLINED, wiring),
+                    order("A slow one", Shop.Event.SLOW, wiring),
+                    order("A health probe", Shop.Event.PROBE, wiring)),
+                group(
+                    "Traffic",
+                    rate("None", 0, wiring),
+                    rate("1 / s", 1, wiring),
+                    rate("10 / s", 10, wiring),
+                    rate("50 / s", 50, wiring)),
+                group(
+                    "Sampler keeps",
+                    toggle(
+                        "Errors",
+                        settings.errors(),
+                        () ->
+                            change(
+                                new Settings(
+                                    !settings.errors(), settings.slow(), settings.share())),
+                        wiring),
+                    toggle(
+                        "Over 1 s",
+                        settings.slow(),
+                        () ->
+                            change(
+                                new Settings(
+                                    settings.errors(), !settings.slow(), settings.share())),
+                        wiring)),
+                group(
+                    "And of the others",
+                    share("None", 0, wiring),
+                    share("10 %", 10, wiring),
+                    share("All", 100, wiring)),
+                group(
+                    "Backend",
+                    backend("Up", Backend.Mode.UP, wiring),
+                    backend("Delay payment", Backend.Mode.DELAY_PAYMENT, wiring),
+                    backend("Down", Backend.Mode.DOWN, wiring)))
+            .attr("class", "controls");
+    if (station.backend().mode() == Backend.Mode.DELAY_PAYMENT) {
+      controls.child(
+          small("Payment spans wait in the export queue. Choose Up to release them.")
+              .role(Role.STATUS));
+    }
+    return controls;
   }
 
-  private void turn(boolean up) {
-    station.backend().turn(up);
+  private IntoElement backend(String label, Backend.Mode mode, Wiring wiring) {
+    var backend = station.backend();
+    return toggle(label, backend.mode() == mode, () -> backend.set(mode), wiring);
   }
 
   private static TagElement group(String name, IntoElement... buttons) {
@@ -342,13 +346,13 @@ public final class OtlpBench {
 
   // --- Traces -------------------------------------------------------------------------------
 
-  private IntoElement list(List<Journey> latest, Wiring wiring) {
+  private IntoElement list(List<Journey> latest, String selected, Wiring wiring) {
     return fragment(
         h3("Latest traces"),
-        ol().children(latest.stream().map(journey -> entry(journey, wiring)).toList()));
+        ol().children(latest.stream().map(journey -> entry(journey, selected, wiring)).toList()));
   }
 
-  private IntoElement entry(Journey journey, Wiring wiring) {
+  private IntoElement entry(Journey journey, String selected, Wiring wiring) {
     var root = journey.root();
     var control =
         choice("")
@@ -359,14 +363,13 @@ public final class OtlpBench {
                     .attr("class", journey.failed() ? "service failed" : "service"),
                 span(journey.state().label).attr("class", "state"))
             .attr("data-state", journey.state().name());
-    if (shown != null && journey.id().equals(shown.id())) {
+    if (journey.id().equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
     }
-    return li(wiring.button(control, () -> select(journey.id()))).key(journey.id());
+    return li(wiring.button(control, () -> station.inspect(journey))).key(journey.id());
   }
 
-  private IntoElement detail(Wiring wiring) {
-    var journey = shown;
+  private IntoElement detail(@Nullable Journey journey, Wiring wiring) {
     if (journey == null) {
       return p("The gateway starts.");
     }

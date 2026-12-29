@@ -4,7 +4,9 @@ import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -28,6 +30,7 @@ record Journey(
     HELD("Held"),
     DROPPED("Not sampled"),
     QUEUED("Queued"),
+    PARTIAL("Partial"),
     DELIVERED("Delivered");
 
     final String label;
@@ -59,10 +62,19 @@ record Journey(
                     .toList());
     return new Journey(
         sent,
-        all.spanCount() < sent.spanCount() ? state : State.DELIVERED,
+        all.spanCount() < sent.spanCount() ? State.PARTIAL : State.DELIVERED,
         rule,
         all,
         Stream.concat(requests.stream(), Stream.of(request)).toList());
+  }
+
+  /// Mark missing rows only once delivery has begun. Unsampled traces never have a pending row.
+  Set<String> pendingSpans() {
+    if (state != State.PARTIAL || received == null) return Set.of();
+    var missing = new HashSet<String>();
+    sent.forEachSpan(span -> missing.add(span.spanId()));
+    received.forEachSpan(span -> missing.remove(span.spanId()));
+    return missing;
   }
 
   static String id(TracesData trace) {

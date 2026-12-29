@@ -20,7 +20,8 @@ import java.util.Map;
 /// wire carries a signal whenever telemetry moves along it.
 ///
 /// @param pulses the latest signal on each wire, by a number that is new for each one
-record Circuit(Station.Counts counts, boolean up, Settings settings, Map<Wire, Integer> pulses)
+record Circuit(
+    Station.Counts counts, Backend.Mode mode, Settings settings, Map<Wire, Integer> pulses)
     implements Scope {
 
   private static final Container FRAME = Container.named("circuit", Container.Type.INLINE_SIZE);
@@ -101,9 +102,14 @@ record Circuit(Station.Counts counts, boolean up, Settings settings, Map<Wire, I
   }
 
   private TagElement backend() {
-    var state = up ? "Up" : "Down, " + counts.refusals() + " requests refused";
+    var state =
+        switch (mode) {
+          case UP -> "Up";
+          case DELAY_PAYMENT -> "Payment spans delayed";
+          case DOWN -> "Down, " + counts.refusals() + " requests refused";
+        };
     var part = part("backend", counts.delivered(), "traces delivered", p(state));
-    return up ? part : part.boolAttr("data-down");
+    return mode == Backend.Mode.DOWN ? part.boolAttr("data-down") : part;
   }
 
   private static String kilobytes(long bytes) {

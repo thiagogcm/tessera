@@ -15,12 +15,13 @@ import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.TimeSeries;
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /// A running gateway, and what happened to every trace sent to it.
@@ -67,12 +68,21 @@ final class Station {
   private final RollingSeries<CheckoutHistory> history =
       new RollingSeries<>(60, CheckoutHistory::combine);
   private final RollingSeries<Journey> retired =
-      new RollingSeries<>(60, (a, b) -> a.duration().compareTo(b.duration()) >= 0 ? a : b);
+      new RollingSeries<>(
+          60, (a, b) -> a.id().equals(b.id()) || b.duration().compareTo(a.duration()) > 0 ? b : a);
+  private @Nullable Map<String, Journey> frozen;
+  private @Nullable Journey inspected;
   private final SequencedMap<String, Journey> journeys = new LinkedHashMap<>();
   private final Map<Wire, Integer> flows = new EnumMap<>(Wire.class);
 
   /// The trace that the sampler decides about on this thread.
-  private final ThreadLocal<String> deciding = new ThreadLocal<>();
+  private final ThreadLocal<Journey> deciding = new ThreadLocal<>();
+
+  /// A trace may leave recent history before the exporter finishes. Keep just the count and bucket
+  /// for each outstanding delivery, independent of which payloads the UI retains.
+  private record Delivery(long second, int remaining) {}
+
+  private final Map<String, Delivery> pending = new HashMap<>();
 
   private @Nullable Line line;
   private int sent;
@@ -144,7 +154,7 @@ final class Station {
         .from(shop)
         .via(ResourceFilter.drop(Match.resourceAttribute("service.name", Shop.MONITOR)))
         .map(this::mask)
-        .via(settings.sampler(trace -> deciding.set(Journey.id(trace))))
+        .via(settings.sampler(trace -> deciding.set(Journey.of(trace))))
         .to(out);
     gateway.traces("rates").from(shop).to(rates);
     gateway.metrics().from(rates).map(this::report).to(out);
@@ -152,8 +162,8 @@ final class Station {
     return new Line(running, running.input(shop));
   }
 
-  /// Sends a trace and waits until the gateway has taken it.
-  void send(TracesData trace) throws InterruptedException {
+  /// Send a trace and return its original snapshot after the gateway has taken it.
+  Journey send(TracesData trace) throws InterruptedException {
     if (line == null) {
       throw new IllegalStateException("The gateway is not open");
     }
@@ -186,6 +196,7 @@ final class Station {
                     : journey.state() == Journey.State.SENT
                         ? journey.in(Journey.State.FILTERED)
                         : journey));
+    return sentTrace;
   }
 
   /// Decides about every trace that is held, and waits until the backend has what is kept.
@@ -223,13 +234,18 @@ final class Station {
   }
 
   private void counted(String name, Map<String, String> attributes) {
-    var id = deciding.get();
-    if (name.equals("otlp4j.sampler.traces") && id != null) {
+    if (!name.equals("otlp4j.sampler.traces")) return;
+    var trace = deciding.get();
+    if (trace != null) {
+      deciding.remove();
+      var id = trace.id();
+      long second = second(trace);
       var kept = "kept".equals(attributes.get("otlp4j.decision"));
       var rule = attributes.getOrDefault("otlp4j.rule", "");
       update(() -> {
-        journeys.computeIfPresent(id, (_, journey) -> journey.decided(kept, rule));
+        revise(id, second, journey -> journey.decided(kept, rule));
         if (kept) {
+          pending.put(id, new Delivery(second, trace.sent().spanCount()));
           flow(Wire.SAMPLER);
         }
       });
@@ -242,15 +258,20 @@ final class Station {
       case TracesData traces -> {
         flow(Wire.QUEUE);
         // A request holds the spans of many traces under the services they share.
-        var ids = new LinkedHashSet<String>();
-        traces.forEachSpan(span -> {
-          ids.add(span.traceId());
-          // The spans of a trace may come in several requests, but only one has no parent.
-          delivered += span.parentSpanId().isEmpty() ? 1 : 0;
+        var counts = new HashMap<String, Integer>();
+        traces.forEachSpan(span -> counts.merge(span.traceId(), 1, Integer::sum));
+        counts.forEach((id, count) -> {
+          var delivery = pending.get(id);
+          if (delivery == null) return;
+          revise(id, delivery.second(), journey -> journey.arrived(only(traces, id), requests));
+          int remaining = delivery.remaining() - count;
+          if (remaining == 0) {
+            pending.remove(id);
+            delivered++;
+          } else {
+            pending.put(id, new Delivery(delivery.second(), remaining));
+          }
         });
-        ids.forEach(id ->
-            journeys.computeIfPresent(
-                id, (_, journey) -> journey.arrived(only(traces, id), requests)));
       }
       case MetricsData metrics -> {
         flow(Wire.RATES_QUEUE);
@@ -258,6 +279,32 @@ final class Station {
       }
       default -> {}
     }
+  }
+
+  /// Share one immutable revision across all views that still retain this exact trace.
+  private void revise(String id, long second, UnaryOperator<Journey> change) {
+    var previous = find(id, second);
+    if (previous == null) return;
+    var next = change.apply(previous);
+    if (journeys.replace(id, next) == null
+        && retired.at(second).map(s -> s.value().id().equals(id)).orElse(false)) {
+      retired.add(second, next);
+    }
+    if (frozen != null) frozen.replace(id, next);
+    if (inspected != null && inspected.id().equals(id)) inspected = next;
+  }
+
+  private @Nullable Journey find(String id, long second) {
+    var current = journeys.get(id);
+    if (current != null) return current;
+    if (inspected != null && inspected.id().equals(id)) return inspected;
+    var paused = frozen(id);
+    if (paused != null) return paused;
+    return retired
+        .at(second)
+        .map(TimeSeries.Sample::value)
+        .filter(journey -> journey.id().equals(id))
+        .orElse(null);
   }
 
   private static TracesData only(TracesData traces, String id) {
@@ -285,23 +332,30 @@ final class Station {
     return history.snapshot(now);
   }
 
-  /// Freeze only the traces still available at pause, including the slowest retired example of each
-  /// second. New delivery information can still be looked up by exact id when opening it.
-  synchronized Map<String, Journey> retained(long now) {
-    var result = new LinkedHashMap<String, Journey>();
+  /// Freeze membership once per pause. Delivery can still advance for those exact IDs.
+  synchronized void freeze(long now) {
+    if (frozen != null) return;
+    var result = new HashMap<String, Journey>();
     retired.snapshot(now).samples().forEach(s -> result.put(s.value().id(), s.value()));
     result.putAll(journeys);
-    return result;
+    frozen = result;
   }
 
-  synchronized Journey lastKnown(Journey example) {
-    var current = journeys.get(example.id());
-    if (current != null) return current;
-    return retired
-        .at(second(example))
-        .map(TimeSeries.Sample::value)
-        .filter(journey -> journey.id().equals(example.id()))
-        .orElse(example);
+  synchronized @Nullable Journey frozen(String id) {
+    return frozen == null ? null : frozen.get(id);
+  }
+
+  synchronized void resume() {
+    frozen = null;
+  }
+
+  synchronized void inspect(Journey journey) {
+    var latest = find(journey.id(), second(journey));
+    inspected = latest != null ? latest : journey;
+  }
+
+  synchronized @Nullable Journey inspected() {
+    return inspected;
   }
 
   /// The latest traces, newest first.

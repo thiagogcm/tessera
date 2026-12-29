@@ -30,7 +30,7 @@ class StationTest {
   @AfterEach
   void close() {
     // A gateway waits at its shutdown for a backend that is down.
-    station.backend().turn(true);
+    station.backend().set(Backend.Mode.UP);
     station.close();
   }
 
@@ -73,9 +73,8 @@ class StationTest {
     assertThat(locks.apply(first).samples().getFirst().value().orders())
         .extracting(CheckoutHistory.Order::id)
         .containsExactly(slow);
-    var frozen = station.retained(now);
-    assertThat(frozen.get(declined).received()).isNotNull();
-    assertThat(station.lastKnown(pending).received()).isNotNull();
+    station.freeze(now);
+    assertThat(station.frozen(declined).received()).isNotNull();
     for (int i = 0; i < 200; i++) {
       send(Shop.Event.ORDER);
     }
@@ -90,12 +89,17 @@ class StationTest {
     assertThat(failures.apply(later).samples().getFirst().value().orders())
         .extracting(CheckoutHistory.Order::id)
         .containsExactly(declined);
-    assertThat(station.retained(now + 59)).containsKey(slow).doesNotContainKey(declined);
-    assertThat(station.lastKnown(frozen.get(declined)).id()).isEqualTo(declined);
-    assertThat(station.lastKnown(pending).received()).isNotNull();
+    station.inspect(station.frozen(declined));
+    station.resume();
+    station.freeze(now + 59);
+    assertThat(station.frozen(declined)).isNull();
+    assertThat(station.inspected().id()).isEqualTo(declined);
+    assertThat(station.frozen(slow).received()).isNotNull();
     assertThat(pending.received()).isNull();
     assertThat(station.checkouts(now + 60).samples()).isEmpty();
-    assertThat(station.retained(now + 60)).doesNotContainKey(slow);
+    station.resume();
+    station.freeze(now + 60);
+    assertThat(station.frozen(slow)).isNull();
     assertThat(first.samples().getFirst().value().requests()).isEqualTo(3);
   }
 
@@ -145,6 +149,40 @@ class StationTest {
   }
 
   @Test
+  void finishesAnInspectedTraceAfterItLeavesBothHistories() throws InterruptedException {
+    long now = 1_800_000_000;
+    station.backend().set(Backend.Mode.DELAY_PAYMENT);
+    var declined = send(Shop.Event.DECLINED);
+    station.freeze(now);
+    await(() -> station.frozen(declined).state() == Journey.State.PARTIAL);
+    var first = station.frozen(declined);
+    assertThat(first.received().spans())
+        .extracting(span -> Journey.service(first.received(), span))
+        .containsExactlyInAnyOrder("checkout", "checkout", "checkout", "stock", "stock");
+    assertThat(station.counts().delivered()).isZero();
+    station.inspect(first);
+    // A slower checkout wins the retired second. The inspector alone retains the decline.
+    var slow = send(Shop.Event.SLOW);
+    for (int i = 0; i < 200; i++) send(Shop.Event.PROBE);
+    station.resume();
+    station.freeze(now);
+    assertThat(station.frozen(declined)).isNull();
+    assertThat(station.journey(declined)).isNull();
+
+    station.backend().set(Backend.Mode.UP);
+    station.flush(SOON);
+    var completed = station.inspected();
+    assertThat(completed.id()).isEqualTo(declined);
+    assertThat(completed.requests()).hasSize(2).doesNotHaveDuplicates();
+    assertThat(completed.received().spans())
+        .extracting(Span::spanId)
+        .containsExactlyInAnyOrderElementsOf(
+            first.sent().spans().stream().map(Span::spanId).toList());
+    assertThat(station.frozen(slow).state()).isEqualTo(Journey.State.DELIVERED);
+    assertThat(station.counts().delivered()).isEqualTo(2);
+  }
+
+  @Test
   void deliversTheSameSpansWithoutTheUser() throws InterruptedException {
     var declined = send(Shop.Event.DECLINED);
     station.flush(SOON);
@@ -176,7 +214,7 @@ class StationTest {
 
   @Test
   void losesNothingWhileTheBackendIsDown() throws InterruptedException {
-    station.backend().turn(false);
+    station.backend().set(Backend.Mode.DOWN);
     var declined = send(Shop.Event.DECLINED);
     // The next gateway takes over while the first one still holds the trace.
     station.open(new Settings(true, false, 0));
@@ -184,7 +222,7 @@ class StationTest {
     await(() -> station.counts().refusals() > 0 && station.counts().queuedBytes() > 0);
     assertThat(journey(declined).state()).isEqualTo(Journey.State.QUEUED);
 
-    station.backend().turn(true);
+    station.backend().set(Backend.Mode.UP);
     await(() -> journey(declined).state() == Journey.State.DELIVERED);
     station.flush(SOON);
     assertThat(journey(slow).state()).isEqualTo(Journey.State.DROPPED);
@@ -194,7 +232,7 @@ class StationTest {
   @Test
   void deliversMoreThanTheQueueHolds() throws InterruptedException {
     station.open(new Settings(true, true, 100));
-    station.backend().turn(false);
+    station.backend().set(Backend.Mode.DOWN);
     var traces = 1_000;
     for (var i = 0; i < traces; i++) {
       send(Shop.Event.ORDER);
@@ -203,7 +241,7 @@ class StationTest {
     // All of them are several times as much as the queue holds, so the others wait in the sampler.
     assertThat(station.counts().queuedBytes()).isLessThanOrEqualTo(Backend.CAPACITY);
 
-    station.backend().turn(true);
+    station.backend().set(Backend.Mode.UP);
     await(() ->
         station.counts().delivered() == traces
             && station.latest(traces).stream()

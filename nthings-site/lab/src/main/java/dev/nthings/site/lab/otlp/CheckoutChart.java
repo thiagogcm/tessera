@@ -18,7 +18,6 @@ import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -41,7 +40,6 @@ final class CheckoutChart {
 
   private Optional<Pin> pinned = Optional.empty();
   private Filter filter = Filter.ALL;
-  private @Nullable Map<String, Journey> retained;
   private String chosen = "";
   private String notice = "";
   private final ElementRef picker = ElementRef.scoped("matching-checkouts");
@@ -73,7 +71,7 @@ final class CheckoutChart {
   private void toggle() {
     live.toggle();
     if (view.following()) {
-      retained = null;
+      station.resume();
       tableOpen = false;
       notice = "";
     }
@@ -86,10 +84,9 @@ final class CheckoutChart {
     notice = "";
   }
 
-  private Map<String, Journey> freeze() {
+  private void freeze() {
     view.pause();
-    if (retained == null) retained = station.retained(view.viewport().domain().end());
-    return retained;
+    station.freeze(view.viewport().domain().end());
   }
 
   private void zoom() {
@@ -107,7 +104,8 @@ final class CheckoutChart {
   }
 
   private void open(long time, Order order) {
-    var trace = freeze().get(order.id());
+    freeze();
+    var trace = station.frozen(order.id());
     cursor.seek(time);
     chosen = order.id();
     if (trace == null) {
@@ -116,7 +114,7 @@ final class CheckoutChart {
     }
     notice = "";
     pinned = Optional.of(new Pin(time, order.id()));
-    inspect.accept(station.lastKnown(trace));
+    inspect.accept(trace);
   }
 
   IntoElement returnLink(Wiring wiring) {
@@ -383,15 +381,14 @@ final class CheckoutChart {
   }
 
   private IntoElement matches(Wiring wiring, Sample<Aligned<CheckoutHistory>> sample) {
-    var traces = freeze();
     var orders = new ArrayList<Order>();
     var options = select().id(picker).ariaLabel("Matching checkout");
     var pair = sample.value();
-    pair.current().ifPresent(s -> addMatches(s, "Selected", orders, options, traces));
-    pair.reference().ifPresent(s -> addMatches(s, "Previous", orders, options, traces));
+    pair.current().ifPresent(s -> addMatches(s, "Selected", orders, options));
+    pair.reference().ifPresent(s -> addMatches(s, "Previous", orders, options));
     var order =
         orders.stream().filter(o -> o.id().equals(chosen)).findFirst().orElse(orders.getFirst());
-    var trace = traces.get(order.id());
+    var trace = station.frozen(order.id());
     var open = choice("Open trace");
     if (trace == null) open.boolAttr("disabled");
     return row()
@@ -408,7 +405,7 @@ final class CheckoutChart {
                       chosen = value;
                       notice = "";
                     })))
-        .child(small(trace == null ? "Trace unavailable" : station.lastKnown(trace).state().label))
+        .child(small(trace == null ? "Trace unavailable" : trace.state().label))
         .child(
             wiring.button(
                 open,
@@ -418,12 +415,8 @@ final class CheckoutChart {
                 }));
   }
 
-  private static void addMatches(
-      Sample<CheckoutHistory> sample,
-      String period,
-      List<Order> orders,
-      TagElement options,
-      Map<String, Journey> traces) {
+  private void addMatches(
+      Sample<CheckoutHistory> sample, String period, List<Order> orders, TagElement options) {
     for (var order : sample.value().orders()) {
       orders.add(order);
       options.child(
@@ -436,7 +429,7 @@ final class CheckoutChart {
                   + order.label()
                   + " · #"
                   + orders.size()
-                  + (traces.containsKey(order.id()) ? "" : " · unavailable")));
+                  + (station.frozen(order.id()) == null ? " · unavailable" : "")));
     }
   }
 

@@ -15,6 +15,7 @@ import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.*;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
@@ -46,7 +47,7 @@ record TraceView(
           p("Recorded checkout. Start Java to inspect a new run, including this page load."));
     }
     if (expired) {
-      heading.child(p("This trace left the gateway history. Showing its last snapshot."));
+      heading.child(p("This trace left recent history. The inspector keeps following it."));
     }
     var received = journey.received();
     var count = received == null ? 0 : received.spanCount();
@@ -66,11 +67,18 @@ record TraceView(
                             + fraction
                             + "% of trace time")
                     .tabularNums())
-            .role(dev.nthings.tessera.core.Role.STATUS);
+            .role(Role.STATUS);
+    var pending = journey.pendingSpans();
+    if (!pending.isEmpty()) {
+      details.child(
+          small(pending.contains(item.key()) ? "Awaiting this span" : "Span delivered").block());
+    }
     return fragment(
         heading,
-        small(count + " of " + journey.sent().spanCount() + " spans delivered").tabularNums(),
-        plot.chart(wiring),
+        small(count + " of " + journey.sent().spanCount() + " spans delivered")
+            .role(Role.STATUS)
+            .tabularNums(),
+        plot.chart(wiring, pending),
         div(
                 details,
                 div(
@@ -100,6 +108,12 @@ record TraceView(
       case HELD -> "The sampler holds it, in case more of its spans arrive.";
       case DROPPED -> "No rule of the sampler kept it, and it was not in the share of the others.";
       case QUEUED -> "The sampler kept it, " + rule + ". It waits for the backend.";
+      case PARTIAL ->
+          "The sampler kept it, "
+              + rule
+              + ". "
+              + requests(journey.requests())
+              + " carried part of the trace. Waiting for the remaining spans.";
       case DELIVERED ->
           "The sampler kept it, " + rule + ". " + requests(journey.requests()) + " delivered it.";
     };

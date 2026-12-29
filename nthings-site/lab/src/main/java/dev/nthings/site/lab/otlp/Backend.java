@@ -14,8 +14,12 @@ import dev.nthings.otlp4j.core.policy.RedeliveryPolicy;
 import dev.nthings.otlp4j.core.result.DeliveryResult;
 import dev.nthings.otlp4j.core.signal.Payload;
 import dev.nthings.otlp4j.core.signal.Signal;
+import dev.nthings.otlp4j.model.Resource;
 import dev.nthings.otlp4j.model.SignalData;
+import dev.nthings.otlp4j.model.TracesData;
 import java.time.Duration;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 
 /// The destination of the gateway, behind a queue as it would be behind a network. Every request
 /// reaches it as the bytes of OTLP, which it decodes itself. While it is down it refuses them, and
@@ -45,19 +49,34 @@ final class Backend implements ExporterFactory {
 
   private final Listener listener;
   private final Duration latency;
-  private volatile boolean up = true;
+
+  enum Mode {
+    UP,
+    DELAY_PAYMENT,
+    DOWN
+  }
+
+  private final ReentrantLock lock = new ReentrantLock();
+  private final Condition restored = lock.newCondition();
+  private volatile Mode mode = Mode.UP;
 
   Backend(Listener listener, Duration latency) {
     this.listener = listener;
     this.latency = latency;
   }
 
-  boolean up() {
-    return up;
+  Mode mode() {
+    return mode;
   }
 
-  void turn(boolean up) {
-    this.up = up;
+  void set(Mode mode) {
+    lock.lock();
+    try {
+      this.mode = mode;
+      if (mode == Mode.UP) restored.signalAll();
+    } finally {
+      lock.unlock();
+    }
   }
 
   @Override
@@ -74,13 +93,40 @@ final class Backend implements ExporterFactory {
 
   private DeliveryResult take(Signal<?> signal, Payload<?> payload)
       throws InterruptedException, InvalidProtocolBufferException {
-    var request = ExportRequests.bytes(payload).toByteArray();
     Thread.sleep(latency);
-    if (!up) {
+    var availability = mode;
+    if (availability == Mode.DOWN) {
       listener.refused(signal);
       return DeliveryResult.retryable("connection refused");
     }
-    listener.received(ExportRequests.decode(signal, request, WireEncoding.PROTOBUF).data());
+    if (availability == Mode.DELAY_PAYMENT && payload.data() instanceof TracesData traces) {
+      var delayed = traces.filterResources(Backend::payment);
+      if (!delayed.isEmpty()) {
+        var ready = traces.filterResources(resource -> !payment(resource));
+        if (!ready.isEmpty()) deliver(Payload.of(ready));
+        // The worker still owns the batch. Retrying it after a partial send would replay
+        // the other services. Wait here, outside the station lock, for just the second request.
+        lock.lockInterruptibly();
+        try {
+          while (mode != Mode.UP) restored.await();
+        } finally {
+          lock.unlock();
+        }
+        deliver(Payload.of(delayed));
+        return DeliveryResult.accepted();
+      }
+    }
+    deliver(payload);
     return DeliveryResult.accepted();
+  }
+
+  private static boolean payment(Resource resource) {
+    return "payment".equals(resource.attributes().getString("service.name"));
+  }
+
+  private void deliver(Payload<?> payload) throws InvalidProtocolBufferException {
+    var request = ExportRequests.bytes(payload).toByteArray();
+    listener.received(
+        ExportRequests.decode(payload.signal(), request, WireEncoding.PROTOBUF).data());
   }
 }

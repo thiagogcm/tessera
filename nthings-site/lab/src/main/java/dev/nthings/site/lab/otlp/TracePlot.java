@@ -15,6 +15,7 @@ import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
 import java.time.Duration;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -55,7 +56,7 @@ final class TracePlot {
     return selection.selected();
   }
 
-  IntoElement chart(Wiring wiring) {
+  IntoElement chart(Wiring wiring, Set<String> pending) {
     var live = wiring != Wiring.INERT;
     var active = selection.highlighted();
     var panel = div().attr("class", "plot").mt(rem(1));
@@ -68,7 +69,7 @@ final class TracePlot {
     }
     var list = ol().attr("class", "waterfall").ariaLabel("Spans");
     for (var item : index.series.rows()) {
-      list.child(li(bar(wiring, item, active)).key(item.key()));
+      list.child(li(bar(wiring, item, active, pending.contains(item.key()))).key(item.key()));
     }
     panel.child(list);
     if (index.duplicates > 0) {
@@ -241,7 +242,8 @@ final class TracePlot {
     return time(Duration.ofNanos(nanos));
   }
 
-  private IntoElement bar(Wiring wiring, Interval<Row> item, Interval<Row> active) {
+  private IntoElement bar(
+      Wiring wiring, Interval<Row> item, Interval<Row> active, boolean pending) {
     var row = item.value();
     var span = row.span();
     var failed = span.status().code() == Span.Status.Code.ERROR;
@@ -266,7 +268,8 @@ final class TracePlot {
             .children(
                 span(
                         span(span.name()).attr("class", "name"),
-                        span(row.service()).attr("class", "service"))
+                        span(row.service() + (pending ? " · pending" : ""))
+                            .attr("class", "service"))
                     .attr("class", "label depth" + Math.min(row.depth(), 4)),
                 track,
                 span((failed ? "Error, " : "") + time(span.duration()))

@@ -18,7 +18,6 @@ class SeriesViewTest {
     assertThat(view.overview().samples()).hasSize(2);
     assertThat(view.visible().samples()).hasSize(1);
     var sample = view.visible().samples().getFirst();
-    view.pin(sample);
     history.add(23, 40);
     view.update(history.snapshot(60));
     assertThat(view.visible().samples()).containsExactly(sample);
@@ -30,15 +29,12 @@ class SeriesViewTest {
     assertThat(view.following()).isTrue();
     assertThat(view.visible().window()).isEqualTo(new TimeWindow(81, 140));
     assertThat(view.visible().samples().getFirst().value()).isEqualTo(4);
-    assertThat(view.pinned()).contains(sample);
     assertThatIllegalArgumentException().isThrownBy(() -> view.navigate(stale));
     assertThat(view.following()).isTrue();
-    view.unpin();
-    assertThat(view.pinned()).isEmpty();
   }
 
   @Test
-  void pausingWhileEmptyAndPinningAtTheLiveEdgeAreIndependent() {
+  void anEmptyPausedWindowStaysEmptyUntilFollow() {
     var history = new RollingSeries<String>(3, String::concat);
     var view = new SeriesView<>(history.snapshot(7));
     view.pause();
@@ -46,13 +42,7 @@ class SeriesViewTest {
     view.update(history.snapshot(8));
     assertThat(view.visible().samples()).isEmpty();
     view.follow();
-    view.pin(view.visible().samples().getFirst());
-    assertThat(view.following()).isFalse();
-    history.add(8, "second");
-    view.update(history.snapshot(8));
-    view.follow();
-    assertThat(view.visible().samples().getFirst().value()).isEqualTo("firstsecond");
-    assertThat(view.pinned().orElseThrow().value()).isEqualTo("first");
+    assertThat(view.visible().samples().getFirst().value()).isEqualTo("first");
   }
 
   @Test

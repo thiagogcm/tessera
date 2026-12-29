@@ -9,9 +9,11 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -53,6 +55,8 @@ public record PlotFrame(
     return svg;
   }
 
+  private static final Container AXIS = Container.named("plot-axis", Container.Type.INLINE_SIZE);
+
   /// A shared horizontal axis for HTML timelines as well as SVG plots. The outer labels stay inside
   /// the plot. Short domains may have unevenly spaced integer ticks.
   public static TagElement labels(List<? extends Tick<?>> ticks) {
@@ -64,13 +68,42 @@ public record PlotFrame(
             .block()
             .blockSize(em(1.5))
             .ariaHidden(true);
+    axis.container(AXIS);
+    ticks = ticks.stream().sorted(java.util.Comparator.comparingDouble(Tick::position)).toList();
+    // Measure available inline space in the axis's own font. Keep the outer labels and the
+    // closest middle tick for as long as they fit. Grid lines and hit testing never change.
+    double labelWidth = 1;
     for (var tick : ticks) {
+      labelWidth = Math.max(labelWidth, tick.label().length() + 1);
+    }
+    for (int i = 0; i < ticks.size(); i++) {
+      var tick = ticks.get(i);
       double x = tick.position();
-      axis.child(
+      var label =
           span(tick.label())
               .absolute()
+              .maxInlineSize(pct(x == 0 || x == 1 ? 100 : 200 * Math.min(x, 1 - x)))
+              .overflow(Overflow.HIDDEN)
+              .textOverflowEllipsis()
               .transform(Transform.translateX(pct(x == 0 ? 0 : x == 1 ? -100 : -50)))
-              .live(s -> s.insetInlineStart(pct(100 * x))));
+              .live(s -> s.insetInlineStart(pct(100 * x)));
+      if (i > 0) {
+        int last = ticks.size() - 1;
+        boolean middle = i == last / 2;
+        double left = ticks.get(i == last || middle ? 0 : i - 1).position();
+        double gap = (x - left) / (left == 0 || x == 1 ? 1.5 : 1);
+        if (i < last) {
+          double right = ticks.get(middle ? last : i + 1).position();
+          gap = Math.min(gap, (right - x) / (right == 1 ? 1.5 : 1));
+        } else if (left == 0 && x == 1) {
+          gap = .5;
+        }
+        if (gap <= 0 || !Double.isFinite(labelWidth / gap)) {
+          continue;
+        }
+        label.on(AXIS.below(em(Math.ceil(labelWidth / gap))), style -> style.hidden());
+      }
+      axis.child(label);
     }
     return axis;
   }

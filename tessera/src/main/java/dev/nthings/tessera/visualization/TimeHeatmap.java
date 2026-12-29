@@ -74,13 +74,13 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
 
   /// Pick the column covering this position. At a divider the later tick wins.
   @Override
-  public Optional<Sample<List<Bucket>>> pick(double x) {
+  public <R> Optional<Sample<R>> pick(double x, TimeSeries<R> reports) {
     if (!(x >= 0 && x <= width)) {
       return Optional.empty();
     }
     long last = window().duration() / step;
     long index = Math.min(last, Math.round(x / width * last));
-    return columns.at(window().start() + index * step);
+    return reports.at(window().start() + index * step);
   }
 
   /// Pick one bucket in local SVG coordinates. Never snap across gaps.

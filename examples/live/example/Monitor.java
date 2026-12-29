@@ -2,7 +2,6 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.input;
 import static dev.nthings.tessera.css.CssLength.px;
 
@@ -17,8 +16,6 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.PositionArea;
-import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.LinearScale;
@@ -31,6 +28,7 @@ import dev.nthings.tessera.visualization.TimeHeatmap;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
+import java.util.Optional;
 
 public class Monitor {
   private static final int WIDTH = 800;
@@ -45,6 +43,7 @@ public class Monitor {
   private SeriesChart<Distribution> overview;
   private SeriesChart<Distribution> detail;
   private IntoElement distribution;
+  private Optional<Sample<Distribution>> pinned = Optional.empty();
   private final TimeCursor cursor = new TimeCursor();
   private final ElementRef surface = ElementRef.scoped("latency");
 
@@ -94,6 +93,11 @@ public class Monitor {
     return card;
   }
 
+  private void pin(Sample<Distribution> sample) {
+    view.pause();
+    pinned = Optional.of(sample);
+  }
+
   private LiveContent render(BrowserRoot root) {
     var data = view.visible();
     if (overview == null || overview.plot().series() != view.overview()) {
@@ -110,18 +114,13 @@ public class Monitor {
         .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
         .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
         .child(chart.legend(active))
-        .child(Live.compose(at -> chart.layout(active, svg -> {
-          if (active.isEmpty()) return svg.id(surface);
-          var sample = active.orElseThrow();
-          var anchor = chart.plot().timeAnchor(sample.time());
-          svg.tooltip(t -> t.text(describe(sample)).p(px(6)).anchoredTo(anchor.ref(),
-              PositionArea.of(PositionArea.Part.BLOCK_START), PositionTry.flip(PositionTry.Flip.BLOCK)));
-          return fragment(anchor, at.place(cursor.bind(root, surface, svg,
-              chart.plot(), Monitor::describe, view::pin)));
-        })))
+        .child(Live.compose(at -> chart.layout(active,
+            cursor.link(root, at, data, this::pin)
+                .tooltip((hint, report) -> hint.text(describe(report)).p(px(6)))
+                .plot(surface, chart.plot(), Monitor::describe))))
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
         .child(distribution)
-        .child(div(view.pinned().map(Monitor::describe).orElse("No pin")))
+        .child(div(pinned.map(Monitor::describe).orElse("No pin")))
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
             .onClick(root.update(() -> {
               cursor.clear();
@@ -171,11 +170,11 @@ public class Monitor {
     assert heatmap(monitor.view.visible()).total().percentile(95).orElseThrow() == 95;
     assert monitor.view.overview().at(1).isPresent();
     monitor.view.navigate(monitor.view.viewport().reset());
-    monitor.view.pin(sample);
+    monitor.pin(sample);
     monitor.refresh(80);
     assert monitor.view.visible().samples().size() == 2;
     monitor.view.follow();
     assert monitor.view.visible().samples().isEmpty();
-    assert monitor.view.pinned().orElseThrow().equals(sample);
+    assert monitor.pinned.orElseThrow().equals(sample);
   }
 }

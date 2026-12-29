@@ -68,7 +68,6 @@ final class ServiceChart {
   private final Optional<SeriesReference<Report>> previous;
   final ServiceTimeline timeline;
   final TagElement comparison;
-  private final int divisions;
   final SeriesChart<Report> latency;
   final SeriesChart<Report> traffic;
   final ServiceDistribution distribution;
@@ -76,13 +75,11 @@ final class ServiceChart {
   final Optional<Sample<Report>> peak;
   final TagElement totals;
 
-  ServiceChart(
-      TimeSeries<Report> series, Optional<SeriesReference<Report>> previous, int divisions) {
+  ServiceChart(TimeSeries<Report> series, Optional<SeriesReference<Report>> previous) {
     this.previous = previous;
     timeline = new ServiceTimeline(series.window());
     this.series = series;
-    this.divisions = divisions;
-    var times = series.window().ticks(divisions, ServiceFeed::clock);
+    var times = series.window().ticks(6, ServiceFeed::clock);
     var populated = series.filter(Report::hasMatches);
     var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
     // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
@@ -131,7 +128,7 @@ final class ServiceChart {
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE.as("Traffic", GOLD), path -> animate(path, 2.3));
-    distribution = new ServiceDistribution(series, divisions, timeline);
+    distribution = new ServiceDistribution(series, timeline);
     peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
     var selected = ServicePeriod.of(series, distribution.heat.total());
     totals = selected.totals();
@@ -210,8 +207,8 @@ final class ServiceChart {
         .line(P95.as("p95", MINT));
   }
 
-  boolean matches(TimeSeries<Report> data, int ticks) {
-    return data == series && divisions == ticks;
+  TimeSeries<Report> series() {
+    return series;
   }
 
   static TagElement row() {

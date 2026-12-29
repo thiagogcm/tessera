@@ -256,11 +256,10 @@ final class BuildChart {
       TimeWindow window,
       String selected,
       String highlighted,
-      int divisions,
       boolean critical,
       BiFunction<String, TagElement, IntoElement> bind) {
     var cols = TrackList.of(px(92), GridTrack.minmax(zero(), GridTrack.fr(1)), px(38));
-    var ticks = PlotFrame.labels(window.ticks(divisions, n -> n + "s"));
+    var ticks = PlotFrame.labels(window.ticks(6, n -> n + "s"));
     var scale =
         small(span("Task"), ticks, span("Time").justifySelfEnd())
             .ariaHidden(true)

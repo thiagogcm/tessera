@@ -23,7 +23,9 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
@@ -37,7 +39,11 @@ final class Chrome {
   }
 
   DocumentContent skipLink() {
-    return a("#main").attr("class", "skip-link").text("Skip to content");
+    return a("#main", "Skip to content")
+        .fixed().insetInlineStart(CssLength.rem(1)).insetBlockStart(CssLength.rem(-8))
+        .zIndex(50).px(CssLength.rem(1)).py(CssLength.rem(.5))
+        .bg(CssColor.white()).textColor(CssColor.srgb(0x060913))
+        .on(State.FOCUS_VISIBLE, s -> s.insetBlockStart(CssLength.rem(1)).focusRing(CssColor.white()));
   }
 
   private record Group(String id, String label, List<Link> links) {
@@ -93,7 +99,7 @@ final class Chrome {
                                 .attr("class", "logo-link")
                                 .attr("title", "Home")
                                 .children(
-                                    span().attr("class", "sr-only").text("Astro Logo"),
+                                    span().attr("class", "sr-only").text("Astro home"),
                                     ui.svgDecorative(
                                         "/assets/astro-logo.svg", "assets/astro-logo.svg")),
                             nav()

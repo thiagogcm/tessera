@@ -35,20 +35,6 @@ a {
   text-decoration: none;
 }
 
-.skip-link {
-  position: absolute;
-  inset-inline-start: 1rem;
-  inset-block-start: -4rem;
-  z-index: 50;
-  padding: 0.5rem 1rem;
-  background: #fff;
-  color: #060913;
-}
-
-.skip-link:focus {
-  inset-block-start: 1rem;
-}
-
 /* Keep the glow behind the header, clipped only at the page edges. */
 main {
   isolation: isolate;

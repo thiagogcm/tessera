@@ -80,7 +80,7 @@ final class HomePage implements DocumentComponent {
         chrome.skipLink(),
         chrome.siteHeader(),
         DocumentElement.of(
-            main().id(ElementRef.page("main")).container(PAGE),
+            main().id(ElementRef.page("main")).tabIndex(-1).container(PAGE),
             hero(), intro(), islands(), lockin(), features(), themes(), agencies(), finalCta(), sponsors()),
         chrome.siteFooter());
   }

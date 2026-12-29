@@ -19,8 +19,11 @@ tessera serve --reuse --port 8090
 
 Open `http://127.0.0.1:8090/`.
 
-With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+## Keyboard inspection
+
+Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Move to the last tab, return to React and move right to Vue. Compare the selected tab at both widths.
 
 ```sh
-tessera --json inspect / --reuse --selector main --property width --width 390 --width 1440
+tessera --json inspect / --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
+tessera --json inspect / --reuse --from '[aria-label="Ecosystem Tabs"] [role=tab]:first-child' --press End --press Home --press ArrowRight --width 390 --width 1440 --selector '[aria-label="Ecosystem Tabs"]' --accessibility
 ```

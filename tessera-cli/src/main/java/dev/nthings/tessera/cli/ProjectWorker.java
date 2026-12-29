@@ -29,11 +29,11 @@ public final class ProjectWorker {
             .findFirst()
             .orElseThrow();
     var request = Catalog.JSON.fromJson(args[2], type.asSubclass(Request.class));
-    var reply = run(args[0], request);
+    var reply = run(args[0], request, args[4]);
     Files.writeString(Path.of(args[3]), Catalog.JSON.toJson(reply));
   }
 
-  private static Reply run(String site, Request request) throws IOException {
+  private static Reply run(String site, Request request, String target) throws IOException {
     var pom = new Properties();
     try (var input =
         ProjectWorker.class.getResourceAsStream(
@@ -60,7 +60,7 @@ public final class ProjectWorker {
           List.of(Reply.command("version")));
     }
     try {
-      return Inspector.load(site, request);
+      return Inspector.load(site, request, target);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
       return Reply.fail(4, "site.load", site + " " + failure, List.of());
     }
@@ -71,7 +71,8 @@ public final class ProjectWorker {
   private static final class Inspector {
     private Inspector() {}
 
-    static Reply load(String site, Request request) throws ReflectiveOperationException {
+    static Reply load(String site, Request request, String target)
+        throws ReflectiveOperationException {
       try {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
@@ -82,7 +83,7 @@ public final class ProjectWorker {
             3,
             "route.notFound",
             "No route " + missing.getMessage(),
-            List.of(Reply.command("routes", "--project", Path.of("").toAbsolutePath().toString())));
+            List.of(ProjectRun.routes(Path.of("").toAbsolutePath(), target)));
       } catch (CompilationException failure) {
         return Reply.fail(
             4,

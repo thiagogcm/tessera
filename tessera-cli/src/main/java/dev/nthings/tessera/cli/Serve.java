@@ -36,6 +36,10 @@ public final class Serve extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
+    if (site.reuse() && !watch.isEmpty()) {
+      return Reply.usage("Remove --reuse to watch sources and rebuild on changes.");
+    }
+    boolean live = !fixed && !site.reuse();
     var events = Tessera.EVENTS.get();
     if (port < 0 || port > 65535) {
       return Reply.usage("Choose a port between 0 and 65535.");
@@ -44,7 +48,7 @@ public final class Serve extends ProjectCommands {
         watch.isEmpty()
             ? site.module().resolve("src/main")
             : site.root().resolve(watch).normalize();
-    if (!fixed
+    if (live
         && (!Files.isDirectory(source)
             || site.module().resolve("target").startsWith(source)
             || source.startsWith(site.module().resolve("target")))) {
@@ -52,7 +56,7 @@ public final class Serve extends ProjectCommands {
           "Use --watch with a source directory outside the Maven build outputs, or --no-watch.");
     }
     try (var server =
-        fixed
+        !live
             ? SitePreviewServer.start(build(site), port)
             : SitePreviewServer.watch(
                 port,
@@ -67,7 +71,7 @@ public final class Serve extends ProjectCommands {
               "ready",
               server.baseUrl(),
               server.port(),
-              fixed ? List.of() : List.of(source.toString()));
+              live ? List.of(source.toString()) : List.of());
       events.accept(Reply.ok(started, "Serving " + started.url() + " (Ctrl+C to stop)"));
       new CountDownLatch(1).await();
       return Reply.text("Stopped");

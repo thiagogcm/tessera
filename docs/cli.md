@@ -84,7 +84,7 @@ tessera styles /forms/ --token --control-font-size
 tessera --json routes --project "/work/Another site"
 ```
 
-**Use project commands only on code you trust.** Each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
+**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
 
 To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
 
@@ -115,6 +115,25 @@ module=docs
 Supply the root with `--project` or run from it. The CLI uses the project's Maven wrapper when present and otherwise looks for Maven on PATH. It runs `package` with tests skipped for the module and its reactor dependencies, then launches a separate JVM with the CLI's JDK, the module's standard `target/classes` and Maven's runtime dependencies. Project code should leave the process running until inspection returns.
 
 Use `routes` for published paths and titles, `explain` for the expanded element tree and `styles` for authored CSS. Combine `--key`, `--token`, `--property` and `--overrides` to narrow the report. See [diagnostics](diagnostics.md#explain-a-style) for the distinction between declaration history and browser-computed values.
+
+## Work with multiple sites
+
+Use a named target when two applications share one Maven root. Each name selects its own site class, module and optional Maven profile. The default site uses unprefixed keys. Names start with a letter or digit and may also contain underscores and hyphens. This checkout adds a Web Image target.
+
+```properties
+web.site=dev.nthings.tessera.browser.example.PublishedWeb
+web.module=tessera-browser-showcase
+web.profile=wasm
+```
+
+```sh
+tessera build --target web --resolve --output target/web
+tessera routes --target web --reuse
+tessera inspect /monitor/static/ --target web --reuse --selector h1 --property font-size
+tessera --json serve --target web --reuse --port 0
+```
+
+Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
 
 ## Inspect computed CSS
 

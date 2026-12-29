@@ -9,11 +9,38 @@ import dev.nthings.tessera.visualization.BandScale;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.RollingSeries;
+import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeWindow;
 import org.junit.jupiter.api.Test;
 
 class SeriesPlotTest {
+  @Test
+  void aRetainedSelectionReadsCorrectionsAndDoesNotStickToAnEdgeAfterEviction() {
+    var data = new RollingSeries<Integer>(3, Integer::sum);
+    data.add(1, 4);
+    var pin = data.snapshot(1).at(1);
+    data.add(1, 3);
+    data.add(2, 11);
+    var count =
+        new SeriesMetric<Integer>(
+            "Calls", CssColor.srgb(0x115544), n -> n, n -> (int) n + " calls");
+    var scale = new LinearScale(0, 16);
+    var plot = new SeriesPlot<>(data.snapshot(2), scale, 90, 40);
+    var chart =
+        plot.chart("Load", CssColor.srgb(0xcccccc), java.util.List.of(), java.util.List.of())
+            .line(count);
+    var report = renderMain(chart.legend(pin), chart.layout(pin));
+    assertThat(report.element("main").text()).contains("7 calls");
+    var rolled =
+        new SeriesPlot<>(data.snapshot(4), scale, 90, 40)
+            .chart("Load", CssColor.srgb(0xcccccc), java.util.List.of(), java.util.List.of())
+            .line(count);
+    var after = renderMain(rolled.legend(pin), rolled.layout(pin));
+    assertThat(after.element("main").text()).isEqualTo("Calls");
+    assertThat(after.element("main").select("svg ~ span")).isEmpty();
+  }
+
   @Test
   void pickingUsesProjectedMidpointsEvenAcrossMissingReports() {
     var data = new RollingSeries<Integer>(5, Integer::sum);

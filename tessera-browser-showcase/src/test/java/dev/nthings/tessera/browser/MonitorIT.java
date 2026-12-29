@@ -14,26 +14,34 @@ class MonitorIT {
     session.button("Pause").click();
     session.button("Follow live").waitFor();
     var plot = page.locator("svg[aria-label='Response time']");
+    page.locator("summary").click();
+    var first = page.locator("tbody tr").last();
+    assertThat(first).isVisible();
+    var median = first.locator("td").nth(1).textContent();
+    var p95 = first.locator("td").nth(2).textContent();
     plot.press("Home");
     page.waitForFunction(
         "() => +document.querySelector('svg[role=slider]').getAttribute('aria-valuenow') < 4");
+    assertThat(session.text("p50 " + median + " ms")).isVisible();
+    assertThat(session.text("p95 " + p95 + " ms")).isVisible();
     var aligned =
         plot.evaluate(
             """
-            svg => {
+            (svg, values) => {
               document.documentElement.dir = 'rtl';
               svg.style.blockSize = '237px';
               const area = svg.getBoundingClientRect();
-              const point = svg.parentElement.querySelector('span').getBoundingClientRect();
+              const points = Array.from(svg.parentElement.querySelectorAll('span'),
+                  node => node.getBoundingClientRect());
               const axis = svg.parentElement.parentElement.lastElementChild;
               const first = axis.firstElementChild.getBoundingClientRect();
               const x = svg.getAttribute('aria-valuenow') / svg.getAttribute('aria-valuemax');
-              const value = Number(svg.getAttribute('aria-valuetext').match(/p95 ([0-9]+) ms/)[1]);
-              return Math.abs(first.left - area.left) < 1
-                && Math.abs(point.left + point.width / 2 - area.left - area.width * x) < 1
-                && Math.abs(point.top + point.height / 2 - area.top - area.height * (1 - value / 800)) < 1;
+              return Math.abs(first.left - area.left) < 1 && values.every(value =>
+                points.some(point => Math.abs(point.left + point.width / 2 - area.left - area.width * x) < 1
+                  && Math.abs(point.top + point.height / 2 - area.top - area.height * (1 - value / 800)) < 1));
             }
-            """);
+            """,
+            java.util.List.of(median, p95));
     Assertions.assertThat(aligned).isEqualTo(true);
   }
 

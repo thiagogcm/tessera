@@ -6,6 +6,7 @@ Use one snapshot and several views of it. The [checkout](../tessera-browser-show
 | --- | --- |
 | [Static HTML bars](../examples/static/example/Waterfall.java) | `just api waterfall` then `just check-example waterfall` |
 | [Brush, pick and zoom](../examples/live/example/Brush.java) | `just api brush` then `just check-example brush` |
+| [Axes, gaps and linked cursors](../examples/live/example/Monitor.java) | `just api "plot frame"` then `just check-example monitor` |
 | Real browser tests with the published images | `just wasm-verify` |
 
 Follow the [browser setup](browser-rendering.md#build-and-verify-the-showcase) to build and serve the examples. Visit `/build/` and choose **Lint**. Bundle waits for Web Image, so Lint could finish 38 seconds later without delaying release. Turn on **Critical path**. Lint leaves the timeline and stays pinned in the inspector. **Zoom to task** reveals it. Go Back to revisit the previous selection.
@@ -33,6 +34,22 @@ Keep `plot` for the lifetime of this snapshot. Its viewBox starts at zero. `plot
 - `BandScale` places ordered, unique category keys at equal intervals. Use `center` for labels and `keyAt` to pick a band. Out-of-bounds positions return empty.
 - `TimeViewport` returns new values. Assign the result of `view.pan(delta)`, `view.zoom(2, .5)`, `view.brush(first, last)` or `view.reset()`. Always paint the overview against `domain()` and detail bars against `window()`. Resizing a panel changes tick density, never the time domain.
 
+### Compose the drawing
+
+`IntervalPlot` and `SeriesPlot` share a `TimePlot` coordinate system. Use `x(time)` and `timeAt(x)` for custom layers. `range(window)` clips a selection to the plot and returns an empty optional if it misses. `rule(time)` clamps to the nearest edge, so check `plot.window().contains(time)` before drawing a pin. A series plot also has `level(value)` for a threshold and `marker(sample, value)` for a constant-size HTML overlay. The overlay follows changes in both dimensions.
+
+```java
+var frame = plot.frame(plot.window().ticks(4, n -> n + " s"), List.of());
+var surface = frame.svg("Task durations", gridColor);
+plot.range(detail).ifPresent(r -> surface.child(r.fill(selectionColor)));
+plot.bars().forEach(bar -> surface.child(bar.rect().fill(taskColor)));
+var panel = frame.layout(surface);
+```
+
+Paint layers in document order. Use a single `PlotFrame` for the SVG grid and the surrounding HTML labels. Set the font and color on `panel`. Tick values can be unevenly spaced, including when an integer domain is shorter than the requested number of divisions. Choose a lower density on narrow panels. `PlotFrame.labels(ticks)` also works over a column of HTML bars from `window.clip(row).map(TimeWindow.Mark::bar)`.
+
+For a categorical or numeric chart, construct `new PlotFrame(width, height, categories.ticks(label), scale.ticks(4, format))`. Positions increase from left to right and from bottom to top. The horizontal labels, marks and sliders keep this coordinate system inside right-to-left documents. A mark at category `key` and value `value` belongs at `width * categories.center(key)` and `height * (1 - scale.fraction(value))` in the SVG.
+
 ## Wire a live surface
 
 Keep one `TimeNavigation` per linked set of controls. Use `TimeNavigation.full(domain)` for a fixed range or pass a `SeriesView` for live data. All inputs read the current viewport when the event arrives. Commit custom navigation synchronously.
@@ -48,6 +65,8 @@ var overview = brush.bind(root, svg, navigation);
 var preview = brush.overlay().bg(accent);
 var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), navigation, n -> n + " s");
 ```
+
+The [brush example](../examples/live/example/Brush.java) shows the complete mount. When migrating an existing brush, remove the render-time viewport and setter from both bindings. Pass a labelled `TagElement` directly and place the returned `LiveElement` using `Live.compose` when a portable layout needs it.
 
 Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
 
@@ -99,11 +118,14 @@ var svg = plot.svg("Slowest request per second")
 
 Use one integer per reporting interval. Here 8 has a maximum of 240, 9 has no observation and 10 has a measured zero. A 60-tick snapshot ending at 10 spans −49 through 10 inclusive. A late observation can update a retained bucket. Older observations return false. Advancing the clock with `snapshot(now)` expires data even when the source is silent.
 
+Use `history.at(t)` to inspect a retained bucket without advancing the clock or allocating a snapshot. On a snapshot, `at(t)` requires an exact sample, `nearest(t)` can cross gaps and `latest()` handles empty series. A visible slice keeps its identity until the data or navigation changes. This lets an application reuse prepared paths and tables while moving a crosshair. Cache the portable base, copy before adding dynamic layers and keep event handlers on the live wrapper.
+
 The reducer combines values from the same tick. Choose immutable payloads and a pure function. Keep distributions or request samples if you need percentiles across buckets. Averaging p95 values gives a different statistic. If writers run on other threads, synchronize writes and snapshot capture together. Pass snapshots to the view on the UI thread.
 
 ### Connect plots and timers
 
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
-- `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line.
-- Bind one `TimeCursor` to both plots with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. It snaps to an observed time and never fabricates a value inside a gap. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
-- Use `services.visibleInterval` in a keyed effect on a stable panel. The timer refreshes immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Keep collecting observations independently of this display timer.
+- Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.
+- `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. By default a difference larger than one tick breaks the path. For observations in milliseconds, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.
+- Bind one `TimeCursor` to both plots with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking snaps to an observed time. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position, and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
+- Use `services.visibleInterval` in a keyed effect on a stable panel. The timer refreshes immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.

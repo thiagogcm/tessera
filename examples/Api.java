@@ -42,14 +42,14 @@ class Api {
           new Task(
               "Brush",
               "TimeBrush",
-              "brush brushing linked selection zoom pan picking svg viewport drag",
-              "Keep the full plot stable. Update the time window on release or with a native"
+              "brush brushing linked selection zoom pan picking svg viewport drag sliders navigation",
+              "Share a TimeNavigation across the brush and each native"
                   + " slider. See BuildDemo for linked views, history and filtering."),
           new Task(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency",
-              "Aggregate one immutable value per tick. Share a SeriesView and a TimeCursor across"
+              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines",
+              "Use a PlotFrame for axes. Share a SeriesView and a TimeCursor across"
                   + " plots. See ServiceDemo for synchronized charts and a static table."),
           new Task(
               "Waterfall",

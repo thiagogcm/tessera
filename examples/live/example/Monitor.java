@@ -2,7 +2,6 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
@@ -45,22 +44,33 @@ public class Monitor {
   private LiveContent render(BrowserRoot root) {
     var data = view.visible();
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), 800, 140);
-    var svg = plot.svg("Maximum latency per second").inlineSize(pct(100)).blockSize(px(140))
+    var frame = plot.frame(data.window().ticks(2, t -> (t - data.window().end()) + " s"),
+        plot.scale().ticks(2, n -> (int) n + " ms"));
+    var svg = frame.svg("Maximum latency per second", CssColor.srgb(0xd8e5eb))
         .child(plot.line(n -> n).stroke(CssColor.srgb(0x066e68)).strokeWidth(px(3)));
+    var active = cursor.current(data);
+    active.ifPresent(s -> svg.child(plot.rule(s.time()).stroke(CssColor.srgb(0x22485a))));
     var live = cursor.bind(root, surface, svg, plot, Monitor::describe, view::pin);
-    return LiveElement.of(div())
-        .child(live)
-        .child(div(cursor.preview(data).map(Monitor::describe).orElse("Choose a point")))
+    var panel = LiveElement.of(div())
+        .child(Live.compose(at -> frame.layout(at.place(live))))
+        .child(div(active.map(Monitor::describe).orElse("Waiting for observations")))
         .child(div(view.pinned().map(Monitor::describe).orElse("No pin")))
         .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
             .onClick(root.update(() -> {
               cursor.clear();
-              if (view.following()) view.pause();
-              else view.follow();
-            })))
-        .child(Live.effect("refresh", services ->
-            services.visibleInterval(surface, Duration.ofSeconds(1),
-                () -> refresh(System.currentTimeMillis() / 1000))));
+              if (view.following()) {
+                view.pause();
+              } else {
+                refresh(System.currentTimeMillis() / 1000);
+                view.follow();
+              }
+            })));
+    if (view.following()) {
+      panel.child(Live.effect("refresh", services ->
+          services.visibleInterval(surface, Duration.ofSeconds(1),
+              () -> refresh(System.currentTimeMillis() / 1000))));
+    }
+    return panel;
   }
 
   public BrowserRoot mount(String host) {
@@ -73,8 +83,10 @@ public class Monitor {
     monitor.observe(1, 170);
     monitor.observe(3, 95);
     monitor.refresh(3);
-    var sample = monitor.view.visible().nearest(1).orElseThrow();
+    var sample = monitor.view.visible().at(1).orElseThrow();
     assert sample.value() == 220;
+    assert monitor.view.visible().at(2).isEmpty();
+    assert monitor.cursor.current(monitor.view.visible()).orElseThrow().time() == 3;
     monitor.view.pin(sample);
     monitor.refresh(80);
     assert monitor.view.visible().samples().size() == 2;

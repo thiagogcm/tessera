@@ -19,7 +19,7 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `just check-example capture`  |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `just check-example waterfall` |
-| Pause a rolling chart and keep a selected observation          | [Monitor](live/example/Monitor.java)     | `just check-example monitor`   |
+| Add chart axes, pause a live feed and pin a sample             | [Monitor](live/example/Monitor.java)     | `just check-example monitor`   |
 | Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `just check-example brush`     |
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `just check-example metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `just check-example notice`   |

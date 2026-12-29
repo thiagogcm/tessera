@@ -9,6 +9,35 @@ import org.assertj.core.api.Assertions;
 
 class MonitorIT {
   @BothEngines
+  void markerAndLabelsTrackTheSvgInsideARightToLeftDocument(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var plot = page.locator("svg[aria-label='Response time']");
+    plot.press("Home");
+    page.waitForFunction(
+        "() => +document.querySelector('svg[role=slider]').getAttribute('aria-valuenow') < 4");
+    var aligned =
+        plot.evaluate(
+            """
+            svg => {
+              document.documentElement.dir = 'rtl';
+              svg.style.blockSize = '237px';
+              const area = svg.getBoundingClientRect();
+              const point = svg.parentElement.querySelector('span').getBoundingClientRect();
+              const axis = svg.parentElement.parentElement.lastElementChild;
+              const first = axis.firstElementChild.getBoundingClientRect();
+              const x = svg.getAttribute('aria-valuenow') / svg.getAttribute('aria-valuemax');
+              const value = Number(svg.getAttribute('aria-valuetext').match(/p95 ([0-9]+) ms/)[1]);
+              return Math.abs(first.left - area.left) < 1
+                && Math.abs(point.left + point.width / 2 - area.left - area.width * x) < 1
+                && Math.abs(point.top + point.height / 2 - area.top - area.height * (1 - value / 800)) < 1;
+            }
+            """);
+    Assertions.assertThat(aligned).isEqualTo(true);
+  }
+
+  @BothEngines
   void staticReportHasTwoGapsAndAReadableTable(Session session) {
     var page = session.open("/monitor/static/");
     assertThat(page.locator("svg[role=img]")).hasCount(2);
@@ -37,7 +66,12 @@ class MonitorIT {
     var rate = page.locator("svg[aria-label='Requests per second']");
     session.button("Follow live").waitFor();
     var through = panel.getAttribute("data-through");
+    assertThat(page.locator("tbody tr")).hasCount(0);
+    page.locator("summary").click();
+    assertThat(page.locator("tbody tr")).hasCount(58);
     var ticks = page.locator("tbody th").allTextContents().reversed();
+    page.locator("summary").click();
+    assertThat(page.locator("tbody tr")).hasCount(0);
     latency.press("Home");
     assertThat(latency)
         .hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.getFirst() + ","));
@@ -86,6 +120,8 @@ class MonitorIT {
     var page = session.open("/monitor/");
     session.button("Pause").click();
     session.button("Follow live").waitFor();
+    page.locator("summary").click();
+    assertThat(page.locator("tbody tr")).hasCount(58);
     var third = page.locator("tbody th").allTextContents().reversed().get(2);
     var plots = page.locator("svg[role=slider]");
     plots.first().focus();

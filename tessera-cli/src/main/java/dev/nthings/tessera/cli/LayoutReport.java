@@ -5,7 +5,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A single layout read for a group of matches. Preserve subpixel positions in the JSON output.
-record LayoutReport(int viewportWidth, int pageOverflowX, List<Box> boxes) {
+record LayoutReport(
+    int viewportWidth, int pageOverflowX, List<Box> boxes, @Nullable EdgeSpread edgeSpread) {
+  record EdgeSpread(int count, double left, double right, double top, double bottom) {}
+
   record Box(
       String element,
       @Nullable String label,
@@ -35,7 +38,24 @@ record LayoutReport(int viewportWidth, int pageOverflowX, List<Box> boxes) {
                   overflowX: overflowX(e), overflowY: Math.max(0, e.scrollHeight - e.clientHeight)
                 };
               });
-              return JSON.stringify({viewportWidth: root.clientWidth, pageOverflowX: overflowX(root), boxes});
+              const drawn = boxes.filter(box => box.hasBox);
+              function spread(read) {
+                let min = Infinity, max = -Infinity;
+                for (const box of drawn) {
+                  const value = read(box);
+                  min = Math.min(min, value);
+                  max = Math.max(max, value);
+                }
+                return max - min;
+              }
+              const edgeSpread = drawn.length < 2 ? null : {
+                count: drawn.length,
+                left: spread(b => b.x), right: spread(b => b.x + b.width),
+                top: spread(b => b.y), bottom: spread(b => b.y + b.height)
+              };
+              return JSON.stringify({
+                viewportWidth: root.clientWidth, pageOverflowX: overflowX(root), boxes, edgeSpread
+              });
             }
             """);
     return Catalog.JSON.fromJson((String) result, LayoutReport.class);
@@ -48,6 +68,19 @@ record LayoutReport(int viewportWidth, int pageOverflowX, List<Box> boxes) {
             .append("px, page overflow X ")
             .append(pageOverflowX)
             .append("px\n");
+    if (edgeSpread != null) {
+      out.append("  edge spread across ")
+          .append(edgeSpread.count)
+          .append(" boxes (px): left ")
+          .append(edgeSpread.left)
+          .append(", right ")
+          .append(edgeSpread.right)
+          .append(", top ")
+          .append(edgeSpread.top)
+          .append(", bottom ")
+          .append(edgeSpread.bottom)
+          .append('\n');
+    }
     for (var box : boxes) {
       out.append("  ").append(box.element);
       if (box.label != null) {

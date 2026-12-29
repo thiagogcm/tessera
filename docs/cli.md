@@ -186,6 +186,21 @@ Element overflow is the excess of scroll size over client size on each axis. A s
 can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
 Property inspection, hover and focus require exactly one match.
 
+To compare edges, select the two drawing surfaces together. On the published browser showcase run
+
+```sh
+tessera --json inspect /monitor/static/ --target web --reuse --layout \
+  --selector 'svg[aria-label="Response time"], svg[aria-label="Requests per second"]' \
+  --width 280 --width 1440
+```
+
+Read `report.edgeSpread.left` and `right` for the distance between the most widely separated
+left edges and right edges at each width. Zero on both means equal horizontal bounds.
+For a row of panels, compare `top` and `bottom`. Values retain fractional CSS pixels.
+The report counts boxes that occupy layout space, including elements with hidden visibility.
+It excludes nodes without a box and returns `null` when fewer than two boxes remain.
+The individual measurements and Java locations identify which panels differ.
+
 Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
 
 ## Agent use

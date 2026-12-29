@@ -24,7 +24,8 @@ public final class Inspect extends ProjectCommands {
   @Option(
       name = "layout",
       hasValue = false,
-      description = "Measure matched boxes and overflow in CSS pixels instead of a property")
+      description =
+          "Measure boxes, overflow and edge alignment in CSS pixels instead of a property")
   private boolean layout;
 
   @Option(name = "property", exclusiveWith = "layout", description = "CSS property or token")

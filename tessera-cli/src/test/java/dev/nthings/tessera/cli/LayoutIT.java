@@ -50,4 +50,38 @@ class LayoutIT {
     assertThat(desktop.getAsJsonArray("boxes").get(0).getAsJsonObject().get("overflowX").getAsInt())
         .isZero();
   }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void detectsAMisalignedLeftEdgeWithoutTreatingCollapsedContentAsABlockAtZero(String engine) {
+    var snapshot =
+        Compiler.forSite()
+            .inspectSite(
+                () -> {
+                  var panels =
+                      main(
+                          section().text("Latency"),
+                          section().text("Traffic").ms(px(12.5)),
+                          section().text("Legend").hidden());
+                  return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Service", panels)));
+                },
+                "/")
+            .orElseThrow();
+    var measure = new ProjectCommands.Measure("/", "section", "", List.of(390), engine, "rest", "");
+    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
+    assertThat(reply.exit()).as(reply.text()).isZero();
+    var report =
+        JsonParser.parseString(reply.json())
+            .getAsJsonObject()
+            .getAsJsonObject("data")
+            .getAsJsonArray("viewports")
+            .get(0)
+            .getAsJsonObject()
+            .getAsJsonObject("report");
+    var edges = report.getAsJsonObject("edgeSpread");
+    assertThat(edges.get("left").getAsDouble()).isEqualTo(12.5);
+    assertThat(edges.get("right").getAsDouble()).isZero();
+    assertThat(report.getAsJsonArray("boxes").get(2).getAsJsonObject().get("hasBox").getAsBoolean())
+        .isFalse();
+  }
 }

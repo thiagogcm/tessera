@@ -22,7 +22,7 @@ final class CssCollection extends CssAccess {
 
   @Override
   public @Nullable Body element(Declarations style, Uses uses) {
-    return body(style::writeBody, uses);
+    return style.isEmpty() ? null : body(style::writeBody, uses);
   }
 
   @Override

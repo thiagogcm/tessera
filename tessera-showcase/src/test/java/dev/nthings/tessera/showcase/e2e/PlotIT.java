@@ -66,6 +66,41 @@ class PlotIT {
   }
 
   @BrowserTest
+  void linkedPanelsKeepTheSameTimeEdgesWithLargeLocalizedLabels(Session session) {
+    var time = new TimeWindow(8, 14).ticks(6, h -> h + " heures UTC");
+    var scale = new LinearScale(0, 20);
+    var shortAxis = new PlotFrame(640, 80, time, scale.ticks(1, v -> (int) v + " s"));
+    var longAxis = new PlotFrame(640, 80, time, scale.ticks(1, v -> (int) v + " kbit/s"));
+    var grid = CssColor.srgb(0x667788);
+    var stack =
+        PlotFrame.stack(
+            PlotFrame.panel(h2("Durée"), shortAxis.layout(shortAxis.svg("Durée", grid))),
+            PlotFrame.panel(h2("Débit"), longAxis.layout(longAxis.svg("Débit", grid))));
+    var page = session.page();
+    page.setContent(Compiler.forPage().compile(PageDocument.of("Réseau", main(stack))).html());
+    var first = page.locator("svg").first();
+    var second = page.locator("svg").last();
+    for (String dir : List.of("ltr", "rtl")) {
+      page.locator("main").evaluate("(e,dir) => e.dir=dir", dir);
+      for (int width : List.of(280, 1280)) {
+        page.locator("main")
+            .evaluate("(e,w) => {e.style.width=w+'px';e.style.fontSize='20px'}", width);
+        var duration = first.boundingBox();
+        var volume = second.boundingBox();
+        assertThat(Math.abs(duration.x - volume.x)).isLessThan(1);
+        assertThat(Math.abs(duration.width - volume.width)).isLessThan(1);
+        var start = page.getByText("8 heures UTC").first().boundingBox();
+        var end = page.getByText("14 heures UTC").first().boundingBox();
+        assertThat(start.width).isPositive();
+        assertThat(end.width).isPositive();
+        assertThat(start.x + start.width).isLessThan(end.x);
+        assertThat(Math.abs(start.x - duration.x)).isLessThan(1);
+        assertThat(Math.abs(end.x + end.width - duration.x - duration.width)).isLessThan(1);
+      }
+    }
+  }
+
+  @BrowserTest
   void longUnitLabelsAndEndMarkersFitANarrowTimeline(Session session) {
     var window = new TimeWindow(1000, 1100);
     var task = new Interval<>("done", 1100, 1100, "Done");

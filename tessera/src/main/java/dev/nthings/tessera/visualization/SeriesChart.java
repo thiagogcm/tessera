@@ -28,7 +28,7 @@ public final class SeriesChart<T> {
   private final List<Layer<T>> traces = new ArrayList<>();
 
   private record Layer<T>(SeriesPlot<T> geometry, Trace<T> trace) {
-    Optional<Sample<T>> reading(Optional<Sample<T>> active) {
+    Optional<Sample<T>> reading(Optional<? extends Sample<?>> active) {
       return active.flatMap(sample ->
           trace.reference().isPresent()
               ? trace.reference().orElseThrow().at(sample.time())
@@ -102,9 +102,10 @@ public final class SeriesChart<T> {
     return layer(path);
   }
 
-  /// The legend can be placed in a heading, beside the plot or outside the card. With no active
+  /// Only the position of the active sample is used. It can come from [TimeSeries#align]. The
+  /// legend can be placed in a heading, beside the plot or outside the card. With no active
   /// observation it still identifies the measurements.
-  public TagElement legend(Optional<Sample<T>> active) {
+  public TagElement legend(Optional<? extends Sample<?>> active) {
     var legend = div().flex().itemsCenter().flexWrap().gap(em(.9)).tabularNums();
     for (var layer : traces) {
       var appearance = layer.trace();
@@ -123,13 +124,14 @@ public final class SeriesChart<T> {
   }
 
   /// Mark an observation on a static chart, including in the HTML fallback of a live view.
-  public TagElement layout(Optional<Sample<T>> active) {
+  public TagElement layout(Optional<? extends Sample<?>> active) {
     return layout(active, svg -> svg);
   }
 
   /// Overlay an HTML marker for each measurement. The callback receives a fresh SVG host, so adding
   /// a guide or binding a cursor to it leaves the prepared surface untouched.
-  public TagElement layout(Optional<Sample<T>> active, Function<TagElement, IntoElement> bind) {
+  public TagElement layout(
+      Optional<? extends Sample<?>> active, Function<TagElement, IntoElement> bind) {
     var svg = bind.apply(surface.copy());
     if (active.isEmpty()) {
       return frame.layout(svg);

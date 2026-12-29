@@ -72,9 +72,21 @@ var card = div(strong(chart.title()), chart.legend(active), chart.layout(active)
 
 Use `step(metric.as("Running", blue))` for values that hold between changes, as in the
 [concurrent tasks example](../examples/static/example/Waterfall.java). Share `times` between
-different panels on the same window. The surrounding HTML and each SVG scale independently.
-Axis labels and markers keep their CSS size. Choose a lower tick density when the container
-narrows and keep an equivalent table for exact readings.
+different panels on the same window. Use `PlotFrame.stack` to give them the same drawing
+edges even when the vertical labels use different units. A heading or legend can span both
+columns with `PlotFrame.panel`.
+
+```java
+var plots = PlotFrame.stack(
+    PlotFrame.panel(h2("Latency"), latency.layout(active)),
+    PlotFrame.panel(h2("Throughput"), traffic.layout(active)))
+    .rowGap(rem(1));
+```
+
+The stack also takes plain layouts. It applies CSS column subgrids to the rows you pass in.
+Give the rows equal horizontal padding. The browser sizes the shared column after text
+resizes. Horizontal axes hide interior labels as space runs out, keeping the endpoints
+anchored even when they need ellipses. Keep exact readings in the table and live labels.
 
 Assemble the chart once per visible snapshot and tick density. A cursor move needs only a
 new legend and layout. Pass the same optional sample from this series to both. An empty
@@ -101,6 +113,12 @@ plot.annotation(rollout).ifPresent(mark -> chart.layer(mark.stroke(gold)));
 chart.line(p95.as("p95", green));
 previous.ifPresent(ref -> chart.line(p95.as("Previous p95", violet).against(ref)));
 ```
+
+Pass `current.align(previous)` to the cursor and iterate its samples for the table. The outer
+time is the displayed coordinate. Each row has `current()` and `reference()` with the original
+reports, including their timestamps. An offset with only an earlier report is still reachable.
+An offset missing from both sides contributes no row. Feed the same active row to
+`chart.legend` and `chart.layout`. The reference marker can then appear by itself.
 
 - `previous` returns empty when part of the earlier window has expired. Inside retention, check
   the actual sample count. Show coverage for each period and withhold totals-based changes when
@@ -376,17 +394,53 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 
 ### Connect plots and timers
 
+For a browser panel that pulls its data, keep one [LiveSeries](../tessera-browser/src/main/java/dev/nthings/tessera/browser/LiveSeries.java) for the lifetime of the panel. Its source returns an immutable snapshot on the UI thread. Record observations independently, including while the reader inspects an older interval.
+
+```java
+// Set up once. Each timestamp unit in this history is one second.
+var live = new LiveSeries<>(1, () -> history.snapshot(System.currentTimeMillis() / 1000));
+var view = live.view();
+var cursor = live.cursor();
+
+// During render, use view.visible() and the shared cursor for all the plots and rows.
+panel.child(live.watch("feed", panelRef, Duration.ofSeconds(1), brush::dragging));
+panel.child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
+    .onClick(root.update(live::toggle)));
+```
+
+Bind `panelRef` to a stable element. Omit the last argument if there is no brush. The effect reads the source on entry and on each visible tick. Holding the brush skips reads. Moving the plot cursor with the arrows, Home or End pauses the display so the chosen report cannot expire between keys. Focusing a sample row, navigating the viewport or calling `view.pause()` also removes the timer. Hovering or tabbing onto a plot keeps the feed running. Resuming reads the current window immediately, clears the cursor and keeps application pins separate. The step describes timestamps and the period controls how often the display checks for a change. Keep the same key while those dependencies stay the same.
+
+For pushed snapshots, use [SeriesView](../tessera/src/main/java/dev/nthings/tessera/visualization/SeriesView.java) directly.
+
 - For regular reports, create the view with `data.regular(1000).view()` when each second spans 1000 timestamp units. Brush, zoom, pan and native range inputs then snap to the same reporting grid as the heatmap. Missing reports still occupy their positions. Each new snapshot must follow that cadence. Use `TimeViewport.full(domain)` for an unrestricted integer timeline.
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
 - Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.
 - `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. By default a difference larger than one tick breaks the path. For observations in milliseconds, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.
 - Link both plots with one `TimeCursor` with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position. Tab carries it between plots, arrow keys resume there and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
-- Use `services.visibleInterval` in a keyed effect on a stable panel. The timer refreshes immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.
+- Use `services.pollVisible` in a keyed effect on a stable panel. Return `view.update(snapshot)` to request a render only when the displayed snapshot changes. The timer polls immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.
 
 ### Link a table and an anchored reading
 
-Keep a shared `TimeCursor` for the whole dashboard. A table control can move the keyboard
-position with `cursor.seek(sample.time())` inside a root update. Move focus separately with
+Use a shared `TimeCursor` across a chart and a native table. Inside `Live.compose`, create
+one group per table and register buttons in reading order. Each button uses a distinct time.
+
+```java
+var rows = cursor.rows(root);
+var body = tbody();
+for (var sample : data.samples().reversed()) {
+  var open = button(clock(sample.time())).ariaLabel("Inspect " + describe(sample));
+  var control = rows.button(sample.time(), open, () -> inspect(sample));
+  body.child(tr(th(at.place(control)).attr("scope", "row"), td(rate.reading(sample.value()))));
+}
+return table(caption("Reports, newest first"), body);
+```
+
+Tab enters at the current time or the newest visible report. Up and Down follow the displayed
+order, Home and End reach the first and last buttons, and Enter or Space activates a button.
+The application chooses when to pause the feed. Reuse the composed table while the snapshot
+and row actions are unchanged. Rebuild the group when filtering or sorting changes its rows.
+
+For independent controls use `cursor.seek(sample.time())` inside a root update. Move focus separately with
 `root.services().focus(surface)` when the control promises to take the user to a plot. Moving
 or clearing the cursor leaves the application’s saved pin alone. Save the observation and active filters together, and call `view.pause()` on selection. Use `cursor.position(series)`
 for the tab stop and any actionable controls. It follows the latest report until focus or activation. Click, touch and Enter commit the time before invoking the selector. The slider exposes this navigation target even during hover. A pointer can change `cursor.preview(series)`

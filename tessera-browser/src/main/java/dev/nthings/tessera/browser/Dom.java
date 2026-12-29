@@ -484,6 +484,53 @@ final class Dom {
           """)
   static native JSObject listenFragment(Runnable changed);
 
+  // The entry we leave owns the return link. A fragment alone cannot distinguish two
+  // visits or different links to the same task. Do not keep detached controls alive.
+  @JS.Coerce
+  @JS(
+      args = {"region"},
+      value =
+          """
+          const nav = window.navigation;
+          if (!nav) return () => {};
+          const doc = region.ownerDocument;
+          const origins = new WeakMap();
+          let frame;
+          const change = event => {
+            cancelAnimationFrame(frame);
+            const here = nav.currentEntry;
+            const from = event.from;
+            if (!here?.url || !from?.url || !from.sameDocument || here.url === from.url ||
+                here.url.split('#')[0] !== from.url.split('#')[0]) return;
+
+            if (event.navigationType === 'push') {
+              const link = doc.activeElement;
+              if (region.contains(link) && link.matches('a[href]') && link.href === here.url) {
+                origins.set(from, {node: new WeakRef(link), href: link.href});
+              }
+            } else if (event.navigationType === 'traverse' && here.index < from.index) {
+              const origin = origins.get(here);
+              if (!origin) return;
+              const leaving = doc.activeElement;
+              frame = requestAnimationFrame(() => {
+                const link = origin.node.deref();
+                if (!link || nav.currentEntry !== here || !region.contains(link) || link.href !== origin.href) return;
+                const active = doc.activeElement;
+                if (active === doc.body || active === doc.documentElement ||
+                    (active === leaving && region.contains(active) && active.matches('a[href]'))) {
+                  link.focus({preventScroll: true});
+                }
+              });
+            }
+          };
+          nav.addEventListener('currententrychange', change);
+          return () => {
+            cancelAnimationFrame(frame);
+            nav.removeEventListener('currententrychange', change);
+          };
+          """)
+  static native JSObject restoreFragmentFocus(JSObject region);
+
   /// Dispatches an `input` event on `node`, as the browser does after an edit.
   @JS(
       args = {"node"},

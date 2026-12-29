@@ -24,6 +24,7 @@ import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
@@ -51,13 +52,13 @@ final class ServiceDemo {
   static IntoElement fallback() {
     var demo = new ServiceDemo();
     var data = demo.view.visible();
-    var latest = data.latest().orElseThrow();
+    var latest = data.latest();
     var chart = new ServiceChart(data, 2);
     return demo.panel()
         .child(demo.title("Recorded minute"))
-        .child(readout(latest))
-        .child(chart.latency.render(latest, demo.view.pinned(), svg -> svg))
-        .child(chart.traffic.render(latest, demo.view.pinned(), svg -> svg))
+        .child(readout(latest.orElseThrow()))
+        .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
+        .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
         .child(inspection(chart.peak, "Peak p95"))
         .child(note())
         .child(chart.observations(true));
@@ -73,7 +74,7 @@ final class ServiceDemo {
   private LiveContent render(LiveContext context) {
     var root = context.root();
     var data = view.visible();
-    var active = cursor.current(data).orElseThrow();
+    var active = cursor.current(data);
     var chart = chart(data);
     var pinned = view.pinned();
     var inspected = pinned.orElse(chart.peak);
@@ -91,9 +92,10 @@ final class ServiceDemo {
                                         cursor.clear();
                                         run.run();
                                       })));
-                  BiFunction<Panel, ElementRef, IntoElement> interactive =
+                  BiFunction<SeriesChart<Report>, ElementRef, IntoElement> interactive =
                       (panel, surface) ->
-                          panel.render(
+                          card(
+                              panel,
                               active,
                               pinned,
                               svg ->
@@ -126,7 +128,7 @@ final class ServiceDemo {
                   return fragment(
                       header,
                       navigation(action),
-                      readout(active),
+                      readout(active.orElseThrow()),
                       interactive.apply(chart.latency, latency),
                       interactive.apply(chart.traffic, requests),
                       detail,
@@ -291,7 +293,7 @@ final class ServiceDemo {
 
   private static TagElement note() {
     return small(
-            text("Gaps mark missing reports. The shaded band runs from the median to "),
+            text("Gaps mark missing reports. The dashed line is the median. The band extends to "),
             span("p95")
                 .underline()
                 .tabIndex(0)

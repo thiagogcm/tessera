@@ -7,7 +7,9 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.SvgPath;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Transform;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +37,13 @@ public record SeriesPlot<T>(
   @Override
   public TimeWindow window() {
     return series.window();
+  }
+
+  /// Compose this snapshot with axes, grid, legend and markers. Share the horizontal ticks between
+  /// plots of the same time window.
+  public SeriesChart<T> chart(
+      String title, CssColor grid, List<Tick<Long>> horizontal, List<Tick<Double>> vertical) {
+    return new SeriesChart<>(this, frame(horizontal, vertical), title, grid);
   }
 
   /// A horizontal reference line at a value on the measurement scale.

@@ -50,6 +50,39 @@ Paint layers in document order. Use a single `PlotFrame` for the SVG grid and th
 
 For a categorical or numeric chart, construct `new PlotFrame(width, height, categories.ticks(label), scale.ticks(4, format))`. Positions increase from left to right and from bottom to top. The horizontal labels, marks and sliders keep this coordinate system inside right-to-left documents. A mark at category `key` and value `value` belongs at `width * categories.center(key)` and `height * (1 - scale.fraction(value))` in the SVG.
 
+### Share a series definition
+
+Give each measurement its label, stroke, value and unit formatter once. A `SeriesMetric<T>` is
+also a `ToDoubleFunction<T>`, so a shaded band, legend and marker can all use the same readings.
+
+```java
+record Report(int median, int p95) {}
+var median = new SeriesMetric<Report>("p50", blue, Report::median, n -> (int) n + " ms");
+var p95 = new SeriesMetric<Report>("p95", green, Report::p95, n -> (int) n + " ms");
+var plot = new SeriesPlot<>(data, new LinearScale(0, 800), 960, 180);
+var times = data.window().ticks(4, t -> t + " s");
+var chart = plot.chart("Response time", grid, times, plot.scale().ticks(4, v -> (int) v + " ms"))
+    .layer(plot.band(median, p95).fill(green).opacity(.18))
+    .line(median)
+    .line(p95, path -> path.strokeWidth(px(3)));
+var active = data.latest();
+var card = div(strong(chart.title()), chart.legend(active), chart.layout(active));
+```
+
+Use `step(metric)` for values that hold between changes, as in the
+[concurrent tasks example](../examples/static/example/Waterfall.java). Share `times` between
+different panels on the same window. The surrounding HTML and each SVG scale independently.
+Axis labels and markers keep their CSS size. Choose a lower tick density when the container
+narrows and keep an equivalent table for exact readings.
+
+Assemble the chart once per visible snapshot and tick density. A cursor move needs only a
+new legend and layout. Pass the same optional sample from this series to both. An empty
+selection shows just the metric names and no markers. A retained selection outside the displayed
+series or on a missing tick also hides the markers. Corrections at the selected timestamp use
+the displayed values. Use `chart.layout(active, svg -> …)`
+to add a guide to the fresh SVG host or attach the [live cursor](../examples/live/example/Monitor.java).
+The underlying paths remain shared. Use `layer` for additional SVG elements in paint order.
+
 ## Wire a live surface
 
 Keep one `TimeNavigation` per linked set of controls. Use `TimeNavigation.full(domain)` for a fixed range or pass a `SeriesView` for live data. All inputs read the current viewport when the event arrives. Commit custom navigation synchronously.
@@ -94,7 +127,7 @@ The [build graph](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/
 
 ## Follow a live service
 
-Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) simulates one batch of requests per second. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The shaded region shows the interval between the median and p95. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
+Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) simulates one batch of requests per second. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The dashed line is the median and the solid line is p95. The shaded region spans the two. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
 
 1. Choose **Pin peak** to inspect the second with the highest p95. The pin includes the slowest request in that second.
 2. Select **15 s** to zoom both plots. Use **Earlier** and **Later** to pan. A pin outside the window remains in the inspector.

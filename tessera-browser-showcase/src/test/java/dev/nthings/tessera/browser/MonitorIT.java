@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
@@ -13,6 +14,80 @@ import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 
 class MonitorIT {
+  @BothEngines
+  void movingFromTheHeatmapToTheCountKeepsTheSelectedRequests(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Compare spike").click();
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    var plot = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    plot.evaluate("el => el.scrollIntoView({block:'center'})");
+    var box = Objects.requireNonNull(plot.boundingBox());
+    page.mouse().click(box.x + box.width / 2, box.y + 11);
+    var count = session.button("Inspect ≥700 ms at 00:38, 4 requests");
+    count.hover();
+    count.click();
+    assertThat(session.role(AriaRole.COMBOBOX, "Checkout, slowest first").locator("option"))
+        .hasCount(4);
+    assertThat(session.role(AriaRole.DIALOG, "Checkout details")).containsText("C38-108");
+    page.keyboard().press("Escape");
+    assertThat(count).isFocused();
+  }
+
+  @BothEngines
+  void tappingASecondCommitsWithoutHover(Session session) {
+    var browser = session.page().context().browser();
+    try (var page = browser.newPage(new Browser.NewPageOptions().setHasTouch(true))) {
+      page.navigate(session.url("/monitor/"));
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Compare spike")).tap();
+      assertThat(page.getByLabel("Start", new Page.GetByLabelOptions().setExact(true)))
+          .hasAttribute("aria-valuetext", "00:33");
+      var heat =
+          page.getByRole(
+              AriaRole.SLIDER,
+              new Page.GetByRoleOptions().setName("Requests by second and latency"));
+      heat.tap();
+      page.getByRole(
+              AriaRole.BUTTON,
+              new Page.GetByRoleOptions().setName("Inspect ≥700 ms at 00:38, 4 requests"))
+          .tap();
+      assertThat(page.getByRole(AriaRole.DIALOG)).containsText("C38-108");
+    }
+  }
+
+  @BothEngines
+  void replacingABandAnnouncesTheResultAndKeepsOtherFilters(Session session) {
+    session.open("/monitor/");
+    session.button("Compare spike").click();
+    var totals = session.role(AriaRole.GROUP, "Selected interval");
+    var latency = session.role(AriaRole.COMBOBOX, "Latency band");
+    latency.selectOption("≥700 ms");
+    assertThat(totals).containsText("4 requests");
+    session.button("Filter <100 ms, 0 selected. Show 496 requests").click();
+    assertThat(totals).containsText("496 requests · 2 errors");
+    session.role(AriaRole.COMBOBOX, "Error category").selectOption("Timeout");
+    session.button("Filter ≥700 ms, 0 selected. Show 4 requests").click();
+    assertThat(totals).containsText("4 requests · 4 errors");
+  }
+
+  @BothEngines
+  void aRetainedSecondKeepsItsAnnotationAtTheEdge(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Compare spike").click();
+    page.locator("summary").click();
+    var start = session.field("Start");
+    var end = session.field("End");
+    assertThat(start).hasAttribute("aria-valuetext", "00:33");
+    start.press("ArrowLeft");
+    assertThat(start).hasAttribute("aria-valuetext", "00:32");
+    end.fill("0");
+    assertThat(end).hasAttribute("aria-valuetext", "00:33");
+    var rows = page.locator("details tbody tr");
+    assertThat(rows.first()).containsText("Latency spike");
+    assertThat(rows.last()).not().containsText("Latency spike");
+    end.press("ArrowRight");
+    assertThat(rows.nth(1)).containsText("Latency spike");
+  }
+
   @BothEngines
   void aKeyboardReadingStaysAtTheSameSecondAcrossPlotsAndLayoutChanges(Session session) {
     var page = session.open("/monitor/");

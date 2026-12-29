@@ -52,7 +52,7 @@ final class ServiceSamples {
       return details;
     }
     var data = chart.traffic.plot().series();
-    long time = cursor.position(data).or(data::latest).map(Sample::time).orElse(0L);
+    long time = cursor.position(data).map(Sample::time).orElse(0L);
     if (rows == null || rendered != chart || entryTime != time) {
       rendered = chart;
       entryTime = time;

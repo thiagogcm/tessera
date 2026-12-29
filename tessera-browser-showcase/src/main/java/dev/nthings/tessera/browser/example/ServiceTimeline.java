@@ -42,7 +42,8 @@ final class ServiceTimeline {
               rollout,
               new Note("Checkout rollout", "Deployment log")));
     }
-    events.removeIf(event -> window.clip(event).isEmpty());
+    // A span touching an edge has no painted area, but the endpoint is a reported second.
+    events.removeIf(event -> event.end() < window.start() || event.start() > window.end());
   }
 
   static Optional<TimeWindow> comparableSpike(TimeWindow domain) {
@@ -67,6 +68,7 @@ final class ServiceTimeline {
     var layer = el(SvgTag.G).pointerEventsNone();
     for (var event : events) {
       plot.annotation(event)
+          .or(() -> Optional.of(plot.rule(Math.max(event.start(), plot.window().start()))))
           .ifPresent(mark -> {
             if (event.duration() == 0) {
               mark.stroke(GOLD).strokeWidth(px(2)).strokeDashes(9, 3);

@@ -89,7 +89,12 @@ final class ServiceDemo {
         .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
         .child(
             chart.distribution.panel(
-                latest, demo.view.pinned(), svg -> svg, (_, value) -> value, (_, bar) -> bar))
+                latest,
+                latest,
+                demo.view.pinned(),
+                svg -> svg,
+                (_, value) -> value,
+                (_, bar) -> bar))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
         .child(strong("Latency spike compared with the preceding 11 seconds"))
@@ -112,6 +117,7 @@ final class ServiceDemo {
     var root = context.root();
     var data = filters.visible();
     var active = cursor.current(data);
+    var position = cursor.position(data);
     var chart = chart(data);
     String hint = active.map(ServiceChart::hint).orElse("");
     var pinned = view.pinned().filter(_ -> filters.sameFilters());
@@ -159,6 +165,7 @@ final class ServiceDemo {
                       interactive.apply(chart.traffic, requests),
                       chart.distribution.panel(
                           active,
+                          position,
                           pinned,
                           svg ->
                               plot(
@@ -176,7 +183,7 @@ final class ServiceDemo {
                             if (bucket.count() == 0) {
                               return value;
                             }
-                            var report = active.orElseThrow();
+                            var report = position.orElseThrow();
                             var band = bucket.label() + " ms";
                             var name =
                                 "Inspect "
@@ -200,7 +207,7 @@ final class ServiceDemo {
                           (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
                       small(
-                              "Arrows inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Choose a count under the time to inspect a band.")
+                              "Arrows inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
                           .textColor(DIM),
                       note(),
                       filters.checkouts(

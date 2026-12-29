@@ -592,6 +592,9 @@ class MonitorIT {
     var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
     var latest = rows.first().innerText().split("\\s+");
+    var history = session.role(AriaRole.REGION, "Sample history");
+    var offset = history.evaluate("el => { el.scrollTop = 180; return el.scrollTop }");
+    Assertions.assertThat(((Number) offset).intValue()).isPositive();
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
     heat.press("Home");
     var latency = session.role(AriaRole.SLIDER, "Response time");
@@ -605,6 +608,8 @@ class MonitorIT {
     var counts = session.role(AriaRole.GROUP, "Requests at " + latest[0]).locator("dd");
     assertThat(counts.last()).hasText(latest[6]);
     assertThat(counts.first()).hasText(latest[6 + counts.count() - 1]);
+    assertThat(heat).isFocused();
+    Assertions.assertThat(history.evaluate("el => el.scrollTop")).isEqualTo(offset);
     heat.press("Enter");
     assertThat(page.locator(".inspection")).containsText("Pinned   /   " + latest[0]);
   }

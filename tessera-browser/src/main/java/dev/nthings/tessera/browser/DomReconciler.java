@@ -212,8 +212,20 @@ final class DomReconciler {
       List<Mounted> previous,
       List<LinkedNode<LiveBehavior>> next,
       @Nullable JSObject end) {
-    if (previous.isEmpty() && next.isEmpty()) {
-      return List.of();
+    if (sameOrder(previous, next)) {
+      // A cursor move can change values and handlers without moving any row. Keep the mounted
+      // list and patch in document order, including controls, widgets and effects.
+      for (int i = 0; i < next.size(); i++) {
+        patch(parent, previous.get(i), next.get(i));
+      }
+      return previous;
+    }
+    if (previous.isEmpty()) {
+      var created = new ArrayList<Mounted>(next.size());
+      for (var child : next) {
+        created.add(create(parent, child, end));
+      }
+      return created;
     }
     var plan =
         SiblingPlan.of(previous, instance -> instance.identity, next, DomReconciler::identity);
@@ -244,6 +256,20 @@ final class DomReconciler {
       }
     }
     return result;
+  }
+
+  /// Equal positions match even for repeated unkeyed tags: each takes the earliest unused sibling
+  /// of its kind. Check the entire list before patching, so a mismatch needs no rollback.
+  private static boolean sameOrder(List<Mounted> previous, List<LinkedNode<LiveBehavior>> next) {
+    if (previous.size() != next.size()) {
+      return false;
+    }
+    for (int i = 0; i < next.size(); i++) {
+      if (!previous.get(i).identity.equals(identity(next.get(i)))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// The first node of previous sibling `slot`, or `end` for [SiblingPlan#END].
@@ -335,11 +361,17 @@ final class DomReconciler {
     if (LiveBehavior.widget(tag) != null || instance.widget != null) {
       widgets.add(instance);
     }
-    // Read before the patch can change it.
-    queueControl(
-        instance, tag, keepsState(previous, tag, defaults) ? Dom.captureControl(node) : null);
-    attributes(node, previous.attributes(), tag.attributes(), defaults);
-    liveProperties(node, previous.liveProperties(), tag.liveProperties());
+    if (isFormControl(tag)) {
+      // Read before the patch can change it.
+      queueControl(
+          instance, tag, keepsState(previous, tag, defaults) ? Dom.captureControl(node) : null);
+    }
+    if (!previous.attributes().isEmpty() || !tag.attributes().isEmpty()) {
+      attributes(node, previous.attributes(), tag.attributes(), defaults);
+    }
+    if (!previous.liveProperties().isEmpty() || !tag.liveProperties().isEmpty()) {
+      liveProperties(node, previous.liveProperties(), tag.liveProperties());
+    }
     events(instance, LiveBehavior.bindings(tag).events());
     // The children of a textarea with a typed default are its reset baseline, which stays in place.
     if (!defaults.text()) {

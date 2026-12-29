@@ -269,25 +269,26 @@ same view, so no panel has to forward events to another. The full domain keeps i
 while the selected interval changes.
 
 ```java
-// Create once per host. A tap centers 15 one-second buckets.
-var brush = TimeBrush.svg(width, (_, point) -> {
-  var current = view.viewport();
-  long second = current.domain().timeAt(point.x() / width);
-  view.navigate(current.centered(second, 14));
+// Keep one component for the lifetime of this panel.
+var overview = new SeriesOverview<>(view, 15, accent, series -> {
+  var full = new SeriesPlot<>(series, scale, width, 64);
+  return full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
+      .line(p95.as("p95", green));
 });
 
-// During rendering, use the same width as the brush.
-var full = new SeriesPlot<>(view.overview().series(), scale, width, 64);
-var chart = full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
-    .line(p95.as("p95", green));
-var overview = brush.overview(root, chart, view, accent);
+// During rendering
+panel.child(overview).child(live.watch("feed", host, period, overview::dragging));
 var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, format);
 var end = TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, format);
 var reports = view.visible().series().samples();
 ```
 
-Cache the overview by snapshot identity and detail geometry by visible slice. Horizontal axes use CSS container queries to thin labels as the plot shrinks, without changing the scale or the positions of grid lines.
-Keep recording as usual. Defer a rolling display refresh while `brush.dragging()` is true so
+The component prepares the chart once per displayed snapshot. A tap opens 15 buckets,
+including gaps and both endpoints. A second tap moves the selection without changing its
+length. A 15-bucket preset on a one-second grid spans 14 seconds, even when the timestamps
+are in milliseconds. Use `viewport.centeredBuckets(time, 15)` for the same operation outside
+the overview. Keep a stable SVG width in user units and cache detail geometry by visible slice. Horizontal axes use CSS container queries to thin labels as the plot shrinks, without changing the scale or the positions of grid lines.
+Keep recording as usual. Defer a rolling display refresh while `overview.dragging()` is true so
 the overview still describes the same time interval when the pointer is released. A cancelled
 gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
 shows the controls and refresh loop together.

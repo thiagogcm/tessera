@@ -32,6 +32,10 @@ class SeriesViewTest {
             view.update(
                 new TimeSeries<>(series.series().window(), List.of(new Sample<>(t + 42, 5)))));
     assertThat(view.visible()).isEqualTo(series);
+    // A short preset near the right edge includes the missing second, even in epoch milliseconds.
+    view.navigate(view.viewport().centeredBuckets(t + 5000, 4));
+    assertThat(view.visible().series().window()).isEqualTo(new TimeWindow(t + 2000, t + 5000));
+    assertThat(view.visible().series().samples()).hasSize(3);
   }
 
   @Test
@@ -95,7 +99,7 @@ class SeriesViewTest {
     history.add(25, 2);
     var view = history.snapshot(59).regular(1).view();
     TimeNavigation controls = view;
-    controls.navigate(controls.viewport().centered(25, 14));
+    controls.navigate(controls.viewport().centeredBuckets(25, 15));
     var rendered = view.visible().series();
     assertThat(rendered.window()).isEqualTo(new TimeWindow(18, 32));
     assertThat(rendered.samples()).hasSize(1);

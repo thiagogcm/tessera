@@ -19,8 +19,9 @@ record Example(String example, String type, String words, String guidance) {
               "Monitor",
               "RollingSeries",
               "monitor live dashboard streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
-              "Use LiveSeries(step, source) for a rolling display. Place live.watch on a"
-                  + " visible panel and bind live::toggle to pause or resume. Use 1000 for"
+              "Use LiveSeries(step, source) for a rolling display. Give SeriesOverview the"
+                  + " same view and a tap preset in buckets. Pass overview::dragging to live.watch"
+                  + " and bind live::toggle to pause or resume. Use 1000 for"
                   + " one-second reports timestamped in milliseconds. Share live.cursor() across plots."
                   + " TimeCursor.seek(time) sets the keyboard target in the series time units"
                   + " without moving focus or pinning. Use cursor.link for an anchored tooltip"

@@ -6,6 +6,10 @@ A browser root renders `LiveContent`: portable `IntoElement` content plus live h
 
 Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
+## Preview and inspect the Web Image showcase
+
+From the repository root, run `tessera build --target web --resolve --output target/web`. Start a loopback preview with `tessera serve --target web --reuse` and visit `/monitor/` and `/monitor/static/`. For a fresh build after edits, omit `--reuse`. See [multiple CLI sites](cli.md#work-with-multiple-sites) for profile selection and browser inspection.
+
 ## Build and verify the showcase
 
 The `wasm` profile requires:
@@ -13,20 +17,26 @@ The `wasm` profile requires:
 - **Oracle GraalVM 25.6.5.1** on `JAVA_HOME`, matching the `webimage-preview` SDK pinned in [tessera-browser/pom.xml](../tessera-browser/pom.xml).
 - Native Image build prerequisites for your platform.
 - **Binaryen 119 or later** on `PATH`.
-- Playwright browsers installed once via `just browsers`.
+- Playwright browsers installed once via `tessera browsers install`.
 
-The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` recipes to build and verify:
+The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` profile for the browser showcase.
 
 ```sh
 # Build both showcase entries and publish the site under tessera-browser-showcase/target/published-web
-just wasm
+./mvnw -Pwasm -pl tessera-browser-showcase -am package -DskipTests
 
 # Serve the published files locally (note: jwebserver does not send CSP headers)
 jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 
 # Build, publish, and verify real Wasm images with full CSP headers in Chromium and Firefox
-just wasm-verify
+./mvnw -Pwasm -pl tessera-browser-showcase -am verify
 ```
+
+### Explore a build
+
+Open `/build/` for a dependency graph, an overview and a filtered timeline. `/build/static/`
+keeps all seven task details and their links available without starting Java.
+Try `tessera api brush` and [Linked visualizations](visualizations.md) for the shared API.
 
 ### Explore a checkout trace
 
@@ -35,12 +45,12 @@ or `/waterfall/compare/` for two independent time windows on the same request. T
 one span on the page. The service links count calls in the whole trace by crossing service
 boundaries. Child spans overlap their parents, so durations do not add up to the request time.
 
-Start with `just api waterfall` for a portable build-task example. In the
+Start with `tessera api waterfall` for a portable build-task example. In the
 [checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
 reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
-[RangeBrush](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/RangeBrush.java)
+[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
 integer endpoints with the keyboard.

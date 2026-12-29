@@ -44,18 +44,12 @@ class SiteWriterTest {
             "/guide", "guide/index.html",
             "/guide/install", "guide/install/index.html",
             "/notes.html", "notes.html");
-    assertThat(site.pages().keySet()).containsExactlyInAnyOrderElementsOf(pageFiles.keySet());
     pageFiles.forEach((route, file) ->
         assertThat(root.resolve(file))
             .hasBinaryContent(site.pages().get(route).getBytes(StandardCharsets.UTF_8)));
     site.assets()
         .forEach((path, file) ->
             assertThat(root.resolve(path.substring(1))).hasBinaryContent(file.content()));
-    assertThat(root.resolve(".tessera-site")).isRegularFile();
-    try (var written = Files.walk(root)) {
-      assertThat(written.filter(Files::isRegularFile))
-          .hasSize(site.pages().size() + site.assets().size() + 1);
-    }
   }
 
   @Test

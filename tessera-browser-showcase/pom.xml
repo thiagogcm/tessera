@@ -82,7 +82,6 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <!-- Shared native-image invocation; each entry point appends its output and class. -->
                 <configuration>
-                    <skip>false</skip>
                     <workingDirectory>${project.build.directory}</workingDirectory>
                     <executable>${java.home}/bin/native-image</executable>
                     <arguments>

@@ -14,35 +14,6 @@ import org.junit.jupiter.api.DisplayName;
 class BrowserServicesIT {
 
   @BothEngines
-  @DisplayName("a value a frame callback advances renders within that frame")
-  void frameCallbacksRenderInTheirFrame(Session session) {
-    var page = session.page();
-    // Counts the animation frame callbacks during which the meter's rendered width changes.
-    page.addInitScript(
-        """
-        const request = window.requestAnimationFrame.bind(window);
-        const width = () => {
-          const meter = document.querySelector('[aria-label="Upload progress"]');
-          return meter ? getComputedStyle(meter).inlineSize : null;
-        };
-        globalThis.meterFrames = 0;
-        window.requestAnimationFrame = callback => request(time => {
-          const before = width();
-          try {
-            callback(time);
-          } finally {
-            if (width() !== before) globalThis.meterFrames++;
-          }
-        });
-        """);
-    session.open("/");
-    session.button("Animate progress").click();
-    assertThat(session.role(AriaRole.PROGRESSBAR, "Upload progress"))
-        .hasCSS("inline-size", "120px");
-    Assertions.assertThat(page.evaluate("globalThis.meterFrames")).isEqualTo(120);
-  }
-
-  @BothEngines
   @DisplayName("text requests deliver their body and report HTTP failures by status")
   void textRequestsComplete(Session session) {
     session.open("/services/");
@@ -71,7 +42,8 @@ class BrowserServicesIT {
   void selectionsSurviveUpdates(Session session) {
     session.open("/services/");
     session.button("Select first word").click();
-    session.button("Re-render services").click();
+    session.button("Load greeting").click();
+    assertThat(status(session)).hasText("Loaded: hello from tessera");
     session.button("Read selection").click();
     assertThat(status(session)).hasText("selection 0-5");
   }
@@ -121,11 +93,8 @@ class BrowserServicesIT {
     var opener = session.button("Open services dialog");
     opener.click();
     var dialog = session.dialog("Services dialog");
-    assertThat(dialog).isVisible();
-    var renders = dialog.getByText("Renders:").textContent();
-    session.button("Re-render inside dialog").click();
-    assertThat(dialog.getByText("Renders:")).not().hasText(renders);
-    assertThat(dialog).isVisible();
+    session.button("Show details").click();
+    assertThat(dialog).containsText("Settings apply to this session.");
 
     session.button("Close services dialog").click();
     assertThat(dialog).isHidden();
@@ -137,7 +106,7 @@ class BrowserServicesIT {
   void focusReturnsToARecreatedOpener(Session session) {
     session.open("/services/");
     session.button("Open services dialog").click();
-    session.button("Close and replace opener").click();
+    session.button("Save settings").click();
     assertThat(session.dialog("Services dialog")).isHidden();
     assertThat(session.button("Open services dialog")).isFocused();
   }
@@ -155,7 +124,8 @@ class BrowserServicesIT {
     assertThat(status).hasText("playing");
     page.waitForFunction("document.querySelector('audio').currentTime > 0");
 
-    session.button("Re-render services").click();
+    session.button("Load greeting").click();
+    assertThat(status(session)).hasText("Loaded: hello from tessera");
     assertThat(menu).isVisible();
     session.button("Read media").click();
     assertThat(status).hasText("media paused=false advanced=true");
@@ -179,13 +149,6 @@ class BrowserServicesIT {
     assertThat(reminder).isVisible();
     page.keyboard().press("Escape");
     assertThat(reminder).isHidden();
-
-    // A reference from an earlier render no longer resolves: reported, and nothing opens.
-    session.button("Remind me through a stale reference").click();
-    page.clock().runFor(5_000);
-    session.awaitError("not bound");
-    assertThat(session.dialog("Stale later")).isHidden();
-    Assertions.assertThat(session.errors()).hasSize(1);
   }
 
   private static Locator status(Session session) {

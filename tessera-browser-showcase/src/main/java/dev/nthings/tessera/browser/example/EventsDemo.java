@@ -1,10 +1,8 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.EventOption;
 import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
@@ -12,10 +10,8 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.SvgTag;
-import dev.nthings.tessera.css.CustomProperty;
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
 /// Native event handling: a capture-phase guard on a toolbar, synchronous default prevention,
 /// keyboard data that skips input method composition and a one-shot listener, each reported in a
@@ -26,19 +22,6 @@ final class EventsDemo {
   private boolean rearming;
   private boolean claimed;
   private final ElementRef plot = ElementRef.scoped("plot");
-
-  private BrowserServices.@Nullable PreviewFrame pending;
-
-  private BrowserServices.PreviewFrame preview(BrowserServices services) {
-    if (pending == null) {
-      pending = services.previewFrame();
-    }
-    return pending;
-  }
-
-  private int renders;
-  private int paints;
-  private long width;
 
   private int rewards;
 
@@ -87,10 +70,6 @@ final class EventsDemo {
                     .attr("height", "50")
                     .attr("fill", "teal"));
     var services = root.services();
-
-    var preview = preview(services);
-    var sample = CustomProperty.named("sample");
-    var count = CustomProperty.named("paints");
 
     var entries = Elements.ol().ariaLabel("Event log");
     log.forEach(entry -> entries.child(Elements.li(entry)));
@@ -155,25 +134,7 @@ final class EventsDemo {
                     e -> log(root, e.deltaY() + " " + e.deltaMode()),
                     EventOption.PASSIVE))
         .child(
-            LiveElement.of(
-                    surface
-                        .attr("data-render", Integer.toString(++renders))
-                        .attr("data-width", Long.toString(width)))
-                .on(
-                    Events.POINTERMOVE,
-                    e -> {
-                      var x = e.clientX();
-                      preview.submit(() -> {
-                        services.previewNumber(plot, sample, x);
-                        services.previewNumber(plot, count, ++paints);
-                      });
-                    })
-                .on(
-                    Events.POINTERLEAVE,
-                    _ -> {
-                      preview.cancel();
-                      services.clearPreview(plot, sample);
-                    })
+            LiveElement.of(surface)
                 .on(
                     Events.POINTERDOWN,
                     e -> {
@@ -188,10 +149,6 @@ final class EventsDemo {
                       services.releasePointer(plot, e.pointerId());
                       log(root, "released");
                     }))
-        .child(
-            Live.effect(
-                "measure",
-                owner -> owner.observeSize(plot, box -> width = Math.round(box.width()))))
         .child(entries);
   }
 

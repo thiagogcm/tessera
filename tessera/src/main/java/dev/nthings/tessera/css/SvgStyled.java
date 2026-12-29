@@ -23,6 +23,16 @@ interface SvgStyled<SELF extends SvgStyled<SELF>> extends StyleTarget<SELF> {
     return put(this, CssProperty.STROKE, color);
   }
 
+  /// Set the color of an SVG gradient stop. Accepts theme colors and custom properties.
+  default SELF stopColor(CssColor color) {
+    return put(this, CssProperty.STOP_COLOR, color);
+  }
+
+  /// Keep stroke widths in screen pixels as the SVG viewBox stretches.
+  default SELF nonScalingStroke() {
+    return put(this, CssProperty.VECTOR_EFFECT, "non-scaling-stroke");
+  }
+
   /// `stroke-width`, in units of the SVG when given in pixels.
   default SELF strokeWidth(CssLength width) {
     return put(this, CssProperty.STROKE_WIDTH, width);

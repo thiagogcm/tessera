@@ -49,7 +49,8 @@ class CodeControlsTest {
   @Test
   void noControlsAddsNoScriptOrExtraMarkup() {
     var block = CodeBlock.of("x");
-    assertThat(renderDocumentMain(CodeControls.of(block)).html())
-        .isEqualTo(renderDocumentMain(block).html());
+    var page = renderDocumentMain(CodeControls.of(block));
+    assertThat(page.element("code").text()).isEqualTo("x");
+    assertThat(page.elements("button,script[type=module]")).isEmpty();
   }
 }

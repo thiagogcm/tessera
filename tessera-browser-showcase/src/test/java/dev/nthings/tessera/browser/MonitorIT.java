@@ -112,8 +112,11 @@ class MonitorIT {
     checkout.selectOption("C38-66");
     var detail = dialog.getByRole(AriaRole.STATUS);
     assertThat(detail).containsText("C38-66 · 00:38 · Payment authorization · Timeout · 700 ms");
+    page.setViewportSize(360, 725);
+    assertThat(dialog).isInViewport();
     page.keyboard().press("Escape");
     assertThat(slowSecond).isFocused();
+    assertThat(slowSecond).isInViewport();
     var filter = session.role(AriaRole.COMBOBOX, "Latency band");
     assertThat(filter).hasValue("");
     var count = session.button("Inspect ≥700 ms at 00:38, 4 requests");

@@ -15,6 +15,7 @@ import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
 /// Horizontal range selection on a full-domain overview. Keep one instance per stable host and key
@@ -40,7 +41,18 @@ public final class TimeBrush {
       long start,
       TimeWindow domain,
       BrowserServices.PreviewFrame frame,
-      Runnable cleanup) {}
+      JSObject target,
+      @Nullable JSObject overlay) {
+
+    void release() {
+      frame.cancel();
+      if (overlay != null) {
+        Dom.removeStyleProperty(overlay, START.toCss());
+        Dom.removeStyleProperty(overlay, WIDTH.toCss());
+      }
+      Dom.releasePointer(target, id);
+    }
+  }
 
   private TimeBrush(double svgWidth, BiConsumer<BrowserServices, SvgPoint> pick) {
     preview = svgWidth == 0 ? surface : ElementRef.anonymous();
@@ -72,7 +84,7 @@ public final class TimeBrush {
     return new TimeBrush(width, pick);
   }
 
-  /// Place this band over the SVG inside a positioned wrapper and give it a background. It follows
+  /// Place this optional band over the SVG in a positioned wrapper with a background. It follows
   /// the pointer without invalidating the root and never intercepts events.
   public TagElement overlay() {
     if (svgWidth == 0) {
@@ -123,7 +135,7 @@ public final class TimeBrush {
     }
     // Retire the exact nodes that received capture and styles, even after a keyed replacement.
     var target = root.resolve(surface);
-    var overlay = root.resolve(preview);
+    var overlay = svgWidth == 0 ? target : root.findReference(preview);
     int id = e.pointerId();
     services.focus(surface);
     services.capturePointer(surface, id);
@@ -135,16 +147,17 @@ public final class TimeBrush {
             time(domain, at.orElseThrow()),
             domain,
             services.previewFrame(),
-            () -> {
-              Dom.removeStyleProperty(overlay, START.toCss());
-              Dom.removeStyleProperty(overlay, WIDTH.toCss());
-              Dom.releasePointer(target, id);
-            });
+            target,
+            overlay);
   }
 
   private void move(BrowserServices services, PointerEvent e) {
     var active = drag;
     if (active == null || active.id() != e.pointerId()) {
+      return;
+    }
+    var overlay = active.overlay();
+    if (overlay == null) {
       return;
     }
     double x = e.clientX();
@@ -157,8 +170,8 @@ public final class TimeBrush {
                   var domain = active.domain();
                   double start = domain.fraction(active.start());
                   double end = domain.fraction(time(domain, p));
-                  services.previewNumber(preview, START, Math.min(start, end));
-                  services.previewNumber(preview, WIDTH, Math.abs(end - start));
+                  Dom.setStyleNumber(overlay, START.toCss(), Math.min(start, end));
+                  Dom.setStyleNumber(overlay, WIDTH.toCss(), Math.abs(end - start));
                 }));
   }
 
@@ -208,8 +221,7 @@ public final class TimeBrush {
     var active = drag;
     if (active != null) {
       drag = null;
-      active.frame().cancel();
-      active.cleanup().run();
+      active.release();
     }
   }
 

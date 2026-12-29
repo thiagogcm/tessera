@@ -27,7 +27,19 @@ public record TimeViewport(TimeWindow domain, TimeWindow window) {
   /// Slide the window up to either boundary without shrinking it.
   public TimeViewport pan(long delta) {
     long shift = Math.clamp(delta, domain.start() - window.start(), domain.end() - window.end());
-    return new TimeViewport(domain, new TimeWindow(window.start() + shift, window.end() + shift));
+    return shift == 0
+        ? this
+        : new TimeViewport(domain, new TimeWindow(window.start() + shift, window.end() + shift));
+  }
+
+  /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
+  /// the edges. A duration of 14 spans 15 integer sample positions.
+  public TimeViewport centered(long time, long duration) {
+    if (duration < 1) {
+      throw new IllegalArgumentException("Choose a positive visible duration");
+    }
+    return place(
+        Math.min(duration, domain.duration()), Math.clamp(time, domain.start(), domain.end()), .5);
   }
 
   /// A factor of two halves the visible duration. The anchor stays put up to rounding and boundary
@@ -41,7 +53,11 @@ public record TimeViewport(TimeWindow domain, TimeWindow window) {
       return this;
     }
     long length = Math.clamp(Math.round(window.duration() / factor), 1, domain.duration());
-    long pivot = window.timeAt(anchor) - domain.start();
+    return length == window.duration() ? this : place(length, window.timeAt(anchor), anchor);
+  }
+
+  private TimeViewport place(long length, long time, double anchor) {
+    long pivot = time - domain.start();
     long offset =
         Math.clamp(
             pivot - Math.min(length, Math.round(length * anchor)), 0, domain.duration() - length);

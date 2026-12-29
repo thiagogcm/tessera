@@ -179,7 +179,7 @@ final class ServiceDistribution {
                 .rounded(px(2))
                 .live(s -> s.inlineSize(pct(100.0 * bucket.count() / peak))));
       }
-      value.child(span(Long.toString(bucket.count())).relative().textColor(INK));
+      value.child(span(Long.toString(bucket.count())).relative().textColor(INK).px(px(4)));
       var name = bucket.label() + " ms";
       list.child(dt(name).visuallyHidden())
           .child(dd().m(zero()).child(bar == null ? value : bar.apply(bucket, value)));

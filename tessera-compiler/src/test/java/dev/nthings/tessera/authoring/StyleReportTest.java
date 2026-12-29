@@ -23,9 +23,39 @@ import dev.nthings.tessera.diagnostic.StyleRule;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import org.junit.jupiter.api.Test;
 
 class StyleReportTest {
+  @Test
+  void measuredSiteAndDeclarationHistoryBelongToTheSameEdition() {
+    var editions = java.util.List.of("Morning", "Evening").iterator();
+    var snapshot =
+        Compiler.forSite()
+            .inspectSite(
+                () -> {
+                  var edition = editions.next();
+                  var headline =
+                      edition.equals("Morning")
+                          ? p(edition).fontWeight(400).fontWeight(700)
+                          : p(edition).fontWeight(600).fontWeight(700);
+                  return SiteDefinition.of(
+                      SiteRoute.of("/", PageDocument.of("Home", main(p("Index").fontWeight(500)))),
+                      SiteRoute.of("/news", PageDocument.of("News", main(headline))));
+                },
+                "/news")
+            .orElseThrow();
+    var article = snapshot.site().page("/news");
+    var blocks = snapshot.styles().forProperty("font-weight").blocks();
+    assertThat(blocks).hasSize(1);
+    var block = blocks.getFirst();
+    assertThat(article.html()).contains("Morning", block.key());
+    var declaration = block.rules().getFirst().declarations().getFirst();
+    assertThat(declaration.source()).isNotNull().isEqualTo(block.owner().source());
+    assertThat(declaration.replaced()).extracting(Declaration::value).containsExactly("400");
+  }
+
   @Test
   void placementsShareCssButKeepTheirOwnWrites() {
     var compiler = Compiler.forPage();

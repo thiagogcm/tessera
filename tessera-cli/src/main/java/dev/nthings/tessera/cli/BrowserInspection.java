@@ -22,7 +22,12 @@ final class BrowserInspection {
   private record Viewport(int width, BrowserStyleReport report, StyleReport authored) {}
 
   private record Result(
-      String route, String engine, String selector, String state, List<Viewport> viewports) {}
+      String route,
+      String engine,
+      String selector,
+      String state,
+      String ready,
+      List<Viewport> viewports) {}
 
   static Reply inspect(Measure request, String route, CompiledSite site, StyleReport authored) {
     var options =
@@ -65,6 +70,17 @@ final class BrowserInspection {
         var response = page.navigate(server.baseUrl() + route);
         if (response == null || !response.ok()) {
           return Reply.fail(4, "browser.navigation", "Could not load " + route, List.of());
+        }
+        if (!request.ready().isBlank()) {
+          try {
+            page.locator("css=" + request.ready()).first().waitFor();
+          } catch (com.microsoft.playwright.TimeoutError missing) {
+            return Reply.fail(
+                3,
+                "selector.ready",
+                "Timed out waiting for " + request.ready() + " at " + width + "px.",
+                List.of());
+          }
         }
         var target = page.locator("css=" + request.selector());
         try {
@@ -122,7 +138,8 @@ final class BrowserInspection {
       }
     }
     return Reply.ok(
-        new Result(route, request.engine(), request.selector(), request.state(), views),
+        new Result(
+            route, request.engine(), request.selector(), request.state(), request.ready(), views),
         output.toString());
   }
 }

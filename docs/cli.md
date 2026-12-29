@@ -110,6 +110,8 @@ tessera --json routes --project "/work/Another site"
 
 **Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
 
+Each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
+
 To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
 
 ```java

@@ -45,7 +45,8 @@ abstract class ProjectCommands extends Action {
       String property,
       List<Integer> widths,
       String engine,
-      String state)
+      String state,
+      String ready)
       implements Request {}
 
   record Publish(String output, boolean sources) implements Request {}

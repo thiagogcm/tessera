@@ -120,17 +120,12 @@ public final class ProjectWorker {
           yield Reply.ok(result, result.toText());
         }
         case ProjectCommands.Measure measure -> {
-          var definition = site.definition();
-          var route =
-              definition
-                  .route(measure.route())
+          var snapshot =
+              site.compiler()
+                  .inspectSite(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
-          var compiler = site.compiler();
           yield BrowserInspection.inspect(
-              measure,
-              route.documentUri().toString(),
-              compiler.compile(definition),
-              compiler.explainStyles(() -> page(site, measure.route())));
+              measure, snapshot.documentUri(), snapshot.site(), snapshot.styles());
         }
         case Declarations styles -> styles(site, styles);
       };

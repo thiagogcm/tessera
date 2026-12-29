@@ -30,7 +30,12 @@ public final class ProjectWorker {
             "/META-INF/maven/dev.nthings/tessera-compiler/pom.properties")) {
       if (input == null) {
         return Reply.fail(
-            4, "project.classpath", "Expected a tessera-compiler dependency.", List.of());
+            4,
+            "project.classpath",
+            "Add dev.nthings:tessera-compiler:"
+                + Catalog.BUILD.version()
+                + " to the site module's dependencies.",
+            List.of(Reply.command("version")));
       }
       pom.load(input);
     }
@@ -45,65 +50,80 @@ public final class ProjectWorker {
           List.of(Reply.command("version")));
     }
     try {
-      var project =
-          Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
-      return SourceTracking.run(true, () -> inspect(project, request));
-    } catch (MissingRoute missing) {
-      return Reply.fail(
-          3,
-          "route.notFound",
-          "No route " + request.route(),
-          List.of(Reply.command("routes", "--project", Path.of("").toAbsolutePath().toString())));
-    } catch (CompilationException failure) {
-      return Reply.fail(
-          4,
-          "site.invalid",
-          failure.getMessage(),
-          failure.diagnostics().stream()
-              .map(d -> Reply.command("diagnose", d.rule()))
-              .distinct()
-              .toList());
+      return Inspector.load(site, request);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
       return Reply.fail(4, "site.load", site + " " + failure, List.of());
     }
   }
 
-  private static final class MissingRoute extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-  }
+  // The JVM resolves catch types when it verifies a class. Delay loading compiler types until
+  // after the classpath and version checks, including when tessera-compiler is missing entirely.
+  private static final class Inspector {
+    private Inspector() {}
 
-  private record Route(String path, String title) {}
+    static Reply load(String site, ProjectCommands.Request request)
+        throws ReflectiveOperationException {
+      try {
+        var project =
+            Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
+        return SourceTracking.run(true, () -> inspect(project, request));
+      } catch (MissingRoute missing) {
+        return Reply.fail(
+            3,
+            "route.notFound",
+            "No route " + request.route(),
+            List.of(Reply.command("routes", "--project", Path.of("").toAbsolutePath().toString())));
+      } catch (CompilationException failure) {
+        return Reply.fail(
+            4,
+            "site.invalid",
+            failure.getMessage(),
+            failure.diagnostics().stream()
+                .map(d -> Reply.command("diagnose", d.rule()))
+                .distinct()
+                .toList());
+      }
+    }
 
-  private static Reply inspect(SiteProject site, ProjectCommands.Request request) {
-    if (request.operation().equals("routes")) {
-      var routes =
-          site.definition().routes().stream()
-              .map(r -> new Route(r.documentUri().toString(), r.document().title()))
-              .toList();
-      return Reply.ok(
-          routes,
-          routes.stream().map(r -> r.path() + "  " + r.title()).collect(Collectors.joining("\n")));
+    private static final class MissingRoute extends RuntimeException {
+      private static final long serialVersionUID = 1L;
     }
-    // Build the site once, inside the compiler's declaration-history scope for style queries.
-    Supplier<PageDocument> page =
-        () -> site.definition().route(request.route()).orElseThrow(MissingRoute::new).document();
-    if (request.operation().equals("explain")) {
-      var tree = PageTree.of(page.get());
-      return Reply.ok(tree, tree.toText());
+
+    private record Route(String path, String title) {}
+
+    private static Reply inspect(SiteProject site, ProjectCommands.Request request) {
+      if (request.operation().equals("routes")) {
+        var routes =
+            site.definition().routes().stream()
+                .map(r -> new Route(r.documentUri().toString(), r.document().title()))
+                .toList();
+        return Reply.ok(
+            routes,
+            routes.stream()
+                .map(r -> r.path() + "  " + r.title())
+                .collect(Collectors.joining("\n")));
+      }
+      // Build the site once, inside the compiler's declaration-history scope for style queries.
+      Supplier<PageDocument> page =
+          () -> site.definition().route(request.route()).orElseThrow(MissingRoute::new).document();
+      if (request.operation().equals("explain")) {
+        var tree = PageTree.of(page.get());
+        return Reply.ok(tree, tree.toText());
+      }
+      var styles = site.compiler().explainStyles(page);
+      if (!request.token().isEmpty()) {
+        styles = styles.forToken(request.token());
+      }
+      if (!request.property().isEmpty()) {
+        styles = styles.forProperty(request.property());
+      }
+      if (!request.key().isEmpty()) {
+        styles = styles.forKey(request.key());
+      }
+      if (request.overrides()) {
+        styles = styles.overrides();
+      }
+      return Reply.ok(styles, styles.toText());
     }
-    var styles = site.compiler().explainStyles(page);
-    if (!request.token().isEmpty()) {
-      styles = styles.forToken(request.token());
-    }
-    if (!request.property().isEmpty()) {
-      styles = styles.forProperty(request.property());
-    }
-    if (!request.key().isEmpty()) {
-      styles = styles.forKey(request.key());
-    }
-    if (request.overrides()) {
-      styles = styles.overrides();
-    }
-    return Reply.ok(styles, styles.toText());
   }
 }

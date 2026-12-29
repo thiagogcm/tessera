@@ -21,7 +21,6 @@ import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
-import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
@@ -43,10 +42,8 @@ final class BuildDemo {
   private final LinkedSelection<String> selection = new LinkedSelection<>("image");
   private final TimeNavigation navigation = TimeNavigation.full(run.full);
   private boolean critical;
-  private int divisions = 4;
 
   private final IntervalPlot<Task> plot = new IntervalPlot<>(run.tasks, run.full, 1000, 10);
-  private final ElementRef ruler = ElementRef.scoped("overview");
   private final TimeBrush brush =
       TimeBrush.svg(plot, (services, row) -> services.goToFragment(row.value().detail()));
 
@@ -56,7 +53,7 @@ final class BuildDemo {
         chart
             .panel()
             .child(chart.graph("", "", (_, link) -> link))
-            .child(chart.rows(chart.run.full, "", "", 3, false, (_, link) -> link));
+            .child(chart.rows(chart.run.full, "", "", false, (_, link) -> link));
     for (var row : chart.run.tasks.rows()) {
       panel.child(
           chart
@@ -104,8 +101,7 @@ final class BuildDemo {
                   inspector,
                   at.place(controls(root)),
                   at.place(overview(root)),
-                  chart.rows(
-                      navigation.viewport().window(), selected, active, divisions, critical, bind));
+                  chart.rows(navigation.viewport().window(), selected, active, critical, bind));
             }))
         .child(
             Live.effect(
@@ -113,7 +109,6 @@ final class BuildDemo {
                 services -> {
                   services.onFragmentChange(() -> restore(services));
                   root.update(() -> restore(services)).run();
-                  services.observeSize(ruler, bounds -> divisions = bounds.width() < 560 ? 2 : 6);
                 }));
   }
 
@@ -121,7 +116,6 @@ final class BuildDemo {
     var window = navigation.viewport().window();
     var svg =
         plot.svg("Build overview")
-            .id(ruler)
             .cursor(Cursor.GRAB)
             .block()
             .inlineSize(pct(100))

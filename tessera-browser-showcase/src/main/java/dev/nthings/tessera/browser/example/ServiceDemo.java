@@ -25,11 +25,8 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Media;
-import dev.nthings.tessera.css.PositionArea;
-import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
-import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
@@ -37,7 +34,6 @@ import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.BiFunction;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -63,7 +59,6 @@ final class ServiceDemo {
   private final ElementRef density = ElementRef.scoped("request-latencies");
   private final ServiceInspector inspector = new ServiceInspector(view, filters, cursor);
   private final ServiceSamples samples = new ServiceSamples();
-  private int divisions = 4;
   private @Nullable ServiceChart prepared;
   private @Nullable SeriesChart<Report> overview;
 
@@ -75,7 +70,7 @@ final class ServiceDemo {
     var demo = new ServiceDemo();
     var data = demo.view.visible();
     var latest = data.latest();
-    var chart = new ServiceChart(data, Optional.empty(), 2);
+    var chart = new ServiceChart(data, Optional.empty());
     var spike = data.slice(ServiceFeed.spike(0));
     var prior = data.regular(1).previous(spike.window()).orElseThrow().source();
     var selected = ServicePeriod.of(spike);
@@ -85,16 +80,11 @@ final class ServiceDemo {
         .child(ServiceFilters.summary(data))
         .child(chart.timeline.key())
         .child(readout(latest.orElseThrow()))
-        .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
-        .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
+        .child(card(chart.latency, latest, Optional.empty(), svg -> svg))
+        .child(card(chart.traffic, latest, Optional.empty(), svg -> svg))
         .child(
             chart.distribution.panel(
-                latest,
-                latest,
-                demo.view.pinned(),
-                svg -> svg,
-                (_, value) -> value,
-                (_, bar) -> bar))
+                latest, latest, Optional.empty(), svg -> svg, (_, value) -> value, (_, bar) -> bar))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
         .child(strong("Latency spike compared with the preceding 11 seconds"))
@@ -107,8 +97,8 @@ final class ServiceDemo {
   }
 
   private ServiceChart chart(TimeSeries<Report> data) {
-    if (prepared == null || !prepared.matches(data, divisions)) {
-      prepared = new ServiceChart(data, filters.previous(), divisions);
+    if (prepared == null || prepared.series() != data) {
+      prepared = new ServiceChart(data, filters.previous());
     }
     return prepared;
   }
@@ -119,31 +109,26 @@ final class ServiceDemo {
     var active = cursor.current(data);
     var position = cursor.position(data);
     var chart = chart(data);
-    String hint = active.map(ServiceChart::hint).orElse("");
-    var pinned = view.pinned().filter(_ -> filters.sameFilters());
+    var pinned = filters.pinned().filter(_ -> filters.sameFilters());
     var tree =
         LiveElement.of(panel())
             .child(
                 Live.compose(at -> {
                   BiFunction<TagElement, Runnable, IntoElement> action =
                       (tag, run) -> at.place(LiveElement.of(tag).onClick(root.update(run)));
-                  BiFunction<SeriesChart<Report>, ElementRef, IntoElement> interactive =
-                      (panel, surface) ->
-                          card(
-                              panel,
-                              active,
-                              pinned,
-                              svg ->
-                                  plot(
-                                      root,
-                                      at,
-                                      surface,
-                                      svg,
-                                      // Keep reported zeros reachable when latency has a gap.
-                                      chart.traffic.plot(),
-                                      sample -> describe(sample) + chart.context(sample.time()),
-                                      filters::pin,
-                                      hint));
+                  var plots =
+                      cursor
+                          .link(root, at, data, filters::pin)
+                          .tooltip((hint, sample) ->
+                              hint.text(ServiceChart.hint(sample))
+                                  .maxInlineSize(CssLength.min(dvw(85), rem(21)))
+                                  .p(px(10))
+                                  .rounded(px(8))
+                                  .bg(INK)
+                                  .textColor(BASE)
+                                  .fontSize(rem(.875)));
+                  Function<Sample<Report>, String> label =
+                      sample -> describe(sample) + chart.context(sample.time());
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
@@ -161,24 +146,32 @@ final class ServiceDemo {
                       active.isPresent()
                           ? readout(active.orElseThrow())
                           : strong("No reports in this interval").textColor(GOLD),
-                      interactive.apply(chart.latency, latency),
-                      interactive.apply(chart.traffic, requests),
+                      card(
+                          chart.latency,
+                          active,
+                          pinned,
+                          plots.plot(latency, chart.latency.plot(), label)),
+                      card(
+                          chart.traffic,
+                          active,
+                          pinned,
+                          plots.plot(requests, chart.traffic.plot(), label)),
                       chart.distribution.panel(
                           active,
                           position,
                           pinned,
-                          svg ->
-                              plot(
-                                  root,
-                                  at,
-                                  density,
-                                  svg,
-                                  chart.distribution.heat,
-                                  sample ->
-                                      ServiceDistribution.describe(sample)
-                                          + chart.context(sample.time()),
-                                  column -> data.at(column.time()).ifPresent(filters::pin),
-                                  hint),
+                          plots.plot(
+                              density,
+                              chart.distribution.heat,
+                              sample ->
+                                  ServiceDistribution.describe(
+                                          chart
+                                              .distribution
+                                              .heat
+                                              .series()
+                                              .at(sample.time())
+                                              .orElseThrow())
+                                      + chart.context(sample.time())),
                           (bucket, value) -> {
                             if (bucket.count() == 0) {
                               return value;
@@ -223,12 +216,7 @@ final class ServiceDemo {
                                       checkout.id()))),
                       at.place(samples.render(root, chart, view, cursor, inspector)),
                       at.place(inspector.dialog(root, panel)));
-                }))
-            .child(
-                Live.effect(
-                    "size",
-                    services ->
-                        services.observeSize(panel, box -> divisions = box.width() < 550 ? 2 : 6)));
+                }));
     if (view.following()) {
       tree.child(
           Live.effect(
@@ -244,36 +232,6 @@ final class ServiceDemo {
                       })));
     }
     return tree;
-  }
-
-  private <T> IntoElement plot(
-      BrowserRoot root,
-      Placer<LiveContent> at,
-      ElementRef surface,
-      TagElement svg,
-      SamplePlot<T> plot,
-      Function<Sample<T>, String> label,
-      Consumer<Sample<T>> pin,
-      String reading) {
-    var current = cursor.current(plot.series());
-    if (current.isEmpty()) {
-      return svg;
-    }
-    var anchor = plot.timeAnchor(current.orElseThrow().time());
-    svg.cursor(Cursor.POINTER)
-        .tooltip(t ->
-            t.text(reading)
-                .anchoredTo(
-                    anchor.ref(),
-                    PositionArea.of(PositionArea.Part.BLOCK_START),
-                    PositionTry.flip(PositionTry.Flip.BLOCK))
-                .maxInlineSize(CssLength.min(dvw(85), rem(21)))
-                .p(px(10))
-                .rounded(px(8))
-                .bg(INK)
-                .textColor(BASE)
-                .fontSize(rem(.875)));
-    return fragment(anchor, at.place(cursor.bind(root, surface, svg, plot, label, pin)));
   }
 
   static TagElement linkButton(IntoElement content) {
@@ -323,7 +281,7 @@ final class ServiceDemo {
   private IntoElement detail(
       ServiceChart chart, BiFunction<TagElement, Runnable, IntoElement> action) {
     var row = row();
-    var pinned = view.pinned();
+    var pinned = filters.pinned();
     if (pinned.isPresent()) {
       var pin = pinned.orElseThrow();
       var current = view.viewport();
@@ -348,7 +306,7 @@ final class ServiceDemo {
                   }
                 }));
       }
-      row.child(action.apply(control("Clear pin", false), view::unpin));
+      row.child(action.apply(control("Clear pin", false), filters::unpin));
     } else {
       chart.peak.ifPresent(peak ->
           row.child(inspection(peak, "Peak p95"))
@@ -411,7 +369,8 @@ final class ServiceDemo {
               () -> {
                 var current = view.viewport();
                 long center =
-                    view.pinned()
+                    filters
+                        .pinned()
                         .map(Sample::time)
                         .filter(current.domain()::contains)
                         .orElse(current.window().timeAt(.5));

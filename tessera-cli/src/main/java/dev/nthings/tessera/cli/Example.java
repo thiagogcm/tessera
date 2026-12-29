@@ -21,7 +21,8 @@ record Example(String example, String type, String words, String guidance) {
               "monitor live dashboard streaming stream rolling series cursor crosshair keyboard accessible seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
               "Share a SeriesView and a TimeCursor across plots. Use Distribution for exact"
                   + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
-                  + " Use TimeCursor.seek for table navigation and timeAnchor for linked hints."),
+                  + " TimeCursor.seek(time) moves the keyboard target in the series time units"
+                  + " without moving focus or pinning. Use cursor.link for an anchored tooltip."),
           new Example(
               "Comparison",
               "SeriesChart",

@@ -1,13 +1,20 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.PositionArea;
+import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -27,7 +34,7 @@ public final class TimeCursor {
   public TimeCursor() {}
 
   /// Shared navigation target for keys, assistive technology and adjacent controls. Follow the
-  /// latest report until a time is chosen, or when that time has left the snapshot.
+  /// latest report until focus or selection, or when that time has left the snapshot.
   public <T> Optional<Sample<T>> position(TimeSeries<T> series) {
     return (position.isPresent() ? series.at(position.orElseThrow()) : Optional.<Sample<T>>empty())
         .or(series::latest);
@@ -62,20 +69,82 @@ public final class TimeCursor {
     position = OptionalLong.empty();
   }
 
-  /// Bind a labelled SVG, with an accessible value for each observation. Crossing several samples
-  /// in one frame previews only the last. Moving within one sample requests no render.
-  public <T> LiveElement bind(
+  /// Inside [Live#compose], share one ordered set of reports across all plots. A trace can omit
+  /// undefined values without removing that second from keyboard or pointer navigation.
+  public <T> Binding<T> link(
+      BrowserRoot root, Placer<LiveContent> at, TimeSeries<T> reports, Consumer<Sample<T>> select) {
+    return new Binding<>(root, at, reports, select);
+  }
+
+  /// Bindings for this render. Pass [#plot] directly to a chart layout accepting a fresh SVG.
+  public final class Binding<T> {
+    private final BrowserRoot root;
+    private final Placer<LiveContent> at;
+    private final TimeSeries<T> reports;
+    private final Consumer<Sample<T>> select;
+    private @Nullable BiConsumer<TagElement, Sample<T>> tooltip;
+
+    private Binding(
+        BrowserRoot root,
+        Placer<LiveContent> at,
+        TimeSeries<T> reports,
+        Consumer<Sample<T>> select) {
+      this.root = root;
+      this.at = at;
+      this.reports = reports;
+      this.select = select;
+    }
+
+    /// Style and populate the optional browser-positioned hint at the previewed time.
+    public Binding<T> tooltip(BiConsumer<TagElement, Sample<T>> content) {
+      tooltip = content;
+      return this;
+    }
+
+    /// The chart owns the fresh SVG. Labels describe the committed navigation target.
+    public Function<TagElement, IntoElement> plot(
+        ElementRef surface, SamplePlot<?> plot, Function<Sample<T>, String> label) {
+      if (!reports.window().equals(plot.window())) {
+        throw new IllegalArgumentException("Use the same window for navigation and drawing");
+      }
+      return svg -> {
+        svg.id(surface);
+        if (reports.samples().isEmpty()) {
+          return svg.role(Role.IMG);
+        }
+        svg.cursor(Cursor.POINTER);
+        var hint = tooltip;
+        if (hint == null) {
+          return at.place(bind(root, surface, svg, plot, reports, label, select));
+        }
+        var sample = current(reports).orElseThrow();
+        var anchor = plot.timeAnchor(sample.time());
+        svg.tooltip(t -> {
+          t.anchoredTo(
+              anchor.ref(),
+              PositionArea.of(PositionArea.Part.BLOCK_START),
+              PositionTry.flip(PositionTry.Flip.BLOCK));
+          hint.accept(t, sample);
+          // A preview must not contradict the value that Enter would select.
+          var target = position(reports).orElseThrow();
+          if (target.time() != sample.time()) {
+            t.ariaLabel(label.apply(target));
+          }
+        });
+        return Elements.fragment(
+            anchor, at.place(bind(root, surface, svg, plot, reports, label, select)));
+      };
+    }
+  }
+
+  private <T> LiveElement bind(
       BrowserRoot root,
       ElementRef surface,
-      TagElement svg,
-      SamplePlot<T> plot,
+      TagElement element,
+      SamplePlot<?> plot,
+      TimeSeries<T> series,
       Function<Sample<T>, String> label,
       Consumer<Sample<T>> select) {
-    var series = plot.series();
-    var element = svg.copy().id(surface);
-    if (series.samples().isEmpty()) {
-      return LiveElement.of(element.role(Role.IMG));
-    }
     var displayed = position(series).orElseThrow();
     var window = series.window();
     element
@@ -102,7 +171,9 @@ public final class TimeCursor {
               frame.submit(() -> {
                 pending = null;
                 hover(
-                    root, surface, services.svgPoint(surface, x, y).flatMap(p -> plot.pick(p.x())));
+                    root,
+                    surface,
+                    services.svgPoint(surface, x, y).flatMap(p -> plot.pick(p.x(), series)));
               });
             })
         .on(
@@ -114,7 +185,7 @@ public final class TimeCursor {
                       ? position(series)
                       : services
                           .svgPoint(surface, event.clientX(), event.clientY())
-                          .flatMap(p -> plot.pick(p.x()));
+                          .flatMap(p -> plot.pick(p.x(), series));
               if (picked.isEmpty()) {
                 leave(root, surface);
                 return;
@@ -164,11 +235,17 @@ public final class TimeCursor {
         .on(
             Events.FOCUS,
             _ -> {
-              // Tab restores the shared position even if the mouse is still over a sibling.
+              // Freeze the announced time on focus, even before the first key. The feed can
+              // keep running while a user reads the value. Hover never supplies this default.
               if (pointer != null && pointer.source() != surface) {
                 leave(root, pointer.source());
               }
               cancel();
+              var focused = position(series).orElseThrow();
+              if (position.isEmpty() || position.orElseThrow() != focused.time()) {
+                position = OptionalLong.of(focused.time());
+                root.invalidate();
+              }
             })
         .on(Events.POINTERLEAVE, _ -> leave(root, surface))
         .on(Events.POINTERCANCEL, _ -> leave(root, surface))

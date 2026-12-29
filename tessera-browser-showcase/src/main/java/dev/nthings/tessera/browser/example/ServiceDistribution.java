@@ -12,10 +12,14 @@ import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
@@ -41,6 +45,8 @@ final class ServiceDistribution {
           new Swatch(50, "50–99", GOLD),
           new Swatch(100, "100+", srgb(0xff9065)));
 
+  private static final Container CARD =
+      Container.named("latency-panel", Container.Type.INLINE_SIZE);
   static final Bands BANDS = Bands.splitAt(100, 200, 300, 400, 500, 600, 700);
 
   static List<Bucket> buckets(Report report) {
@@ -65,10 +71,9 @@ final class ServiceDistribution {
   private final TagElement heading;
   private final TagElement key;
 
-  ServiceDistribution(TimeSeries<Report> reports, int divisions, ServiceTimeline timeline) {
+  ServiceDistribution(TimeSeries<Report> reports, ServiceTimeline timeline) {
     heat = new TimeHeatmap(reports.map(Report::latency).regular(1), WIDTH, 192, BANDS);
-    frame =
-        heat.frame(heat.window().ticks(divisions <= 2 ? 1 : 4, ServiceFeed::clock), heat.ticks());
+    frame = heat.frame(heat.window().ticks(4, ServiceFeed::clock), heat.ticks());
     surface =
         frame
             .svg("Requests by second and latency", PANEL)
@@ -129,7 +134,14 @@ final class ServiceDistribution {
       Function<TagElement, IntoElement> bind,
       BiFunction<Bucket, TagElement, IntoElement> inspect,
       BiFunction<Bucket, TagElement, IntoElement> bar) {
-    var card = box(heading).role(Role.GROUP).ariaLabel("Latency distribution").grid().gap(px(14));
+    var narrow = CARD.below(rem(32));
+    var card =
+        box(heading)
+            .container(CARD)
+            .role(Role.GROUP)
+            .ariaLabel("Latency distribution")
+            .grid()
+            .gap(px(14));
     if (active.isEmpty()) {
       return card.child(small("No latency estimate is available.").textColor(DIM));
     }
@@ -140,7 +152,8 @@ final class ServiceDistribution {
         div(span("Latency (ms)"), frame.layout(bind.apply(svg)))
             .grid()
             .gap(px(6))
-            .minInlineSize(zero());
+            .minInlineSize(zero())
+            .on(narrow, s -> s.gridColumn(GridPlacement.span(2)));
     var columns =
         div(
                 scale,
@@ -149,6 +162,7 @@ final class ServiceDistribution {
             .grid()
             .gridColumns(
                 TrackList.of(GridTrack.flexible(), px(38), fluid(px(52), pct(22), px(184))))
+            .on(narrow, s -> s.gridColumns(TrackList.of(GridTrack.fr(3), GridTrack.fr(2))))
             .gap(px(8))
             .fontSize(px(11))
             .textColor(DIM);
@@ -190,8 +204,16 @@ final class ServiceDistribution {
       }
       value.child(span(Long.toString(bucket.count())).relative().textColor(INK).px(px(4)));
       var name = label(bucket.band());
-      list.child(dt(name).visuallyHidden())
-          .child(dd().m(zero()).child(render.apply(bucket, value)));
+      var term =
+          dt(name).inlineSize(zero()).whiteSpace(WhiteSpace.NOWRAP).overflow(Overflow.HIDDEN);
+      if (!range) {
+        term.on(CARD.below(rem(32)), s -> s.inlineSize(auto()).me(px(5)));
+      }
+      list.child(
+          div(term, dd().m(zero()).minInlineSize(zero()).child(render.apply(bucket, value)))
+              .grid()
+              .gridColumns(TrackList.of(GridTrack.maxContent(), GridTrack.flexible()))
+              .itemsCenter());
     }
     return div(span(title), list)
         .role(Role.GROUP)

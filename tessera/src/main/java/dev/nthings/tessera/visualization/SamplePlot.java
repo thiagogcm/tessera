@@ -15,5 +15,10 @@ public interface SamplePlot<T> extends TimePlot {
   }
 
   /// Pick in local SVG units. Outside the horizontal axis, return empty.
-  Optional<Sample<T>> pick(double x);
+  default Optional<Sample<T>> pick(double x) {
+    return pick(x, series());
+  }
+
+  /// Apply the plot's picking policy to a shared navigation series on the same time axis.
+  <R> Optional<Sample<R>> pick(double x, TimeSeries<R> reports);
 }

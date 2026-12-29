@@ -34,6 +34,41 @@ class MonitorIT {
   }
 
   @BothEngines
+  void narrowPlotsMakeRoomForCountsAndKeepTimeLabelsApart(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Compare spike").click();
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    var counts = session.role(AriaRole.GROUP, "Requests at 00:43");
+    for (int width : new int[] {280, 390}) {
+      page.setViewportSize(width, 810);
+      if (width == 390) {
+        heat.evaluate(
+            "svg => svg.parentElement.parentElement.lastElementChild.style.fontSize = '17px'");
+      }
+      var plot = Objects.requireNonNull(heat.boundingBox());
+      Assertions.assertThat(Objects.requireNonNull(counts.boundingBox()).y)
+          .isGreaterThanOrEqualTo(plot.y + plot.height);
+      var readable =
+          heat.evaluate(
+              """
+              svg => {
+                const axis = svg.parentElement.parentElement.lastElementChild;
+                const ticks = [...axis.children].map(t => t.getBoundingClientRect())
+                    .filter(r => r.width > 0);
+                const bounds = svg.getBoundingClientRect();
+                return ticks.length >= 2 && ticks[0].left >= bounds.left - 1
+                    && ticks.at(-1).right <= bounds.right + 1
+                    && ticks.every((r, i) => !i || r.left > ticks[i-1].right);
+              }
+              """);
+      Assertions.assertThat(readable).isEqualTo(true);
+    }
+    heat.press("Home");
+    assertThat(session.role(AriaRole.GROUP, "Requests at 00:33")).isVisible();
+  }
+
+  @BothEngines
   void tappingASecondCommitsWithoutHover(Session session) {
     var browser = session.page().context().browser();
     try (var page = browser.newPage(new Browser.NewPageOptions().setHasTouch(true))) {

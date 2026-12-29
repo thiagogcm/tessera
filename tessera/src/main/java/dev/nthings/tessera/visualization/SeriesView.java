@@ -1,20 +1,16 @@
 package dev.nthings.tessera.visualization;
 
-import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Objects;
-import java.util.Optional;
 
-/// A live chart and its inspector. Feed snapshots to [#update] on the UI thread. Navigation and
-/// pinning freeze the visible history, while producers continue replacing the latest snapshot. The
-/// view keeps the latest and displayed snapshots, one slice sharing their samples and an
-/// independent pin.
+/// The latest and displayed snapshots of a time series. Navigation freezes the displayed snapshot
+/// while producers keep replacing the latest one. [#follow] resumes live updates. Keep application
+/// selections separately with the filters or metadata that identify them.
 public final class SeriesView<T> implements TimeNavigation {
   private TimeSeries<T> latest;
   private TimeSeries<T> displayed;
   private TimeViewport viewport;
   private TimeSeries<T> visible;
   private boolean following = true;
-  private Optional<Sample<T>> pinned = Optional.empty();
 
   public SeriesView(TimeSeries<T> initial) {
     latest = initial;
@@ -38,7 +34,7 @@ public final class SeriesView<T> implements TimeNavigation {
     following = false;
   }
 
-  /// Return to the current full horizon. An older selection remains available to the inspector.
+  /// Return to the current full horizon.
   public void follow() {
     following = true;
     displayed = latest;
@@ -70,18 +66,5 @@ public final class SeriesView<T> implements TimeNavigation {
 
   public TimeSeries<T> visible() {
     return visible;
-  }
-
-  public void pin(Sample<T> sample) {
-    pinned = Optional.of(sample);
-    pause();
-  }
-
-  public Optional<Sample<T>> pinned() {
-    return pinned;
-  }
-
-  public void unpin() {
-    pinned = Optional.empty();
   }
 }

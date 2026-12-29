@@ -67,8 +67,8 @@ public record SeriesPlot<T>(
 
   /// Snap to an observation, including across gaps. Reject points outside the horizontal axis.
   @Override
-  public Optional<TimeSeries.Sample<T>> pick(double x) {
-    var samples = series.samples();
+  public <R> Optional<TimeSeries.Sample<R>> pick(double x, TimeSeries<R> reports) {
+    var samples = reports.samples();
     if (!(x >= 0 && x <= width) || samples.isEmpty()) {
       return Optional.empty();
     }

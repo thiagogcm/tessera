@@ -46,7 +46,10 @@ final class ServiceFilters {
   private final SeriesView<Report> view;
   private final TimeCursor cursor;
   private CrossFilter<Checkout> filter = new CrossFilter<>();
-  private CrossFilter<Checkout> pinned = filter;
+
+  private record Pin(Sample<Report> report, CrossFilter<Checkout> filter) {}
+
+  private Optional<Pin> pin = Optional.empty();
   private @Nullable Interval cached;
   private boolean expanded;
   private int page;
@@ -60,7 +63,8 @@ final class ServiceFilters {
   private static final class Interval {
     final TimeSeries<Report> source;
     final TimeSeries<Report> reports;
-    final List<Checkout> matches;
+    private @Nullable List<Checkout> selected;
+    final long count;
     final int total;
     final Map<String, Long> services;
     final Map<String, Long> results;
@@ -71,10 +75,22 @@ final class ServiceFilters {
       reports = matching(source, filter);
       var all = rows(source);
       total = all.size();
-      matches = reports == source ? all : rows(reports);
+      if (reports == source) {
+        selected = all;
+        count = total;
+      } else {
+        count = reports.samples().stream().mapToLong(s -> s.value().requests()).sum();
+      }
       services = filter.counts(SERVICE, all);
       results = filter.counts(RESULT, all);
       bands = filter.counts(BAND, all);
+    }
+
+    List<Checkout> matches() {
+      if (selected == null) {
+        selected = rows(reports);
+      }
+      return selected;
     }
 
     private static List<Checkout> rows(TimeSeries<Report> series) {
@@ -119,17 +135,25 @@ final class ServiceFilters {
 
   void pin(Sample<Report> sample) {
     if (sample.value().hasMatches()) {
-      pinned = filter;
-      view.pin(sample);
+      view.pause();
+      pin = Optional.of(new Pin(sample, filter));
     }
   }
 
+  Optional<Sample<Report>> pinned() {
+    return pin.map(Pin::report);
+  }
+
+  void unpin() {
+    pin = Optional.empty();
+  }
+
   boolean sameFilters() {
-    return pinned.equals(filter);
+    return pin.map(saved -> saved.filter().equals(filter)).orElse(false);
   }
 
   void restorePin() {
-    change(pinned);
+    change(pin.orElseThrow().filter());
   }
 
   void collapse() {
@@ -192,13 +216,13 @@ final class ServiceFilters {
     var count =
         range.total == 0
             ? "No reported checkouts"
-            : range.matches.isEmpty()
+            : range.count == 0
                 ? "No checkouts match · " + range.total + " in range"
-                : range.matches.size() + " of " + range.total + " checkouts";
+                : range.count + " of " + range.total + " checkouts";
     var status =
         strong(count)
             .ariaLive(view.following() ? AriaLive.OFF : AriaLive.POLITE)
-            .textColor(range.matches.isEmpty() ? GOLD : INK);
+            .textColor(range.count == 0 ? GOLD : INK);
     return div(
             menus,
             row().child(status).child(action.apply(clear, () -> change(new CrossFilter<>()))))
@@ -312,7 +336,6 @@ final class ServiceFilters {
   TagElement checkouts(
       BiFunction<TagElement, Runnable, IntoElement> action,
       Function<Checkout, IntoElement> inspect) {
-    var rows = interval().matches;
     var toggle =
         control(expanded ? "Hide checkouts" : "View checkouts", false).ariaExpanded(expanded);
     var header =
@@ -331,6 +354,7 @@ final class ServiceFilters {
     if (!expanded) {
       return panel;
     }
+    var rows = interval().matches();
     if (rows.isEmpty()) {
       return panel.child(small("No checkouts to display.").textColor(DIM));
     }

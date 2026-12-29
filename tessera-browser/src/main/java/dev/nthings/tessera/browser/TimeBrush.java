@@ -136,11 +136,18 @@ public final class TimeBrush {
         chart.layout(
             Optional.empty(),
             svg -> {
-              svg.cursor(Cursor.GRAB)
+              var keys = ElementRef.anonymous();
+              svg.ariaDescribedBy(keys)
+                  .cursor(Cursor.GRAB)
                   .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(CssLength.px(2), accent)))
                   .child(selection);
               return Elements.div(
-                      at.place(bind(root, svg, navigation)), overlay().bg(accent).opacity(.3))
+                      Elements.span(
+                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
+                          .id(keys)
+                          .visuallyHidden(),
+                      at.place(bind(root, svg, navigation)),
+                      overlay().bg(accent).opacity(.3))
                   .relative();
             }));
   }

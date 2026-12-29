@@ -56,6 +56,11 @@ class MonitorIT {
         "() => +document.querySelector('svg[role=slider]').getAttribute('aria-valuenow') > 30");
     assertThat(latency).hasAttribute("aria-valuetext", rate.getAttribute("aria-valuetext"));
     assertThat(detail).containsText(pinned.substring(pinned.indexOf("/")));
+    page.mouse().move(0, 0);
+    assertThat(rate).hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.get(1) + ","));
+    assertThat(latency).hasAttribute("aria-valuetext", rate.getAttribute("aria-valuetext"));
+    latency.press("Escape");
+    assertThat(rate).hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.getLast() + ","));
     session.button("15 s").click();
     assertThat(latency).hasAttribute("aria-valuemax", "14");
     assertThat(rate).hasAttribute("aria-valuemax", "14");

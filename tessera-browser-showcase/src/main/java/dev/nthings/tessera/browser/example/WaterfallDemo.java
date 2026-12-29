@@ -12,7 +12,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.visualization.LinkedSelection;
-import dev.nthings.tessera.visualization.TimeViewport;
+import dev.nthings.tessera.visualization.TimeNavigation;
 
 final class WaterfallDemo {
   private final Checkout checkout;
@@ -22,8 +22,8 @@ final class WaterfallDemo {
   }
 
   private final LinkedSelection<String> selection = new LinkedSelection<>("request");
-  private TimeViewport viewport = TimeViewport.full(Checkout.FULL);
-  private final RangeBrush brush = new RangeBrush(next -> viewport = next);
+  private final TimeNavigation navigation = TimeNavigation.full(Checkout.FULL);
+  private final RangeBrush brush = new RangeBrush(navigation);
 
   private boolean longest;
 
@@ -54,7 +54,7 @@ final class WaterfallDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
-    var window = viewport.window();
+    var window = navigation.viewport().window();
     var selected = selection.selected();
     var inspector = Elements.aside().ariaLabel(checkout.label("Span details"));
     // Keep every public fragment addressable, including while the selected row is off screen.
@@ -73,14 +73,19 @@ final class WaterfallDemo {
     inspector.child(card);
     return LiveElement.of(checkout.panel())
         .child(checkout.services(selected))
-        .child(brush.view(root, viewport))
+        .child(brush.view(root))
         .child(
             LiveElement.of(Elements.div().flex().flexWrap().gap(px(8)))
                 .child(
                     Ui.button(
                         "Zoom to span",
-                        root.update(() -> viewport = viewport.brush(pinned.start(), pinned.end()))))
-                .child(Ui.button("Reset range", root.update(() -> viewport = viewport.reset())))
+                        root.update(() ->
+                            navigation.navigate(
+                                navigation.viewport().brush(pinned.start(), pinned.end())))))
+                .child(
+                    Ui.button(
+                        "Reset range",
+                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
                 .child(
                     Ui.button(
                         longest ? "Order by start" : "Longest first",

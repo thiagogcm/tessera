@@ -7,6 +7,44 @@ import java.util.ArrayList;
 
 class WaterfallIT {
   @BothEngines
+  void navigationComposesBeforeTheNextRender(Session session) {
+    var page = session.open("/waterfall/");
+    session.button("Reset range").waitFor();
+    var ruler = page.locator("[aria-label='Trace overview']");
+    page.evaluate("document.documentElement.dir = 'rtl'");
+    ruler.evaluate(
+        """
+        el => {
+          for (const key of ['=', '=', 'ArrowRight']) {
+            el.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true, cancelable:true}));
+          }
+        }
+        """);
+    assertThat(session.text("Showing 64–104 ms")).isVisible();
+    var box = ruler.boundingBox();
+    var band = ruler.locator("span").boundingBox();
+    org.assertj.core.api.Assertions.assertThat(Math.abs(band.x - box.x - box.width * .4))
+        .isLessThan(1);
+    ruler.press("Home");
+    assertThat(session.text("Showing 0–160 ms")).isVisible();
+    String edit =
+        """
+        offsets => {
+          const fields = document.querySelectorAll('input[type=range]');
+          offsets.forEach((value, i) => {
+            fields[i].value = value;
+            fields[i].dispatchEvent(new Event('input', {bubbles:true}));
+          });
+        }
+        """;
+    page.evaluate(edit, java.util.List.of(20, 119));
+    assertThat(session.text("Showing 20–120 ms")).isVisible();
+    // The end offset still refers to 21 ms, even after the start moves to 100.
+    page.evaluate(edit, java.util.List.of(100, 12));
+    assertThat(session.text("Showing 100–101 ms")).isVisible();
+  }
+
+  @BothEngines
   void brushCommitsOnceAndKeepsPinnedContext(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();

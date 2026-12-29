@@ -35,14 +35,28 @@ Keep `plot` for the lifetime of this snapshot. Its viewBox starts at zero. `plot
 
 ## Wire a live surface
 
-Keep one `TimeBrush` per stable host. Bind the same `ElementRef` every render. For an SVG with a zero-based horizontal viewBox, pass the width in user units. Give `brush.overlay()` a background and place it inside the same positioned wrapper as the SVG. For a rectangular HTML surface use `TimeBrush.html(ref)`, apply `TimeBrush.PREVIEW` to the host and consume `START` and `WIDTH` on a child with `CssNumber.property`.
+Keep one `TimeNavigation` per linked set of controls. Use `TimeNavigation.full(domain)` for a fixed range or pass a `SeriesView` for live data. All inputs read the current viewport when the event arrives. Commit custom navigation synchronously.
 
-Make the surface focusable and preserve vertical scrolling and pinch zoom with `TouchAction.PAN_Y_PINCH_ZOOM`. The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two custom properties once per animation frame. Release commits a nonempty range once. Escape, cancellation, blur, lost capture and disposal discard a pending preview. Keep the binding stable during unrelated updates and key the surface by snapshot when replacing it.
+```java
+// Keep these fields on the component.
+private final TimeNavigation navigation = TimeNavigation.full(plot.window());
+private final TimeBrush brush = TimeBrush.svg(plot, (_, row) ->
+    navigation.navigate(navigation.viewport().brush(row.start(), row.end())));
+
+// During rendering, place both children inside a positioned wrapper.
+var overview = brush.bind(root, svg, navigation);
+var preview = brush.overlay().bg(accent);
+var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), navigation, n -> n + " s");
+```
+
+Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
+
+The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two custom properties once per animation frame. Release commits a nonempty range once. Escape, cancellation, blur, lost capture and disposal discard a pending preview. Keep the binding stable during unrelated updates and key the surface by snapshot when replacing it.
 
 | Input | Result |
 | --- | --- |
 | Drag either way | Select a range in the full domain |
-| Tap an SVG bar | Pass its local coordinates to the application's pick handler |
+| Tap an SVG bar | Select the hit row or handle the local point |
 | Left or Right | Pan by one tenth of the visible duration, at least one unit |
 | + or − | Zoom around the center |
 | Alt + wheel | Zoom around the cursor, clamped to the visible range |

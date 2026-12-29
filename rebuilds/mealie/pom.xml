@@ -14,11 +14,6 @@
     <name>Mealie documentation rebuild</name>
     <description>Self-contained Tessera rebuild of mealie.io homepage and introduction.</description>
 
-    <properties>
-        <exec.skip>false</exec.skip>
-        <exec.mainClass>dev.nthings.tessera.rebuild.mealie.MealieSite</exec.mainClass>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>

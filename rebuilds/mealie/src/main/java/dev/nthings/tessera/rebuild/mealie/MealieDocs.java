@@ -42,7 +42,7 @@ final class MealieDocs {
         });
         """));
     try {
-      var markdown = Markdown.of().parse(MealiePaths.resource("content/introduction.md"));
+      var markdown = Markdown.of().parse(MealieSite.RESOURCES.resolve("content/introduction.md"));
       var columns = NamedTracks.of("navigation", CssLength.px(220))
           .then("article", GridTrack.flexible())
           .then("outline", CssLength.px(220));

@@ -11,8 +11,8 @@ import dev.nthings.tessera.site.NavigationMetadata;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SearchMetadata;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
-import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -31,10 +31,11 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /// Compiles the Mealie homepage and introduction page into a static directory.
-public final class MealieSite {
-  private MealieSite() {}
+public final class MealieSite implements SiteProject {
+  static final Path RESOURCES = Path.of("src/main/resources");
 
-  public static SiteDefinition createDefinition() {
+  @Override
+  public SiteDefinition definition() {
     var home =
         SiteRoute.of(
                 "/",
@@ -66,25 +67,21 @@ public final class MealieSite {
     return SiteDefinition.of(home, intro, notFound)
         .withAssets(assets())
         .withFonts(fonts())
-        .withIcon(Asset.file("/assets/img/favicon.png", MealiePaths.resource("assets/img/favicon.png")));
+        .withIcon(Asset.file("/assets/img/favicon.png", RESOURCES.resolve("assets/img/favicon.png")));
   }
 
-  public static void main(String[] args) {
-    var output = Path.of(args.length == 0 ? "target/site" : args[0]);
-    SiteWriter.writeToDirectory(
-        Compiler.forSite()
-            .withTheme(MealieTheme.theme())
-            .withDocumentStyles(
-                document ->
-                    document
-                        .root(s -> s.scrollPaddingBlockStart(CssLength.px(120)))
-                        .select("body", s -> s.bg(MealieUi.canvas()))
-                        .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
-                        .styles(MealieSite::introduction)
-                        .styles(MealieSite::header))
-            .compile(createDefinition()),
-        output);
-    System.out.println("Wrote Mealie rebuild to " + output.toAbsolutePath());
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite()
+        .withTheme(MealieTheme.theme())
+        .withDocumentStyles(
+            document ->
+                document
+                    .root(s -> s.scrollPaddingBlockStart(CssLength.px(120)))
+                    .select("body", s -> s.bg(MealieUi.canvas()))
+                    .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
+                    .styles(MealieSite::introduction)
+                    .styles(MealieSite::header));
   }
 
   private static void introduction(ScopeStyle document) {
@@ -124,13 +121,13 @@ public final class MealieSite {
   }
 
   private static void addTree(List<Asset> assets, String relative) {
-    var root = MealiePaths.resource(relative);
+    var root = RESOURCES.resolve(relative);
     try (Stream<Path> walk = Files.walk(root)) {
       walk.filter(Files::isRegularFile)
           .forEach(
               file -> {
                 var logical =
-                    "/" + MealiePaths.resources().relativize(file).toString().replace('\\', '/');
+                    "/" + RESOURCES.relativize(file).toString().replace('\\', '/');
                 if (!logical.equals("/assets/img/favicon.png")) {
                   assets.add(Asset.file(logical, file));
                 }
@@ -151,7 +148,7 @@ public final class MealieSite {
 
   private static FontFace face(String family, String path, int weight, boolean preload) {
     var published = "/" + path;
-    var face = FontFace.of(family, Asset.file(published, MealiePaths.resource(path))).withWeight(weight);
+    var face = FontFace.of(family, Asset.file(published, RESOURCES.resolve(path))).withWeight(weight);
     return preload ? face.withPreload() : face;
   }
 }

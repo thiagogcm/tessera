@@ -4,9 +4,9 @@ Tessera validates theme contrast, markup, references, form controls, accessibili
 
 ## Try a failing example
 
-- For Java type errors, run `just check-example rejected`. The guide pairs each invalid call with a valid parent, styling part or backend and a lookup command.
-- For a page that fails validation, run `just check-example diagnose`. [Diagnose.java](../examples/static/example/Diagnose.java) prints the rule, source location and fix before compiling the repaired page.
-- For unexpected CSS, run `just check-example inspect`. [Inspect.java](../examples/static/example/Inspect.java) links the tree and declaration history to a local test page at `target/inspect-example.html`. Switch tabs to compare the computed weight with the printed declarations.
+- For Java type errors, run `tessera examples show rejected`. The guide pairs each invalid call with a valid parent, styling part or backend and a lookup command.
+- For a page that fails validation, run `tessera examples check diagnose`. [Diagnose.java](../examples/static/example/Diagnose.java) prints the rule, source location and fix before compiling the repaired page.
+- For unexpected CSS, run `tessera examples check inspect --output inspect-example.html`. [Inspect.java](../examples/static/example/Inspect.java) links the tree and declaration history to a local test page at `inspect-example.html`. Switch tabs to compare the computed weight with the printed declarations.
 
 ## Look up a rule
 

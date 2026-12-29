@@ -8,7 +8,7 @@ Use `tessera --json schema` for commands, arguments and effects. If the CLI is m
 
 - Run `tessera api` for the task list. Try `tessera api "link two pages"` or `tessera api "form validation"`. A task match includes the example source and guidance.
 - Look up an exact signature with `tessera api Button.styles`. Quote wildcards, as in `tessera api 'Button.st*'`, `tessera api 'Button.*'` or `tessera api '*.scopeStyles'`. Qualify ambiguous types with their owner, as in `Dropdown.Item`.
-- Paste a diagnostic into `tessera diagnose '[duplicate-id]'` or list codes with `tessera diagnose`. These work even when compilation fails. For Java type errors, `just check-example rejected` shows invalid calls and replacements.
+- Paste a diagnostic into `tessera diagnose '[duplicate-id]'` or list codes with `tessera diagnose`. These work even when compilation fails. For Java type errors, `tessera examples show rejected` shows invalid calls and replacements.
 
 ## Choose the module
 
@@ -18,6 +18,6 @@ Use `tessera --json schema` for commands, arguments and effects. If the CLI is m
 
 ## Check a change
 
-- Run the matching [example](examples/README.md) first. `just check-example static` and `just check-example counter` run consumers on both the classpath and module path. Run `./mvnw -Pcli -pl tessera-cli -am verify` after changing discovery or packaging.
+- Run the matching [example](examples/README.md) first. `tessera examples check static` and `tessera examples check counter` run consumers on both the classpath and module path. Run `./mvnw -Pcli -pl tessera-cli -am verify` after changing discovery or packaging.
 - Use `just test` for unit tests and `just verify` for the JVM gate including Chromium and Firefox. For Web Image changes use `just wasm-verify` with Oracle GraalVM and Binaryen.
 - Migrate callers, tests and docs together when changing public APIs. Omit compatibility shims. Use Conventional Commits and mark breaking changes with `!`.

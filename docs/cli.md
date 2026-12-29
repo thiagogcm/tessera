@@ -4,7 +4,7 @@ Use the CLI to find an example, resolve a Java member or understand a diagnostic
 
 ## Install
 
-Use a full JDK 25. Extract `tessera.zip` from the CI artifact into its own directory and put its `bin` directory on PATH. Keep the adjacent `lib` directory. Use `tessera.cmd` on Windows. To build from this checkout instead, run
+Use a full JDK 25. Extract `tessera.zip` from the CI artifact into its own directory and put its `bin` directory on PATH. Keep the adjacent `lib` and `examples` directories. Use `tessera.cmd` on Windows. To build from this checkout instead, run
 
 ```sh
 ./mvnw -Pcli -pl tessera-cli -am package -DskipTests
@@ -29,6 +29,19 @@ tessera diagnose '[image-dimensions] page "Gallery" > <img>'
 Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns member names. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
 
 Use `tessera --help` or help on a subcommand. To print a static completion script run `tessera completion bash` with your shell of choice. Supported shells are Bash, Zsh, Fish and PowerShell (`pwsh`). Review the output before installing it.
+
+## Verify an example
+
+```sh
+tessera examples check monitor
+tessera examples check static
+tessera examples check live
+tessera examples check inspect --output "inspect example.html"
+```
+
+Checks compile the shipped source with annotation processing off and execute it with assertions on, first on the classpath and then on the module path. Static and live checks use different libraries. Neither reads or executes the caller's project. The working directory is temporary. Only an explicit `--output` on the Inspect example writes a persistent file. Choose an unused path. Open the HTML and switch tabs to compare authored and computed styles.
+
+Use `tessera examples show rejected` for a guide to common type errors. A JVM check verifies live view construction. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
 ## Agent use
 

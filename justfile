@@ -73,11 +73,6 @@ clean:
 
 # --- Test ---------------------------------------------------------------------
 
-# Check public Java examples on the classpath and module path. Use counter for live rendering.
-[group('test')]
-check-example name="static":
-    @bash examples/check.sh {{quote(name)}}
-
 # Run unit tests without launching browsers.
 [group('test')]
 test:

@@ -177,7 +177,7 @@ public final class Tessera extends Action {
   @CommandDefinition(
       name = "examples",
       description = "Explore the Java examples bundled with this release",
-      groupCommands = {ListExamples.class, Show.class})
+      groupCommands = {ListExamples.class, Show.class, Check.class})
   public static final class Examples extends Action {}
 
   @CommandDefinition(name = "list", description = "List tasks and example names")
@@ -196,6 +196,22 @@ public final class Tessera extends Action {
     @Override
     Reply run(CommandInvocation invocation) {
       return Example.show(name);
+    }
+  }
+
+  @CommandDefinition(
+      name = "check",
+      description = "Compile and run the bundled examples on both Java paths")
+  public static final class Check extends Action {
+    @Argument(required = true, description = "Example name, static or live")
+    private String name = "";
+
+    @Option(name = "output", description = "Save the Inspect example's HTML to a new file")
+    private String output = "";
+
+    @Override
+    Reply run(CommandInvocation invocation) throws InterruptedException {
+      return ExampleCheck.run(name, output);
     }
   }
 }

@@ -240,7 +240,7 @@ Elements.div().container(frame).child(
         .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
 ```
 
-Run `just check-example crop` for the [complete example](../examples/static/example/Crop.java).
+Run `tessera examples check crop` for the [complete example](../examples/static/example/Crop.java).
 
 The initial crop reserves space with `aspect-ratio`. The image fills its
 parent's inline size and uses `object-fit: cover`. Tessera computes

@@ -178,7 +178,8 @@ record Example(String example, String type, String words, String guidance) {
           name, "examples/rejected/Rejected.java", "Common Java errors and working replacements");
     }
     return named(name)
-        .map(t -> source(name, t.path(), t.guidance()))
+        .map(t ->
+            source(name, t.path(), t.guidance()).then(Reply.command("examples", "check", name)))
         .orElseGet(() -> unknown(name));
   }
 

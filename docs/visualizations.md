@@ -167,13 +167,41 @@ Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verif
 1. Choose **Pin peak** to inspect the second with the highest p95. The pin includes the slowest request in that second.
 2. Drag over the small latency overview. The preview follows the pointer until release. **Escape** cancels. The totals, line charts, heatmap and **View samples** now describe the same reported seconds. A selection containing only missing seconds shows no traffic or latency estimate.
 3. Move **Start** or **End** with the arrow keys, or select **15 s**. Use **Earlier** and **Later** to pan. Choose **Reveal pin** to return to a pinned time outside the visible range while it remains in the minute.
-4. Read **Request latency** across the row for a slow band. Its cells show request counts per second. The next column gives the exact count at the inspected time and **Range** counts the whole selection. Compare the bands with the last columns of **View samples**.
+4. Read **Request latency** across the row for a slow band. Its cells show request counts per second. The next column gives the exact count at the inspected time and **Range** counts the whole selection. Compare the bands with the millisecond columns of **View samples**.
 5. Choose **Timeout** in **Error category**. Select the **≥700 ms** range bar with the pointer or Enter. The latency menu shows the same choice. Open **View checkouts** for the individual requests. Every listed request contributes exactly once to the traffic plot, percentile calculation and histogram.
 6. Choose **Inventory lookup** in **Service**. The payment timeouts disappear. Reported seconds now show zero requests and a dash for latency. **All** in **Service** restores the matching timeouts while keeping the duration and error filters. **Clear filters** retains the time range.
 7. Hover over any detail plot or focus it and use the arrow keys. The same time appears on all three plots. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
 8. On the overview, **Home** shows the full frozen minute. **Follow live** advances the window with the current filters. The inspector keeps the pinned reading after eviction. While the report remains available, **Reveal pin** restores the filters and brings its time back into view.
 
-The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from matching requests in the selected interval. The small overview always shows all traffic so readers can move the range without losing context. Its p50, p95 and p99 describe the pooled requests. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
+The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from matching requests in the selected interval. Its p50, p95 and p99 describe the pooled requests. The small overview always shows all traffic so readers can move the range without losing context. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
+
+### Investigate a latency spike
+
+In the first minute, choose **Compare spike**. This freezes the feed and selects the 11
+seconds from 00:33 through 00:43. The [comparison](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServicePeriod.java)
+uses the same service, error and latency filters for both periods. The recorded minute at
+`/monitor/static/` includes the unfiltered comparison.
+
+| Period | Requests | Errors | Pooled p95 |
+| --- | ---: | ---: | ---: |
+| 00:33–00:43 | 1,515 | 73 | 588 ms |
+| 00:22–00:32 | 1,300 | 7 | 227 ms |
+| Change | +215 | +66 | +361 ms |
+
+Move the cursor to 00:36. Each dotted line reads from 00:25, three seconds into the earlier
+period. Open **View samples** for the paired readings. The [timeline](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceTimeline.java)
+places the simulated deployment at 00:36 and shades the service-wide spike. The spike began
+three seconds before the rollout. The two records alone cannot explain the slowdown.
+
+Choose **Earlier** twice. The rollout leaves the detail plots but stays on the overview.
+The earlier period now includes missing reports, so the comparison shows observed counts
+and withholds changes. Selecting 00:18–00:19 puts both earlier seconds in the reporting gap.
+A fully observed interval with zero matching requests still supports a count change.
+
+Each new selection automatically uses the preceding period when it fits in the retained minute.
+When a whole spike and its preceding period no longer fit, **Compare latest 15 s** selects a
+recent pair instead. The histogram, heatmap and matching checkout list always describe the
+selected period.
 
 ### Link a full overview and filtered details
 

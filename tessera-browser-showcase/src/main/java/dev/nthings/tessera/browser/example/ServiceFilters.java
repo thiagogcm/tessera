@@ -29,6 +29,7 @@ import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
@@ -64,10 +65,7 @@ final class ServiceFilters {
 
     Interval(TimeSeries<Report> source, CrossFilter<Checkout> filter) {
       this.source = source;
-      reports =
-          filter.isFiltered()
-              ? source.map(r -> Report.summarize(filter.matches(r.checkouts())))
-              : source;
+      reports = matching(source, filter);
       var all = rows(source);
       total = all.size();
       matches = reports == source ? all : rows(reports);
@@ -81,6 +79,17 @@ final class ServiceFilters {
           .flatMap(s -> s.value().checkouts().stream())
           .toList();
     }
+  }
+
+  private static TimeSeries<Report> matching(
+      TimeSeries<Report> source, CrossFilter<Checkout> filter) {
+    return filter.isFiltered()
+        ? source.map(r -> Report.summarize(filter.matches(r.checkouts())))
+        : source;
+  }
+
+  Optional<TimeSeries<Report>> previous() {
+    return view.overview().previous(view.visible().window()).map(data -> matching(data, filter));
   }
 
   private Interval interval() {

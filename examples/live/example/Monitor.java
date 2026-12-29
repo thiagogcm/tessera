@@ -62,8 +62,8 @@ public class Monitor {
     if (millis.length > 0) history.add(second, Distribution.of(millis));
   }
 
-  private void refresh(long second) {
-    if (!brush.dragging()) view.update(history.snapshot(second));
+  private boolean refresh(long second) {
+    return !brush.dragging() && view.update(history.snapshot(second));
   }
 
   private static String describe(Sample<Distribution> s) {
@@ -155,7 +155,7 @@ public class Monitor {
         }))));
     if (view.following()) {
       panel.child(Live.effect("refresh", services ->
-          services.visibleInterval(surface, Duration.ofSeconds(1),
+          services.pollVisible(surface, Duration.ofSeconds(1),
               () -> refresh(System.currentTimeMillis() / 1000))));
     }
     return panel;

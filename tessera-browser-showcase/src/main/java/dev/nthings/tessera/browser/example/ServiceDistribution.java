@@ -7,6 +7,7 @@ import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -65,16 +66,12 @@ final class ServiceDistribution {
     }
     histogram = column("Range", heat.histogram(), true);
     key = row().fontSize(px(12)).textColor(DIM);
+    // Match the heatmap's SVG fills when forced colors replace HTML backgrounds.
     var legend = row().child(span("Requests per second"));
     for (var swatch : PALETTE) {
       legend.child(
           div(
-                  span()
-                      .ariaHidden(true)
-                      .bg(swatch.color())
-                      .inlineSize(em(1))
-                      .blockSize(em(1))
-                      .rounded(px(2)),
+                  Icon.svg(12, 12).child(Icon.rect(0, 0, 12, 12, 2).fill(swatch.color())),
                   span(swatch.label()))
               .flex()
               .itemsCenter()
@@ -151,15 +148,15 @@ final class ServiceDistribution {
       var value = dd().m(zero()).relative();
       if (bars && bucket.count() > 0) {
         value.child(
-            span()
+            Icon.svg(1, 1)
+                .attr("preserveAspectRatio", "none")
+                .child(Icon.rect(0, 0, 1, 1, 0).fill(MINT))
                 .absolute()
                 .insetInlineStart(zero())
                 .insetBlockStart(zero())
                 .blockSize(pct(100))
-                .bg(MINT)
                 .opacity(.26)
                 .rounded(px(2))
-                .ariaHidden(true)
                 .live(s -> s.inlineSize(pct(100.0 * bucket.count() / peak))));
       }
       value.child(span(Long.toString(bucket.count())).relative().textColor(INK));

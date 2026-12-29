@@ -407,6 +407,14 @@ public final class BrowserServices {
     return start(handle -> releasing(Dom.listenFragment(() -> handle.run(update))));
   }
 
+  /// Return keyboard focus to the originating link when Back revisits a same-page fragment entry.
+  /// Bind once in an effect to a stable region containing the links. Uses the Navigation API where
+  /// available, leaves native history and scrolling intact, and skips removed or repurposed links.
+  /// Focus moved elsewhere during traversal takes precedence.
+  public Cancellable restoreFragmentFocus(ElementRef region) {
+    return start(_ -> releasing(Dom.restoreFragmentFocus(root.resolve(region))));
+  }
+
   /// Measures the committed element in viewport CSS pixels.
   public Bounds bounds(ElementRef element) {
     return measure(root.resolve(element));

@@ -21,6 +21,7 @@ import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeBrush;
 import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
@@ -37,6 +38,7 @@ import java.util.function.BiFunction;
 
 /// All three views use the same application keys. Only deliberate navigation changes the URL.
 final class BuildDemo {
+  private final ElementRef panel = ElementRef.scoped("tasks");
   private final BuildChart chart = new BuildChart();
   private final BuildRun run = chart.run;
   private final LinkedSelection<String> selection = new LinkedSelection<>("image");
@@ -91,7 +93,7 @@ final class BuildDemo {
         || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
     }
-    return LiveElement.of(chart.panel())
+    return LiveElement.of(chart.panel().id(panel))
         .child(
             Live.compose(at -> {
               BiFunction<String, TagElement, IntoElement> bind =
@@ -107,6 +109,7 @@ final class BuildDemo {
             Live.effect(
                 "navigation",
                 services -> {
+                  services.restoreFragmentFocus(panel);
                   services.onFragmentChange(() -> restore(services));
                   root.update(() -> restore(services)).run();
                 }));

@@ -21,6 +21,11 @@ public final class SvgPath {
     return from(x1, y1).curveTo(mid, y1, mid, y2, x2, y2);
   }
 
+  /// Start a disconnected subpath, for example after missing samples.
+  public SvgPath moveTo(double x, double y) {
+    return append('M', x, y);
+  }
+
   public SvgPath lineTo(double x, double y) {
     return append('L', x, y);
   }

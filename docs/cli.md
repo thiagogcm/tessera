@@ -4,7 +4,24 @@ Use the CLI to find an example, resolve a Java member or understand a diagnostic
 
 ## Install
 
-Use a full JDK 25. Extract `tessera.zip` from the CI artifact into its own directory and put its `bin` directory on PATH. Keep the adjacent `lib` and `examples` directories. Use `tessera.cmd` on Windows. To build from this checkout instead, run
+Use a full JDK 25. Choose a [GitHub release](https://github.com/thiagogcm/tessera/releases) matching your application. Download `tessera-cli-<version>.zip` and `checksums_sha512.txt`. For computed CSS inspection, download `tessera-browsers-<version>.zip` from the same release. The CLI works without it.
+
+On Linux, from the download directory, verify the files and install into a new directory. Replace the example version with the release you selected. To verify the signature, use the [release guide](../RELEASE.md#verify-and-recover).
+
+```sh
+version=1.0.0
+sha512sum --check --ignore-missing checksums_sha512.txt
+home="$HOME/.local/opt/tessera-$version"
+unzip "tessera-cli-$version.zip" -d "$home"
+if [ -f "tessera-browsers-$version.zip" ]; then
+  unzip "tessera-browsers-$version.zip" -d "$home/browser"
+fi
+export PATH="$home/bin:$PATH"
+tessera doctor
+tessera version
+```
+
+Keep `lib` and `examples` next to `bin`. Use `tessera.cmd` on Windows. For an unreleased build, extract `tessera.zip` from the `tessera-cli` CI artifact or build from a checkout.
 
 ```sh
 ./mvnw -Pcli -pl tessera-cli -am package -DskipTests
@@ -144,7 +161,7 @@ Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-renderin
 
 ## Inspect computed CSS
 
-The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. For a binary install, extract the matching `tessera-browsers` artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
+The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
 
 ```sh
 tessera browsers install firefox

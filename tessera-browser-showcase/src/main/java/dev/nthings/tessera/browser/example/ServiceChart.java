@@ -6,7 +6,9 @@ import static dev.nthings.tessera.css.CssColor.srgb;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animation;
@@ -33,7 +35,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /// Shared axes and marks for both the static report and live dashboard.
 final class ServiceChart {
@@ -75,7 +76,7 @@ final class ServiceChart {
   final SeriesChart<Report> latency;
   final SeriesChart<Report> traffic;
   final ServiceDistribution distribution;
-  private @Nullable IntoElement rows;
+
   final Optional<Sample<Report>> peak;
   final TagElement totals;
 
@@ -172,6 +173,23 @@ final class ServiceChart {
         + (s.value().failed() == 1 ? " error" : " errors");
   }
 
+  // The tooltip is also the slider's accessible description. Add to the value read on focus.
+  static String hint(Sample<Report> sample) {
+    var report = sample.value();
+    var time = clock(sample.time());
+    if (!report.hasMatches()) {
+      return time + " · Clear filters to see all checkouts";
+    }
+    return time
+        + " · Median "
+        + report.median()
+        + " ms · Slowest "
+        + report.longest()
+        + " ms ("
+        + report.slowest().service()
+        + ")";
+  }
+
   String context(long time) {
     String events = timeline.at(time);
     return previous.map(prior -> ", previous " + priorReading(prior, time)).orElse("")
@@ -256,24 +274,16 @@ final class ServiceChart {
         .minInlineSize(zero());
   }
 
-  TagElement observations(boolean includeRows) {
-    var disclosure =
-        details(
-                summary("View samples · " + series.samples().size() + " seconds reported")
-                    .cursor(Cursor.POINTER)
-                    .py(px(10))
-                    .textColor(DIM))
-            .minInlineSize(zero());
-    if (includeRows) {
-      if (rows == null) {
-        rows = samples().intoElement();
-      }
-      disclosure.child(rows);
-    }
-    return disclosure;
+  TagElement observations() {
+    return details(
+            summary("View samples · " + series.samples().size() + " seconds reported")
+                .cursor(Cursor.POINTER)
+                .py(px(10))
+                .textColor(DIM))
+        .minInlineSize(zero());
   }
 
-  private TagElement samples() {
+  TagElement samples(Optional<ElementRef> keys, Function<Sample<Report>, IntoElement> time) {
     var headers = tr();
     for (String column : List.of("Time", "Requests", "p50", "p95", "Errors", "Slowest")) {
       headers.child(th(column).px(px(6)));
@@ -288,7 +298,7 @@ final class ServiceChart {
       var data = sample.value();
       var row =
           tr(
-              th(clock(sample.time())).attr("scope", "row"),
+              th(time.apply(sample)).attr("scope", "row"),
               td("" + data.requests()),
               td(data.hasMatches() ? "" + data.median() : "—"),
               td(data.hasMatches() ? "" + data.p95() : "—"),
@@ -312,7 +322,10 @@ final class ServiceChart {
                 .fontSize(px(14)))
             .overflowX(Overflow.AUTO)
             .tabIndex(0)
+            .role(Role.REGION)
+            .ariaLabel("Sample history")
             .maxBlockSize(px(248));
+    keys.ifPresent(grid::ariaDescribedBy);
     return div(
             small(
                     "Durations are in milliseconds. A dash means no matching requests. Scroll across for earlier readings and event sources. Band counts use the selected period. Annotations describe the whole service.")

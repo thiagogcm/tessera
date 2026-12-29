@@ -175,6 +175,35 @@ Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verif
 
 The [distribution panel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDistribution.java) uses exact integer-millisecond frequencies from matching requests in the selected interval. Its p50, p95 and p99 describe the pooled requests. The small overview always shows all traffic so readers can move the range without losing context. The two lines above show p50 and p95 for each second separately. An unreported second has no heatmap column. Dark blue indicates a reported zero in a particular band.
 
+### Investigate a request with the keyboard
+
+In the first minute, choose **Compare spike**. Tab to **Response time**. Press **Home**,
+then Right three times. The reading at 00:36 includes the previous period and the rollout.
+Tab to **Requests per second**, then to **Requests by second and latency**. The keyboard
+position stays at 00:36. A pointer can preview another second temporarily. Moving it off
+the plot restores the keyboard reading. **Escape** dismisses the hint and clears the
+cursor. A pin stays in place.
+
+1. Open **View samples**. This pauses the feed. Tab past the scrollable table region to
+   the [time buttons](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceSamples.java).
+   Only one is in the tab order. Up goes to a newer report and Down to an older one,
+   skipping gaps. Home and End follow the table order, newest first.
+2. At 00:37, press Enter and choose **Set start here**. At 00:39, choose **Set end here**.
+   The three selected seconds contain 494 checkouts. The comparison uses 00:34 through
+   00:36. Read the corresponding previous value and event sources in the last columns.
+3. Open 00:38 and choose **≥700 ms** in **Band in this second**. The
+   [checkout dialog](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceInspector.java)
+   lists four requests, slowest first. Select **C38-66** to read the payment timeout at
+   exactly 700 ms. Escape returns focus to the time button and keeps the chart filters.
+4. Choose the count **4** under 00:38 in the latency panel to open the same band.
+   **Filter charts by ≥700 ms** applies it to the entire interval. In **View checkouts**,
+   activate **C38-66** to return to that request. **Pin second** keeps the filtered
+   reading while you explore another time.
+
+The recorded report at `/monitor/static/` includes every reported second, latency band
+counts, annotations and the spike comparison. Its table opens without JavaScript.
+Filtering and individual checkout inspection use the live feed.
+
 ### Investigate a latency spike
 
 In the first minute, choose **Compare spike**. This freezes the feed and selects the 11

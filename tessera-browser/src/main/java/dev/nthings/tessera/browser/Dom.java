@@ -435,6 +435,11 @@ final class Dom {
           """)
   static native boolean fragmentTarget(JSObject node);
 
+  @JS(
+      args = {"node"},
+      value = "location.hash=encodeURIComponent(node.id);")
+  static native void goToFragment(JSObject node);
+
   @JS.Coerce
   @JS(
       args = {"changed"},

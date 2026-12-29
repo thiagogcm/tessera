@@ -169,6 +169,41 @@ the overview still describes the same time interval when the pointer is released
 gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
 shows the controls and refresh loop together.
 
+### Cross-filter individual requests
+
+Keep one observation per checkout, with its service, result and duration in a known unit.
+Use a stable facet for each choice. A filter is immutable, so changing a menu can leave an
+earlier selection intact in a pinned inspector.
+
+```java
+record Checkout(String service, String result, long millis) {}
+var service = CrossFilter.by(Checkout::service);
+var result = CrossFilter.by(Checkout::result);
+var slow = CrossFilter.by((Checkout c) -> c.millis() >= 500);
+var failures = new CrossFilter<Checkout>().where(result, "timeout").where(slow, true);
+var payment = failures.where(service, "payment");
+var selected = payment.matches(requests);
+var available = payment.counts(service, requests);
+```
+
+Each active facet must match. `where` replaces one facet's choices. Use
+`payment.toggle(service, "stock")` to include either service in the same result. Toggling
+the last choice off clears that facet. `payment.without(service)` keeps the timeout and
+duration restrictions. Keep the returned filter after each edit.
+
+Menu counts answer what would match if a reader switched that menu. Supply all requests in
+the interval to `counts`. The service counts above include stock timeouts of at least 500 ms,
+even when no payments match. Use `getOrDefault(key, 0L)` to display unavailable options.
+Counts and matches preserve repeated observations. De-duplicate spans by checkout identity
+before building the input.
+
+For a `TimeSeries<List<Checkout>>`, use `view.visible().map(payment::matches)` to retain
+reported seconds with zero matches. Keep those ticks on the traffic plot and heatmap. Use
+`matches.filter(rows -> !rows.isEmpty())` before plotting percentiles. The time window stays
+fixed and a tick without a latency estimate breaks the line. The [portable consumer](../examples/static/example/Checkouts.java)
+shows the complete aggregation. Try `tessera api "cross filtering"` followed by
+`tessera examples check checkouts`.
+
 ### Count the requests inside a range
 
 Use one unit per measurement. Here each tick is a second and each observation is a request

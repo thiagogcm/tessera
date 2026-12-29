@@ -28,6 +28,12 @@ jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 just wasm-verify
 ```
 
+### Explore a build
+
+Open `/build/` for a dependency graph, an overview and a filtered timeline. `/build/static/`
+keeps all seven task details and their links available without starting Java.
+Try `just api brush` and [Linked visualizations](visualizations.md) for the shared API.
+
 ### Explore a checkout trace
 
 Open `/waterfall/static/` for ordinary links and details, `/waterfall/` for the live inspector,
@@ -40,7 +46,7 @@ Start with `just api waterfall` for a portable build-task example. In the
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
 reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
-[RangeBrush](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/RangeBrush.java)
+[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
 integer endpoints with the keyboard.

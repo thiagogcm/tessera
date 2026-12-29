@@ -20,6 +20,9 @@ check() {
   echo "PASS lookup $query"
 }
 
+check 0 "brush zoom" "just check-example brush" "TimeBrush.svg" "TimeSlider.START"
+check 0 "axis ticks" "just check-example waterfall" "window.ticks"
+check 0 "TagElement.markerEnd" "markerEnd(dev.nthings.tessera.core.ElementRef)"
 check 0 waterfall "just check-example waterfall" ".clip(task)"
 
 check 0 rules 'duplicate-id' 'markdown-front-matter' 'missing-route-fragment' 'nested-interactive'

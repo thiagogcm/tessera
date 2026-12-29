@@ -397,8 +397,26 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 
 ### Link a table and an anchored reading
 
-Keep a shared `TimeCursor` for the whole dashboard. A table control can move the keyboard
-position with `cursor.seek(sample.time())` inside a root update. Move focus separately with
+Use a shared `TimeCursor` across a chart and a native table. Inside `Live.compose`, create
+one group per table and register buttons in reading order. Each button uses a distinct time.
+
+```java
+var rows = cursor.rows(root);
+var body = tbody();
+for (var sample : data.samples().reversed()) {
+  var open = button(clock(sample.time())).ariaLabel("Inspect " + describe(sample));
+  var control = rows.button(sample.time(), open, () -> inspect(sample));
+  body.child(tr(th(at.place(control)).attr("scope", "row"), td(rate.reading(sample.value()))));
+}
+return table(caption("Reports, newest first"), body);
+```
+
+Tab enters at the current time or the newest visible report. Up and Down follow the displayed
+order, Home and End reach the first and last buttons, and Enter or Space activates a button.
+The application chooses when to pause the feed. Reuse the composed table while the snapshot
+and row actions are unchanged. Rebuild the group when filtering or sorting changes its rows.
+
+For independent controls use `cursor.seek(sample.time())` inside a root update. Move focus separately with
 `root.services().focus(surface)` when the control promises to take the user to a plot. Moving
 or clearing the cursor leaves the application’s saved pin alone. Save the observation and active filters together, and call `view.pause()` on selection. Use `cursor.position(series)`
 for the tab stop and any actionable controls. It follows the latest report until focus or activation. Click, touch and Enter commit the time before invoking the selector. The slider exposes this navigation target even during hover. A pointer can change `cursor.preview(series)`

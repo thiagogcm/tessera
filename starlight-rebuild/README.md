@@ -26,8 +26,11 @@ Search uses Tessera’s palette (`Ctrl+K` or `/`). Theme uses a Starlight-style 
 select backed by Tessera’s `data-color-scheme` attribute. Package-manager samples use Tessera
 content tabs. Navigation is full page loads.
 
-With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+## Keyboard inspection
+
+Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Open search, move to a result and dismiss the palette. Check that focus returns to the site title.
 
 ```sh
-tessera --json inspect /getting-started/ --reuse --selector main --property width --width 390 --width 1440
+tessera --json inspect /getting-started/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
+tessera --json inspect /getting-started/ --reuse --from .site-title --press Control+k --press ArrowDown --press Escape --width 390 --width 1440 --selector main --layout
 ```

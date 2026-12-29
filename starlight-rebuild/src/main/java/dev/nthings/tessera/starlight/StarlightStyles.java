@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssImage;
+import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.GridPlacement;
@@ -303,7 +304,8 @@ final class StarlightStyles {
         .select(".hero-actions svg", s -> s.inlineSize(CssLength.em(1.5)).blockSize(CssLength.em(1.5)))
         .select(".hero-star", s -> s.blockSize(CssLength.auto()).mx(CssLength.auto()))
         .select(".doc-article", s -> s.minInlineSize(CssLength.zero()).p(CssLength.rem(2.25)))
-        .select(".doc-title", s -> s.pb(CssLength.rem(1.5)).borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+        .select(".doc-title", s -> s.pb(CssLength.rem(1.5))
+            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
         .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5))
             .token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
         .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
@@ -327,7 +329,11 @@ final class StarlightStyles {
         .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75)))
         .select(".toc-rail", s -> s.hidden())
         .select(".mobile-toc", s -> s.block().minBlockSize(CssLength.rem(3)).gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
-            .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(Tokens.FONT_SIZE_SM))
+            .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(CssLength.rem(.8125))
+            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
+        .select(".mobile-toc:has(details:not([open]))", s -> s.flex().itemsCenter().after(label -> label
+            .content(CssContent.decorative("Overview")).ms(CssLength.rem(.5))
+            .textColor(Tokens.TEXT_PRIMARY)))
         .select(".doc-article", s -> s.p(CssLength.rem(1))));
     document.on(WIDTHS.below(Width.TABLET), q -> q
         .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))

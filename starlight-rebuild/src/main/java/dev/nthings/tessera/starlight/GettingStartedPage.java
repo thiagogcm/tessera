@@ -204,10 +204,10 @@ final class GettingStartedPage {
         .unstyled()
         .scopeStyles(scope -> scope
             .part(ContentTabs.TAB_LIST, s -> s.flex().flexWrap()
-                .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+                .borderBlockEnd(Border.solid(CssLength.px(2), Tokens.BORDER_SUBTLE)))
             .part(ContentTabs.TAB, s -> s
                 .border(Border.none())
-                .borderBlockEnd(Border.solid(CssLength.px(2), CssColor.transparent()))
+                .mb(CssLength.px(-2)).borderBlockEnd(Border.solid(CssLength.px(2), CssColor.transparent()))
                 .bg(CssColor.transparent()).textColor(Tokens.TEXT_MUTED)
                 .fontSize(CssLength.rem(1)).fontWeight(500)
                 .px(CssLength.rem(1.25)).py(CssLength.rem(0.25)).cursor(Cursor.POINTER)
@@ -215,7 +215,6 @@ final class GettingStartedPage {
                 .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))
                 .on(State.SELECTED, selected -> selected.textColor(Tokens.TEXT_PRIMARY)
                     .fontWeight(700).borderBlockEnd(Border.solid(CssLength.px(2), Tokens.ACCENT_PRIMARY))))
-            .select(":scope [role=tab] + [role=tab]", s -> s.borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE)))
             .part(ContentTabs.PANEL, s -> s.pt(CssLength.rem(1))))
         .tab("npm", "npm", terminal(npm))
         .tab("pnpm", "pnpm", terminal(pnpm))
@@ -239,7 +238,7 @@ final class GettingStartedPage {
                     .animation(Animation.scrollProgress(progress, line).fill(Animation.Fill.FORWARDS))))
             .select(":scope .code-header::before", s -> s.content(CssContent.decorative("● ● ●"))
                 .textColor(Tokens.BORDER_SUBTLE))
-            .part(CodeBlock.PRE, s -> s.py(CssLength.rem(0.875)).scrollTimeline(line, TimelineAxis.INLINE))
+            .part(CodeBlock.PRE, s -> s.textColor(Tokens.ACCENT_TEXT).py(CssLength.rem(0.875)).scrollTimeline(line, TimelineAxis.INLINE))
             .part(CodeBlock.LINE, s -> s.px(CssLength.rem(1))));
     var copy = CopyButton.of(block.source()).unstyled()
         .styles(s -> s.bg(Tokens.SURFACE_CARD)

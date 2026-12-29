@@ -26,6 +26,8 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
@@ -58,6 +60,7 @@ record StarlightChrome(
 
     var page =
         DocumentElement.of(div().attr("class", splash ? "page splash" : "page docs"))
+            .child(skipLink())
             .child(header(search, menu, docs))
             .child(frame(context));
     if (docs) {
@@ -68,10 +71,18 @@ record StarlightChrome(
         .child(SocialMeta.of(title).withDescription(description).withImage(StarlightAssets.OG).withSiteName("Starlight"));
   }
 
+  private static TagElement skipLink() {
+    return a("#starlight-main", "Skip to content")
+        .fixed().insetInlineStart(CssLength.rem(1)).insetBlockStart(CssLength.rem(-8))
+        .zIndex(100).px(CssLength.rem(1)).py(CssLength.rem(.5))
+        .bg(Tokens.SURFACE_CANVAS).textColor(Tokens.TEXT_PRIMARY)
+        .on(State.FOCUS_VISIBLE, s -> s.insetBlockStart(CssLength.rem(1)).focusRing(Tokens.ACCENT_TEXT));
+  }
+
   private DocumentContent frame(DocumentContext context) {
     if (splash) {
       return DocumentElement.of(
-              Elements.main().attr("class", "splash-main").id(ElementRef.page("starlight-main")))
+              Elements.main().attr("class", "splash-main").id(ElementRef.page("starlight-main")).tabIndex(-1))
           .child(body);
     }
     var article =
@@ -88,7 +99,7 @@ record StarlightChrome(
     }
     var main =
         DocumentElement.of(
-                Elements.main().attr("class", "docs-main").id(ElementRef.page("starlight-main")))
+                Elements.main().attr("class", "docs-main").id(ElementRef.page("starlight-main")).tabIndex(-1))
             .child(article);
     if (docs) {
       main = main.child(
@@ -100,7 +111,7 @@ record StarlightChrome(
                   .scopeStyles(scope -> scope
                       .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
                       .part(TableOfContents.SUMMARY, s -> s.inlineFlex().gap(CssLength.rem(1))
-                          .fontSize(Tokens.FONT_SIZE_SM).fontWeight(400)
+                          .fontSize(CssLength.rem(.8125)).fontWeight(400).lineHeight(1.85)
                           .bg(Tokens.SURFACE_CANVAS).px(CssLength.rem(0.75))
                           .py(CssLength.rem(0.25)).rounded(Tokens.RADIUS_MD)
                           .border(Border.hairline(Tokens.BORDER_SUBTLE))))));
@@ -191,7 +202,8 @@ record StarlightChrome(
               .attr("class", "menu-button")
               .child(menu.triggerButton("☰").toTagElement().ariaLabel("Menu")
                   .inlineSize(CssLength.rem(2)).blockSize(CssLength.rem(2)).p(CssLength.zero())
-                  .rounded(Tokens.RADIUS_FULL).bg(Tokens.SURFACE_CARD)));
+                  .rounded(Tokens.RADIUS_FULL).bg(Tokens.SURFACE_CARD).border(Border.none())
+                  .shadow(Shadow.drop(CssLength.px(3), CssLength.px(6), CssColor.srgb(0, .16)))));
     }
     return Elements.header().attr("class", "site-header").child(bar);
   }

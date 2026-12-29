@@ -748,6 +748,8 @@ class MonitorIT {
 
   @BothEngines
   void pagingAndResumingPreserveTheChosenPopulationUntilCleared(Session session) {
+    var page = session.page();
+    page.clock().install();
     session.open("/monitor/");
     var service = session.role(AriaRole.COMBOBOX, "Service");
     service.selectOption("Shipping rates");
@@ -765,7 +767,14 @@ class MonitorIT {
     session.button("Follow live").click();
     session.button("Pause").waitFor();
     assertThat(rows).hasCount(0);
+    var count = service.locator("option:checked");
+    var before = count.innerText();
+    page.clock().runFor(3500);
     assertThat(service).hasValue("Shipping rates");
+    assertThat(count).not().hasText(before);
+    var shipping = count.innerText().split(" · ")[1];
+    assertThat(session.role(AriaRole.GROUP, "Checkout filters").locator("strong"))
+        .containsText(shipping + " of ");
     session.button("Clear filters").click();
     assertThat(service).hasValue("");
     assertThat(session.button("Clear filters")).isDisabled();

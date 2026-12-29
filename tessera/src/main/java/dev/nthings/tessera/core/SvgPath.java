@@ -30,6 +30,23 @@ public final class SvgPath {
     return append('L', x, y);
   }
 
+  /// Draw to an absolute x coordinate without repeating the current y.
+  public SvgPath horizontalTo(double x) {
+    return axis('H', x);
+  }
+
+  /// Draw to an absolute y coordinate without repeating the current x.
+  public SvgPath verticalTo(double y) {
+    return axis('V', y);
+  }
+
+  private SvgPath axis(char command, double coordinate) {
+    check(coordinate);
+    commands.append(command);
+    Decimals.append(commands, coordinate);
+    return this;
+  }
+
   public SvgPath curveTo(double cx1, double cy1, double cx2, double cy2, double x, double y) {
     check(cx1, cy1);
     check(cx2, cy2);
@@ -52,7 +69,12 @@ public final class SvgPath {
   }
 
   private static void check(double x, double y) {
-    if (!Double.isFinite(x) || !Double.isFinite(y)) {
+    check(x);
+    check(y);
+  }
+
+  private static void check(double coordinate) {
+    if (!Double.isFinite(coordinate)) {
       throw new IllegalArgumentException("Use finite coordinates in an SVG path");
     }
   }

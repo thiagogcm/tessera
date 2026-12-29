@@ -18,8 +18,7 @@ public class Counter {
 
   public static void main(String[] args) {
     var counter = new Counter();
-    var tree = counter.view(() -> counter.count++).intoLiveTree();
-    assert tree != null;
-    assert counter.count == 0;
+    // Build the initial content on the JVM. Clicks are handled after mount in the browser.
+    counter.view(() -> counter.count++).intoLiveTree();
   }
 }

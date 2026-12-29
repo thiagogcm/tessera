@@ -1,0 +1,125 @@
+package dev.nthings.tessera.cli;
+
+import dev.nthings.tessera.publish.SitePreviewServer;
+import dev.nthings.tessera.site.CompiledSite;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import org.aesh.command.CommandDefinition;
+import org.aesh.command.option.Option;
+
+@CommandDefinition(
+    name = "serve",
+    description = "Preview a trusted Maven site on loopback and rebuild on edits")
+@Reference.Effects({"listen-loopback", "watch-by-default", "stream-events"})
+public final class Serve extends ProjectCommands {
+  @Option(
+      name = "port",
+      defaultValue = "8080",
+      description = "Loopback port, defaults to 8080. Use 0 for an available port")
+  private int port = 8080;
+
+  @Option(
+      name = "watch",
+      description = "Source directory relative to the project, defaults to the module's src/main",
+      exclusiveWith = {"no-watch", "reuse"})
+  private String watch = "";
+
+  @Option(
+      name = "no-watch",
+      hasValue = false,
+      description = "Keep a fixed snapshot without live reload")
+  private boolean fixed;
+
+  private record Started(String event, String url, int port, List<String> watching) {}
+
+  @Override
+  Reply execute(ProjectRun site) throws InterruptedException {
+    boolean live = !fixed && !site.reuse();
+    var events = Tessera.EVENTS.get();
+    if (port < 0 || port > 65535) {
+      return Reply.usage("Choose a port between 0 and 65535.");
+    }
+    Path source =
+        watch.isEmpty()
+            ? site.module().resolve("src/main")
+            : site.root().resolve(watch).normalize();
+    if (live
+        && (!Files.isDirectory(source)
+            || site.module().resolve("target").startsWith(source)
+            || source.startsWith(site.module().resolve("target")))) {
+      return Reply.usage(
+          "Use --watch with a source directory outside the Maven build outputs, or --no-watch.");
+    }
+    try (var server =
+        !live
+            ? SitePreviewServer.start(build(site), port)
+            : SitePreviewServer.watch(
+                port,
+                () -> build(site),
+                () ->
+                    events.accept(
+                        Reply.ok(java.util.Map.of("event", "reloaded"), "Reloaded the preview")),
+                error -> events.accept(failed(error)),
+                source)) {
+      var started =
+          new Started(
+              "ready",
+              server.baseUrl(),
+              server.port(),
+              live ? List.of(source.toString()) : List.of());
+      events.accept(Reply.ok(started, "Serving " + started.url() + " (Ctrl+C to stop)"));
+      new CountDownLatch(1).await();
+      return Reply.text("Stopped");
+    } catch (BuildFailure failure) {
+      return failure.reply;
+    } catch (UncheckedIOException failure) {
+      return Reply.fail(4, "preview.start", failure.getMessage(), List.of());
+    }
+  }
+
+  private static Reply failed(Throwable failure) {
+    String message = "Keeping the last good site. ";
+    if (failure instanceof BuildFailure build) {
+      var problem = build.reply.error();
+      if (problem != null) {
+        return Reply.fail(
+            build.reply.exit(), problem.code(), message + problem.message(), problem.next());
+      }
+    }
+    return Reply.fail(4, "preview.rebuild", message + failure, List.of());
+  }
+
+  private static CompiledSite build(ProjectRun site) {
+    try {
+      var path = Files.createTempFile("tessera-preview-", ".bin");
+      try {
+        var reply = site.invoke(new Snapshot(path.toString()));
+        if (reply.exit() != 0) {
+          throw new BuildFailure(reply);
+        }
+        return PreviewSnapshot.read(path);
+      } finally {
+        Files.deleteIfExists(path);
+      }
+    } catch (IOException error) {
+      throw new UncheckedIOException(error);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Preview interrupted", interrupted);
+    }
+  }
+
+  private static final class BuildFailure extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+    private final transient Reply reply;
+
+    BuildFailure(Reply reply) {
+      super(reply.text());
+      this.reply = reply;
+    }
+  }
+}

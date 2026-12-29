@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Site compilation behind `Compiler.compile(SiteDefinition)`: path checks, concurrent page
 /// preparation, cross-route validation, stylesheet merge, concurrent painting and artifacts.
@@ -35,7 +36,12 @@ public final class SiteCompiler {
   private SiteCompiler() {}
 
   public static CompiledSite compile(
-      SiteDefinition site, Theme theme, ScopeBlock documentStyles, OutputMode.External output) {
+      SiteDefinition site,
+      Theme theme,
+      ScopeBlock documentStyles,
+      OutputMode.External output,
+      StyleSheet sharedStyles,
+      @Nullable SiteRoute traced) {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -69,10 +75,9 @@ public final class SiteCompiler {
       throw new CompilationException(diagnostics);
     }
 
-    var pages = preparePages(site, new BundlePublication(output));
+    var pages = preparePages(site, new BundlePublication(output), traced);
 
     // Merge route stylesheets in route order so output is deterministic.
-    var sharedStyles = new StyleSheet();
     sharedStyles.registerDocument(documentStyles, PageCompiler::requireContrast);
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
@@ -168,30 +173,38 @@ public final class SiteCompiler {
 
   private record Failed(List<Diagnostic> diagnostics) implements Preparation {}
 
-  private static List<SitePage> preparePages(SiteDefinition site, BundlePublication bundles) {
+  private static List<SitePage> preparePages(
+      SiteDefinition site, BundlePublication bundles, @Nullable SiteRoute traced) {
     var baseUrl = site.baseUrl();
-    List<Preparation> preparations =
+    Function<SiteRoute, Preparation> prepare =
+        route -> {
+          var address = baseUrl == null ? route.address() : route.address().withBaseUrl(baseUrl);
+          var canonicalUrl = route.document().seo().canonicalUrl();
+          // The host serves the not-found page at any unknown URL, so only its document can
+          // give it a canonical URL.
+          if (canonicalUrl == null && !route.path().value().equals(SiteRoute.NOT_FOUND_PATH)) {
+            canonicalUrl = address.absoluteUrl().orElse(null);
+          }
+          try {
+            return new Prepared(
+                new SitePage(
+                    route,
+                    address,
+                    PageCompiler.prepare(route.document(), address, canonicalUrl, bundles)));
+          } catch (CompilationException failure) {
+            return new Failed(failure.diagnostics());
+          }
+        };
+    // Declaration history is scoped to the authoring thread. Prepare just the inspected
+    // route there. The remaining routes still run concurrently without sharing mutable history.
+    var selected = traced == null ? null : prepare.apply(traced);
+    var preparations =
         parallelMap(
             site.routes(),
-            route -> {
-              var address =
-                  baseUrl == null ? route.address() : route.address().withBaseUrl(baseUrl);
-              var canonicalUrl = route.document().seo().canonicalUrl();
-              // The host serves the not-found page at any unknown URL, so only its document can
-              // give it a canonical URL.
-              if (canonicalUrl == null && !route.path().value().equals(SiteRoute.NOT_FOUND_PATH)) {
-                canonicalUrl = address.absoluteUrl().orElse(null);
-              }
-              try {
-                return new Prepared(
-                    new SitePage(
-                        route,
-                        address,
-                        PageCompiler.prepare(route.document(), address, canonicalUrl, bundles)));
-              } catch (CompilationException failure) {
-                return new Failed(failure.diagnostics());
-              }
-            });
+            route ->
+                route == traced
+                    ? java.util.Objects.requireNonNull(selected)
+                    : prepare.apply(route));
     var pages = new ArrayList<SitePage>(preparations.size());
     var diagnostics = new ArrayList<Diagnostic>();
     for (var preparation : preparations) {

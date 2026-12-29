@@ -27,6 +27,8 @@ public enum State implements Condition {
   SELECTED("[aria-selected=\"true\"]"),
   /// A current page, step, location or other non-false ARIA current item.
   CURRENT("[aria-current]:not(:where([aria-current=\"false\" i],[aria-current=\"\"]))"),
+  /// The element addressed by the current URL fragment.
+  TARGET(":target"),
   /// A toggle button with `aria-pressed="true"`.
   PRESSED("[aria-pressed=\"true\"]"),
   /// A control with `aria-expanded="true"`.

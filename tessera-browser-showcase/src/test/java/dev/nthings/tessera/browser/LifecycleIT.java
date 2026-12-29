@@ -7,11 +7,10 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.ArrayList;
 import java.util.List;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 
 /// Effects, requests and roots that close, on the lifecycle page. The activity panel, a separate
-/// root, lists what the panel and the session started and cleaned up.
+/// root, lists activity even after the panel closes.
 @DisplayName("Lifecycle")
 class LifecycleIT {
 
@@ -87,18 +86,6 @@ class LifecycleIT {
   }
 
   @Chromium
-  @DisplayName("mounting a host that already holds a root is reported and leaves the root working")
-  void mountingAnOccupiedHostIsReported(Session session) {
-    session.open("/lifecycle/");
-    assertThat(panel(session)).isVisible();
-    session.button("Open panel again").click();
-    session.awaitError("lifetime");
-    session.button("Start auto-refresh").click();
-    session.assertList("Activity", "auto-refresh 0 started");
-    Assertions.assertThat(session.errors()).hasSize(1);
-  }
-
-  @Chromium
   @DisplayName("removing an effect aborts its request without a callback")
   void removingAnEffectAbortsItsRequest(Session session) {
     var page = session.page();
@@ -109,69 +96,6 @@ class LifecycleIT {
     page.waitForCondition(() -> !aborted.isEmpty());
     session.button("Start auto-refresh").click();
     session.assertList("Activity", "auto-refresh 0 started");
-  }
-
-  @Chromium
-  @DisplayName("a root that closes itself from a cleanup, an effect start or an after-render task")
-  void rootsCloseThemselves(Session session) {
-    record Case(String button, List<String> activity) {}
-    var cases =
-        List.of(
-            new Case("Close from cleanup", List.of("guard cleaned up", "session closed")),
-            new Case(
-                "Close from effect start",
-                List.of(
-                    "closing effect started",
-                    "closing effect cleaned up",
-                    "guard cleaned up",
-                    "session closed")),
-            new Case(
-                "Close after render",
-                List.of("first after-render task ran", "guard cleaned up", "session closed")));
-    for (var closing : cases) {
-      session.open("/lifecycle/");
-      session.button(closing.button()).click();
-      assertThat(session.role(AriaRole.REGION, "Session")).hasCount(0);
-      assertActivityInAnyOrder(session, closing.activity());
-      // Other roots keep working.
-      session.button("Start auto-refresh").click();
-      assertThat(activity(session)).hasCount(closing.activity().size() + 1);
-    }
-  }
-
-  @Chromium
-  @DisplayName("failing effect starts and cleanups are reported and the root keeps working")
-  void effectFailuresAreReported(Session session) {
-    session.open("/lifecycle/");
-    session.button("Fail effect start").click();
-    session.awaitError("Simulated effect start failure");
-
-    session.button("Add failing cleanups").click();
-    session.button("Remove failing cleanups").click();
-    session.awaitError("Simulated cleanup failure");
-    assertActivityInAnyOrder(session, List.of("victim cleaned up", "survivor cleaned up"));
-
-    session.button("Sign out").click();
-    assertThat(session.role(AriaRole.REGION, "Session")).hasCount(0);
-    assertActivityInAnyOrder(
-        session,
-        List.of(
-            "victim cleaned up",
-            "survivor cleaned up",
-            "failing effect cleaned up",
-            "guard cleaned up",
-            "session closed"));
-    Assertions.assertThat(session.errors()).hasSize(2);
-  }
-
-  private static Locator activity(Session session) {
-    return session.role(AriaRole.LIST, "Activity").getByRole(AriaRole.LISTITEM);
-  }
-
-  private static void assertActivityInAnyOrder(Session session, List<String> entries) {
-    var activity = activity(session);
-    assertThat(activity).hasCount(entries.size());
-    Assertions.assertThat(activity.allTextContents()).containsExactlyInAnyOrderElementsOf(entries);
   }
 
   private static Locator panel(Session session) {

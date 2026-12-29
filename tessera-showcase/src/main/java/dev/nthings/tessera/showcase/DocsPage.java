@@ -140,8 +140,11 @@ final class DocsPage {
         .summary("Numbered procedures whose markers deepen in tone as they progress.")
         .features("sibling-index()", "sibling-count()", "counter()")
         .example(
-            StepList.of("Run just verify", "Run just site", "Upload target/site to any static host")
+            StepList.of(
+                    "Run ./mvnw verify",
+                    "Run tessera build",
+                    "Upload target/site to any static host")
                 .scopeId("publish-steps"))
-        .code("StepList.of(\"Run just verify\", \"Run just site\", \"Upload\");");
+        .code("StepList.of(\"Run ./mvnw verify\", \"Run tessera build\", \"Upload\");");
   }
 }

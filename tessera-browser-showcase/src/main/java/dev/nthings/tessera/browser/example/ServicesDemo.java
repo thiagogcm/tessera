@@ -28,7 +28,7 @@ final class ServicesDemo {
   private final ElementRef audio = ElementRef.scoped("audio");
   private final ElementRef confirm = ElementRef.scoped("confirm");
   private final ElementRef end = ElementRef.scoped("end");
-  private int renders;
+  private boolean showDetails;
   private int generation;
   private String status = "idle";
 
@@ -40,16 +40,12 @@ final class ServicesDemo {
 
   private LiveContent view(LiveContext context) {
     var root = context.root();
-    renders++;
     var services = root.services();
-    // Rebuilt on every render, as declarative views do. The first takes an application-owned
-    // reference; the second keeps the reference it creates, which the next render replaces.
     var owned =
         Modal.of("Confirm later")
             .scopeId("confirm")
             .bindDialog(confirm)
             .bodyText("Opened by a timer");
-    var rebuilt = Modal.of("Stale later").scopeId("stale").bodyText("Never opened");
     return LiveElement.of(
             Elements.section()
                 .ariaLabel("Browser services")
@@ -68,7 +64,6 @@ final class ServicesDemo {
                   var selection = services.selection(draft);
                   status = "selection " + selection.start() + "-" + selection.end();
                 })),
-            Ui.button("Re-render services", root.update(() -> {})),
             Ui.button("Show the end", () -> services.scrollIntoView(end)),
             Ui.button(
                 "Copy draft",
@@ -84,12 +79,17 @@ final class ServicesDemo {
                     Elements.dialog()
                         .id(dialog)
                         .ariaLabel("Services dialog")
-                        .child(Elements.p().text("Renders: " + renders)))
+                        .child(
+                            showDetails
+                                ? Elements.p("Settings apply to this session.")
+                                : Elements.empty()))
                 .children(
-                    Ui.button("Re-render inside dialog", root.update(() -> {})),
+                    Ui.button(
+                        showDetails ? "Hide details" : "Show details",
+                        root.update(() -> showDetails = !showDetails)),
                     Ui.button("Close services dialog", () -> services.close(dialog)),
                     Ui.button(
-                        "Close and replace opener",
+                        "Save settings",
                         () -> {
                           generation++;
                           services.close(dialog);
@@ -116,19 +116,11 @@ final class ServicesDemo {
                       "media paused=" + media.paused() + " advanced=" + (media.currentTime() > 0);
                 })))
         .child(owned)
-        .child(rebuilt)
         .children(
             Ui.button(
                 "Remind me in 5 seconds",
                 root.update(() ->
                     services.timeout(Duration.ofSeconds(5), () -> services.showModal(confirm)))),
-            // A reference created by a render that later renders replace: wrong on purpose.
-            Ui.button(
-                "Remind me through a stale reference",
-                root.update(() -> {
-                  var stale = rebuilt.dialogRef();
-                  services.timeout(Duration.ofSeconds(5), () -> services.showModal(stale));
-                })),
             Ui.button(
                 "Load greeting",
                 () -> services.fetchText("/greeting.txt", result -> status = formatFetch(result))),

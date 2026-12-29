@@ -2,7 +2,7 @@
 
 Style elements with typed CSS values, scopes with `ScopeStyle`, and applications with shared design tokens in `Theme`. All styling APIs live in `dev.nthings.tessera.css` and produce identical cascade behavior in static pages and [browser roots](browser-rendering.md).
 
-Tip: run `just api <query>` (for example `just api "grid tracks"` or `just api "shadow token"`) to find typed setters and helpers before dropping down to `css(property, value)`.
+Run `tessera api <query>` (for example `tessera api NamedTracks` or `tessera api DesignToken.Shadow`) to find typed setters and helpers before dropping down to `css(property, value)`.
 
 ## Set a theme
 
@@ -670,7 +670,7 @@ var labels = StyleRecipe.element(Variant.SOLID, Size.SM, s -> s.fontWeight(600))
 Elements.div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
 ```
 
-Run `just check-example responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
+Run `tessera examples check responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
 
 Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 

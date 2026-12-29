@@ -75,7 +75,6 @@ final class TooltipController extends WidgetController {
     timer = Dom.cancel(timer);
     if (overTrigger || overPopup || focused) {
       if (!dismissed) {
-        // The source makes the element the implicit anchor that positions the tooltip beside it.
         Dom.showPopover(popup, node);
       }
     } else {

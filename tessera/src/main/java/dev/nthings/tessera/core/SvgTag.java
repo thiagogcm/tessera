@@ -14,6 +14,7 @@ public enum SvgTag implements TagName {
   POLYGON("polygon"),
   RECT("rect"),
   TEXT("text"),
+  TEXT_PATH("textPath"),
   TSPAN("tspan"),
   TITLE("title"),
   DESC("desc"),

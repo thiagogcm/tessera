@@ -20,7 +20,6 @@ import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.support.Diagnostics;
@@ -28,8 +27,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Render isolation")
 class RenderIsolationTest {
@@ -88,20 +85,10 @@ class RenderIsolationTest {
     }
   }
 
-  @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"style", "render"})
-  @DisplayName("a failing nested callback names its scopes and leaves the next render unaffected")
-  void failedCallbacksNameTheirScopes(String phase) {
-    var broken =
-        new Panel(
-            "outer",
-            new Panel("inner", p(), phase.equals("style"), phase.equals("render")),
-            false,
-            false);
-
-    var failure = catchThrowable(() -> render(broken));
-
-    assertThat(failure).isInstanceOf(IllegalStateException.class);
+  @Test
+  void aBadPriceNamesTheAffectedItemAndTheNextRenderCanRecover() {
+    var failure = catchThrowable(() -> render(new Panel("catalog", new Price("TBD"))));
+    assertThat(failure).isInstanceOf(NumberFormatException.class);
     assertThat(failure.getSuppressed())
         .singleElement()
         .isInstanceOfSatisfying(
@@ -111,33 +98,27 @@ class RenderIsolationTest {
                     .singleElement()
                     .satisfies(diagnostic ->
                         assertThat(String.join(" ", diagnostic.location().components()))
-                            .contains("outer", "outer--inner")));
-    var next = dom(render(new Panel("fresh", p().text("Ready"), false, false)));
-    assertThat(next.select("[data-scope-id]").attr("data-scope-id")).isEqualTo("fresh");
-    assertThat(next.text()).isEqualTo("Ready");
+                            .contains("catalog", "catalog--price")));
+    var next = dom(render(new Panel("catalog", new Price("49"))));
+    assertThat(next.text()).isEqualTo("$49");
   }
 
-  private record Panel(String id, IntoElement child, boolean failStyle, boolean failRender)
-      implements Scope {
+  private record Panel(String scopeId, IntoElement child) implements Scope {
+    @Override
+    public TagElement expand(ViewContext context) {
+      return div().child(child);
+    }
+  }
+
+  private record Price(String dollars) implements Scope {
     @Override
     public String scopeId() {
-      return id;
-    }
-
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      if (failStyle) {
-        throw new IllegalStateException("Callback failed");
-      }
-      scope.root(style -> style.fontWeight(600));
+      return "price";
     }
 
     @Override
     public TagElement expand(ViewContext context) {
-      if (failRender) {
-        throw new IllegalStateException("Callback failed");
-      }
-      return div().child(child);
+      return p("$" + Integer.parseInt(dollars));
     }
   }
 }

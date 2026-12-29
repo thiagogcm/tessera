@@ -23,7 +23,7 @@ In Kotlin, `hosts.map(DocumentElement::of)` infers the one-argument overload. Wh
 
 Configure the host and bind any refs before calling `DocumentElement.of(host)`. It captures the attributes, styles, refs and child list at that call. Existing child objects remain shared. Added document children follow them, and `Documents.late` still runs during expansion. Wrap the host again to include later edits. Passing a portable tag directly as a child keeps that tag until expansion.
 
-Run `just check-example capture` to see [two wrappers made from one host](../examples/static/example/Capture.java).
+Run `tessera examples check capture` to see [two wrappers made from one host](../examples/static/example/Capture.java).
 
 | Need | Document API |
 | --- | --- |
@@ -118,7 +118,7 @@ var layout = DocLayout.of(Section.of("install", "Install")).tableOfContents(rail
 
 To migrate, replace `.tocTitle(title)` with `.tableOfContents(TableOfContents.of(title))`. Declare reusable outline styles as `ComponentStyle.Block<TableOfContents>` in place of `ScopeBlock`. Inline `root`, `select` and `on` calls still work.
 
-Run `just check-example outline` for the [compact version](../examples/static/example/Outline.java) and `just check-example rail` for the [sidebar](../examples/static/example/Rail.java).
+Run `tessera examples check outline` for the [compact version](../examples/static/example/Outline.java) and `tessera examples check rail` for the [sidebar](../examples/static/example/Rail.java).
 
 ## Place footnotes
 
@@ -147,7 +147,7 @@ Copy sends `listing.source()` to the Clipboard API. It preserves spaces, tabs an
 
 Wrap starts from the block's `wrapped()` setting. Each placement toggles independently. A page with controls loads one module. A standalone portable block and a decorator with no buttons add no script.
 
-Run `just check-example listing` for the [annotated example](../examples/static/example/Listing.java).
+Run `tessera examples check listing` for the [annotated example](../examples/static/example/Listing.java).
 
 ## Preload a hero image
 

@@ -240,7 +240,7 @@ Elements.div().container(frame).child(
         .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
 ```
 
-Run `just check-example crop` for the [complete example](../examples/static/example/Crop.java).
+Run `tessera examples check crop` for the [complete example](../examples/static/example/Crop.java).
 
 The initial crop reserves space with `aspect-ratio`. The image fills its
 parent's inline size and uses `object-fit: cover`. Tessera computes
@@ -461,12 +461,12 @@ try (var server = SitePreviewServer.watch(8080, () -> compiler.compile(site()), 
 }
 ```
 
-Changes within 100 ms of each other cause one rebuild. A failed rebuild prints its stack trace and keeps serving the last good site. Pages load a small script from `/_tessera/live.js` that checks `/_tessera/version` and reloads after a rebuild. Java classes are not reloaded, so restart after changing code.
+Changes within 100 ms of each other cause one rebuild. A failed rebuild prints its stack trace and keeps serving the last good site. Pages load a small script from `/_tessera/live.js` that checks `/_tessera/version` and reloads after a rebuild. This in-process example rereads content files. Use [`tessera serve`](cli.md#preview-and-recover-from-an-edit) for Java source edits. The CLI recompiles the project and runs a fresh worker for each build.
 
 To inspect the written showcase directory as a static host sees it:
 
 ```sh
-just site
+tessera build
 jwebserver -b 127.0.0.1 -d target/site -p 8081
 ```
 

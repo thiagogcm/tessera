@@ -7,26 +7,17 @@ control, language label, sidebar, and on-this-page outline.
 This directory is self-contained. It depends on the Tessera snapshot jars from the parent
 repository and does not join the Maven reactor, so other rebuilds can sit beside it.
 
-## Build
+## Build and preview
 
-From the Tessera repository root, install the library modules once:
-
-```sh
-./mvnw -pl tessera,tessera-compiler,tessera-markdown -am -DskipTests install
-```
-
-Then compile the site:
+Use JDK 25 and Maven on PATH. From the repository root, install the local Tessera build and select this standalone site.
 
 ```sh
+./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 cd starlight-rebuild
-mvn -q compile exec:java -Dexec.args="target/site"
-```
-
-## Preview
-
-```sh
-cd starlight-rebuild
-mvn -q compile exec:java -Dexec.args="--serve 8088"
+tessera build --resolve --output target/site-cli
+tessera --json routes --reuse
+tessera serve --reuse --port 8088
 ```
 
 Open `http://127.0.0.1:8088/` and `http://127.0.0.1:8088/getting-started/`.
@@ -34,3 +25,9 @@ Open `http://127.0.0.1:8088/` and `http://127.0.0.1:8088/getting-started/`.
 Search uses Tessera’s palette (`Ctrl+K` or `/`). Theme uses a Starlight-style Auto / Light / Dark
 select backed by Tessera’s `data-color-scheme` attribute. Package-manager samples use Tessera
 content tabs. Navigation is full page loads.
+
+With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+
+```sh
+tessera --json inspect /getting-started/ --reuse --selector main --property width --width 390 --width 1440
+```

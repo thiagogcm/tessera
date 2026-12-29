@@ -9,22 +9,18 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.site.NavigationMetadata;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.publish.SitePreviewServer;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
-import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 
-/// Builds the English Starlight rebuild and optionally serves it.
-public final class StarlightSite {
-
-  private StarlightSite() {}
-
-  public static SiteDefinition createDefinition() {
+/// The English Starlight splash and documentation pages.
+public final class StarlightSite implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
     var routes = new ArrayList<SiteRoute>();
     // Document components expand after registration, when the complete route table is available.
     var navigation = Collections.unmodifiableList(routes);
@@ -93,34 +89,11 @@ public final class StarlightSite {
         .withBaseUrl(URI.create("http://127.0.0.1:8088"));
   }
 
-  public static Compiler compiler() {
-    return Compiler.forSite().withTheme(StarlightTheme.theme()).withDocumentStyles(StarlightStyles::apply);
-  }
-
-  public static void main(String[] args) throws InterruptedException {
-    var output = Path.of("target/site");
-    var serve = false;
-    var port = 8088;
-    for (var i = 0; i < args.length; i++) {
-      switch (args[i]) {
-        case "--serve" -> {
-          serve = true;
-          if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
-            port = Integer.parseInt(args[++i]);
-          }
-        }
-        default -> output = Path.of(args[i]);
-      }
-    }
-    var compiled = compiler().compile(createDefinition());
-    SiteWriter.writeToDirectory(compiled, output);
-    System.out.println("Wrote Starlight rebuild to " + output.toAbsolutePath());
-    if (serve) {
-      try (var server = SitePreviewServer.start(compiled, port)) {
-        System.out.println("Serving Starlight rebuild at " + server.baseUrl());
-        Thread.currentThread().join();
-      }
-    }
+  @Override
+  public Compiler compiler() {
+    return Compiler.forSite()
+        .withTheme(StarlightTheme.theme())
+        .withDocumentStyles(StarlightStyles::apply);
   }
 
   private static DocumentElement stubBody(StarlightNav.Item item) {

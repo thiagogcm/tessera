@@ -47,6 +47,14 @@
     </modules>
 
     <profiles>
+        <!-- Compile the browser API for offline discovery without building a Web Image. -->
+        <profile>
+            <id>cli</id>
+            <modules>
+                <module>tessera-browser</module>
+                <module>tessera-cli</module>
+            </modules>
+        </profile>
         <profile>
             <id>wasm</id>
             <modules>

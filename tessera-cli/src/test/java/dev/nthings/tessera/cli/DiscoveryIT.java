@@ -1,0 +1,113 @@
+package dev.nthings.tessera.cli;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class DiscoveryIT {
+  @TempDir Path directory;
+
+  @Test
+  void findsJavaBeforeCheckoutAndAfterCompilationBreaks() throws Exception {
+    var data = run(0, "api", "live dashboard").getAsJsonObject("data");
+    assertThat(data.get("java").getAsString())
+        .contains("class Monitor", "import dev.nthings.tessera.");
+    Files.writeString(directory.resolve("pom.xml"), "<project>");
+    Files.writeString(directory.resolve("Broken.java"), "class Broken {");
+    var fix =
+        run(0, "diagnose", "[image-dimensions] page \"Gallery\" > <img>").getAsJsonObject("data");
+    assertThat(fix.getAsJsonObject("rule").get("fix").getAsString())
+        .contains(".dimensions(width, height)");
+    var sample = run(0, "api", "wrong part owner").getAsJsonObject("data");
+    assertThat(sample.get("java").getAsString()).contains("ContentTabs.SELECTED_TAB");
+  }
+
+  @Test
+  void followsAnAmbiguityAndResolvesInheritedMembers() throws Exception {
+    var choices = run(3, "api", "Item").getAsJsonObject("error").getAsJsonArray("next");
+    var dropdown =
+        choices.asList().stream()
+            .map(JsonElement::getAsJsonArray)
+            .filter(a -> a.get(a.size() - 1).getAsString().endsWith(".Dropdown.Item"))
+            .findFirst()
+            .orElseThrow();
+    var info = follow(dropdown);
+    assertThat(info.getAsJsonObject("data").get("owner").getAsString()).endsWith(".Dropdown.Item");
+    var signatures = run(0, "api", "Button.st*").getAsJsonObject("data").getAsJsonArray("items");
+    assertThat(signatures.asList())
+        .extracting(JsonElement::getAsString)
+        .anyMatch(line -> line.contains("Button styles("));
+    var owners = run(0, "api", "*.scopeStyles").getAsJsonObject("data").getAsJsonArray("items");
+    assertThat(owners.asList())
+        .extracting(JsonElement::getAsString)
+        .anyMatch(line -> line.endsWith("ContentTabs.scopeStyles"));
+  }
+
+  @Test
+  void followsContinuationWithoutRepeatingTheFirstPage() throws Exception {
+    var first = run(0, "api", "Button.*");
+    var next = follow(first.getAsJsonArray("next").get(0).getAsJsonArray());
+    var earlier = first.getAsJsonObject("data").getAsJsonArray("items").asList();
+    var later = next.getAsJsonObject("data").getAsJsonArray("items").asList();
+    assertThat(later).isNotEmpty().doesNotContainAnyElementsOf(earlier);
+  }
+
+  @Test
+  void treatsFilesAsDataAndRecoversFromParserFailures() throws Exception {
+    Files.writeString(directory.resolve("query"), "Button.styles");
+    var missing = run(3, "api", "@query").getAsJsonObject("error");
+    assertThat(missing.get("message").getAsString()).contains("@query");
+    var error = run(2, "api", "Button", "--offset", "0", "--offset", "1").getAsJsonObject("error");
+    var schema =
+        follow(error.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
+    var query = schema.getAsJsonArray("examples").get(0).getAsJsonArray();
+    assertThat(follow(query).getAsJsonObject("data").get("java").getAsString())
+        .contains("class Monitor");
+  }
+
+  private JsonObject follow(JsonArray argv) throws Exception {
+    return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
+  }
+
+  private JsonObject run(int exit, String... args) throws Exception {
+    var argv = new ArrayList<>(List.of("tessera", "--json"));
+    argv.addAll(List.of(args));
+    return invoke(exit, argv);
+  }
+
+  private JsonObject invoke(int exit, List<String> argv) throws IOException, InterruptedException {
+    assertThat(argv.getFirst()).isEqualTo("tessera");
+    var command = new ArrayList<>(argv);
+    var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
+    command.set(0, Path.of("target/tessera/bin", name).toAbsolutePath().toString());
+    var stdout = directory.resolve("stdout");
+    var stderr = directory.resolve("stderr");
+    var builder =
+        new ProcessBuilder(command)
+            .directory(directory.toFile())
+            .redirectOutput(stdout.toFile())
+            .redirectError(stderr.toFile());
+    builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    builder.environment().put("PATH", directory.toString());
+    var process = builder.start();
+    process.getOutputStream().close();
+    if (!process.waitFor(60, TimeUnit.SECONDS)) {
+      process.destroyForcibly();
+      throw new AssertionError("CLI did not finish " + argv);
+    }
+    var output = Files.readString(stdout);
+    assertThat(process.exitValue()).as("%s %s", output, Files.readString(stderr)).isEqualTo(exit);
+    return JsonParser.parseString(output).getAsJsonObject();
+  }
+}

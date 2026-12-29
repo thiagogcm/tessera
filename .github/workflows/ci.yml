@@ -39,8 +39,10 @@ jobs:
       - name: Install Playwright Browsers and System Dependencies
         run: just browsers --with-deps
 
-      - name: Run Unit Tests, Browser E2E and Quality Gates
-        run: just verify
+      - name: Verify libraries, showcase and the packaged CLI
+        run: |
+          just no-suppress-warnings
+          ./mvnw -B -ntp -Pcli clean verify
 
       - name: Upload Browser Traces and Failure Screenshots
         if: failure()
@@ -50,6 +52,13 @@ jobs:
           path: |
             tessera-showcase/target/playwright/
             tessera-showcase/target/failsafe-reports/
+
+      - name: Upload the CLI distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tessera-cli
+          path: tessera-cli/target/tessera.zip
+          if-no-files-found: error
 
       - name: Check static consumer examples
         run: just check-example
@@ -111,9 +120,6 @@ jobs:
 
       - name: Check the live consumer example
         run: just check-example counter
-
-      - name: Check public API lookup
-        run: bash examples/test-api.sh
 
       - name: Upload Test Reports
         if: failure()

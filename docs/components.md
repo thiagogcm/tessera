@@ -2,7 +2,7 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core` and `dev.nthings.tessera.components` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `just api <query>` to look up public types, methods, and component parts.
+For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
@@ -264,7 +264,7 @@ var minimal = new Status().scopeStyles(emphasis).unstyled();
 ```
 
 Both labels use weight 700. The second instance skips the default block entirely.
-Run `just api "design system"` or `just check-example metric` for a
+Run `tessera api "design system"` or `just check-example metric` for a
 [complete component with variants and sizes](../examples/static/example/Metric.java).
 
 ### Publish parts on your own component

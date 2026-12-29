@@ -1,6 +1,6 @@
 # Try one Tessera task
 
-Run these commands from the repository root with JDK 25, Bash and Just. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
+Use the [installed CLI](../docs/cli.md) with JDK 25. Run Just checks in the source checkout. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
 
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
@@ -28,34 +28,34 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 ## Find a task or signature
 
 ```sh
-just api
-just api "mobile page outline"
-just api TableOfContents
-just api Drawer.triggerButton
-just api Button.onClick
+tessera api
+tessera api "mobile page outline"
+tessera api TableOfContents
+tessera api Drawer.triggerButton
+tessera api Button.onClick
 ```
 
-The first command lists the available tasks. A task query prints the checked example, a placement or configuration hint, the source path and the command to run it. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
+The first command lists the available tasks. A task query prints the checked example, a placement or configuration hint and the source link. Task names are lowercase. For instance, `counter` shows the live example and `Counter` finds the CSS type.
 
-Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `just api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
+Use the exact Java name for any public type, method or field in the four library modules. Use `Dropdown.Item` or `SearchPalette.Item` when a short name is ambiguous. For an inherited method, query the type you call it on. For example, `tessera api Button.styles` resolves the return type to `Button`. The lookup for `Button.onClick` describes the native and live choices.
 
-Quote wildcard queries so the shell passes the asterisk through. Use `just api 'Button.st*'` for a prefix or `just api 'Button.*'` for every signature. If you know the member but need its owner, `just api '*.scopeStyles'` lists exact lookup commands, including inherited members.
+Quote wildcard queries so the shell passes the asterisk through. Use `tessera api 'Button.st*'` for a prefix or `tessera api 'Button.*'` for every signature. If you know the member but need its owner, `tessera api '*.scopeStyles'` lists exact lookup commands, including inherited members.
 
 Task phrases favor the example with the most matching keywords. Method signatures include declared exceptions.
 
-The first lookup compiles the four libraries with Maven and caches the lookup tool under `target/api-tool`. The browser profile supplies Java types without building a Web Image. Later lookups use the local classes until library sources or POMs change. The heading shows the Git revision and marks local edits with `-dirty`. The command uses the JDK compiler to read public, unqualified module exports and runs only in this checkout.
+The installed CLI reads the public Java exports indexed at package time. Use `tessera version` to identify the snapshot. Rebuild after source edits. Large results include the next page command.
 
 ## Find a fix
 
-Run `just api rules` to list diagnostic codes. Use `just api image-dimensions` or
-`just api '[image-dimensions]'` to find the check and correction in the
+Run `tessera diagnose` to list diagnostic codes. Use `tessera diagnose image-dimensions` or
+`tessera diagnose '[image-dimensions]'` to find the check and correction in the
 [diagnostics guide](../docs/diagnostics.md). Rule lookup skips the Java build.
 
 | Symptom                                            | Command                       | What to look for                                                                                                |
 | -------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Java rejects a parent, part owner or event handler | `just check-example rejected` | The file and line of each rejected call, a valid replacement and a lookup command                               |
-| Tessera reports `empty-content-tabs`               | `just api empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
-| A fetched search link ignores a result slot        | `just api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
+| Tessera reports `empty-content-tabs`               | `tessera diagnose empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
+| A fetched search link ignores a result slot        | `tessera api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
 | A style loses in the browser                       | `just check-example inspect`  | Compare the tree from `PageTree.of` and the declaration history from `explainStyles` with the computed value    |
 
 For the last check, open the generated `target/inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).

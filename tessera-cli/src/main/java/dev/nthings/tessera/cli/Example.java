@@ -1,0 +1,197 @@
+package dev.nthings.tessera.cli;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+record Example(String example, String type, String words, String guidance) {
+  static final List<Example> TASKS =
+      List.of(
+          new Example(
+              "Brush",
+              "TimeBrush",
+              "brush brushing linked selection zoom pan picking svg viewport drag sliders navigation",
+              "Share a TimeNavigation across the brush and each native"
+                  + " slider. See BuildDemo for linked views, history and filtering."),
+          new Example(
+              "Monitor",
+              "RollingSeries",
+              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart",
+              "Use a PlotFrame for axes. Share a SeriesView and a TimeCursor across"
+                  + " plots. See ServiceDemo for synchronized charts and a static table."),
+          new Example(
+              "Waterfall",
+              "TimeWindow",
+              "waterfall interval timeline visualization chart axis scales ticks",
+              "Use stable interval keys and a shared TimeWindow for bars and picking. See"
+                  + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
+          new Example(
+              "Diagnose",
+              "CompilationException",
+              "diagnose diagnostic diagnostics validation error",
+              "Print Diagnostic.format() for the rule, source location and fix. Build the page"
+                  + " inside SourceTracking.run to include Java line numbers."),
+          new Example(
+              "Listing",
+              "CodeControls",
+              "listing copy clipboard wrap codeblock",
+              "Use CodeControls for document buttons. Copy uses CodeBlock.source(). Use wrapped()"
+                  + " on the block to start with wrapping enabled."),
+          new Example(
+              "Capture",
+              "TagHost",
+              "host capture snapshot wrapping",
+              "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
+                  + " list and shares the child objects."),
+          new Example(
+              "Crop",
+              "Image",
+              "image photo crop focal",
+              "Apply styles to Image directly. Use element for refs and attributes. For a widget"
+                  + " with multiple parts, see tessera api tabs."),
+          new Example(
+              "Responsive",
+              "StyleRecipe",
+              "responsive breakpoints container recipe presets compose scopeblock",
+              "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
+                  + " document rules with ScopeBlock.andThen."),
+          new Example(
+              "Rail",
+              "DocLayout",
+              "rail sidebar doclayout",
+              "Pass a configured TableOfContents to the layout. Its parts stay inside the outline"
+                  + " scope."),
+          new Example(
+              "Trail",
+              "Breadcrumbs",
+              "breadcrumb breadcrumbs trail separator",
+              "Use decorative content for the separator. The final link is the current page."),
+          new Example(
+              "Outline",
+              "TableOfContents",
+              "outline toc contents collapsible headings parent placement intoelement",
+              "Wrap the nearest host with DocumentElement.of. Sections register their links during"
+                  + " layout."),
+          new Example(
+              "Menu",
+              "Drawer",
+              "menu drawer modal dialog native command",
+              "Use the drawer's triggerButton for a native command. Configure it before"
+                  + " placement."),
+          new Example(
+              "Counter",
+              "LiveElement",
+              "counter live callback click onclick interaction backend",
+              "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
+                  + " a change."),
+          new Example(
+              "Metadata",
+              "SearchMetadata",
+              "search metadata category keywords fetched indexed authored",
+              "Attach the copy from withCategory with SiteRoute.withSearch. Style authored and"
+                  + " indexed links independently."),
+          new Example(
+              "Inspect",
+              "PageTree",
+              "inspect explain trace source tree computed cascade",
+              "Use PageTree for structure, explainStyles for Java writes and BrowserStyles for"
+                  + " computed values. Use the Inspect example to compare them on a local page."),
+          new Example(
+              "Metric",
+              "ScopedComponent",
+              "metric design system defaults overrides variants scopedcomponent builder",
+              "Extend ScopedComponent for a fluent builder. Put optional presentation in"
+                  + " defaultStyles and apply caller overrides with scopeStyles."),
+          new Example(
+              "Notice",
+              "ComponentPart",
+              "notice custom publish",
+              "Declare parts on the component. Apply caller styles after defaults in"
+                  + " configureScope."),
+          new Example(
+              "Tabs",
+              "ContentTabs",
+              "tabs tab selected part parts owner",
+              "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
+                  + " SELECTED_TAB."),
+          new Example(
+              "Site",
+              "SiteDefinition",
+              "site route routes link links pages navigation multipage",
+              "Give each page a route. Compile the site together so the compiler checks local"
+                  + " links across pages."),
+          new Example(
+              "Form",
+              "Field",
+              "form field select label hint validation invalid",
+              "Wrap Select in Field to connect the control, label and hint. Use validation for"
+                  + " a server error or error for browser validation."));
+
+  String name() {
+    return example.toLowerCase(Locale.ROOT);
+  }
+
+  String group() {
+    return List.of("Counter", "Brush", "Monitor").contains(example) ? "live" : "static";
+  }
+
+  String path() {
+    return "examples/" + group() + "/example/" + example + ".java";
+  }
+
+  record Summary(String name, String type, String guidance) {}
+
+  record Source(String name, String path, String link, String guidance, String java) {}
+
+  static Reply list() {
+    var items = TASKS.stream().map(t -> new Summary(t.name(), t.type(), t.guidance())).toList();
+    var text =
+        items.stream()
+            .map(t -> t.name() + "  " + t.type() + "  " + t.guidance())
+            .collect(Collectors.joining("\n"));
+    return Reply.ok(items, text);
+  }
+
+  static Optional<Example> named(String name) {
+    return TASKS.stream().filter(t -> t.name().equals(name)).findFirst();
+  }
+
+  static Optional<Example> best(String query) {
+    var tokens = Arrays.asList(query.toLowerCase(Locale.ROOT).split("\\W+"));
+    Optional<Example> best = Optional.empty();
+    long score = 0;
+    for (var task : TASKS) {
+      long hits = Arrays.stream(task.words.split(" ")).filter(tokens::contains).count();
+      if (hits > score) {
+        best = Optional.of(task);
+        score = hits;
+      }
+    }
+    return best;
+  }
+
+  static Reply show(String name) {
+    if (name.equals("rejected")) {
+      return source(
+          name, "examples/rejected/Rejected.java", "Common Java errors and working replacements");
+    }
+    return named(name)
+        .map(t -> source(name, t.path(), t.guidance()))
+        .orElseGet(() -> unknown(name));
+  }
+
+  private static Reply source(String name, String path, String guidance) {
+    var source = new Source(name, path, Catalog.BUILD.link(path), guidance, Catalog.source(path));
+    return Reply.ok(source, guidance + "\n" + source.link() + "\n\n" + source.java());
+  }
+
+  static Reply unknown(String name) {
+    return Reply.fail(
+        3,
+        "example.notFound",
+        "Unknown example " + name,
+        List.of(Reply.command("examples", "list")));
+  }
+}

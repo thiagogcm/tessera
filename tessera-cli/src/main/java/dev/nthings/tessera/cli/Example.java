@@ -35,6 +35,12 @@ record Example(String example, String type, String words, String guidance) {
                   + " durations. Use current.align(previous) to reach reports from either period"
                   + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
+              "Filters",
+              "FacetMenu",
+              "filters facetmenu facet menus dropdowns native options counts alternatives",
+              "Keep one FacetMenu per single choice. Bind a labelled select to the current"
+                  + " CrossFilter. Pass counts for the whole time window to show alternatives."),
+          new Example(
               "Checkouts",
               "CrossFilter",
               "checkouts crossfilter cross filtering filter filters facet facets service error category latency bucket matching requests",
@@ -164,7 +170,7 @@ record Example(String example, String type, String words, String guidance) {
   }
 
   String group() {
-    return List.of("Counter", "Brush", "Monitor").contains(example) ? "live" : "static";
+    return List.of("Counter", "Brush", "Monitor", "Filters").contains(example) ? "live" : "static";
   }
 
   String path() {

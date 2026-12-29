@@ -67,6 +67,12 @@ public final class CrossFilter<T> implements Predicate<T> {
     return !choices.isEmpty();
   }
 
+  /// Number of explicit choices on one facet. Zero leaves the facet unrestricted, even when the
+  /// other facets happen to exclude all observations.
+  public int selectionSize(Facet<T, ?> facet) {
+    return choices.getOrDefault(facet, Set.of()).size();
+  }
+
   public <V> boolean selected(Facet<T, V> facet, V key) {
     return choices.getOrDefault(facet, Set.of()).contains(key);
   }

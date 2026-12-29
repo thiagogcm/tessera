@@ -782,12 +782,30 @@ class MonitorIT {
     page.clock().install();
     session.open("/monitor/");
     var service = session.role(AriaRole.COMBOBOX, "Service");
-    service.selectOption("Shipping rates");
+    var result = session.role(AriaRole.COMBOBOX, "Error category");
+    service.waitFor();
+    // Both native inputs arrive in the same frame, before either select is rebound.
+    session
+        .role(AriaRole.GROUP, "Checkout filters")
+        .locator("select")
+        .evaluateAll(
+            """
+            menus => {
+              for (const value of ["Shipping rates", "No error"]) {
+                const menu = menus.find(m => Array.from(m.options).some(o => o.value === value));
+                menu.value = value;
+                menu.dispatchEvent(new Event("input", {bubbles: true}));
+              }
+            }
+            """);
     session.button("Follow live").waitFor();
+    assertThat(service).hasValue("Shipping rates");
+    assertThat(result).hasValue("No error");
     session.button("View checkouts").click();
     var rows =
         session.role(AriaRole.TABLE, "Matching checkouts, newest second first").locator("tbody tr");
     assertThat(rows.first()).containsText("Shipping rates");
+    assertThat(rows.first()).containsText("No error");
     var first = rows.locator("th").allTextContents();
     session.button("Next").click();
     assertThat(rows.first().locator("th")).not().hasText(first.getFirst());
@@ -801,6 +819,7 @@ class MonitorIT {
     var before = count.innerText();
     page.clock().runFor(3500);
     assertThat(service).hasValue("Shipping rates");
+    assertThat(result).hasValue("No error");
     assertThat(count).not().hasText(before);
     var shipping = count.innerText().split(" · ")[1];
     assertThat(session.role(AriaRole.GROUP, "Checkout filters").locator("strong"))

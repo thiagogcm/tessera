@@ -6,8 +6,8 @@ import static dev.nthings.tessera.browser.example.ServiceFeed.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import dev.nthings.tessera.browser.FacetMenu;
 import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
 import dev.nthings.tessera.core.AriaLive;
@@ -41,9 +41,17 @@ import org.jspecify.annotations.Nullable;
 
 /// Shared selection for all views of a checkout. The raw rows stay on their original report.
 final class ServiceFilters {
-  private static final Facet<Checkout, String> SERVICE = CrossFilter.by(Checkout::service);
-  private static final Facet<Checkout, String> RESULT = CrossFilter.by(Checkout::result);
+  private static final FacetMenu<Checkout, String> SERVICES_MENU =
+      FacetMenu.of(CrossFilter.by(Checkout::service), SERVICES);
+  private static final FacetMenu<Checkout, String> RESULTS_MENU =
+      FacetMenu.of(CrossFilter.by(Checkout::result), RESULTS);
   private static final Facet<Checkout, Band> BAND = CrossFilter.by(ServiceDistribution::band);
+  private static final FacetMenu<Checkout, Band> BANDS_MENU =
+      new FacetMenu<>(
+          BAND,
+          ServiceDistribution.BANDS.intervals(),
+          ServiceDistribution::key,
+          ServiceDistribution::label);
   private static final int PAGE_SIZE = 12;
 
   private final SeriesView<Report> view;
@@ -73,8 +81,8 @@ final class ServiceFilters {
       var rows = report.checkouts();
       return new Breakdown(
           matching(report, filter),
-          filter.counts(SERVICE, rows),
-          filter.counts(RESULT, rows),
+          filter.counts(SERVICES_MENU.facet(), rows),
+          filter.counts(RESULTS_MENU.facet(), rows),
           filter.counts(BAND, rows));
     }
   }
@@ -213,30 +221,9 @@ final class ServiceFilters {
     var range = interval();
     var menus =
         div(
-                menu(
-                    at,
-                    "Service",
-                    SERVICE,
-                    SERVICES,
-                    range.services,
-                    Function.identity(),
-                    Function.identity()),
-                menu(
-                    at,
-                    "Error category",
-                    RESULT,
-                    RESULTS,
-                    range.results,
-                    Function.identity(),
-                    Function.identity()),
-                menu(
-                    at,
-                    "Latency band",
-                    BAND,
-                    ServiceDistribution.BANDS.intervals(),
-                    range.bands,
-                    ServiceDistribution::key,
-                    ServiceDistribution::label))
+                menu(at, "Service", SERVICES_MENU, range.services),
+                menu(at, "Error category", RESULTS_MENU, range.results),
+                menu(at, "Latency band", BANDS_MENU, range.bands))
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
@@ -264,48 +251,19 @@ final class ServiceFilters {
   }
 
   private <K> TagElement menu(
-      Placer<LiveContent> at,
-      String title,
-      Facet<Checkout, K> facet,
-      List<K> options,
-      Map<K, Long> counts,
-      Function<K, String> encode,
-      Function<K, String> label) {
-    long all = counts.values().stream().mapToLong(Long::longValue).sum();
-    var choices = select(option("", "All · " + all));
-    String value = "";
-    for (var key : options) {
-      choices.child(
-          option(encode.apply(key), label.apply(key) + " · " + counts.getOrDefault(key, 0L)));
-      if (filter.selected(facet, key)) {
-        value = encode.apply(key);
-      }
-    }
+      Placer<LiveContent> at, String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
     var field =
-        choices
+        select()
             .fontInherit()
             .bg(PANEL)
             .textColor(INK)
-            .border(Border.hairline(value.isEmpty() ? GRID : MINT))
+            .border(Border.hairline(filter.selectionSize(menu.facet()) == 0 ? GRID : MINT))
             .rounded(px(8))
             .p(px(9))
             .minInlineSize(zero())
             .inlineSize(pct(100));
     return Elements.label(title)
-        .child(
-            at.place(
-                LiveElement.of(field)
-                    .bindValue(value)
-                    .onValueChange(key ->
-                        change(
-                            key.isEmpty()
-                                ? filter.without(facet)
-                                : filter.where(
-                                    facet,
-                                    options.stream()
-                                        .filter(k -> encode.apply(k).equals(key))
-                                        .findFirst()
-                                        .orElseThrow())))))
+        .child(at.place(menu.bind(field, "All", counts, () -> filter, this::change)))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))

@@ -335,6 +335,25 @@ even when no payments match. Use `getOrDefault(key, 0L)` to display unavailable 
 Counts and matches preserve repeated observations. De-duplicate spans by checkout identity
 before building the input.
 
+For a browser menu, keep the options with their facet. A `FacetMenu` binds to an empty
+native select and leaves layout and styling to the caller.
+
+```java
+var services = FacetMenu.of(service, List.of("stock", "payment"));
+
+// During rendering, with filter held in application state
+var counts = filter.counts(service, requests);
+var menu = services.bind(select(), "All services", counts, () -> filter, next -> filter = next);
+panel.child(LiveElement.of(label("Service ")).child(menu));
+```
+
+Omit `counts` for plain labels. With counts, the menu includes zeroes for missing options.
+The supplier reads the current filter on each edit, including edits made within one frame.
+Clearing the menu removes only that facet. A single select must be able to show the active
+choice. Use checkboxes with `toggle` for multiple choices in the same facet. The
+[filters example](../examples/live/example/Filters.java) combines a counted service menu
+with a boolean facet that uses separate HTML values and display labels.
+
 For a `TimeSeries<List<Checkout>>`, use `view.visible().series().map(payment::matches)` to retain
 reported seconds with zero matches. Keep those ticks on the traffic plot and heatmap. Use
 `matches.filter(rows -> !rows.isEmpty())` before plotting percentiles. The time window stays

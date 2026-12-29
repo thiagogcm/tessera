@@ -17,5 +17,32 @@
             <outputDirectory>lib</outputDirectory>
             <scope>runtime</scope>
         </dependencySet>
+        <!-- Separate consumer paths keep browser dependencies out of static examples. -->
+        <dependencySet>
+            <outputDirectory>examples/common</outputDirectory>
+            <scope>compile</scope>
+            <useProjectArtifact>false</useProjectArtifact>
+            <includes>
+                <include>dev.nthings:tessera</include>
+                <include>org.jspecify:jspecify</include>
+                <include>org.owasp.encoder:encoder</include>
+                <include>com.google.errorprone:error_prone_annotations</include>
+            </includes>
+        </dependencySet>
+        <dependencySet>
+            <outputDirectory>examples/static</outputDirectory>
+            <scope>compile</scope>
+            <useProjectArtifact>false</useProjectArtifact>
+            <includes><include>dev.nthings:tessera-compiler</include></includes>
+        </dependencySet>
+        <dependencySet>
+            <outputDirectory>examples/live</outputDirectory>
+            <scope>compile</scope>
+            <useProjectArtifact>false</useProjectArtifact>
+            <includes>
+                <include>dev.nthings:tessera-browser</include>
+                <include>org.graalvm.sdk:webimage-preview</include>
+            </includes>
+        </dependencySet>
     </dependencySets>
 </assembly>

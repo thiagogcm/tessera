@@ -30,7 +30,7 @@ See [the CLI guide](cli.md) for packaging and offline discovery. The default Mav
 | Package jars without running tests | `just build` |
 | Compile main and test sources | `just compile` |
 | Find an example or inspect an exported member | `tessera api "mobile page outline"`, `tessera api Button.styles` |
-| Check static public examples or the live counter | `just check-example`, `just check-example counter` |
+| Check static public examples or the live counter | `tessera examples check static`, `tessera examples check counter` |
 | Run JVM unit tests (no browsers) | `just test` |
 | Install Playwright Chromium and Firefox | `just browsers` |
 | Install browsers and Linux OS packages | `just browsers --with-deps` |

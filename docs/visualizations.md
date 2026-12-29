@@ -4,9 +4,9 @@ Use one snapshot and several views of it. The [checkout](../tessera-browser-show
 
 | Start here | Run |
 | --- | --- |
-| [Static HTML bars](../examples/static/example/Waterfall.java) | `tessera api waterfall` then `just check-example waterfall` |
-| [Brush, pick and zoom](../examples/live/example/Brush.java) | `tessera api brush` then `just check-example brush` |
-| [Axes, gaps and linked cursors](../examples/live/example/Monitor.java) | `tessera api "plot frame"` then `just check-example monitor` |
+| [Static HTML bars](../examples/static/example/Waterfall.java) | `tessera api waterfall` then `tessera examples check waterfall` |
+| [Brush, pick and zoom](../examples/live/example/Brush.java) | `tessera api brush` then `tessera examples check brush` |
+| [Axes, gaps and linked cursors](../examples/live/example/Monitor.java) | `tessera api "plot frame"` then `tessera examples check monitor` |
 | Real browser tests with the published images | `just wasm-verify` |
 
 Follow the [browser setup](browser-rendering.md#build-and-verify-the-showcase) to build and serve the examples. Visit `/build/` and choose **Lint**. Bundle waits for Web Image, so Lint could finish 38 seconds later without delaying release. Turn on **Critical path**. Lint leaves the timeline and stays pinned in the inspector. **Zoom to task** reveals it. Go Back to revisit the previous selection.
@@ -103,7 +103,7 @@ Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verif
 
 ### Choose the clock and the aggregation
 
-Run `tessera api "live dashboard"` for the [complete consumer](../examples/live/example/Monitor.java). Run `just check-example monitor` to verify it on the classpath and module path.
+Run `tessera api "live dashboard"` for the [complete consumer](../examples/live/example/Monitor.java). Run `tessera examples check monitor` to verify it on the classpath and module path.
 
 ```java
 var latency = new RollingSeries<Integer>(60, Math::max);

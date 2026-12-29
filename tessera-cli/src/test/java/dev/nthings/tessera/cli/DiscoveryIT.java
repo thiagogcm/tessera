@@ -76,6 +76,26 @@ class DiscoveryIT {
         .contains("class Monitor");
   }
 
+  @Test
+  void runsTheSuggestedCheckEvenInAnUnbuildableProject() throws Exception {
+    Files.writeString(directory.resolve("pom.xml"), "broken project");
+    var task = run(0, "api", "linked range");
+    var report =
+        follow(task.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
+    assertThat(report.getAsJsonArray("examples").get(0).getAsString()).isEqualTo("monitor");
+    assertThat(directory.resolve("target")).doesNotExist();
+  }
+
+  @Test
+  void savesAnInteractivePageOnlyAtAnUnusedExplicitPath() throws Exception {
+    var path = directory.resolve("local report.html");
+    run(0, "examples", "check", "inspect", "--output", path.toString());
+    assertThat(Files.readString(path)).contains("Java source", "Rendered HTML");
+    Files.writeString(path, "keep my changes");
+    run(4, "examples", "check", "inspect", "--output", path.toString());
+    assertThat(Files.readString(path)).isEqualTo("keep my changes");
+  }
+
   private JsonObject follow(JsonArray argv) throws Exception {
     return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
   }

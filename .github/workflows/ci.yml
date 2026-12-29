@@ -60,8 +60,10 @@ jobs:
           path: tessera-cli/target/tessera.zip
           if-no-files-found: error
 
-      - name: Check static consumer examples
-        run: just check-example
+      - name: Check consumers with the installed CLI
+        run: |
+          tessera-cli/target/tessera/bin/tessera examples check static
+          tessera-cli/target/tessera/bin/tessera examples check live
 
       - name: Build Showcase and Consumer Guide
         run: |
@@ -117,9 +119,6 @@ jobs:
 
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: just wasm-verify
-
-      - name: Check the live consumer example
-        run: just check-example counter
 
       - name: Upload Test Reports
         if: failure()

@@ -670,7 +670,7 @@ var labels = StyleRecipe.element(Variant.SOLID, Size.SM, s -> s.fontWeight(600))
 Elements.div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
 ```
 
-Run `just check-example responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
+Run `tessera examples check responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
 
 Each `at` returns a new set of breakpoints. Use unique modes and increasing positive lengths in a single unit (`px`, `em` or `rem`). Values must still differ after CSS rounding. For independent conditions with mixed units or calculations, use the container handle directly.
 

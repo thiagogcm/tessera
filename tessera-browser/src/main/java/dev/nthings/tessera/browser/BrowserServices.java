@@ -76,6 +76,19 @@ public final class BrowserServices {
     return start(handle -> releasing(Dom.interval(millis, () -> handle.run(update))));
   }
 
+  /// Refresh immediately on entry and every period while the element intersects the viewport and
+  /// the page is visible. Re-entry starts a fresh interval. Read the source clock in the callback,
+  /// since no missed ticks are replayed. Bind in an effect that owns the node.
+  public Cancellable visibleInterval(ElementRef element, Duration period, Runnable task) {
+    int delay = millis(period);
+    if (delay == 0) {
+      throw new IllegalArgumentException("Use a refresh period of at least one millisecond");
+    }
+    var update = root.update(task);
+    return start(handle ->
+        releasing(Dom.visibleInterval(root.resolve(element), delay, () -> handle.run(update))));
+  }
+
   /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one
   /// batch, and the render they request commits before that frame paints, so a value advanced per
   /// frame is never shown a frame late.

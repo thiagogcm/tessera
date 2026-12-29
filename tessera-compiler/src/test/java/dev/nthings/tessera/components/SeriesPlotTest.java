@@ -25,8 +25,8 @@ class SeriesPlotTest {
     data.add(1, 3);
     data.add(2, 11);
     var count =
-        new SeriesMetric<Integer>(
-            "Calls", CssColor.srgb(0x115544), n -> n, n -> (int) n + " calls");
+        new SeriesMetric<Integer>(n -> n, n -> (int) n + " calls")
+            .as("Calls", CssColor.srgb(0x115544));
     var scale = new LinearScale(0, 16);
     var plot = new SeriesPlot<>(data.snapshot(2), scale, 90, 40);
     var chart = plot.chart("Load", CssColor.srgb(0xcccccc), List.of(), List.of()).line(count);
@@ -114,12 +114,12 @@ class SeriesPlotTest {
     var history = data.snapshot(15);
     var current = history.slice(new TimeWindow(13, 15));
     var plot = new SeriesPlot<>(current, new LinearScale(0, 10), 120, 60);
+    var metric = new SeriesMetric<Integer>(n -> n, n -> "" + (int) n);
+    var earlier = history.regular(1).previous(current.window()).orElseThrow();
     var chart =
         plot.chart("Calls", CssColor.srgb(0xcccccc), List.of(), List.of())
-            .line(new SeriesMetric<>("Now", CssColor.srgb(0x115544), n -> n, n -> "" + (int) n))
-            .compare(
-                history.previous(current.window()).orElseThrow(),
-                new SeriesMetric<>("Before", CssColor.srgb(0x442211), n -> n, n -> "" + (int) n));
+            .line(metric.as("Now", CssColor.srgb(0x115544)))
+            .line(metric.as("Before", CssColor.srgb(0x442211)).against(earlier));
     var both = current.at(13);
     var report = renderMain(chart.legend(both), chart.layout(both));
     assertThat(report.element("main").text()).contains("Now 7", "Before 3");

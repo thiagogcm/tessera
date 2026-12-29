@@ -110,40 +110,14 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
     return new TimeSeries<>(range, samples.subList(lowerBound(range.start()), end));
   }
 
-  /// The equally long period immediately before a selection of integer buckets. For example,
-  /// seconds 37 through 39 follow seconds 34 through 36. Returns empty if the earlier window
-  /// extends beyond retention. A retained window may itself have gaps or no reports at all. As with
-  /// [#slice], the selection must be within this snapshot.
-  public Optional<TimeSeries<T>> previous(TimeWindow selection) {
-    checkRange(selection);
-    // Compare offsets before subtracting so even the first representable tick is safe.
-    if (selection.start() - window.start() <= selection.duration()) {
-      return Optional.empty();
-    }
-    long end = selection.start() - 1;
-    return Optional.of(slice(new TimeWindow(end - selection.duration(), end)));
+  /// Declare the spacing of regular reports. Absent samples remain gaps.
+  public RegularSeries<T> regular(long step) {
+    return new RegularSeries<>(this, step);
   }
 
   private void checkRange(TimeWindow range) {
     if (range.start() < window.start() || range.end() > window.end()) {
       throw new IllegalArgumentException("Choose a range inside the snapshot");
     }
-  }
-
-  /// Translate timestamps by their exact offsets from the start of this window. The target must
-  /// have the same duration. Use [#at] on the result to compare a tick without bridging gaps. Keep
-  /// the original series for labels and links back to the earlier period.
-  public TimeSeries<T> alignTo(TimeWindow target) {
-    if (window.equals(target)) {
-      return this;
-    }
-    if (target.duration() != window.duration()) {
-      throw new IllegalArgumentException("Compare windows of equal duration");
-    }
-    return new TimeSeries<>(
-        target,
-        samples.stream()
-            .map(s -> new Sample<>(target.start() + (s.time() - window.start()), s.value()))
-            .toList());
   }
 }

@@ -13,12 +13,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.LongFunction;
 
-/// One column per integer tick, with higher values at the top. Each column extends half a tick
-/// either side of its timestamp and clips at the axis endpoints. Axes and guides therefore align
-/// with a [SeriesPlot] on the same window. Missing reports leave gaps. A reported empty population
-/// has a full column of zeros. Prepare once per displayed snapshot.
+/// One column per regular report interval, with higher values at the top. Each column extends half
+/// a step either side of its timestamp and clips at the axis endpoints. Axes and guides therefore
+/// align with a [SeriesPlot] on the same window. Missing reports leave gaps. A reported empty
+/// population has a full column of zeros. Prepare once per displayed snapshot.
 public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   private final int width;
+  private final long step;
   private final int height;
   private final TimeSeries<List<Bucket>> columns;
   private final Distribution total;
@@ -26,11 +27,13 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   private final BandScale<Band> rows;
 
   /// Split at the same measurement boundaries for each report and for the whole interval.
-  public TimeHeatmap(TimeSeries<Distribution> series, int width, int height, Bands bands) {
+  public TimeHeatmap(RegularSeries<Distribution> reports, int width, int height, Bands bands) {
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Expected positive plot dimensions");
     }
     this.width = width;
+    step = reports.step();
+    var series = reports.series();
     this.height = height;
     total = Distribution.combine(series.samples().stream().map(Sample::value).toList());
     histogram = total.histogram(bands);
@@ -72,7 +75,12 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   /// Pick the column covering this position. At a divider the later tick wins.
   @Override
   public Optional<Sample<List<Bucket>>> pick(double x) {
-    return x >= 0 && x <= width ? columns.at(timeAt(x)) : Optional.empty();
+    if (!(x >= 0 && x <= width)) {
+      return Optional.empty();
+    }
+    long last = window().duration() / step;
+    long index = Math.min(last, Math.round(x / width * last));
+    return columns.at(window().start() + index * step);
   }
 
   /// Pick one bucket in local SVG coordinates. Never snap across gaps.
@@ -85,7 +93,7 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   /// group to a [PlotFrame] surface, then add guides or other overlays in paint order.
   public TagElement cells(LongFunction<CssColor> color) {
     var paths = new LinkedHashMap<CssColor, SvgPath>();
-    double half = .5 * width / window().duration();
+    double half = .5 * width * step / window().duration();
     for (var column : columns.samples()) {
       double center = x(column.time());
       double left = Math.max(0, center - half);

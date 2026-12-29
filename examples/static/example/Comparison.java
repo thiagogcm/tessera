@@ -25,9 +25,8 @@ public class Comparison {
         new Sample<>(0, 85), new Sample<>(1, 110), new Sample<>(3, 90),
         new Sample<>(4, 94), new Sample<>(5, 140), new Sample<>(6, 155), new Sample<>(7, 96)));
     var current = history.slice(new TimeWindow(4, 7));
-    var previous = history.previous(current.window());
-    var rate = new SeriesMetric<Integer>("Traffic", srgb(0x086957), n -> n, n -> (int) n + " req/s");
-    var prior = new SeriesMetric<Integer>("Previous", srgb(0x6347ae), rate.value(), rate.format());
+    var previous = history.regular(1).previous(current.window());
+    var rate = new SeriesMetric<Integer>(n -> n, n -> (int) n + " req/s");
     var plot = new SeriesPlot<>(current, new LinearScale(0, 180), 600, 160);
     var chart = plot.chart("Checkout traffic", srgb(0xdce3ee),
         current.window().ticks(3, t -> t + " s"), plot.scale().ticks(3, n -> (int) n + ""));
@@ -45,13 +44,12 @@ public class Comparison {
       });
     }
 
-    chart.line(rate);
-    previous.ifPresent(data -> chart.compare(data, prior));
+    chart.step(rate.as("Traffic", srgb(0x086957)));
+    previous.ifPresent(data -> chart.step(rate.as("Previous", srgb(0x6347ae)).against(data)));
     var active = current.at(5);
     body.child(chart.legend(active)).child(chart.layout(active));
-    var baseline = previous.map(data -> data.alignTo(current.window()));
     for (var sample : current.samples()) {
-      String delta = baseline.flatMap(data -> data.at(sample.time()))
+      String delta = previous.flatMap(data -> data.at(sample.time()))
           .map(before -> (sample.value() - before.value()) + " req/s")
           .orElse("unknown");
       body.child(p(sample.time() + " s · " + sample.value() + " req/s · change " + delta));

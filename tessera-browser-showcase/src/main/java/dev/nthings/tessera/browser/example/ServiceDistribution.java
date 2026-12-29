@@ -66,7 +66,7 @@ final class ServiceDistribution {
   private final TagElement key;
 
   ServiceDistribution(TimeSeries<Report> reports, int divisions, ServiceTimeline timeline) {
-    heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, BANDS);
+    heat = new TimeHeatmap(reports.map(Report::latency).regular(1), WIDTH, 192, BANDS);
     frame =
         heat.frame(heat.window().ticks(divisions <= 2 ? 1 : 4, ServiceFeed::clock), heat.ticks());
     surface =

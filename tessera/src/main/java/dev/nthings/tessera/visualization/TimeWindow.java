@@ -23,6 +23,10 @@ public record TimeWindow(long start, long end) {
     return end - start;
   }
 
+  public boolean contains(long time) {
+    return time >= start && time <= end;
+  }
+
   /// Divides the window in integer units. Includes the endpoints and at most one tick per instant.
   /// Even near a long limit the intermediate product and the absolute time fit.
   public List<Tick<Long>> ticks(int divisions, LongFunction<String> label) {
@@ -68,9 +72,18 @@ public record TimeWindow(long start, long end) {
 
   /// Positive intervals must overlap the window. Points at either endpoint are visible.
   public Optional<Mark> clip(Interval<?> row) {
-    long left = Math.max(start, row.start());
-    long right = Math.min(end, row.end());
-    if (left > right || (left == right && row.duration() != 0)) {
+    return clip(row.start(), row.end());
+  }
+
+  /// Project a detail window on its overview, even for a nonzero origin.
+  public Optional<Mark> clip(TimeWindow range) {
+    return clip(range.start(), range.end());
+  }
+
+  private Optional<Mark> clip(long from, long to) {
+    long left = Math.max(start, from);
+    long right = Math.min(end, to);
+    if (left > right || (left == right && from != to)) {
       return Optional.empty();
     }
     return Optional.of(new Mark(fraction(left), (double) (right - left) / (end - start)));

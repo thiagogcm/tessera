@@ -71,4 +71,23 @@ class ScaleTest {
     assertThat(extreme.zoom(1, .4)).isEqualTo(extreme);
     assertThat(extreme.zoom(Double.MAX_VALUE, 1).window()).isEqualTo(new TimeWindow(-2, -1));
   }
+
+  @Test
+  void centeredWindowsKeepTheirDurationAtBothLimitsAndProjectRelativeToTheDomain() {
+    var nearLimit = new TimeWindow(Long.MIN_VALUE, Long.MIN_VALUE + 100);
+    var navigation = TimeNavigation.full(nearLimit);
+    var full = navigation.viewport();
+    assertThat(full.centered(Long.MIN_VALUE, 14).window().start()).isEqualTo(Long.MIN_VALUE);
+    var right = full.centered(Long.MAX_VALUE, 14);
+    navigation.navigate(right);
+    assertThat(navigation.viewport().window().end()).isEqualTo(nearLimit.end());
+    assertThat(nearLimit.clip(right.window())).contains(new TimeWindow.Mark(.86, .14));
+    assertThat(right.centered(0, Long.MAX_VALUE)).isEqualTo(full);
+    assertThatIllegalArgumentException().isThrownBy(() -> full.centered(0, 0));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> navigation.navigate(TimeViewport.full(new TimeWindow(0, 50))));
+    assertThat(navigation.viewport()).isSameAs(right);
+    var high = TimeViewport.full(new TimeWindow(Long.MAX_VALUE - 50, Long.MAX_VALUE));
+    assertThat(high.centered(Long.MAX_VALUE, 1).window().start()).isEqualTo(Long.MAX_VALUE - 1);
+  }
 }

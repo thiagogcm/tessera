@@ -54,4 +54,29 @@ class SeriesTest {
         .isThrownBy(() -> new TimeSeries<>(all.window(), List.of(b, a)));
     assertThatIllegalArgumentException().isThrownBy(() -> all.slice(new TimeWindow(0, 2)));
   }
+
+  @Test
+  void snapshotsShareUnmodifiedBucketsAndExactReadsLeaveTheClockAlone() {
+    var history = new RollingSeries<Integer>(4, Integer::sum);
+    assertThat(history.at(Long.MAX_VALUE)).isEmpty();
+    history.add(6, 3);
+    history.add(8, 5);
+    var first = history.snapshot(8);
+    assertThat(history.at(6).orElseThrow()).isSameAs(first.samples().getFirst());
+    assertThat(history.at(Long.MAX_VALUE)).isEmpty();
+    assertThat(first.at(7)).isEmpty();
+    assertThat(first.at(8)).isEqualTo(first.latest());
+    assertThat(first.at(9)).isEmpty();
+    assertThat(history.snapshot(4)).isSameAs(first);
+    assertThat(history.add(4, 1)).isFalse();
+    assertThat(history.snapshot(8)).isSameAs(first);
+    history.add(6, 4);
+    var next = history.snapshot(8);
+    assertThat(next.samples().getFirst().value()).isEqualTo(7);
+    assertThat(next.samples().getLast()).isSameAs(first.samples().getLast());
+    assertThat(first.samples().getFirst().value()).isEqualTo(3);
+    assertThat(history.snapshot(9)).isNotSameAs(next);
+    assertThat(history.snapshot(13).latest()).isEmpty();
+    assertThat(history.at(8)).isEmpty();
+  }
 }

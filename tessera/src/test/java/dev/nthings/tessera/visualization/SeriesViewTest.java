@@ -2,6 +2,7 @@ package dev.nthings.tessera.visualization;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import org.junit.jupiter.api.Test;
 
@@ -53,5 +54,28 @@ class SeriesViewTest {
     view.follow();
     assertThat(view.visible().samples().getFirst().value()).isEqualTo("firstsecond");
     assertThat(view.pinned().orElseThrow().value()).isEqualTo("first");
+  }
+
+  @Test
+  void aVisibleSliceChangesOnlyOnNavigationOrFollow() {
+    var history = new RollingSeries<Integer>(60, Integer::sum);
+    history.add(10, 1);
+    history.add(25, 2);
+    var view = new SeriesView<>(history.snapshot(59));
+    TimeNavigation controls = view;
+    controls.navigate(controls.viewport().centered(25, 14));
+    var rendered = view.visible();
+    assertThat(rendered.window()).isEqualTo(new TimeWindow(18, 32));
+    assertThat(rendered.samples()).hasSize(1);
+    history.add(25, 3);
+    view.update(history.snapshot(59));
+    controls.navigate(controls.viewport());
+    assertThat(view.visible()).isSameAs(rendered);
+    assertThat(view.visible().samples().getFirst().value()).isEqualTo(2);
+    view.follow();
+    assertThat(view.visible()).isSameAs(view.overview()).isSameAs(history.snapshot(59));
+    assertThat(view.visible().latest().orElseThrow().value()).isEqualTo(5);
+    assertThatNullPointerException().isThrownBy(() -> view.pin(null));
+    assertThat(view.following()).isTrue();
   }
 }

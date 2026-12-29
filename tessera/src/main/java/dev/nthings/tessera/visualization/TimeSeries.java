@@ -1,19 +1,25 @@
 package dev.nthings.tessera.visualization;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /// A snapshot at a regular cadence. Choose one integer tick per bucket (for example epoch seconds).
 /// Absent ticks are gaps. A reported zero is a sample. Values should be immutable.
 public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
-  public record Sample<T>(long time, T value) {}
+  public record Sample<T>(long time, T value) {
+    public Sample {
+      Objects.requireNonNull(value);
+    }
+  }
 
   public TimeSeries {
+    Objects.requireNonNull(window);
     samples = List.copyOf(samples);
     long previous = window.start();
     for (int i = 0; i < samples.size(); i++) {
       long time = samples.get(i).time();
-      if (time < window.start() || time > window.end() || (i > 0 && time <= previous)) {
+      if (!window.contains(time) || (i > 0 && time <= previous)) {
         throw new IllegalArgumentException(
             "Expected increasing ticks within the window at " + time);
       }
@@ -33,6 +39,18 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
       }
     }
     return low;
+  }
+
+  /// Exact lookup for linked views. Never substitute a neighbor for a missing observation.
+  public Optional<Sample<T>> at(long time) {
+    int i = lowerBound(time);
+    return i < samples.size() && samples.get(i).time() == time
+        ? Optional.of(samples.get(i))
+        : Optional.empty();
+  }
+
+  public Optional<Sample<T>> latest() {
+    return samples.isEmpty() ? Optional.empty() : Optional.of(samples.getLast());
   }
 
   /// Nearest observed tick in logarithmic time. An exact tie goes to the earlier observation.

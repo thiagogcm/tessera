@@ -11,6 +11,17 @@ import org.junit.jupiter.api.Test;
 
 class DistributionTest {
   @Test
+  void aPickedBandFiltersNewReportsEvenWhenTheirCountsChange() {
+    var bands = Bands.splitAt(100, 700);
+    var tail = Distribution.of(700).histogram(bands).getLast().band();
+    var latency = CrossFilter.<Long, Bands.Band>by(bands::bandOf);
+    var filter = new CrossFilter<Long>().where(latency, tail);
+    var observations = List.of(699L, 700L, 820L);
+    assertThat(filter.matches(observations)).containsExactly(700L, 820L);
+    assertThat(filter.counts(latency, observations)).containsEntry(tail, 2L);
+  }
+
+  @Test
   void aRangeCountsRequestsAcrossUnequalReportsAndLeavesTheGapUnobserved() {
     long first = Long.MAX_VALUE - 4;
     var history = new RollingSeries<Distribution>(5, Distribution::merge);
@@ -21,7 +32,7 @@ class DistributionTest {
     history.add(first, Distribution.of(40, 40, 40, 40, 40, 40, 40, 40, 40, 200));
     var view = new SeriesView<>(history.snapshot(first + 4));
     view.navigate(view.viewport().brush(first, first + 3));
-    var heat = new TimeHeatmap(view.visible(), 300, 80, 100, 200, 400);
+    var heat = new TimeHeatmap(view.visible(), 300, 80, Bands.splitAt(100, 200, 400));
 
     // 19 fast checkouts, then 200, 300 and 400. The 21st request is the 95th percentile.
     assertThat(heat.total().size()).isEqualTo(22);
@@ -40,10 +51,10 @@ class DistributionTest {
   @Test
   void splitValuesBelongToTheUpperBandEvenAtTheLimitsOfTheUnit() {
     var data = Distribution.of(Long.MIN_VALUE, -2, -1, 0, 1, 2, 2, Long.MAX_VALUE);
-    var histogram = data.histogram(-1, 2, Long.MAX_VALUE);
+    var histogram = data.histogram(Bands.splitAt(-1, 2, Long.MAX_VALUE));
     assertThat(histogram).extracting(Bucket::count).containsExactly(2L, 3L, 2L, 1L);
-    assertThat(histogram.get(1).contains(2)).isFalse();
-    assertThat(histogram.get(2).contains(2)).isTrue();
+    assertThat(histogram.get(1).band().contains(2)).isFalse();
+    assertThat(histogram.get(2).band().contains(2)).isTrue();
     assertThat(data.percentile(0)).hasValue(Long.MIN_VALUE);
     assertThat(data.percentile(50)).hasValue(0);
     assertThat(data.percentile(100)).hasValue(Long.MAX_VALUE);
@@ -64,12 +75,14 @@ class DistributionTest {
 
   @Test
   void anUnreportedIntervalHasNoLatencyEstimateOrPickableCells() {
-    var heat = new TimeHeatmap(new TimeSeries<>(new TimeWindow(8, 9), List.of()), 200, 60, 100);
+    var heat =
+        new TimeHeatmap(
+            new TimeSeries<>(new TimeWindow(8, 9), List.of()), 200, 60, Bands.splitAt(100));
     assertThat(heat.total().percentile(95)).isEmpty();
     assertThat(heat.histogram()).extracting(Bucket::count).containsExactly(0L, 0L);
     assertThat(heat.pick(20, 50)).isEmpty();
     assertThatIllegalArgumentException().isThrownBy(() -> heat.total().quantile(1, 0));
-    assertThatIllegalArgumentException().isThrownBy(() -> heat.total().histogram(100, 100));
+    assertThatIllegalArgumentException().isThrownBy(() -> Bands.splitAt(100, 100));
     assertThatIllegalArgumentException().isThrownBy(() -> Distribution.counted(Map.of(1L, -1L)));
   }
 }

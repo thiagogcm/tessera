@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.SvgPath;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.LinkedHashMap;
@@ -22,19 +23,19 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   private final TimeSeries<List<Bucket>> columns;
   private final Distribution total;
   private final List<Bucket> histogram;
-  private final BandScale<Bucket> rows;
+  private final BandScale<Band> rows;
 
   /// Split at the same measurement boundaries for each report and for the whole interval.
-  public TimeHeatmap(TimeSeries<Distribution> series, int width, int height, long... splits) {
+  public TimeHeatmap(TimeSeries<Distribution> series, int width, int height, Bands bands) {
     if (width < 1 || height < 1) {
       throw new IllegalArgumentException("Expected positive plot dimensions");
     }
     this.width = width;
     this.height = height;
     total = Distribution.combine(series.samples().stream().map(Sample::value).toList());
-    histogram = total.histogram(splits);
-    columns = series.map(data -> data.histogram(splits));
-    rows = new BandScale<>(histogram);
+    histogram = total.histogram(bands);
+    columns = series.map(data -> data.histogram(bands));
+    rows = new BandScale<>(bands.intervals());
   }
 
   @Override
@@ -64,8 +65,8 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
   }
 
   /// Vertical ticks at the center of each band. Pass them to [#frame].
-  public List<Tick<Bucket>> ticks() {
-    return rows.ticks(Bucket::label);
+  public List<Tick<Band>> ticks() {
+    return rows.ticks(Band::label);
   }
 
   /// Pick the column covering this position. At a divider the later tick wins.
@@ -76,11 +77,8 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
 
   /// Pick one bucket in local SVG coordinates. Never snap across gaps.
   public Optional<Sample<Bucket>> pick(double x, double y) {
-    if (!(y >= 0 && y <= height)) {
-      return Optional.empty();
-    }
-    int index = Math.min(histogram.size() - 1, (int) ((height - y) / height * histogram.size()));
-    return pick(x).map(s -> new Sample<>(s.time(), s.value().get(index)));
+    return rows.keyAt((height - y) / height)
+        .flatMap(band -> pick(x).map(s -> new Sample<>(s.time(), s.value().get(rows.index(band)))));
   }
 
   /// Paint one path per color. Use a small palette and supply a distinct color for zero. Add the
@@ -92,11 +90,10 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
       double center = x(column.time());
       double left = Math.max(0, center - half);
       double right = Math.min(width, center + half);
-      var buckets = column.value();
-      for (int i = 0; i < buckets.size(); i++) {
-        double top = (buckets.size() - i - 1) * (double) height / buckets.size();
-        double bottom = (buckets.size() - i) * (double) height / buckets.size();
-        var fill = color.apply(buckets.get(i).count());
+      for (var bucket : column.value()) {
+        double bottom = height * (1 - rows.start(bucket.band()));
+        double top = bottom - height * rows.width();
+        var fill = color.apply(bucket.count());
         var path = paths.get(fill);
         if (path == null) {
           path = SvgPath.from(left, top);

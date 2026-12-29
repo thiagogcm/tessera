@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.CrossFilter;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.TimeHeatmap;
@@ -19,7 +20,8 @@ public class Checkouts {
 
   static final CrossFilter.Facet<Checkout, String> SERVICE = CrossFilter.by(Checkout::service);
   static final CrossFilter.Facet<Checkout, String> RESULT = CrossFilter.by(Checkout::result);
-  static final CrossFilter.Facet<Checkout, Boolean> SLOW = CrossFilter.by(c -> c.millis() >= 500);
+  static final Bands BANDS = Bands.splitAt(500);
+  static final CrossFilter.Facet<Checkout, Bands.Band> LATENCY = CrossFilter.by(c -> BANDS.bandOf(c.millis()));
 
   public static void main(String[] args) {
     var second = List.of(
@@ -30,12 +32,12 @@ public class Checkouts {
         new Sample<>(4, List.of(new Checkout("D", "payment", "timeout", 290))),
         new Sample<>(6, second)));
 
-    var failures = new CrossFilter<Checkout>().where(RESULT, "timeout").where(SLOW, true);
+    var failures = new CrossFilter<Checkout>().where(RESULT, "timeout").where(LATENCY, BANDS.bandOf(500));
     var filter = failures.where(SERVICE, "payment");
     var matches = requests.map(filter::matches);
     var latency = matches.map(rows ->
         Distribution.of(rows.stream().mapToLong(Checkout::millis).toArray()));
-    var heat = new TimeHeatmap(latency, 400, 60, 500);
+    var heat = new TimeHeatmap(latency, 400, 60, BANDS);
     var body = Elements.main(h1("Slow payment failures"));
     heat.total().percentile(95).ifPresent(ms -> body.child(p("p95 " + ms + " ms")));
     for (var sample : matches.samples()) {

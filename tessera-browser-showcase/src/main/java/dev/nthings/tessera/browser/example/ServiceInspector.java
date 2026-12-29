@@ -22,10 +22,12 @@ import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.Comparator;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /// A single native dialog for a reported second, a heatmap cell or a specific checkout. Browsing
@@ -35,8 +37,9 @@ final class ServiceInspector {
   private final ServiceFilters filters;
   private final TimeCursor cursor;
   private @Nullable Sample<Report> sample;
-  private String band = "";
-  private String id = "";
+  private @Nullable Band band;
+  private List<Checkout> sorted = List.of();
+  private @Nullable String id;
 
   ServiceInspector(SeriesView<Report> view, ServiceFilters filters, TimeCursor cursor) {
     this.view = view;
@@ -45,13 +48,21 @@ final class ServiceInspector {
   }
 
   LiveElement trigger(
-      BrowserRoot root, TagElement button, Sample<Report> report, String bucket, String checkout) {
+      BrowserRoot root,
+      TagElement button,
+      Sample<Report> report,
+      @Nullable Band bucket,
+      @Nullable String checkout) {
     return LiveElement.of(button.ariaHasPopup(AriaPopup.DIALOG))
         .onClick(
             root.update(() -> {
               view.pause();
               cursor.seek(report.time());
               sample = report;
+              sorted =
+                  report.value().checkouts().stream()
+                      .sorted(Comparator.comparingLong(Checkout::millis).reversed())
+                      .toList();
               band = bucket;
               id = checkout;
             }));
@@ -67,7 +78,10 @@ final class ServiceInspector {
       return at.place(
           LiveDialog.of(modal)
               .bindOpen(selected != null)
-              .onDismiss(() -> sample = null)
+              .onDismiss(() -> {
+                sample = null;
+                sorted = List.of();
+              })
               .focusFallback(fallback));
     });
   }
@@ -79,12 +93,15 @@ final class ServiceInspector {
             .grid()
             .gridColumns(TrackList.of(GridTrack.flexible()))
             .gap(px(12));
+    var current = band;
     if (report.hasMatches()) {
       var bands = select(option("", "All · " + report.requests()));
       for (Bucket bucket : ServiceDistribution.buckets(report)) {
         if (bucket.count() > 0) {
-          String name = bucket.label() + " ms";
-          bands.child(option(name, name + " · " + bucket.count()));
+          bands.child(
+              option(
+                  ServiceDistribution.key(bucket.band()),
+                  ServiceDistribution.label(bucket.band()) + " · " + bucket.count()));
         }
       }
       body.child(
@@ -92,16 +109,18 @@ final class ServiceInspector {
               "Band in this second",
               at,
               LiveElement.of(menu(bands))
-                  .bindValue(band)
+                  .bindValue(current == null ? "" : ServiceDistribution.key(current))
                   .onValueChange(value -> {
-                    band = value;
-                    id = "";
+                    band =
+                        value.isEmpty()
+                            ? null
+                            : ServiceDistribution.BANDS.bandOf(Long.parseLong(value));
+                    id = null;
                   })));
       var matches =
-          report.checkouts().stream()
-              .filter(r -> band.isEmpty() || ServiceDistribution.band(r).equals(band))
-              .sorted(Comparator.comparingLong(Checkout::millis).reversed())
-              .toList();
+          current == null
+              ? sorted
+              : sorted.stream().filter(r -> current.contains(r.millis())).toList();
       var checkout =
           matches.stream().filter(r -> r.id().equals(id)).findFirst().orElse(matches.getFirst());
       var requests = select();
@@ -149,9 +168,13 @@ final class ServiceInspector {
     if (report.hasMatches()) {
       actions.child(action(at, root, "Pin second", () -> filters.pin(selected)));
     }
-    if (!band.isEmpty()) {
+    if (current != null) {
       actions.child(
-          action(at, root, "Filter charts by " + band, () -> filters.filterBand(band, time)));
+          action(
+              at,
+              root,
+              "Filter charts by " + ServiceDistribution.label(current),
+              () -> filters.filterBand(current, time)));
     }
     return body.child(actions);
   }

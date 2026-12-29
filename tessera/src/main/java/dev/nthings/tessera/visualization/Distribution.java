@@ -14,27 +14,13 @@ import java.util.TreeMap;
 /// Counts and their sum must fit in a signed long. Combining too many observations throws
 /// [ArithmeticException] instead of wrapping. Empty populations have no percentiles.
 public final class Distribution {
-  /// Closed integer interval. Each observation belongs to exactly one bucket.
-  public record Bucket(long first, long last, long count) {
+  /// One observation count for a stable measurement interval.
+  public record Bucket(Bands.Band band, long count) {
     public Bucket {
-      if (first > last || count < 0) {
-        throw new IllegalArgumentException("Expected an ordered interval and a nonnegative count");
+      java.util.Objects.requireNonNull(band);
+      if (count < 0) {
+        throw new IllegalArgumentException("Negative bucket count");
       }
-    }
-
-    public boolean contains(long value) {
-      return first <= value && value <= last;
-    }
-
-    /// A compact label for the integer interval, including open tails.
-    public String label() {
-      if (first == last) {
-        return Long.toString(first);
-      }
-      if (first == Long.MIN_VALUE) {
-        return last == Long.MAX_VALUE ? "All" : "<" + (last + 1);
-      }
-      return last == Long.MAX_VALUE ? "≥" + first : first + "–" + last;
     }
   }
 
@@ -122,24 +108,17 @@ public final class Distribution {
     return OptionalLong.of(values[index < 0 ? ~index : index]);
   }
 
-  /// Split just before each supplied value. For example, 100 and 400 produce buckets below 100,
-  /// from 100 through 399, and from 400 upwards. Always include the tails and any empty buckets.
-  public List<Bucket> histogram(long... splits) {
-    var result = new ArrayList<Bucket>(splits.length + 1);
-    long first = Long.MIN_VALUE;
+  /// Count every band in ascending order, including empty intervals and both tails.
+  public List<Bucket> histogram(Bands bands) {
+    var result = new ArrayList<Bucket>(bands.intervals().size());
     long previous = 0;
-    for (long split : splits) {
-      if (split <= first) {
-        throw new IllegalArgumentException("Expected increasing splits above Long.MIN_VALUE");
-      }
-      int index = Arrays.binarySearch(values, split);
-      int below = index < 0 ? ~index : index;
-      long count = below == 0 ? 0 : cumulative[below - 1];
-      result.add(new Bucket(first, split - 1, count - previous));
-      first = split;
+    for (var band : bands.intervals()) {
+      int index = Arrays.binarySearch(values, band.last());
+      int end = index < 0 ? ~index : index + 1;
+      long count = end == 0 ? 0 : cumulative[end - 1];
+      result.add(new Bucket(band, count - previous));
       previous = count;
     }
-    result.add(new Bucket(first, Long.MAX_VALUE, size() - previous));
     return List.copyOf(result);
   }
 }

@@ -30,11 +30,15 @@ public final class BandScale<K> {
   }
 
   public double start(K key) {
+    return (double) index(key) / keys.size();
+  }
+
+  int index(K key) {
     var i = indices.get(key);
     if (i == null) {
       throw new IllegalArgumentException("Unknown category '" + key + "'");
     }
-    return (double) i / keys.size();
+    return i;
   }
 
   public double center(K key) {

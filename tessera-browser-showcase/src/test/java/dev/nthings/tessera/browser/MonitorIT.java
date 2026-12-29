@@ -286,6 +286,129 @@ class MonitorIT {
     assertThat(page.locator("svg .pin")).hasCount(0);
   }
 
+  @BothEngines
+  void filteringTheSlowTailAlignsRequestsPercentilesAndPlotsEvenWithZeroMatches(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var start = session.field("Start");
+    var end = session.field("End");
+    int first = 37 - second(start.getAttribute("aria-valuetext"));
+    start.fill(Integer.toString(first));
+    assertThat(end).hasAttribute("max", Integer.toString(58 - first));
+    end.fill("1");
+    var totals = session.role(AriaRole.GROUP, "Selected interval");
+    assertThat(totals).containsText("00:37 – 00:39");
+
+    var service = session.field("Service");
+    var result = session.field("Error category");
+    var band = session.field("Latency band");
+    var histogram = session.role(AriaRole.GROUP, "Range histogram");
+    var tail =
+        histogram.getByRole(
+            AriaRole.BUTTON,
+            new com.microsoft.playwright.Locator.GetByRoleOptions()
+                .setName(Pattern.compile("^Filter ≥700 ms,")));
+    var count = Integer.parseInt(tail.textContent());
+    Assertions.assertThat(count).isPositive();
+    result.selectOption("Timeout");
+    tail.press("Enter");
+    assertThat(tail).hasAttribute("aria-pressed", "true");
+    assertThat(band).hasValue("≥700 ms");
+    assertThat(totals).containsText(count + " requests · " + count + " errors");
+    session.button("View checkouts").click();
+    var matches =
+        session.role(AriaRole.TABLE, "Matching checkouts, newest second first").locator("tbody tr");
+    assertThat(matches).hasCount(count);
+    var times =
+        matches.locator("td:last-child").allTextContents().stream()
+            .mapToInt(ms -> Integer.parseInt(ms.split(" ")[0]))
+            .sorted()
+            .toArray();
+    Assertions.assertThat(times[0]).isGreaterThanOrEqualTo(700);
+    Assertions.assertThat(matches.locator("th").allTextContents()).doesNotHaveDuplicates();
+    for (var checkout : matches.all()) {
+      assertThat(checkout).containsText("00:38");
+      assertThat(checkout).containsText("Payment authorization");
+      assertThat(checkout).containsText("Timeout");
+    }
+    int p95 = times[Math.ceilDiv(95 * count, 100) - 1];
+    var distribution = session.role(AriaRole.GROUP, "Latency distribution");
+    assertThat(distribution).containsText("p95 · " + p95 + " ms");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    traffic.press("ArrowLeft");
+    assertThat(latency)
+        .hasAttribute(
+            "aria-valuetext", Pattern.compile("00:38, p95 " + p95 + " ms, " + count + " requests"));
+    var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    assertThat(heat)
+        .hasAttribute("aria-valuetext", Pattern.compile("≥700 ms, " + count + " requests"));
+    page.locator("summary").click();
+    var samples = page.locator("details tbody tr");
+    assertThat(samples).hasCount(3);
+    assertThat(samples.nth(1).locator("td").first()).hasText(Integer.toString(count));
+    assertThat(samples.first().locator("td").first()).hasText("0");
+    assertThat(samples.last().locator("td").nth(2)).hasText("—");
+    session.button("Pin peak").click();
+    var detail = page.locator(".inspection");
+    assertThat(detail).containsText("Pinned");
+
+    service.selectOption("Inventory lookup");
+    assertThat(session.role(AriaRole.GROUP, "Checkout filters")).containsText("No checkouts match");
+    assertThat(totals).containsText("3 of 3 seconds reported");
+    assertThat(totals).containsText("0 requests · 0 errors");
+    assertThat(histogram.locator("dd"))
+        .hasText(new String[] {"0", "0", "0", "0", "0", "0", "0", "0"});
+    assertThat(distribution).not().containsText("p95 ·");
+    assertThat(matches).hasCount(0);
+    assertThat(traffic).hasAttribute("aria-valuetext", Pattern.compile("0 requests"));
+    assertThat(detail).containsText("different filters");
+    assertThat(page.locator("svg .pin")).hasCount(0);
+    assertThat(service.locator("option").first()).containsText("All · " + count);
+    session.button("Reveal pin").click();
+    assertThat(service).hasValue("");
+    assertThat(matches).hasCount(count);
+    assertThat(detail).containsText("Pinned   /   00:38");
+    service.selectOption("Inventory lookup");
+    assertThat(matches).hasCount(0);
+    service.selectOption("");
+    assertThat(matches).hasCount(count);
+    assertThat(result).hasValue("Timeout");
+    assertThat(band).hasValue("≥700 ms");
+    assertThat(start).hasAttribute("aria-valuetext", "00:37");
+    assertThat(end).hasAttribute("aria-valuetext", "00:39");
+    page.setViewportSize(320, 780);
+    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        .isEqualTo(true);
+  }
+
+  @BothEngines
+  void pagingAndResumingPreserveTheChosenPopulationUntilCleared(Session session) {
+    session.open("/monitor/");
+    var service = session.field("Service");
+    service.selectOption("Shipping rates");
+    session.button("Follow live").waitFor();
+    session.button("View checkouts").click();
+    var rows =
+        session.role(AriaRole.TABLE, "Matching checkouts, newest second first").locator("tbody tr");
+    assertThat(rows.first()).containsText("Shipping rates");
+    var first = rows.locator("th").allTextContents();
+    session.button("Next").click();
+    assertThat(rows.first().locator("th")).not().hasText(first.getFirst());
+    Assertions.assertThat(rows.locator("th").allTextContents()).doesNotContainAnyElementsOf(first);
+    session.button("Previous").click();
+    assertThat(rows.locator("th")).hasText(first.toArray(String[]::new));
+    session.button("Follow live").click();
+    session.button("Pause").waitFor();
+    assertThat(rows).hasCount(0);
+    assertThat(service).hasValue("Shipping rates");
+    session.button("Clear filters").click();
+    assertThat(service).hasValue("");
+    assertThat(session.button("Clear filters")).isDisabled();
+    assertThat(session.button("Follow live")).isVisible();
+  }
+
   private static int second(String clock) {
     var parts = clock.split(":");
     return 60 * Integer.parseInt(parts[0]) + Integer.parseInt(parts[1]);

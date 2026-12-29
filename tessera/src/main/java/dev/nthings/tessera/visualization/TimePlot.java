@@ -1,6 +1,9 @@
 package dev.nthings.tessera.visualization;
 
+import static dev.nthings.tessera.css.CssLength.*;
+
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +39,25 @@ public interface TimePlot {
   default TagElement rule(long time) {
     double at = x(time);
     return Icon.line(at, 0, at, height()).nonScalingStroke();
+  }
+
+  /// A non-interactive HTML anchor along the guide at a visible time. Place it alongside the SVG in
+  /// [PlotFrame#layout], before the content that calls [TagElement#anchoredTo]. The browser keeps
+  /// the anchor aligned through scrolling and resizing.
+  default TagElement timeAnchor(long time) {
+    if (!window().contains(time)) {
+      throw new IllegalArgumentException("Choose a time inside the plot");
+    }
+    return Elements.span()
+        .attr("dir", "ltr")
+        .ariaHidden(true)
+        .absolute()
+        .pointerEventsNone()
+        .anchor()
+        .insetBlockStart(zero())
+        .blockSize(pct(100))
+        .inlineSize(zero())
+        .live(s -> s.insetInlineStart(pct(100 * window().fraction(time))));
   }
 
   /// Visible part of a selection or annotation. A disjoint range paints nothing.

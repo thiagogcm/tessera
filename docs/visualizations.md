@@ -347,5 +347,28 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
 - Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.
 - `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. By default a difference larger than one tick breaks the path. For observations in milliseconds, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.
-- Bind one `TimeCursor` to both plots with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position, and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
+- Bind one `TimeCursor` to both plots with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position. Tab carries it between plots, arrow keys resume there and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
 - Use `services.visibleInterval` in a keyed effect on a stable panel. The timer refreshes immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.
+
+### Link a table and an anchored reading
+
+Keep a shared `TimeCursor` for the whole dashboard. A table control can move the keyboard
+position with `cursor.seek(sample.time())` inside a root update. Move focus separately with
+`root.services().focus(surface)` when the control promises to take the user to a plot. Moving
+or clearing the cursor leaves `SeriesView.pinned()` alone. Use `cursor.position(series)`
+to choose the one table row in the tab order. A pointer can change `cursor.preview(series)`
+without moving that tab stop. Use `cursor.current(series)` when the latest report is a useful default.
+
+Within `chart.layout(active, svg -> …)`, place the time anchor and bound surface together.
+The anchor occupies the selected time along the full plot height. The browser can flip a
+tooltip below the plot and follow it as the view scrolls or resizes.
+
+```java
+var anchor = plot.timeAnchor(sample.time());
+svg.tooltip(t -> t.text(describe(sample)).anchoredTo(anchor.ref(),
+    PositionArea.of(PositionArea.Part.BLOCK_START), PositionTry.flip(PositionTry.Flip.BLOCK)));
+return fragment(anchor, at.place(cursor.bind(root, surface, svg, plot, Monitor::describe, view::pin)));
+```
+
+Give the slider a meaningful value even when the hint is dismissed. The [monitor example](../examples/live/example/Monitor.java)
+includes the empty-series case. Run `tessera api "keyboard cursor"` and `tessera examples check monitor`.

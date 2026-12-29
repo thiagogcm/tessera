@@ -18,10 +18,10 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "monitor live dashboard streaming stream rolling series cursor crosshair keyboard accessible seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
               "Share a SeriesView and a TimeCursor across plots. Use Distribution for exact"
                   + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
-                  + " See ServiceDemo for linked charts, filtered periods and a static table."),
+                  + " Use TimeCursor.seek for table navigation and timeAnchor for linked hints."),
           new Example(
               "Comparison",
               "SeriesChart",

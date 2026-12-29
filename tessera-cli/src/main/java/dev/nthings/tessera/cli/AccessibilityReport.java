@@ -8,9 +8,9 @@ import org.jspecify.annotations.Nullable;
 /// Keep Playwright's computed names and states, including nested roles and plain text nodes. Both
 /// output formats describe the same observation.
 record AccessibilityReport(JsonArray tree, @Nullable String source) {
-  static AccessibilityReport read(Locator target) {
+  static AccessibilityReport read(Locator target, Locator.AriaSnapshotJSONOptions options) {
     return new AccessibilityReport(
-        JsonParser.parseString(target.ariaSnapshotJSON()).getAsJsonArray(),
+        JsonParser.parseString(target.ariaSnapshotJSON(options)).getAsJsonArray(),
         target.getAttribute("data-src"));
   }
 

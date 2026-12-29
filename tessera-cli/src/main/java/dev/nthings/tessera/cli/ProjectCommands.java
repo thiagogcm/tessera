@@ -49,7 +49,8 @@ abstract class ProjectCommands extends Action {
   enum Inspection {
     PROPERTY,
     LAYOUT,
-    ACCESSIBILITY
+    ACCESSIBILITY,
+    KEYBOARD
   }
 
   record Measure(
@@ -60,7 +61,9 @@ abstract class ProjectCommands extends Action {
       List<Integer> widths,
       String engine,
       String state,
-      String ready)
+      String ready,
+      String from,
+      List<String> keys)
       implements Request {}
 
   record Publish(String output, boolean sources) implements Request {}

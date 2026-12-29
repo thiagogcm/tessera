@@ -300,9 +300,9 @@ class MonitorIT {
     var totals = session.role(AriaRole.GROUP, "Selected interval");
     assertThat(totals).containsText("00:37 – 00:39");
 
-    var service = session.field("Service");
-    var result = session.field("Error category");
-    var band = session.field("Latency band");
+    var service = session.role(AriaRole.COMBOBOX, "Service");
+    var result = session.role(AriaRole.COMBOBOX, "Error category");
+    var band = session.role(AriaRole.COMBOBOX, "Latency band");
     var histogram = session.role(AriaRole.GROUP, "Range histogram");
     var tail =
         histogram.getByRole(
@@ -386,7 +386,7 @@ class MonitorIT {
   @BothEngines
   void pagingAndResumingPreserveTheChosenPopulationUntilCleared(Session session) {
     session.open("/monitor/");
-    var service = session.field("Service");
+    var service = session.role(AriaRole.COMBOBOX, "Service");
     service.selectOption("Shipping rates");
     session.button("Follow live").waitFor();
     session.button("View checkouts").click();

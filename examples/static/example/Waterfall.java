@@ -2,7 +2,6 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.compiler.Compiler;
@@ -11,6 +10,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalSeries;
 import dev.nthings.tessera.visualization.TimeWindow;
+import dev.nthings.tessera.visualization.PlotFrame;
 import java.util.List;
 
 public class Waterfall {
@@ -23,20 +23,14 @@ public class Waterfall {
                 new Interval<>("lint", 4, 7, "Lint")));
     var window = new TimeWindow(0, 10);
     var body = dev.nthings.tessera.core.Elements.main(h1("Build"));
-    var axis = div().flex().justifyBetween();
-    for (var tick : window.ticks(2, seconds -> seconds + " s")) {
-      axis.child(dev.nthings.tessera.core.Elements.small(tick.label()));
-    }
-    body.child(axis);
+    body.child(PlotFrame.labels(window.ticks(2, seconds -> seconds + " s")));
     for (var task : tasks.rows()) {
       var lane = div(task.value() + " · " + task.duration() + " s");
       window
           .clip(task)
           .ifPresent(mark ->
               lane.child(
-                  div()
-                      .ms(pct(mark.offset() * 100))
-                      .inlineSize(pct(mark.length() * 100))
+                  mark.bar()
                       .blockSize(px(8))
                       .bg(CssColor.srgb(0x028477))));
       body.child(lane.key(task.key()));

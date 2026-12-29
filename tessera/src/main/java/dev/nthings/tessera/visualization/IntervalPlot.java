@@ -1,9 +1,7 @@
 package dev.nthings.tessera.visualization;
 
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.SvgTag;
+import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.internal.foundation.Decimals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -12,18 +10,15 @@ import org.jspecify.annotations.Nullable;
 /// One row per interval, in series order. Projection and hit testing share SVG user units. Clipping
 /// never removes a lane. A point or sub-unit interval occupies one unit, including at the right
 /// edge. Keep the plot with the snapshot while only the selection changes.
-public final class IntervalPlot<T> {
+public final class IntervalPlot<T> implements TimePlot {
   /// Painted rectangle with the original interval and its unmodified duration.
   public record Bar<T>(Interval<T> row, double x, double y, double width, double height) {
     public TagElement rect() {
-      return Elements.el(SvgTag.RECT)
-          .attr("x", Decimals.format(x))
-          .attr("y", Decimals.format(y))
-          .attr("width", Decimals.format(width))
-          .attr("height", Decimals.format(height));
+      return Icon.rect(x, y, width, height, 0);
     }
   }
 
+  private final TimeWindow window;
   private final int width;
   private final int pitch;
   private final int height;
@@ -35,6 +30,7 @@ public final class IntervalPlot<T> {
       throw new IllegalArgumentException(
           "Use a positive plot width and at least two units per row");
     }
+    this.window = window;
     this.width = width;
     pitch = rowHeight;
     height = Math.multiplyExact(Math.max(1, series.rows().size()), pitch);
@@ -60,20 +56,19 @@ public final class IntervalPlot<T> {
     return bars;
   }
 
+  @Override
+  public TimeWindow window() {
+    return window;
+  }
+
+  @Override
   public int width() {
     return width;
   }
 
+  @Override
   public int height() {
     return height;
-  }
-
-  /// A labelled surface. Add background, ticks and [Bar#rect()] children in paint order.
-  public TagElement svg(String label) {
-    return Elements.el(SvgTag.SVG)
-        .ariaLabel(label)
-        .attr("viewBox", "0 0 " + width + " " + height)
-        .attr("preserveAspectRatio", "none");
   }
 
   /// Pick in constant time. The vertical gap belongs to the nearest lane.

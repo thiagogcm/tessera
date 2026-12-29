@@ -4,8 +4,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/// A snapshot at a regular cadence. Choose one integer tick per bucket (for example epoch seconds).
-/// Absent ticks are gaps. A reported zero is a sample. Values should be immutable.
+/// An ordered snapshot in integer time units. Choose one tick per bucket for regular data or give
+/// [SeriesPlot] a maximum gap in those units for irregular observations. Absent ticks are gaps. A
+/// reported zero is a sample. Values should be immutable.
 public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
   public record Sample<T>(long time, T value) {
     public Sample {

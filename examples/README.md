@@ -1,6 +1,6 @@
 # Try one Tessera task
 
-Run these commands from the repository root with JDK 25, Bash and Just. Each example is a standalone Java program. Copy the imports and the code above its assertions into your application.
+Run these commands from the repository root with JDK 25, Bash and Just. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
 
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
@@ -70,7 +70,7 @@ For the last check, open the generated `target/inspect-example.html` and switch 
 
 ## What the checks cover
 
-`just check-example` runs all static examples against packaged jars without the browser backend. It also verifies that [invalid calls](rejected/Rejected.java) fail at the marked lines for the expected types. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled.
+`just check-example` runs all static examples against packaged jars without the browser backend. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled. Run `just check-example rejected` separately for a numbered guide to [invalid calls](rejected/Rejected.java) and their replacements.
 
 `just check-example counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
 

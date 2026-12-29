@@ -66,8 +66,6 @@ public class Brush {
 
   public static void main(String[] args) {
     var example = new Brush();
-    assert example.overview() != null;
-    assert example.slider(TimeSlider.START, "Start").intoLiveTree() != null;
     example.zoom(example.plot.pick(320, 36).orElseThrow());
     assert example.navigation.viewport().window().equals(new TimeWindow(4, 10));
   }

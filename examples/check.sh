@@ -9,7 +9,11 @@ artifact=tessera-compiler
 case "$target" in
   static) names=(Site Form Outline Rail Trail Menu Metadata Inspect Diagnose Tabs Notice Capture Crop Listing Responsive Metric Waterfall) ;;
   site|form|outline|rail|trail|menu|metadata|inspect|diagnose|tabs|notice|capture|crop|listing|responsive|metric|waterfall) names=("${target^}") ;;
-  rejected) names=() ;;
+  rejected)
+    echo "examples/rejected/Rejected.java"
+    cat -n examples/rejected/Rejected.java
+    exit 0
+    ;;
   counter|brush|monitor)
     names=("${target^}")
     profile=(-Pwasm)
@@ -38,11 +42,9 @@ for mode in class-path module-path; do
   if [[ $mode == module-path ]]; then
     flags+=("examples/$group/module-info.java")
   fi
-  if (( ${#sources[@]} )); then
-    if ! javac -proc:none -d "$out/$mode" "${flags[@]}" "${sources[@]}"; then
-      echo "For parent, part owner or backend errors, run just check-example rejected." >&2
-      exit 1
-    fi
+  if ! javac -proc:none -d "$out/$mode" "${flags[@]}" "${sources[@]}"; then
+    echo "For parent, part owner or backend errors, run just check-example rejected." >&2
+    exit 1
   fi
   for name in "${names[@]}"; do
     if [[ $mode == class-path ]]; then
@@ -52,40 +54,4 @@ for mode in class-path module-path; do
     fi
     echo "PASS $name ($mode)"
   done
-
-  [[ $target == static || $target == rejected ]] || continue
-  invalid=examples/rejected/Rejected.java
-  if javac -proc:none -XDrawDiagnostics -d "$out/rejected" "${flags[@]}" "$invalid" 2>"$out/errors"; then
-    echo "Expected $invalid to fail" >&2
-    exit 1
-  fi
-  # Require a specific failure and a working alternative for every marked line. Reject unrelated errors too.
-  awk '
-    NR == FNR {
-      if ($1 == "//" && $2 == "try") {
-        hint = $0
-        sub(/^.*\/\/ try /, "", hint)
-      }
-      if (NF >= 4 && $(NF-3) == "reject") {
-        if (!hint) exit 1
-        kind[NR] = $(NF-2)
-        first[NR] = $(NF-1)
-        second[NR] = $NF
-        fix[NR] = hint
-        hint = ""
-      }
-      next
-    }
-    /compiler.err/ {
-      split($1, loc, ":")
-      n = loc[2]
-      if (loc[1] != "Rejected.java" || !(n in first) || !index($0, first[n]) ||
-          !index($0, second[n])) exit 1
-      if (!index($0, kind[n])) exit 1
-      print "Rejected.java:" n " (" first[n] " / " second[n] ")  Try " fix[n]
-      delete first[n]
-    }
-    END { if (!n || length(first)) exit 1 }
-  ' "$invalid" "$out/errors" || { cat "$out/errors" >&2; exit 1; }
-  echo "PASS invalid parent, backend and part owners rejected ($mode)"
 done

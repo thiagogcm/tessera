@@ -1,0 +1,79 @@
+package dev.nthings.tessera.visualization;
+
+import java.util.List;
+import java.util.Optional;
+
+/// A snapshot at a regular cadence. Choose one integer tick per bucket (for example epoch seconds).
+/// Absent ticks are gaps. A reported zero is a sample. Values should be immutable.
+public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
+  public record Sample<T>(long time, T value) {}
+
+  public TimeSeries {
+    samples = List.copyOf(samples);
+    long previous = window.start();
+    for (int i = 0; i < samples.size(); i++) {
+      long time = samples.get(i).time();
+      if (time < window.start() || time > window.end() || (i > 0 && time <= previous)) {
+        throw new IllegalArgumentException(
+            "Expected increasing ticks within the window at " + time);
+      }
+      previous = time;
+    }
+  }
+
+  private int lowerBound(long time) {
+    int low = 0;
+    int high = samples.size();
+    while (low < high) {
+      int mid = (low + high) >>> 1;
+      if (samples.get(mid).time() < time) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
+  /// Nearest observed tick in logarithmic time. An exact tie goes to the earlier observation.
+  public Optional<Sample<T>> nearest(long time) {
+    if (samples.isEmpty()) {
+      return Optional.empty();
+    }
+    int i = lowerBound(time);
+    if (i == samples.size()
+        || (i > 0 && time - samples.get(i - 1).time() <= samples.get(i).time() - time)) {
+      i--;
+    }
+    return Optional.of(samples.get(i));
+  }
+
+  /// Move to the next observation in the indicated direction, skipping gaps.
+  public Optional<Sample<T>> step(long time, int direction) {
+    if (direction != 1 && direction != -1) {
+      throw new IllegalArgumentException("Step by -1 or 1");
+    }
+    int i = lowerBound(time);
+    if (direction < 0) {
+      i--;
+    } else if (i < samples.size() && samples.get(i).time() == time) {
+      i++;
+    }
+    return i >= 0 && i < samples.size() ? Optional.of(samples.get(i)) : Optional.empty();
+  }
+
+  /// Keep the requested axis limits, including gaps at either end.
+  public TimeSeries<T> slice(TimeWindow range) {
+    if (window.equals(range)) {
+      return this;
+    }
+    if (range.start() < window.start() || range.end() > window.end()) {
+      throw new IllegalArgumentException("Choose a range inside the snapshot");
+    }
+    int end = lowerBound(range.end());
+    if (end < samples.size() && samples.get(end).time() == range.end()) {
+      end++;
+    }
+    return new TimeSeries<>(range, samples.subList(lowerBound(range.start()), end));
+  }
+}

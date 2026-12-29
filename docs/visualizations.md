@@ -58,3 +58,38 @@ Use `LinkedSelection.selected()` for the inspector and `highlighted()` for tempo
 Keep application keys separate from DOM ids. Bind each detail to a scoped `ElementRef`, keep its target mounted, and use ordinary links. Read `BrowserServices.fragmentTarget` on startup and subscribe to `onFragmentChange` in a keyed effect. An SVG tap can use `goToFragment(ref)` to reach the same destination. Use local selection for transient data that another visit cannot restore.
 
 The [build graph](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/BuildChart.java) draws directed edges with `SvgPath.horizontal` and routes longer edges around other nodes with `lineTo` and `curveTo`. A scoped `markerEnd` points to the arrow definition. `SvgTag.TEXT_PATH` links to a path with `href(edge.ref())`. Anchor hints on the HTML task links so focus and popover positioning stay independent of SVG transforms. The scoped scroll timeline indicates horizontal position. All task values and links remain available with motion disabled.
+
+## Follow a live service
+
+Visit `/monitor/` in the [browser showcase](browser-rendering.md#build-and-verify-the-showcase). The [checkout monitor](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceDemo.java) simulates one batch of requests per second. Two reports are missing from every minute. The median, p95 and slowest duration are computed separately from the requests in each batch. The shaded region shows the interval between the median and p95. The [table and charts](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/ServiceChart.java) also work at `/monitor/static/` without loading a Web Image.
+
+1. Choose **Pin peak** to inspect the second with the highest p95. The pin includes the slowest request in that second.
+2. Select **15 s** to zoom both plots. Use **Earlier** and **Later** to pan. A pin outside the window remains in the inspector.
+3. Follow a point with the pointer or focus a plot and use the arrow keys. **Home** and **End** reach the first and last reported observations. Click or press **Enter** to pin. **Escape** clears the preview.
+4. Choose **Follow live**. The charts return to the current minute. The inspector retains its pinned sample even after that sample leaves the history.
+
+### Choose the clock and the aggregation
+
+Run `just api "live dashboard"` for the [complete consumer](../examples/live/example/Monitor.java). Run `just check-example monitor` to verify it on the classpath and module path.
+
+```java
+var latency = new RollingSeries<Integer>(60, Math::max);
+latency.add(8, 120);
+latency.add(8, 240);
+latency.add(10, 0);
+var view = new SeriesView<>(latency.snapshot(10));
+var plot = new SeriesPlot<>(view.visible(), new LinearScale(0, 500), 800, 180);
+var svg = plot.svg("Slowest request per second")
+    .child(plot.line(ms -> ms).stroke(CssColor.srgb(0x066e68)));
+```
+
+Use one integer per reporting interval. Here 8 has a maximum of 240, 9 has no observation and 10 has a measured zero. A 60-tick snapshot ending at 10 spans −49 through 10 inclusive. A late observation can update a retained bucket. Older observations return false. Advancing the clock with `snapshot(now)` expires data even when the source is silent.
+
+The reducer combines values from the same tick. Choose immutable payloads and a pure function. Keep distributions or request samples if you need percentiles across buckets. Averaging p95 values gives a different statistic. If writers run on other threads, synchronize writes and snapshot capture together. Pass snapshots to the view on the UI thread.
+
+### Connect plots and timers
+
+- Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
+- `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line.
+- Bind one `TimeCursor` to both plots with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. It snaps to an observed time and never fabricates a value inside a gap. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
+- Use `services.visibleInterval` in a keyed effect on a stable panel. The timer refreshes immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Keep collecting observations independently of this display timer.

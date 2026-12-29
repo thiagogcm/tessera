@@ -74,6 +74,7 @@ public final class WebImageDemo {
             Map.entry("dialogs", DialogDemo::mount),
             Map.entry("compose", ComposeDemo::mount),
             Map.entry("search", SearchDemo::mount),
+            Map.entry("monitor", ServiceDemo::mount),
             Map.entry("build", BuildDemo::mount),
             Map.entry("waterfall", WaterfallDemo::mount),
             Map.entry("events", EventsDemo::mount),

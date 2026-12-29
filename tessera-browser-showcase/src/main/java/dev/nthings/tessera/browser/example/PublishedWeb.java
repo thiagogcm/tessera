@@ -102,6 +102,15 @@ public final class PublishedWeb {
                     page(
                         "/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
                     SiteRoute.of(
+                        "/monitor",
+                        PageDocument.of(
+                            "Checkout monitor",
+                            DocumentElement.of(Elements.main())
+                                .child(mount("monitor", demo, ServiceDemo.fallback())))),
+                    SiteRoute.of(
+                        "/monitor/static",
+                        PageDocument.of("Checkout monitor", Elements.main(ServiceDemo.fallback()))),
+                    SiteRoute.of(
                         "/build",
                         PageDocument.of(
                             "Release build",

@@ -21,6 +21,8 @@ check() {
 }
 
 check 0 "brush zoom" "just check-example brush" "TimeBrush.svg" "TimeSlider.START"
+check 0 "live dashboard" "just check-example monitor" "new SeriesPlot" "visibleInterval"
+check 0 "SeriesView.follow" "follow()"
 check 0 "axis ticks" "just check-example waterfall" "window.ticks"
 check 0 "TagElement.markerEnd" "markerEnd(dev.nthings.tessera.core.ElementRef)"
 check 0 waterfall "just check-example waterfall" ".clip(task)"

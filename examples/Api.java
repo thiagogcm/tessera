@@ -28,7 +28,7 @@ class Api {
     }
 
     void show() throws IOException {
-      var group = example.equals("Counter") || example.equals("Brush") ? "live" : "static";
+      var group = List.of("Counter", "Brush", "Monitor").contains(example) ? "live" : "static";
       var source = Path.of("examples", group, "example", example + ".java");
       System.out.println(guidance);
       System.out.println(source + "  |  " + command());
@@ -45,6 +45,12 @@ class Api {
               "brush brushing linked selection zoom pan picking svg viewport drag",
               "Keep the full plot stable. Update the time window on release or with a native"
                   + " slider. See BuildDemo for linked views, history and filtering."),
+          new Task(
+              "Monitor",
+              "RollingSeries",
+              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency",
+              "Aggregate one immutable value per tick. Share a SeriesView and a TimeCursor across"
+                  + " plots. See ServiceDemo for synchronized charts and a static table."),
           new Task(
               "Waterfall",
               "TimeWindow",

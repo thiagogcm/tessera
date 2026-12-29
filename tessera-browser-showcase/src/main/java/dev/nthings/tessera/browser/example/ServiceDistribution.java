@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import org.jspecify.annotations.Nullable;
 
 /// Each row reads across from activity over time to the inspected second and the interval total.
 final class ServiceDistribution {
@@ -44,6 +43,10 @@ final class ServiceDistribution {
   private static final long[] SPLITS = {100, 200, 300, 400, 500, 600, 700};
   private static final List<Bucket> INTERVALS = Distribution.of().histogram(SPLITS);
   static final List<String> BANDS = INTERVALS.stream().map(b -> b.label() + " ms").toList();
+
+  static List<Bucket> buckets(Report report) {
+    return report.latency().histogram(SPLITS);
+  }
 
   static String band(Checkout checkout) {
     for (int i = 0; i < INTERVALS.size(); i++) {
@@ -121,6 +124,7 @@ final class ServiceDistribution {
       Optional<Sample<Report>> active,
       Optional<Sample<Report>> pinned,
       Function<TagElement, IntoElement> bind,
+      BiFunction<Bucket, TagElement, IntoElement> inspect,
       BiFunction<Bucket, TagElement, IntoElement> bar) {
     var card = box(heading).role(Role.GROUP).ariaLabel("Latency distribution").grid().gap(px(14));
     if (active.isEmpty()) {
@@ -137,8 +141,8 @@ final class ServiceDistribution {
     var columns =
         div(
                 scale,
-                column(clock(second), current.value(), null),
-                column("Range", heat.histogram(), bar))
+                column(clock(second), current.value(), false, inspect),
+                column("Range", heat.histogram(), true, bar))
             .grid()
             .gridColumns(
                 TrackList.of(GridTrack.flexible(), px(38), fluid(px(52), pct(22), px(184))))
@@ -149,7 +153,7 @@ final class ServiceDistribution {
         .child(key)
         .child(
             small(
-                    "Percentiles use the matching requests across this range. See View samples for counts by second.")
+                    "Counts under the time describe one second. Range totals include all matching requests in the selection.")
                 .textColor(DIM));
   }
 
@@ -157,17 +161,18 @@ final class ServiceDistribution {
   private TagElement column(
       String title,
       List<Bucket> buckets,
-      @Nullable BiFunction<Bucket, TagElement, IntoElement> bar) {
+      boolean range,
+      BiFunction<Bucket, TagElement, IntoElement> render) {
     var list =
         dl().m(zero())
             .grid()
             .gridRows(TrackList.equal(buckets.size()))
             .blockSize(px(heat.height()))
             .itemsCenter();
-    long peak = bar != null ? buckets.stream().mapToLong(Bucket::count).max().orElse(0) : 0;
+    long peak = range ? buckets.stream().mapToLong(Bucket::count).max().orElse(0) : 0;
     for (var bucket : buckets.reversed()) {
       var value = span().block().relative();
-      if (bar != null && bucket.count() > 0) {
+      if (range && bucket.count() > 0) {
         value.child(
             Icon.svg(1, 1)
                 .attr("preserveAspectRatio", "none")
@@ -183,11 +188,11 @@ final class ServiceDistribution {
       value.child(span(Long.toString(bucket.count())).relative().textColor(INK).px(px(4)));
       var name = bucket.label() + " ms";
       list.child(dt(name).visuallyHidden())
-          .child(dd().m(zero()).child(bar == null ? value : bar.apply(bucket, value)));
+          .child(dd().m(zero()).child(render.apply(bucket, value)));
     }
     return div(span(title), list)
         .role(Role.GROUP)
-        .ariaLabel(bar != null ? "Range histogram" : "Requests at " + title)
+        .ariaLabel(range ? "Range histogram" : "Requests at " + title)
         .grid()
         .gap(px(6))
         .selfStart()

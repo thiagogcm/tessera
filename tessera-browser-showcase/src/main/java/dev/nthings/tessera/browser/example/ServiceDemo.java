@@ -6,7 +6,6 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -26,8 +25,11 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.PositionArea;
+import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
@@ -35,6 +37,8 @@ import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
@@ -57,8 +61,8 @@ final class ServiceDemo {
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
   private final ElementRef density = ElementRef.scoped("request-latencies");
-  private final ElementRef sampleList = ElementRef.scoped("samples");
-  private boolean expanded;
+  private final ServiceInspector inspector = new ServiceInspector(view, filters, cursor);
+  private final ServiceSamples samples = new ServiceSamples();
   private int divisions = 4;
   private @Nullable ServiceChart prepared;
   private @Nullable SeriesChart<Report> overview;
@@ -83,13 +87,18 @@ final class ServiceDemo {
         .child(readout(latest.orElseThrow()))
         .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
         .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
-        .child(chart.distribution.panel(latest, demo.view.pinned(), svg -> svg, (_, bar) -> bar))
+        .child(
+            chart.distribution.panel(
+                latest, demo.view.pinned(), svg -> svg, (_, value) -> value, (_, bar) -> bar))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
         .child(strong("Latency spike compared with the preceding 11 seconds"))
         .child(selected.totals())
         .child(selected.compare(ServicePeriod.of(prior)))
-        .child(chart.observations(true));
+        .child(
+            chart
+                .observations()
+                .child(chart.samples(Optional.empty(), sample -> text(clock(sample.time())))));
   }
 
   private ServiceChart chart(TimeSeries<Report> data) {
@@ -104,20 +113,14 @@ final class ServiceDemo {
     var data = filters.visible();
     var active = cursor.current(data);
     var chart = chart(data);
+    String hint = active.map(ServiceChart::hint).orElse("");
     var pinned = view.pinned().filter(_ -> filters.sameFilters());
     var tree =
         LiveElement.of(panel())
             .child(
                 Live.compose(at -> {
                   BiFunction<TagElement, Runnable, IntoElement> action =
-                      (tag, run) ->
-                          at.place(
-                              LiveElement.of(tag)
-                                  .onClick(
-                                      root.update(() -> {
-                                        cursor.clear();
-                                        run.run();
-                                      })));
+                      (tag, run) -> at.place(LiveElement.of(tag).onClick(root.update(run)));
                   BiFunction<SeriesChart<Report>, ElementRef, IntoElement> interactive =
                       (panel, surface) ->
                           card(
@@ -125,15 +128,16 @@ final class ServiceDemo {
                               active,
                               pinned,
                               svg ->
-                                  at.place(
-                                      cursor.bind(
-                                          root,
-                                          surface,
-                                          svg.cursor(Cursor.POINTER),
-                                          // Keep reported zeros reachable when latency has a gap.
-                                          chart.traffic.plot(),
-                                          sample -> describe(sample) + chart.context(sample.time()),
-                                          filters::pin)));
+                                  plot(
+                                      root,
+                                      at,
+                                      surface,
+                                      svg,
+                                      // Keep reported zeros reachable when latency has a gap.
+                                      chart.traffic.plot(),
+                                      sample -> describe(sample) + chart.context(sample.time()),
+                                      filters::pin,
+                                      hint));
                   var header =
                       title(view.following() ? "Live" : "Paused")
                           .child(
@@ -157,30 +161,61 @@ final class ServiceDemo {
                           active,
                           pinned,
                           svg ->
-                              at.place(
-                                  cursor.bind(
-                                      root,
-                                      density,
-                                      svg.cursor(Cursor.POINTER),
-                                      chart.distribution.heat,
-                                      sample ->
-                                          ServiceDistribution.describe(sample)
-                                              + chart.context(sample.time()),
-                                      column -> data.at(column.time()).ifPresent(filters::pin))),
+                              plot(
+                                  root,
+                                  at,
+                                  density,
+                                  svg,
+                                  chart.distribution.heat,
+                                  sample ->
+                                      ServiceDistribution.describe(sample)
+                                          + chart.context(sample.time()),
+                                  column -> data.at(column.time()).ifPresent(filters::pin),
+                                  hint),
+                          (bucket, value) -> {
+                            if (bucket.count() == 0) {
+                              return value;
+                            }
+                            var report = active.orElseThrow();
+                            var band = bucket.label() + " ms";
+                            var name =
+                                "Inspect "
+                                    + band
+                                    + " at "
+                                    + clock(report.time())
+                                    + ", "
+                                    + bucket.count()
+                                    + (bucket.count() == 1 ? " request" : " requests");
+                            return at.place(
+                                inspector.trigger(
+                                    root,
+                                    linkButton(value)
+                                        .ariaLabel(name)
+                                        .blockSize(px(24))
+                                        .inlineSize(pct(100)),
+                                    report,
+                                    band,
+                                    ""));
+                          },
                           (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
                       small(
-                              "Use the pointer or arrows to inspect each second. Click or press Enter to pin it. Choose a range bar to filter by latency.")
+                              "Arrows inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Choose a count under the time to inspect a band.")
                           .textColor(DIM),
                       note(),
-                      filters.checkouts(action),
-                      at.place(
-                          LiveElement.of(chart.observations(expanded).id(sampleList))
-                              .on(
-                                  Events.TOGGLE,
-                                  _ ->
-                                      root.update(() -> expanded = root.services().open(sampleList))
-                                          .run())));
+                      filters.checkouts(
+                          action,
+                          checkout ->
+                              at.place(
+                                  inspector.trigger(
+                                      root,
+                                      linkButton(text(checkout.id()))
+                                          .ariaLabel("Open checkout " + checkout.id()),
+                                      data.at(checkout.second()).orElseThrow(),
+                                      "",
+                                      checkout.id()))),
+                      at.place(samples.render(root, chart, view, cursor, inspector)),
+                      at.place(inspector.dialog(root, panel)));
                 }))
             .child(
                 Live.effect(
@@ -202,6 +237,50 @@ final class ServiceDemo {
                       })));
     }
     return tree;
+  }
+
+  private <T> IntoElement plot(
+      BrowserRoot root,
+      Placer<LiveContent> at,
+      ElementRef surface,
+      TagElement svg,
+      SamplePlot<T> plot,
+      Function<Sample<T>, String> label,
+      Consumer<Sample<T>> pin,
+      String reading) {
+    var current = cursor.current(plot.series());
+    if (current.isEmpty()) {
+      return svg;
+    }
+    var anchor = plot.timeAnchor(current.orElseThrow().time());
+    svg.cursor(Cursor.POINTER)
+        .tooltip(t ->
+            t.text(reading)
+                .anchoredTo(
+                    anchor.ref(),
+                    PositionArea.of(PositionArea.Part.BLOCK_START),
+                    PositionTry.flip(PositionTry.Flip.BLOCK))
+                .maxInlineSize(CssLength.min(dvw(85), rem(21)))
+                .p(px(10))
+                .rounded(px(8))
+                .bg(INK)
+                .textColor(BASE)
+                .fontSize(rem(.875)));
+    return fragment(anchor, at.place(cursor.bind(root, surface, svg, plot, label, pin)));
+  }
+
+  static TagElement linkButton(IntoElement content) {
+    return button(content)
+        .attr("type", "button")
+        .cursor(Cursor.POINTER)
+        .fontInherit()
+        .bg(PANEL)
+        .textColor(MINT)
+        .border(Border.hairline(GRID))
+        .rounded(px(4))
+        .underline()
+        .p(px(2))
+        .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
   }
 
   private IntoElement range(BrowserRoot root, Placer<LiveContent> at) {
@@ -272,6 +351,7 @@ final class ServiceDemo {
   }
 
   private void toggle() {
+    cursor.clear();
     if (view.following()) {
       view.pause();
     } else {
@@ -284,6 +364,7 @@ final class ServiceDemo {
   private TagElement panel() {
     return section()
         .id(panel)
+        .tabIndex(-1)
         .ariaLabel("Checkout service health")
         .bg(BASE)
         .textColor(INK)

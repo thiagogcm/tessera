@@ -5,12 +5,132 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 
 class MonitorIT {
+  @BothEngines
+  void aKeyboardReadingStaysAtTheSameSecondAcrossPlotsAndLayoutChanges(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Compare spike").press("Enter");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
+    var hint = page.getByRole(AriaRole.TOOLTIP);
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    latency.evaluate("plot => plot.scrollIntoView({block:'center'})");
+    latency.press("Home");
+    for (int i = 0; i < 3; i++) {
+      page.keyboard().press("ArrowRight");
+    }
+    assertThat(hint).containsText("00:36");
+    checkHint(latency, hint, .3);
+    page.evaluate("scrollBy(0, 80)");
+    checkHint(latency, hint, .3);
+    page.keyboard().press("Tab");
+    assertThat(traffic).isFocused();
+    assertThat(traffic)
+        .hasAttribute("aria-valuetext", Pattern.compile("00:36, .*Checkout rollout"));
+    page.keyboard().press("ArrowRight");
+    page.keyboard().press("Tab");
+    assertThat(heat).isFocused();
+    assertThat(heat).hasAttribute("aria-valuetext", Pattern.compile("^00:37,"));
+    page.keyboard().press("ArrowRight");
+    page.keyboard().press("Enter");
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   00:38");
+    page.emulateMedia(
+        new Page.EmulateMediaOptions()
+            .setForcedColors(ForcedColors.ACTIVE)
+            .setReducedMotion(ReducedMotion.REDUCE));
+    page.evaluate("document.documentElement.style.fontSize='200%'");
+    page.setViewportSize(390, 830);
+    heat.evaluate("plot => plot.scrollIntoView({block:'center'})");
+    assertThat(hint).containsText("00:38");
+    checkHint(heat, hint, .5);
+    Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        .isEqualTo(true);
+    page.keyboard().press("Escape");
+    assertThat(hint).isHidden();
+    assertThat(heat).isFocused();
+    assertThat(latency).hasAttribute("aria-valuetext", Pattern.compile("^00:43,"));
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   00:38");
+  }
+
+  private static void checkHint(Locator plot, Locator hint, double fraction) {
+    var area = Objects.requireNonNull(plot.boundingBox());
+    var box = Objects.requireNonNull(hint.boundingBox());
+    double tick = area.x + fraction * area.width;
+    Assertions.assertThat(tick).isBetween(box.x - 1, box.x + box.width + 1);
+    double gap = Math.max(box.y - area.y - area.height, area.y - box.y - box.height);
+    Assertions.assertThat(gap).isBetween(-1.0, 24.0);
+    Assertions.assertThat(box.x).isGreaterThanOrEqualTo(-1.0);
+    Assertions.assertThat(box.x + box.width)
+        .isLessThanOrEqualTo(((Number) hint.evaluate("() => innerWidth")).doubleValue() + 1);
+  }
+
+  @BothEngines
+  void theSampleTableCanSetBothRangeEndsAndFollowARequestIntoTheFilteredList(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Compare spike").press("Enter");
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    var summary = page.locator("summary");
+    summary.press("Enter");
+    var times = page.locator("details tbody th button");
+    var dialog = session.role(AriaRole.DIALOG, "Checkout details");
+    var slowSecond = times.filter(new Locator.FilterOptions().setHasText("00:38"));
+    assertThat(times).hasCount(11);
+    // Tab past the scrollable table region to its single keyboard entry point.
+    page.keyboard().press("Tab");
+    page.keyboard().press("Tab");
+    assertThat(times.first()).isFocused();
+    for (int i = 0; i < 6; i++) {
+      page.keyboard().press("ArrowDown");
+    }
+    page.keyboard().press("Enter");
+    assertThat(dialog).containsText("00:37");
+    session.button("Set start here").press("Enter");
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:37");
+    assertThat(times.last()).isFocused();
+    page.keyboard().press("ArrowUp");
+    assertThat(slowSecond).isFocused();
+    page.keyboard().press("ArrowUp");
+    page.keyboard().press("Enter");
+    session.button("Set end here").press("Enter");
+    assertThat(session.field("End")).hasAttribute("aria-valuetext", "00:39");
+    assertThat(times).hasText(new String[] {"00:39", "00:38", "00:37"});
+    assertThat(session.role(AriaRole.GROUP, "Selected interval")).containsText("494 requests");
+    assertThat(session.text("Previous · 00:34 – 00:36")).isVisible();
+    slowSecond.press("Enter");
+    var band = session.role(AriaRole.COMBOBOX, "Band in this second");
+    band.selectOption("≥700 ms");
+    var checkout = session.role(AriaRole.COMBOBOX, "Checkout, slowest first");
+    assertThat(checkout).hasValue("C38-108");
+    checkout.selectOption("C38-66");
+    var detail = dialog.getByRole(AriaRole.STATUS);
+    assertThat(detail).containsText("C38-66 · 00:38 · Payment authorization · Timeout · 700 ms");
+    page.keyboard().press("Escape");
+    assertThat(slowSecond).isFocused();
+    var filter = session.role(AriaRole.COMBOBOX, "Latency band");
+    assertThat(filter).hasValue("");
+    var count = session.button("Inspect ≥700 ms at 00:38, 4 requests");
+    count.press("Enter");
+    assertThat(band).hasValue("≥700 ms");
+    assertThat(checkout).hasValue("C38-108");
+    session.button("Filter charts by ≥700 ms").press("Enter");
+    assertThat(filter).hasValue("≥700 ms");
+    session.button("View checkouts").press("Enter");
+    var request = session.button("Open checkout C38-66");
+    request.press("Enter");
+    assertThat(detail).containsText("C38-66 · 00:38 · Payment authorization · Timeout · 700 ms");
+    session.button("Pin second").press("Enter");
+    assertThat(request).isFocused();
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   00:38");
+  }
+
   @BothEngines
   void markerAndLabelsTrackTheSvgInsideARightToLeftDocument(Session session) {
     var page = session.open("/monitor/");

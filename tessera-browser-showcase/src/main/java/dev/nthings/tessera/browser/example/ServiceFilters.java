@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /// Shared selection for all views of a checkout. The raw rows stay on their original report.
@@ -248,11 +249,18 @@ final class ServiceFilters {
             change(filter.selected(BAND, name) ? filter.without(BAND) : filter.where(BAND, name)));
   }
 
+  void filterBand(String name, long time) {
+    change(filter.where(BAND, name));
+    cursor.seek(time);
+  }
+
   private static TagElement heading(String title) {
     return th(title).attr("scope", "col").textAlign(TextAlign.START).py(px(6));
   }
 
-  TagElement checkouts(BiFunction<TagElement, Runnable, IntoElement> action) {
+  TagElement checkouts(
+      BiFunction<TagElement, Runnable, IntoElement> action,
+      Function<Checkout, IntoElement> inspect) {
     var rows = interval().matches;
     var toggle =
         control(expanded ? "Hide checkouts" : "View checkouts", false).ariaExpanded(expanded);
@@ -296,7 +304,10 @@ final class ServiceFilters {
     for (var checkout : rows.subList(start, end)) {
       body.child(
           tr(
-                  th(checkout.id()).attr("scope", "row").textAlign(TextAlign.START).py(px(3)),
+                  th(inspect.apply(checkout))
+                      .attr("scope", "row")
+                      .textAlign(TextAlign.START)
+                      .py(px(3)),
                   td(clock(checkout.second())),
                   td(checkout.service()),
                   td(checkout.result()),

@@ -250,13 +250,13 @@ var brush = TimeBrush.svg(width, (_, point) -> {
 });
 
 // During rendering, use the same width as the brush.
-var full = new SeriesPlot<>(view.overview(), scale, width, 64);
+var full = new SeriesPlot<>(view.overview().series(), scale, width, 64);
 var chart = full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
     .line(p95.as("p95", green));
 var overview = brush.overview(root, chart, view, accent);
 var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, format);
 var end = TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, format);
-var reports = view.visible().samples();
+var reports = view.visible().series().samples();
 ```
 
 Cache the overview by snapshot identity and detail geometry by visible slice. Horizontal axes use CSS container queries to thin labels as the plot shrinks, without changing the scale or the positions of grid lines.
@@ -293,7 +293,7 @@ even when no payments match. Use `getOrDefault(key, 0L)` to display unavailable 
 Counts and matches preserve repeated observations. De-duplicate spans by checkout identity
 before building the input.
 
-For a `TimeSeries<List<Checkout>>`, use `view.visible().map(payment::matches)` to retain
+For a `TimeSeries<List<Checkout>>`, use `view.visible().series().map(payment::matches)` to retain
 reported seconds with zero matches. Keep those ticks on the traffic plot and heatmap. Use
 `matches.filter(rows -> !rows.isEmpty())` before plotting percentiles. The time window stays
 fixed and a tick without a latency estimate breaks the line. The [portable consumer](../examples/static/example/Checkouts.java)
@@ -314,11 +314,11 @@ var latency = new RollingSeries<Distribution>(60, Distribution::merge);
 latency.add(8, Distribution.of(23, 38, 110, 150, 190));
 latency.add(10, Distribution.of(230));
 latency.add(11, Distribution.of());
-var view = new SeriesView<>(latency.snapshot(11));
+var view = latency.snapshot(11).regular(1).view();
 view.navigate(view.viewport().brush(8, 11));
 
 var bands = Bands.splitAt(100, 200);
-var heat = new TimeHeatmap(view.visible().regular(1), 800, 120, bands);
+var heat = new TimeHeatmap(view.visible(), 800, 120, bands);
 var p95 = heat.total().percentile(95);         // 230 ms, the sixth of six requests
 var buckets = heat.histogram();                // <100, 100–199, ≥200 ms
 var frame = heat.frame(heat.window().ticks(2, t -> t + " s"), heat.ticks());
@@ -329,7 +329,7 @@ var chart = frame.layout(frame.svg("Requests by latency in ms", grid).child(cell
 The three bucket counts are 2, 3 and 1. A split is the first integer in the higher band.
 `bucket.band().first()` and `last()` are inclusive. Both tails are retained, even for extreme values.
 Reuse `bands` with `distribution.histogram(bands)` and `CrossFilter.by((Checkout c) -> bands.bandOf(c.millis()))`. The band stays the same as its count changes. For reports with multiple
-fields, `view.visible().map(Report::latency)` projects the distribution without changing the window.
+fields, `view.visible().series().map(Report::latency)` projects the distribution without changing the window.
 
 **Exact percentiles.** `percentile(95)` takes the observed value at rank ⌈95 × N / 100⌉, counting
 from one. Use `quantile(999, 1000)` for p99.9. The endpoints give the minimum and maximum.
@@ -362,8 +362,8 @@ var latency = new RollingSeries<Integer>(60, Math::max);
 latency.add(8, 120);
 latency.add(8, 240);
 latency.add(10, 0);
-var view = new SeriesView<>(latency.snapshot(10));
-var plot = new SeriesPlot<>(view.visible(), new LinearScale(0, 500), 800, 180);
+var view = latency.snapshot(10).regular(1).view();
+var plot = new SeriesPlot<>(view.visible().series(), new LinearScale(0, 500), 800, 180);
 var svg = plot.svg("Slowest request per second")
     .child(plot.line(ms -> ms).stroke(CssColor.srgb(0x066e68)));
 ```
@@ -376,6 +376,7 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 
 ### Connect plots and timers
 
+- For regular reports, create the view with `data.regular(1000).view()` when each second spans 1000 timestamp units. Brush, zoom, pan and native range inputs then snap to the same reporting grid as the heatmap. Missing reports still occupy their positions. Each new snapshot must follow that cadence. Use `TimeViewport.full(domain)` for an unrestricted integer timeline.
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
 - Use `view.viewport().centered(t, 14)` for 15 integer positions around an event. The window slides inside the domain without losing positions at the edges.
 - `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. By default a difference larger than one tick breaks the path. For observations in milliseconds, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.

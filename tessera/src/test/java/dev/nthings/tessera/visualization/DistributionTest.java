@@ -50,9 +50,9 @@ class DistributionTest {
     history.add(first + 3, Distribution.of());
     history.add(first + 4, Distribution.of(9_000));
     history.add(first, Distribution.of(40, 40, 40, 40, 40, 40, 40, 40, 40, 200));
-    var view = new SeriesView<>(history.snapshot(first + 4));
+    var view = history.snapshot(first + 4).regular(1).view();
     view.navigate(view.viewport().brush(first, first + 3));
-    var heat = new TimeHeatmap(view.visible().regular(1), 300, 80, Bands.splitAt(100, 200, 400));
+    var heat = new TimeHeatmap(view.visible(), 300, 80, Bands.splitAt(100, 200, 400));
 
     // 19 fast checkouts, then 200, 300 and 400. The 21st request is the 95th percentile.
     assertThat(heat.total().size()).isEqualTo(22);

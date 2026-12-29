@@ -19,7 +19,7 @@ public interface TimeNavigation {
 
       @Override
       public void navigate(TimeViewport next) {
-        if (!domain.equals(next.domain())) {
+        if (!domain.equals(next.domain()) || next.step() != current.step()) {
           throw new IllegalArgumentException("Navigate within the fixed domain");
         }
         current = next;

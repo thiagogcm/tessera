@@ -20,6 +20,15 @@ public record RegularSeries<T>(TimeSeries<T> series, long step) {
     }
   }
 
+  /// Link a live series to a brush and native range inputs. Incoming snapshots keep this step.
+  public SeriesView<T> view() {
+    return new SeriesView<>(this);
+  }
+
+  TimeViewport viewport() {
+    return new TimeViewport(series.window(), series.window(), step);
+  }
+
   /// Count both endpoints and any missing reports.
   public long bucketCount() {
     return Math.incrementExact(series.window().duration() / step);

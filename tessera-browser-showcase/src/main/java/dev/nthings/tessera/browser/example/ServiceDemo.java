@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
   private final ServiceFeed feed = new ServiceFeed();
-  private final SeriesView<Report> view = new SeriesView<>(feed.through(59));
+  private final SeriesView<Report> view = feed.through(59).regular(1).view();
   private final TimeCursor cursor = new TimeCursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
   private final TimeBrush brush =
@@ -68,11 +68,11 @@ final class ServiceDemo {
 
   static IntoElement fallback() {
     var demo = new ServiceDemo();
-    var data = demo.view.visible();
+    var data = demo.view.visible().series();
     var latest = data.latest();
     var chart = new ServiceChart(data, Optional.empty());
     var spike = data.slice(ServiceFeed.spike(0));
-    var prior = data.regular(1).previous(spike.window()).orElseThrow().source();
+    var prior = demo.view.overview().previous(spike.window()).orElseThrow().source();
     var selected = ServicePeriod.of(spike);
     return demo.panel()
         .child(demo.title("Recorded minute"))
@@ -249,7 +249,7 @@ final class ServiceDemo {
   }
 
   private IntoElement range(BrowserRoot root, Placer<LiveContent> at) {
-    var data = view.overview();
+    var data = view.overview().series();
     if (overview == null || overview.plot().series() != data) {
       overview = ServiceChart.overview(data);
     }
@@ -353,7 +353,7 @@ final class ServiceDemo {
         .child(
             row()
                 .child(strong(status).textColor(status.equals("Paused") ? GOLD : MINT))
-                .child(ServiceChart.label(clock(view.overview().window().end()))));
+                .child(ServiceChart.label(clock(view.viewport().domain().end()))));
   }
 
   private TagElement navigation(BiFunction<TagElement, Runnable, IntoElement> action) {

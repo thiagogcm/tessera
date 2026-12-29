@@ -18,11 +18,19 @@ public final class SeriesView<T> implements TimeNavigation {
     viewport = initial.viewport();
   }
 
-  public void update(TimeSeries<T> next) {
-    latest = next.regular(latest.step());
-    if (following && displayed.series() != next) {
-      follow();
+  /// Keep the newest snapshot even while paused. Return true only when the display advances. Reuse
+  /// the previous immutable snapshot when nothing changed, as [RollingSeries#snapshot] does. Late
+  /// corrections can replace a snapshot without advancing its timestamp.
+  public boolean update(TimeSeries<T> next) {
+    if (latest.series() == next) {
+      return false;
     }
+    latest = next.regular(latest.step());
+    if (!following) {
+      return false;
+    }
+    follow();
+    return true;
   }
 
   public boolean following() {

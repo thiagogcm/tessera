@@ -47,7 +47,7 @@ class SeriesViewTest {
     assertThat(view.visible().series().samples()).hasSize(1);
     var sample = view.visible().series().samples().getFirst();
     history.add(23, 40);
-    view.update(history.snapshot(60));
+    assertThat(view.update(history.snapshot(60))).isFalse();
     assertThat(view.visible().series().samples()).containsExactly(sample);
     history.add(140, 4);
     view.update(history.snapshot(140));
@@ -71,6 +71,21 @@ class SeriesViewTest {
     assertThat(view.visible().series().samples()).isEmpty();
     view.follow();
     assertThat(view.visible().series().samples().getFirst().value()).isEqualTo("first");
+  }
+
+  @Test
+  void pollingDistinguishesAnIdleFeedFromACorrectionToTheSameSecond() {
+    var history = new RollingSeries<Integer>(60, Integer::sum);
+    history.add(32, 2);
+    var view = history.snapshot(59).regular(1).view();
+
+    assertThat(view.update(history.snapshot(59))).isFalse();
+    history.add(32, 5);
+    assertThat(view.update(history.snapshot(59))).isTrue();
+    assertThat(view.visible().series().at(32).orElseThrow().value()).isEqualTo(7);
+    assertThat(view.update(history.snapshot(59))).isFalse();
+    assertThat(view.update(history.snapshot(92))).isTrue();
+    assertThat(view.visible().series().samples()).isEmpty();
   }
 
   @Test

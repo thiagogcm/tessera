@@ -222,14 +222,10 @@ final class ServiceDemo {
           Live.effect(
               "feed",
               services ->
-                  services.visibleInterval(
+                  services.pollVisible(
                       panel,
                       Duration.ofSeconds(1),
-                      () -> {
-                        if (!brush.dragging()) {
-                          view.update(feed.read());
-                        }
-                      })));
+                      () -> !brush.dragging() && view.update(feed.read()))));
     }
     return tree;
   }

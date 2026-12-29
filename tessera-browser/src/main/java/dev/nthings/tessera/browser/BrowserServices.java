@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
@@ -25,10 +26,10 @@ import org.jspecify.annotations.Nullable;
 /// the element does not support, such as showing a `<div>` without `popover` as a popover.
 ///
 /// Scheduled callbacks and request completions run only while the owner is active, then invalidate
-/// the root, like [BrowserRoot#update(Runnable)]; [#previewFrame()] and [#afterRender(Runnable)]
-/// tasks do not invalidate it again. Disposing the owner, by closing the root or removing the
-/// effect, runs its [#onDispose(Runnable)] cleanups, cancels its pending callbacks and aborts its
-/// requests.
+/// the root, like [BrowserRoot#update(Runnable)]. [#pollVisible] invalidates only on change.
+/// [#previewFrame()] and [#afterRender(Runnable)] tasks do not invalidate it again. Disposing the
+/// owner, by closing the root or removing the effect, runs its [#onDispose(Runnable)] cleanups,
+/// cancels its pending callbacks and aborts its requests.
 public final class BrowserServices {
   private final BrowserRoot root;
   private final List<Runnable> cleanups = new ArrayList<>();
@@ -76,17 +77,22 @@ public final class BrowserServices {
     return start(handle -> releasing(Dom.interval(millis, () -> handle.run(update))));
   }
 
-  /// Refresh immediately on entry and every period while the element intersects the viewport and
-  /// the page is visible. Re-entry starts a fresh interval. Read the source clock in the callback,
-  /// since no missed ticks are replayed. Bind in an effect that owns the node.
-  public Cancellable visibleInterval(ElementRef element, Duration period, Runnable task) {
+  /// Poll immediately on entry and every period while this element intersects the viewport of a
+  /// visible page. Return true from the poll to request a render. Re-entry starts a fresh interval
+  /// without replaying missed ticks. Bind in an effect that owns the node.
+  public Cancellable pollVisible(ElementRef element, Duration period, BooleanSupplier changed) {
     int delay = millis(period);
     if (delay == 0) {
       throw new IllegalArgumentException("Use a refresh period of at least one millisecond");
     }
-    var update = root.update(task);
+    Runnable poll =
+        () -> {
+          if (changed.getAsBoolean()) {
+            root.invalidate();
+          }
+        };
     return start(handle ->
-        releasing(Dom.visibleInterval(root.resolve(element), delay, () -> handle.run(update))));
+        releasing(Dom.visibleInterval(root.resolve(element), delay, () -> handle.run(poll))));
   }
 
   /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one

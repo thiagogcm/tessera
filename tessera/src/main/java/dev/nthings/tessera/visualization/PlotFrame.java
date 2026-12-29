@@ -14,6 +14,7 @@ import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.css.WhiteSpace;
 import java.util.List;
 
 /// Axes for numeric, category and time plots. Normalized ticks drive both SVG grid lines and
@@ -55,7 +56,14 @@ public record PlotFrame(
   /// A shared horizontal axis for HTML timelines as well as SVG plots. The outer labels stay inside
   /// the plot. Short domains may have unevenly spaced integer ticks.
   public static TagElement labels(List<? extends Tick<?>> ticks) {
-    var axis = span().attr("dir", "ltr").relative().block().blockSize(em(1.5)).ariaHidden(true);
+    var axis =
+        span()
+            .attr("dir", "ltr")
+            .whiteSpace(WhiteSpace.NOWRAP)
+            .relative()
+            .block()
+            .blockSize(em(1.5))
+            .ariaHidden(true);
     for (var tick : ticks) {
       double x = tick.position();
       axis.child(

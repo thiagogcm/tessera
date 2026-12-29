@@ -18,14 +18,14 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "monitor live dashboard streaming stream rolling series cursor crosshair gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
               "Share a SeriesView and a TimeCursor across plots. Use Distribution for exact"
                   + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
-                  + " See ServiceDemo for synchronized charts and a static table."),
+                  + " See ServiceDemo for linked charts, filtered periods and a static table."),
           new Example(
               "Comparison",
               "SeriesChart",
-              "comparison comparisons compare periods period previous baseline delta changes align annotations annotation event events anomaly",
+              "comparison comparisons compare periods period previous baseline delta changes align series chart charts annotate annotations annotation event events anomaly",
               "Use TimeSeries.previous for adjacent periods. SeriesChart.compare aligns equal"
                   + " durations and preserves gaps. TimePlot.annotation clips points and spans."),
           new Example(

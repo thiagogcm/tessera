@@ -29,6 +29,11 @@ public final class Inspect extends ProjectCommands {
   @Option(name = "engine", description = "chromium (default) or firefox")
   private String engine = "chromium";
 
+  @Option(
+      name = "ready",
+      description = "Wait for this CSS selector to be visible before measuring a live page")
+  private String ready = "";
+
   @Option(name = "state", description = "rest (default), hover or focus")
   private String state = "rest";
 
@@ -50,6 +55,7 @@ public final class Inspect extends ProjectCommands {
             property,
             widths.isEmpty() ? List.of(1440) : List.copyOf(widths),
             engine,
-            state));
+            state,
+            ready));
   }
 }

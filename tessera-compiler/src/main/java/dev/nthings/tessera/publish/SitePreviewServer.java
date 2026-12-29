@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -87,27 +88,52 @@ public final class SitePreviewServer implements AutoCloseable {
   /// Throws IllegalArgumentException if a source is not a directory, what the first `build` throws,
   /// and UncheckedIOException if the port cannot be bound or a source cannot be watched.
   public static SitePreviewServer watch(int port, Supplier<CompiledSite> build, Path... sources) {
+    return watch(
+        port,
+        build,
+        () -> {},
+        failure -> {
+          System.err.println("Tessera preview: rebuild failed, serving the last good site");
+          failure.printStackTrace();
+        },
+        sources);
+  }
+
+  /// Like [#watch(int, Supplier, Path...)] with notifications for subsequent edits. The callback
+  /// runs after the new snapshot is serving or the previous one was retained. Initial build and
+  /// startup failures are thrown to the caller.
+  public static SitePreviewServer watch(
+      int port,
+      Supplier<CompiledSite> build,
+      Runnable reloaded,
+      Consumer<Throwable> failed,
+      Path... sources) {
     for (var source : sources) {
       if (!Files.isDirectory(source)) {
         throw new IllegalArgumentException("Not a directory: " + source);
       }
     }
-    var snapshot = new AtomicReference<>(new Snapshot(build.get(), 1));
-    WatchService watcher;
     try {
-      watcher = FileSystems.getDefault().newWatchService();
-      for (var source : sources) {
-        register(watcher, source);
+      var watcher = FileSystems.getDefault().newWatchService();
+      try {
+        // In particular, don't miss an edit while a slow initial Java build is in progress.
+        for (var source : sources) {
+          register(watcher, source);
+        }
+        var snapshot = new AtomicReference<>(new Snapshot(build.get(), 1));
+        var server = new SitePreviewServer(listen(port, snapshot, true), watcher);
+        Thread.ofPlatform()
+            .daemon()
+            .name("tessera-preview-watch")
+            .start(() -> rebuildOnChange(watcher, build, snapshot, reloaded, failed));
+        return server;
+      } catch (IOException | RuntimeException | Error failure) {
+        watcher.close();
+        throw failure;
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    var server = new SitePreviewServer(listen(port, snapshot, true), watcher);
-    Thread.ofPlatform()
-        .daemon()
-        .name("tessera-preview-watch")
-        .start(() -> rebuildOnChange(watcher, build, snapshot));
-    return server;
   }
 
   private static HttpServer listen(int port, AtomicReference<Snapshot> snapshot, boolean live) {
@@ -135,7 +161,11 @@ public final class SitePreviewServer implements AutoCloseable {
   }
 
   private static void rebuildOnChange(
-      WatchService watcher, Supplier<CompiledSite> build, AtomicReference<Snapshot> snapshot) {
+      WatchService watcher,
+      Supplier<CompiledSite> build,
+      AtomicReference<Snapshot> snapshot,
+      Runnable reloaded,
+      Consumer<Throwable> failed) {
     try {
       while (true) {
         var key = watcher.take();
@@ -158,9 +188,10 @@ public final class SitePreviewServer implements AutoCloseable {
           snapshot.updateAndGet(current -> new Snapshot(site, current.version() + 1));
         } catch (RuntimeException | Error e) {
           // An error, such as a failed assertion, must not end this thread and the watch with it.
-          System.err.println("Tessera preview: rebuild failed, serving the last good site");
-          e.printStackTrace();
+          failed.accept(e);
+          continue;
         }
+        reloaded.run();
       }
     } catch (InterruptedException | ClosedWatchServiceException e) {
       // Closed by close().

@@ -8,13 +8,15 @@ Tessera requires **JDK 25** and targets current stable **Chromium and Firefox**.
 
 ## Try the showcase
 
-From the repository root, with JDK 25 and [Just](https://just.systems/) installed:
+From the repository root with JDK 25, build and launch the [CLI](docs/cli.md).
 
 ```sh
-just demo
+./mvnw -Pcli -pl tessera-cli -am package -DskipTests
+export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
+tessera serve --resolve
 ```
 
-Open `http://localhost:8080/` to browse the component showcase. The preview serves a compiled snapshot; run the command again after making edits.
+Open `http://localhost:8080/` to browse the component showcase. The preview recompiles edits and keeps serving the last good build through compilation errors.
 
 For a minimal two-page application, follow [Getting started](docs/getting-started.md).
 
@@ -39,7 +41,13 @@ This Java 25 program prints a complete HTML document with an embedded stylesheet
 
 ## Find an API
 
-Run `just api "mobile page outline"` for a complete example, then `just check-example outline` to verify it. Use `just api Button.styles` to see a method signature or `just api` to list [available tasks](examples/README.md).
+[Install the Tessera CLI](docs/cli.md) to search exported Java symbols, read complete examples and resolve diagnostics offline. Release ZIPs include an agent skill and shell completions. Agents can start with `tessera --json schema`.
+
+See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML timelines. Try `tessera api "live dashboard"` for a rolling chart with a pinned inspector. Try `tessera api waterfall` for a static chart or `tessera api brush` for keyboard and pointer navigation.
+
+Run `tessera api "mobile page outline"` to find an example, `tessera examples show outline` for its source, then `tessera examples check outline` to verify it. Use `tessera api Button.styles` to see a method signature or `tessera api` to list [available tasks](examples/README.md).
+
+Use `./mvnw test` for unit tests. After `tessera browsers install`, run `./mvnw -Pcli clean verify` for browser tests, CLI checks and static analysis. See [Development](docs/development.md) for the Web Image toolchain.
 
 See the [coding agent guide](AGENTS.md) for module choices, API searches and verification commands.
 

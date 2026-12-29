@@ -1,25 +1,19 @@
 # Getting started
 
-Build a two-page site, preview it over HTTP, and add Tessera to your own Maven application. You need **JDK 25**. The repository includes a Maven wrapper (`./mvnw`), and [Just](https://just.systems/) provides short commands for common tasks.
+Build a two-page site, preview it over HTTP, and add Tessera to your own Maven application. Use **JDK 25** and the [installed Tessera CLI](cli.md#install).
 
 ## Run the included example
 
-From the repository root, build and serve the two-page guide example:
+Run these commands from any working directory.
 
 ```sh
-just guide
+tessera guide
 jwebserver -b 127.0.0.1 -d target/guide -p 8081
 ```
 
 Open `http://localhost:8081/`. Follow the installation link, then open search, type `publishing`, and press Enter to jump to the matching section. The example uses a custom theme, a scoped component, an SVG asset, a table of contents, and client-side search.
 
-The source lives in [GuideSite.java](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/guide/GuideSite.java) and calls only public library APIs. To run it without Just:
-
-```sh
-./mvnw compile exec:java \
-  -Dexec.mainClass=dev.nthings.tessera.showcase.guide.GuideSite \
-  -Dexec.args="$PWD/target/guide"
-```
+The CLI uses the bundled [Guide.java](../examples/static/example/Guide.java) and the packaged libraries. No project or network connection is required. Run `tessera examples show guide` to read the complete program or `tessera examples check guide` to run it on both Java paths.
 
 ## Add Tessera to a Maven project
 

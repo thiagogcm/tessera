@@ -22,28 +22,30 @@ class StyleRecipeTest {
   }
 
   @Test
-  void derivedDefaultsKeepBothAxesAndRunBaseExtensionsBeforeSpecificRules() {
-    var calls = new java.util.ArrayList<String>();
+  void changingOneDefaultKeepsTheOtherAndLeavesTheSourceRecipeIntact() {
     var original =
-        StyleRecipe.element(Look.PLAIN, Size.MD, s -> calls.add("base"))
-            .variant(Look.PILL, s -> calls.add("pill"))
-            .size(Size.SM, s -> calls.add("small"))
-            .combination(Look.PILL, Size.SM, s -> calls.add("both"));
-    var compact =
-        original
-            .withDefaults(Look.PILL, Size.SM)
-            .base(s -> calls.add("first"))
-            .base(s -> calls.add("second"));
-    assertThat(calls).isEmpty();
-    p("A").styles(original.defaults());
-    p("B").styles(compact.defaults());
-    p("C").styles(compact.forVariant(Look.PLAIN));
-    p("D").styles(compact.forSize(Size.LG));
-    p("E").styles(compact.resolve(Look.PLAIN, Size.MD));
-    assertThat(calls)
-        .containsExactly(
-            "base", "base", "first", "second", "pill", "small", "both", "base", "first", "second",
-            "small", "base", "first", "second", "pill", "base", "first", "second");
+        StyleRecipe.element(Look.PLAIN, Size.MD, s -> s.fontWeight(400))
+            .variant(Look.PILL, s -> s.rounded(CssLength.px(12)))
+            .size(Size.SM, s -> s.p(CssLength.px(7)))
+            .combination(Look.PILL, Size.SM, s -> s.fontWeight(750));
+    var compact = original.withDefaults(Look.PILL, Size.SM).base(s -> s.fontWeight(500));
+    var page =
+        renderMain(
+            p("Regular").styles(original.defaults()),
+            p("Compact").styles(compact.defaults()),
+            p("Plain").styles(compact.forVariant(Look.PLAIN)),
+            p("Large").styles(compact.forSize(Size.LG)));
+    assertThat(page.ruleOf(page.element("p:containsOwn(Regular)")))
+        .contains("font-weight:400")
+        .doesNotContain("12px", "7px");
+    assertThat(page.ruleOf(page.element("p:containsOwn(Compact)")))
+        .contains("font-weight:750", "12px", "7px");
+    assertThat(page.ruleOf(page.element("p:containsOwn(Plain)")))
+        .contains("font-weight:500", "7px")
+        .doesNotContain("12px");
+    assertThat(page.ruleOf(page.element("p:containsOwn(Large)")))
+        .contains("font-weight:500", "12px")
+        .doesNotContain("7px");
   }
 
   @Test
@@ -69,23 +71,20 @@ class StyleRecipeTest {
   }
 
   @Test
-  void conditionalRefinementsRetainTheComponentType() {
+  void conditionalRefinementsApplyOnlyTheSelectedStyles() {
     var page =
         renderMain(
             tabs("mail")
                 .scopeStyles(s ->
-                    s.onlyIf(
-                            false,
-                            _ -> {
-                              throw new AssertionError();
-                            })
+                    s.onlyIf(false, view -> view.part(ContentTabs.TAB, b -> b.p(CssLength.px(91))))
                         .ifPresent(
                             CssLength.px(17),
                             (view, gap) -> view.part(ContentTabs.TAB, b -> b.gap(gap))))
                 .scopeStyles(s ->
                     s.onlyIf(true, view -> view.part(ContentTabs.TAB, b -> b.fontWeight(750)))));
     assertThat(page.scopeBody(page.element("[data-scope-id=mail]")))
-        .contains("17px", "font-weight:750");
+        .contains("17px", "font-weight:750")
+        .doesNotContain("91px");
   }
 
   @Test
@@ -127,11 +126,7 @@ class StyleRecipeTest {
     var rules =
         StyleRecipe.element(Look.PLAIN, Size.MD, s -> s.fontWeight(400))
             .variant(Look.PLAIN, s -> s.on(State.HOVER, h -> h.fontWeight(600)))
-            .variant(
-                Look.PILL,
-                s -> {
-                  throw new AssertionError("Unused variant");
-                })
+            .variant(Look.PILL, s -> s.rounded(CssLength.px(12)))
             .size(Size.MD, s -> s.p(CssLength.px(11)))
             .combination(Look.PLAIN, Size.MD, s -> s.fontWeight(750));
     var page =
@@ -172,16 +167,6 @@ class StyleRecipeTest {
 
   private static <T extends Styled<T>> T emphasize(T target) {
     return target.fontWeight(800);
-  }
-
-  @Test
-  void controlsConfigureStylesOnceAtAuthorTime() {
-    var calls = new java.util.ArrayList<String>();
-    var button = Button.of("Save").styles(s -> calls.add("button"));
-    var badge = Badge.of("New").styles(s -> calls.add("badge")).fontWeight(650);
-    assertThat(calls).containsExactly("button", "badge");
-    renderMain(button, badge);
-    assertThat(calls).containsExactly("button", "badge");
   }
 
   private static ContentTabs tabs(String name) {

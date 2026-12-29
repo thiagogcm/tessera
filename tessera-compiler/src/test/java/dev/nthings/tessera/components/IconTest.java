@@ -7,6 +7,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.core.SvgPath;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.support.Diagnostics;
 import org.junit.jupiter.api.DisplayName;
@@ -101,6 +102,46 @@ class IconTest {
         .contains("<linearGradient", "</linearGradient>", "<radialGradient", "<clipPath")
         .contains("<title>Logo</title>", "<tspan>era</tspan>", "<use href=\"#mark\"");
     assertThat(page.element("main svg text").text()).isEqualTo("tessera");
+  }
+
+  @Test
+  void pathsAndMarkersResolveLocalIdsAndSnapshotCoordinates() {
+    var arrow =
+        el(SvgTag.MARKER)
+            .id(ElementRef.scoped("tip"))
+            .child(SvgPath.from(0, 0).lineTo(6, 3).lineTo(0, 6).close().path());
+    var builder = SvgPath.horizontal(1, 2, 10, 20);
+    var path =
+        builder
+            .path()
+            .id(ElementRef.scoped("flow"))
+            .markerStart(arrow.ref())
+            .markerMid(arrow.ref())
+            .markerEnd(arrow.ref());
+    var label = el(SvgTag.TEXT).child(el(SvgTag.TEXT_PATH).href(path.ref()).text("Compile"));
+    var page =
+        renderMain(
+            Icon.svg(100, 100)
+                .children(
+                    path, label, el(SvgTag.DEFS).child(arrow), builder.lineTo(10, 30).path()));
+    var id = page.element("marker").id();
+    var link = page.element("svg > path");
+    assertThat(link.attr("d")).isEqualTo("M1 2C5.5 2 5.5 20 10 20");
+    for (var where : java.util.List.of("start", "mid", "end")) {
+      assertThat(link.attr("marker-" + where)).isEqualTo("url(#" + id + ")");
+    }
+    assertThat(page.element("textPath").attr("href")).isEqualTo("#" + link.id());
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> builder.lineTo(Double.NaN, 1));
+  }
+
+  @Test
+  void labelsARangeInDomainUnits() {
+    var field =
+        dev.nthings.tessera.core.Elements.input(dev.nthings.tessera.core.InputType.RANGE)
+            .ariaLabel("From")
+            .ariaValueText("12 ms");
+    assertThat(renderMain(field).element("input").attr("aria-valuetext")).isEqualTo("12 ms");
   }
 
   @Test

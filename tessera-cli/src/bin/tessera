@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+home=${0%/*}/..
+exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$home/lib/*:$home/examples/common/*:$home/examples/static/*" dev.nthings.tessera.cli.Tessera "$@"

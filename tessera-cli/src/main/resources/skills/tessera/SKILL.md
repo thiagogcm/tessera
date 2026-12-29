@@ -1,0 +1,30 @@
+---
+name: tessera
+description: Build and debug Tessera sites, Java components and interactive visualizations. Find public APIs, run examples, trace CSS and inspect a Maven application with the Tessera CLI.
+---
+
+# Work on a Tessera application
+
+Use the installed `tessera` command from a full JDK 25. Check `tessera --json version` against the application's dependencies. The bundled index and examples reflect that release. Repackage after changing Tessera itself. The installed skill includes a [command reference](references/tessera.md).
+
+## Start with a working call
+
+1. Run `tessera --json schema` to discover commands, inputs and effects. Use argument arrays and put `--json` before the command.
+2. Search by task with `tessera --json api "latency heatmap"` or by member with `tessera --json api Button.styles`. Quote prefix queries such as `'Button.st*'`. Resolve ambiguous names against the application's imports.
+3. Read a complete example with `tessera --json examples show monitor`. Run `tessera --json examples check monitor` to compile and execute the shipped consumer on the classpath and module path.
+4. Pass a diagnostic as a single argument to `tessera --json diagnose '[image-dimensions]'`. For a Java type error try `tessera examples show rejected`.
+
+These commands work offline, including in a broken checkout. For a small offline publication use `tessera guide` with a dedicated output directory.
+
+## Inspect a trusted project
+
+Project commands execute Maven and application code. Choose the root containing `tessera.properties` with `--project` and select a named site with `--target` if needed. Add `--resolve` only when dependency downloads are intended. After a successful build, `--reuse` skips Maven and uses existing classes. Omit it after edits.
+
+- List paths with `tessera routes`. Pass a returned path to `tessera explain /forms/` to find the generating Java code.
+- Compare declarations with `tessera styles /navigation/ --property font-weight --overrides`. Inspect computed values with `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440`. Inspection runs page scripts. Browser installation and OS package installation are separate, explicit operations.
+- Preview with `tessera --json serve --port 0`. Read the URL from the first event. A rebuild error keeps the previous successful site available. Stop the server when done.
+- Publish with `tessera build --output target/site`. Both build and guide replace earlier generated output in the chosen directory.
+
+## Read the result
+
+Read one UTF-8 JSON document on stdout, or one event per line for serve. Use `data` and `next` on success. On failure read `error.code`, `error.message` and `error.next`. Each suggestion is an argument array. Check the command's effects and run the selected array directly without a shell.

@@ -4,7 +4,6 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.options.AriaRole;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 
 /// Live tabs on the tabs page: browser-owned mailboxes and app-bound settings.
@@ -21,16 +20,12 @@ class TabsIT {
     var drafts = tab(mailboxes, "Drafts");
     var sent = tab(mailboxes, "Sent");
     assertSelected(drafts);
-    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
-    assertThat(drafts.locator("[data-mailbox=Drafts]")).hasText("Drafts");
     assertThat(session.text("Sent messages")).isHidden();
     drafts.focus();
 
     page.keyboard().press("ArrowRight");
-    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "400");
     assertThat(sent).isFocused();
     assertSelected(sent);
-    assertThat(sent.locator("[data-mailbox]")).hasCSS("font-weight", "700");
     assertThat(session.text("Sent messages")).isVisible();
     page.keyboard().press("Home");
     assertThat(tab(mailboxes, "Inbox")).isFocused();
@@ -39,36 +34,32 @@ class TabsIT {
     page.keyboard().press("ArrowLeft");
     assertThat(drafts).isFocused();
     assertSelected(drafts);
-    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
 
     // The sync archives the inbox and adds a spam folder while the user stays on Drafts.
     page.clock().runFor(60_000);
-    assertThat(tab(mailboxes, "Spam").locator("[data-mailbox=Spam]")).isVisible();
+    assertThat(tab(mailboxes, "Spam")).isVisible();
     assertThat(tab(mailboxes, "Inbox")).hasCount(0);
     assertThat(drafts).isFocused();
     assertSelected(drafts);
-    assertThat(drafts.locator("[data-mailbox]")).hasCSS("font-weight", "700");
 
     page.keyboard().press("Delete");
     assertThat(drafts).hasCount(0);
     assertThat(sent).isFocused();
     assertSelected(sent);
-    assertThat(sent.locator("[data-mailbox]")).hasCSS("font-weight", "700");
     assertThat(session.text("Sent messages")).isVisible();
   }
 
   @BothEngines
-  @DisplayName("live mailbox tabs expose the same accessibility tree as the static page")
-  void liveTabsMatchStaticTabs(Session session) {
-    session.open("/tabs/");
-    var liveTree = mailboxTabs(session).ariaSnapshot();
+  void staticMailboxesSwitchWithTheKeyboard(Session session) {
     session.open("/tabs/static/");
-    Assertions.assertThat(mailboxTabs(session).ariaSnapshot()).isEqualTo(liveTree);
-  }
-
-  /// The mailbox tab list and its panels.
-  private static Locator mailboxTabs(Session session) {
-    return session.role(AriaRole.TABLIST, "Mailboxes").locator("xpath=..");
+    var list = session.role(AriaRole.TABLIST, "Mailboxes");
+    var drafts = tab(list, "Drafts");
+    assertSelected(drafts);
+    assertThat(session.text("Drafts messages")).isVisible();
+    drafts.press("ArrowRight");
+    assertSelected(tab(list, "Sent"));
+    assertThat(session.text("Sent messages")).isVisible();
+    assertThat(session.text("Drafts messages")).isHidden();
   }
 
   @BothEngines

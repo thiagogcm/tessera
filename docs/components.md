@@ -2,7 +2,7 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core` and `dev.nthings.tessera.components` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `just api <query>` to look up public types, methods, and component parts.
+For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
@@ -48,7 +48,7 @@ A `Component` can be a concise lambda:
 Component notice = context -> Elements.p().text("Build completed");
 ```
 
-A `Scope` can be a Java record. This example also appears in [GuideSite.java](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/guide/GuideSite.java):
+A `Scope` can be a Java record. This example also appears in [Guide.java](../examples/static/example/Guide.java):
 
 ```java
 public record MetricCard(String id, String title, String value) implements Scope {
@@ -163,7 +163,7 @@ Breadcrumbs.of(new Link("/", "Home"), new Link("/guide", "Guide"))
         .part(Breadcrumbs.CURRENT, link -> link.fontWeight(700)));
 ```
 
-Run `just check-example trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
+Run `tessera examples check trail` to check the [complete trail](../examples/static/example/Trail.java). For the document outline, see [Style a compact outline or a sidebar](documents.md#style-a-compact-outline-or-a-sidebar).
 
 `Callout` exposes `HEADER`, `ICON` and `CONTENT`. `ContentTabs` exposes `TAB_LIST`, `TAB`, `ICON`, `LABEL`, `SELECTED_TAB`, `PANEL` and `UNDERLINE`. `CodeBlock` exposes `HEADER`, `TOOLBAR`, `PRE`, `LINE` and `HIGHLIGHTED_LINE`. If you hide the underline, give the selected tab another visible cue such as a pill border. Forced colors can make all borders look alike. Keep the selected label distinct with `.on(Media.FORCED_COLORS, s -> s.underline())` on its rule. Check contrast and keyboard focus after changing colors.
 
@@ -264,7 +264,7 @@ var minimal = new Status().scopeStyles(emphasis).unstyled();
 ```
 
 Both labels use weight 700. The second instance skips the default block entirely.
-Run `just api "design system"` or `just check-example metric` for a
+Run `tessera api "design system"` or `tessera examples check metric` for a
 [complete component with variants and sizes](../examples/static/example/Metric.java).
 
 ### Publish parts on your own component
@@ -285,11 +285,11 @@ public void configureScope(ScopeStyle scope) {
 
 Callers use `s.part(Notice.TITLE, t -> t.fontWeight(800))`. If you change the heading markup, update the selector with it. The class argument fixes the owner type for Java's type checker. The selector follows the same trust rules as `ScopeStyle.select`. Keep it in author code and never interpolate user input.
 
-Run `just check-example notice` to compile the [complete component](../examples/static/example/Notice.java) in a separate module and on the classpath.
+Run `tessera examples check notice` to compile the [complete component](../examples/static/example/Notice.java) in a separate module and on the classpath.
 
 ### Own the presentation
 
-The [tabs example](../examples/static/example/Tabs.java) styles the selected icon with `ICON.whenParent(State.SELECTED)` and puts the keyboard focus ring on `TAB` with `State.FOCUS_VISIBLE`. Run `just check-example tabs`.
+The [tabs example](../examples/static/example/Tabs.java) styles the selected icon with `ICON.whenParent(State.SELECTED)` and puts the keyboard focus ring on `TAB` with `State.FOCUS_VISIBLE`. Run `tessera examples check tabs`.
 
 Use `unstyled()` when your design supplies a component's entire visual treatment. It skips the default theme, including decorative effects. Browser defaults, document styles, structural rules and your own children and `scopeStyles` still apply. Supply visible focus and selected states. Use `andThen` to combine reusable styles in order.
 

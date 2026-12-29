@@ -19,6 +19,7 @@ import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.StickyHeader;
 import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -111,11 +112,23 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                 .flexCol()
                 .bg(Tokens.SURFACE_CANVAS)
                 .textColor(Tokens.TEXT_PRIMARY)
-                .children(header))
+                .children(skipLink(), header))
         .child(body)
         .child(siteFooter())
         .child(Documents.deferred(menu, 10))
         .child(Documents.deferred(search, 20));
+  }
+
+  private static TagElement skipLink() {
+    return a("#content", "Skip to content")
+        .fixed().insetInlineStart(CssLength.rem(1)).insetBlockStart(CssLength.rem(-8))
+        .zIndex(100).px(CssLength.rem(1)).py(CssLength.rem(.5))
+        .bg(Tokens.SURFACE_CANVAS).textColor(Tokens.TEXT_PRIMARY)
+        .on(State.FOCUS_VISIBLE, s -> s.insetBlockStart(CssLength.rem(1)).focusRing(Tokens.ACCENT_TEXT));
+  }
+
+  static TagElement content(TagElement target) {
+    return target.id(ElementRef.page("content")).tabIndex(-1).scrollMarginBlockStart(NAV);
   }
 
   private static Dropdown libraries(String id) {
@@ -161,8 +174,8 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
         .textDecorationNone()
         .textColor(Tokens.TEXT_PRIMARY)
         .children(
-            Image.of("/img/redux.svg", "Redux Logo")
-                .dimensions(32, 32)
+            Image.of("/img/redux.svg", "")
+                .dimensions(32, 32).toTagElement().ariaHidden(true)
                 .inlineSize(CssLength.px(32)).blockSize(CssLength.px(32)),
             span("Redux").fontWeight(700).fontSize(CssLength.rem(1.05))
                 .on(WIDTHS.only(Width.PHONE), s -> s.fontSize(CssLength.px(15)).ms(CssLength.px(7))));

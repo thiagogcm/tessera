@@ -25,8 +25,11 @@ Open `http://localhost:8088/` and `http://localhost:8088/introduction/getting-st
 
 Search uses Tessera's palette (`Ctrl+K` or `/`). Color mode cycles system, light, and dark.
 
-With Chromium installed via `tessera browsers install chromium`, compare the published layout at two widths.
+## Keyboard inspection
+
+Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the article. The second exercises the controls on the same page. On mobile, open the navigation drawer and move from Close to Home.
 
 ```sh
-tessera --json inspect /introduction/getting-started/ --reuse --selector main --property width --width 390 --width 1440
+tessera --json inspect /introduction/getting-started/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
+tessera --json inspect /introduction/getting-started/ --reuse --from 'button[aria-label="Toggle navigation bar"]' --press Enter --press Tab --width 390 --selector 'dialog:modal' --accessibility
 ```

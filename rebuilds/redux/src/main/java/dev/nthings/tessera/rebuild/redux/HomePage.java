@@ -30,13 +30,10 @@ final class HomePage {
   private HomePage() {}
 
   static DocumentContent body() {
-    return DocumentElement.of(div().flex().flexCol())
+    return DocumentElement.of(Chrome.content(main()).flex().flexCol())
         .child(hero())
-        .child(
-            main()
-                .children(
-                    features(),
-                    libraries()));
+        .child(features())
+        .child(libraries());
   }
 
   private static TagElement hero() {

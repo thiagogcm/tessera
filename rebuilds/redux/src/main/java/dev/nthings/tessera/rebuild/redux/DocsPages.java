@@ -86,7 +86,7 @@ final class DocsPages {
 
   static DocumentContent library(Catalog.Page page) {
     return DocumentElement.of(
-            Elements.main()
+            Chrome.content(Elements.main())
                 .maxInlineSize(CssLength.px(1140))
                 .mx(CssLength.auto())
                 .px(CssLength.rem(1))
@@ -110,7 +110,7 @@ final class DocsPages {
     var crumbs = breadcrumbs(page);
     var article =
         DocumentElement.of(
-                article()
+                Chrome.content(article())
                     .styles(layout.area("article"))
                     .minInlineSize(CssLength.zero())
                     .px(CssLength.rem(1))

@@ -45,7 +45,7 @@ public final class ReduxSite implements SiteProject {
                     "Page Not Found | Redux",
                     new Chrome(
                         navigation,
-                        DocumentElement.of(Elements.main().p(CssLength.rem(2)))
+                        DocumentElement.of(Chrome.content(Elements.main()).p(CssLength.rem(2)))
                             .child(h1("Page Not Found"))
                             .child(p("We could not find what you were looking for."))
                             .child(p().child(a("/", "Go to homepage"))))))

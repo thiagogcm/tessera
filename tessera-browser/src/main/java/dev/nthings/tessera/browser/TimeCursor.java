@@ -10,6 +10,7 @@ import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.SamplePlot;
+import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.ArrayList;
@@ -30,18 +31,18 @@ import org.jspecify.annotations.Nullable;
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
-  private final Runnable holdWindow;
+  private final @Nullable SeriesView<?> view;
   private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
   private @Nullable ElementRef pending;
   private BrowserServices.@Nullable PreviewFrame frame;
 
   public TimeCursor() {
-    this(() -> {});
+    this(null);
   }
 
-  TimeCursor(Runnable holdWindow) {
-    this.holdWindow = holdWindow;
+  TimeCursor(@Nullable SeriesView<?> view) {
+    this.view = view;
   }
 
   /// Shared navigation target for keys, assistive technology and adjacent controls. Follow the
@@ -74,9 +75,16 @@ public final class TimeCursor {
   }
 
   // A live window can evict a focused row or the selected report between keystrokes.
-  private void navigate(long time) {
-    holdWindow.run();
+  private void navigate(BrowserRoot root, long time) {
+    if (view != null && view.following()) {
+      view.pause();
+    } else if (pointer == null && position.isPresent() && position.orElseThrow() == time) {
+      // Holding a key at an endpoint still supersedes a queued hover.
+      cancel();
+      return;
+    }
     seek(time);
+    root.invalidate();
   }
 
   /// Clear on navigation or when replacing the dataset.
@@ -128,7 +136,7 @@ public final class TimeCursor {
             tabStop = current;
             cached =
                 LiveElement.of(host.tabIndex(current ? 0 : -1))
-                    .on(Events.FOCUS, _ -> root.update(() -> navigate(time)).run())
+                    .on(Events.FOCUS, _ -> navigate(root, time))
                     .on(Events.KEYDOWN, event -> move(event, index))
                     .onClick(
                         root.update(() -> {
@@ -303,11 +311,11 @@ public final class TimeCursor {
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->
-                    navigate(series.step(current.time(), -1).orElse(current).time());
+                    navigate(root, series.step(current.time(), -1).orElse(current).time());
                 case "ArrowRight", "ArrowUp" ->
-                    navigate(series.step(current.time(), 1).orElse(current).time());
-                case "Home" -> navigate(samples.getFirst().time());
-                case "End" -> navigate(samples.getLast().time());
+                    navigate(root, series.step(current.time(), 1).orElse(current).time());
+                case "Home" -> navigate(root, samples.getFirst().time());
+                case "End" -> navigate(root, samples.getLast().time());
                 case "Enter", " " -> {
                   seek(current.time());
                   root.update(() -> select.accept(current)).run();
@@ -323,7 +331,6 @@ public final class TimeCursor {
                   return;
                 }
               }
-              root.invalidate();
               event.preventDefault();
             })
         .on(

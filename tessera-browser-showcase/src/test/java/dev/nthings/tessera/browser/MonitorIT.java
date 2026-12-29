@@ -475,7 +475,9 @@ class MonitorIT {
               const line = Array.from(svg.querySelectorAll("line"))
                   .find(mark => mark.textContent.includes("Checkout rollout"));
               const bounds = svg.getBoundingClientRect();
-              return (line.getBoundingClientRect().left - bounds.left) / bounds.width;
+              const mark = line.getBoundingClientRect();
+              // Firefox includes the stroke in this box. The center is the event time in both engines.
+              return (mark.left + mark.width / 2 - bounds.left) / bounds.width;
             }
             """);
     Assertions.assertThat(((Number) offset).doubleValue())

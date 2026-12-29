@@ -72,6 +72,8 @@ public record PlotFrame(
     ticks = ticks.stream().sorted(java.util.Comparator.comparingDouble(Tick::position)).toList();
     // Measure available inline space in the axis's own font. Keep the outer labels and the
     // closest middle tick for as long as they fit. Grid lines and hit testing never change.
+    boolean endpoints =
+        ticks.size() > 1 && ticks.getFirst().position() == 0 && ticks.getLast().position() == 1;
     double labelWidth = 1;
     for (var tick : ticks) {
       labelWidth = Math.max(labelWidth, tick.label().length() + 1);
@@ -79,15 +81,18 @@ public record PlotFrame(
     for (int i = 0; i < ticks.size(); i++) {
       var tick = ticks.get(i);
       double x = tick.position();
+      // Never drop the last time on a narrow timeline. Keep each endpoint inside its half
+      // when the two labels alone exceed the available width.
+      double limit = x == 0 || x == 1 ? (endpoints ? 48 : 100) : 200 * Math.min(x, 1 - x);
       var label =
           span(tick.label())
               .absolute()
-              .maxInlineSize(pct(x == 0 || x == 1 ? 100 : 200 * Math.min(x, 1 - x)))
+              .maxInlineSize(pct(limit))
               .overflow(Overflow.HIDDEN)
               .textOverflowEllipsis()
               .transform(Transform.translateX(pct(x == 0 ? 0 : x == 1 ? -100 : -50)))
               .live(s -> s.insetInlineStart(pct(100 * x)));
-      if (i > 0) {
+      if (i > 0 && !(endpoints && x == 1)) {
         int last = ticks.size() - 1;
         boolean middle = i == last / 2;
         double left = ticks.get(i == last || middle ? 0 : i - 1).position();
@@ -95,8 +100,6 @@ public record PlotFrame(
         if (i < last) {
           double right = ticks.get(middle ? last : i + 1).position();
           gap = Math.min(gap, (right - x) / (right == 1 ? 1.5 : 1));
-        } else if (left == 0 && x == 1) {
-          gap = .5;
         }
         if (gap <= 0 || !Double.isFinite(labelWidth / gap)) {
           continue;
@@ -108,13 +111,37 @@ public record PlotFrame(
     return axis;
   }
 
+  private static final GridPlacement BOTH = GridPlacement.between(1, -1);
+  private static final GridPlacement PLOT = GridPlacement.at(-2);
+  private static final TrackList COLUMNS =
+      TrackList.of(GridTrack.maxContent(), GridTrack.flexible());
+
+  /// Align the drawing areas of related plots. Pass the layouts directly, or wrap each layout with
+  /// [#panel] for a title and legend. The browser sizes one shared label column, including after a
+  /// font change. Use the same horizontal domain and inline padding on each row.
+  public static TagElement stack(TagElement... rows) {
+    var stack = div().grid().gridColumns(COLUMNS).minInlineSize(zero());
+    for (var row : rows) {
+      stack.child(row.subgridColumns(BOTH));
+    }
+    return stack;
+  }
+
+  /// Keep a full-width heading above a layout while passing the shared columns through to it.
+  public static TagElement panel(TagElement heading, TagElement layout) {
+    return div(heading.gridColumn(BOTH), layout.subgridColumns(BOTH))
+        .grid()
+        .gridColumns(COLUMNS)
+        .minInlineSize(zero());
+  }
+
   /// Overlays share the surface's containing block. Style the returned grid to set the axes' font
   /// and color. The widest vertical label determines the first column.
   public TagElement layout(IntoElement surface, IntoElement... overlays) {
-    var panel = div(surface, overlays).relative().minInlineSize(zero());
-    var grid = div().grid().minInlineSize(zero()).gap(em(.75));
+    var panel = div(surface, overlays).relative().minInlineSize(zero()).gridColumn(PLOT);
+    var grid = div().grid().minInlineSize(zero()).rowGap(em(.75));
     if (!vertical.isEmpty()) {
-      var labels = div().grid().ariaHidden(true);
+      var labels = div().grid().pe(em(.75)).ariaHidden(true);
       for (var tick : vertical) {
         labels.child(
             span(tick.label())
@@ -126,16 +153,13 @@ public record PlotFrame(
                 .transform(Transform.translateY(pct(-50)))
                 .live(s -> s.insetBlockStart(pct(100 * (1 - tick.position())))));
       }
-      grid.gridColumns(TrackList.of(GridTrack.maxContent(), GridTrack.flexible())).child(labels);
+      grid.gridColumns(COLUMNS).child(labels);
     } else {
       grid.gridColumns(TrackList.of(GridTrack.flexible()));
     }
     grid.child(panel);
     if (!horizontal.isEmpty()) {
-      if (!vertical.isEmpty()) {
-        grid.child(div().ariaHidden(true));
-      }
-      grid.child(labels(horizontal));
+      grid.child(labels(horizontal).gridColumn(PLOT));
     }
     return grid;
   }

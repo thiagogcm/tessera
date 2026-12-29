@@ -6,9 +6,33 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SeriesTest {
+  @Test
+  void comparingPeriodsKeepsEarlierOnlyReadingsAtTheirOriginalTime() {
+    var window = new TimeWindow(Long.MAX_VALUE - 4, Long.MAX_VALUE);
+    var selected =
+        new TimeSeries<>(
+            window, List.of(new Sample<>(Long.MAX_VALUE - 4, 0), new Sample<>(Long.MAX_VALUE, 32)));
+    var reference =
+        new TimeSeries<>(
+            new TimeWindow(Long.MIN_VALUE, Long.MIN_VALUE + 4),
+            List.of(new Sample<>(Long.MIN_VALUE + 1, 80), new Sample<>(Long.MIN_VALUE + 4, 27)));
+    var compared = selected.align(Optional.of(new SeriesReference<>(reference, window)));
+    var first = compared.samples().getFirst();
+    assertThat(first.value().current().orElseThrow().value()).isZero();
+    assertThat(first.value().reference()).isEmpty();
+    var previousOnly = compared.step(first.time(), 1).orElseThrow();
+    assertThat(previousOnly.time()).isEqualTo(Long.MAX_VALUE - 3);
+    assertThat(previousOnly.value().current()).isEmpty();
+    assertThat(previousOnly.value().reference()).contains(new Sample<>(Long.MIN_VALUE + 1, 80));
+    var pair = compared.step(previousOnly.time(), 1).orElseThrow().value();
+    assertThat(pair.current().orElseThrow().value() - pair.reference().orElseThrow().value())
+        .isEqualTo(5);
+  }
+
   @Test
   void foldsLateObservationsWithoutFillingGapsOrRewritingSnapshots() {
     var history = new RollingSeries<Integer>(4, Integer::sum);

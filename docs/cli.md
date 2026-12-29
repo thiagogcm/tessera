@@ -161,7 +161,55 @@ tessera --json serve --target web --reuse --port 0
 
 Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
 
-## Inspect computed CSS
+## Inspect accessible names and roles
+
+```sh
+tessera --json inspect /forms/ --accessibility --width 390 --width 1440
+tessera inspect /monitor/ --target web --reuse --accessibility \
+  --ready 'svg[role=slider]' --selector '[aria-label="Selected interval"]' --engine firefox
+```
+
+Use `--accessibility` for the body or give `--selector` one subtree. Each viewport's
+`report.tree` contains Playwright's ARIA snapshot with roles, computed names, states,
+text and nested children. A hidden match can have an empty tree. A missing match
+returns `selector.count`. The report gives the target's Java location when available.
+Read the indented view in the terminal or process the JSON tree directly. Use test
+data because visible text and form values can appear in the snapshot.
+
+Use these observations to check labels and content in context. A snapshot cannot
+establish WCAG conformance or predict what a particular screen reader will speak.
+
+## Follow the keyboard through a page
+
+```sh
+tessera inspect /forms/ --press Tab --press Tab --press Shift+Tab
+tessera --json inspect /overlays/ --from '#modal button[command="show-modal"]' \
+  --press Enter --press Escape --engine firefox
+tessera --json inspect /monitor/ --target web --reuse --ready 'svg[role=slider]' \
+  --from summary --press Enter --press Tab --press Tab --press ArrowDown --press Enter \
+  --accessibility --selector 'dialog:modal' --width 390 --width 1440
+```
+
+Each width starts with a fresh context. Use `--ready` to wait for a live view.
+Without `--from`, the first key starts wherever the page left focus. Use `--from`
+to focus one CSS match explicitly. It can reach a control outside the normal tab
+order, so omit it to test whether a reader can tab to the control.
+
+Repeat `--press` in order using Playwright key names. `data.viewports[].steps`
+records the starting focus with a null key followed by one entry per keystroke.
+A null `focus` means no page control held focus. Read `accessibility.tree` for the
+focused control's label and role. The trace includes one level of children. Use an
+explicit accessibility snapshot for the full tree. `focus` also reports modal containment, slider
+value text, active descendant IDs, native disclosure state and whether the
+control matches `:focus-visible`. Check the actual outline separately.
+
+Use keys on their own or combine them with a final `--accessibility`, `--layout`
+or `--property` measurement. The final `--selector` and `--state` apply **after**
+the keys. A dialog can open outside its trigger's subtree. Each step lets the
+browser paint before sampling. Network requests may still be pending. Keys can
+activate links and submit forms, so choose test data and trusted projects.
+
+## Inspect layout and computed CSS
 
 The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.
 
@@ -170,6 +218,36 @@ tessera browsers install firefox
 tessera --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
   --property font-weight --width 390 --width 1440 --engine firefox --state focus
 ```
+
+To measure a group in the same rendering pass, use `--layout` in place of `--property`.
+For example, measure the tab strip and its controls at two widths.
+
+```sh
+tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=tab]' --width 390 --width 1440
+```
+
+Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
+`boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
+include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
+Each box includes its own `data-src` location when available. Nodes created at runtime may have none.
+Element overflow is the excess of scroll size over client size on each axis. A scrollable table
+can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
+Property inspection, hover and focus require exactly one match.
+
+To compare edges, select the two drawing surfaces together. On the published browser showcase run
+
+```sh
+tessera --json inspect /monitor/static/ --target web --reuse --layout \
+  --selector 'svg[aria-label="Response time"], svg[aria-label="Requests per second"]' \
+  --width 280 --width 1440
+```
+
+Read `report.edgeSpread.left` and `right` for the distance between the most widely separated
+left edges and right edges at each width. Zero on both means equal horizontal bounds.
+For a row of panels, compare `top` and `bottom`. Values retain fractional CSS pixels.
+The report counts boxes that occupy layout space, including elements with hidden visibility.
+It excludes nodes without a box and returns `null` when fewer than two boxes remain.
+The individual measurements and Java locations identify which panels differ.
 
 Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
 

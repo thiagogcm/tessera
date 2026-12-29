@@ -12,8 +12,12 @@ import dev.nthings.tessera.css.PositionTry;
 import dev.nthings.tessera.visualization.SamplePlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -26,12 +30,19 @@ import org.jspecify.annotations.Nullable;
 public final class TimeCursor {
   private record Position(ElementRef source, long tick) {}
 
+  private final Runnable holdWindow;
   private OptionalLong position = OptionalLong.empty();
   private @Nullable Position pointer;
   private @Nullable ElementRef pending;
   private BrowserServices.@Nullable PreviewFrame frame;
 
-  public TimeCursor() {}
+  public TimeCursor() {
+    this(() -> {});
+  }
+
+  TimeCursor(Runnable holdWindow) {
+    this.holdWindow = holdWindow;
+  }
 
   /// Shared navigation target for keys, assistive technology and adjacent controls. Follow the
   /// latest report until focus or selection, or when that time has left the snapshot.
@@ -62,11 +73,94 @@ public final class TimeCursor {
     position = OptionalLong.of(time);
   }
 
+  // A live window can evict a focused row or the selected report between keystrokes.
+  private void navigate(long time) {
+    holdWindow.run();
+    seek(time);
+  }
+
   /// Clear on navigation or when replacing the dataset.
   public void clear() {
     cancel();
     pointer = null;
     position = OptionalLong.empty();
+  }
+
+  /// Register one native button per time in display order, inside [Live#compose]. Make a new group
+  /// when the rows or their actions change. A retained table follows this cursor without rebuilding
+  /// its cells. Pause a rolling view before its focused row can disappear.
+  public Rows rows(BrowserRoot root) {
+    return new Rows(root);
+  }
+
+  /// One tab stop at the keyboard position, falling back to the latest displayed observation. Up
+  /// and Down follow the order on screen, even for a filtered or newest-first table.
+  public final class Rows {
+    private final BrowserRoot root;
+    private final List<ElementRef> order = new ArrayList<>();
+    private final Set<Long> times = new HashSet<>();
+    private long latest = Long.MIN_VALUE;
+
+    private Rows(BrowserRoot root) {
+      this.root = root;
+    }
+
+    /// Place the returned control once. Focus moves the cursor. A native click (including Enter or
+    /// Space) commits the timestamp and invokes the action inside a root update.
+    public LiveComponent button(long time, TagElement button, Runnable activate) {
+      if (!times.add(time)) {
+        throw new IllegalArgumentException("Repeated row time " + time);
+      }
+      latest = Math.max(latest, time);
+      int index = order.size();
+      var ref = ElementRef.anonymous();
+      order.add(ref);
+      var host = button.copy().id(ref);
+      return new LiveComponent() {
+        private @Nullable LiveTree cached;
+        private boolean tabStop;
+
+        @Override
+        public LiveContent expand(LiveContext context) {
+          long at = position.orElse(latest);
+          boolean current = time == (times.contains(at) ? at : latest);
+          if (cached == null || tabStop != current) {
+            tabStop = current;
+            cached =
+                LiveElement.of(host.tabIndex(current ? 0 : -1))
+                    .on(Events.FOCUS, _ -> root.update(() -> navigate(time)).run())
+                    .on(Events.KEYDOWN, event -> move(event, index))
+                    .onClick(
+                        root.update(() -> {
+                          seek(time);
+                          activate.run();
+                        }))
+                    .intoLiveTree();
+          }
+          return cached;
+        }
+      };
+    }
+
+    private void move(KeyboardEvent event, int index) {
+      if (event.composing() || event.ctrlKey() || event.metaKey() || event.altKey()) {
+        return;
+      }
+      int next =
+          switch (event.key()) {
+            case "ArrowUp" -> Math.max(0, index - 1);
+            case "ArrowDown" -> Math.min(order.size() - 1, index + 1);
+            case "Home" -> 0;
+            case "End" -> order.size() - 1;
+            default -> -1;
+          };
+      if (next >= 0) {
+        event.preventDefault();
+        if (next != index) {
+          root.services().focus(order.get(next));
+        }
+      }
+    }
   }
 
   /// Inside [Live#compose], share one ordered set of reports across all plots. A trace can omit
@@ -209,11 +303,11 @@ public final class TimeCursor {
               var samples = series.samples();
               switch (event.key()) {
                 case "ArrowLeft", "ArrowDown" ->
-                    seek(series.step(current.time(), -1).orElse(current).time());
+                    navigate(series.step(current.time(), -1).orElse(current).time());
                 case "ArrowRight", "ArrowUp" ->
-                    seek(series.step(current.time(), 1).orElse(current).time());
-                case "Home" -> seek(samples.getFirst().time());
-                case "End" -> seek(samples.getLast().time());
+                    navigate(series.step(current.time(), 1).orElse(current).time());
+                case "Home" -> navigate(samples.getFirst().time());
+                case "End" -> navigate(samples.getLast().time());
                 case "Enter", " " -> {
                   seek(current.time());
                   root.update(() -> select.accept(current)).run();

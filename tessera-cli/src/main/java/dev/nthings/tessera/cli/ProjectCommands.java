@@ -46,14 +46,24 @@ abstract class ProjectCommands extends Action {
   record Declarations(String route, String property, String key, String token, boolean overrides)
       implements Request {}
 
+  enum Inspection {
+    PROPERTY,
+    LAYOUT,
+    ACCESSIBILITY,
+    KEYBOARD
+  }
+
   record Measure(
       String route,
       String selector,
+      Inspection mode,
       String property,
       List<Integer> widths,
       String engine,
       String state,
-      String ready)
+      String ready,
+      String from,
+      List<String> keys)
       implements Request {}
 
   record Publish(String output, boolean sources) implements Request {}

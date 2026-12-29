@@ -285,7 +285,7 @@ public final class TimeBrush {
       return;
     }
     var view = navigation.viewport();
-    long step = Math.max(1, view.window().duration() / 10);
+    long step = Math.max(view.step(), view.window().duration() / 10);
     var next =
         switch (e.key()) {
           case "ArrowLeft" -> view.pan(-step);

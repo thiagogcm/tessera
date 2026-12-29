@@ -3,32 +3,60 @@ package dev.nthings.tessera.visualization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import dev.nthings.tessera.visualization.TimeSeries.Sample;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SeriesViewTest {
+  @Test
+  void aBrushAcrossMissingSecondsStillSelectsThreeBucketsInMilliseconds() {
+    long t = Long.MAX_VALUE - 5000;
+    var series =
+        new TimeSeries<>(
+                new TimeWindow(t, t + 5000),
+                List.of(
+                    new Sample<>(t, 14), new Sample<>(t + 2000, 0),
+                    new Sample<>(t + 3000, 7), new Sample<>(t + 5000, 2)))
+            .regular(1000);
+    var view = series.view();
+    view.navigate(view.viewport().brush(t + 4900, t + 2700));
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(t + 3000, t + 5000));
+    var prior = view.overview().previous(view.viewport().window()).orElseThrow();
+    assertThat(prior.at(t + 4000)).isEmpty();
+    assertThat(prior.at(t + 5000)).contains(new Sample<>(t + 2000, 0));
+    view.navigate(view.viewport().pan(-1800).zoom(8, 0));
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(t + 1000, t + 2000));
+    view.follow();
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            view.update(
+                new TimeSeries<>(series.series().window(), List.of(new Sample<>(t + 42, 5)))));
+    assertThat(view.visible()).isEqualTo(series);
+  }
+
   @Test
   void navigatingFreezesTheEntireSnapshotUntilFollow() {
     var history = new RollingSeries<Integer>(60, Integer::sum);
     history.add(23, 10);
     history.add(59, 5);
-    var view = new SeriesView<>(history.snapshot(59));
+    var view = history.snapshot(59).regular(1).view();
     view.navigate(view.viewport().brush(27, 20));
     assertThat(view.following()).isFalse();
-    assertThat(view.visible().window()).isEqualTo(new TimeWindow(20, 27));
-    assertThat(view.overview().samples()).hasSize(2);
-    assertThat(view.visible().samples()).hasSize(1);
-    var sample = view.visible().samples().getFirst();
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(20, 27));
+    assertThat(view.overview().series().samples()).hasSize(2);
+    assertThat(view.visible().series().samples()).hasSize(1);
+    var sample = view.visible().series().samples().getFirst();
     history.add(23, 40);
     view.update(history.snapshot(60));
-    assertThat(view.visible().samples()).containsExactly(sample);
+    assertThat(view.visible().series().samples()).containsExactly(sample);
     history.add(140, 4);
     view.update(history.snapshot(140));
-    assertThat(view.visible().samples()).containsExactly(sample);
+    assertThat(view.visible().series().samples()).containsExactly(sample);
     var stale = view.viewport();
     view.follow();
     assertThat(view.following()).isTrue();
-    assertThat(view.visible().window()).isEqualTo(new TimeWindow(81, 140));
-    assertThat(view.visible().samples().getFirst().value()).isEqualTo(4);
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(81, 140));
+    assertThat(view.visible().series().samples().getFirst().value()).isEqualTo(4);
     assertThatIllegalArgumentException().isThrownBy(() -> view.navigate(stale));
     assertThat(view.following()).isTrue();
   }
@@ -36,13 +64,13 @@ class SeriesViewTest {
   @Test
   void anEmptyPausedWindowStaysEmptyUntilFollow() {
     var history = new RollingSeries<String>(3, String::concat);
-    var view = new SeriesView<>(history.snapshot(7));
+    var view = history.snapshot(7).regular(1).view();
     view.pause();
     history.add(8, "first");
     view.update(history.snapshot(8));
-    assertThat(view.visible().samples()).isEmpty();
+    assertThat(view.visible().series().samples()).isEmpty();
     view.follow();
-    assertThat(view.visible().samples().getFirst().value()).isEqualTo("first");
+    assertThat(view.visible().series().samples().getFirst().value()).isEqualTo("first");
   }
 
   @Test
@@ -50,19 +78,19 @@ class SeriesViewTest {
     var history = new RollingSeries<Integer>(60, Integer::sum);
     history.add(10, 1);
     history.add(25, 2);
-    var view = new SeriesView<>(history.snapshot(59));
+    var view = history.snapshot(59).regular(1).view();
     TimeNavigation controls = view;
     controls.navigate(controls.viewport().centered(25, 14));
-    var rendered = view.visible();
+    var rendered = view.visible().series();
     assertThat(rendered.window()).isEqualTo(new TimeWindow(18, 32));
     assertThat(rendered.samples()).hasSize(1);
     history.add(25, 3);
     view.update(history.snapshot(59));
-    assertThat(view.visible().window()).isEqualTo(new TimeWindow(18, 32));
-    assertThat(view.visible().samples().getFirst().value()).isEqualTo(2);
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(18, 32));
+    assertThat(view.visible().series().samples().getFirst().value()).isEqualTo(2);
     view.follow();
-    assertThat(view.visible().window()).isEqualTo(new TimeWindow(0, 59));
-    assertThat(view.visible().latest().orElseThrow().value()).isEqualTo(5);
+    assertThat(view.viewport().window()).isEqualTo(new TimeWindow(0, 59));
+    assertThat(view.visible().series().latest().orElseThrow().value()).isEqualTo(5);
     assertThat(view.following()).isTrue();
   }
 }

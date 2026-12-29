@@ -1,27 +1,26 @@
 package dev.nthings.tessera.visualization;
 
-import java.util.Objects;
-
-/// The latest and displayed snapshots of a time series. Navigation freezes the displayed snapshot
-/// while producers keep replacing the latest one. [#follow] resumes live updates. Keep application
-/// selections separately with the filters or metadata that identify them.
+/// Create with [RegularSeries#view]. Keeps the latest and displayed snapshots of a time series.
+/// Navigation freezes the displayed snapshot while producers keep replacing the latest one.
+/// [#follow] resumes live updates. Keep application selections separately with the filters or
+/// metadata that identify them.
 public final class SeriesView<T> implements TimeNavigation {
-  private TimeSeries<T> latest;
-  private TimeSeries<T> displayed;
+  private RegularSeries<T> latest;
+  private RegularSeries<T> displayed;
   private TimeViewport viewport;
-  private TimeSeries<T> visible;
+  private RegularSeries<T> visible;
   private boolean following = true;
 
-  public SeriesView(TimeSeries<T> initial) {
+  SeriesView(RegularSeries<T> initial) {
     latest = initial;
     displayed = initial;
     visible = initial;
-    viewport = TimeViewport.full(initial.window());
+    viewport = initial.viewport();
   }
 
   public void update(TimeSeries<T> next) {
-    latest = Objects.requireNonNull(next);
-    if (following && displayed != next) {
+    latest = next.regular(latest.step());
+    if (following && displayed.series() != next) {
       follow();
     }
   }
@@ -39,7 +38,7 @@ public final class SeriesView<T> implements TimeNavigation {
     following = true;
     displayed = latest;
     visible = latest;
-    viewport = TimeViewport.full(displayed.window());
+    viewport = displayed.viewport();
   }
 
   @Override
@@ -50,21 +49,21 @@ public final class SeriesView<T> implements TimeNavigation {
   /// Synchronize every detail plot, keeping the overview fixed until [#follow].
   @Override
   public void navigate(TimeViewport next) {
-    if (!displayed.window().equals(next.domain())) {
+    if (!viewport.domain().equals(next.domain()) || next.step() != viewport.step()) {
       throw new IllegalArgumentException("Navigate within the displayed snapshot");
     }
     pause();
     if (!next.equals(viewport)) {
-      visible = displayed.slice(next.window());
+      visible = displayed.series().slice(next.window()).regular(next.step());
       viewport = next;
     }
   }
 
-  public TimeSeries<T> overview() {
+  public RegularSeries<T> overview() {
     return displayed;
   }
 
-  public TimeSeries<T> visible() {
+  public RegularSeries<T> visible() {
     return visible;
   }
 }

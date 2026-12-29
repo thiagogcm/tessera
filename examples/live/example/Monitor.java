@@ -19,6 +19,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
@@ -48,7 +49,7 @@ public class Monitor {
   private final ElementRef surface = ElementRef.scoped("latency");
 
   public Monitor(long second) {
-    view = new SeriesView<>(history.snapshot(second));
+    view = history.snapshot(second).regular(1).view();
     brush = TimeBrush.svg(WIDTH, (_, point) -> {
       var current = view.viewport();
       view.navigate(current.centered(current.domain().timeAt(point.x() / WIDTH), 14));
@@ -75,8 +76,8 @@ public class Monitor {
         plot.scale().ticks(2, n -> (int) n + " ms")).line(P95.as("p95", GREEN));
   }
 
-  private static TimeHeatmap heatmap(TimeSeries<Distribution> data) {
-    return new TimeHeatmap(data.regular(1), WIDTH, 112, Bands.splitAt(100, 200, 500));
+  private static TimeHeatmap heatmap(RegularSeries<Distribution> data) {
+    return new TimeHeatmap(data, WIDTH, 112, Bands.splitAt(100, 200, 500));
   }
 
   private static IntoElement distribution(TimeHeatmap heat) {
@@ -99,13 +100,14 @@ public class Monitor {
   }
 
   private LiveContent render(BrowserRoot root) {
-    var data = view.visible();
-    if (overview == null || overview.plot().series() != view.overview()) {
-      overview = chart(view.overview(), "Select a range", 64);
+    var data = view.visible().series();
+    var full = view.overview().series();
+    if (overview == null || overview.plot().series() != full) {
+      overview = chart(full, "Select a range", 64);
     }
     if (detail == null || detail.plot().series() != data) {
       detail = chart(data, "95th percentile per second", 140);
-      distribution = distribution(heatmap(data));
+      distribution = distribution(heatmap(view.visible()));
     }
     var chart = detail;
     var active = cursor.current(data);
@@ -155,26 +157,27 @@ public class Monitor {
     monitor.observe(1, 170);
     monitor.observe(3, 95, 75, 82);
     monitor.refresh(3);
-    var sample = monitor.view.visible().at(1).orElseThrow();
+    var data = monitor.view.visible().series();
+    var sample = data.at(1).orElseThrow();
     assert sample.value().percentile(95).orElseThrow() == 220;
     var minute = heatmap(monitor.view.visible());
     assert minute.total().percentile(50).orElseThrow() == 95;
     assert minute.histogram().getFirst().count() == 3;
-    assert monitor.view.visible().at(2).isEmpty();
-    assert monitor.cursor.current(monitor.view.visible()).orElseThrow().time() == 3;
+    assert data.at(2).isEmpty();
+    assert monitor.cursor.current(data).orElseThrow().time() == 3;
     monitor.cursor.seek(1);
-    assert monitor.cursor.current(monitor.view.visible()).orElseThrow().equals(sample);
+    assert monitor.cursor.current(data).orElseThrow().equals(sample);
     monitor.view.navigate(monitor.view.viewport().brush(2, 3));
-    assert monitor.cursor.preview(monitor.view.visible()).isEmpty();
-    assert monitor.view.visible().at(1).isEmpty();
+    assert monitor.cursor.preview(monitor.view.visible().series()).isEmpty();
+    assert monitor.view.visible().series().at(1).isEmpty();
     assert heatmap(monitor.view.visible()).total().percentile(95).orElseThrow() == 95;
-    assert monitor.view.overview().at(1).isPresent();
+    assert monitor.view.overview().series().at(1).isPresent();
     monitor.view.navigate(monitor.view.viewport().reset());
     monitor.pin(sample);
     monitor.refresh(80);
-    assert monitor.view.visible().samples().size() == 2;
+    assert monitor.view.visible().series().samples().size() == 2;
     monitor.view.follow();
-    assert monitor.view.visible().samples().isEmpty();
+    assert monitor.view.visible().series().samples().isEmpty();
     assert monitor.pinned.orElseThrow().equals(sample);
   }
 }

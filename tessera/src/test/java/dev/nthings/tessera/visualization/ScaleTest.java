@@ -66,7 +66,7 @@ class ScaleTest {
     assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(0, .2));
     assertThatIllegalArgumentException().isThrownBy(() -> detail.zoom(1, Double.NaN));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new TimeViewport(detail.window(), full.domain()));
+        .isThrownBy(() -> new TimeViewport(detail.window(), full.domain(), 1));
     var extreme = TimeViewport.full(new TimeWindow(Long.MIN_VALUE, -1));
     assertThat(extreme.zoom(1, .4)).isEqualTo(extreme);
     assertThat(extreme.zoom(Double.MAX_VALUE, 1).window()).isEqualTo(new TimeWindow(-2, -1));

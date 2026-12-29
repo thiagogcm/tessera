@@ -109,14 +109,14 @@ final class ServiceFilters {
 
   Optional<SeriesReference<Report>> previous() {
     return view.overview()
-        .regular(1)
-        .previous(view.visible().window())
+        .previous(view.viewport().window())
         .map(prior -> new SeriesReference<>(matching(prior.source(), filter), prior.window()));
   }
 
   private Interval interval() {
-    if (cached == null || cached.source != view.visible()) {
-      cached = new Interval(view.visible(), filter);
+    var data = view.visible().series();
+    if (cached == null || cached.source != data) {
+      cached = new Interval(data, filter);
       page = 0;
     }
     return cached;

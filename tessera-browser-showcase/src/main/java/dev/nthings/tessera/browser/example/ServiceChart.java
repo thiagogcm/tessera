@@ -17,10 +17,12 @@ import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
+import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
@@ -93,6 +95,24 @@ final class ServiceChart {
             .layer(duration.band(MEDIAN, P95).fill(band.ref()))
             .line(MEDIAN, path -> path.strokeDashes(px(5), px(3)))
             .line(P95, path -> animate(path, 2.7));
+    // A filtered interval can contain just one matching second between two zeroes. Give each
+    // isolated point a round cap wide enough to remain visible behind the vertical pin.
+    var isolated =
+        populated.samples().stream()
+            .filter(
+                s -> populated.at(s.time() - 1).isEmpty() && populated.at(s.time() + 1).isEmpty())
+            .toList();
+    if (!isolated.isEmpty()) {
+      var points =
+          new SeriesPlot<>(
+              new TimeSeries<>(series.window(), isolated),
+              duration.scale(),
+              WIDTH,
+              duration.height());
+      latency
+          .layer(points.line(MEDIAN).stroke(MEDIAN.color()).strokeWidth(px(10)))
+          .layer(points.line(P95).stroke(P95.color()).strokeWidth(px(6)));
+    }
     var area = gradient(RATE.color());
     traffic =
         volume
@@ -232,16 +252,25 @@ final class ServiceChart {
       }
       body.child(row.key(Long.toString(sample.time())));
     }
-    return div(table(
-                caption(
-                    "Observed seconds, newest first. Durations are in milliseconds. A dash means no matching requests. The last columns count requests in each latency band."),
-                thead(headers),
-                body)
-            .inlineSize(pct(100))
-            .textAlign(TextAlign.END)
-            .fontSize(px(14)))
-        .overflowX(Overflow.AUTO)
-        .tabIndex(0)
-        .maxBlockSize(px(248));
+    var grid =
+        div(table(
+                    caption("Observed seconds, newest first").textAlign(TextAlign.START),
+                    thead(headers),
+                    body)
+                .inlineSize(pct(100))
+                .minInlineSize(px(930))
+                .textAlign(TextAlign.END)
+                .fontSize(px(14)))
+            .overflowX(Overflow.AUTO)
+            .tabIndex(0)
+            .maxBlockSize(px(248));
+    return div(
+            small(
+                    "Durations are in milliseconds. A dash means no matching requests. The last columns count requests in each latency band.")
+                .textColor(DIM),
+            grid)
+        .grid()
+        .gap(px(8))
+        .gridColumns(TrackList.of(GridTrack.flexible()));
   }
 }

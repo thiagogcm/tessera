@@ -223,16 +223,24 @@ final class ServiceFilters {
             .blockSize(px(24))
             .cursor(Cursor.POINTER)
             .fontInherit()
+            .fontWeight(selected ? 800 : 400)
             .bg(PANEL)
             .textAlign(TextAlign.END)
             .inlineSize(pct(100))
             .p(zero())
             .rounded(px(3))
             .border(Border.hairline(selected ? MINT : GRID));
+    if (selected) {
+      toggle.underline();
+    }
     return action.apply(
         toggle,
         () ->
             change(filter.selected(BAND, name) ? filter.without(BAND) : filter.where(BAND, name)));
+  }
+
+  private static TagElement heading(String title) {
+    return th(title).attr("scope", "col").textAlign(TextAlign.START).py(px(6));
   }
 
   TagElement checkouts(BiFunction<TagElement, Runnable, IntoElement> action) {
@@ -279,7 +287,7 @@ final class ServiceFilters {
     for (var checkout : rows.subList(start, end)) {
       body.child(
           tr(
-                  th(checkout.id()).attr("scope", "row"),
+                  th(checkout.id()).attr("scope", "row").textAlign(TextAlign.START).py(px(3)),
                   td(clock(checkout.second())),
                   td(checkout.service()),
                   td(checkout.result()),
@@ -288,11 +296,17 @@ final class ServiceFilters {
     }
     return panel.child(
         div(table(
-                    caption("Matching checkouts, newest second first"),
+                    caption("Matching checkouts, newest second first").textAlign(TextAlign.START),
                     thead(
-                        tr(th("Checkout"), th("Time"), th("Service"), th("Result"), th("Latency"))),
+                        tr(
+                            heading("Checkout"),
+                            heading("Time"),
+                            heading("Service"),
+                            heading("Result"),
+                            heading("Latency"))),
                     body)
                 .inlineSize(pct(100))
+                .minInlineSize(px(525))
                 .textAlign(TextAlign.START)
                 .fontSize(px(14)))
             .minInlineSize(zero())

@@ -1,6 +1,6 @@
 # Tessera CLI
 
-Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven, Just or a browser. Project inspection separately runs a trusted Maven build.
+Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection separately runs a trusted Maven build.
 
 ## Install
 

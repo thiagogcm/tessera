@@ -47,6 +47,8 @@ See [Linked visualizations](docs/visualizations.md) for interactive SVG and HTML
 
 Run `tessera api "mobile page outline"` for a complete example, then `tessera examples check outline` to verify it. Use `tessera api Button.styles` to see a method signature or `tessera api` to list [available tasks](examples/README.md).
 
+Use `./mvnw test` for unit tests. After `tessera browsers install`, run `./mvnw -Pcli clean verify` for browser tests, CLI checks and static analysis. See [Development](docs/development.md) for the Web Image toolchain.
+
 See the [coding agent guide](AGENTS.md) for module choices, API searches and verification commands.
 
 ## Documentation

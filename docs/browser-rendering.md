@@ -19,17 +19,17 @@ The `wasm` profile requires:
 - **Binaryen 119 or later** on `PATH`.
 - Playwright browsers installed once via `tessera browsers install`.
 
-The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` recipes to build and verify:
+The default JVM build does not invoke Web Image or Binaryen. Use the `wasm` profile for the browser showcase.
 
 ```sh
 # Build both showcase entries and publish the site under tessera-browser-showcase/target/published-web
-just wasm
+./mvnw -Pwasm -pl tessera-browser-showcase -am package -DskipTests
 
 # Serve the published files locally (note: jwebserver does not send CSP headers)
 jwebserver -b 127.0.0.1 -p 8000 -d tessera-browser-showcase/target/published-web
 
 # Build, publish, and verify real Wasm images with full CSP headers in Chromium and Firefox
-just wasm-verify
+./mvnw -Pwasm -pl tessera-browser-showcase -am verify
 ```
 
 ### Explore a build

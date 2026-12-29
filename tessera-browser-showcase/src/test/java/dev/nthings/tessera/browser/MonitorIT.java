@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ReducedMotion;
@@ -17,7 +18,7 @@ class MonitorIT {
     session.button("Follow live").waitFor();
     var plot = page.locator("svg[aria-label='Response time']");
     page.locator("summary").click();
-    var first = page.locator("tbody tr").last();
+    var first = page.locator("details tbody tr").last();
     assertThat(first).isVisible();
     var median = first.locator("td").nth(1).textContent();
     var p95 = first.locator("td").nth(2).textContent();
@@ -53,16 +54,27 @@ class MonitorIT {
     assertThat(session.role(AriaRole.IMG, "Response time")).isVisible();
     assertThat(session.role(AriaRole.IMG, "Requests per second")).isVisible();
     page.locator("summary").click();
-    var rows = page.locator("tbody tr");
+    var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
+    assertThat(page.locator("details tbody"))
+        .containsText("00:33–00:43 · Latency spike · Load simulator");
+    assertThat(page.locator("details tbody"))
+        .containsText("00:36 · Checkout rollout · Deployment log");
+    assertThat(
+            session
+                .role(AriaRole.TABLE, "Period comparison")
+                .locator("tbody tr")
+                .last()
+                .locator("td"))
+        .hasText(new String[] {"+215", "+66", "+361"});
     assertThat(rows.first()).containsText("00:59");
     assertThat(rows.last()).containsText("00:00");
-    assertThat(page.locator("tbody")).not().containsText("00:16");
-    assertThat(page.locator("tbody")).not().containsText("00:17");
+    assertThat(page.locator("details tbody")).not().containsText("00:16");
+    assertThat(page.locator("details tbody")).not().containsText("00:17");
     assertThat(page.locator(".inspection")).containsText("Payment authorization");
     assertThat(session.role(AriaRole.IMG, "Requests by second and latency")).isVisible();
     assertThat(session.role(AriaRole.GROUP, "Range histogram")).containsText("≥700 ms");
-    assertThat(page.locator("thead")).containsText("<100 ms");
+    assertThat(page.locator("details thead")).containsText("<100 ms");
     page.setViewportSize(320, 780);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
@@ -76,12 +88,12 @@ class MonitorIT {
     var rate = page.locator("svg[aria-label='Requests per second']");
     session.button("Follow live").waitFor();
     var latest = latency.getAttribute("aria-valuetext");
-    assertThat(page.locator("tbody tr")).hasCount(0);
+    assertThat(page.locator("details tbody tr")).hasCount(0);
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr").first()).isVisible();
-    var ticks = page.locator("tbody th").allTextContents().reversed();
+    assertThat(page.locator("details tbody tr").first()).isVisible();
+    var ticks = page.locator("details tbody th").allTextContents().reversed();
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr")).hasCount(0);
+    assertThat(page.locator("details tbody tr")).hasCount(0);
     latency.press("Home");
     assertThat(latency)
         .hasAttribute("aria-valuetext", Pattern.compile("^" + ticks.getFirst() + ","));
@@ -130,7 +142,7 @@ class MonitorIT {
     session.button("Pause").click();
     session.button("Follow live").waitFor();
     page.locator("summary").click();
-    var rows = page.locator("tbody tr");
+    var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
     var all = rows.allInnerTexts();
     var latency = page.locator("svg[aria-label='Response time']");
@@ -176,7 +188,7 @@ class MonitorIT {
       errors += Integer.parseInt(cells[4]);
       for (int i = 0; i < bands.length; i++) {
         // The histogram runs from slow to fast. Table columns run from fast to slow.
-        bands[i] += Integer.parseInt(cells[cells.length - 1 - i]);
+        bands[i] += Integer.parseInt(cells[6 + bands.length - 1 - i]);
       }
     }
     assertThat(totals).containsText(requests + " requests · " + errors + " error");
@@ -222,11 +234,11 @@ class MonitorIT {
     assertThat(distribution).containsText("No latency estimate");
     assertThat(session.role(AriaRole.GROUP, "Range histogram")).hasCount(0);
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr")).hasCount(0);
+    assertThat(page.locator("details tbody tr")).hasCount(0);
     end.press("ArrowRight");
-    assertThat(page.locator("tbody tr")).hasCount(1);
+    assertThat(page.locator("details tbody tr")).hasCount(1);
     assertThat(session.button("Pin peak")).isVisible();
-    var p95 = page.locator("tbody tr td").nth(2).textContent();
+    var p95 = page.locator("details tbody tr td").nth(2).textContent();
     assertThat(distribution).containsText("p95 · " + p95 + " ms");
   }
 
@@ -236,7 +248,7 @@ class MonitorIT {
     session.button("Pause").click();
     session.button("Follow live").waitFor();
     page.locator("summary").click();
-    var rows = page.locator("tbody tr");
+    var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
     var latest = rows.first().innerText().split("\\s+");
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
@@ -251,7 +263,7 @@ class MonitorIT {
         .hasAttribute("aria-valuetext", Pattern.compile("<100 ms, " + latest[6] + " requests"));
     var counts = session.role(AriaRole.GROUP, "Requests at " + latest[0]).locator("dd");
     assertThat(counts.last()).hasText(latest[6]);
-    assertThat(counts.first()).hasText(latest[latest.length - 1]);
+    assertThat(counts.first()).hasText(latest[6 + counts.count() - 1]);
     heat.press("Enter");
     assertThat(page.locator(".inspection")).containsText("Pinned   /   " + latest[0]);
   }
@@ -307,8 +319,7 @@ class MonitorIT {
     var tail =
         histogram.getByRole(
             AriaRole.BUTTON,
-            new com.microsoft.playwright.Locator.GetByRoleOptions()
-                .setName(Pattern.compile("^Filter ≥700 ms,")));
+            new Locator.GetByRoleOptions().setName(Pattern.compile("^Filter ≥700 ms,")));
     var count = Integer.parseInt(tail.textContent());
     Assertions.assertThat(count).isPositive();
     result.selectOption("Timeout");
@@ -316,6 +327,11 @@ class MonitorIT {
     assertThat(tail).hasAttribute("aria-pressed", "true");
     assertThat(band).hasValue("≥700 ms");
     assertThat(totals).containsText(count + " requests · " + count + " errors");
+    var comparison = session.role(AriaRole.TABLE, "Period comparison");
+    assertThat(comparison.locator("tbody tr").nth(1).locator("td"))
+        .hasText(new String[] {"0", "0", "—"});
+    assertThat(comparison.locator("tbody tr").last().locator("td"))
+        .hasText(new String[] {"+" + count, "+" + count, "—"});
     session.button("View checkouts").click();
     var matches =
         session.role(AriaRole.TABLE, "Matching checkouts, newest second first").locator("tbody tr");
@@ -409,6 +425,87 @@ class MonitorIT {
     assertThat(session.button("Follow live")).isVisible();
   }
 
+  @BothEngines
+  void comparingTheSpikeKeepsTheRolloutAtItsTimeWhenResizingAndPanning(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var comparison = session.role(AriaRole.TABLE, "Period comparison");
+    assertThat(comparison).hasCount(0);
+    page.locator("summary").click();
+    var samples = page.locator("details tbody tr");
+    var earlier = samples.filter(new Locator.FilterOptions().setHasText("00:25"));
+    var p95 = earlier.locator("td").nth(2).textContent();
+    session.button("Compare spike").press("Enter");
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
+    assertThat(session.field("End")).hasAttribute("aria-valuetext", "00:43");
+    assertThat(comparison.locator("tbody tr").last().locator("td"))
+        .hasText(new String[] {"+215", "+66", "+361"});
+    var rollout = samples.filter(new Locator.FilterOptions().setHasText("Checkout rollout"));
+    assertThat(rollout).containsText("00:36 · Checkout rollout · Deployment log");
+    assertThat(rollout).containsText("00:25, p95 " + p95 + " ms");
+    var plot = session.role(AriaRole.SLIDER, "Response time");
+    plot.press("Home");
+    for (int i = 0; i < 3; i++) {
+      plot.press("ArrowRight");
+    }
+    assertThat(plot)
+        .hasAttribute(
+            "aria-valuetext", Pattern.compile("00:36, .*previous 00:25, .*Checkout rollout"));
+    assertThat(session.text("Previous p95 " + p95 + " ms")).isVisible();
+    checkRollout(plot, .3);
+    page.setViewportSize(360, 760);
+    checkRollout(plot, .3);
+    session.button("Earlier").click();
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:28");
+    checkRollout(plot, .8);
+    session.button("Earlier").click();
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:23");
+    assertThat(plot).not().containsText("Checkout rollout");
+    assertThat(session.role(AriaRole.IMG, "Latency overview")).containsText("Checkout rollout");
+    assertThat(comparison.locator("tbody tr").last().locator("td"))
+        .hasText(new String[] {"—", "—", "—"});
+  }
+
+  private static void checkRollout(Locator plot, double fraction) {
+    var offset =
+        plot.evaluate(
+            """
+            svg => {
+              const line = Array.from(svg.querySelectorAll("line"))
+                  .find(mark => mark.textContent.includes("Checkout rollout"));
+              const bounds = svg.getBoundingClientRect();
+              return (line.getBoundingClientRect().left - bounds.left) / bounds.width;
+            }
+            """);
+    Assertions.assertThat(((Number) offset).doubleValue())
+        .isCloseTo(fraction, Assertions.within(.002));
+  }
+
+  @BothEngines
+  void anUnreportedBaselineCannotSupplyACountOrDelta(Session session) {
+    session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var start = session.field("Start");
+    var end = session.field("End");
+    int first = 18 - second(start.getAttribute("aria-valuetext"));
+    start.fill(Integer.toString(first));
+    assertThat(end).hasAttribute("max", Integer.toString(58 - first));
+    end.fill("0");
+    assertThat(session.role(AriaRole.GROUP, "Selected interval"))
+        .containsText("2 of 2 seconds reported");
+    assertThat(session.text("0 of 2 seconds reported")).isVisible();
+    var comparison = session.role(AriaRole.TABLE, "Period comparison");
+    assertThat(comparison.locator("tbody tr").nth(1).locator("td"))
+        .hasText(new String[] {"—", "—", "—"});
+    assertThat(comparison.locator("tbody tr").last().locator("td"))
+        .hasText(new String[] {"—", "—", "—"});
+    var plot = session.role(AriaRole.SLIDER, "Response time");
+    plot.press("Home");
+    assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("previous 00:16, no report"));
+  }
+
   private static int second(String clock) {
     var parts = clock.split(":");
     return 60 * Integer.parseInt(parts[0]) + Integer.parseInt(parts[1]);
@@ -420,8 +517,8 @@ class MonitorIT {
     session.button("Pause").click();
     session.button("Follow live").waitFor();
     page.locator("summary").click();
-    assertThat(page.locator("tbody tr").first()).isVisible();
-    var third = page.locator("tbody th").allTextContents().reversed().get(2);
+    assertThat(page.locator("details tbody tr").first()).isVisible();
+    var third = page.locator("details tbody th").allTextContents().reversed().get(2);
     var plots = page.locator("svg[role=slider]");
     plots.first().focus();
     plots

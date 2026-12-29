@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser.example;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.TimeSeries;
+import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -11,6 +12,13 @@ import java.util.Random;
 /// Reproducible one-second request batches. The two missing reports in every minute are unknown,
 /// not idle periods. Reconstruct at most one minute when a hidden tab becomes visible again.
 final class ServiceFeed {
+  private static final int PEAK = 38;
+  private static final int RADIUS = 5;
+
+  static TimeWindow spike(long minuteStart) {
+    return new TimeWindow(minuteStart + PEAK - RADIUS, minuteStart + PEAK + RADIUS);
+  }
+
   private static final String PAYMENT = "Payment authorization";
   private static final String OK = "No error";
   private static final String TIMEOUT = "Timeout";
@@ -86,7 +94,7 @@ final class ServiceFeed {
 
   private Report report(long tick, int phase) {
     random.setSeed(7193L * tick + 451);
-    int surge = Math.max(0, 6 - Math.abs(phase - 38));
+    int surge = Math.max(0, RADIUS + 1 - Math.abs(phase - PEAK));
     int count = 88 + (int) (20 * Math.sin(tick * .28)) + random.nextInt(38) + 14 * surge;
     var checkouts = new ArrayList<Checkout>(count);
     int jitter = random.nextInt(65);

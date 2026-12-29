@@ -60,14 +60,15 @@ final class ServiceDistribution {
   private final TagElement heading;
   private final TagElement key;
 
-  ServiceDistribution(TimeSeries<Report> reports, int divisions) {
+  ServiceDistribution(TimeSeries<Report> reports, int divisions, ServiceTimeline timeline) {
     heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, SPLITS);
     frame =
         heat.frame(heat.window().ticks(divisions <= 2 ? 1 : 4, ServiceFeed::clock), heat.ticks());
     surface =
         frame
             .svg("Requests by second and latency", PANEL)
-            .child(heat.cells(ServiceDistribution::color).stroke(PANEL).strokeWidth(px(.35)));
+            .child(heat.cells(ServiceDistribution::color).stroke(PANEL).strokeWidth(px(.35)))
+            .child(timeline.marks(heat));
     var total = heat.total();
     heading = row().child(strong("Request latency"));
     if (total.size() > 0) {

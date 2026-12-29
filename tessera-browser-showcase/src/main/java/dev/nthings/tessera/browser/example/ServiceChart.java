@@ -7,7 +7,6 @@ import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animation;
@@ -46,6 +45,7 @@ final class ServiceChart {
   static final CssColor MINT = srgb(0x61e8c7);
   static final CssColor BLUE = srgb(0x7eb5ff);
   static final CssColor GOLD = srgb(0xffc879);
+  static final CssColor VIOLET = srgb(0xd0b2ff);
   static final CssColor RED = srgb(0xff9691);
   static final int WIDTH = 960;
   private static final Animation ENTER =
@@ -62,7 +62,15 @@ final class ServiceChart {
   private static final SeriesMetric<Report> RATE =
       new SeriesMetric<>("Traffic", GOLD, Report::requests, n -> (int) n + " req/s");
 
+  private static final SeriesMetric<Report> PRIOR_P95 =
+      new SeriesMetric<>("Previous p95", VIOLET, P95.value(), P95.format());
+  private static final SeriesMetric<Report> PRIOR_RATE =
+      new SeriesMetric<>("Previous", VIOLET, RATE.value(), RATE.format());
+
   private final TimeSeries<Report> series;
+  private final Optional<TimeSeries<Report>> previous;
+  final ServiceTimeline timeline;
+  final TagElement comparison;
   private final int divisions;
   final SeriesChart<Report> latency;
   final SeriesChart<Report> traffic;
@@ -71,14 +79,16 @@ final class ServiceChart {
   final Optional<Sample<Report>> peak;
   final TagElement totals;
 
-  ServiceChart(TimeSeries<Report> series, int divisions) {
+  ServiceChart(TimeSeries<Report> series, Optional<TimeSeries<Report>> previous, int divisions) {
+    this.previous = previous;
+    timeline = new ServiceTimeline(series.window());
     this.series = series;
     this.divisions = divisions;
     var times = series.window().ticks(divisions, ServiceFeed::clock);
     var populated = series.filter(Report::hasMatches);
     var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
     // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
-    long busiest = series.samples().stream().mapToLong(s -> s.value().requests()).max().orElse(0);
+    long busiest = Math.max(busiest(series), previous.map(ServiceChart::busiest).orElse(0L));
     int ceiling = 240;
     for (int step : new int[] {4, 10, 20, 40, 80, 120}) {
       if (busiest <= step) {
@@ -91,6 +101,7 @@ final class ServiceChart {
     latency =
         duration
             .chart("Response time", GRID, times, duration.scale().ticks(4, n -> "" + (int) n))
+            .layer(timeline.marks(duration))
             .layer(band)
             .layer(duration.band(MEDIAN, P95).fill(band.ref()))
             .line(MEDIAN, path -> path.strokeDashes(px(5), px(3)))
@@ -117,36 +128,67 @@ final class ServiceChart {
     traffic =
         volume
             .chart("Requests per second", GRID, times, volume.scale().ticks(2, n -> "" + (int) n))
+            .layer(timeline.marks(volume))
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE, path -> animate(path, 2.3));
-    distribution = new ServiceDistribution(series, divisions);
+    distribution = new ServiceDistribution(series, divisions, timeline);
     peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
-    var time = series.window();
-    totals =
-        row()
-            .role(Role.GROUP)
-            .ariaLabel("Selected interval")
-            .child(strong(clock(time.start()) + " – " + clock(time.end())))
-            .child(
-                small(
-                        series.samples().size()
-                            + " of "
-                            + (time.duration() + 1)
-                            + " seconds reported")
-                    .textColor(DIM));
-    if (!series.samples().isEmpty()) {
-      long requests = distribution.heat.total().size();
-      int errors = series.samples().stream().mapToInt(s -> s.value().failed()).sum();
-      totals.child(
-          strong(requests + " requests · " + errors + (errors == 1 ? " error" : " errors")));
+    var selected = ServicePeriod.of(series, distribution.heat.total());
+    totals = selected.totals();
+    if (previous.isPresent()) {
+      var prior = previous.orElseThrow();
+      latency.compare(prior.filter(Report::hasMatches), PRIOR_P95);
+      traffic.compare(prior, PRIOR_RATE);
+      comparison =
+          selected
+              .compare(ServicePeriod.of(prior))
+              .child(
+                  small("Dotted lines show previous p95 and traffic at the same offset.")
+                      .textColor(DIM));
+    } else {
+      comparison =
+          small(
+                  "Previous period outside the retained minute. Select a shorter or later interval to compare.")
+              .textColor(DIM);
     }
+  }
+
+  private static long busiest(TimeSeries<Report> data) {
+    return data.samples().stream().mapToLong(s -> s.value().requests()).max().orElse(0);
+  }
+
+  static String describe(Sample<Report> s) {
+    if (!s.value().hasMatches()) {
+      return clock(s.time()) + ", 0 requests, no matching latency";
+    }
+    return clock(s.time())
+        + ", p95 "
+        + s.value().p95()
+        + " ms, "
+        + s.value().requests()
+        + " requests, "
+        + s.value().failed()
+        + (s.value().failed() == 1 ? " error" : " errors");
+  }
+
+  String context(long time) {
+    String events = timeline.at(time);
+    return previous.map(prior -> ", previous " + priorReading(prior, time)).orElse("")
+        + (events.isEmpty() ? "" : ", " + events);
+  }
+
+  private String priorReading(TimeSeries<Report> prior, long time) {
+    long then = prior.window().start() + (time - series.window().start());
+    var report = prior.at(then);
+    return report.isPresent() ? describe(report.orElseThrow()) : clock(then) + ", no report";
   }
 
   static SeriesChart<Report> overview(TimeSeries<Report> data) {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 800), WIDTH, 58);
     return plot.chart(
             "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())
+        .layer(new ServiceTimeline(data.window()).marks(plot))
         .layer(plot.area(P95, 0).fill(MINT).opacity(.12))
         .line(P95);
   }
@@ -232,10 +274,15 @@ final class ServiceChart {
   }
 
   private TagElement samples() {
-    var headers = tr(th("Time"), th("Requests"), th("p50"), th("p95"), th("Errors"), th("Slowest"));
-    for (var bucket : distribution.heat.histogram()) {
-      headers.child(th(bucket.label() + " ms"));
+    var headers = tr();
+    for (String column : List.of("Time", "Requests", "p50", "p95", "Errors", "Slowest")) {
+      headers.child(th(column).px(px(6)));
     }
+    for (var bucket : distribution.heat.histogram()) {
+      headers.child(th(bucket.label() + " ms").px(px(6)));
+    }
+    previous.ifPresent(_ -> headers.child(th("Previous period").inlineSize(px(230))));
+    headers.child(th("Timeline annotations").inlineSize(px(240)));
     var body = tbody();
     for (var sample : series.samples().reversed()) {
       var data = sample.value();
@@ -250,6 +297,8 @@ final class ServiceChart {
       for (var bucket : distribution.heat.series().at(sample.time()).orElseThrow().value()) {
         row.child(td(Long.toString(bucket.count())));
       }
+      previous.ifPresent(prior -> row.child(td(priorReading(prior, sample.time()))));
+      row.child(td(timeline.at(sample.time())).ps(px(12)));
       body.child(row.key(Long.toString(sample.time())));
     }
     var grid =
@@ -258,7 +307,7 @@ final class ServiceChart {
                     thead(headers),
                     body)
                 .inlineSize(pct(100))
-                .minInlineSize(px(930))
+                .minInlineSize(px(previous.isPresent() ? 1460 : 1190))
                 .textAlign(TextAlign.END)
                 .fontSize(px(14)))
             .overflowX(Overflow.AUTO)
@@ -266,7 +315,7 @@ final class ServiceChart {
             .maxBlockSize(px(248));
     return div(
             small(
-                    "Durations are in milliseconds. A dash means no matching requests. The last columns count requests in each latency band.")
+                    "Durations are in milliseconds. A dash means no matching requests. Scroll across for earlier readings and event sources. Band counts use the selected period. Annotations describe the whole service.")
                 .textColor(DIM),
             grid)
         .grid()

@@ -33,6 +33,7 @@ import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
@@ -70,23 +71,30 @@ final class ServiceDemo {
     var demo = new ServiceDemo();
     var data = demo.view.visible();
     var latest = data.latest();
-    var chart = new ServiceChart(data, 2);
+    var chart = new ServiceChart(data, Optional.empty(), 2);
+    var spike = data.slice(ServiceFeed.spike(0));
+    var prior = data.previous(spike.window()).orElseThrow();
+    var selected = ServicePeriod.of(spike);
     return demo.panel()
         .child(demo.title("Recorded minute"))
         .child(chart.totals)
         .child(ServiceFilters.summary(data))
+        .child(chart.timeline.key())
         .child(readout(latest.orElseThrow()))
         .child(card(chart.latency, latest, demo.view.pinned(), svg -> svg))
         .child(card(chart.traffic, latest, demo.view.pinned(), svg -> svg))
         .child(chart.distribution.panel(latest, demo.view.pinned(), svg -> svg, (_, bar) -> bar))
         .child(inspection(chart.peak.orElseThrow(), "Peak p95"))
         .child(note())
+        .child(strong("Latency spike compared with the preceding 11 seconds"))
+        .child(selected.totals())
+        .child(selected.compare(ServicePeriod.of(prior)))
         .child(chart.observations(true));
   }
 
   private ServiceChart chart(TimeSeries<Report> data) {
     if (prepared == null || !prepared.matches(data, divisions)) {
-      prepared = new ServiceChart(data, divisions);
+      prepared = new ServiceChart(data, filters.previous(), divisions);
     }
     return prepared;
   }
@@ -124,7 +132,7 @@ final class ServiceDemo {
                                           svg.cursor(Cursor.POINTER),
                                           // Keep reported zeros reachable when latency has a gap.
                                           chart.traffic.plot(),
-                                          ServiceDemo::describe,
+                                          sample -> describe(sample) + chart.context(sample.time()),
                                           filters::pin)));
                   var header =
                       title(view.following() ? "Live" : "Paused")
@@ -138,6 +146,8 @@ final class ServiceDemo {
                       range(root, at),
                       filters.controls(at, action),
                       chart.totals,
+                      chart.comparison,
+                      chart.timeline.key(),
                       active.isPresent()
                           ? readout(active.orElseThrow())
                           : strong("No reports in this interval").textColor(GOLD),
@@ -153,7 +163,9 @@ final class ServiceDemo {
                                       density,
                                       svg.cursor(Cursor.POINTER),
                                       chart.distribution.heat,
-                                      ServiceDistribution::describe,
+                                      sample ->
+                                          ServiceDistribution.describe(sample)
+                                              + chart.context(sample.time()),
                                       column -> data.at(column.time()).ifPresent(filters::pin))),
                           (bucket, bar) -> filters.band(bucket, bar, action)),
                       detail(chart, action),
@@ -318,6 +330,19 @@ final class ServiceDemo {
                 view.navigate(current.centered(center, n - 1L));
               }));
     }
+    var spike = ServiceTimeline.comparableSpike(viewport.domain());
+    zoom.child(
+        action.apply(
+            control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s", false),
+            () -> {
+              var current = view.viewport();
+              if (spike.isPresent()) {
+                var range = spike.orElseThrow();
+                view.navigate(current.brush(range.start(), range.end()));
+              } else {
+                view.navigate(current.centered(current.domain().end(), 14));
+              }
+            }));
     var pan = row();
     for (int direction : new int[] {-1, 1}) {
       var next = viewport.pan(direction * 5L);
@@ -345,20 +370,6 @@ final class ServiceDemo {
         .textColor(selected ? BASE : INK)
         .on(State.HOVER, s -> s.bg(selected ? INK : GRID))
         .on(Media.FORCED_COLORS, s -> s.underline());
-  }
-
-  private static String describe(Sample<Report> s) {
-    if (!s.value().hasMatches()) {
-      return clock(s.time()) + ", 0 requests, no matching latency";
-    }
-    return clock(s.time())
-        + ", p95 "
-        + s.value().p95()
-        + " ms, "
-        + s.value().requests()
-        + " requests, "
-        + s.value().failed()
-        + (s.value().failed() == 1 ? " error" : " errors");
   }
 
   private static TagElement readout(Sample<Report> active) {
@@ -409,7 +420,7 @@ final class ServiceDemo {
   private static TagElement note() {
     return small(
             text(
-                "Traffic gaps mark missing reports. Latency also skips seconds without matches. The dashed line is the median. The band extends to "),
+                "Traffic gaps mark missing reports. Latency also skips seconds without matches. The dashed line is the median. The area above the median extends to "),
             span("p95")
                 .underline()
                 .tabIndex(0)

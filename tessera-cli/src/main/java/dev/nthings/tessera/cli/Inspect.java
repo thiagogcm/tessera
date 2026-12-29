@@ -9,8 +9,14 @@ import org.aesh.command.option.OptionList;
 
 @CommandDefinition(
     name = "inspect",
-    description = "Inspect accessibility, layout or computed CSS in a local browser")
-@Reference.Effects({"listen-loopback", "launch-browser", "execute-page-scripts"})
+    description =
+        "Inspect keyboard focus, accessibility, layout or computed CSS in a local browser")
+@Reference.Effects({
+  "listen-loopback",
+  "launch-browser",
+  "execute-page-scripts",
+  "send-keys-with-press"
+})
 public final class Inspect extends ProjectCommands {
   @Argument(required = true, description = "Site route")
   private String route = "";
@@ -38,6 +44,16 @@ public final class Inspect extends ProjectCommands {
       description = "CSS property or token")
   private String property = "";
 
+  @Option(name = "from", description = "Focus one CSS match before the first --press")
+  private String from = "";
+
+  @OptionList(
+      name = "press",
+      valueSeparator = OptionList.NO_SEPARATOR,
+      description =
+          "Send a key and report focus. Repeat in order, for example Tab, Shift+Tab, Enter or Escape")
+  private List<String> keys = new ArrayList<>();
+
   @OptionList(
       name = "width",
       defaultValue = "1440",
@@ -58,12 +74,30 @@ public final class Inspect extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    if (!accessibility && (selector.isBlank() || (!layout && property.isBlank()))) {
-      return Reply.usage("Use --accessibility, or specify --selector with --layout or --property.");
+    if (!from.isBlank() && keys.isEmpty()) {
+      return Reply.usage("Use --from with at least one --press.");
     }
-    var mode =
-        accessibility ? Inspection.ACCESSIBILITY : layout ? Inspection.LAYOUT : Inspection.PROPERTY;
-    String target = selector.isBlank() ? "body" : selector;
+    if (keys.stream().anyMatch(String::isBlank)) {
+      return Reply.usage("Specify one key per --press. Use Space for the space bar.");
+    }
+    Inspection mode;
+    if (accessibility) {
+      mode = Inspection.ACCESSIBILITY;
+    } else if (layout || !property.isBlank()) {
+      mode = layout ? Inspection.LAYOUT : Inspection.PROPERTY;
+      if (selector.isBlank()) {
+        return Reply.usage("Use --selector for layout or computed CSS.");
+      }
+    } else if (!keys.isEmpty()) {
+      mode = Inspection.KEYBOARD;
+      if (!selector.isBlank() || !"rest".equals(state)) {
+        return Reply.usage(
+            "Use --from to set initial focus. For a final --selector or --state add --accessibility, --layout or --property.");
+      }
+    } else {
+      return Reply.usage("Choose --press, --accessibility, --layout or --property.");
+    }
+    String target = accessibility && selector.isBlank() ? "body" : selector;
     if (!Browsers.ENGINES.contains(engine) || !List.of("rest", "hover", "focus").contains(state)) {
       return Reply.usage("Choose chromium or firefox and one of rest, hover or focus.");
     }
@@ -71,6 +105,16 @@ public final class Inspect extends ProjectCommands {
       return Reply.usage("Specify a positive number of pixels for each --width.");
     }
     return site.invoke(
-        new Measure(route, target, mode, property, List.copyOf(widths), engine, state, ready));
+        new Measure(
+            route,
+            target,
+            mode,
+            property,
+            List.copyOf(widths),
+            engine,
+            state,
+            ready,
+            from,
+            List.copyOf(keys)));
   }
 }

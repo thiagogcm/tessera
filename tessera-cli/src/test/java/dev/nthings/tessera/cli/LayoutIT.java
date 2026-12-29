@@ -40,7 +40,9 @@ class LayoutIT {
             List.of(390, 1024),
             engine,
             "rest",
-            "");
+            "",
+            "",
+            List.of());
     var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
@@ -84,7 +86,9 @@ class LayoutIT {
             List.of(390),
             engine,
             "rest",
-            "");
+            "",
+            "",
+            List.of());
     var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =

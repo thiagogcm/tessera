@@ -179,6 +179,36 @@ data because visible text and form values can appear in the snapshot.
 Use these observations to check labels and content in context. A snapshot cannot
 establish WCAG conformance or predict what a particular screen reader will speak.
 
+## Follow the keyboard through a page
+
+```sh
+tessera inspect /forms/ --press Tab --press Tab --press Shift+Tab
+tessera --json inspect /overlays/ --from '#modal button[command="show-modal"]' \
+  --press Enter --press Escape --engine firefox
+tessera --json inspect /monitor/ --target web --reuse --ready 'svg[role=slider]' \
+  --from summary --press Enter --press Tab --press Tab --press ArrowDown --press Enter \
+  --accessibility --selector 'dialog:modal' --width 390 --width 1440
+```
+
+Each width starts with a fresh context. Use `--ready` to wait for a live view.
+Without `--from`, the first key starts wherever the page left focus. Use `--from`
+to focus one CSS match explicitly. It can reach a control outside the normal tab
+order, so omit it to test whether a reader can tab to the control.
+
+Repeat `--press` in order using Playwright key names. `data.viewports[].steps`
+records the starting focus with a null key followed by one entry per keystroke.
+A null `focus` means no page control held focus. Read `accessibility.tree` for the
+focused control's label and role. The trace includes one level of children. Use an
+explicit accessibility snapshot for the full tree. `focus` also reports modal containment, slider
+value text, active descendant IDs, native disclosure state and whether the
+control matches `:focus-visible`. Check the actual outline separately.
+
+Use keys on their own or combine them with a final `--accessibility`, `--layout`
+or `--property` measurement. The final `--selector` and `--state` apply **after**
+the keys. A dialog can open outside its trigger's subtree. Each step lets the
+browser paint before sampling. Network requests may still be pending. Keys can
+activate links and submit forms, so choose test data and trusted projects.
+
 ## Inspect layout and computed CSS
 
 The Maven package includes a separate `browser/` directory for Playwright. The small CLI ZIP omits it. Extract the matching browser tools ZIP from the [installation steps](#install) or the `tessera-browsers` CI artifact into `browser/` next to `bin/`. Only `browsers install` downloads browser executables. Specify an engine to install just that one or omit it for both. Add `--with-deps` only when you also intend to install OS packages.

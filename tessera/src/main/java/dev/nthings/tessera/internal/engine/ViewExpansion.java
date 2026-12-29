@@ -376,16 +376,18 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       }
     }
 
-    var classes = new ArrayList<String>();
-    element.groups.forEach(group -> classes.add(group.className()));
-    var styleClass = styles.registerElement(style, location, themesAt(location));
-    if (styleClass != null) {
-      classes.add(styleClass);
+    var classes = styles.registerElement(style, location, themesAt(location));
+    if (!element.groups.isEmpty()) {
+      var names = new ArrayList<String>();
+      element.groups.forEach(group -> names.add(group.className()));
+      if (classes != null) {
+        names.add(classes);
+      }
+      classes = String.join(" ", names);
     }
-    if (!classes.isEmpty()) {
+    if (classes != null) {
       var existing = attrs.get("class");
-      var joined = String.join(" ", classes);
-      attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + joined : joined);
+      attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + classes : classes);
     }
 
     ViewNode.Tag<M> companion = null;
@@ -406,7 +408,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                     ? location
                     : null);
     var children = children(element.children, childContext, this::expandPortable);
-    children.addAll(extra.apply(childContext));
+    var additional = extra.apply(childContext);
+    if (!additional.isEmpty()) {
+      children.addAll(additional);
+    }
     var node =
         new ViewNode.Tag<>(
             tagName,

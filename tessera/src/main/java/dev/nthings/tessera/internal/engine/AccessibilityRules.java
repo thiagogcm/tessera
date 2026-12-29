@@ -158,7 +158,11 @@ final class AccessibilityRules {
         case LinkedNode.Group<?> group -> visit(group.children(), context);
         case Tag<?> tag -> {
           checkTag(tag, context);
-          visit(tag.children(), context.within(tag));
+          var children = tag.children();
+          if (!children.isEmpty()
+              && !(children.size() == 1 && children.getFirst() instanceof Text<?>)) {
+            visit(children, context.within(tag));
+          }
         }
       }
     }

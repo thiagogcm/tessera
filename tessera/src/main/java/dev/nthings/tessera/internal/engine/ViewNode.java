@@ -54,10 +54,11 @@ public sealed interface ViewNode<M>
       @Nullable Tag<M> companion)
       implements ViewNode<M> {
     public Tag {
-      attributes = Collections.unmodifiableMap(attributes);
-      references = Collections.unmodifiableMap(references);
+      attributes = attributes.isEmpty() ? Map.of() : Collections.unmodifiableMap(attributes);
+      references = references.isEmpty() ? Map.of() : Collections.unmodifiableMap(references);
       children = Collections.unmodifiableList(children);
-      liveProperties = Collections.unmodifiableMap(liveProperties);
+      liveProperties =
+          liveProperties.isEmpty() ? Map.of() : Collections.unmodifiableMap(liveProperties);
     }
 
     Tag<M> withAttributes(Map<String, String> attributes) {

@@ -95,7 +95,7 @@ public final class Serve extends ProjectCommands {
 
   private static CompiledSite build(ProjectRun site) {
     try {
-      var path = Files.createTempFile("tessera-preview-", ".json");
+      var path = Files.createTempFile("tessera-preview-", ".bin");
       try {
         var reply = site.invoke(new Snapshot(path.toString()));
         if (reply.exit() != 0) {

@@ -1,57 +1,96 @@
 package dev.nthings.tessera.cli;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.InstanceCreator;
-import com.google.gson.TypeAdapter;
-import com.google.gson.stream.JsonReader;
-import com.google.gson.stream.JsonWriter;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.site.CompiledSite;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Base64;
 import java.util.LinkedHashMap;
-import java.util.SequencedMap;
+import java.util.List;
+import java.util.Map;
 
-/// Transfer only compiled output from the short-lived site JVM, including redirects, headers and
-/// binary resources. The preview process never loads application classes.
-final class PreviewSnapshot {
-  private PreviewSnapshot() {}
+/// Only the manifest uses JSON. The worker appends the stylesheet, documents and assets in manifest
+/// order as length-prefixed bytes. Site URLs never become local filenames.
+record PreviewSnapshot(
+    List<String> routes,
+    List<Resource> assets,
+    Map<String, Map<String, String>> headers,
+    Map<String, String> siteHeaders,
+    Map<String, String> redirects) {
 
-  private static final Gson CODEC =
-      new GsonBuilder()
-          .registerTypeAdapter(
-              SequencedMap.class, (InstanceCreator<SequencedMap<?, ?>>) _ -> new LinkedHashMap<>())
-          .registerTypeAdapter(byte[].class, new Binary())
-          .disableHtmlEscaping()
-          .create();
-
-  private static final class Binary extends TypeAdapter<byte[]> {
-    @Override
-    public void write(JsonWriter out, byte[] data) throws IOException {
-      out.value(Base64.getEncoder().encodeToString(data));
-    }
-
-    @Override
-    public byte[] read(JsonReader in) throws IOException {
-      return Base64.getDecoder().decode(in.nextString());
-    }
-  }
+  private record Resource(String path, String type) {}
 
   static Reply write(Path destination, CompiledSite site) {
-    try (var writer = Files.newBufferedWriter(destination)) {
-      CODEC.toJson(site, writer);
+    var resources =
+        site.assets().entrySet().stream()
+            .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
+            .toList();
+    var manifest =
+        new PreviewSnapshot(
+            List.copyOf(site.pages().keySet()),
+            resources,
+            site.headers(),
+            site.siteHeaders(),
+            site.redirects());
+    try (var out =
+        new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
+      write(out, Catalog.JSON.toJson(manifest).getBytes(UTF_8));
+      write(out, site.css().getBytes(UTF_8));
+      for (var html : site.pages().values()) {
+        write(out, html.getBytes(UTF_8));
+      }
+      for (var asset : site.assets().values()) {
+        write(out, asset.content());
+      }
       return Reply.text("Snapshot compiled");
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
   }
 
+  private static void write(DataOutputStream out, byte[] bytes) throws IOException {
+    out.writeInt(bytes.length);
+    out.write(bytes);
+  }
+
   static CompiledSite read(Path source) throws IOException {
-    try (var reader = Files.newBufferedReader(source)) {
-      return CODEC.fromJson(reader, CompiledSite.class);
+    try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
+      var manifest = Catalog.JSON.fromJson(new String(read(in), UTF_8), PreviewSnapshot.class);
+      var css = new String(read(in), UTF_8);
+      var pages = new LinkedHashMap<String, String>();
+      for (var route : manifest.routes()) {
+        pages.put(route, new String(read(in), UTF_8));
+      }
+      var assets = new LinkedHashMap<String, Asset>();
+      for (var resource : manifest.assets()) {
+        var asset = new Asset(OutputPath.of(resource.path()), resource.type(), read(in));
+        assets.put(resource.path(), asset);
+      }
+      return new CompiledSite(
+          pages,
+          css,
+          assets,
+          manifest.headers(),
+          new LinkedHashMap<>(manifest.siteHeaders()),
+          manifest.redirects());
     }
+  }
+
+  private static byte[] read(DataInputStream in) throws IOException {
+    int length = in.readInt();
+    var bytes = in.readNBytes(length);
+    if (bytes.length != length) {
+      throw new EOFException("Incomplete preview snapshot");
+    }
+    return bytes;
   }
 }

@@ -158,6 +158,25 @@ class DiscoveryIT {
         .isEqualTo("project.missing");
   }
 
+  @Test
+  void layoutRetryDoesNotLeaveAPortableCssTokenAsAnExtraRoute() throws Exception {
+    var error =
+        run(
+                2,
+                "inspect",
+                "/forms/",
+                "--selector",
+                "main",
+                "--layout",
+                "--property",
+                "--control-font-size")
+            .getAsJsonObject("error");
+    var retry = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    var result = invoke(3, retry.asList().stream().map(JsonElement::getAsString).toList());
+    assertThat(result.getAsJsonObject("error").get("code").getAsString())
+        .isEqualTo("project.missing");
+  }
+
   private JsonObject follow(JsonArray argv) throws Exception {
     return invoke(0, argv.asList().stream().map(JsonElement::getAsString).toList());
   }

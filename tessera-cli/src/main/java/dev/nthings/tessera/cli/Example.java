@@ -18,18 +18,21 @@ record Example(String example, String type, String words, String guidance) {
           new Example(
               "Monitor",
               "RollingSeries",
-              "monitor live dashboard streaming stream rolling series cadence regular cursor crosshair keyboard accessible seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
-              "Create a SeriesView with data.regular(step).view(). Use 1000 for one-second"
-                  + " reports timestamped in milliseconds. Share a TimeCursor across plots."
+              "monitor live dashboard streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
+              "Use LiveSeries(step, source) for a rolling display. Place live.watch on a"
+                  + " visible panel and bind live::toggle to pause or resume. Use 1000 for"
+                  + " one-second reports timestamped in milliseconds. Share live.cursor() across plots."
                   + " TimeCursor.seek(time) sets the keyboard target in the series time units"
-                  + " without moving focus or pinning. Use cursor.link for an anchored tooltip."
+                  + " without moving focus or pinning. Use cursor.link for an anchored tooltip"
+                  + " and cursor.rows for a table with a single tab stop."
                   + " Pass view.visible() to TimeHeatmap for counts and a range histogram."),
           new Example(
               "Comparison",
               "SeriesChart",
-              "comparison comparisons compare periods period previous baseline delta changes align series chart charts annotate annotations annotation event events anomaly",
+              "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",
               "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
-                  + " durations and preserves gaps. TimePlot.annotation clips points and spans."),
+                  + " durations. Use current.align(previous) to reach reports from either period"
+                  + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
               "Checkouts",
               "CrossFilter",

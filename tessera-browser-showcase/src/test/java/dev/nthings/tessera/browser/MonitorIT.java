@@ -39,13 +39,23 @@ class MonitorIT {
     session.button("Compare spike").click();
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
-    var counts = session.role(AriaRole.GROUP, "Requests at 00:43");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    latency.press("Home");
+    latency.press("ArrowRight");
+    var counts = session.role(AriaRole.GROUP, "Requests at 00:34");
+    assertThat(counts).isVisible();
     for (int width : new int[] {280, 390}) {
       page.setViewportSize(width, 810);
       if (width == 390) {
         heat.evaluate(
             "svg => svg.parentElement.parentElement.lastElementChild.style.fontSize = '17px'");
       }
+      var duration = Objects.requireNonNull(latency.boundingBox());
+      var volume = Objects.requireNonNull(traffic.boundingBox());
+      Assertions.assertThat(Math.abs(duration.x - volume.x)).isLessThan(1);
+      Assertions.assertThat(Math.abs(duration.width - volume.width)).isLessThan(1);
+      assertThat(traffic).hasAttribute("aria-valuetext", Pattern.compile("^00:34"));
       var plot = Objects.requireNonNull(heat.boundingBox());
       Assertions.assertThat(Objects.requireNonNull(counts.boundingBox()).y)
           .isGreaterThanOrEqualTo(plot.y + plot.height);
@@ -193,6 +203,31 @@ class MonitorIT {
   }
 
   @BothEngines
+  void rowKeysFollowVisibleReportsAcrossGapsAndReturnToTheChart(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    page.locator("summary").press("Enter");
+    var times = page.locator("details tbody th button");
+    assertThat(times).hasCount(58);
+    var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    var beforeGap = times.filter(new Locator.FilterOptions().setHasText("00:15"));
+    beforeGap.focus();
+    page.keyboard().press("ArrowUp");
+    assertThat(times.filter(new Locator.FilterOptions().setHasText("00:18"))).isFocused();
+    assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^00:18,"));
+    page.keyboard().press("ArrowDown");
+    assertThat(beforeGap).isFocused();
+    page.keyboard().press("End");
+    assertThat(times.last()).isFocused();
+    page.keyboard().press("Home");
+    assertThat(times.first()).isFocused();
+    beforeGap.focus();
+    plot.press("ArrowRight");
+    assertThat(plot).hasAttribute("aria-valuetext", Pattern.compile("^00:18,"));
+  }
+
+  @BothEngines
   void theSampleTableCanSetBothRangeEndsAndFollowARequestIntoTheFilteredList(Session session) {
     var page = session.open("/monitor/");
     session.button("Compare spike").press("Enter");
@@ -321,6 +356,56 @@ class MonitorIT {
     page.setViewportSize(320, 780);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
+  }
+
+  @BothEngines
+  void readingFromTheOldestSampleSurvivesNewReportsUntilFollowLive(Session session) {
+    var page = session.page();
+    page.clock().install();
+    session.open("/monitor/");
+    var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    plot.press("Home");
+    page.clock().runFor(3500);
+    // Even if both missing seconds are at the beginning, the first report is within two ticks.
+    assertThat(plot).hasAttribute("aria-valuenow", Pattern.compile("^[012]$"));
+    var first = plot.getAttribute("aria-valuetext");
+    plot.press("ArrowRight");
+    assertThat(plot).not().hasAttribute("aria-valuetext", first);
+    var next = plot.getAttribute("aria-valuetext").split(",")[0];
+    page.clock().runFor(3500);
+    plot.press("Enter");
+    assertThat(page.locator(".inspection")).containsText("Pinned   /   " + next);
+    session.button("Follow live").click();
+    assertThat(page.locator(".inspection")).containsText("outside retained history");
+  }
+
+  @BothEngines
+  void holdingTheBrushFreezesTheDomainAndCancelCatchesUpWithoutMovingThePin(Session session) {
+    var page = session.page();
+    page.clock().install();
+    session.open("/monitor/");
+    session.button("Pin peak").click();
+    session.button("Follow live").click();
+    session.button("Pause").waitFor();
+    var pin = page.locator(".inspection");
+    assertThat(pin).containsText("Pinned");
+    var reading = pin.textContent().split("/", 2)[1];
+    var ruler = page.locator("svg[aria-label='Latency overview']");
+    ruler.scrollIntoViewIfNeeded();
+    var box = ruler.boundingBox();
+    page.mouse().move(box.x + box.width * .7, box.y + 10);
+    page.mouse().down();
+    page.mouse().move(box.x + box.width * .3, box.y + 10);
+    var end = session.field("End");
+    var held = end.getAttribute("aria-valuetext");
+    page.clock().runFor(3000);
+    assertThat(end).hasAttribute("aria-valuetext", held);
+    page.keyboard().press("Escape");
+    page.mouse().up();
+    page.clock().runFor(1500);
+    assertThat(end).not().hasAttribute("aria-valuetext", held);
+    assertThat(pin).containsText(reading);
+    assertThat(session.button("Pause")).isVisible();
   }
 
   @BothEngines
@@ -477,9 +562,22 @@ class MonitorIT {
     assertThat(distribution).containsText("No latency estimate");
     assertThat(session.role(AriaRole.GROUP, "Range histogram")).hasCount(0);
     page.locator("summary").click();
-    assertThat(page.locator("details tbody tr")).hasCount(0);
+    var rows = page.locator("details tbody tr");
+    assertThat(rows).hasCount(2);
+    var traffic = session.role(AriaRole.SLIDER, "Requests per second");
+    traffic.press("Home");
+    assertThat(traffic)
+        .hasAttribute("aria-valuetext", Pattern.compile("^00:16, no report, previous 00:14,"));
+    assertThat(rows.last()).containsText("No report");
+    assertThat(rows.last()).containsText("00:14");
+    rows.last().locator("button").press("Enter");
+    var earlier = session.role(AriaRole.DIALOG, "Checkout details");
+    assertThat(earlier).containsText("00:14");
+    page.keyboard().press("Escape");
+    assertThat(rows.last().locator("button")).isFocused();
     end.press("ArrowRight");
-    assertThat(page.locator("details tbody tr")).hasCount(1);
+    assertThat(rows).hasCount(3);
+    assertThat(totals).containsText("1 of 3 seconds reported");
     assertThat(session.button("Pin peak")).isVisible();
     var p95 = page.locator("details tbody tr td").nth(2).textContent();
     assertThat(distribution).containsText("p95 · " + p95 + " ms");

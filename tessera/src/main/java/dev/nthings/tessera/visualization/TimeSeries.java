@@ -1,5 +1,6 @@
 package dev.nthings.tessera.visualization;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -108,6 +109,46 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
       end++;
     }
     return new TimeSeries<>(range, samples.subList(lowerBound(range.start()), end));
+  }
+
+  /// The reports at a common offset, each with its original timestamp. At least one is present.
+  public record Aligned<T>(Optional<Sample<T>> current, Optional<Sample<T>> reference) {
+    public Aligned {
+      if (current.isEmpty() && reference.isEmpty()) {
+        throw new IllegalArgumentException("A comparison needs at least one report");
+      }
+    }
+  }
+
+  /// One row per observed offset in either period, for a linked cursor or table. Use the returned
+  /// sample's time for navigation and the nested reports for readings or drill-down. A reference
+  /// outside retention contributes no observations. Summarize the periods separately.
+  public TimeSeries<Aligned<T>> align(Optional<SeriesReference<T>> reference) {
+    if (reference.isPresent() && !reference.orElseThrow().window().equals(window)) {
+      throw new IllegalArgumentException("Align the reference with the displayed window");
+    }
+    var earlier = reference.map(SeriesReference::source);
+    var baseline = earlier.map(TimeSeries::samples).orElse(List.of());
+    long origin = earlier.map(s -> s.window().start()).orElse(0L);
+    var rows = new ArrayList<Sample<Aligned<T>>>(Math.max(samples.size(), baseline.size()));
+    int i = 0;
+    int j = 0;
+    // Compare offsets, never the distance between epochs. Even Long.MAX_VALUE can be a tick.
+    while (i < samples.size() || j < baseline.size()) {
+      long current = i < samples.size() ? samples.get(i).time() - window.start() : Long.MAX_VALUE;
+      long previous = j < baseline.size() ? baseline.get(j).time() - origin : Long.MAX_VALUE;
+      var at = Math.min(current, previous);
+      var pair =
+          new Aligned<T>(
+              i < samples.size() && current == at
+                  ? Optional.of(samples.get(i++))
+                  : Optional.empty(),
+              j < baseline.size() && previous == at
+                  ? Optional.of(baseline.get(j++))
+                  : Optional.empty());
+      rows.add(new Sample<>(window.start() + at, pair));
+    }
+    return new TimeSeries<>(window, rows);
   }
 
   /// Declare the spacing of regular reports. Absent samples remain gaps.

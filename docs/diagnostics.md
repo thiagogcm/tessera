@@ -217,7 +217,7 @@ A local change to `--font-size-sm` alone leaves an inherited alias computed on t
 
 ### Compare live styles across widths
 
-Set up the [optional browser tools](cli.md#inspect-computed-css), then install the test browsers with `tessera browsers install`. Select exactly one element and a property.
+Set up the [optional browser tools](cli.md#inspect-layout-and-computed-css), then install the test browsers with `tessera browsers install`. Select exactly one element and a property.
 
 ```sh
 tessera inspect /navigation/ --selector '[role="tab"][aria-selected="true"]' --property font-weight

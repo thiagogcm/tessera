@@ -23,6 +23,12 @@ record Example(String example, String type, String words, String guidance) {
                   + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
                   + " See ServiceDemo for synchronized charts and a static table."),
           new Example(
+              "Checkouts",
+              "CrossFilter",
+              "checkouts crossfilter cross filtering filter filters facet facets service error category latency bucket matching requests",
+              "Classify each checkout once per facet. Apply the same CrossFilter to every"
+                  + " reported second. Use counts for alternatives under the other facets."),
+          new Example(
               "Waterfall",
               "TimeWindow",
               "waterfall interval timeline visualization chart axis scales ticks",

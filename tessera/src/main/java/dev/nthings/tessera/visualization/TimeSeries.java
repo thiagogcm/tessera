@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /// An ordered snapshot in integer time units. Choose one tick per bucket for regular data or give
 /// [SeriesPlot] a maximum gap in those units for irregular observations. Absent ticks are gaps. A
@@ -87,6 +88,13 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
     return new TimeSeries<>(
         window,
         samples.stream().map(s -> new Sample<>(s.time(), projection.apply(s.value()))).toList());
+  }
+
+  /// Retain matching ticks on the original axis. For example, omit ticks with undefined percentiles
+  /// from a latency plot while keeping their zero counts in the traffic series.
+  public TimeSeries<T> filter(Predicate<? super T> keep) {
+    var retained = samples.stream().filter(s -> keep.test(s.value())).toList();
+    return retained.size() == samples.size() ? this : new TimeSeries<>(window, retained);
   }
 
   /// Keep the requested axis limits, including gaps at either end.

@@ -28,7 +28,7 @@ class Api {
     }
 
     void show() throws IOException {
-      var group = example.equals("Counter") ? "live" : "static";
+      var group = example.equals("Counter") || example.equals("Brush") ? "live" : "static";
       var source = Path.of("examples", group, "example", example + ".java");
       System.out.println(guidance);
       System.out.println(source + "  |  " + command());
@@ -40,9 +40,15 @@ class Api {
   private static final List<Task> TASKS =
       List.of(
           new Task(
+              "Brush",
+              "TimeBrush",
+              "brush brushing linked selection zoom pan picking svg viewport drag",
+              "Keep the full plot stable. Update the time window on release or with a native"
+                  + " slider. See BuildDemo for linked views, history and filtering."),
+          new Task(
               "Waterfall",
               "TimeWindow",
-              "waterfall interval timeline visualization chart",
+              "waterfall interval timeline visualization chart axis scales ticks",
               "Use stable interval keys and a shared TimeWindow for bars and picking. See"
                   + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
           new Task(

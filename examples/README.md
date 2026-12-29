@@ -19,7 +19,7 @@ Run these commands from the repository root with JDK 25, Bash and Just. Each exa
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `just check-example crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `just check-example capture`  |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `just check-example waterfall` |
-
+| Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `just check-example brush`     |
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `just check-example metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `just check-example notice`   |
 | Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `just check-example counter`  |
@@ -72,5 +72,7 @@ For the last check, open the generated `target/inspect-example.html` and switch 
 `just check-example` runs all static examples against packaged jars without the browser backend. It also verifies that [invalid calls](rejected/Rejected.java) fail at the marked lines for the expected types. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled.
 
 `just check-example counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
+
+`just check-example brush` checks the gesture example's portable geometry and live range bindings. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
 
 For a complete two-page site, see [Getting started](../docs/getting-started.md).

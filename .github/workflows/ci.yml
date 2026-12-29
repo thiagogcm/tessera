@@ -83,7 +83,7 @@ jobs:
             jq -e '[.data.blocks[] | select(.key == ":root") | .rules[].declarations[]]
               | any(.property == "--control-font-size" and .value == "var(--font-size-sm)")
                 and any(.property == "--font-size-sm" and .value == "0.875rem")'
-          "$cli" --json styles /navigation/ --property font-weight --overrides |
+          "$cli" --json styles /navigation/ --reuse --property font-weight --overrides |
             jq -e 'any(.data.blocks[].rules[].declarations[];
               .source.file == "ShowcaseTabs.java" and .property == "font-weight"
               and .value == "700" and any(.replaced[]; .value == "600"))'
@@ -92,7 +92,7 @@ jobs:
         run: |
           cli=tessera-cli/target/tessera/bin/tessera
           for engine in chromium firefox; do
-            "$cli" --json inspect /navigation/ --selector '[role=tab][aria-selected=true]' \
+            "$cli" --json inspect /navigation/ --reuse --selector '[role=tab][aria-selected=true]' \
               --property font-weight --width 390 --width 1440 --engine "$engine" --state focus |
               jq -e '(.data.viewports | map(.width) == [390, 1440]) and
                 all(.data.viewports[]; .report.computed == "700" and
@@ -102,7 +102,7 @@ jobs:
 
       - name: Build Showcase and Consumer Guide
         run: |
-          tessera-cli/target/tessera/bin/tessera build
+          tessera-cli/target/tessera/bin/tessera build --reuse
           tessera-cli/target/tessera/bin/tessera guide
 
       - name: Read the installed preview URL and fetch a tracked page

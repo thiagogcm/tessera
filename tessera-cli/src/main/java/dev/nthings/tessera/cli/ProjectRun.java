@@ -11,11 +11,28 @@ import java.util.Properties;
 
 /// Project commands explicitly opt into Maven and application code. The child processes never write
 /// to the CLI's result stream.
-record ProjectRun(Path root, Path module, String site, boolean resolve) {
-  private static final String CLASSPATH = "target/tessera-runtime.path";
+record ProjectRun(
+    Path root,
+    Path module,
+    String site,
+    String target,
+    String profile,
+    boolean resolve,
+    boolean reuse) {
+  private static boolean validName(String name) {
+    return name.isEmpty() || name.matches("[A-Za-z0-9][A-Za-z0-9_-]*");
+  }
 
-  static Reply open(Path selected, boolean resolve, ProjectCommands command)
+  private String classpathFile() {
+    return "target/tessera-runtime" + (target.isEmpty() ? "" : "-" + target) + ".path";
+  }
+
+  static Reply open(
+      Path selected, String target, boolean resolve, boolean reuse, ProjectCommands command)
       throws InterruptedException {
+    if (!validName(target)) {
+      return Reply.usage("Use a target name such as web.");
+    }
     if (!Files.isRegularFile(selected.resolve("tessera.properties"))) {
       return Reply.fail(
           3,
@@ -29,8 +46,18 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
       try (var reader = Files.newBufferedReader(root.resolve("tessera.properties"))) {
         config.load(reader);
       }
-      var site = config.getProperty("site", "").strip();
-      var module = config.getProperty("module", ".").strip();
+      String prefix = target.isEmpty() ? "" : target + ".";
+      if (!target.isEmpty() && !config.containsKey(prefix + "site")) {
+        return Reply.fail(
+            3, "project.target", "No " + prefix + "site in tessera.properties.", List.of());
+      }
+      var site = config.getProperty(prefix + "site", "").strip();
+      var module = config.getProperty(prefix + "module", ".").strip();
+      var profile = config.getProperty(prefix + "profile", "").strip();
+      if (!validName(profile)) {
+        return Reply.fail(
+            4, "project.config", "Set " + prefix + "profile to a single Maven profile.", List.of());
+      }
       var folder = root.resolve(module).normalize();
       if (!javax.lang.model.SourceVersion.isName(site)
           || !Files.isRegularFile(root.resolve("pom.xml"))
@@ -42,7 +69,7 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
             "Set site to a SiteProject class and module to its Maven directory.",
             List.of());
       }
-      return command.execute(new ProjectRun(root, folder, site, resolve));
+      return command.execute(new ProjectRun(root, folder, site, target, profile, resolve, reuse));
     } catch (IOException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
     }
@@ -59,12 +86,23 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
       var work = Files.createTempDirectory("tessera-project-");
       try {
         var log = work.resolve("build.log");
-        var failure = ChildProcess.run(maven(), root, log, 300);
-        if (!failure.isEmpty()) {
-          return Reply.fail(4, "project.build", failure, List.of());
-        }
         var classes = module.resolve("target/classes");
-        var dependencies = Files.readString(module.resolve(CLASSPATH)).strip();
+        var classpath = module.resolve(classpathFile());
+        if (!reuse) {
+          Files.deleteIfExists(classpath);
+          var failure = ChildProcess.run(maven(), root, log, 1200);
+          if (!failure.isEmpty()) {
+            return Reply.fail(4, "project.build", failure, List.of());
+          }
+        }
+        if (!Files.isDirectory(classes) || !Files.isRegularFile(classpath)) {
+          return Reply.fail(
+              4,
+              "project.unbuilt",
+              "Run the project command without --reuse to prepare its classes and dependencies.",
+              List.of(routes(root, target)));
+        }
+        var dependencies = Files.readString(classpath).strip();
         String path =
             lib.resolve("*")
                 + File.pathSeparator
@@ -82,8 +120,9 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
                 site,
                 request.getClass().getSimpleName(),
                 Catalog.JSON.toJson(request),
-                result.toString());
-        failure = ChildProcess.run(cmd, root, log, 300);
+                result.toString(),
+                target);
+        var failure = ChildProcess.run(cmd, root, log, 300);
         if (!failure.isEmpty()) {
           return Reply.fail(4, "project.worker", failure, List.of());
         }
@@ -101,6 +140,12 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
     }
   }
 
+  static List<String> routes(Path root, String target) {
+    return target.isEmpty()
+        ? Reply.command("routes", "--project", root.toString())
+        : Reply.command("routes", "--project", root.toString(), "--target", target);
+  }
+
   private List<String> maven() {
     boolean windows = System.getProperty("os.name").startsWith("Windows");
     var wrapper = root.resolve(windows ? "mvnw.cmd" : "mvnw");
@@ -110,6 +155,9 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
     if (!resolve) {
       command.add("--offline");
     }
+    if (!profile.isEmpty()) {
+      command.add("-P" + profile);
+    }
     if (!root.equals(module)) {
       command.addAll(List.of("-pl", "./" + root.relativize(module), "-am"));
     }
@@ -118,7 +166,7 @@ record ProjectRun(Path root, Path module, String site, boolean resolve) {
             "package",
             "org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath",
             "-DincludeScope=runtime",
-            "-Dmdep.outputFile=" + CLASSPATH));
+            "-Dmdep.outputFile=" + classpathFile()));
     return command;
   }
 }

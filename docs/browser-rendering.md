@@ -6,6 +6,10 @@ A browser root renders `LiveContent`: portable `IntoElement` content plus live h
 
 Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
+## Preview and inspect the Web Image showcase
+
+From the repository root, run `tessera build --target web --resolve --output target/web`. Start a loopback preview with `tessera serve --target web --reuse` and visit `/monitor/` and `/monitor/static/`. For a fresh build after edits, omit `--reuse`. See [multiple CLI sites](cli.md#work-with-multiple-sites) for profile selection and browser inspection.
+
 ## Build and verify the showcase
 
 The `wasm` profile requires:

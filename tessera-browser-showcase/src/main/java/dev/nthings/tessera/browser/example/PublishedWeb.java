@@ -29,6 +29,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -41,8 +42,20 @@ import java.util.List;
 /// feature that mounts only that feature's views from the two Web Image entries the build produces,
 /// and the greeting, bytes and sound the services view requests. The browser suite serves exactly
 /// these files, and [#embedded(Path)], one page that needs no other file.
-public final class PublishedWeb {
-  private PublishedWeb() {}
+public final class PublishedWeb implements SiteProject {
+  @Override
+  public SiteDefinition definition() {
+    return definition(Path.of("tessera-browser-showcase", "target"));
+  }
+
+  @Override
+  public Compiler compiler() {
+    return compiler("/assets/demo");
+  }
+
+  private static Compiler compiler(String assetBase) {
+    return Compiler.forSite().withOutputMode(OutputMode.external(assetBase));
+  }
 
   public static void main(String[] args) {
     var build = Path.of(args[0]);
@@ -52,105 +65,103 @@ public final class PublishedWeb {
   /// Compiles the site from the entries built in `build`, publishing bundle files under
   /// `assetBase`.
   public static CompiledSite compile(Path build, String assetBase) {
+    return compiler(assetBase).compile(definition(build));
+  }
+
+  private static SiteDefinition definition(Path build) {
     var demo = image(build, "tessera-demo");
     var second = image(build, "tessera-second");
     var counter = mount("counter", second, p().text("Counter is unavailable."));
-    return Compiler.forSite()
-        .withOutputMode(OutputMode.external(assetBase))
-        .compile(
-            SiteDefinition.of(
-                    page(
-                        "/",
-                        "Published Web Images",
-                        mount("app", demo, a("/guide/", "Open the static guide")),
-                        mount(
-                            "notes",
-                            demo,
-                            Field.of("Fallback notes", Forms.input("notes", InputType.TEXT))),
-                        counter),
-                    page("/guide", "Static guide", a("/", "Return to the static home"), counter),
-                    page(
-                        "/forms",
-                        "Forms",
-                        mount("forms", demo, p("The profile form is loading.")),
-                        mount("defaults", demo, p("The defaults form is loading.")),
-                        mount("shipping", demo, p("Shipping is loading."))),
-                    page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
-                    page("/lists", "Lists", mount("lists", demo, p("Loading."))),
-                    page("/lists/static", "Static lists", KeyedListDemo.content()),
-                    page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
-                    page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
-                    page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
-                    page("/compose", "Composition", mount("compose", demo, p("Loading."))),
-                    page("/search", "Search", mount("search", demo, p("Loading."))),
-                    page(
-                        "/waterfall",
-                        "Checkout trace",
-                        mount("waterfall", demo, WaterfallDemo.fallback("waterfall"))),
-                    page(
-                        "/waterfall/compare",
-                        "Compare ranges",
-                        Documents.wasmMount(
-                            "first", "waterfall", demo, WaterfallDemo.fallback("first")),
-                        Documents.wasmMount(
-                            "second", "waterfall", demo, WaterfallDemo.fallback("second"))),
-                    page(
-                        "/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
-                    SiteRoute.of(
-                        "/monitor",
-                        PageDocument.of(
-                            "Checkout monitor",
-                            DocumentElement.of(Elements.main())
-                                .child(mount("monitor", demo, ServiceDemo.fallback())))),
-                    SiteRoute.of(
-                        "/monitor/static",
-                        PageDocument.of("Checkout monitor", Elements.main(ServiceDemo.fallback()))),
-                    SiteRoute.of(
-                        "/build",
-                        PageDocument.of(
-                            "Release build",
-                            DocumentElement.of(Elements.main())
-                                .child(mount("build", demo, BuildDemo.fallback())))),
-                    SiteRoute.of(
-                        "/build/static",
-                        PageDocument.of("Release build", Elements.main(BuildDemo.fallback()))),
-                    page("/events", "Events", mount("events", demo, p("Loading."))),
-                    page("/services", "Services", mount("services", demo, p("Loading."))),
-                    page("/threads", "Threads", mount("threads", demo, p("Loading."))),
-                    page(
-                        "/activation",
-                        "Activation",
-                        Documents.wasmMount(
-                            "app",
-                            "app",
-                            demo,
-                            WasmActivation.PRESS,
-                            Elements.section(
-                                p("Pressing Start downloads the application."),
-                                Elements.button("Start").attr("type", "button"),
-                                Elements.div()
-                                    .id(ElementRef.scoped("progress"))
-                                    .blockSize(CssLength.px(4))
-                                    .inlineSize(WasmBundle.PROGRESS))),
-                        Elements.div().blockSize(CssLength.dvh(300)),
-                        Documents.wasmMount(
-                            "counter",
-                            "counter",
-                            second,
-                            WasmActivation.VISIBLE,
-                            p("The counter is not running yet."))),
-                    page(
-                        "/lifecycle",
-                        "Lifecycle",
-                        mount("toolbar", demo, p("Loading.")),
-                        mount("lifetime", demo, p("Loading.")),
-                        mount("activity", demo, p("Loading."))),
-                    page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())))
-                .withAssets(
-                    List.of(
-                        Asset.text("/greeting.txt", "hello from tessera"),
-                        Asset.of("/bytes.bin", everyByte()),
-                        new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence()))));
+    return SiteDefinition.of(
+            page(
+                "/",
+                "Published Web Images",
+                mount("app", demo, a("/guide/", "Open the static guide")),
+                mount(
+                    "notes",
+                    demo,
+                    Field.of("Fallback notes", Forms.input("notes", InputType.TEXT))),
+                counter),
+            page("/guide", "Static guide", a("/", "Return to the static home"), counter),
+            page(
+                "/forms",
+                "Forms",
+                mount("forms", demo, p("The profile form is loading.")),
+                mount("defaults", demo, p("The defaults form is loading.")),
+                mount("shipping", demo, p("Shipping is loading."))),
+            page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
+            page("/lists", "Lists", mount("lists", demo, p("Loading."))),
+            page("/lists/static", "Static lists", KeyedListDemo.content()),
+            page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
+            page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
+            page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
+            page("/compose", "Composition", mount("compose", demo, p("Loading."))),
+            page("/search", "Search", mount("search", demo, p("Loading."))),
+            page(
+                "/waterfall",
+                "Checkout trace",
+                mount("waterfall", demo, WaterfallDemo.fallback("waterfall"))),
+            page(
+                "/waterfall/compare",
+                "Compare ranges",
+                Documents.wasmMount("first", "waterfall", demo, WaterfallDemo.fallback("first")),
+                Documents.wasmMount("second", "waterfall", demo, WaterfallDemo.fallback("second"))),
+            page("/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
+            SiteRoute.of(
+                "/monitor",
+                PageDocument.of(
+                    "Checkout monitor",
+                    DocumentElement.of(Elements.main())
+                        .child(mount("monitor", demo, ServiceDemo.fallback())))),
+            SiteRoute.of(
+                "/monitor/static",
+                PageDocument.of("Checkout monitor", Elements.main(ServiceDemo.fallback()))),
+            SiteRoute.of(
+                "/build",
+                PageDocument.of(
+                    "Release build",
+                    DocumentElement.of(Elements.main())
+                        .child(mount("build", demo, BuildDemo.fallback())))),
+            SiteRoute.of(
+                "/build/static",
+                PageDocument.of("Release build", Elements.main(BuildDemo.fallback()))),
+            page("/events", "Events", mount("events", demo, p("Loading."))),
+            page("/services", "Services", mount("services", demo, p("Loading."))),
+            page("/threads", "Threads", mount("threads", demo, p("Loading."))),
+            page(
+                "/activation",
+                "Activation",
+                Documents.wasmMount(
+                    "app",
+                    "app",
+                    demo,
+                    WasmActivation.PRESS,
+                    Elements.section(
+                        p("Pressing Start downloads the application."),
+                        Elements.button("Start").attr("type", "button"),
+                        Elements.div()
+                            .id(ElementRef.scoped("progress"))
+                            .blockSize(CssLength.px(4))
+                            .inlineSize(WasmBundle.PROGRESS))),
+                Elements.div().blockSize(CssLength.dvh(300)),
+                Documents.wasmMount(
+                    "counter",
+                    "counter",
+                    second,
+                    WasmActivation.VISIBLE,
+                    p("The counter is not running yet."))),
+            page(
+                "/lifecycle",
+                "Lifecycle",
+                mount("toolbar", demo, p("Loading.")),
+                mount("lifetime", demo, p("Loading.")),
+                mount("activity", demo, p("Loading."))),
+            page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())))
+        .withAssets(
+            List.of(
+                Asset.text("/greeting.txt", "hello from tessera"),
+                Asset.of("/bytes.bin", everyByte()),
+                new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence())));
   }
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that

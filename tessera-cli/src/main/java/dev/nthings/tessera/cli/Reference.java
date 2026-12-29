@@ -148,6 +148,8 @@ final class Reference {
           Both publish into a dedicated directory and replace its previous Tessera output.
           Only use serve, build, routes, explain, inspect and styles on a trusted project.
           They launch Maven and a separate JVM. Use --resolve only to allow dependency downloads.
+          Choose a named site with --target. After a successful build use --reuse only when you
+          want the existing classes and assets. Run a fresh build to see newer source changes.
 
           Check authored CSS with styles. To compare computed values use inspect with --selector,
           --property and repeatable --width. It runs page scripts in a browser. Installation is explicit for

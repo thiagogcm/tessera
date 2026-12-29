@@ -20,6 +20,16 @@ abstract class ProjectCommands extends Action {
       description = "Allow Maven to resolve missing dependencies")
   private boolean resolve;
 
+  @Option(name = "target", description = "Named site in tessera.properties, for example web")
+  private String target = "";
+
+  @Option(
+      name = "reuse",
+      hasValue = false,
+      description = "Use existing classes and assets from an earlier build. Skips Maven.",
+      exclusiveWith = "resolve")
+  private boolean reuse;
+
   sealed interface Request {}
 
   record ListRoutes() implements Request {}
@@ -44,7 +54,7 @@ abstract class ProjectCommands extends Action {
 
   @Override
   final Reply run(CommandInvocation invocation) throws InterruptedException {
-    return ProjectRun.open(Path.of(project), resolve, this);
+    return ProjectRun.open(Path.of(project), target, resolve, reuse, this);
   }
 
   abstract Reply execute(ProjectRun site) throws InterruptedException;

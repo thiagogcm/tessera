@@ -23,6 +23,12 @@ record Example(String example, String type, String words, String guidance) {
                   + " percentiles and TimeHeatmap for per-tick counts and a range histogram."
                   + " See ServiceDemo for synchronized charts and a static table."),
           new Example(
+              "Comparison",
+              "SeriesChart",
+              "comparison comparisons compare periods period previous baseline delta changes align annotations annotation event events anomaly",
+              "Use TimeSeries.previous for adjacent periods. SeriesChart.compare aligns equal"
+                  + " durations and preserves gaps. TimePlot.annotation clips points and spans."),
+          new Example(
               "Checkouts",
               "CrossFilter",
               "checkouts crossfilter cross filtering filter filters facet facets service error category latency bucket matching requests",

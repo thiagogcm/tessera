@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.BandScale;
+import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.PlotFrame;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeWindow;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SeriesPlotTest {
@@ -27,14 +29,12 @@ class SeriesPlotTest {
             "Calls", CssColor.srgb(0x115544), n -> n, n -> (int) n + " calls");
     var scale = new LinearScale(0, 16);
     var plot = new SeriesPlot<>(data.snapshot(2), scale, 90, 40);
-    var chart =
-        plot.chart("Load", CssColor.srgb(0xcccccc), java.util.List.of(), java.util.List.of())
-            .line(count);
+    var chart = plot.chart("Load", CssColor.srgb(0xcccccc), List.of(), List.of()).line(count);
     var report = renderMain(chart.legend(pin), chart.layout(pin));
     assertThat(report.element("main").text()).contains("7 calls");
     var rolled =
         new SeriesPlot<>(data.snapshot(4), scale, 90, 40)
-            .chart("Load", CssColor.srgb(0xcccccc), java.util.List.of(), java.util.List.of())
+            .chart("Load", CssColor.srgb(0xcccccc), List.of(), List.of())
             .line(count);
     var after = renderMain(rolled.legend(pin), rolled.layout(pin));
     assertThat(after.element("main").text()).isEqualTo("Calls");
@@ -101,6 +101,56 @@ class SeriesPlotTest {
     assertThat(lines.select("line[x1=150][x2=150]")).isNotEmpty();
     assertThat(chart.element("main").text()).contains("North", "South", "-10 degrees");
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new PlotFrame(0, 1, java.util.List.of(), java.util.List.of()));
+        .isThrownBy(() -> new PlotFrame(0, 1, List.of(), List.of()));
+  }
+
+  @Test
+  void comparisonReadsEachPeriodIndependentlyAtTheCursor() {
+    var data = new RollingSeries<Integer>(6, Integer::sum);
+    data.add(10, 3);
+    data.add(12, 0);
+    data.add(13, 7);
+    data.add(14, 5);
+    var history = data.snapshot(15);
+    var current = history.slice(new TimeWindow(13, 15));
+    var plot = new SeriesPlot<>(current, new LinearScale(0, 10), 120, 60);
+    var chart =
+        plot.chart("Calls", CssColor.srgb(0xcccccc), List.of(), List.of())
+            .line(new SeriesMetric<>("Now", CssColor.srgb(0x115544), n -> n, n -> "" + (int) n))
+            .compare(
+                history.previous(current.window()).orElseThrow(),
+                new SeriesMetric<>("Before", CssColor.srgb(0x442211), n -> n, n -> "" + (int) n));
+    var both = current.at(13);
+    var report = renderMain(chart.legend(both), chart.layout(both));
+    assertThat(report.element("main").text()).contains("Now 7", "Before 3");
+    assertThat(report.element("main").select("svg ~ span")).hasSize(2);
+    var gap = current.at(14);
+    var partial = renderMain(chart.legend(gap), chart.layout(gap));
+    assertThat(partial.element("main").text()).contains("Now 5").endsWith("Before");
+    assertThat(partial.element("main").select("svg ~ span")).hasSize(1);
+  }
+
+  @Test
+  void panningClipsASpanAndRemovesAPointAfterItLeavesThePlot() {
+    var history = new RollingSeries<Integer>(12, Integer::sum).snapshot(21);
+    var spike = new Interval<>("alert", 10, 17, "Slow requests");
+    var change = new Interval<>("release", 13, 13, "Rollout");
+    var before =
+        new SeriesPlot<>(history.slice(new TimeWindow(13, 21)), new LinearScale(0, 10), 120, 60);
+    var svg =
+        before
+            .svg("Latency")
+            .child(before.annotation(spike).orElseThrow())
+            .child(before.annotation(change).orElseThrow());
+    var chart = renderMain(svg);
+    assertThat(chart.element("line").attr("x1")).isEqualTo("0");
+    assertThat(chart.element("rect").attr("width")).isEqualTo("60");
+    var after = new SeriesPlot<>(history.slice(new TimeWindow(14, 20)), before.scale(), 180, 60);
+    assertThat(after.annotation(change)).isEmpty();
+    assertThat(
+            renderMain(after.svg("Latency").child(after.annotation(spike).orElseThrow()))
+                .element("rect")
+                .attr("width"))
+        .isEqualTo("90");
   }
 }

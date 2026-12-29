@@ -20,6 +20,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `tessera examples check waterfall` |
+| Compare equal periods and annotate a chart                  | [Comparison](static/example/Comparison.java) | `tessera examples check comparison` |
 | Cross-filter checkouts by service, result and duration        | [Checkouts](static/example/Checkouts.java) | `tessera examples check checkouts` |
 | Brush live charts and read a request histogram and heatmap    | [Monitor](live/example/Monitor.java)     | `tessera examples check monitor`   |
 | Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `tessera examples check brush`     |

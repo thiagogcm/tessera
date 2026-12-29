@@ -7,6 +7,7 @@ Use one snapshot and several views of it. The [checkout](../tessera-browser-show
 | [Static HTML bars](../examples/static/example/Waterfall.java) | `tessera api waterfall` then `tessera examples check waterfall` |
 | [Brush, pick and zoom](../examples/live/example/Brush.java) | `tessera api brush` then `tessera examples check brush` |
 | [Axes, gaps and linked cursors](../examples/live/example/Monitor.java) | `tessera api "plot frame"` then `tessera examples check monitor` |
+| [Period comparisons and annotations](../examples/static/example/Comparison.java) | `tessera api "compare periods"` then `tessera examples check comparison` |
 | Real browser tests with the published images | `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` |
 
 Follow the [browser setup](browser-rendering.md#build-and-verify-the-showcase) to build and serve the examples. Visit `/build/` and choose **Lint**. Bundle waits for Web Image, so Lint could finish 38 seconds later without delaying release. Turn on **Critical path**. Lint leaves the timeline and stays pinned in the inspector. **Zoom to task** reveals it. Go Back to revisit the previous selection.
@@ -78,10 +79,44 @@ narrows and keep an equivalent table for exact readings.
 Assemble the chart once per visible snapshot and tick density. A cursor move needs only a
 new legend and layout. Pass the same optional sample from this series to both. An empty
 selection shows just the metric names and no markers. A retained selection outside the displayed
-series or on a missing tick also hides the markers. Corrections at the selected timestamp use
+window hides the markers. Each trace skips its own missing readings. Corrections at the selected timestamp use
 the displayed values. Use `chart.layout(active, svg -> …)`
 to add a guide to the fresh SVG host or attach the [live cursor](../examples/live/example/Monitor.java).
 The underlying paths remain shared. Use `layer` for additional SVG elements in paint order.
+
+### Compare periods and mark events
+
+Use the same snapshot and filters for both periods. For one-second buckets, selecting seconds
+37 through 39 compares them with 34 through 36. Both endpoints count. A missing report at
+35 leaves a gap opposite 38. The zero at a reported idle second remains a reading.
+
+```java
+var selected = new TimeWindow(37, 39);
+var current = history.slice(selected);
+var previous = history.previous(selected);
+var plot = new SeriesPlot<>(current, new LinearScale(0, 800), 960, 180);
+var chart = plot.chart("Response time", grid, selected.ticks(2, clock), vertical);
+var rollout = new Interval<>("release", 38, 38, "Deployment log");
+plot.annotation(rollout).ifPresent(mark -> chart.layer(mark.stroke(gold)));
+chart.line(p95);
+var prior = new SeriesMetric<Report>("Previous p95", violet, p95.value(), p95.format());
+previous.ifPresent(data -> chart.compare(data, prior));
+```
+
+- `previous` returns empty when part of the earlier window has expired. Inside retention, check
+  the actual sample count. Show coverage for each period and withhold totals-based changes when
+  reports are missing. Pool the underlying observations before comparing percentiles.
+- `compare` projects an equal-duration series onto the chart's time and value axes. It uses the
+  same gap limit, a dotted line and square markers. Include both series when choosing a scale.
+  For an exact pair outside the chart, prepare `baseline.alignTo(selected)` once and look up
+  `at(time)`. Keep the original baseline for its absolute timestamps.
+- `annotation` projects a zero-duration interval as a vertical line and clips a longer span to
+  a rectangle. Offscreen events disappear. Supply the same intervals to each plot, including
+  the overview. Publish their unmodified times, sources and labels alongside the drawing.
+  An event near a spike is evidence of timing alone.
+
+Try `tessera api "compare periods"` and `tessera examples check comparison` for a
+[complete static page](../examples/static/example/Comparison.java).
 
 ## Wire a live surface
 

@@ -747,6 +747,11 @@ label.transition(ink, shift)
 
 Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
 
+If reduced motion turns on mid-transition, the plain property list excludes the moving
+properties. A motion-only list uses a local `transition-property: none` fallback. Simply dropping
+the media rule would restore `all` and could leave movement running. In a live view, handle
+[completion and cancellation](browser-rendering.md#complete-a-motion-once) together.
+
 Each transition sets its own delay, so a state can drop the delay of the resting style. This panel waits 200 ms before it fades out and appears at once on hover:
 
 ```java

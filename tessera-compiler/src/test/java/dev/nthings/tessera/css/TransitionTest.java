@@ -31,6 +31,24 @@ class TransitionTest {
   }
 
   @Test
+  void aMotionOnlyListExcludesRunningPropertiesWhenTheQueryStopsMatching() {
+    var move = Transition.of(CssDuration.ms(350), Easing.linear(), Animatable.TRANSLATE);
+    var shared = new Declarations().transition(move.whenMotionSafe());
+    var page =
+        renderMain(
+            div().transition(move.whenMotionSafe()),
+            div().on(Media.MOTION_SAFE, style -> style.transition(move)),
+            div().transition(FEEDBACK).styles(style -> style.mergeFrom(shared)));
+
+    var guarded = page.ruleOf(page.element("main > div:first-child"));
+    assertThat(guarded).startsWith("transition-property:none;" + Media.MOTION_SAFE.prelude());
+    assertThat(page.ruleOf(page.element("main > div:nth-child(2)"))).isEqualTo(guarded);
+    assertThat(page.ruleOf(page.element("main > div:last-child")))
+        .startsWith("transition-property:color, opacity;")
+        .doesNotContain("transition-property:none");
+  }
+
+  @Test
   void replacementClearsDelaysAndRejectsDuplicateProperties() {
     var page =
         renderMain(div().transition(FEEDBACK.delay(CssDuration.ms(50))).transition(FEEDBACK));

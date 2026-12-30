@@ -476,6 +476,17 @@ final class Dom {
 
   @JS.Coerce
   @JS(
+      args = {"node", "field", "name"},
+      value =
+          """
+          return node.getAnimations().some(a =>
+            a[field] === name && a.playState === 'running' &&
+            a.effect?.target === node && !a.effect.pseudoElement);
+          """)
+  static native boolean running(JSObject node, String field, String name);
+
+  @JS.Coerce
+  @JS(
       args = {"node"},
       value =
           """

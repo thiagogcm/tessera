@@ -4,7 +4,9 @@ Build the experimental `tessera-browser` module from source with the opt-in `was
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement`, `Events` and
+`BrowserServices` from `dev.nthings.tessera.browser`. This package also contains the typed
+events and live widget adapters. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Preview and inspect the Web Image showcase
 
@@ -220,7 +222,10 @@ LiveElement.of(Elements.div())
 ```
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
-- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- Each `Events` key determines which event type the handler receives. The sealed `BrowserEvent`
+  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Use
+  `Events.custom(name)` for a `BasicEvent`. An exhaustive switch over `BrowserEvent` must
+  now handle `MotionEvent` or both `AnimationEvent` and `TransitionEvent`.
 - `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
 
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
@@ -399,6 +404,61 @@ system preference. An application can still choose a light theme. See
 Call `cancel()` on the subscription to stop listening early. Changing an effect key or removing
 the effect stops its listeners. Listeners registered through `root.services()` last until the
 root closes unless cancelled first.
+
+## Complete a motion once
+
+Bind `Events.ANIMATIONEND` and `Events.ANIMATIONCANCEL` for an `AnimationEvent`, or
+`Events.TRANSITIONEND` and `Events.TRANSITIONCANCEL` for a `TransitionEvent`. Both extend
+`MotionEvent` in `dev.nthings.tessera.browser`. They dispatch synchronously like clicks and
+expose `elapsedSeconds()`, `directTarget()` and `pseudoElement()`. A child can bubble an event.
+A pseudo-element such as `::after` reports its host as the target. Filter both with
+`event.matches(Keyframes.SCALE_IN)` or `event.matches(Animatable.TRANSLATE)`. For other checks,
+compare `animationName()` with `frames.name()` or inspect `propertyName()`. Browsers report
+longhands such as `background-color` even for a shorthand transition.
+
+```java
+final class ReviewCard {
+  private final ElementRef card = ElementRef.scoped("card");
+  private boolean review;
+  private boolean moving;
+
+  LiveElement view(BrowserRoot root) {
+    var slide = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE);
+    var offset = Translation.x(CssLength.rem(review ? 2 : 0));
+    return LiveElement.of(Elements.div().id(card).translate(offset).transition(slide))
+        .on(Events.TRANSITIONEND, event -> {
+          if (event.matches(Animatable.TRANSLATE)) checkMove(root);
+        })
+        .on(Events.TRANSITIONCANCEL, event -> {
+          if (event.matches(Animatable.TRANSLATE)) checkMove(root);
+        })
+        .text(moving ? "Moving" : review ? "In review" : "In draft");
+  }
+
+  void move(BrowserRoot root, boolean toReview) {
+    review = toReview;
+    moving = true;
+    root.services().afterRender(() -> checkMove(root));
+  }
+
+  private void checkMove(BrowserRoot root) {
+    if (moving && !root.services().transitioning(card, Animatable.TRANSLATE)) {
+      moving = false;
+      root.invalidate();
+    }
+  }
+}
+```
+
+An unchanged value or a zero-duration move without delay may produce no event. Check the committed
+element once with `transitioning` or `animating` after rendering. Check again on a matching end
+or cancel event, since a replacement may already be running. Clear the pending flag before
+applying the result. This also guards a preference listener that finishes the action early.
+Use [motion-safe styles](styling.md#coordinate-properties) so the browser stops the movement too.
+
+Run `tessera examples show motion` for a [reward animation](../examples/live/example/Motion.java).
+The [events page](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/MotionDemo.java)
+also shows a reversible transition with plain opacity feedback.
 
 ## Use browser host services
 

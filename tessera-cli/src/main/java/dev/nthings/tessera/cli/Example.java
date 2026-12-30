@@ -95,6 +95,12 @@ record Example(String example, String words, String guidance) {
                   + " Use Media.MOTION_SAFE in Java and CSS. Keep the system color preference"
                   + " separate from an explicit theme."),
           new Example(
+              "Motion",
+              "motion animation animations animationend animationcancel transition transitions transitionend transitioncancel keyframes cancel cancellation",
+              "Match the element's own keyframes or transition property in end and cancel"
+                  + " handlers. Use afterRender to check whether motion started. Finish once"
+                  + " when it stops or reduced motion takes effect. See MotionDemo for reversals."),
+          new Example(
               "Responsive",
               "responsive breakpoints container recipe presets compose scopeblock style button",
               "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"

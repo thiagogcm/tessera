@@ -1,7 +1,9 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.CustomProperty;
+import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Media;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -470,6 +472,19 @@ public final class BrowserServices {
           event -> handle.run(root.update(() -> changed.accept(Dom.flag(event, "matches"))));
       return releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
     });
+  }
+
+  /// Whether these CSS keyframes are running on the committed element itself, including the delay.
+  /// Read in [#afterRender] to skip waiting when the browser started no animation.
+  public boolean animating(ElementRef element, Keyframes frames) {
+    return Dom.running(root.resolve(element), "animationName", frames.name());
+  }
+
+  /// Whether this exact CSS property is transitioning on the committed element itself, including
+  /// the delay. Read in [#afterRender] to handle an unchanged value or zero duration. As with
+  /// [TransitionEvent#propertyName], use the longhand the browser reports.
+  public boolean transitioning(ElementRef element, Animatable property) {
+    return Dom.running(root.resolve(element), "transitionProperty", property.toCss());
   }
 
   /// Whether the URL fragment names this committed element, including after replacing fallback

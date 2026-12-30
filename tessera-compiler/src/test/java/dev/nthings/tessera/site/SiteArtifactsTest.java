@@ -223,6 +223,18 @@ class SiteArtifactsTest {
   }
 
   @Test
+  @DisplayName("indexed text has single spaces, and its quotes and backslashes survive")
+  void collapsesWhitespaceInIndexedText() {
+    var body = main(p(" \t one\n\n two\u00a0three\f\"four\" \\five "));
+    var site =
+        Compiler.forSite()
+            .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Test", body))));
+    var entry = Json.parse(site.searchIndexJson()).list().getFirst();
+
+    assertThat(entry.get("text").string()).isEqualTo("one two\u00a0three \"four\" \\five");
+  }
+
+  @Test
   @DisplayName("indexed sections point at anchors on the page and skip interface headings")
   void indexesOnlyOutlinedHeadings() {
     var target = ElementRef.scoped("custom");

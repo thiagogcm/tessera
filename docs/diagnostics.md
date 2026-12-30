@@ -246,6 +246,10 @@ Build the page inside the supplier. Inspection tracks calls for the duration of 
 
 For rules that survive in different selectors or conditions, compare the paths in emission order. Within Tessera's layers, later layers win for matching normal declarations on the same element. Within a layer, check selector specificity and scope proximity before source order. Use the browser to check active queries, inherited values, animation and external CSS. Trusted stylesheet fragments appear verbatim in the full report and are omitted by property and override filters.
 
+### Trace a whole publication
+
+Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `site(project::definition, "/forms")` to keep the remaining routes parallel.
+
 ### Follow a theme token
 
 ```sh

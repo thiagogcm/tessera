@@ -37,7 +37,7 @@ class FontFaceTest {
   @Test
   @DisplayName("script coverage belongs to each face and file fallback follows author order")
   void declaresFaces() {
-    var backup = Asset.of("/fonts/inter.ttf", new byte[] {7, 8});
+    var backup = Asset.of("/fonts/100% Regular.ttf", new byte[] {7, 8});
     var family = FontFace.of("Inter", INTER, backup).withWeight(100, 900);
     var compiled =
         Compiler.forSite()
@@ -50,15 +50,15 @@ class FontFaceTest {
     var css = compiled.page("/").css();
     assertThat(css)
         .contains(
-            "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/inter.ttf\") format(\"truetype\")")
+            "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/100%25%20Regular.ttf\") format(\"truetype\")")
         .contains(
             "font-weight:100 900;font-style:normal;unicode-range:U+0-FF,U+20AC;font-display:swap")
         .contains("font-style:italic;unicode-range:U+4??;font-display:swap");
     assertThat(compiled.assets())
-        .containsEntry("/fonts/inter.ttf", backup)
+        .containsEntry("/fonts/100% Regular.ttf", backup)
         .containsEntry("/fonts/inter.woff2", INTER);
     var links = Jsoup.parse(compiled.page("/").html()).select("link[as=font]");
-    assertThat(links.eachAttr("href")).containsExactly("/fonts/inter.ttf");
+    assertThat(links.eachAttr("href")).containsExactly("/fonts/100%25%20Regular.ttf");
   }
 
   @ParameterizedTest

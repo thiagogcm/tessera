@@ -17,6 +17,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `tessera examples check listing`  |
+| Generate responsive image files and preload a hero             | [Images](static/example/Images.java)      | `tessera examples check images`   |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
 | Distinguish zero requests from a missing report in a table     | [Samples](static/example/Samples.java)     | `tessera examples check samples`   |

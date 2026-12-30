@@ -351,3 +351,7 @@ A non-null value names a rule a project can [configure for a specific content or
 ## Maintain the catalog
 
 Edit [rules.json](../tessera-cli/src/main/resources/rules.json), repackage and run `tessera diagnose > docs/rules.md` to refresh the [rule reference](rules.md). The offline reader uses the structured records directly. The Java indexer uses javac on the four library modules to resolve inherited signatures and public, unqualified exports. Run `./mvnw -Pcli -pl tessera-cli -am verify` to exercise the installed commands.
+
+## Explain Web Image builds
+
+A Maven project using [WebImageBuild](browser-rendering.md#rebuild-one-web-image) reports a decision for each entry. Fresh project commands such as `tessera --json prepare` return `images` with `entry`, `action` (`reuse` or `rebuild`) and `reason`. An empty list means the command received no image decisions. Pinned inspection reads the prepared publication directly.

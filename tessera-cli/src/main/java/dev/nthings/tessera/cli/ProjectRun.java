@@ -101,6 +101,7 @@ record ProjectRun(
       var work = Files.createTempDirectory("tessera-project-");
       try {
         var log = work.resolve("build.log");
+        var images = Files.createFile(work.resolve("images.log"));
         String path;
         boolean sources = request.preview();
         if (request instanceof Request.Replay) {
@@ -123,9 +124,16 @@ record ProjectRun(
           var classpath = module.resolve(classpathFile(sources));
           if (!reuse) {
             Files.deleteIfExists(classpath);
-            var failure = ChildProcess.run(maven(sources), root, log, 1200);
+            var failure =
+                ChildProcess.run(
+                    maven(sources),
+                    root,
+                    log,
+                    1200,
+                    java.util.Map.of("TESSERA_IMAGE_REPORT", images.toString()));
             if (!failure.isEmpty()) {
-              return Reply.fail(4, "project.build", failure, List.of());
+              return Reply.fail(4, "project.build", failure, List.of())
+                  .withImages(Files.readAllLines(images));
             }
           }
           if (!Files.isDirectory(classes) || !Files.isRegularFile(classpath)) {
@@ -167,8 +175,11 @@ record ProjectRun(
         if (!Files.isRegularFile(result)) {
           return Reply.fail(4, "project.worker", "Site exited without a result.", List.of());
         }
-        return Packaged.JSON.fromJson(Files.readString(result), Reply.class);
+        return Packaged.JSON
+            .fromJson(Files.readString(result), Reply.class)
+            .withImages(Files.readAllLines(images));
       } finally {
+        Files.deleteIfExists(work.resolve("images.log"));
         Files.deleteIfExists(work.resolve("build.log"));
         Files.deleteIfExists(work.resolve("reply.json"));
         Files.delete(work);

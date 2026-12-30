@@ -12,11 +12,13 @@
     {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
     {"action": "preferences", "motion": "no-preference"},
     {"action": "activate", "selector": ".motion"},
-    {"action": "measure", "selector": "button[aria-label=\"Play aurora\"]"},
+    {"action": "waitAccessible", "selector": ".motion", "role": "button", "name": "Play aurora"},
     {"action": "reload"},
     {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
-    {"action": "measure", "selector": "button[aria-label=\"Play aurora\"]"},
+    {"action": "waitAccessible", "selector": ".motion", "role": "button", "name": "Play aurora"},
+    {"action": "measure", "selector": ".motion"},
     {"action": "preferences", "motion": "reduce"},
+    {"action": "waitAccessible", "selector": ".mast tessera-color-scheme button", "role": "button", "name": "Switch to dark mode"},
     {"action": "measure", "selector": ".mast tessera-color-scheme button"}
   ]
 }

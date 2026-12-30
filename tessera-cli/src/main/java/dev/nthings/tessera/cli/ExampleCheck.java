@@ -1,5 +1,7 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -38,7 +40,7 @@ final class ExampleCheck {
       var target = Path.of(output).toAbsolutePath().normalize();
       var guide = Example.named("guide").orElseThrow();
       var source = Files.createDirectory(work.resolve("example")).resolve("Guide.java");
-      Files.writeString(source, Catalog.source(guide.path()));
+      Files.writeString(source, Packaged.source(guide.path()));
       String failure =
           execute(
               work,
@@ -93,11 +95,11 @@ final class ExampleCheck {
     String module = group.equals("static") ? "example.pages" : "example.live";
     String libraries = libraries(jars, group);
     var descriptor = "examples/" + group + "/module-info.java";
-    Files.writeString(work.resolve("module-info.java"), Catalog.source(descriptor));
+    Files.writeString(work.resolve("module-info.java"), Packaged.source(descriptor));
     var sources = new ArrayList<String>();
     for (var task : examples) {
       String filename = task.example() + ".java";
-      Files.writeString(work.resolve(filename), Catalog.source(task.path()));
+      Files.writeString(work.resolve(filename), Packaged.source(task.path()));
       sources.add(filename);
     }
     var modes = List.of("class-path", "module-path");

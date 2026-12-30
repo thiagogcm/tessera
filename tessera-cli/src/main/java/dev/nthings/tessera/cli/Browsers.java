@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Reply;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;

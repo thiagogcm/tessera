@@ -1,7 +1,11 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.Request.Declarations;
+import dev.nthings.tessera.cli.worker.Request.ListRoutes;
+import dev.nthings.tessera.cli.worker.Request.Publish;
+import dev.nthings.tessera.cli.worker.Request.Tree;
 import java.nio.file.Path;
-import java.util.List;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Argument;
@@ -36,45 +40,6 @@ abstract class ProjectCommands extends Action {
       description = "Use existing classes and assets from an earlier build. Skips Maven.",
       exclusiveWith = "resolve")
   private boolean reuse;
-
-  sealed interface Request {
-    default boolean preview() {
-      return this instanceof Snapshot
-          || this instanceof Measure
-          || this instanceof Publish publish && publish.sources();
-    }
-  }
-
-  record ListRoutes() implements Request {}
-
-  record Tree(String route) implements Request {}
-
-  record Declarations(String route, String property, String key, String token, boolean overrides)
-      implements Request {}
-
-  enum Inspection {
-    PROPERTY,
-    LAYOUT,
-    ACCESSIBILITY,
-    KEYBOARD
-  }
-
-  record Measure(
-      String route,
-      String selector,
-      Inspection mode,
-      String property,
-      List<Integer> widths,
-      String engine,
-      String state,
-      String ready,
-      String from,
-      List<String> keys)
-      implements Request {}
-
-  record Publish(String output, boolean sources) implements Request {}
-
-  record Snapshot(String destination) implements Request {}
 
   @Override
   final Reply run(CommandInvocation invocation) throws InterruptedException {

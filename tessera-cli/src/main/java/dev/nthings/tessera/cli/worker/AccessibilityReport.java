@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;

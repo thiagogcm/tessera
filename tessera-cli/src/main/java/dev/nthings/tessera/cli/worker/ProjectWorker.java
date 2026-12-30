@@ -1,9 +1,10 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
-import dev.nthings.tessera.cli.ProjectCommands.Declarations;
-import dev.nthings.tessera.cli.ProjectCommands.Publish;
-import dev.nthings.tessera.cli.ProjectCommands.Request;
-import dev.nthings.tessera.cli.ProjectCommands.Tree;
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.Request.Declarations;
+import dev.nthings.tessera.cli.worker.Request.Publish;
+import dev.nthings.tessera.cli.worker.Request.Tree;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -27,9 +28,9 @@ public final class ProjectWorker {
             .filter(t -> t.getSimpleName().equals(args[1]))
             .findFirst()
             .orElseThrow();
-    var request = Catalog.JSON.fromJson(args[2], type.asSubclass(Request.class));
+    var request = Packaged.JSON.fromJson(args[2], type.asSubclass(Request.class));
     var reply = run(args[0], request, args[4]);
-    Files.writeString(Path.of(args[3]), Catalog.JSON.toJson(reply));
+    Files.writeString(Path.of(args[3]), Packaged.JSON.toJson(reply));
   }
 
   private static Reply run(String site, Request request, String target) throws IOException {
@@ -42,14 +43,14 @@ public final class ProjectWorker {
             4,
             "project.classpath",
             "Add dev.nthings:tessera-compiler:"
-                + Catalog.BUILD.version()
+                + Packaged.BUILD.version()
                 + " to the site module's dependencies.",
             List.of(Reply.command("version")));
       }
       pom.load(input);
     }
     var version = pom.getProperty("version");
-    if (!Catalog.BUILD.version().equals(version)) {
+    if (!Packaged.BUILD.version().equals(version)) {
       return Reply.fail(
           4,
           "project.version",
@@ -83,7 +84,7 @@ public final class ProjectWorker {
             3,
             "route.notFound",
             "No route " + missing.getMessage(),
-            List.of(ProjectRun.routes(Path.of("").toAbsolutePath(), target)));
+            List.of(Reply.routes(Path.of("").toAbsolutePath(), target)));
       } catch (CompilationException failure) {
         return Reply.fail(
                 4,
@@ -111,8 +112,8 @@ public final class ProjectWorker {
 
     private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
-        case ProjectCommands.ListRoutes routes -> routes(site);
-        case ProjectCommands.Snapshot snapshot ->
+        case Request.ListRoutes routes -> routes(site);
+        case Request.Snapshot snapshot ->
             PreviewSnapshot.write(
                 Path.of(snapshot.destination()),
                 site.compiler().withSources(snapshot.preview()).compile(site.definition()));
@@ -121,7 +122,7 @@ public final class ProjectWorker {
           var result = site.compiler().explainTree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
         }
-        case ProjectCommands.Measure measure -> {
+        case Request.Measure measure -> {
           var snapshot =
               site.compiler()
                   .inspectSite(site::definition, measure.route())

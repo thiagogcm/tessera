@@ -12,6 +12,7 @@ import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.Trees;
 import dev.nthings.tessera.cli.Catalog.Signature;
 import dev.nthings.tessera.cli.Catalog.Symbol;
+import dev.nthings.tessera.cli.reply.Packaged;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -289,7 +290,7 @@ public final class IndexBuilder {
       new IndexBuilder(task).write(output, units, sources);
     }
     Reference.writeTools(Path.of(args[2]));
-    var build = new Catalog.Build(args[1], revision());
+    var build = new Packaged.Build(args[1], revision());
     Files.writeString(output.resolve("build.json"), new Gson().toJson(build));
   }
 

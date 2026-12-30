@@ -1,5 +1,7 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -127,7 +129,7 @@ public final class Tessera extends Action {
   public static final class Version extends Action {
     @Override
     Reply run(CommandInvocation invocation) {
-      var build = Catalog.BUILD;
+      var build = Packaged.BUILD;
       return Reply.ok(build, "Tessera " + build.version() + " (" + build.revision() + ")");
     }
   }
@@ -161,7 +163,7 @@ public final class Tessera extends Action {
   public static final class Skill extends Action {
     @Override
     Reply run(CommandInvocation invocation) {
-      return Reply.text(Catalog.source("skills/tessera/SKILL.md"));
+      return Reply.text(Packaged.source("skills/tessera/SKILL.md"));
     }
   }
 

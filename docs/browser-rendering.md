@@ -418,6 +418,23 @@ var ticker =
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
 
+### Replace work while the view stays open
+
+Create one `services.latest()` per independent operation in a committed effect or event handler. Keep it for the owner's lifetime. Start the replacement in the gesture, using its services for requests **and** follow-up timers.
+
+```java
+// feedback belongs to this editor. Run on a copy gesture.
+feedback.replace(copy -> copy.copyText(
+    draft,
+    () -> {
+      message = "Copied";
+      copy.timeout(Duration.ofSeconds(4), () -> message = "");
+    },
+    reason -> message = "Select and copy the text manually"));
+```
+
+Call `feedback.cancel()` on edit. Replacement or cancellation retires the prior callbacks immediately and aborts cancellable operations. A clipboard write may still reach the OS. Its late completion and timers can no longer change this editor. Closing the owner retires its work, including cleanup registered before a failed start.
+
 ## Follow browser preferences
 
 Use the same `dev.nthings.tessera.css.Media` value for CSS and Java. Read the initial value after

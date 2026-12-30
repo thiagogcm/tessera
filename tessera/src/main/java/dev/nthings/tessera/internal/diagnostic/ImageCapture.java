@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.function.ToIntFunction;
 import org.jspecify.annotations.Nullable;
 
-/// Runtime for instrumented, single-threaded Web Images. The compiler replaces only enabled() in a
-/// private copy. All other references in a normal build are behind that constant.
+/// Runtime for instrumented Web Images. The compiler replaces only enabled() in a private copy. All
+/// other references in a normal build are behind that constant.
 public final class ImageCapture {
   private ImageCapture() {}
 
@@ -35,7 +35,8 @@ public final class ImageCapture {
   private static final class State {
     static final Map<Integer, Site> SITES = new HashMap<>();
     static final SourceCapture.Tracking CAPTURE = new SourceCapture.Tracking(ImageCapture::current);
-    static @Nullable SourceLocation frame;
+    // A suspended Java task must not lend its application caller to the next browser callback.
+    static final ThreadLocal<@Nullable SourceLocation> FRAME = new ThreadLocal<>();
     static final Map<Site, String> REFERENCES = new HashMap<>();
     static @Nullable ToIntFunction<String> index;
   }
@@ -58,11 +59,11 @@ public final class ImageCapture {
   }
 
   public static @Nullable SourceLocation current() {
-    return State.frame;
+    return State.FRAME.get();
   }
 
   public static void restore(@Nullable SourceLocation frame) {
-    State.frame = frame;
+    State.FRAME.set(frame);
   }
 
   /// Called immediately before an authoring instruction. Each method saves its incoming frame in a
@@ -82,9 +83,9 @@ public final class ImageCapture {
     }
     var origin = parent == null ? null : parent.origin();
     var app = origin == null ? null : origin.application();
-    State.frame =
+    restore(
         renderer
             ? SourceLocation.tracked(app, site, origin == null ? null : origin.caller())
-            : SourceLocation.tracked(site, null, app);
+            : SourceLocation.tracked(site, null, app));
   }
 }

@@ -68,6 +68,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
   }
 
+  /// Only the static compiler and instrumented live images install a metadata writer.
+  protected abstract @Nullable SourceAttributes sources(
+      Map<String, String> attributes, @Nullable SourceLocation source);
+
   /// The context that callbacks of this backend's family receive.
   protected abstract C context(ExpansionContext context);
 
@@ -378,10 +382,8 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       }
     }
 
-    if (source != null) {
-      SourceAttributes.element(attrs, source);
-    }
-    var classes = styles.registerElement(style, location, themesAt(location), attrs);
+    var classes =
+        styles.registerElement(style, location, themesAt(location), sources(attrs, source));
     if (!element.groups.isEmpty()) {
       var names = new ArrayList<String>();
       element.groups.forEach(group -> names.add(group.className()));

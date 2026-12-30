@@ -10,11 +10,12 @@ import org.jspecify.annotations.Nullable;
 /// Inspection-only attributes shared by static compilation and live reconciliation. A static page
 /// carries its own sites. A live image interns the same descriptors in the document.
 public final class SourceAttributes {
-  private SourceAttributes() {}
+  private final Map<String, String> attrs;
 
-  public static void element(Map<String, String> attrs, SourceLocation source) {
-    var origin = source.origin();
-    if (origin == null) {
+  public SourceAttributes(Map<String, String> attrs, @Nullable SourceLocation source) {
+    this.attrs = attrs;
+    var origin = source == null ? null : source.origin();
+    if (source == null || origin == null) {
       return;
     }
     attrs.put("data-src", source.toString());
@@ -43,7 +44,7 @@ public final class SourceAttributes {
 
   /// Bind writes to this placement before deduplication. Do not infer a line from a shared utility
   /// name. Only direct declarations can be verified without interpreting nesting.
-  public static void declarations(Map<String, String> attrs, String key, List<StyleRule> rules) {
+  public void declarations(String key, List<StyleRule> rules) {
     var text = new StringBuilder();
     for (var rule : rules) {
       if (!rule.path().isEmpty()) {

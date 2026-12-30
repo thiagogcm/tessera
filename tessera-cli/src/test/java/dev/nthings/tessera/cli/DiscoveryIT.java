@@ -49,6 +49,41 @@ class DiscoveryIT {
     assertThat(example("wrong part owner").get("name").getAsString()).isEqualTo("tabs");
   }
 
+  @Test
+  void compilesAnEditedSourceTreeWithoutMavenAndRetainsTheLastSnapshotWhenItBreaks()
+      throws Exception {
+    Files.writeString(directory.resolve("tessera.properties"), "build=javac\nsite=example.Site");
+    var source =
+        Files.createDirectories(directory.resolve("src/main/java/example")).resolve("Site.java");
+    var code =
+        """
+        package example;
+        import dev.nthings.tessera.compiler.SiteProject;
+        import dev.nthings.tessera.core.Elements;
+        import dev.nthings.tessera.page.PageDocument;
+        import dev.nthings.tessera.site.SiteDefinition;
+        import dev.nthings.tessera.site.SiteRoute;
+
+        public class Site implements SiteProject {
+          public SiteDefinition definition() {
+            var page = PageDocument.of("Services", Elements.h1("Billing"));
+            return SiteDefinition.of(SiteRoute.of("/", page));
+          }
+        }
+        """;
+    Files.writeString(source, code);
+    var id =
+        run(0, "build").getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+    Files.writeString(source, code.replace("Billing", "Checkout"));
+    run(0, "build");
+    assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
+    Files.writeString(source, "class Site {");
+    assertThat(run(4, "build").getAsJsonObject("error").get("code").getAsString())
+        .isEqualTo("project.build");
+    assertThat(Publications.preview(directory, "", id).site().page("/").html()).contains("Billing");
+    assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
+  }
+
   public static final class Handbook implements SiteProject {
     private static final ContentOrigin MANUAL = ContentOrigin.named("Imported manual");
 
@@ -691,7 +726,7 @@ class DiscoveryIT {
       }
       var error = publication.get().getAsJsonObject("error");
       assertThat(error.get("code").getAsString()).isEqualTo("project.inputsChanged");
-      assertThat(error.get("message").getAsString()).contains(id, "Maven");
+      assertThat(error.get("message").getAsString()).contains(id);
       assertThat(
               error.getAsJsonArray("next").get(0).getAsJsonArray().asList().stream()
                   .map(JsonElement::getAsString))

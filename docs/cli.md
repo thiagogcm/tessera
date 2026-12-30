@@ -1,6 +1,6 @@
 # Tessera CLI
 
-Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection separately runs a trusted Maven build.
+Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection compiles and executes a trusted application.
 
 ## Install
 
@@ -66,6 +66,12 @@ tessera examples check inspect --output "inspect example.html"
 Checks compile the shipped source with annotation processing off and execute it with assertions on, first on the classpath and then on the module path. Static and live checks use different libraries. Neither reads or executes the caller's project. The working directory is temporary. Only an explicit `--output` on the Inspect example writes a persistent file. Choose an unused path. Open the HTML and switch tabs to compare authored and computed styles.
 
 Use `tessera examples show rejected` for a guide to common type errors. A JVM check runs the example’s main method on the classpath and module path. A live example can check its data model there. Browser mounting and input require Web Image tests. Use the [Web Image suite](browser-rendering.md) for browser interaction.
+
+## Compile a standalone Java project
+
+Set `build=javac` and `site=example.Site` in `tessera.properties` for a project using only Tessera and the JDK. Put the Java files in `src/main/java`. Each build compiles a fresh tree with annotation processing disabled against the installed CLI libraries. A root `web-images.properties` opts into [Web Image compilation](browser-rendering.md). Verified pairs are cached under `target` for releases and `target/inspection` for inspection. Use the same root-relative paths in the site definition.
+
+This mode needs no Maven, local artifact repository or framework checkout. Omit `module`, `profile`, `--resolve` and `--reuse`. For third-party libraries, resources or build plugins, use the default Maven build.
 
 ## Publish a site
 
@@ -227,7 +233,7 @@ tessera styles /forms/ --token --control-font-size
 tessera --json routes --project "/work/Another site"
 ```
 
-**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
+**Use project commands only on code you trust.** Builds execute the project's Java code. The default build also runs Maven. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
 
 Without `--snapshot`, each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
 

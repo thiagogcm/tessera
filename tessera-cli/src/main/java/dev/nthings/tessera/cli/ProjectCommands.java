@@ -13,6 +13,7 @@ import org.aesh.command.option.Option;
 
 @Reference.Effects({
   "build-maven-project",
+  "compile-java-project",
   "execute-project-code",
   "write-build-files",
   "resolve-with-flag"
@@ -22,7 +23,7 @@ abstract class ProjectCommands extends Action {
       name = "project",
       defaultValue = ".",
       description =
-          "Trusted Maven root containing tessera.properties, defaults to the current directory")
+          "Trusted project root containing tessera.properties, defaults to the current directory")
   private String project = ".";
 
   @Option(
@@ -80,7 +81,7 @@ abstract class ProjectCommands extends Action {
     }
   }
 
-  @CommandDefinition(name = "routes", description = "List site routes from a trusted Maven project")
+  @CommandDefinition(name = "routes", description = "List site routes from a trusted project")
   public static final class Routes extends ProjectCommands {
     @Override
     Reply execute(ProjectRun site) throws InterruptedException {
@@ -90,7 +91,7 @@ abstract class ProjectCommands extends Action {
 
   @CommandDefinition(
       name = "explain",
-      description = "Show the expanded page tree and source lines in a trusted Maven project")
+      description = "Show the expanded page tree and source lines in a trusted project")
   public static final class Explain extends ProjectCommands {
     @Argument(required = true, description = "Site route")
     private String route = "";
@@ -103,7 +104,7 @@ abstract class ProjectCommands extends Action {
 
   @CommandDefinition(
       name = "styles",
-      description = "Resolve authored styles and earlier declarations in a trusted Maven project")
+      description = "Resolve authored styles and earlier declarations in a trusted project")
   public static final class Styles extends ProjectCommands {
     @Argument(required = true, description = "Site route")
     private String route = "";

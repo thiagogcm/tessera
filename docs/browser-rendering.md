@@ -484,7 +484,7 @@ Start the worker in an effect for a job that belongs to the current view. Change
 - The bridge copies the Java array and transfers its own `ArrayBuffer`. You can reuse the Java array immediately. Send a string, an `ArrayBuffer` or a typed view back. A binary reply gives Java its own copy of just the view's bytes.
 - Each event requests a render. A `Failure` stops the worker. Its stage distinguishes loading and initialization (`STARTUP`), an uncaught worker error (`RUNTIME`) and an unsupported or unreadable message (`DECODE`). The application owns message formats, request identifiers, deadlines and retries.
 
-Try `/workers/` in the showcase. Choose **Keep refining**, edit the measurements while the count advances, then choose **Estimate** to replace that run with a single batch.
+Try `/workers/` in the showcase. Choose **Keep refining**, then edit the measurements while the count advances. The histogram follows the draft. The worker continues to use its copy of the previous input. Choose **Estimate** to replace that run with a single batch. **Cancel** removes the effect, and **Reset sampler** closes the root and mounts a fresh sampler.
 
 ## Animate values without new rules
 

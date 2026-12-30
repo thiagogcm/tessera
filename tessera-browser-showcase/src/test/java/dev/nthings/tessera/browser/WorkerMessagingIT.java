@@ -36,6 +36,8 @@ class WorkerMessagingIT {
     input.fill("7 7");
     assertThat(progress).not().hasText(first);
     assertThat(input).hasValue("7 7");
+    assertThat(session.text("Estimate for previous input")).isVisible();
+    assertThat(session.text("2 readings · Median 7 ms")).isVisible();
 
     session.button("Estimate").click();
     assertThat(status).hasText("Estimate ready");
@@ -50,8 +52,14 @@ class WorkerMessagingIT {
     assertThat(status).hasText("Cancelled");
     session.button("Keep refining").click();
     assertThat(status).hasText("Refining");
-    session.button("Close sampler").click();
+    session.button("Reset sampler").click();
     page.waitForCondition(() -> page.workers().isEmpty());
+    assertThat(status).hasText("Ready");
+    input.fill("3 700");
+    assertThat(session.button("Estimate")).isDisabled();
+    input.fill("3 3");
+    session.button("Estimate").click();
+    assertThat(session.text("95% interval 3–3 ms")).isVisible();
   }
 
   @BothEngines

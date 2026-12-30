@@ -6,6 +6,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.site.CompiledSite;
@@ -18,6 +19,7 @@ import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -40,6 +42,7 @@ public final class PreviewSnapshot {
       Map<String, Map<String, String>> headers,
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
+      List<Bundle> bundles,
       List<Diagnostic> warnings,
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
@@ -53,16 +56,21 @@ public final class PreviewSnapshot {
   private record Resource(String path, String type) {}
 
   static Reply write(Path destination, CompiledSite site) {
-    write(destination, site, null, Map.of(), Map.of());
-    return Reply.text("Snapshot compiled");
+    try (var out = Files.newOutputStream(destination)) {
+      write(out, site, null, Map.of(), Map.of());
+      return Reply.text("Snapshot compiled");
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
   }
 
   static void write(
-      Path destination,
+      OutputStream destination,
       CompiledSite site,
       Publications.@Nullable Build publication,
       Map<String, String> paths,
-      Map<String, StyleReport> reports) {
+      Map<String, StyleReport> reports)
+      throws IOException {
     var resources =
         site.assets().entrySet().stream()
             .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
@@ -74,11 +82,11 @@ public final class PreviewSnapshot {
             site.headers(),
             site.siteHeaders(),
             site.redirects(),
+            site.bundles(),
             site.warnings(),
             publication,
             paths);
-    try (var out =
-        new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
+    try (var out = new DataOutputStream(new BufferedOutputStream(destination))) {
       write(out, Packaged.JSON.toJson(manifest).getBytes(UTF_8));
       for (var html : site.pages().values()) {
         write(out, html.getBytes(UTF_8));
@@ -96,8 +104,6 @@ public final class PreviewSnapshot {
           buffer.writeTo(out);
         }
       }
-    } catch (IOException failure) {
-      throw new UncheckedIOException(failure);
     }
   }
 
@@ -130,6 +136,7 @@ public final class PreviewSnapshot {
               manifest.headers(),
               new LinkedHashMap<>(manifest.siteHeaders()),
               manifest.redirects(),
+              manifest.bundles(),
               manifest.warnings());
       StyleReport styles = null;
       var publication = manifest.publication();

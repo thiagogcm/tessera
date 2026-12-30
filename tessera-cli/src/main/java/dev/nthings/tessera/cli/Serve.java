@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 @CommandDefinition(
     name = "serve",
-    description = "Preview a trusted Maven site on loopback and rebuild on edits")
+    description = "Preview a trusted site on loopback and rebuild on edits")
 @Reference.Effects({
   "skip-project-with-snapshot",
   "listen-loopback",
@@ -51,7 +51,8 @@ public final class Serve extends ProjectCommands {
   @Option(
       name = "snapshot",
       exclusiveWith = {"resolve", "reuse", "watch"},
-      description = "Serve one publication ID from prepare. Skip Maven, project code and watching.")
+      description =
+          "Serve one publication ID from prepare. Skip compilation, project code and watching.")
   private String id = "";
 
   private record Started(
@@ -73,7 +74,7 @@ public final class Serve extends ProjectCommands {
             || site.module().resolve("target").startsWith(source)
             || source.startsWith(site.module().resolve("target")))) {
       return Reply.usage(
-          "Use --watch with a source directory outside the Maven build outputs, or --no-watch.");
+          "Use --watch with a source directory outside the build outputs, or --no-watch.");
     }
     var warnings = new AtomicReference<List<Diagnostic>>(List.of());
     Snapshot prepared = null;

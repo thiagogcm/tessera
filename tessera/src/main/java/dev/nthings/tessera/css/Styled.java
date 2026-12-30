@@ -13,7 +13,7 @@ import java.util.function.Function;
 /// - Layout: `flex`, `inlineFlex`, `grid`, `block`, `inlineBlock`, `hidden`,
 ///   `flexRow`/`flexCol`/`flexWrap`, `items*`, `justify*`, `flexGrow`/`flexShrink`/`flexBasis`,
 ///   `gridColumns`/`gridRows`/`gridColumn`/`gridRow`/`colSpan`/`rowSpan`/`gridAutoFit`/
-///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
+///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`, [#tableLayout(TableLayout)].
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
 ///   [#objectPosition], [#overflow(Overflow)] (and `overflowX`/`overflowY`),
@@ -23,7 +23,8 @@ import java.util.function.Function;
 ///   `borderInlineStart`, `borderInlineEnd`), `borderColor`, `rounded`, `shadow`, `outline`,
 ///   `focusRing`, `opacity`, `accentColor`, [#appearance(Appearance)], [#resize(Resize)].
 /// - Text: `textColor`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `typography`,
-///   `textAlign`, [#textWrap(TextWrap)], `whiteSpace`, `underline`, `strikethrough`, `highlight`.
+///   `writingMode`, `textIndent`, `wordSpacing`, `textAlign`, [#textWrap(TextWrap)], `whiteSpace`,
+///   `underline`, `strikethrough`, `highlight`.
 /// - Effects: [#transition(Transition)] (including [Spring] transitions), [#animation(Animation)],
 ///   `transform`, `translate`, `backdropFilter`, [#cursor(Cursor)].
 /// - Conditions: [#on(Condition, StyleBlock)] for states, group states, media features and

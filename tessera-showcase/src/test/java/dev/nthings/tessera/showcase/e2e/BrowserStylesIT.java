@@ -3,8 +3,14 @@ package dev.nthings.tessera.showcase.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Page;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Typography;
+import dev.nthings.tessera.css.WritingMode;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.showcase.ShowcaseSite;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +34,34 @@ class BrowserStylesIT {
   }
 
   private static final String VALUES = "result.nodes[0].matches.map(m => m.value)";
+
+  @BrowserTest
+  @DisplayName(
+      "a child inherits a fixed line box but scales a unitless line height with its own font")
+  void verticalText(Session session) {
+    var page = session.page();
+    var label =
+        Typography.empty()
+            .writingMode(WritingMode.VERTICAL_RL)
+            .textIndent(CssLength.px(6))
+            .wordSpacing(CssLength.px(-1))
+            .lineHeight(CssLength.px(24));
+    var body =
+        Elements.main(
+            Elements.p(Elements.span("Account name").fontSize(CssLength.px(12)))
+                .inlineSize(CssLength.px(160))
+                .typography(label),
+            Elements.p(Elements.span("Account ID").fontSize(CssLength.px(12)))
+                .typography(label.lineHeight(1.5)));
+    page.setContent(Compiler.forPage().compile(PageDocument.of("Labels", body)).html());
+    assertThat(report(page, "p:first-child", "height").computed()).isEqualTo("160px");
+    assertThat(report(page, "p:first-child span", "text-indent").computed()).isEqualTo("6px");
+    assertThat(report(page, "p:first-child span", "word-spacing").computed()).isEqualTo("-1px");
+    assertThat(report(page, "p:first-child span", "line-height").computed()).isEqualTo("24px");
+    var height = report(page, "p:last-child", "line-height");
+    assertThat(height.nodes().getFirst().matches().getFirst().value()).isEqualTo("1.5");
+    assertThat(report(page, "p:last-child span", "line-height").computed()).isEqualTo("18px");
+  }
 
   @BrowserTest
   @DisplayName(

@@ -70,6 +70,26 @@ public final class Typography implements StyleBlock {
     return with(s -> s.lineHeight(multiple));
   }
 
+  /// Sets a line height that descendants inherit as a computed length.
+  public Typography lineHeight(CssLength height) {
+    return with(s -> s.lineHeight(height));
+  }
+
+  /// Sets the first-line indentation.
+  public Typography textIndent(CssLength indent) {
+    return with(s -> s.textIndent(indent));
+  }
+
+  /// Sets the space added between words.
+  public Typography wordSpacing(CssLength spacing) {
+    return with(s -> s.wordSpacing(spacing));
+  }
+
+  /// Sets the writing mode for this text.
+  public Typography writingMode(WritingMode mode) {
+    return with(s -> s.writingMode(mode));
+  }
+
   /// Sets the space added between characters.
   public Typography tracking(CssLength spacing) {
     return with(s -> s.letterSpacing(spacing));

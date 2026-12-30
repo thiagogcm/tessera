@@ -208,6 +208,24 @@ A text style is a `StyleBlock`. It writes only the properties you set, and later
 on the element can refine them. To migrate from the five-argument constructor, use
 `Typography.of(family).size(size).weight(weight).lineHeight(height).tracking(tracking)`.
 
+Choose the line height by what should happen when a child changes its font size.
+`lineHeight(1.5)` scales with each child's font. `lineHeight(CssLength.px(24))`
+and `lineHeight(CssLength.pct(150))` pass their computed length to the child.
+
+```java
+var copy = Typography.empty()
+    .lineHeight(CssLength.px(24))
+    .textIndent(CssLength.em(1.25))
+    .wordSpacing(CssLength.em(-0.03));
+Elements.p("A paragraph with a first-line indent").typography(copy);
+Elements.p("縦書き").writingMode(WritingMode.VERTICAL_RL).inlineSize(CssLength.rem(12));
+Elements.table().inlineSize(CssLength.pct(100)).tableLayout(TableLayout.FIXED);
+```
+
+Negative indents and word spacing are valid. Word spacing takes a length.
+Indentation and line height also take percentages. The inline axis runs vertically
+in `VERTICAL_RL` and `VERTICAL_LR`. Choose `HORIZONTAL_TB` for horizontal text.
+
 ### Set variable font axes and OpenType features
 
 Use `fontWeight` and `fontStretch` to select a face by weight and width. For a font with a

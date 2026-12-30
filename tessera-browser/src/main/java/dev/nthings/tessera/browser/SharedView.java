@@ -1,5 +1,7 @@
 package dev.nthings.tessera.browser;
 
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagHost;
 import java.util.function.Consumer;
@@ -23,7 +25,26 @@ public interface SharedView {
   /// Portable markup for a static page or a mount fallback. No handlers or live objects are
   /// created.
   default IntoElement fallback() {
-    return render((fallback, _) -> fallback.get());
+    return fallback(Elements.empty());
+  }
+
+  /// Supplies the launcher or other static content for [Controls#status]. The application can
+  /// assemble this part with document-only APIs without capturing them in its browser entry.
+  default IntoElement fallback(IntoElement starter) {
+    return render(
+        new Controls() {
+          @Override
+          public IntoElement bind(
+              Supplier<? extends IntoElement> fallback,
+              Function<BrowserRoot, ? extends LiveContent> live) {
+            return fallback.get();
+          }
+
+          @Override
+          public IntoElement status(Supplier<? extends IntoElement> active) {
+            return starter;
+          }
+        });
   }
 
   /// A browser component. Its controls update the owning root in the original user gesture.
@@ -32,6 +53,13 @@ public interface SharedView {
       var root = context.root();
       return Live.compose(at -> render((_, live) -> at.place(live.apply(root))));
     };
+  }
+
+  /// Starts setup after the first successful commit. The same key keeps its services and cleanups
+  /// across renders, following [Live#effect]. Use one view instance per mount.
+  default LiveComponent live(String key, Effect setup) {
+    var view = live();
+    return _ -> Live.fragment(view, Live.effect(key, setup));
   }
 
   /// Bindings for the current layout. Give corresponding controls the same scoped ID to hand focus
@@ -44,6 +72,18 @@ public interface SharedView {
         Supplier<? extends IntoElement> fallback,
         Function<BrowserRoot, ? extends LiveContent> live);
 
+    /// The starter passed to [SharedView#fallback(IntoElement)], or nothing for a plain fallback.
+    /// Only the browser builds the active status.
+    default IntoElement status(Supplier<? extends IntoElement> active) {
+      return active.get();
+    }
+
+    /// Replace a starter with a controlled field or button on activation. Both sides get the same
+    /// reference so focus follows the original control if the visitor stayed there.
+    default Handoff handoff(ElementRef target, Supplier<? extends TagHost> starter) {
+      return new Handoff(this, target, starter);
+    }
+
     /// A native button, disabled until mounted. The action runs synchronously and requests a
     /// render.
     default IntoElement button(TagHost button, Runnable action) {
@@ -54,11 +94,44 @@ public interface SharedView {
 
     /// A labeled input, textarea or single select with an initial value in HTML and a controlled
     /// value after mount. Application state takes precedence over edits made before activation. Use
-    /// an ordinary unbound field when the browser should retain those edits.
+    /// an ordinary unbound field when the browser should retain those edits. Text composition
+    /// delivers its final value when the input method commits.
     default IntoElement input(TagHost field, String value, Consumer<String> change) {
       return bind(
           () -> field.toTagElement().initialValue(value),
-          root -> LiveElement.of(field).bindValue(value).onValueChange(change));
+          _ ->
+              LiveElement.of(field)
+                  .bindValue(value)
+                  .on(
+                      Events.INPUT,
+                      event -> {
+                        var state = event.control();
+                        if (!state.composing()) {
+                          change.accept(state.value());
+                        }
+                      }));
+    }
+  }
+
+  /// A single control that replaces an activation button. Build a new one for each position.
+  final class Handoff {
+    private final Controls controls;
+    private final ElementRef target;
+
+    private Handoff(Controls controls, ElementRef target, Supplier<? extends TagHost> starter) {
+      this.controls =
+          (_, live) -> controls.bind(() -> starter.get().toTagElement().id(target), live);
+      this.target = target;
+    }
+
+    /// A button using the same gesture and update policy as [Controls#button].
+    public IntoElement button(TagHost button, Runnable action) {
+      return controls.button(() -> button.toTagElement().id(target), action);
+    }
+
+    /// A controlled input, textarea or select using [Controls#input] semantics.
+    public IntoElement input(TagHost field, String value, Consumer<String> change) {
+      return controls.input(() -> field.toTagElement().id(target), value, change);
     }
   }
 }

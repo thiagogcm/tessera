@@ -6,12 +6,9 @@ import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
 
 import com.google.protobuf.InvalidProtocolBufferException;
-import dev.nthings.otlp4j.codec.ExportRequests;
-import dev.nthings.otlp4j.core.signal.Payload;
 import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
-import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.tessera.core.IntoElement;
@@ -89,6 +86,9 @@ record TraceView(
                             choice("OTLP bytes").ariaPressed(bytes), () -> showBytes.accept(true)))
                     .attr("class", "tabs"))
             .attr("class", "head"),
+        bytes && received != null && arrived(selected) != null
+            ? plot.size(received).summary(wiring, journey.id())
+            : empty(),
         plot.inspect(journey, bytes, () -> bytes ? wire(selected) : attributes(selected)));
   }
 
@@ -218,7 +218,7 @@ record TraceView(
     if (arrived(selected) == null) {
       return p("This span has not reached the backend yet.").attr("class", "nothing");
     }
-    var request = request(received);
+    var request = plot.size(received).request;
     var fields =
         WireFields.read(
             request,
@@ -242,8 +242,6 @@ record TraceView(
             .start(s -> s.transform(Transform.scaleX(0)))
             .end(s -> s.transform(Transform.scaleX(1)));
     return div(
-            p(request.length + " bytes when the delivered spans are encoded together.")
-                .attr("class", "nothing"),
             div()
                 .attr("class", "read-position")
                 .ariaHidden(true)
@@ -266,10 +264,6 @@ record TraceView(
                 .attr("class", "sideways bytes")
                 .scrollTimeline(position, TimelineAxis.BLOCK))
         .timelineScope(position);
-  }
-
-  private static byte[] request(TracesData trace) {
-    return ExportRequests.bytes(Payload.of(trace)).toByteArray();
   }
 
   private static boolean holds(byte[] message, String spanId) {

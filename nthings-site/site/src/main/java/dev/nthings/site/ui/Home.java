@@ -6,7 +6,11 @@ import dev.nthings.site.content.Post;
 import dev.nthings.site.design.Look;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.css.Animatable;
+import dev.nthings.tessera.css.CssDuration;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
@@ -24,7 +28,19 @@ public record Home(String traces, String documents, String search, List<Post> po
 
   @Override
   public void configureScope(ScopeStyle scope) {
+    var glide = Easing.cubicBezier(.2, .72, .26, 1);
+    var lift = Transition.of(CssDuration.ms(350), glide, Animatable.TRANSFORM).whenMotionSafe();
+    var arrow = Transition.of(CssDuration.ms(420), glide, Animatable.TRANSFORM).whenMotionSafe();
     scope.stylesheet(Shell.css("home"));
+    scope
+        .select(
+            ":scope :is(.lab, .links a, .motion, .latest a)",
+            s ->
+                s.transition(
+                    Transition.controlFeedback(),
+                    Transition.of(CssDuration.ms(350), Easing.ease(), Animatable.BOX_SHADOW),
+                    lift))
+        .select(":scope :is(.lab svg, .links a svg, .latest a svg)", s -> s.transition(arrow));
   }
 
   @Override

@@ -173,6 +173,10 @@ class PublishedIT {
           history.locator("summary").click();
         }
         assertThat(downloads).hasSize(started);
+        if (path.equals("/search/")) {
+          page.route(
+              "**/search/index.bin", route -> route.abort(), new Page.RouteOptions().setTimes(1));
+        }
         launcher.click();
         started++;
         assertThat(page.locator("#bench-state strong"))
@@ -180,13 +184,50 @@ class PublishedIT {
                 "Java is running here",
                 new com.microsoft.playwright.assertions.LocatorAssertions.HasTextOptions()
                     .setTimeout(30000));
+        if (path.contains("adf4j")) inspectDocument(page);
         if (path.contains("otlp4j")) inspectTrace(page);
+        if (path.equals("/search/")) {
+          var query = page.locator(".field input[type=search]");
+          var retry = page.getByText("Retry search");
+          assertThat(retry).isVisible();
+          query.fill("checkout");
+          retry.click();
+          assertThat(query).isFocused();
+          assertThat(page.locator(".results li").first()).isVisible();
+          assertThat(query).hasValue("checkout");
+          query.fill("retry");
+          page.locator(".samples").getByText("SpanExporter").click();
+          assertThat(query).hasValue("SpanExporter");
+          assertThat(page.locator(".results")).containsText("SpanExporter");
+        }
       }
       assertThat(downloads).doesNotHaveDuplicates().hasSize(3);
       assertThat(errors).isEmpty();
     } finally {
       server.stop(0);
     }
+  }
+
+  private static void inspectDocument(Page page) {
+    page.setViewportSize(390, 844);
+    var java =
+        page.locator(".tabs").getByText("Java", new Locator.GetByTextOptions().setExact(true));
+    java.click();
+    page.locator(".modes").getByText("ADF JSON").click();
+    var editor = page.locator("textarea[aria-label='ADF JSON']");
+    var sample = editor.inputValue();
+    editor.fill("{");
+    assertThat(editor).hasAttribute("aria-invalid", "true");
+    assertThat(page.locator("#" + editor.getAttribute("aria-errormessage") + " li").first())
+        .isVisible();
+    editor.fill(sample);
+    assertThat(editor).not().hasAttribute("aria-invalid", "true");
+    assertThat(java).hasAttribute("aria-pressed", "true");
+    page.setViewportSize(320, 844);
+    page.locator("button[aria-label='Copy Java']").click();
+    assertThat(page.locator(".form.open"))
+        .containsText(Pattern.compile("Copied|Clipboard unavailable"));
+    page.setViewportSize(1440, 900);
   }
 
   private static void inspectDelayedPayment(Page page) {
@@ -214,14 +255,19 @@ class PublishedIT {
     var left = start.inputValue();
     var right = end.inputValue();
     var bytes = trace.locator(".bytes");
-    var length = trace.locator(".nothing").textContent();
+    var size = trace.locator(".transport");
+    assertThat(size).containsText("5 delivered spans");
+    assertThat(size).containsText(Pattern.compile("[0-9]+ B gzip"));
+    var before = size.locator("strong").textContent();
     var offset = bytes.evaluate("node => {node.scrollTop = 240; return node.scrollTop}");
     assertThat(((Number) offset).intValue()).isPositive();
 
     backend.getByText("Up", new Locator.GetByTextOptions().setExact(true)).press("Enter");
     assertThat(trace).containsText("7 of 7 spans delivered");
     assertThat(waiting).hasCount(0);
-    assertThat(trace.locator(".nothing")).not().hasText(length);
+    assertThat(size).containsText("7 delivered spans");
+    assertThat(size).containsText(Pattern.compile("[0-9]+ B gzip"));
+    assertThat(size.locator("strong")).not().hasText(before);
     assertThat(trace.locator("h4")).hasText("SELECT stock FOR UPDATE");
     assertThat(start).hasValue(left);
     assertThat(end).hasValue(right);
@@ -332,6 +378,8 @@ class PublishedIT {
     assertThat(start).hasValue("0");
     page.setViewportSize(1440, 900);
     inspectCheckouts(page);
+    page.locator(".work .list button").first().press("Enter");
+    assertThat(page.locator(".trace")).isFocused();
   }
 
   private static void inspectCheckouts(Page page) {

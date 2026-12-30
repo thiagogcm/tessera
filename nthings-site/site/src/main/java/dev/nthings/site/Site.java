@@ -17,17 +17,15 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 
 /// Builds nthings.dev.
@@ -36,39 +34,24 @@ public final class Site implements SiteProject {
   public SiteDefinition definition() {
     var local = System.getenv("NTHINGS_SOURCES");
     var images = Path.of("lab/target");
-    // The images are large, so they are compressed while the projects are read.
-    var labs =
-        CompletableFuture.supplyAsync(
-            () -> new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene")));
     try {
       var library =
           Library.read(
               Path.of("site/content"),
               Path.of("site/target/sources"),
               local == null ? null : Path.of(local));
-      return definition(library, labs.join());
+      return definition(
+          library, new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene")));
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
   }
 
   /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
-  private static Trial.Lab lab(Path directory, String name) {
-    try {
-      var bundle =
-          GraalWebImage.read(directory.resolve(name + ".js"), directory.resolve(name + ".js.wasm"));
-      return new Trial.Lab(bundle, compressed(bundle.image()) / 1e6);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-  }
-
-  private static long compressed(byte[] bytes) throws IOException {
-    var sink = new ByteArrayOutputStream();
-    try (var gzip = new GZIPOutputStream(sink)) {
-      gzip.write(bytes);
-    }
-    return sink.size();
+  private static Trial.Lab lab(Path directory, String name) throws IOException {
+    var image = directory.resolve(name + ".js.wasm");
+    var bundle = GraalWebImage.read(directory.resolve(name + ".js"), image);
+    return new Trial.Lab(bundle, Files.size(image) + bundle.launcher().length);
   }
 
   /// Compile a first pass to feed search and related sections with the text of all pages.

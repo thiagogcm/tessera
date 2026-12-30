@@ -22,12 +22,14 @@ Install adf4j and otlp4j with `./mvnw -DskipTests install` in each repository. T
 From `nthings-site`, use Oracle GraalVM and Binaryen as described in [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase). The `full` target compiles all three Java benches to WebAssembly and publishes the site to `target/site`.
 
 ```sh
-tessera build --target full --resolve
+tessera build --target full --resolve --sizes
 tessera --json routes --target full --reuse
 tessera serve --port 8080
 ```
 
 For page and content edits, `tessera build` and `tessera serve` use the existing images. Rebuild the full target after changing the lab code. The Worker serves `target/site`. The site reads the documented projects from GitHub into `site/target/sources`. To work offline, set `NTHINGS_SOURCES` to a directory containing local clones of adf4j, otlp4j and helm4j. It reads each clone’s `origin/main`.
+
+Run `tessera --json build --sizes` with the images in place for a machine-readable manifest. The launch controls show the uncompressed image and launcher sizes in decimal MB. Search includes `/search/index.bin` too. Compare those files in `data.sizes.files` with the bundles in `data.sizes.bundles`. HTTP compression and caching affect the actual transfer. None of the three images starts on the home page.
 
 ## Verification
 
@@ -78,6 +80,12 @@ To check the path from the main navigation into the labs with the keyboard, insp
 tessera --json inspect / --reuse --from 'nav a[href="/#labs"]' --press Enter --press Tab --selector '#labs a:focus' --accessibility --width 390 --width 1440
 ```
 
+## The adf4j bench
+
+Open `/projects/adf4j/demo/`, run Java and select a block. Choose **Java** and copy the generated builder code. If the browser denies clipboard access, select the text below the button. A copy result applies only to the block and format that requested it.
+
+Switch the document to **ADF JSON** and try an incomplete object. The editor links to the current errors and clears the invalid state when you repair the document. Only the chosen output format persists in local storage. Page URLs and document contents stay out of storage.
+
 ## The otlp4j bench
 
 `/projects/otlp4j/demo/` runs a complete gateway in the page: a filter, a mapper, a tail sampler, span metrics and an exporter with a queue. Only the shop that sends the traces and the backend that takes them are made up. The gateway is unchanged, so its virtual threads block on locks and queues as on a server; [browser rendering](../docs/browser-rendering.md#wait-in-a-thread) explains how Tessera runs them. The bench does not send telemetry anywhere, and the trace of the visitor's own page load stays in the page too.
@@ -98,6 +106,10 @@ The first view is a recorded checkout generated on the JVM. Start Java in the pa
 
 To catch a checkout in transit, set **Traffic** to **None**, choose **Delay payment** under **Backend** and send **A declined card**. Five of the seven spans arrive. The waterfall marks the two missing payment spans as **pending**. Select **authorize card** and open **OTLP bytes** to see what is still missing. Select **SELECT stock FOR UPDATE**, scroll the bytes and zoom the waterfall. Choose **Up**. The last two spans arrive in a second request and the inspector keeps your span, zoom and reading position. Return to **authorize card** to inspect the payment bytes.
 
+**OTLP bytes** remembers the chosen inspector for this tab. Its size panel encodes all delivered spans together and compares that protobuf request with the same bytes compressed locally by a dedicated worker. This excludes headers and can differ from the original batches. Selecting another delivered span reuses the comparison. A later delivery replaces it. Raw bytes remain available if compression fails.
+
+Change the system motion preference during traffic. Signals stop immediately with reduced motion. With motion enabled, completion and cancellation events release each wire, so the next signal follows actual traffic.
+
 Each delayed batch occupies one of the two trace export workers until you choose **Up**. With continuous traffic, both workers can be waiting for payment and later checkouts can queue behind them.
 
 Hover or focus **checkout → stock** to see when the request ran. Its row and overview bar light up while the inspector stays on **authorize card**. Activate a service, a row or a bar to pin another span. Selection belongs to this run and stays out of the URL.
@@ -115,6 +127,8 @@ Sort by **Errors** twice to put failures first, or use **P95 bound** to order by
 `/search/` runs Apache Lucene in the page. It finds a word with another ending, with one or two mistakes or inside a Java name, and shows how it got there: what it looks for instead of each word, how the site spells it, and the points that add up to the score of a result. The palette behind Ctrl+K stays the quick way to a page, and needs no download.
 
 The build compiles the site, writes an index of the sections and public types it found, and compiles the site again with the index and with the answer to one query. The page downloads the image and the index when the visitor starts them. Text inside an element with `data-search-ignore`, such as the bar of the page, is in neither search.
+
+Typing schedules scoring once per animation frame. Choosing a sample immediately takes precedence over pending edits. If the browser cannot download the index, **Retry search** restores focus to the field and uses the current query.
 
 The index is one binary file, which `Archive` packs and unpacks. Two things make Lucene work in a browser image, both in `dev.nthings.site.lab.search`:
 

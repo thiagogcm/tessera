@@ -13,6 +13,7 @@ import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.Station.Wire;
 import dev.nthings.tessera.browser.BlockingTask;
+import dev.nthings.tessera.browser.BrowserStorage;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.components.CodeBlock;
@@ -57,15 +58,17 @@ public final class OtlpBench {
   /// What the thread of the shop does next, apart from its regular traffic.
   private final BlockingQueue<BlockingTask> orders = new LinkedBlockingQueue<>();
 
-  /// The latest signal on each wire, and when it started.
-  private final Map<Wire, Integer> pulses = new EnumMap<>(Wire.class);
+  /// A flow counter can advance several times while one signal is on screen.
+  private final Map<Wire, Integer> seen = new EnumMap<>(Wire.class);
 
-  private final Map<Wire, Long> started = new EnumMap<>(Wire.class);
+  private final Map<Wire, Integer> travelling = new EnumMap<>(Wire.class);
+  private boolean motion;
   private Settings settings = Settings.FIRST;
   private int traffic = 1;
   private final ElementRef inspector = ElementRef.scoped("selected-trace");
   private @Nullable CheckoutChart history;
   private @Nullable TracePlot plot;
+  private static final String INSPECTOR = "nthings.otlp.inspector";
   private boolean bytes;
   private final OperationReport operations = new OperationReport();
   private boolean refreshing;
@@ -120,6 +123,19 @@ public final class OtlpBench {
     var root = live.root();
     if (context == null) {
       context = live;
+      bytes =
+          root.services().sessionStorage().read(INSPECTOR)
+                  instanceof BrowserStorage.Present(var tab)
+              && tab.equals("bytes");
+      motion = root.services().matchesMedia(Media.MOTION_SAFE);
+      root.services()
+          .onMediaChange(
+              Media.MOTION_SAFE,
+              enabled -> {
+                motion = enabled;
+                travelling.clear();
+                seen.putAll(station.flows());
+              });
       root.services().thread(this::trade);
     }
     var counts = station.counts();
@@ -188,19 +204,25 @@ public final class OtlpBench {
     }
   }
 
-  /// Starts a signal on each wire that carried something, unless one is still on its way.
-  private Map<Wire, Integer> pulses() {
-    var now = System.nanoTime();
+  /// Starts a signal only for new traffic. The animation itself frees the wire for the next render,
+  /// whether it finishes or is cancelled by a change in layout.
+  private Map<Wire, IntoElement> pulses(Wiring wiring) {
+    if (!motion) return Map.of();
+    var signals = new EnumMap<Wire, IntoElement>(Wire.class);
     station
         .flows()
         .forEach((wire, count) -> {
-          var due = started.getOrDefault(wire, now - Circuit.PULSE * 1_000_000L);
-          if (count > pulses.getOrDefault(wire, 0) && now - due >= Circuit.PULSE * 1_000_000L) {
-            started.put(wire, now);
-            pulses.put(wire, count);
+          if (count > seen.getOrDefault(wire, 0)) {
+            travelling.putIfAbsent(wire, count);
+            seen.put(wire, count);
+          }
+          var sequence = travelling.get(wire);
+          if (sequence != null) {
+            signals.put(
+                wire, Circuit.pulse(wiring, sequence, () -> travelling.remove(wire, sequence)));
           }
         });
-    return Map.copyOf(pulses);
+    return signals;
   }
 
   // --- Markup -------------------------------------------------------------------------------
@@ -216,11 +238,7 @@ public final class OtlpBench {
         div(
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
             controls(wiring),
-            new Circuit(
-                counts,
-                station.backend().mode(),
-                settings,
-                wiring != Wiring.INERT ? pulses() : Map.of()),
+            new Circuit(counts, station.backend().mode(), settings, pulses(wiring)),
             history.markup(wiring, selected),
             div(
                     section(list(latest, selected, wiring))
@@ -364,7 +382,7 @@ public final class OtlpBench {
     if (journey.id().equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
     }
-    return li(wiring.button(control, () -> station.inspect(journey))).key(journey.id());
+    return li(wiring.button(control, () -> inspect(journey))).key(journey.id());
   }
 
   private IntoElement detail(@Nullable Journey journey, Wiring wiring) {
@@ -375,7 +393,16 @@ public final class OtlpBench {
       plot = new TracePlot(new TraceIndex(journey.sent()));
     }
     var expired = wiring != Wiring.INERT && station.journey(journey.id()) == null;
-    return new TraceView(journey, plot, bytes, wiring, wire -> bytes = wire, expired).markup();
+    return new TraceView(journey, plot, bytes, wiring, this::showBytes, expired).markup();
+  }
+
+  private void showBytes(boolean show) {
+    bytes = show;
+    if (context != null) {
+      var storage = context.root().services().sessionStorage();
+      if (show) storage.write(INSPECTOR, "bytes");
+      else storage.remove(INSPECTOR);
+    }
   }
 
   // --- Look ---------------------------------------------------------------------------------
@@ -443,7 +470,10 @@ public final class OtlpBench {
           .select(":scope :is(.list, .waterfall) button:disabled", s -> s.opacity(1))
           .select(
               ":scope :is(.list, .waterfall) button:not([aria-current], :disabled)",
-              s -> s.on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
+              s ->
+                  s.on(
+                      State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
+                      h -> h.bg(Tokens.SURFACE_SUBTLE)))
           .select(":scope .failed", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
           .select(
               ":scope .service",
@@ -457,7 +487,14 @@ public final class OtlpBench {
                           s ->
                               s.gridColumns(TrackList.of(rem(23), GridTrack.flexible()))
                                   .gap(rem(3)))
-                      .select(":scope .list ol", s -> s.minBlockSize(rem(32)))
+                      .select(
+                          ":scope .list",
+                          s ->
+                              s.selfStart()
+                                  .sticky()
+                                  .insetBlockStart(rem(7))
+                                  .maxBlockSize(CssLength.dvh(100).minus(rem(8)))
+                                  .overflowY(Overflow.AUTO))
                       .select(
                           ":scope .below",
                           s ->
@@ -533,11 +570,14 @@ public final class OtlpBench {
                       .blockSize(px(2))
                       .inlineSize(pct(100))
                       .bg(Look.TRACE)
-                      .animation(
-                          Animation.of(
-                              HOLD,
-                              CssDuration.ms((int) Settings.WAIT.toMillis() + 200),
-                              Easing.linear())));
+                      .on(
+                          Media.MOTION_SAFE,
+                          m ->
+                              m.animation(
+                                  Animation.of(
+                                      HOLD,
+                                      CssDuration.ms((int) Settings.WAIT.toMillis()),
+                                      Easing.linear()))));
     }
 
     private static void trace(ScopeStyle scope) {

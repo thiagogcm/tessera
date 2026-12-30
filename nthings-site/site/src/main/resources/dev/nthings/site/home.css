@@ -94,7 +94,7 @@ h1 span {
 }
 .links svg { width: 1.25rem; height: 1.25rem; }
 .links a:not(.explore) svg:last-child { width: 1rem; opacity: .77; }
-.links a:is(:hover,:focus-visible), .motion:hover {
+.links a:is(:hover,:focus-visible), .motion:is(:hover,:focus-visible) {
   background: #ffffff29;
   border-color: #fff9;
 }
@@ -136,7 +136,7 @@ section > header :is(span,a) {
   color: var(--text-muted);
   text-decoration: none;
 }
-section > header a:hover { color: var(--text-primary); }
+section > header a:is(:hover,:focus-visible) { color: var(--text-primary); }
 section > header svg { width: 1rem; height: 1rem; }
 .deck {
   display: grid;
@@ -248,7 +248,7 @@ section > header svg { width: 1rem; height: 1rem; }
 .latest li a span { font-size: .875rem; color: var(--text-muted); }
 .latest li h3 { margin-top: .35rem; font-size: 1.25rem; font-weight: 550; letter-spacing: -.025em; }
 .latest li svg { position: absolute; right: 0; top: 45%; width: 1.2rem; color: var(--text-muted); }
-.latest li a:hover { color: var(--accent-text); }
+.latest li a:is(:hover,:focus-visible) { color: var(--accent-text); }
 .history { padding-top: 1rem; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes enter {
@@ -260,14 +260,10 @@ section > header svg { width: 1rem; height: 1rem; }
   .lab { animation-delay: .075s; }
   .lab:nth-child(2) { animation-delay: .14s; }
   .lab:nth-child(3) { animation-delay: .2s; }
-  .lab, .links a, .motion, .latest a {
-    transition: transform .35s var(--glide), border-color .25s, box-shadow .35s, color .25s, background-color .25s;
-  }
-  .lab svg, .links a svg, .latest a svg { transition: transform .42s var(--glide); }
   :is(.lab,.links a):is(:hover,:focus-visible) { transform: translateY(-4px); }
   .lab:is(:hover,:focus-visible) .cap > svg { transform: translate(2px,-2px); }
   .lab:is(:hover,:focus-visible) .preview { transform: scale(1.055); }
-  .explore:hover svg, header a:hover svg { transform: translateX(3px); }
+  .explore:is(:hover,:focus-visible) svg, header a:is(:hover,:focus-visible) svg { transform: translateX(3px); }
   .links a:active, .lab:active { transform: scale(.985); }
 }
 @media (width < 70rem) {

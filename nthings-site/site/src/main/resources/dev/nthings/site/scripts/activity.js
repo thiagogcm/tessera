@@ -2,16 +2,22 @@
 const chart = document.querySelector("[data-activity]");
 const slider = chart.querySelector("input");
 const dates = slider.dataset.weeks.split(",");
-const channels = [...chart.querySelectorAll("[data-counts]")];
+const caption = chart.querySelector("figcaption span");
+const step = Number(chart.dataset.step);
+const channels = [...chart.querySelectorAll("[data-counts]")].map(row => ({
+  project: row.firstElementChild.textContent,
+  counts: row.dataset.counts.split(","),
+  total: row.querySelector(".latest"),
+  cursor: row.querySelector(".cursor"),
+}));
 function update() {
   const i = slider.valueAsNumber;
-  const values = channels.map(row => {
-    const count = row.dataset.counts.split(",")[i];
-    row.querySelector(".latest").textContent = count;
-    row.querySelector(".cursor").setAttribute("x", i * chart.dataset.step);
-    return row.firstElementChild.textContent + " " + count;
+  const values = channels.map(({project, counts, total, cursor}) => {
+    total.textContent = counts[i];
+    cursor.setAttribute("x", i * step);
+    return project + " " + counts[i];
   });
-  chart.querySelector("figcaption span").textContent = "Through " + dates[i];
+  caption.textContent = "Through " + dates[i];
   slider.setAttribute("aria-valuetext", [dates[i], ...values].join(", "));
 }
 slider.hidden = false;

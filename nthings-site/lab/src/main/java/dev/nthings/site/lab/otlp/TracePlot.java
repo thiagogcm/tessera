@@ -32,6 +32,15 @@ final class TracePlot {
   private final TimeNavigation range;
   private @Nullable Inspection inspection;
 
+  private @Nullable WireSize size;
+
+  WireSize size(TracesData delivery) {
+    if (size == null || size.delivery != delivery) {
+      size = new WireSize(delivery);
+    }
+    return size;
+  }
+
   private record Inspection(
       @Nullable TracesData received, String id, boolean bytes, IntoElement content) {}
 

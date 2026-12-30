@@ -123,7 +123,7 @@ class SiteTest {
 
     library = Library.read(content, directory.resolve("cache"), clones);
     var bundle = new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
-    var lab = new Trial.Lab(bundle, 1.5);
+    var lab = new Trial.Lab(bundle, 1_500_000);
     var project = new Site();
     site = project.compiler().compile(project.definition(library, new Trial.Labs(lab, lab, lab)));
   }

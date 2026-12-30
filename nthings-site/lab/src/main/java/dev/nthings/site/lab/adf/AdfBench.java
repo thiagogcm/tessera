@@ -19,6 +19,8 @@ import dev.nthings.adf4j.result.ParseResult;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.site.lab.Wiring;
+import dev.nthings.tessera.browser.BrowserStorage;
+import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -35,6 +37,7 @@ import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -61,7 +64,13 @@ public final class AdfBench {
   private boolean editing;
   private String address = "";
   private String notice = "";
+  private static final ElementRef PROBLEMS = ElementRef.scoped("adf-problems");
+  private static final String FORMAT = "nthings.adf.format";
+  private @Nullable Cancellable request;
+  private @Nullable Cancellable reset;
+  private int selection;
   private String copied = "";
+  private String copyError = "";
   private String form = "Markdown";
   private @Nullable LiveContext context;
 
@@ -78,6 +87,11 @@ public final class AdfBench {
   LiveContent view(LiveContext live) {
     var root = live.root();
     if (context == null) {
+      // Only remember the format. The document and its URL stay in memory.
+      if (root.services().localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
+          && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
+        form = saved;
+      }
       // On a phone the drawer opens over the document, so the bench moves up to make room for both.
       root.services().afterRender(() -> root.services().scrollIntoView(BenchFrame.STATE));
     }
@@ -89,6 +103,8 @@ public final class AdfBench {
 
   /// Shows the document in `json`, and measures how long adf4j takes to read and to write it.
   private void read(String json) {
+    clearCopy();
+    cancelOpen();
     source = json;
     var start = System.nanoTime();
     parsed = AdfJson.parse(json);
@@ -106,7 +122,7 @@ public final class AdfBench {
 
   private void select(String pointer) {
     selected = pointer;
-    copied = "";
+    clearCopy();
   }
 
   /// Moves the selection by `step` in document order, through every node that can be pressed.
@@ -135,26 +151,39 @@ public final class AdfBench {
     }
   }
 
+  private void cancelOpen() {
+    if (request != null) {
+      request.cancel();
+      request = null;
+    }
+    notice = "";
+  }
+
   private void open() {
     var live = context;
     if (live == null || address.isBlank()) {
       return;
     }
+    cancelOpen();
     notice = "Loading the page\u2026";
-    live.root()
-        .services()
-        .fetchText(
-            ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
-            result -> {
-              switch (result) {
-                case FetchResult.Ok(var body) -> show(body);
-                case FetchResult.HttpError(_, var body) ->
-                    notice =
-                        Objects.requireNonNullElse(JsonText.of(body).string("/error"), UNEXPECTED);
-                case FetchResult.NetworkError _ ->
-                    notice = "The page could not be reached. Check the connection and try again.";
-              }
-            });
+    request =
+        live.root()
+            .services()
+            .fetchText(
+                ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
+                result -> {
+                  request = null;
+                  switch (result) {
+                    case FetchResult.Ok(var body) -> show(body);
+                    case FetchResult.HttpError(_, var body) ->
+                        notice =
+                            Objects.requireNonNullElse(
+                                JsonText.of(body).string("/error"), UNEXPECTED);
+                    case FetchResult.NetworkError _ ->
+                        notice =
+                            "The page could not be reached. Check the connection and try again.";
+                  }
+                });
   }
 
   private void show(String body) {
@@ -171,10 +200,37 @@ public final class AdfBench {
     notice = "Showing \u201c" + title + "\u201d.";
   }
 
-  private void copy(String form, String text) {
-    if (context != null) {
-      context.root().services().copyText(text, () -> copied = form, reason -> notice = reason);
+  private void clearCopy() {
+    selection++;
+    copied = "";
+    copyError = "";
+    if (reset != null) {
+      reset.cancel();
+      reset = null;
     }
+  }
+
+  private void copy(String title, String text) {
+    if (context == null) return;
+    clearCopy();
+    var target = selection;
+    var owner = context.root().services();
+    owner.copyText(
+        text,
+        () -> {
+          if (target != selection) return;
+          copied = title;
+          reset =
+              owner.timeout(
+                  Duration.ofSeconds(2),
+                  () -> {
+                    copied = "";
+                    reset = null;
+                  });
+        },
+        reason -> {
+          if (target == selection) copyError = title;
+        });
   }
 
   // --- Markup -------------------------------------------------------------------------------
@@ -217,8 +273,14 @@ public final class AdfBench {
     if (editing) {
       var editor =
           wiring.edit(
-              textarea().ariaLabel("ADF JSON").attr("spellcheck", "false"), source, this::read);
-      return div(editor, problems());
+              textarea()
+                  .ariaLabel("ADF JSON")
+                  .attr("spellcheck", "false")
+                  .ariaInvalid(document == null)
+                  .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS)),
+              source,
+              this::read);
+      return fragment(editor, problems());
     }
     return document == null
         ? problems()
@@ -226,7 +288,7 @@ public final class AdfBench {
   }
 
   private IntoElement problems() {
-    var list = ul().attr("class", "problems").ariaLive(AriaLive.POLITE);
+    var list = ul().id(PROBLEMS).attr("class", "problems").ariaLive(AriaLive.POLITE);
     for (var found : parsed.diagnostics()) {
       if (found.severity() != Diagnostic.Severity.INFO) {
         list.child(li(found.message() + (found.path().isEmpty() ? "" : " At " + found.path())));
@@ -257,7 +319,13 @@ public final class AdfBench {
   }
 
   private IntoElement tab(String title, Wiring wiring) {
-    return wiring.button(choice(title).ariaPressed(form.equals(title)), () -> form = title);
+    return wiring.button(
+        choice(title).ariaPressed(form.equals(title)),
+        () -> {
+          clearCopy();
+          form = title;
+          if (context != null) context.root().services().localStorage().write(FORMAT, title);
+        });
   }
 
   private IntoElement form(String title, String language, String code, Wiring wiring) {
@@ -277,6 +345,11 @@ public final class AdfBench {
                             .ariaLabel(copied.equals(title) ? title + " copied" : "Copy " + title),
                         () -> copy(title, code)))
                 .attr("class", "head"),
+            p(copyError.equals(title)
+                    ? "Clipboard unavailable. Select and copy the text below."
+                    : "")
+                .ariaLive(AriaLive.POLITE)
+                .attr("class", "copy-result"),
             language.equals("markdown") ? block.wrapped() : block)
         .attr("class", form.equals(title) ? "form open" : "form");
   }
@@ -317,7 +390,10 @@ public final class AdfBench {
                         .id(ElementRef.page("bench-address"))
                         .attr("placeholder", "https://example.atlassian.net/wiki/spaces/\u2026"),
                     address,
-                    value -> address = value),
+                    value -> {
+                      cancelOpen();
+                      address = value;
+                    }),
                 wiring.button(choice("Open"), this::open)),
             p(notice).attr("class", "notice").ariaLive(AriaLive.POLITE))
         .attr("class", "opener");
@@ -422,12 +498,17 @@ public final class AdfBench {
           .select(
               ":scope .sheet:has(textarea:focus)",
               s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)))
+          .select(
+              ":scope .sheet:has(> textarea" + State.selector(State.USER_INVALID) + ")",
+              s -> s.outline(Border.solid(px(2), Tokens.STATUS_DANGER)))
           .select(":scope .problems", s -> s.ps(rem(1.25)).textColor(Tokens.STATUS_DANGER_TEXT))
           .select(":scope .forms", s -> s.minInlineSize(zero()).grid().gap(rem(1.25)))
           .select(
               ":scope .node", s -> s.flex().flexWrap().itemsCenter().justifyBetween().gap(rem(0.5)))
           .select(":scope .node ol", s -> s.listStyleNone().flex().flexWrap())
           .select(":scope .head", s -> s.flex().itemsCenter().justifyBetween().mb(rem(0.375)))
+          .select(":scope .copy-result:empty", s -> s.hidden())
+          .select(":scope .copy-result", s -> s.fontSize(Tokens.FONT_SIZE_SM))
           .select(":scope .head h3", s -> s.fontSize(rem(1)))
           .select(":scope .form", s -> s.minInlineSize(zero()))
           .select(
@@ -471,11 +552,19 @@ public final class AdfBench {
                       .borderBlockStart(Border.solid(px(2), Look.RULE)))
           .select(":scope.live .tabs", s -> s.flex())
           .select(":scope.live .form:not(.open), :scope.live .head h3", s -> s.hidden())
-          // The only Copy button in view shares the row of the tabs.
-          .select(":scope.live .form", s -> s.relative())
-          .select(
-              ":scope.live .head",
-              s -> s.absolute().insetBlockStart(rem(-3.5)).insetInlineEnd(zero()).mb(zero()))
+          // Share the tab row only when the Copy button fits alongside the formats.
+          .select(":scope.live .head", s -> s.justifyEnd())
+          .on(
+              FRAME.atLeast(rem(23)),
+              row ->
+                  row.select(":scope.live .form", s -> s.relative())
+                      .select(
+                          ":scope.live .head",
+                          s ->
+                              s.absolute()
+                                  .insetBlockStart(rem(-3.5))
+                                  .insetInlineEnd(zero())
+                                  .mb(zero())))
           .select(":scope.live .status", s -> s.scrollMarginBlockEnd(CssLength.dvh(70)))
           .select(":scope [data-selected]", s -> s.scrollMarginBlockEnd(CssLength.dvh(48)));
     }

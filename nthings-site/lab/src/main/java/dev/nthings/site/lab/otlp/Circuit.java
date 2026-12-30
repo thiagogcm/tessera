@@ -7,7 +7,11 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
+import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.Station.Wire;
+import dev.nthings.tessera.browser.AnimationEvent;
+import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -15,19 +19,20 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /// The gateway as a circuit: its parts with the numbers they report, and the wires between them. A
 /// wire carries a signal whenever telemetry moves along it.
 ///
-/// @param pulses the latest signal on each wire, by a number that is new for each one
+/// @param pulses the signals currently travelling along the wires
 record Circuit(
-    Station.Counts counts, Backend.Mode mode, Settings settings, Map<Wire, Integer> pulses)
+    Station.Counts counts, Backend.Mode mode, Settings settings, Map<Wire, IntoElement> pulses)
     implements Scope {
 
   private static final Container FRAME = Container.named("circuit", Container.Type.INLINE_SIZE);
 
   /// How long a signal takes along a wire.
-  static final int PULSE = 700;
+  private static final int PULSE = 700;
 
   // Half the width of a wire, its bend, and how much the edges of a bend differ, in pixels.
   private static final double HALF = 1;
@@ -138,8 +143,22 @@ record Circuit(
   }
 
   private IntoElement signal(Wire wire) {
-    var pulse = pulses.get(wire);
-    return pulse == null ? empty() : div().attr("class", "signal").key("signal" + pulse);
+    return pulses.getOrDefault(wire, empty());
+  }
+
+  static IntoElement pulse(Wiring wiring, int sequence, Runnable finish) {
+    return wiring.enhance(
+        div().attr("class", "signal"),
+        (_, host) -> {
+          Consumer<AnimationEvent> done =
+              event -> {
+                if (event.matches(ACROSS) || event.matches(DOWN)) finish.run();
+              };
+          return LiveElement.of(host)
+              .on(Events.ANIMATIONEND, done)
+              .on(Events.ANIMATIONCANCEL, done)
+              .key("signal" + sequence);
+        });
   }
 
   // --- Look ---------------------------------------------------------------------------------

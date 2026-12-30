@@ -16,6 +16,7 @@ import dev.nthings.site.lab.search.Answer.Piece;
 import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
 import dev.nthings.tessera.browser.BrowserServices;
+import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -59,6 +60,7 @@ public final class SearchBench {
 
   private @Nullable SearchIndex index;
   private @Nullable LiveContext context;
+  private @Nullable Cancellable pending;
   private String problem = "";
   private double opening;
   private double answering;
@@ -94,6 +96,7 @@ public final class SearchBench {
   // --- State --------------------------------------------------------------------------------
 
   private void load(BrowserServices host) {
+    problem = "";
     host.fetchBytes(
         INDEX,
         result -> {
@@ -108,12 +111,31 @@ public final class SearchBench {
               host.selectAll(QUERY);
             }
           } else {
-            problem = "The index did not arrive. Reload the page to try again.";
+            problem = "The search index could not be loaded.";
           }
         });
   }
 
+  /// Keep the controlled input current. Only score and explain the latest edit in a frame.
+  private void edit(String text) {
+    query = text;
+    if (context != null && index != null && pending == null) {
+      pending =
+          context
+              .root()
+              .services()
+              .frame(() -> {
+                pending = null;
+                ask(query);
+              });
+    }
+  }
+
   private void ask(String text) {
+    if (pending != null) {
+      pending.cancel();
+      pending = null;
+    }
     query = text;
     if (index == null) {
       return;
@@ -165,7 +187,7 @@ public final class SearchBench {
                     .ariaLabel("Search this site")
                     .id(QUERY),
                 query,
-                this::ask);
+                this::edit);
     var bar =
         div(div(p("Search this site"), field).attr("class", "field"), state).attr("class", "bar");
     var samples = div(span("Try")).attr("class", "samples");
@@ -174,6 +196,17 @@ public final class SearchBench {
           wiring.button(
               choice(sample).onlyIf(sample.equals(query), c -> c.ariaCurrent(AriaCurrent.TRUE)),
               () -> ask(sample)));
+    }
+    var live = context;
+    if (!problem.isEmpty() && live != null) {
+      samples.child(
+          wiring.button(
+              choice("Retry search"),
+              () -> {
+                var host = live.root().services();
+                load(host);
+                host.afterRender(() -> host.focus(QUERY));
+              }));
     }
     var chosen = chosen().size();
     return new Bench(

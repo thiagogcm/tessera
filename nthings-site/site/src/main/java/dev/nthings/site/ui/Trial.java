@@ -21,6 +21,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import java.util.function.UnaryOperator;
@@ -36,8 +37,8 @@ public record Trial(
     String host, String view, String library, Lab lab, UnaryOperator<IntoElement> still)
     implements DocumentScope {
 
-  /// A browser image and what it weighs on the wire, in megabytes.
-  public record Lab(WasmBundle bundle, double megabytes) {}
+  /// Published bytes of the image, launcher and any index, before HTTP compression.
+  public record Lab(WasmBundle bundle, long bytes) {}
 
   /// The image of each library.
   public record Labs(Lab adf4j, Lab otlp4j, Lab lucene) {}
@@ -55,12 +56,12 @@ public record Trial(
   /// Lucene on this site. `index` is what [SearchIndex#write] made of it, and is downloaded too.
   public static Trial lucene(Labs labs, byte[] index) {
     var opened = SearchIndex.read(index);
-    var megabytes = labs.lucene().megabytes() + index.length / 1e6;
+    var bytes = labs.lucene().bytes() + index.length;
     return new Trial(
         "search-bench",
         SearchBench.VIEW,
         "Lucene",
-        new Lab(labs.lucene().bundle(), megabytes),
+        new Lab(labs.lucene().bundle(), bytes),
         start -> SearchBench.still(opened, start));
   }
 
@@ -76,6 +77,11 @@ public record Trial(
 
   @Override
   public DocumentElement expand(DocumentContext context) {
+    if (view.equals(OtlpBench.VIEW)) {
+      context.contributeWorker(
+          ScriptModule.fromResource(
+              "otlp-size", Trial.class, "/dev/nthings/site/scripts/otlp-size.js"));
+    }
     // What is on a bench is a sample, and not what a page is about.
     return DocumentElement.of(div().attr("class", "experiment").boolAttr("data-search-ignore"))
         .child(
@@ -84,11 +90,11 @@ public record Trial(
                 view,
                 lab.bundle(),
                 WasmActivation.PRESS,
-                still.apply(new Starter(library, lab.megabytes()))));
+                still.apply(new Starter(library, lab.bytes()))));
   }
 
   /// The button that starts the library, and the line that fills while it arrives.
-  private record Starter(String library, double megabytes) implements Scope {
+  private record Starter(String library, long bytes) implements Scope {
     @Override
     public String scopeName() {
       return "starter";
@@ -118,7 +124,7 @@ public record Trial(
     public TagElement expand(ViewContext context) {
       return div(
           p(
-                  span(Math.round(megabytes) + " MB of Java, downloaded once")
+                  span(Math.round(bytes / 100_000.0) / 10.0 + " MB before compression")
                       .attr("class", "idle"),
                   span("Downloading Java\u2026").attr("class", "busy"))
               .role(Role.STATUS),

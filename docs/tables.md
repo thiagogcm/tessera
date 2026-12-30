@@ -2,6 +2,48 @@
 
 Build accessible data tables from an immutable logical grid (`TableGrid`) rendered inside a keyboard-scrollable container (`DataTable`). Both types live in `dev.nthings.tessera.components` and are portable across static pages and browser roots.
 
+## Build from typed rows
+
+Use `TableColumn` for a list of records. Each column takes one value from each
+record, then uses that value for comparison, formatting and styling. `TableColumns`
+projects the data to the same grid as a hand-built table. Keep the column definitions
+and reuse them across reports or renders.
+
+```java
+record Reading(String name, int millis) {}
+var readings = List.of(new Reading("Catalog", 9), new Reading("Checkout", 100));
+var name = TableColumn.of("Service", Reading::name).rowHeader();
+var latency = TableColumn.of("Latency", Reading::millis)
+    .width(CssLength.rem(10)).align(TableGrid.Align.NUMERIC)
+    .format(ms -> ms + " ms")
+    .styles((ms, cell) -> cell.fontWeight(ms >= 100 ? 700 : 400))
+    .sortable("latency", Integer::compare);
+var columns = TableColumns.of(Reading::name, name, latency);
+var report = columns.table("services", "Request latency", readings, latency.descending())
+    .tableLayout(TableLayout.FIXED)
+    .stackBelow(CssLength.rem(30));
+```
+
+The first argument to `TableColumns.of` gives each row a stable, unique key.
+The first two arguments to `table` name the ID scope and visible caption.
+Give each enclosing scope a stable ID too, such as `DocLayout.of().scopeId("docs")`.
+Use `render(value -> ...)` for rich content. A missing value gives an empty cell,
+skips value callbacks and sorts last in either direction. Equal values retain
+the source order. If you omit the order, the table preserves input order.
+
+The sort key is independent of the visible label. A static table reports its
+current order with `aria-sort`. To offer another order, publish the corresponding
+routes and supply a link for each sortable heading.
+
+```java
+var linked = report.sortHeaders((label, next) ->
+    Elements.a("/services/" + next.key() + "/"
+        + (next.direction() == AriaSort.ASCENDING ? "up/" : "down/")).child(label));
+```
+
+Header controls stay reachable on narrow cards. Empty results retain the column
+headers. Use `tessera examples show columns` for a standalone report.
+
 ## Structure a logical grid
 
 `TableGrid.of(...)` organizes rows into `head(...)`, `body(...)`, and `foot(...)` row groups. Include at most one `head` and one `foot` group, and use a separate `body` group for each logical section of data.

@@ -2,8 +2,11 @@ package dev.nthings.tessera.components;
 
 import dev.nthings.tessera.components.TableGrid.Anchor;
 import dev.nthings.tessera.components.TableGrid.Kind;
+import dev.nthings.tessera.core.AriaSort;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -18,10 +21,12 @@ import dev.nthings.tessera.css.Tokens;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 /// A captioned [TableGrid] in a labelled, keyboard-scrollable region. Cells emit native table
-/// markup with resolved spans and symbolic header references. Create one with [#of].
+/// markup with resolved spans and symbolic header references. Create one with [#of] for merged
+/// cells or [TableColumns#table] for typed rows and sortable columns.
 ///
 /// Scrolling is the default narrow layout. [#stackBelow] enables labelled cards for flat grids.
 /// Sticky head groups and the first row-header column are opt-in. All generated ids are local to
@@ -36,19 +41,60 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   private final String caption;
   private final TableGrid grid;
+  private final Map<Integer, TableOrder> sortable;
+  private final @Nullable TableOrder order;
   private @Nullable CssLength stackBelow;
   private List<CssLength> widths = List.of();
   private TableLayout layout = TableLayout.AUTO;
   private boolean stickyHead;
   private boolean stickyFirstColumn;
 
-  private DataTable(String caption, TableGrid grid) {
+  DataTable(
+      String caption,
+      TableGrid grid,
+      Map<Integer, TableOrder> sortable,
+      @Nullable TableOrder order) {
     this.caption = caption;
     this.grid = grid;
+    this.sortable = sortable;
+    this.order = order;
   }
 
   public static DataTable of(String caption, TableGrid grid) {
-    return new DataTable(caption, grid);
+    return new DataTable(caption, grid, Map.of(), null);
+  }
+
+  /// Places a control on each sortable header of a [TableColumns] table. The control receives the
+  /// header label with its decorative direction marker and the order to request from the
+  /// application. A static site can return a link to a published order. In the browser, use
+  /// `LiveTable.of(table, onOrder)` for native buttons and an automatic render after activation.
+  /// The original table remains usable without controls.
+  public IntoElement sortHeaders(
+      BiFunction<IntoElement, TableOrder, ? extends IntoElement> control) {
+    if (sortable.isEmpty()) {
+      throw new IllegalStateException(
+          "No sortable columns. Use TableColumn.sortable on a TableColumns table");
+    }
+    var headers = grid.groups().getFirst().rows().getFirst().cells();
+    var controls = new HashMap<Integer, Element>();
+    sortable.forEach((index, ascending) -> {
+      var next =
+          ascending.equals(order)
+              ? new TableOrder(ascending.key(), AriaSort.DESCENDING)
+              : ascending;
+      var content = marked(headers.get(index).cell().content(), ascending);
+      controls.put(index, control.apply(content, next).intoElement());
+    });
+    return scoped(_ -> table(controls));
+  }
+
+  private boolean active(TableOrder ascending) {
+    return order != null && order.key().equals(ascending.key());
+  }
+
+  private Element marked(Element label, TableOrder ascending) {
+    var arrow = !active(ascending) ? " ↕" : ascending.equals(order) ? " ↑" : " ↓";
+    return Elements.fragment(label, Elements.span(arrow).ariaHidden(true));
   }
 
   /// Sets the width of each logical column, including slots spanned by another cell. Use
@@ -152,6 +198,9 @@ public final class DataTable extends BuiltinScope<DataTable> {
             STICKY_CELLS,
             s -> s.sticky().insetInlineStart(CssLength.px(0)).zIndex(1).bg(Tokens.SURFACE_CARD));
 
+    if (layout == TableLayout.FIXED) {
+      scope.select(CELLS, s -> s.overflowWrapAnywhere());
+    }
     var breakpoint = stackBelow;
     if (breakpoint != null) {
       scope.on(
@@ -161,7 +210,13 @@ public final class DataTable extends BuiltinScope<DataTable> {
                       ":scope > table, :scope > table > caption, :scope > table > tbody, "
                           + BODY_ROWS,
                       s -> s.block())
-                  .select(":scope > table > thead", s -> s.hidden())
+                  .select(":scope > table > thead:not([data-sort-controls])", s -> s.hidden())
+                  .select(":scope > table > thead[data-sort-controls]", s -> s.block())
+                  .select(
+                      ":scope > table > thead[data-sort-controls] > tr", s -> s.flex().flexWrap())
+                  .select(
+                      ":scope > table > thead[data-sort-controls] > tr > th:not([data-sort])",
+                      s -> s.visuallyHidden())
                   .select(
                       BODY_ROWS,
                       s ->
@@ -174,12 +229,20 @@ public final class DataTable extends BuiltinScope<DataTable> {
                   .select(STICKY_CELLS, s -> s.relative())
                   .select(
                       CELLS + " > .table-cell-label",
-                      s -> s.inlineBlock().fontWeight(600).textColor(Tokens.TEXT_MUTED)));
+                      s ->
+                          s.inlineBlock()
+                              .me(Tokens.SPACE_1)
+                              .fontWeight(600)
+                              .textColor(Tokens.TEXT_MUTED)));
     }
   }
 
   @Override
   TagElement expand(ViewContext context) {
+    return table(Map.of());
+  }
+
+  private TagElement table(Map<Integer, Element> controls) {
     var captionRef = ElementRef.scoped("caption");
     var references = new HashMap<Anchor, ElementRef>();
     var table = Elements.table().child(Elements.caption().id(captionRef).text(caption));
@@ -199,14 +262,15 @@ public final class DataTable extends BuiltinScope<DataTable> {
       groupNumber++;
       var section =
           switch (group.kind()) {
-            case HEAD -> Elements.thead();
+            case HEAD ->
+                Elements.thead().onlyIf(!controls.isEmpty(), h -> h.boolAttr("data-sort-controls"));
             case BODY -> Elements.tbody();
             case FOOT -> Elements.tfoot();
           };
       for (var row : group.rows()) {
         var tr = Elements.tr();
         for (var cell : row.cells()) {
-          tr.child(renderCell(cell, references));
+          tr.child(renderCell(cell, references, controls));
         }
         var key = row.key();
         section.child(key == null ? tr : tr.key(groupNumber + "/" + key));
@@ -221,7 +285,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
         .child(table);
   }
 
-  private TagElement renderCell(Anchor anchor, Map<Anchor, ElementRef> references) {
+  private TagElement renderCell(
+      Anchor anchor, Map<Anchor, ElementRef> references, Map<Integer, Element> controls) {
     var cell = anchor.cell();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
     tag.ifPresent(cell.styles(), TagElement::styles);
@@ -266,6 +331,19 @@ public final class DataTable extends BuiltinScope<DataTable> {
           grid.groups().getFirst().rows().getFirst().cells().get(anchor.column()).cell().label();
       tag.child(
           Elements.span().attr("class", "table-cell-label").ariaHidden(true).text(label + ": "));
+    }
+    var ascending = anchor.row() == 0 ? sortable.get(anchor.column()) : null;
+    if (ascending != null) {
+      var control = controls.get(anchor.column());
+      if (order != null && active(ascending)) {
+        tag.ariaSort(order.direction());
+        if (control == null) {
+          return tag.child(marked(cell.content(), ascending));
+        }
+      }
+      if (control != null) {
+        return tag.boolAttr("data-sort").child(control);
+      }
     }
     return tag.child(cell.content());
   }

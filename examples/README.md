@@ -20,6 +20,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Generate responsive image files and preload a hero             | [Images](static/example/Images.java)      | `tessera examples check images`   |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
+| Sort records and style a cell from its value                  | [Columns](static/example/Columns.java)     | `tessera examples check columns`   |
 | Distinguish zero requests from a missing report in a table     | [Samples](static/example/Samples.java)     | `tessera examples check samples`   |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `tessera examples check waterfall` |
 | Compare equal periods and annotate a chart                  | [Comparison](static/example/Comparison.java) | `tessera examples check comparison` |

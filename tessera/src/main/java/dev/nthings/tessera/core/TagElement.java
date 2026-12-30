@@ -327,6 +327,11 @@ public final class TagElement
     return set("aria-checked", Identifiers.fromConstant(checked.name()));
   }
 
+  /// Marks the row or column header by which a table is sorted. Set on the active header only.
+  public TagElement ariaSort(AriaSort sort) {
+    return set("aria-sort", Identifiers.fromConstant(sort.name()));
+  }
+
   public TagElement ariaSelected(boolean selected) {
     return set("aria-selected", Boolean.toString(selected));
   }

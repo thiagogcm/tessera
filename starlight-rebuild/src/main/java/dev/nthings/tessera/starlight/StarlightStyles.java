@@ -98,6 +98,10 @@ final class StarlightStyles {
                     .px(CssLength.rem(1.5))
                     .minBlockSize(CssLength.rem(4)))
         .select(".site-title", s -> s.inlineFlex().itemsCenter().textDecorationNone())
+        .select(".theme-select > svg", s -> s.hidden())
+        .select(":root:not([data-color-scheme]) .theme-auto, :root[data-color-scheme=light] .theme-light, :root[data-color-scheme=dark] .theme-dark",
+            s -> s.block())
+        .select(".theme-select select:focus-visible", s -> s.focusRing(Tokens.ACCENT_PRIMARY))
         .select(".logo-light", s -> s.hidden())
         .stylesheet("""
             @media (prefers-color-scheme: light) {

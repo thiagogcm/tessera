@@ -1,0 +1,22 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "press", "key": "Tab"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitState", "selector": "main", "state": "focused", "value": "true"},
+    {"action": "focus", "selector": ".site-title"},
+    {"action": "press", "key": "Control+k"},
+    {"action": "waitVisible", "selector": "dialog:modal"},
+    {"action": "press", "key": "ArrowDown"},
+    {"action": "measure", "selector": "dialog:modal a:focus"},
+    {"action": "press", "key": "Escape"},
+    {"action": "waitState", "selector": ".site-title", "state": "focused", "value": "true"},
+    {"action": "measure", "selector": ".site-title"}
+  ]
+}

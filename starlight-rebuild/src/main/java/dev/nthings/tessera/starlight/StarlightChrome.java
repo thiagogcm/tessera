@@ -211,10 +211,13 @@ record StarlightChrome(
   private static TagElement themeSelect() {
     return div()
         .attr("class", "theme-select")
-        .child(StarlightIcons.moon())
+        .child(StarlightIcons.display().attr("class", "theme-auto"))
+        .child(StarlightIcons.sun().attr("class", "theme-light"))
+        .child(StarlightIcons.moon().attr("class", "theme-dark"))
         .child(
             ColorSchemeSelect.of("Select theme")
                 .labels("Auto", "Light", "Dark")
+                .animated()
                 .scopeStyles(scope -> scope.part(ColorSchemeSelect.CONTROL, control -> control
                     .bg(CssColor.transparent())
                     .border(Border.none())

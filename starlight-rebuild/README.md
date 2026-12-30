@@ -30,13 +30,24 @@ content tabs. Navigation is full page loads.
 
 The splash is a `DocumentScope`. Its hero, feature grid, logo wall, testimonials and responsive rules are compiled with the home route. The shared stylesheet covers the common page shell. Open Getting Started directly to check the docs without warming the home cache. Resizing across the tablet breakpoint should preserve the sidebar and the content outline.
 
-## Keyboard inspection
+## Browser journeys
 
-Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Open search, move to a result and dismiss the palette. Check that focus returns to the site title.
+Check the title after dismissing search and the theme after a reload. The system choice follows browser appearance changes.
+
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-tessera --json inspect /getting-started/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
-tessera --json inspect /getting-started/ --reuse --from .site-title --press Control+k --press ArrowDown --press Escape --width 390 --width 1440 --selector main --layout
+id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+for engine in chromium firefox; do
+  tessera --json journey /getting-started/ --snapshot "$id" --engine "$engine" --plan journeys/search.json --run
+  tessera --json journey /getting-started/ --snapshot "$id" --engine "$engine" --plan journeys/theme.json --run
+done
+```
+
+Use the same publication for a layout check at phone and desktop widths.
+
+```sh
+tessera --json inspect /getting-started/ --snapshot "$id" --press Tab --press Enter --width 390 --width 1440 --selector main --layout
 ```
 
 ## Check the published files

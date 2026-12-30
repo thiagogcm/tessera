@@ -6,7 +6,10 @@ import org.jspecify.annotations.Nullable;
 
 /// The initial focus has no key. A null focus means no page control held focus at this step.
 record FocusStep(
-    @Nullable String key, @Nullable Control focus, @Nullable AccessibilityReport accessibility) {
+    @Nullable String key,
+    String url,
+    @Nullable Control focus,
+    @Nullable AccessibilityReport accessibility) {
   record Control(
       String element,
       boolean focusVisible,
@@ -19,9 +22,11 @@ record FocusStep(
     // Let handlers reconcile their children and any after-render focus request before sampling.
     page.evaluate(
         "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
+    String url =
+        (String) page.evaluate("() => location.pathname + location.search + location.hash");
     var active = page.locator("css=:focus").last();
     if (active.count() == 0) {
-      return new FocusStep(key, null, null);
+      return new FocusStep(key, url, null, null);
     }
     var details =
         active.evaluate(
@@ -37,6 +42,7 @@ record FocusStep(
             """);
     return new FocusStep(
         key,
+        url,
         Catalog.JSON.fromJson((String) details, Control.class),
         // A scrollable region can contain thousands of rows. Leave its full tree to
         // --accessibility.

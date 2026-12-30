@@ -16,23 +16,41 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// The stylesheet and modules shared by the pages of one compilation, hashed and encoded once.
+/// The stylesheets and modules shared by the pages of one compilation, hashed and encoded once.
 /// Under external output each file is an [Asset] at a content-hashed path, which every page painted
 /// with these resources links; under inline output the page holds them.
 public final class PageResources {
-  private final String css;
-  // Null for inline output.
-  private final @Nullable Asset stylesheet;
-  private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
+  private final @Nullable String inlineCss;
+  private final List<Asset> stylesheets;
+  private final List<String> links;
+  private final Map<PageScript, Asset> modules;
 
   /// The import map entries of each vendored module.
-  private final Map<ScriptModule, Map<String, String>> specifiers = new LinkedHashMap<>();
+  private final Map<ScriptModule, Map<String, String>> specifiers;
 
-  private final List<Asset> vendored = new ArrayList<>();
+  private final List<Asset> vendored;
 
-  private PageResources(String css, @Nullable Asset stylesheet) {
-    this.css = css;
-    this.stylesheet = stylesheet;
+  private PageResources(@Nullable String inlineCss, List<Asset> stylesheets) {
+    this.inlineCss = inlineCss;
+    this.stylesheets = stylesheets;
+    links = stylesheets.stream().map(a -> a.path().value()).toList();
+    modules = new LinkedHashMap<>();
+    specifiers = new LinkedHashMap<>();
+    vendored = new ArrayList<>();
+  }
+
+  private PageResources(PageResources shared, Asset suffix) {
+    inlineCss = null;
+    stylesheets = List.of(shared.stylesheets.getFirst(), suffix);
+    links = List.of(shared.links.getFirst(), suffix.path().value());
+    modules = shared.modules;
+    specifiers = shared.specifiers;
+    vendored = shared.vendored;
+  }
+
+  /// The same script graph with a second stylesheet linked after the shared one.
+  public PageResources withStylesheet(Asset suffix) {
+    return new PageResources(this, suffix);
   }
 
   /// The published resources for `css` and every module in `behaviors`, in order; a repeated
@@ -40,7 +58,7 @@ public final class PageResources {
   public static PageResources external(
       String css, OutputMode.External output, Collection<PageScript> behaviors) {
     var base = output.assetBase();
-    var resources = new PageResources(css, Asset.text(stylesheetPath(base, css), css));
+    var resources = new PageResources(null, List.of(stylesheet(output, css)));
     for (var module : ScriptModules.imported(behaviors)) {
       var directory = ScriptModules.directory(base, module);
       resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
@@ -58,22 +76,18 @@ public final class PageResources {
   /// The resources one page holds itself. Reports a vendored module it cannot embed to `reporter`.
   public static PageResources inline(
       String css, Collection<PageScript> behaviors, DiagnosticSink reporter) {
-    var resources = new PageResources(css, null);
+    var resources = new PageResources(css, List.of());
     for (var module : ScriptModules.imported(behaviors)) {
       resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
     }
     return resources;
   }
 
-  /// The files the pages link: the stylesheet, each module in first-use order, then the files of
+  /// The files the pages link: the stylesheets, each module in first-use order, then the files of
   /// each vendored module the scripts import. Inline output links none.
   public List<Asset> assets() {
-    var assets = new ArrayList<Asset>(modules.size() + vendored.size() + 1);
-    var linked = stylesheet;
-    if (linked != null) {
-      assets.add(linked);
-      assets.addAll(modules.values());
-    }
+    var assets = new ArrayList<>(stylesheets);
+    assets.addAll(modules.values());
     assets.addAll(vendored);
     return assets;
   }
@@ -83,13 +97,13 @@ public final class PageResources {
     return ScriptModules.importMap(behaviors, specifiers);
   }
 
-  /// The stylesheet file the pages link, or null for inline output.
-  public @Nullable Asset stylesheet() {
-    return stylesheet;
+  /// External stylesheet URLs in cascade order. Inline output links none.
+  public List<String> stylesheets() {
+    return links;
   }
 
-  public String css() {
-    return css;
+  public @Nullable String inlineCss() {
+    return inlineCss;
   }
 
   /// The path of `behavior`'s module, which must be one these resources were built with.
@@ -97,8 +111,8 @@ public final class PageResources {
     return Objects.requireNonNull(modules.get(behavior), behavior.id()).path().value();
   }
 
-  private static String stylesheetPath(String base, String css) {
-    return hashedPath(base, "styles", css, ".css");
+  public static Asset stylesheet(OutputMode.External output, String css) {
+    return Asset.text(hashedPath(output.assetBase(), "styles", css, ".css"), css);
   }
 
   private static String scriptPath(String base, PageScript behavior) {

@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
@@ -15,11 +16,13 @@ import dev.nthings.tessera.css.TouchAction;
 import dev.nthings.tessera.visualization.Interval;
 import dev.nthings.tessera.visualization.IntervalPlot;
 import dev.nthings.tessera.visualization.SeriesChart;
+import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeNavigation;
 import dev.nthings.tessera.visualization.TimeViewport;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.LongFunction;
 import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
@@ -118,9 +121,13 @@ public final class TimeBrush {
   /// the chart prepared from [dev.nthings.tessera.visualization.SeriesView#overview], and render
   /// all linked details from its visible slice. For custom layers use [#bind] directly.
   public LiveContent overview(
-      BrowserRoot root, SeriesChart<?> chart, TimeNavigation navigation, CssColor accent) {
+      BrowserRoot root,
+      SeriesChart<?> chart,
+      SeriesView<?> view,
+      CssColor accent,
+      LongFunction<String> format) {
     var plot = chart.plot();
-    var viewport = navigation.viewport();
+    var viewport = view.viewport();
     if (Double.compare(svgWidth, plot.width()) != 0 || !plot.window().equals(viewport.domain())) {
       throw new IllegalArgumentException("Use the full time domain and the brush's SVG width");
     }
@@ -132,24 +139,39 @@ public final class TimeBrush {
             .stroke(accent)
             .strokeWidth(CssLength.px(2))
             .nonScalingStroke();
+    var range = ElementRef.anonymous();
+    var window = viewport.window();
+    var summary = "Selected " + format.apply(window.start()) + " to " + format.apply(window.end());
+    // Keep the polite region mounted before the first key press. A moving live window updates
+    // only the ordinary text, so every refresh need not interrupt a reader.
+    var label =
+        Elements.div(
+                Elements.span(view.following() ? summary : ""),
+                Elements.span(view.following() ? "" : summary).role(Role.STATUS))
+            .id(range)
+            .tabularNums();
     return Live.compose(at ->
-        chart.layout(
-            Optional.empty(),
-            svg -> {
-              var keys = ElementRef.anonymous();
-              svg.ariaDescribedBy(keys)
-                  .cursor(Cursor.GRAB)
-                  .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(CssLength.px(2), accent)))
-                  .child(selection);
-              return Elements.div(
-                      Elements.span(
-                              "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
-                          .id(keys)
-                          .visuallyHidden(),
-                      at.place(bind(root, svg, navigation)),
-                      overlay().bg(accent).opacity(.3))
-                  .relative();
-            }));
+        Elements.div(
+            label,
+            chart.layout(
+                Optional.empty(),
+                svg -> {
+                  var keys = ElementRef.anonymous();
+                  svg.ariaDescribedBy(range, keys)
+                      .cursor(Cursor.GRAB)
+                      .on(
+                          State.FOCUS_VISIBLE,
+                          s -> s.outline(Border.solid(CssLength.px(2), accent)))
+                      .child(selection);
+                  return Elements.div(
+                          Elements.span(
+                                  "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
+                              .id(keys)
+                              .visuallyHidden(),
+                          at.place(bind(root, svg, view)),
+                          overlay().bg(accent).opacity(.3))
+                      .relative();
+                })));
   }
 
   /// Installs pointer capture, cancellation and navigation. Changes and taps invalidate the root. A
@@ -157,7 +179,8 @@ public final class TimeBrush {
   /// toward the cursor. Other wheel events and pinch gestures retain their browser defaults.
   public LiveElement bind(BrowserRoot root, TagElement host, TimeNavigation navigation) {
     var services = root.services();
-    var element = host.copy().id(surface).tabIndex(0).touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
+    var element =
+        host.toTagElement().id(surface).tabIndex(0).touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
     if (svgWidth == 0) {
       element.attr("dir", "ltr").styles(PREVIEW);
     }
@@ -285,11 +308,11 @@ public final class TimeBrush {
       return;
     }
     var view = navigation.viewport();
-    long step = Math.max(view.step(), view.window().duration() / 10);
+    long stride = Math.max(1, view.window().duration() / view.step() / 10);
     var next =
         switch (e.key()) {
-          case "ArrowLeft" -> view.pan(-step);
-          case "ArrowRight" -> view.pan(step);
+          case "ArrowLeft" -> view.panBuckets(-stride);
+          case "ArrowRight" -> view.panBuckets(stride);
           case "+", "=" -> view.zoom(2, .5);
           case "-" -> view.zoom(.5, .5);
           case "Home" -> view.reset();

@@ -47,6 +47,17 @@ final class Reference {
       Map<Integer, String> exitCodes,
       List<List<String>> examples) {}
 
+  static Reply inspect(String... options) {
+    var entries = new ArrayList<Entry>();
+    collect(Inspect.class, List.of("tessera"), entries);
+    var command = new ArrayList<>(Reply.command("inspect", "/"));
+    command.addAll(List.of(options));
+    return Reply.ok(
+            entries.getFirst(),
+            "Choose the route in your trusted project and inspect it in a browser.")
+        .then(List.copyOf(command));
+  }
+
   static Reply schema() {
     var entries = new ArrayList<Entry>();
     collect(Tessera.class, List.of(), entries);

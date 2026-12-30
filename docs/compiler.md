@@ -30,7 +30,7 @@ sequenceDiagram
     Doc-->>Page: Linked trees, headings, scripts, and bundles
     Page->>Validate: Index IDs and run semantic and accessibility rules
     Validate-->>Page: Outgoing URLs, metadata, and diagnostics
-    Page->>Page: Throw CompilationException if diagnostics exist
+    Page->>Page: Throw CompilationException if errors exist
     Page->>Prepared: Keep linked trees, styles, IDs, headings, and URLs
 ```
 
@@ -65,13 +65,13 @@ Image, picture and [content frame](styling.md#place-every-child) checks run duri
 ```mermaid
 stateDiagram-v2
     accTitle: Site compilation stages
-    accDescr: SiteCompiler checks route and file paths, prepares routes concurrently, runs cross-route validation, and emits pages and site artifacts. Any authoring diagnostics transition to Rejected.
+    accDescr: SiteCompiler checks route and file paths, prepares routes concurrently, runs cross-route validation, and emits pages and site artifacts. Authoring errors transition to Rejected. Editorial warnings allow publication.
     [*] --> CheckingPaths
     CheckingPaths: Validate routes, registered assets, and reserved paths
     CheckingPaths --> Rejected: Path diagnostics
     CheckingPaths --> Preparing: Paths are distinct
     Preparing: Prepare routes concurrently on virtual threads
-    Preparing --> Rejected: Page diagnostics (in route order)
+    Preparing --> Rejected: Page errors (in route order)
     Preparing --> Validating: Every page prepared
     Validating: Validate links, fragments, transitions, and generated asset paths
     Validating --> Rejected: Site diagnostics
@@ -100,5 +100,7 @@ Inline output publishes none of these files. `EmbeddedModule` turns each file of
 ## Preserve diagnostic and source provenance
 
 `Location` captures optional route, page title, component path, element tag, DOM ID, and `SourceLocation`. Contribution records pair head, document-end, and heading registrations with their originating locations across deferred and late boundaries.
+
+During linked-tree validation the compiler matches a [content origin](diagnostics.md#warn-on-imported-content) by identity and a permitted editorial rule by code. Page diagnostics retain severity when the compiler adds route and title. Each prepared page carries its own warnings so parallel preparation preserves route order even when other pages fail.
 
 `SourceProvenance` reads caller locations via `internal.diagnostic.SourceCapture`. On the JVM, `SourceTracking` implements capture with `StackWalker`, skipping JDK frames and frames in Tessera's own packages. It stops at the first compiler frame, since library components expand below it without a caller of their own. See [Diagnostics](diagnostics.md#trace-elements-to-java-source) for public usage.

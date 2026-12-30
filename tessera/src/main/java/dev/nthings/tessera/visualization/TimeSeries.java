@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/// An ordered snapshot in integer time units. Choose one tick per bucket for regular data or give
+/// An ordered snapshot in integer time units. Use [#regular] for a fixed reporting interval or give
 /// [SeriesPlot] a maximum gap in those units for irregular observations. Absent ticks are gaps. A
 /// reported zero is a sample. Values should be immutable.
 public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {

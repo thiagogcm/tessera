@@ -3,6 +3,7 @@ package dev.nthings.tessera.document;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.internal.document.Integrity;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -16,6 +17,7 @@ public final class WasmBundle {
   public static final CssLength PROGRESS =
       new DesignToken.Length("tessera-progress", CssLength.pct(0));
 
+  private final boolean includesSources;
   private final byte[] launcher;
   private final byte[] image;
   private final String launcherIntegrity;
@@ -29,8 +31,17 @@ public final class WasmBundle {
     }
     this.launcher = launcher.clone();
     this.image = image.clone();
+    // The source registry is emitted only by the instrumented launcher. Record this once
+    // at import, even when the bundle is loaded asynchronously or kept between builds.
+    includesSources =
+        new String(this.launcher, StandardCharsets.UTF_8).contains("dev.nthings.tessera.sources");
     this.launcherIntegrity = Integrity.of("SHA-384", this.launcher);
     this.imageIntegrity = Integrity.of("SHA-384", this.image);
+  }
+
+  /// Whether the launcher registers Java locations for inspection.
+  public boolean includesSources() {
+    return includesSources;
   }
 
   /// A copy of the launcher source.

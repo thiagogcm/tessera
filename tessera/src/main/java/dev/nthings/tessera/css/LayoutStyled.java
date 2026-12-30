@@ -7,6 +7,11 @@ import static dev.nthings.tessera.css.StyleTarget.put;
 /// @param <SELF> concrete element or style builder type
 interface LayoutStyled<SELF extends LayoutStyled<SELF>> extends StyleTarget<SELF> {
 
+  /// `table-layout`. Give the table an inline size for [TableLayout#FIXED] to take effect.
+  default SELF tableLayout(TableLayout layout) {
+    return put(this, CssProperty.TABLE_LAYOUT, layout);
+  }
+
   /// `display: flex`.
   default SELF flex() {
     return put(this, CssProperty.DISPLAY, "flex");

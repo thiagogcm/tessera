@@ -10,13 +10,13 @@ package dev.nthings.tessera.css;
 /// ...))` matches `:scope a:hover`.
 public enum State implements Condition {
   /// `:hover`, while the element is not disabled.
-  HOVER(":hover:not(:where(:disabled))"),
+  HOVER(enabled(":hover")),
   /// `:focus-within`: the element or a descendant has focus, however it got there.
   FOCUS_WITHIN(":focus-within"),
   /// `:focus-visible`: keyboard focus, or focus the browser decides to show.
   FOCUS_VISIBLE(":focus-visible"),
   /// `:active` (pressed), while the element is not disabled.
-  ACTIVE(":active:not(:where(:disabled))"),
+  ACTIVE(enabled(":active")),
   /// `:checked`, for checkboxes, radios and options.
   CHECKED(":checked"),
   /// `:open`, for an open `<details>`, `<dialog>` or `<select>` picker.
@@ -39,8 +39,17 @@ public enum State implements Condition {
   USER_INVALID(":user-invalid"),
   /// `:user-valid`: the user changed the control to a valid value.
   USER_VALID(":user-valid"),
-  /// `:disabled`.
-  DISABLED(":disabled");
+  /// A disabled native control or an explicitly unavailable ARIA control. For the latter the
+  /// application must also guard its event handlers.
+  DISABLED(":is(" + disabledControls() + ")");
+
+  private static String disabledControls() {
+    return ":disabled,[aria-disabled=\"true\" i]";
+  }
+
+  private static String enabled(String pseudo) {
+    return pseudo + ":not(:where(" + disabledControls() + "))";
+  }
 
   /// Matches any of the supplied states. Equivalent sets share one rule. Its position in the
   /// cascade follows the last supplied constant in declaration order. Nest `on` calls to require
@@ -61,12 +70,14 @@ public enum State implements Condition {
     this.pseudoClasses = pseudoClasses;
   }
 
-  /// The pseudo-classes that match the state, such as `:hover:not(:where(:disabled))`.
+  /// The pseudo-classes that match the state, such as
+  /// `:hover:not(:where(:disabled,[aria-disabled="true" i]))`.
   String pseudoClasses() {
     return pseudoClasses;
   }
 
-  /// The prelude that opens the nested rule, such as `&:hover:not(:where(:disabled))`.
+  /// The prelude that opens the nested rule, such as
+  /// `&:hover:not(:where(:disabled,[aria-disabled="true" i]))`.
   String prelude() {
     return "&" + pseudoClasses;
   }

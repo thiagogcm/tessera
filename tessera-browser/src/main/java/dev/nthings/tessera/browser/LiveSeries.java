@@ -1,8 +1,8 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;
-import dev.nthings.tessera.visualization.TimeSeries;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -11,16 +11,15 @@ import java.util.function.Supplier;
 /// panel. The source supplies immutable snapshots on the UI thread. Keep recording observations
 /// independently of this display, including while it is paused or offscreen.
 public final class LiveSeries<T> {
-  private final Supplier<TimeSeries<T>> source;
+  private final Supplier<RegularSeries<T>> source;
   private final SeriesView<T> view;
   private final TimeCursor cursor;
 
-  /// Read the initial snapshot now. The step is in source timestamp units and is independent of the
-  /// refresh period.
-  public LiveSeries(long step, Supplier<TimeSeries<T>> source) {
+  /// Read the initial snapshot now. Its reporting interval is independent of the refresh period.
+  public LiveSeries(Supplier<RegularSeries<T>> source) {
     this.source = source;
-    view = source.get().regular(step).view();
-    cursor = new TimeCursor(view::pause);
+    view = source.get().view();
+    cursor = new TimeCursor(view);
   }
 
   /// Use the same view for navigation, projections and pausing on selection.

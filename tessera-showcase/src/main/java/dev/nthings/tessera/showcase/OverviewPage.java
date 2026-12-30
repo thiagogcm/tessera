@@ -41,7 +41,7 @@ final class OverviewPage {
         "/",
         "Overview",
         "Declarative HTML & CSS components for JDK 25",
-        "Tessera compiles Java component trees into static HTML and one layered stylesheet. "
+        "Tessera compiles Java component trees into static HTML and layered stylesheets. "
             + "Interactivity comes from the platform — dialogs, popovers, invoker commands, anchor "
             + "positioning, scroll-driven CSS — with automatically bundled search behavior.",
         List.of(),

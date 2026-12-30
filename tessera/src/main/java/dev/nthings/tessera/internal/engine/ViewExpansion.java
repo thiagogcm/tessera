@@ -22,6 +22,8 @@ import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -66,6 +68,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
         new ExpansionContext(
             scope, state, Location.ROOT, null, TagName.Namespace.HTML, null, false);
   }
+
+  /// Only the static compiler and instrumented live images install a metadata writer.
+  protected abstract @Nullable SourceAttributes sources(
+      Map<String, String> attributes, @Nullable SourceLocation source);
 
   /// The context that callbacks of this backend's family receive.
   protected abstract C context(ExpansionContext context);
@@ -290,11 +296,16 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// suppressed diagnostic from the backend.
   protected final <T> T callback(ExpansionContext context, String phase, Supplier<T> work) {
     try {
-      return work.get();
+      // An importer can emit a component (e.g. Markdown headings) whose tags are created later.
+      // Bind the position while it builds them, keeping prebuilt children independent.
+      var source = context.location().source();
+      return source != null && source.contentOrigin() != null
+          ? SourceProvenance.with(() -> source, work)
+          : work.get();
     } catch (RuntimeException failure) {
       failure.addSuppressed(
           failureContext(
-              new Diagnostic(
+              Diagnostic.error(
                   "callback-failure",
                   phase + " callback failed: " + failure.getMessage(),
                   "Correct the callback before expanding again.",
@@ -346,7 +357,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     }
     attrs.putAll(element.attributes);
     var placedBy = context.location();
-    var source = element.source != null ? element.source : placedBy.source();
+    var source =
+        element.source != null
+            ? element.source.inContext(placedBy.source())
+            : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
     var refs = element.refs;
@@ -376,16 +390,19 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       }
     }
 
-    var classes = new ArrayList<String>();
-    element.groups.forEach(group -> classes.add(group.className()));
-    var styleClass = styles.registerElement(style, location, themesAt(location));
-    if (styleClass != null) {
-      classes.add(styleClass);
+    var classes =
+        styles.registerElement(style, location, themesAt(location), sources(attrs, source));
+    if (!element.groups.isEmpty()) {
+      var names = new ArrayList<String>();
+      element.groups.forEach(group -> names.add(group.className()));
+      if (classes != null) {
+        names.add(classes);
+      }
+      classes = String.join(" ", names);
     }
-    if (!classes.isEmpty()) {
+    if (classes != null) {
       var existing = attrs.get("class");
-      var joined = String.join(" ", classes);
-      attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + joined : joined);
+      attrs.put("class", ViewValidation.isNonBlank(existing) ? existing + " " + classes : classes);
     }
 
     ViewNode.Tag<M> companion = null;
@@ -406,7 +423,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                     ? location
                     : null);
     var children = children(element.children, childContext, this::expandPortable);
-    children.addAll(extra.apply(childContext));
+    var additional = extra.apply(childContext);
+    if (!additional.isEmpty()) {
+      children.addAll(additional);
+    }
     var node =
         new ViewNode.Tag<>(
             tagName,

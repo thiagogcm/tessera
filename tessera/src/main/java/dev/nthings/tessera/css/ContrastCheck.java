@@ -182,7 +182,7 @@ final class ContrastCheck {
             + Decimals.format(TEXT_MINIMUM)
             + ":1 for text in "
             + pair.use();
-    return new Diagnostic(RULE, message, fix(theme, scheme, pair, measured), Location.ROOT, null);
+    return Diagnostic.error(RULE, message, fix(theme, scheme, pair, measured), Location.ROOT, null);
   }
 
   private static String fix(Theme theme, Scheme scheme, ContrastPair pair, Measurement measured) {

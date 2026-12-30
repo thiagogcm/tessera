@@ -23,9 +23,9 @@ public class Comparison {
   public static void main(String[] args) {
     var history = new TimeSeries<>(new TimeWindow(0, 7), List.of(
         new Sample<>(0, 85), new Sample<>(1, 110), new Sample<>(3, 90),
-        new Sample<>(5, 140), new Sample<>(6, 155), new Sample<>(7, 96)));
+        new Sample<>(5, 140), new Sample<>(6, 155), new Sample<>(7, 96))).regular(1);
     var current = history.slice(new TimeWindow(4, 7));
-    var previous = history.regular(1).previous(current.window());
+    var previous = history.previous(current.window());
     var rate = new SeriesMetric<Integer>(n -> n, n -> (int) n + " req/s");
     var plot = new SeriesPlot<>(current, new LinearScale(0, 180), 600, 160);
     var chart = plot.chart("Checkout traffic", srgb(0xdce3ee),
@@ -46,7 +46,7 @@ public class Comparison {
 
     chart.step(rate.as("Traffic", srgb(0x086957)));
     previous.ifPresent(data -> chart.step(rate.as("Previous", srgb(0x6347ae)).against(data)));
-    var aligned = current.align(previous);
+    var aligned = current.series().align(previous);
     var active = aligned.at(4);
     body.child(chart.legend(active)).child(chart.layout(active));
     for (var row : aligned.samples()) {

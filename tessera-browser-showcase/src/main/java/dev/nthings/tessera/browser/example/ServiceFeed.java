@@ -1,8 +1,8 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.visualization.Distribution;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.RollingSeries;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -74,11 +74,11 @@ final class ServiceFeed {
   }
 
   private final long started = System.nanoTime();
-  private final RollingSeries<Report> history = new RollingSeries<>(60, (_, report) -> report);
+  private final RollingSeries<Report> history = new RollingSeries<>(60, 1, (_, report) -> report);
   private final Random random = new Random(451L);
   private long next;
 
-  TimeSeries<Report> read() {
+  RegularSeries<Report> read() {
     long last = 59 + (System.nanoTime() - started) / 1_000_000_000L;
     for (next = Math.max(next, last - 59); next <= last; next++) {
       int phase = (int) (next % 60);

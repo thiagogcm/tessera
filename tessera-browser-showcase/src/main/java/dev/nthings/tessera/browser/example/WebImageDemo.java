@@ -60,6 +60,7 @@ public final class WebImageDemo {
             Map.entry("defaults", DefaultsDemo::mount),
             Map.entry("shipping", ShippingDemo::mount),
             Map.entry("lists", KeyedListDemo::mount),
+            Map.entry("tables", TableDemo::mount),
             Map.entry("tabs", TabsDemo::mount),
             Map.entry("dialogs", DialogDemo::mount),
             Map.entry("compose", ComposeDemo::mount),

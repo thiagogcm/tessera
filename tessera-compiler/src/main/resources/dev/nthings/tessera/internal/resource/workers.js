@@ -36,10 +36,13 @@ export function startWorker(name) {
 
 if (typeof document === "undefined") {
   self.addEventListener("message", async ({data, ports: [port]}) => {
+    const urls = [];
     try {
-      await import(JSON.parse(data));
+      const entry = JSON.parse(data);
+      await import(typeof entry === "string" ? entry : assemble(entry, urls));
       port.postMessage(null);
     } catch (error) {
+      urls.forEach(url => URL.revokeObjectURL(url));
       let reason = "Worker initialization failed";
       try {
         reason = String(error?.message ?? error ?? reason) || reason;
@@ -51,4 +54,14 @@ if (typeof document === "undefined") {
       port.close();
     }
   }, {once: true});
+}
+
+function assemble(files, urls) {
+  for (const [type, content] of files) {
+    const parts = Array.isArray(content)
+      ? content.map(part => typeof part === "number" ? JSON.stringify(urls[part]) : part)
+      : [Uint8Array.fromBase64(content)];
+    urls.push(URL.createObjectURL(new Blob(parts, {type})));
+  }
+  return urls.at(-1);
 }

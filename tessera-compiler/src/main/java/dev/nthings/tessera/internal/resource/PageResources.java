@@ -3,12 +3,12 @@ package dev.nthings.tessera.internal.resource;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
-import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -78,7 +78,7 @@ public final class PageResources {
       resources.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
       resources.workerRuntime = path;
       for (var worker : workers) {
-        var files = WorkerGraph.files(worker, reporter);
+        var files = new WorkerGraph(worker, reporter).files();
         var directory = resources.publish(base + "/workers", worker.name(), files);
         resources.workerData.put(worker, Json.string(directory + files.getLast().url()));
       }
@@ -106,11 +106,13 @@ public final class PageResources {
       DiagnosticSink reporter) {
     var resources = new PageResources(css, List.of());
     if (!workers.isEmpty()) {
-      reporter.report(
-          Location.ROOT,
-          "unembeddable-module",
-          "Inline output cannot publish a declared worker.",
-          "Publish this page with OutputMode.external(assetBase).");
+      resources.workerRuntime =
+          EmbeddedModule.dataUrl(
+              "text/javascript; charset=utf-8",
+              WorkerGraph.RUNTIME.getBytes(StandardCharsets.UTF_8));
+      for (var worker : workers) {
+        resources.workerData.put(worker, new WorkerGraph(worker, reporter).embedded());
+      }
     }
     for (var module : ScriptModules.imported(behaviors)) {
       resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));

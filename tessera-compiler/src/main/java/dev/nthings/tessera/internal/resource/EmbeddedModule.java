@@ -144,7 +144,7 @@ final class EmbeddedModule {
     return false;
   }
 
-  private static String dataUrl(String contentType, byte[] content) {
+  static String dataUrl(String contentType, byte[] content) {
     return "data:"
         + contentType.replace(" ", "")
         + ";base64,"

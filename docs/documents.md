@@ -261,4 +261,6 @@ Install reply handlers immediately. Await `task.ready` before sending input, inc
 
 An external build publishes a hashed tree under `<assetBase>/workers/` containing just the reachable files. An unused source file stays private. Use static imports and re-exports relative to each importer, and literal `new URL("./file.wasm", import.meta.url)` for assets. Bundle bare dependencies ahead of time. Cycles, absolute URLs, dynamic imports, escaped paths, queries and fragments report `invalid-worker-module`. The page import map is unavailable in the worker. The compiler scans these module references, leaving arbitrary network access and application protocols to the application.
 
+Inline output stores the reachable graph in the document, once per path in each worker. A small `data:` module creates object URLs inside the worker, so the page can run from an offline file. A worker started this way has an opaque origin. Use packaged data or explicitly permitted URLs. It cannot assume the page's origin or cookies. The object URLs remain valid for later reads and are released when you terminate the worker. The page's security policy stays the same.
+
 Run `tessera examples check workers` for the [complete Java example](../examples/static/example/Workers.java) with a two-file worker.

@@ -42,7 +42,7 @@ public record ProjectInputs(
     return Reply.fail(
         4,
         "project.inputsChanged",
-        "Could not read stable project inputs. Wait for Maven to finish and retry without --reuse.",
+        "Project inputs changed during publication. Wait for other builds to finish and retry.",
         List.of(List.copyOf(retry)));
   }
 

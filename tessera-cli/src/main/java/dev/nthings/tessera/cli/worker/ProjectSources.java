@@ -22,7 +22,7 @@ import java.util.function.Function;
 import javax.lang.model.SourceVersion;
 import org.jspecify.annotations.Nullable;
 
-/// The worker starts in the trusted Maven root. Only report existing, unambiguous source files
+/// The worker starts in the trusted project root. Only report existing, unambiguous source files
 /// beneath that root. Neither class loading nor a repository-wide file search is needed.
 final class ProjectSources implements JsonSerializer<CallSite> {
   private final Path root = Path.of("").toAbsolutePath();

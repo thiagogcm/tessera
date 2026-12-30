@@ -19,14 +19,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 
-/// Project commands explicitly opt into Maven and application code. The child processes never write
-/// to the CLI's result stream.
+/// Project commands explicitly opt into compilation and application code. The child processes never
+/// write to the CLI's result stream.
 record ProjectRun(
     Path root,
     Path module,
     String site,
     String target,
     String profile,
+    boolean javac,
     boolean resolve,
     boolean reuse) {
   private static boolean validName(String name) {
@@ -54,7 +55,7 @@ record ProjectRun(
       return Reply.fail(
           3,
           "project.missing",
-          "Choose a Maven root containing tessera.properties with --project.",
+          "Choose a project root containing tessera.properties with --project.",
           List.of(Reply.command("schema")));
     }
     try {
@@ -84,17 +85,33 @@ record ProjectRun(
             4, "project.config", "Set " + prefix + "profile to a single Maven profile.", List.of());
       }
       var folder = root.resolve(module).normalize();
-      if (!javax.lang.model.SourceVersion.isName(site)
-          || !Files.isRegularFile(root.resolve("pom.xml"))
-          || !folder.startsWith(root)
-          || !Files.isRegularFile(folder.resolve("pom.xml"))) {
+      var build = config.getProperty(prefix + "build", "maven").strip();
+      if (!build.equals("maven") && !build.equals("javac")) {
+        return Reply.usage("Choose build=maven or build=javac in tessera.properties.");
+      }
+      boolean javac = build.equals("javac");
+      if (javac && (resolve || reuse || !folder.equals(root) || !profile.isEmpty())) {
+        return Reply.usage(
+            "A javac project uses the CLI libraries. Omit module, profile, --resolve and --reuse.");
+      }
+      if (!javax.lang.model.SourceVersion.isName(site)) {
+        return Reply.fail(
+            4, "project.config", "Set " + prefix + "site to a SiteProject class.", List.of());
+      }
+      if (!javac
+          && (!folder.startsWith(root)
+              || !Files.isRegularFile(root.resolve("pom.xml"))
+              || !Files.isRegularFile(folder.resolve("pom.xml")))) {
         return Reply.fail(
             4,
             "project.config",
-            "Set site to a SiteProject class and module to its Maven directory.",
+            "Choose a Maven root with a pom.xml and set "
+                + prefix
+                + "module to a Maven directory within that root.",
             List.of());
       }
-      return command.execute(new ProjectRun(root, folder, site, target, profile, resolve, reuse));
+      return command.execute(
+          new ProjectRun(root, folder, site, target, profile, javac, resolve, reuse));
     } catch (IOException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
     }
@@ -159,22 +176,25 @@ record ProjectRun(
                   ChildProcess.jarsIn(examples.resolve("static")),
                   ChildProcess.jarsIn(browser));
         } else {
-          var classes = module.resolve("target/classes");
+          var classes = javac ? work.resolve("classes") : module.resolve("target/classes");
           // A release can still be inspected, with live origins unavailable. Never select a
           // development image for a release, even when it was built more recently.
           if (reuse && sources && !Files.isRegularFile(module.resolve(classpathFile(true)))) {
             sources = false;
           }
-          var classpath = module.resolve(classpathFile(sources));
+          var classpath =
+              javac ? work.resolve("runtime.path") : module.resolve(classpathFile(sources));
           if (!reuse) {
             Files.deleteIfExists(classpath);
             var failure =
-                ChildProcess.run(
-                    maven(sources),
-                    root,
-                    log,
-                    1200,
-                    java.util.Map.of("TESSERA_IMAGE_REPORT", images.toString()));
+                javac
+                    ? JavaProject.compile(root, classes, classpath, sources, log, images)
+                    : ChildProcess.run(
+                        maven(sources),
+                        root,
+                        log,
+                        1200,
+                        java.util.Map.of("TESSERA_IMAGE_REPORT", images.toString()));
             if (!failure.isEmpty()) {
               return Reply.fail(4, "project.build", failure, List.of())
                   .withImages(Files.readAllLines(images));

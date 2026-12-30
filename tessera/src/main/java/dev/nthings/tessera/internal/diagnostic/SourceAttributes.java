@@ -1,7 +1,7 @@
 package dev.nthings.tessera.internal.diagnostic;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.diagnostic.StyleRule;
 import java.util.List;
 import java.util.Map;
@@ -14,30 +14,30 @@ public final class SourceAttributes {
 
   public SourceAttributes(Map<String, String> attrs, @Nullable SourceLocation source) {
     this.attrs = attrs;
-    var origin = source == null ? null : source.origin();
-    if (source == null || origin == null) {
+    var provenance = source == null ? null : source.provenance();
+    if (source == null || provenance == null) {
       return;
     }
     attrs.put(
         "data-tessera-origin",
         String.join(
             "|",
-            site(origin.application()),
-            site(origin.renderer()),
-            site(origin.dimensions()),
-            site(origin.placement()),
-            site(origin.caller()),
-            site(origin.placementCaller())));
+            site(provenance.application()),
+            site(provenance.renderer()),
+            site(provenance.dimensions()),
+            site(provenance.placement()),
+            site(provenance.caller()),
+            site(provenance.placementCaller())));
   }
 
-  private static String site(@Nullable Site site) {
+  private static String site(@Nullable CallSite site) {
     if (site == null) {
       return "";
     }
-    return ImageCapture.enabled() ? ImageCapture.reference(site) : descriptor(site);
+    return WebImageCapture.enabled() ? WebImageCapture.reference(site) : descriptor(site);
   }
 
-  static String descriptor(Site site) {
+  static String descriptor(CallSite site) {
     return site.type() + "#" + site.member() + "@" + site.file() + ":" + site.line();
   }
 
@@ -51,11 +51,12 @@ public final class SourceAttributes {
       }
       for (var write : rule.declarations()) {
         var source = write.source();
-        var origin = source == null ? null : source.origin();
-        if (origin == null || !single(write.value()) || !single(write.property())) {
+        var provenance = source == null ? null : source.provenance();
+        if (provenance == null || !single(write.value()) || !single(write.property())) {
           continue;
         }
-        var writer = origin.renderer() == null ? origin.application() : origin.renderer();
+        var writer =
+            provenance.renderer() == null ? provenance.application() : provenance.renderer();
         if (writer != null) {
           text.append(write.property())
               .append('\t')

@@ -6,8 +6,8 @@ import static dev.nthings.tessera.core.Elements.select;
 import static dev.nthings.tessera.core.Elements.strong;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.FacetMenu;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.visualization.FacetMenu;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.visualization.CrossFilter;
 import java.util.List;

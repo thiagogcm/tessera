@@ -6,10 +6,10 @@ import static dev.nthings.tessera.browser.example.ServiceFeed.*;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.browser.FacetMenu;
 import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
+import dev.nthings.tessera.browser.visualization.FacetMenu;
+import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;

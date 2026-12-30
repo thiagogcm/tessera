@@ -71,6 +71,7 @@ public final class WebImageDemo {
             Map.entry("events", EventsDemo::mount),
             Map.entry("services", ServicesDemo::mount),
             Map.entry("threads", ThreadsDemo::mount),
+            Map.entry("workers", WorkerDemo::mount),
             Map.entry("activity", activity::mount),
             Map.entry("lifetime", lifetime::mount),
             Map.entry("toolbar", lifetime::mountToolbar),

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Reply;
 import org.aesh.command.Command;
 import org.aesh.command.CommandResult;
 import org.aesh.command.invocation.CommandInvocation;

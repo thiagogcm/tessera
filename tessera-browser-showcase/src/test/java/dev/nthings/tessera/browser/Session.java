@@ -9,7 +9,9 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
+import dev.nthings.tessera.page.CompiledPage;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import org.assertj.core.api.Assertions;
 
@@ -85,6 +87,19 @@ final class Session {
   Page open(String path) {
     page.navigate(url(path));
     return page;
+  }
+
+  /// Give an inline page an opaque origin under its own deployment policy.
+  void openSandboxed(CompiledPage compiled) {
+    var headers = new HashMap<>(compiled.headers());
+    headers.computeIfPresent(
+        "Content-Security-Policy", (_, policy) -> policy + "; sandbox allow-scripts");
+    headers.put("Content-Type", "text/html; charset=utf-8");
+    page.route(
+        url("/embedded"),
+        route ->
+            route.fulfill(new Route.FulfillOptions().setHeaders(headers).setBody(compiled.html())));
+    open("/embedded");
   }
 
   /// Serves the fixture page at `path` with every `target` in its body replaced by `replacement`,

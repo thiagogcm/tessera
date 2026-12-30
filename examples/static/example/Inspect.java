@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -29,13 +30,14 @@ public class Inspect {
 
   public static void main(String[] args) throws IOException {
     var compiler = Compiler.forPage();
-    var tree = SourceTracking.run(true, () -> compiler.explainTree(page()));
+    var inspector = Inspector.of(compiler);
+    var tree = SourceTracking.run(true, () -> inspector.tree(page()));
     System.out.print(tree.toText());
     var root = (PageTree.Tag) tree.body().getFirst();
     assert root.tag().equals("main");
     assert root.source() != null;
 
-    var report = compiler.explainStyles(Inspect::page).forProperty("font-weight").toText();
+    var report = inspector.styles(Inspect::page).forProperty("font-weight").toText();
     System.out.print(report);
     assert report.contains("Inspect.java") && report.contains("700");
 

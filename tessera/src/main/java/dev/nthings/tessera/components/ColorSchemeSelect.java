@@ -25,6 +25,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
   private boolean animated;
 
   private ColorSchemeSelect(String label) {
+    super(ColorSchemeSelect::styles);
     this.label = label;
   }
 
@@ -54,8 +55,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   /// Hides the select until its script runs when a saved scheme was restored, because it would show
   /// the system option. It keeps its space, and stays visible on a page without scripts.
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope.select(
         ":root[data-color-scheme] :scope:not(:defined) > select",
         s -> s.css("visibility", "hidden"));

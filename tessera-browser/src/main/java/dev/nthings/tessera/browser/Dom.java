@@ -11,6 +11,20 @@ final class Dom {
 
   private Dom() {}
 
+  // Web Image converts strings but no typed arrays. Preserve all bytes, including zeroes.
+  private static final String CHARACTERS =
+      """
+      const characters = buffer => {
+        const bytes = ArrayBuffer.isView(buffer)
+          ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
+          : new Uint8Array(buffer);
+        let text = '';
+        for (let at = 0; at < bytes.length; at += 8192)
+          text += String.fromCharCode(...bytes.subarray(at, at + 8192));
+        return text;
+      };
+      """;
+
   /// A document can host several independently compiled images. Each publishes only sites it uses.
   @JS.Coerce
   @JS(
@@ -470,6 +484,23 @@ final class Dom {
 
   @JS.Coerce
   @JS(
+      args = {"query"},
+      value = "return window.matchMedia(query);")
+  static native JSObject matchMedia(String query);
+
+  @JS.Coerce
+  @JS(
+      args = {"node", "field", "name"},
+      value =
+          """
+          return node.getAnimations().some(a =>
+            a[field] === name && a.playState === 'running' &&
+            a.effect?.target === node && !a.effect.pseudoElement);
+          """)
+  static native boolean running(JSObject node, String field, String name);
+
+  @JS.Coerce
+  @JS(
       args = {"node"},
       value =
           """
@@ -831,17 +862,52 @@ final class Dom {
           """)
   static native JSObject frame(Runnable task);
 
-  /// Writes `text` to the clipboard, which the browser allows during a user event of a focused
-  /// page.
+  /// Start the write within user activation. Even a throwing getter rejects asynchronously, after
+  /// the owner has registered the task.
   @JS.Coerce
   @JS(
       args = {"text", "copied", "failed"},
       value =
           """
-          navigator.clipboard.writeText(text).then(
-            () => copied(), error => failed(String(error.message)));
+          const write = async () => {
+            const clipboard = navigator.clipboard;
+            if (typeof clipboard?.writeText !== 'function') throw new Error('Clipboard unavailable');
+            return clipboard.writeText(text);
+          };
+          write().then(() => copied(), error => {
+            let reason = 'Clipboard write failed';
+            try {
+              reason = String(error?.message ?? error ?? reason) || reason;
+            } catch {
+              // Even reading or converting a rejection reason can throw.
+            }
+            failed(reason);
+          });
           """)
   static native void copyText(String text, Runnable copied, Consumer<Object> failed);
+
+  /// Even looking up a storage area can throw, for example in a sandbox with an opaque origin.
+  @JS.Coerce
+  @JS(
+      args = {"area", "method", "key", "value"},
+      value =
+          """
+          try {
+            const store = window[area];
+            const result = method === 'setItem' ? store.setItem(key, value) : store[method](key);
+            return {missing: result === null, value: result};
+          } catch (error) {
+            const failure = {failed: true, name: '', message: 'Storage operation failed'};
+            try {
+              failure.name = String(error?.name ?? '');
+              failure.message = String(error?.message ?? error ?? failure.message);
+            } catch {
+              // Preserve the failure even if its description is unreadable.
+            }
+            return failure;
+          }
+          """)
+  static native JSObject storage(String area, String method, String key, @Nullable String value);
 
   /// Fetches with a per-request controller; returns the abort cleanup for [#release]. An abort
   /// reports nothing, since only cancellation or disposal aborts. A `binary` body arrives as text
@@ -850,28 +916,83 @@ final class Dom {
   @JS(
       args = {"url", "binary", "completed", "failed"},
       value =
-          """
-          const controller = new AbortController();
-          const characters = buffer => {
-            const bytes = new Uint8Array(buffer);
-            let text = '';
-            for (let at = 0; at < bytes.length; at += 8192)
-              text += String.fromCharCode(...bytes.subarray(at, at + 8192));
-            return text;
-          };
-          fetch(url, {signal: controller.signal})
-            .then(async response => {
-              if (!response.ok) failed(response.status, await response.text());
-              else if (binary) completed(characters(await response.arrayBuffer()));
-              else completed(await response.text());
-            })
-            .catch(error => {
-              if (error.name !== 'AbortError') failed(0, String(error.message));
-            });
-          return () => controller.abort();
-          """)
+          CHARACTERS
+              + """
+              const controller = new AbortController();
+              fetch(url, {signal: controller.signal})
+                .then(async response => {
+                  if (!response.ok) failed(response.status, await response.text());
+                  else if (binary) completed(characters(await response.arrayBuffer()));
+                  else completed(await response.text());
+                })
+                .catch(error => {
+                  if (error.name !== 'AbortError') failed(0, String(error.message));
+                });
+              return () => controller.abort();
+              """)
   static native JSObject fetch(
       String url, boolean binary, Consumer<Object> completed, BiConsumer<Object, Object> failed);
+
+  @JS.Coerce
+  @JS(
+      args = {"name", "ready", "receive"},
+      value =
+          CHARACTERS
+              + """
+              let job;
+              let active = true;
+              let started = false;
+              import('tessera:workers').then(({startWorker}) => {
+                if (!active) return;
+                job = startWorker(name);
+                const worker = job.worker;
+                worker.onmessage = ({data}) => {
+                  if (!active) return;
+                  if (typeof data === 'string') receive('text', data);
+                  else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data))
+                    receive('bytes', characters(data));
+                  else receive('DECODE', 'Expected text or binary data from worker ' + name);
+                };
+                worker.onmessageerror = () => {
+                  if (active) receive('DECODE', 'Cannot decode message from worker ' + name);
+                };
+                worker.onerror = event => {
+                  event.preventDefault();
+                  // Before readiness the loader reports this error through job.ready.
+                  if (active && started)
+                    receive('RUNTIME', event.message || 'Worker ' + name + ' failed');
+                };
+                return job.ready;
+              }).then(() => {
+                if (active) {
+                  started = true;
+                  ready(job.worker);
+                }
+              }, error => {
+                if (active) receive('STARTUP', String(error?.message || 'Cannot start worker ' + name));
+              });
+              return () => {
+                active = false;
+                if (job) {
+                  job.worker.onmessage = job.worker.onerror = job.worker.onmessageerror = null;
+                  job.terminate();
+                }
+              };
+              """)
+  static native JSObject worker(
+      String name, Consumer<JSObject> ready, BiConsumer<Object, Object> receive);
+
+  @JS.Coerce
+  @JS(
+      args = {"worker", "text", "binary"},
+      value =
+          """
+          if (!binary) return worker.postMessage(text);
+          const bytes = new Uint8Array(text.length);
+          for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i);
+          worker.postMessage(bytes.buffer, [bytes.buffer]);
+          """)
+  static native void post(JSObject worker, String text, boolean binary);
 
   // --- Cross-root identity ------------------------------------------------------------------
 

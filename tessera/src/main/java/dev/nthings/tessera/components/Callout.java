@@ -81,6 +81,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
   private final List<Element> children = new ArrayList<>();
 
   private Callout(Kind kind) {
+    super(Callout::styles);
     this.kind = kind;
   }
 
@@ -111,8 +112,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     return this;
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s ->
             s.flex()

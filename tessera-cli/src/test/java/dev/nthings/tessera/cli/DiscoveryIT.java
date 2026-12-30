@@ -7,12 +7,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -52,8 +52,9 @@ class DiscoveryIT {
       try {
         var lines = Files.readAllLines(input);
         var content =
-            MANUAL.at(
-                input.toString(), 2, 1, () -> Elements.h3(Elements.a(lines.get(1), "Install")));
+            Elements.at(
+                MANUAL.at(input.toString(), 2, 1),
+                () -> Elements.h3(Elements.a(lines.get(1), "Install")));
         var page = PageDocument.of("Guide", Elements.main(Elements.h1(lines.getFirst()), content));
         return SiteDefinition.of(SiteRoute.of("/", page));
       } catch (IOException failure) {
@@ -62,8 +63,7 @@ class DiscoveryIT {
     }
   }
 
-  @Test
-  void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
+  private Path handbookProject() throws IOException {
     Files.writeString(directory.resolve("pom.xml"), "<project/>");
     Files.writeString(directory.resolve("tessera.properties"), "site=" + Handbook.class.getName());
     var target = Files.createDirectories(directory.resolve("target"));
@@ -76,9 +76,16 @@ class DiscoveryIT {
             Path.of("target/test-classes").toAbsolutePath().toString(),
             packaged.resolve("common") + "/*",
             packaged.resolve("static") + "/*"));
+    Files.writeString(directory.resolve("guide.txt"), "Guide\nhttps://example.org/install");
+    return target;
+  }
+
+  @Test
+  void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
+    var target = handbookProject();
     var file = directory.resolve("guide.txt");
-    Files.writeString(file, "Guide\nhttps://example.org/install");
     var reply = run(0, "build", "--reuse");
+    assertThat(reply.getAsJsonObject("data").has("sizes")).isFalse();
     var warning = reply.getAsJsonArray("diagnostics").get(0).getAsJsonObject();
     assertThat(warning.get("severity").getAsString()).isEqualTo("WARNING");
     var source = warning.getAsJsonObject("location").getAsJsonObject("source");
@@ -95,6 +102,54 @@ class DiscoveryIT {
     assertThat(Files.readString(target.resolve("site/index.html")))
         .contains("https://example.org/install")
         .doesNotContain("/missing", "guide.txt");
+  }
+
+  @Test
+  void discoversSizeReportingAndComparesBothFormatsWithThePublishedFiles() throws Exception {
+    assertThat(run(0, "build", "--help").get("data").getAsString()).contains("--sizes");
+    var commands = run(0, "schema").getAsJsonObject("data").getAsJsonArray("commands");
+    var build =
+        commands.asList().stream()
+            .map(JsonElement::getAsJsonObject)
+            .filter(command ->
+                command.getAsJsonArray("path").asList().getLast().getAsString().equals("build"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(build.getAsJsonArray("inputs").asList())
+        .anySatisfy(option -> {
+          var flag = option.getAsJsonObject();
+          assertThat(flag.get("name").getAsString()).isEqualTo("--sizes");
+          assertThat(flag.get("kind").getAsString()).isEqualTo("flag");
+        });
+
+    var root = handbookProject().resolve("site");
+    var reply = run(0, "build", "--sizes", "--reuse");
+    var data = reply.getAsJsonObject("data");
+    var sizes = data.getAsJsonObject("sizes");
+    var files = sizes.getAsJsonArray("files").asList();
+    var html = Files.size(root.resolve("index.html"));
+    long external = 0;
+    assertThat(files).hasSize(1 + data.get("assets").getAsInt());
+    for (var item : files) {
+      var file = item.getAsJsonObject();
+      var path = file.get("path").getAsString();
+      var bytes = Files.size(root.resolve(path.substring(1)));
+      assertThat(file.get("bytes").getAsLong()).isEqualTo(bytes);
+      if (!file.get("html").getAsBoolean()) {
+        external += bytes;
+      }
+    }
+    assertThat(sizes.get("htmlBytes").getAsLong()).isEqualTo(html);
+    assertThat(sizes.get("externalBytes").getAsLong()).isEqualTo(external);
+    assertThat(sizes.get("totalBytes").getAsLong()).isEqualTo(html + external);
+    var text = execute(0, List.of("tessera", "build", "--sizes", "--reuse"));
+    assertThat(text)
+        .contains(
+            (html + external) + " bytes published",
+            html + " HTML",
+            external + " external",
+            html + "  HTML  /index.html",
+            Files.size(root.resolve("_headers")) + "  asset  /_headers");
   }
 
   @Test
@@ -129,9 +184,11 @@ class DiscoveryIT {
 
   @Test
   void treatsFilesAsDataAndRecoversFromParserFailures() throws Exception {
-    Files.writeString(directory.resolve("query"), "Button.styles");
-    var missing = run(3, "api", "@query").getAsJsonObject("error");
-    assertThat(missing.get("message").getAsString()).contains("@query");
+    // A file that also names an existing task must neither expand nor match that task.
+    Files.writeString(directory.resolve("counter"), "Button.styles");
+    var missing = run(3, "api", "@counter").getAsJsonObject("error");
+    assertThat(missing.get("message").getAsString()).contains("@counter");
+    assertThat(example("@media").get("name").getAsString()).isEqualTo("preferences");
     var error = run(2, "api", "Button", "--offset", "0", "--offset", "1").getAsJsonObject("error");
     var schema =
         follow(error.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");
@@ -268,6 +325,10 @@ class DiscoveryIT {
   }
 
   private JsonObject invoke(int exit, List<String> argv) throws IOException, InterruptedException {
+    return JsonParser.parseString(execute(exit, argv)).getAsJsonObject();
+  }
+
+  private String execute(int exit, List<String> argv) throws IOException, InterruptedException {
     assertThat(argv.getFirst()).isEqualTo("tessera");
     var command = new ArrayList<>(argv);
     var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
@@ -289,6 +350,6 @@ class DiscoveryIT {
     }
     var output = Files.readString(stdout);
     assertThat(process.exitValue()).as("%s %s", output, Files.readString(stderr)).isEqualTo(exit);
-    return JsonParser.parseString(output).getAsJsonObject();
+    return output;
   }
 }

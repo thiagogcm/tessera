@@ -15,13 +15,19 @@ final class ModuleReferences {
   enum Kind {
     /// A literal module specifier of an `import` or `export ... from`.
     IMPORT,
+    /// A literal dynamic import.
+    DYNAMIC,
     /// A literal URL resolved against `import.meta.url`.
     FILE,
-    /// A path the module computes, which no build step can know.
-    COMPUTED
+    /// A nonliteral import or URL argument.
+    COMPUTED,
+    COMPUTED_URL,
+    /// Other uses of the module's own URL and resolver.
+    META_URL,
+    RESOLVE
   }
 
-  /// One reference; `start` and `end` delimit its literal, quotes included.
+  /// Offsets delimit the literal including quotes, or the unsupported expression for a diagnostic.
   record Reference(Kind kind, String specifier, int start, int end) {}
 
   private enum Type {
@@ -107,26 +113,73 @@ final class ModuleReferences {
       var after = token(index + 3);
       return List.of(
           specifier.type() == Type.STRING && (after.is(")") || after.is(","))
-              ? literal(Kind.IMPORT, specifier)
-              : computed(token(index)));
+              ? literal(Kind.DYNAMIC, specifier)
+              : expression(Kind.COMPUTED, index, index + 1));
     }
     if (!next.is(".")) {
       return next.type() == Type.STRING ? List.of(literal(Kind.IMPORT, next)) : source(index + 1);
     }
-    var property = token(index + 4);
-    if (!property.is("url") && !property.is("resolve")) {
+    // import.meta.url and import.meta["url"] name the same browser property.
+    var at = index + 3;
+    if (token(at).is("?") && token(at + 1).is(".")) {
+      at += 2;
+    } else if (token(at).is(".")) {
+      at++;
+    }
+    String property;
+    if (token(at).is("[") && token(at + 1).type() == Type.STRING && token(at + 2).is("]")) {
+      property = token(at + 1).text();
+      at += 3;
+    } else {
+      property = token(at++).text();
+    }
+    if (property.equals("resolve")) {
+      return List.of(expression(Kind.RESOLVE, index, at));
+    }
+    if (!property.equals("url")) {
       return List.of();
     }
-    var url = token(index - 2);
-    var constructed =
-        property.is("url")
-            && token(index + 5).is(")")
-            && token(index - 1).is(",")
-            && url.type() == Type.STRING
-            && token(index - 3).is("(")
-            && token(index - 4).is("URL")
-            && token(index - 5).is("new");
-    return List.of(constructed ? literal(Kind.FILE, url) : computed(token(index)));
+    var close = token(at).is(",") ? at + 1 : at;
+    if (token(close).is(")") && token(index - 1).is(",")) {
+      var open = opening(index - 1);
+      if (token(open - 1).is("URL") && token(open - 2).is("new")) {
+        var value = token(open + 1);
+        return List.of(
+            open == index - 3 && value.type() == Type.STRING
+                ? literal(Kind.FILE, value)
+                : new Reference(
+                    Kind.COMPUTED_URL, "", token(open - 2).start(), token(close).end()));
+      }
+    }
+    return List.of(new Reference(Kind.META_URL, "", token(index).start(), token(at - 1).end()));
+  }
+
+  private int opening(int comma) {
+    var depth = 0;
+    for (var at = comma - 1; at >= 0; at--) {
+      if (token(at).is(")")) {
+        depth++;
+      } else if (token(at).is("(") && depth-- == 0) {
+        return at;
+      }
+    }
+    return -1;
+  }
+
+  private Reference expression(Kind kind, int start, int open) {
+    var end = token(open - 1).end();
+    if (token(open).is("(")) {
+      var depth = 0;
+      for (var at = open; at < tokens.size(); at++) {
+        if (token(at).is("(")) {
+          depth++;
+        } else if (token(at).is(")") && --depth == 0) {
+          end = token(at).end();
+          break;
+        }
+      }
+    }
+    return new Reference(kind, "", token(start).start(), end);
   }
 
   /// The specifier after the `from` that ends the import or export clause starting at `index`. An
@@ -147,10 +200,6 @@ final class ModuleReferences {
     return new Reference(kind, token.text(), token.start(), token.end());
   }
 
-  private static Reference computed(Token token) {
-    return new Reference(Kind.COMPUTED, "", token.start(), token.end());
-  }
-
   private Token token(int index) {
     return index >= 0 && index < tokens.size() ? tokens.get(index) : END;
   }
@@ -162,7 +211,9 @@ final class ModuleReferences {
       if (Character.isWhitespace(current) || current == '\uFEFF' || current == '\u00A0') {
         position++;
       } else if (source.startsWith("//", position)) {
-        position = find('\n');
+        while (position < source.length() && !lineBreak(source.charAt(position))) {
+          position++;
+        }
       } else if (source.startsWith("/*", position)) {
         var close = source.indexOf("*/", position + 2);
         position = close < 0 ? source.length() : close + 2;
@@ -301,7 +352,7 @@ final class ModuleReferences {
             return;
           }
         }
-        case '\n' -> {
+        case '\n', '\r', '\u2028', '\u2029' -> {
           return;
         }
         default -> {}
@@ -322,9 +373,8 @@ final class ModuleReferences {
     position = source.length();
   }
 
-  private int find(char value) {
-    var found = source.indexOf(value, position);
-    return found < 0 ? source.length() : found;
+  private static boolean lineBreak(char value) {
+    return value == '\n' || value == '\r' || value == '\u2028' || value == '\u2029';
   }
 
   private void add(Type type, String text, int start) {

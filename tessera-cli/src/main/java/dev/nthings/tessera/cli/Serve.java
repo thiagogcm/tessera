@@ -1,5 +1,8 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.PreviewSnapshot;
+import dev.nthings.tessera.cli.worker.Request.Snapshot;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;

@@ -1,10 +1,12 @@
 # Browser rendering (experimental)
 
-Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When application state changes, a mounted root re-renders and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
+Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When asked to render, a mounted root reads application state and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement`, `Events` and
+`BrowserServices` from `dev.nthings.tessera.browser`. This package also contains the typed
+events and live widget adapters. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Preview and inspect the Web Image showcase
 
@@ -59,7 +61,7 @@ Start with `tessera api waterfall` for a portable build-task example. In the
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
 reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
-[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/TimeBrush.java)
+[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/visualization/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
 integer endpoints with the keyboard.
@@ -109,7 +111,7 @@ Follow these deployment rules when publishing pages with mounts:
 
 ### Choose when the application starts
 
-A Web Image is several megabytes. Pass a `WasmActivation` to `Documents.wasmMount` to download it only when it is needed; until then the page shows the fallback and requests only the bootstrap:
+Pass a `WasmActivation` to `Documents.wasmMount` to decide when the application starts. The bootstrap runs on page load. External output waits for activation to request the launcher and image. Inline output delivers both with the HTML, even under `PRESS`. [Compare the published bytes](sites.md#measure-published-bytes) before choosing an output mode.
 
 | Activation | The application starts |
 | --- | --- |
@@ -157,17 +159,65 @@ public final class Editor {
         .child(
             LiveElement.of(input)
                 .bindValue(name)
-                .on(
-                    Events.INPUT,
-                    event -> {
-                      name = event.control().value();
-                      root.invalidate();
-                    }))
+                .onValueChange(value -> name = value))
         .child(LiveElement.of(Button.of("Save")).onClick(root.update(() -> saved = true)))
         .child(Elements.p(saved ? "Saved " + name : "Not saved"));
   }
 }
 ```
+
+## Schedule updates
+
+Changing a Java field alone leaves the current view in place. `root.update(change)` returns a
+`Runnable`. Pass it to `onClick` as above, or call `.run()` to apply the change now. It requests
+a render even if the change throws. After the root closes the action does nothing.
+
+| Where the change happens | When the root renders |
+| --- | --- |
+| Plain `onClick` or `on` handler | Only on request. Wrap the change with `root.update` or call `root.invalidate()` after it. |
+| User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | Automatically. Accept the edit in the bound state or the render restores the old value. |
+| `services.timeout` or `interval` | After the callback. |
+| `services.frame` | After the batch of frame callbacks, before that frame paints. |
+| `services.pollVisible` | Only when the poll returns `true`. |
+| `submit` on a `services.previewFrame()` slot | No render. Keep one slot per gesture. Only its latest pending task runs in a frame. |
+| `services.afterRender` | Scheduling requests a render. The callback runs after the DOM commit and requests no further render. |
+
+A **commit** updates the DOM. A **paint** is when the browser displays it. Use `afterRender`
+to focus a newly created element. If that callback also changes state that the view reads,
+call `root.invalidate()` again. Pending requests coalesce. A request during a render schedules
+another turn. After eight consecutive turns the root yields to paint. After 32 it reports a
+runaway and waits for an outside request.
+
+### Try a pointer preview
+
+Open [the showcase](#preview-and-inspect-the-web-image-showcase) at `/services/` and press
+**Highlight bar**. The click changes the button label and the timer restores it two seconds
+later. Drag **Bar width**. The bar follows your pointer while the percentage waits for release.
+The arrow keys work too.
+
+[WidthDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WidthDemo.java)
+lets the browser own the slider during the drag. Copy event data while the handler runs.
+The queued task uses the sample, never the event.
+
+```java
+// Keep frame = services.previewFrame() across renders.
+slider.onValueChange(value -> {
+  var sample = Integer.parseInt(value);
+  frame.submit(() -> services.previewNumber(bar, WIDTH, sample));
+}).on(Events.CHANGE, event -> {
+  frame.cancel();
+  width = Integer.parseInt(event.control().value());
+  services.afterRender(() -> services.clearPreview(bar, WIDTH));
+});
+```
+
+The bar reads `CssNumber.property(WIDTH)` with a stylesheet default of `CssNumber.of(width)`.
+Clearing the preview after the commit reveals the new default. For a custom drag, cancel the
+slot and clear its override on cancellation too. If a render can replace the target, use
+`services.hold(bar)` at the start. Its optional held element keeps `previewNumber`,
+`clearPreview` and `releasePointer` on the original node.
+
+## Mount details
 
 - `LiveElement.of(host)` captures the host's current attributes, styles, refs and child list. Existing child objects stay shared. Bind refs before wrapping, as with `input.ref()` above. To reflect changing state on the host, create the wrapper inside the render function.
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
@@ -177,24 +227,6 @@ public final class Editor {
 - The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.
-
-## Schedule updates
-
-Call `root.invalidate()` after mutating application state. Multiple invalidations before the scheduled task coalesce into one render, and invalidating during a render schedules a later turn instead of recursing.
-
-`root.update(Runnable)` wraps a state mutation and invalidates the root, even when the mutation throws part-way, so whatever it changed still renders. Once `root.close()` runs, the wrapper becomes a no-op so late callbacks never touch a disposed root.
-
-For transient feedback, retain one `var preview = services.previewFrame()` per gesture.
-Copy the coordinates synchronously, then call
-`preview.submit(() -> services.previewNumber(plot, cursor, fraction))`. Only the latest task
-paints each frame. Read the dedicated CSS variable with `CssNumber.property(cursor)` and give
-it a stylesheet default. On release or cancellation call `preview.cancel()` and
-`services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
-Preview tasks share the frame queue and owner lifetime without requesting a render.
-
-State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
-
-A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.
 
 ## Handle events
 
@@ -215,7 +247,10 @@ LiveElement.of(Elements.div())
 ```
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
-- `Events` keys deliver compile-time typed events from the sealed `BrowserEvent` hierarchy (`PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, or `BasicEvent` via `Events.custom(name)`).
+- Each `Events` key determines which event type the handler receives. The sealed `BrowserEvent`
+  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Use
+  `Events.custom(name)` for a `BasicEvent`. An exhaustive switch over `BrowserEvent` must
+  now handle `MotionEvent` or both `AnimationEvent` and `TransitionEvent`.
 - `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
 
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
@@ -240,7 +275,7 @@ Declare native reset defaults on portable controls with [`initialValue`, `initia
 var enabled =
     LiveElement.of(Elements.input(InputType.CHECKBOX).initialChecked(true))
         .bindChecked(state.enabled)
-        .onCheckedChange(checked -> root.update(() -> state.enabled = checked).run());
+        .onCheckedChange(checked -> state.enabled = checked);
 
 var picks =
     LiveElement.of(
@@ -250,7 +285,7 @@ var picks =
                 .children(
                     Elements.option("en", "English"), Elements.option("pt", "Portuguese")))
         .bindSelectedValues(state.picks)
-        .onSelectedValuesChange(values -> root.update(() -> state.picks = values).run());
+        .onSelectedValuesChange(values -> state.picks = values);
 ```
 
 | Live binding | Supported hosts | Typed change callback |
@@ -271,7 +306,6 @@ stateDiagram-v2
     AppOwned --> BrowserOwned: Render removes live binding (keeps current DOM state)
 ```
 
-- **Controlled reconciliation**: User edits on a bound control always trigger a render. If application state does not accept the edit, the render writes the bound value back to the DOM.
 - **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
 
@@ -359,6 +393,97 @@ var ticker =
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
 
+## Follow browser preferences
+
+Use the same `dev.nthings.tessera.css.Media` value for CSS and Java. Read the initial value after
+mount, then subscribe once in an effect. Registration produces no initial callback. Each change
+delivers the new match and requests a render.
+
+```java
+Live.effect("motion", services -> {
+  motionSafe = services.matchesMedia(Media.MOTION_SAFE);
+  root.invalidate();
+  services.onMediaChange(Media.MOTION_SAFE, safe -> {
+    motionSafe = safe;
+    if (!safe && pending != null) {
+      pending.cancel();
+      pending = null;
+      advance();
+    }
+  });
+});
+```
+
+For a timed slide preview, advance immediately when motion is reduced. Otherwise keep a single
+pending `Cancellable` from `services.timeout` and clear it when the delay expires. The listener
+above ends an outstanding wait as soon as the preference changes. See
+[PreferencePanel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/PreferencePanel.java)
+on the lifecycle page.
+
+Use `Media.FORCED_COLORS` for a browser-enforced palette. Both calls also accept direct queries
+such as `"(prefers-color-scheme: dark)"` without an `@media` prefix. That query describes the
+system preference. An application can still choose a light theme. See
+[Preferences](../examples/live/example/Preferences.java) or run `tessera examples show preferences`.
+
+Call `cancel()` on the subscription to stop listening early. Changing an effect key or removing
+the effect stops its listeners. Listeners registered through `root.services()` last until the
+root closes unless cancelled first.
+
+## Complete a motion once
+
+Bind `Events.ANIMATIONEND` and `Events.ANIMATIONCANCEL` for an `AnimationEvent`, or
+`Events.TRANSITIONEND` and `Events.TRANSITIONCANCEL` for a `TransitionEvent`. Both extend
+`MotionEvent` in `dev.nthings.tessera.browser`. They dispatch synchronously like clicks and
+expose `elapsedSeconds()`, `directTarget()` and `pseudoElement()`. A child can bubble an event.
+A pseudo-element such as `::after` reports its host as the target. Filter both with
+`event.matches(Keyframes.SCALE_IN)` or `event.matches(Animatable.TRANSLATE)`. For other checks,
+compare `animationName()` with `frames.name()` or inspect `propertyName()`. Browsers report
+longhands such as `background-color` even for a shorthand transition.
+
+```java
+final class ReviewCard {
+  private final ElementRef card = ElementRef.scoped("card");
+  private boolean review;
+  private boolean moving;
+
+  LiveElement view(BrowserRoot root) {
+    var slide = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE);
+    var offset = Translation.x(CssLength.rem(review ? 2 : 0));
+    return LiveElement.of(Elements.div().id(card).translate(offset).transition(slide))
+        .on(Events.TRANSITIONEND, event -> {
+          if (event.matches(Animatable.TRANSLATE)) checkMove(root);
+        })
+        .on(Events.TRANSITIONCANCEL, event -> {
+          if (event.matches(Animatable.TRANSLATE)) checkMove(root);
+        })
+        .text(moving ? "Moving" : review ? "In review" : "In draft");
+  }
+
+  void move(BrowserRoot root, boolean toReview) {
+    review = toReview;
+    moving = true;
+    root.services().afterRender(() -> checkMove(root));
+  }
+
+  private void checkMove(BrowserRoot root) {
+    if (moving && !root.services().transitioning(card, Animatable.TRANSLATE)) {
+      moving = false;
+      root.invalidate();
+    }
+  }
+}
+```
+
+An unchanged value or a zero-duration move without delay may produce no event. Check the committed
+element once with `transitioning` or `animating` after rendering. Check again on a matching end
+or cancel event, since a replacement may already be running. Clear the pending flag before
+applying the result. This also guards a preference listener that finishes the action early.
+Use [motion-safe styles](styling.md#coordinate-properties) so the browser stops the movement too.
+
+Run `tessera examples show motion` for a [reward animation](../examples/live/example/Motion.java).
+The [events page](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/MotionDemo.java)
+also shows a reversible transition with plain opacity feedback.
+
 ## Use browser host services
 
 Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
@@ -398,17 +523,38 @@ final class Discard {
 
 `BrowserServices` covers:
 
-- **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
+- See [Schedule updates](#schedule-updates) to choose a timer, frame, poll or post-commit callback.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
-- **Clipboard**: `copyText(text, copied, failed)`, inside a user event handler. The browser refuses it elsewhere.
+- **Clipboard** — Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
 - **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
 - **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
 - **Media**: `play`, `pause`, `seek`, `muted`, and `media`.
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
+
+## Remember a setting
+
+Open `/lifecycle/` and choose **Open settings**. Save a panel title and a tab note.
+Close the panel and reopen it. Both return. Open the URL in a fresh tab without an opener.
+Only the title follows you.
+
+[PanelSetting](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/PanelSetting.java)
+uses `services.localStorage()` for the title and `services.sessionStorage()` for the note.
+Both stores hold strings for the current origin. Session storage also belongs to a tab and
+survives a reload. The panel keeps edits in memory if access fails.
+
+- `store.read(key)` returns `BrowserStorage.Present(value)`, including for `""`, `Missing` for an
+  absent key or `Failure` if the browser could not read the store.
+- `store.write(key, value)` and `store.remove(key)` return `Success` or `Failure`. A write replaces
+  the old value in one call. If quota prevents the write, the old value remains.
+- Check `failure.reason()` for `DENIED`, `QUOTA` or `UNEXPECTED`. Keep defaults, serialization and
+  migration in the application. Closing a root leaves its stored values intact.
+
+Operations run synchronously. Wrap a click that updates a status message with `root.update`.
+Try `tessera examples show remember` for a complete [signature editor](../examples/live/example/Remember.java).
 
 ## Wait in a thread
 
@@ -434,6 +580,52 @@ Threads that the task or a library starts work too: `Thread`, virtual threads, `
 - **`Thread.sleep(long)` returns at once.** GraalVM Web Image compiles it to nothing. Use `Thread.sleep(Duration)` or `TimeUnit.sleep`.
 - **`synchronized` does not lock.** Threads only change where one waits, so a block without a wait inside needs no lock. Use a `ReentrantLock` when the block waits. `Object.wait()` is not available.
 - **`Thread.isAlive()` is true only for the current thread.** Use `getState()` or `join`.
+
+## Compute in a dedicated worker
+
+Use a worker for CPU-bound work while the page keeps accepting input. The [published entry](documents.md#dedicated-module-workers) is a JavaScript module that can load Wasm. Java code on the page sends data to the module. Application objects and closures stay on the page.
+
+The packaged [worker](../examples/static/example/Workers.java) and [Java client](../examples/live/example/WorkerClient.java) show a single calculation. The client sends bytes and receives a text total.
+
+Map the view in your Web Image entry point.
+
+```java
+BrowserEntry.start(args, Map.of("total", host -> new WorkerClient().mount(host)));
+```
+
+Publish the same module on the page that mounts this view. The static example's page script is a separate JavaScript client, so the Java version needs only the worker declaration and mount.
+
+```java
+DocumentComponent calculation = context -> {
+  context.contributeWorker(Workers.SUM);
+  return Documents.wasmMount("total", "total", image, p("Computing…"));
+};
+```
+
+Declare the worker in a document component with `context.contributeWorker(ScriptModule.fromResource("latency", PublishedWeb.class, "latency.js"))`. The [sampler](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) starts a fresh job on each request. Its [worker](../tessera-browser-showcase/src/main/resources/dev/nthings/tessera/browser/example/latency.js) takes a mode and a byte array of observations. It reports progress as text and sends the bounds as two bytes.
+
+```java
+Live.effect("sample-" + revision, owner -> {
+  var job = owner.worker("latency", event -> {
+    switch (event) {
+      case WorkerEvent.Text(String text) -> progress = text;
+      case WorkerEvent.Bytes(byte[] bounds) ->
+          interval = (bounds[0] & 255) + "–" + (bounds[1] & 255) + " ms";
+      case WorkerEvent.Failure(var stage, String reason) -> progress = stage + " " + reason;
+    }
+  });
+  job.send("continuous");
+  job.send(sample);
+})
+```
+
+Start the worker in an effect for a job that belongs to the current view. Change the key to replace it or remove the effect to cancel. Use `root.services().worker` if the whole root owns it. Calling `job.cancel()` more than once is safe. After cancellation, queued sends are dropped and late replies cannot update the view.
+
+- Send text or a `byte[]` immediately. Delivery starts after module evaluation and preserves send order. Startup holds up to 64 messages and 4 MiB of data, counting two bytes per UTF-16 code unit. A send beyond either limit or after shutdown throws `IllegalStateException`.
+- The bridge copies the Java array and transfers its own `ArrayBuffer`. You can reuse the Java array immediately. Send a string, an `ArrayBuffer` or a typed view back. A binary reply gives Java its own copy of just the view's bytes.
+- Each event requests a render. A `Failure` stops the worker. Its stage distinguishes loading and initialization (`STARTUP`), an uncaught worker error (`RUNTIME`) and an unsupported or unreadable message (`DECODE`). The application owns message formats, request identifiers, deadlines and retries.
+
+Try `/workers/` in the showcase. Choose **Keep refining**, then edit the measurements while the count advances. The histogram follows the draft. The worker continues to use its copy of the previous input. Choose **Estimate** to replace that run with a single batch. **Cancel** removes the effect, and **Reset sampler** closes the root and mounts a fresh sampler.
 
 ## Animate values without new rules
 

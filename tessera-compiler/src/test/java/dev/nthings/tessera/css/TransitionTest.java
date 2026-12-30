@@ -63,6 +63,8 @@ class TransitionTest {
                             s -> s.opacity(0.75))));
     assertThat(page.ruleOf(page.element("main > div > div")))
         .isEqualTo(
-            ":where(.g-row:is(:hover:not(:where(:disabled)), :focus-within)) &{opacity:0.75}");
+            ":where(.g-row:is("
+                + State.selector(State.HOVER)
+                + ", :focus-within)) &{opacity:0.75}");
   }
 }

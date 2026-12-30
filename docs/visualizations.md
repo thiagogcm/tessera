@@ -271,7 +271,7 @@ while the selected interval changes.
 
 ```java
 // Keep one component for the lifetime of this panel.
-var overview = new SeriesOverview<>(view, 15, accent, series -> {
+var overview = new SeriesOverview<>(view, 15, accent, format, series -> {
   var full = new SeriesPlot<>(series, scale, width, 64);
   return full.chart("Latency overview", grid, full.window().ticks(2, format), List.of())
       .line(p95.as("p95", green));
@@ -279,7 +279,7 @@ var overview = new SeriesOverview<>(view, 15, accent, series -> {
 
 // During rendering
 panel.child(overview).child(live.watch("feed", host, period, overview::dragging));
-var range = new TimeControls(root, view, format);
+var range = overview.controls(root);
 panel.child(range.endpoints("Start", "End"))
     .child(range.preset(button("15 seconds"), 15))
     .child(range.panBuckets(button("Earlier"), -5))
@@ -296,6 +296,10 @@ Keep recording as usual. Defer a rolling display refresh while `overview.draggin
 the overview still describes the same time interval when the pointer is released. A cancelled
 gesture can continue following live data on the next refresh. The [monitor consumer](../examples/live/example/Monitor.java)
 shows the controls and refresh loop together.
+
+The overview describes the selected range and the available keys. A polite status announces
+committed changes while paused. Background ticks and drag previews stay quiet. Pan buttons
+retain keyboard focus at a boundary and expose `aria-disabled` until movement is possible.
 
 The two native sliders display the formatted time alongside a stable label. Each uses that
 same time for `aria-valuetext`. Set the text and accent colors on a parent. You can still

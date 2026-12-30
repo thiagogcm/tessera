@@ -144,9 +144,10 @@ class CascadeTest {
                 .text("Save"));
 
     var rule = page.ruleOf(page.element("button"));
-    assertThat(rule).containsSubsequence("&:hover", "&:active", "&:disabled", MOTION_OK);
+    assertThat(rule)
+        .containsSubsequence("&:hover", "&:active", State.DISABLED.prelude(), MOTION_OK);
     assertThat(rule).containsOnlyOnce("&:hover");
-    assertThat(CssBlocks.block(rule, "&:hover:not(:where(:disabled)){"))
+    assertThat(CssBlocks.block(rule, State.HOVER.prelude() + "{"))
         .contains("opacity:0.9", "cursor:pointer");
     assertThat(CssBlocks.block(rule, MOTION_OK)).contains("&:focus-visible{opacity:0.5}");
   }
@@ -171,12 +172,15 @@ class CascadeTest {
                         .text("Save")));
 
     var rule = page.ruleOf(page.element("button"));
-    var both = ":is(:hover:not(:where(:disabled)), :focus-visible)";
+    var both = ":is(" + State.selector(State.HOVER) + ", :focus-visible)";
     assertThat(rule)
         .containsOnlyOnce("&" + both)
         .contains("underline", "opacity:0.8")
         .containsSubsequence(
-            "&" + both, "&[aria-selected=\"true\"]", "&:disabled", ":where(.g-row" + both + ") &");
+            "&" + both,
+            "&[aria-selected=\"true\"]",
+            State.DISABLED.prelude(),
+            ":where(.g-row" + both + ") &");
     assertThat(State.anyOf(State.ACTIVE, State.ACTIVE)).isEqualTo(State.ACTIVE);
   }
 
@@ -205,12 +209,12 @@ class CascadeTest {
     var rule = page.ruleOf(page.element("main > div > button"));
     assertThat(rule)
         .containsSubsequence(
-            "&:disabled{",
-            ":where(.g-row:hover:not(:where(:disabled))) &{opacity:1}",
+            State.DISABLED.prelude() + "{",
+            ":where(.g-row" + State.selector(State.HOVER) + ") &{opacity:1}",
             ":where(.g-row:focus-within) &{opacity:1}",
             MOTION_OK);
     assertThat(CssBlocks.block(rule, MOTION_OK))
-        .isEqualTo(":where(.g-row:hover:not(:where(:disabled))) &{opacity:0.5}");
+        .isEqualTo(":where(.g-row" + State.selector(State.HOVER) + ") &{opacity:0.5}");
     assertThat(page.scopeBody(page.element("section")))
         .contains(":scope a{:where(.g-row:open) &{opacity:0.8}}");
     assertThat(Group.named("row")).isEqualTo(row);
@@ -233,7 +237,8 @@ class CascadeTest {
     assertThat(page.ruleOf(page.element("button")))
         .isEqualTo(
             "@container (inline-size >= 30rem){flex-direction:row;gap:1rem}"
-                + "&:hover:not(:where(:disabled)){opacity:0.9;cursor:pointer}");
+                + State.HOVER.prelude()
+                + "{opacity:0.9;cursor:pointer}");
     assertThat(page.scopeBody(page.element("section")))
         .containsOnlyOnce("@container")
         .contains(":scope p{opacity:0.5}", ":scope a{opacity:0.8}");
@@ -260,7 +265,8 @@ class CascadeTest {
         .isEqualTo(
             "background:var(--surface-card)"
                 + ";@container cards (inline-size >= 30rem){background:var(--surface-subtle)}"
-                + "&:disabled{background:var(--border-subtle)}"
+                + State.DISABLED.prelude()
+                + "{background:var(--border-subtle)}"
                 + "@starting-style{opacity:0}");
     assertThat(CssBlocks.block(page.css(), "@layer utilities{"))
         .contains("." + button.className() + "{");
@@ -309,7 +315,7 @@ class CascadeTest {
 
     var body = page.scopeBody(page.element("nav"));
     assertThat(CssBlocks.block(body, ":scope a{"))
-        .contains("&:hover:not(:where(:disabled)){", "@starting-style{");
+        .contains(State.HOVER.prelude() + "{", "@starting-style{");
     assertThat(body).containsSubsequence(":scope a{", "@container", MOTION_OK);
   }
 

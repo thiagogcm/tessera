@@ -36,7 +36,7 @@ class AuthoredCssTest {
             "opacity:0.5",
             "padding-inline:4px",
             "text-box-trim:trim-start",
-            "&:hover:not(:where(:disabled)){text-box-edge:cap alphabetic}")
+            State.HOVER.prelude() + "{text-box-edge:cap alphabetic}")
         .doesNotContain("opacity:0.1", "trim-both", "padding-inline-start");
   }
 

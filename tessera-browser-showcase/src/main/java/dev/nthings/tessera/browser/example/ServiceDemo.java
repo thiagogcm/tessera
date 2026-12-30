@@ -45,7 +45,7 @@ final class ServiceDemo {
   private final TimeCursor cursor = live.cursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
   private final SeriesOverview<Report> overview =
-      new SeriesOverview<>(view, 15, MINT, ServiceChart::overview);
+      new SeriesOverview<>(view, 15, MINT, ServiceFeed::clock, ServiceChart::overview);
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
@@ -100,7 +100,7 @@ final class ServiceDemo {
 
   private LiveContent render(LiveContext context) {
     var root = context.root();
-    var time = new TimeControls(root, view, ServiceFeed::clock);
+    var time = overview.controls(root);
     var data = filters.visible();
     var chart = chart(data);
     var active = cursor.current(chart.readings);

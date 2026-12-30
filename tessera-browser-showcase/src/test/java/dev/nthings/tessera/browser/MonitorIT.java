@@ -467,6 +467,66 @@ class MonitorIT {
   }
 
   @BothEngines
+  void keyboardNavigationDescribesTheSelectionAndKeepsFocusAtBothLimits(Session session) {
+    session.open("/monitor/");
+    session.button("Pause").press("Enter");
+    session.button("Follow live").waitFor();
+    var overview = session.role(AriaRole.IMG, "Latency overview");
+    var start = session.field("Start");
+    var end = session.field("End");
+    overview.press("=");
+    assertThat(start).hasValue("15");
+    overview.press("ArrowRight");
+    assertThat(start).hasValue("18");
+    assertThat(overview).isFocused();
+    var selection =
+        "Selected "
+            + start.getAttribute("aria-valuetext")
+            + " to "
+            + end.getAttribute("aria-valuetext");
+    assertThat(overview).hasAccessibleDescription(Pattern.compile("^" + selection));
+    var status =
+        session
+            .page()
+            .getByRole(AriaRole.STATUS)
+            .filter(new Locator.FilterOptions().setHasText(selection));
+    assertThat(status).isVisible();
+    var earlier = session.button("Earlier");
+    for (int i = 0; i < 5; i++) {
+      earlier.press("Enter");
+    }
+    assertThat(start).hasValue("0");
+    assertThat(earlier).isDisabled();
+    assertThat(earlier).isFocused();
+    assertThat(earlier).hasCSS("opacity", "0.5");
+    earlier.press("Tab");
+    var later = session.button("Later");
+    assertThat(later).isFocused();
+    for (int i = 0; i < 6; i++) {
+      later.press("Enter");
+    }
+    assertThat(later).isDisabled();
+    assertThat(later).isFocused();
+    overview.press("Home");
+    assertThat(start).hasValue("0");
+    assertThat(overview)
+        .hasAccessibleDescription(
+            Pattern.compile(
+                "Selected "
+                    + start.getAttribute("aria-valuetext")
+                    + " to "
+                    + end.getAttribute("aria-valuetext")));
+    session.button("Follow live").press("Enter");
+    session.button("Pause").waitFor();
+    assertThat(
+            session
+                .page()
+                .getByRole(AriaRole.STATUS)
+                .filter(new Locator.FilterOptions().setHasText("Selected ")))
+        .hasCount(0);
+  }
+
+  @BothEngines
   void tappingTheOverviewOpensAPresetThenRecentersTheEditedRange(Session session) {
     var page = session.open("/monitor/");
     session.button("Pause").click();

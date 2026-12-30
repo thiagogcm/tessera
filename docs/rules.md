@@ -308,6 +308,10 @@ A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3,
 
 Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`.
 
+## color-scheme-choices
+
+All color scheme controls on a page must declare the same ordered choices. The first choice sets the default before the first paint.
+
 ## color-scheme-toggle-locked
 
 A page places `ColorSchemeToggle` or `ColorSchemeSelect` while the compiler theme is locked to `ColorScheme.LIGHT` or `ColorScheme.DARK`

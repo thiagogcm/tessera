@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,7 @@ final class BrowserJourney {
   private final List<Network> network = new ArrayList<>();
   private final List<Completion> completed = new ArrayList<>();
   private final List<Step> failures = new ArrayList<>();
+  private final Map<String, JourneyCheckpoint> checkpoints = new HashMap<>();
   private String engineVersion = "";
   private int index;
   private String problem = "Could not start the browser or open the local page.";
@@ -210,6 +212,11 @@ final class BrowserJourney {
                 step.preferences(),
                 Objects.requireNonNull(focus),
                 measurement));
+        if (measurement instanceof JourneyCheckpoint.Comparison comparison
+            && comparison.equal().containsValue(false)) {
+          problem = comparison.describeFailure();
+          return failure();
+        }
       }
       if (!failures.isEmpty()) {
         problem = "A simulated failure was never requested.";
@@ -394,6 +401,16 @@ final class BrowserJourney {
                 plan.timeoutMs());
           }
           case REVEAL -> target.scrollIntoViewIfNeeded();
+          case CHECKPOINT -> {
+            problem =
+                "The checkpoint could not read all requested properties. Check the control type.";
+            var checkpoint = JourneyCheckpoint.read(index, target, step.properties());
+            checkpoints.put(step.get("name"), checkpoint);
+            return Map.of("properties", step.properties());
+          }
+          case COMPARE -> {
+            return checkpoints.get(step.get("name")).compare(target, step.properties());
+          }
           case MEASURE -> {
             target.waitFor();
             var result = new LinkedHashMap<String, Object>();
@@ -456,7 +473,7 @@ final class BrowserJourney {
   }
 
   // Never serialize field values, inner text, links or arbitrary attributes.
-  private static final String STATE =
+  static final String STATE =
       """
       e => {
         const roles = /* roles */;

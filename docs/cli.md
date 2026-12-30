@@ -154,11 +154,13 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
     {"action": "waitState", "selector": "input#tables--query", "state": "focused", "value": "true"},
     {"action": "fill", "selector": "input#tables--query", "value": "ck"},
     {"action": "waitText", "selector": "tbody", "text": "Stock"},
+    {"action": "checkpoint", "name": "query", "selector": "input#tables--query", "properties": ["value", "focused", "selection"]},
     {"action": "preferences", "scheme": "light", "motion": "no-preference"},
     {"action": "measure", "selector": "tbody"},
     {"action": "reveal", "selector": "tbody tr:first-child"},
     {"action": "waitState", "selector": "tbody tr:first-child", "state": "inViewport", "value": "true"},
-    {"action": "measure", "selector": "tbody tr:first-child"}
+    {"action": "measure", "selector": "tbody tr:first-child"},
+    {"action": "compare", "name": "query"}
   ]
 }
 ```
@@ -176,6 +178,24 @@ Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults
 - `data.steps` records the actual focus and current preferences. Each measurement includes control state, available Java origin and a `capture` with the step, publication ID, browser and version, viewport, density and current preferences. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
 - Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
 - On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
+
+### Check what an interaction preserves
+
+`checkpoint` takes a local sample of one target. Give it a unique name of up to 64 characters starting with an ASCII letter and containing letters, digits, underscores or hyphens. Choose at least one property. Duplicate names, unknown properties and references to later steps fail validation before the browser starts.
+
+`compare` reads the original selector and all its properties again. You can compare against the same checkpoint more than once, including across a reload. Wait for the desired application state first. The comparison samples once and fails immediately if a property differs or becomes unavailable. An unsupported property at the checkpoint also fails.
+
+| Property | What must match |
+| --- | --- |
+| `value` | Current input or textarea value, including a range slider’s position, or the ordered values of selected options. File inputs are excluded. |
+| `selection` | Both endpoints and direction of the selection in a text input or textarea. A collapsed selection checks the caret. |
+| `focused` | Whether this target has focus. Use `waitState` with `focused` and `"true"` before the checkpoint to establish focus. |
+| `selected`, `checked`, `current` | Native option selection, checkbox or radio state, or the corresponding ARIA state. |
+| `scroll`, `pageScroll` | Exact horizontal and vertical offsets of this element or of the document, respectively. |
+
+For two sliders, make a separate checkpoint with `["value"]` for each endpoint. For a scrollable table, reveal a row, check `scrolled` on its panel and save `["scroll"]` on that panel. A later action can scroll the document independently.
+
+The `compare` step reports `measurement.checkpointStep` and a boolean per property in `measurement.equal`. For example, `{"value":true,"selection":false}` means the text stayed the same but its selection changed. The CLI keeps names, selectors and sampled field values out of the report. Failure stops the journey and offers the same validation command as other failed steps.
 
 ## Inspect a trusted Maven site
 

@@ -100,6 +100,9 @@ class DiscoveryIT {
                         <button id="inside" popovertarget="menu" aria-label="Private action">Open</button>
                       </div>
                       <div id="menu" popover>Private menu</div>
+                      <input id="query" type="search">
+                      <input id="start" type="range" value="20">
+                      <input id="end" type="range" value="80">
                       <div style="height:500px"></div>
                       <img alt="Private image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
                          width='40' height='20'/%3E">
@@ -218,6 +221,113 @@ class DiscoveryIT {
     assertThat(response.toString()).doesNotContain("Private", "example.org", "data:image");
     assertThat(response.getAsJsonObject("error").get("message").getAsString())
         .contains("waitAccessible");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void comparesRangeEndpointsAndFindsALostSelectionEvenWhenTheQueryAndFocusMatch(String engine)
+      throws Exception {
+    var id = journeyPage();
+    var path =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"steps":[
+              {"action":"fill","selector":"#query","value":"Private query"},
+              {"action":"press","key":"Home"},
+              {"action":"press","key":"Shift+End"},
+              {"action":"checkpoint","name":"privateName","selector":"#query",
+                  "properties":["focused","value","selection"]},
+              {"action":"checkpoint","name":"left","selector":"#start","properties":["value"]},
+              {"action":"checkpoint","name":"right","selector":"#end","properties":["value"]},
+              {"action":"preferences","scheme":"dark"},
+              {"action":"compare","name":"left"},
+              {"action":"compare","name":"right"},
+              {"action":"compare","name":"privateName"},
+              {"action":"press","key":"ArrowRight"},
+              {"action":"compare","name":"privateName"},
+              {"action":"reload"}
+            ]}
+            """);
+    var response =
+        run(
+            4,
+            "journey",
+            "/",
+            "--snapshot",
+            id,
+            "--engine",
+            engine,
+            "--plan",
+            path.toString(),
+            "--run");
+    assertThat(response.toString())
+        .doesNotContain("Private", "privateName", "#query", "example.org");
+    var steps = response.getAsJsonObject("data").getAsJsonArray("steps");
+    assertThat(steps.size()).isEqualTo(12);
+    assertThat(measurement(steps, 8).getAsJsonObject("equal").get("value").getAsBoolean()).isTrue();
+    assertThat(measurement(steps, 9).getAsJsonObject("equal").get("value").getAsBoolean()).isTrue();
+    assertThat(measurement(steps, 10).getAsJsonObject("equal").get("selection").getAsBoolean())
+        .isTrue();
+    var lost = measurement(steps, 12);
+    assertThat(lost.get("checkpointStep").getAsInt()).isEqualTo(4);
+    var equal = lost.getAsJsonObject("equal");
+    assertThat(equal.get("focused").getAsBoolean()).isTrue();
+    assertThat(equal.get("value").getAsBoolean()).isTrue();
+    assertThat(equal.get("selection").getAsBoolean()).isFalse();
+    var error = response.getAsJsonObject("error");
+    assertThat(error.get("message").getAsString())
+        .contains("step 12", "checkpoint step 4", "selection");
+    var next = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    assertThat(next.toString()).doesNotContain("--run", "--screenshots");
+    var reviewed = follow(next).getAsJsonObject("data");
+    assertThat(reviewed.getAsJsonArray("steps").size()).isZero();
+    assertThat(reviewed.getAsJsonObject("snapshot").get("id").getAsString()).isEqualTo(id);
+  }
+
+  @Test
+  void detectsAnIndependentPanelScrollAndAnUnchangedPage() throws Exception {
+    var id = journeyPage();
+    var path =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"steps":[
+              {"action":"checkpoint","name":"place","selector":"main > div:first-child",
+                  "properties":["scroll","pageScroll"]},
+              {"action":"reveal","selector":"#inside"},
+              {"action":"compare","name":"place"}
+            ]}
+            """);
+    var result = run(4, "journey", "/", "--snapshot", id, "--plan", path.toString(), "--run");
+    var steps = result.getAsJsonObject("data").getAsJsonArray("steps");
+    var equal = measurement(steps, 3).getAsJsonObject("equal");
+    assertThat(equal.get("scroll").getAsBoolean()).isFalse();
+    assertThat(equal.get("pageScroll").getAsBoolean()).isTrue();
+  }
+
+  @Test
+  void detectsChangedValuesAndFocusAcrossRemounts() throws Exception {
+    var id = journeyPage();
+    var path =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"steps":[
+              {"action":"focus","selector":"#start"},
+              {"action":"press","key":"ArrowRight"},
+              {"action":"checkpoint","name":"start","selector":"#start","properties":["value","focused"]},
+              {"action":"reload"},
+              {"action":"focus","selector":"#end"},
+              {"action":"compare","name":"start"}
+            ]}
+            """);
+    var result = run(4, "journey", "/", "--snapshot", id, "--plan", path.toString(), "--run");
+    var equal =
+        measurement(result.getAsJsonObject("data").getAsJsonArray("steps"), 6)
+            .getAsJsonObject("equal");
+    assertThat(equal.get("value").getAsBoolean()).isFalse();
+    assertThat(equal.get("focused").getAsBoolean()).isFalse();
   }
 
   private static JsonObject measurement(JsonArray steps, int step) {

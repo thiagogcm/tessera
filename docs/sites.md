@@ -204,9 +204,47 @@ Image.of("/assets/mark.png", "Trail guide").dimensions(48, 48)
 
 Each call to `sources` replaces the previous set. Descriptors must be positive
 and unique. Register every local variant as an asset. The compiler checks
-the URLs in `srcset` and `imagesrcset`, including on raw elements. It does
-not generate files or inspect their dimensions. Use the same composition
-and aspect ratio across resolutions to preserve focal points.
+the URLs in `srcset` and `imagesrcset`, including on raw elements. When supplying
+your own candidates, use files with the stated intrinsic widths and the same
+composition and aspect ratio to preserve focal points.
+
+### Generate image files during the build
+
+For a local static JPEG or PNG, `ImageVariants` produces the files, dimensions
+and width descriptors in one operation on the JVM. A named module using
+generation needs `requires java.desktop;`. It works in a headless build.
+The browser sees a normal responsive image. Try `tessera examples check images`.
+
+```java
+var original = Asset.file("/images/coast.jpg", Path.of("art/coast.jpg"));
+var coast = ImageVariants.of(original, "(min-width: 60rem) 45vw, 100vw", 480, 960, 1440);
+var hero = HeroImage.of(coast.image("Lighthouse at dusk"));
+var home = PageDocument.of("The coast", hero);
+var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(coast.assets());
+```
+
+Call this once while assembling the site. Each `image(alt)` creates a fresh
+component. The largest result supplies `src`, `width` and `height`. To mix
+compositions, pass `coast.width()`, `coast.height()` and `coast.sources()` to
+`Picture.at` and register the assets from all compositions. The supplied
+`sizes` should describe the drawn width, including any crop.
+
+The input path sets the output directory and filename stem. The original
+stays local unless you explicitly publish it. Each output filename includes
+its width and a hash of the encoded bytes. Widths are positive, capped at
+the source width after EXIF orientation, deduplicated and sorted. Every
+result keeps the original aspect ratio to the nearest pixel. Generation
+applies orientation to the pixels, preserves PNG transparency and encodes
+JPEG at 90% quality. It drops source metadata and rejects animated PNG and
+multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
+The combined outputs are limited to 80 million pixels per operation.
+
+To reuse work across builds, substitute
+`ImageVariants.cached(Path.of("target/image-cache"), original, "100vw", 480, 960)`.
+Use a private build directory outside the published site. Each encoded width
+is cached by source contents, format, transformation version and JDK version.
+Changing just the layout or adding one width reuses existing results.
+Removing the cache forces a fresh encode.
 
 ### Change composition with the viewport
 
@@ -343,7 +381,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 

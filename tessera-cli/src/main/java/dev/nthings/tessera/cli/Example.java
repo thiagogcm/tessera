@@ -66,6 +66,12 @@ record Example(String example, String words, String guidance) {
               "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
                   + " list and shares the child objects."),
           new Example(
+              "Images",
+              "images image generate resize responsive srcset candidates variants picture resolutions raster photo jpeg png",
+              "Pass the original asset, sizes and target widths to ImageVariants.of. Publish"
+                  + " variants.assets() with the site and use variants.image(alt) for the fallback"
+                  + " and candidates. Named modules using generation need java.desktop."),
+          new Example(
               "Crop",
               "image photo crop focal",
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
@@ -128,8 +134,8 @@ record Example(String example, String words, String guidance) {
               "Site",
               "site route routes link links pages navigation multipage self host fonts fontface unicode range subset preload",
               "Give each page a route. Compile the site together so the compiler checks local"
-                  + " links across pages. List equivalent files on one FontFace and use a separate"
-                  + " face with withUnicodeRange for each script subset."),
+                  + " links across pages. List equivalent files on one FontFace. For script subsets,"
+                  + " call withUnicodeRange on each separate face."),
           new Example(
               "Guide",
               "guide getting started starter publish theme",

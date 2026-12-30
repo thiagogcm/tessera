@@ -40,9 +40,7 @@ final class FontRules {
           case "font/otf" -> "opentype";
           default -> "";
         };
-    // An output path holds no backslash or line break, so only a quote needs escaping.
-    var path = file.path().value().replace("\"", "\\\"");
-    return "url(\"" + path + "\")" + (format.isEmpty() ? "" : " format(\"" + format + "\")");
+    return "url(\"" + file.url() + "\")" + (format.isEmpty() ? "" : " format(\"" + format + "\")");
   }
 
   static List<String> preloads(List<FontFace> fonts) {
@@ -55,7 +53,7 @@ final class FontRules {
 
   private static String preloadLink(Asset file) {
     return "<link rel=\"preload\" href=\""
-        + Encode.forHtmlAttribute(file.path().value())
+        + Encode.forHtmlAttribute(file.url())
         + "\" as=\"font\" type=\""
         + Encode.forHtmlAttribute(file.contentType())
         + "\" crossorigin>";

@@ -84,7 +84,7 @@ public final class HtmlWriter {
       out.append("<link rel=\"icon\" type=\"")
           .append(Encode.forHtmlAttribute(icon.contentType()))
           .append("\" href=\"")
-          .append(Encode.forHtmlAttribute(icon.path().value()))
+          .append(Encode.forHtmlAttribute(icon.url()))
           .append("\">\n");
     }
     for (var font : preloads) {

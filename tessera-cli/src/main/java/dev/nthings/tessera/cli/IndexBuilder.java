@@ -253,7 +253,8 @@ public final class IndexBuilder {
     var output = Path.of(args[0]);
     var compiler = ToolProvider.getSystemJavaCompiler();
     var modules =
-        "dev.nthings.tessera.markdown,dev.nthings.tessera.browser,org.jspecify,com.google.errorprone.annotations";
+        "dev.nthings.tessera.markdown,dev.nthings.tessera.browser,org.jspecify,"
+            + "com.google.errorprone.annotations,java.desktop";
     var diagnostics = new DiagnosticCollector<JavaFileObject>();
     var options =
         List.of(

@@ -12,9 +12,11 @@ import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -35,6 +37,8 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private final String caption;
   private final TableGrid grid;
   private @Nullable CssLength stackBelow;
+  private List<CssLength> widths = List.of();
+  private TableLayout layout = TableLayout.AUTO;
   private boolean stickyHead;
   private boolean stickyFirstColumn;
 
@@ -45,6 +49,29 @@ public final class DataTable extends BuiltinScope<DataTable> {
 
   public static DataTable of(String caption, TableGrid grid) {
     return new DataTable(caption, grid);
+  }
+
+  /// Sets the width of each logical column, including slots spanned by another cell. Use
+  /// [CssLength#auto()] for a column sized by the browser.
+  public DataTable columnWidths(CssLength... widths) {
+    if (widths.length != grid.columns()) {
+      throw new IllegalArgumentException("Expected " + grid.columns() + " column widths");
+    }
+    for (var width : widths) {
+      var css = width.toCss();
+      if (css.startsWith("-") || css.contains("anchor(")) {
+        throw new IllegalArgumentException("Invalid column width: " + css);
+      }
+    }
+    this.widths = List.of(widths);
+    return this;
+  }
+
+  /// Automatic layout considers cell content. Fixed layout sizes columns from the declared widths,
+  /// the first row and the available table width.
+  public DataTable tableLayout(TableLayout layout) {
+    this.layout = layout;
+    return this;
   }
 
   /// Makes flat body rows into cards below `width`. Requires one head row of column headers, no
@@ -91,7 +118,11 @@ public final class DataTable extends BuiltinScope<DataTable> {
                 .bg(Tokens.SURFACE_CARD))
         .select(
             ":scope > table",
-            s -> s.inlineSize(CssLength.pct(100)).borderSeparateZero().textAlign(TextAlign.START))
+            s ->
+                s.inlineSize(CssLength.pct(100))
+                    .tableLayout(layout)
+                    .borderSeparateZero()
+                    .textAlign(TextAlign.START))
         .select(
             ":scope > table > caption",
             s ->
@@ -152,7 +183,20 @@ public final class DataTable extends BuiltinScope<DataTable> {
     var captionRef = ElementRef.scoped("caption");
     var references = new HashMap<Anchor, ElementRef>();
     var table = Elements.table().child(Elements.caption().id(captionRef).text(caption));
+    if (!widths.isEmpty()) {
+      var columns = Elements.colgroup();
+      for (var width : widths) {
+        var col = Elements.col();
+        if (!width.equals(CssLength.auto())) {
+          col.inlineSize(width);
+        }
+        columns.child(col);
+      }
+      table.child(columns);
+    }
+    var groupNumber = 0;
     for (var group : grid.groups()) {
+      groupNumber++;
       var section =
           switch (group.kind()) {
             case HEAD -> Elements.thead();
@@ -161,10 +205,11 @@ public final class DataTable extends BuiltinScope<DataTable> {
           };
       for (var row : group.rows()) {
         var tr = Elements.tr();
-        for (var cell : row) {
+        for (var cell : row.cells()) {
           tr.child(renderCell(cell, references));
         }
-        section.child(tr);
+        var key = row.key();
+        section.child(key == null ? tr : tr.key(groupNumber + "/" + key));
       }
       table.child(section);
     }
@@ -179,6 +224,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   private TagElement renderCell(Anchor anchor, Map<Anchor, ElementRef> references) {
     var cell = anchor.cell();
     var tag = cell.kind() == Kind.DATA ? Elements.td() : Elements.th();
+    tag.ifPresent(cell.styles(), TagElement::styles);
     if (cell.align() != TableGrid.Align.START) {
       tag.attr("data-align", CssNames.of(cell.align()));
     }
@@ -189,7 +235,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
       tag.attr("colspan", Integer.toString(anchor.columnSpan()));
     }
     if (cell.kind() != Kind.DATA) {
-      tag.id(references.computeIfAbsent(anchor, DataTable::headerReference));
+      tag.id(references.computeIfAbsent(anchor, _ -> ElementRef.anonymous()));
     }
     switch (cell.kind()) {
       case COLUMN_HEADER -> {
@@ -210,20 +256,17 @@ public final class DataTable extends BuiltinScope<DataTable> {
     }
     var headers =
         grid.headers(anchor).stream()
-            .map(header -> references.computeIfAbsent(header, DataTable::headerReference))
+            .map(header -> references.computeIfAbsent(header, _ -> ElementRef.anonymous()))
             .toArray(ElementRef[]::new);
     if (headers.length > 0) {
       tag.idRef("headers", headers);
     }
     if (stackBelow != null && cell.kind() == Kind.DATA) {
-      var label = grid.groups().getFirst().rows().getFirst().get(anchor.column()).cell().label();
+      var label =
+          grid.groups().getFirst().rows().getFirst().cells().get(anchor.column()).cell().label();
       tag.child(
           Elements.span().attr("class", "table-cell-label").ariaHidden(true).text(label + ": "));
     }
     return tag.child(cell.content());
-  }
-
-  private static ElementRef headerReference(Anchor cell) {
-    return ElementRef.scoped("cell-" + cell.row() + "-" + cell.column());
   }
 }

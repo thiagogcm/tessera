@@ -46,6 +46,8 @@ public enum HtmlTag implements TagName {
   LEGEND,
   OUTPUT,
   TABLE,
+  COLGROUP,
+  COL,
   THEAD,
   TBODY,
   TFOOT,
@@ -124,7 +126,7 @@ public enum HtmlTag implements TagName {
   @Override
   public boolean isVoid() {
     return switch (this) {
-      case INPUT, IMG, SOURCE, TRACK, BR, HR, META, LINK -> true;
+      case INPUT, IMG, SOURCE, TRACK, BR, HR, META, LINK, COL -> true;
       default -> false;
     };
   }

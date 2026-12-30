@@ -27,4 +27,20 @@ class ComponentStyleTest {
             ":scope strong{font-weight:780}",
             "@media (forced-colors: active){:scope > .callout-header > .callout-icon{inline-size:28px}");
   }
+
+  @Test
+  void refinedPlacementsKeepTheirStylesApartFromTheSharedOnes() {
+    var page =
+        renderMain(
+            Callout.of(Callout.Kind.NOTE, "First"),
+            Callout.of(Callout.Kind.TIP, "Refined")
+                .scopeStyles(scope -> scope.part(Callout.HEADER, s -> s.fontWeight(650))),
+            Callout.of(Callout.Kind.NOTE, "Last"));
+    var scopes = page.elements("[data-scope^=callout]").eachAttr("data-scope");
+
+    assertThat(scopes).hasSize(3);
+    assertThat(scopes.get(2)).isEqualTo(scopes.get(0)).isNotEqualTo(scopes.get(1));
+    assertThat(page.css()).containsOnlyOnce("@scope ([data-scope=\"" + scopes.get(0) + "\"])");
+    assertThat(page.css()).containsOnlyOnce("@scope ([data-scope=\"" + scopes.get(1) + "\"])");
+  }
 }

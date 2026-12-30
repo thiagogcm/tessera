@@ -46,6 +46,7 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
   private String label = "Breadcrumb";
 
   private Breadcrumbs(List<Link> links) {
+    super(Breadcrumbs::styles);
     if (links.isEmpty()) {
       throw new IllegalArgumentException("Breadcrumbs requires at least 1 link");
     }
@@ -77,8 +78,7 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
     return this;
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     ComponentStyle.of(Breadcrumbs.class, scope)
         .part(
             LIST,

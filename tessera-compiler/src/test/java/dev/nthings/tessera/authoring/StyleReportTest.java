@@ -9,6 +9,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.StyleRecipe;
@@ -148,6 +149,24 @@ class StyleReportTest {
     assertThat(filtered.toText())
         .contains("font-weight: 500", "forced-colors: active", "aria-selected", "font-weight: 800");
     assertThat(report.forKey("none").blocks()).isEmpty();
+  }
+
+  @Test
+  void eachPlacementOfAComponentReportsItsScope() {
+    var report =
+        Inspector.of(Compiler.forPage())
+            .styles(() ->
+                PageDocument.of(
+                    "Page",
+                    main(
+                        Callout.of(Callout.Kind.NOTE, "First").scopeId("first"),
+                        Callout.of(Callout.Kind.NOTE, "Second").scopeId("second"))));
+    var owners =
+        report.blocks().stream()
+            .filter(block -> block.key().startsWith("callout-"))
+            .map(block -> block.owner().components().getLast());
+
+    assertThat(owners).containsExactly("callout[first]", "callout[second]");
   }
 
   @Test

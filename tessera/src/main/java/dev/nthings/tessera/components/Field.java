@@ -44,6 +44,7 @@ public final class Field extends BuiltinScope<Field> {
   private @Nullable Boolean invalid;
 
   private Field(String label, TagElement control, @Nullable Select select) {
+    super(Field::styles);
     this.label = label;
     this.control = control;
     this.select = select;
@@ -125,8 +126,7 @@ public final class Field extends BuiltinScope<Field> {
         host, control, select == null ? null : select.scoped(_ -> control), message);
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s -> s.flex().flexCol().gap(Tokens.SPACE_1))
         .select(LABEL.selector(), s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))

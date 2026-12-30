@@ -60,6 +60,12 @@ abstract class ProjectCommands extends Action {
     @Option(name = "sources", hasValue = false, description = "Include authoring locations in HTML")
     private boolean sources;
 
+    @Option(
+        name = "sizes",
+        hasValue = false,
+        description = "Report published bytes for HTML and external files, largest first")
+    private boolean sizes;
+
     @Override
     Reply execute(ProjectRun site) throws InterruptedException {
       if (output.isEmpty()) {
@@ -68,7 +74,7 @@ abstract class ProjectCommands extends Action {
       if (output.isBlank()) {
         return Reply.usage("Choose a dedicated output directory.");
       }
-      return site.invoke(new Publish(output, sources));
+      return site.invoke(new Publish(output, sources, sizes));
     }
   }
 

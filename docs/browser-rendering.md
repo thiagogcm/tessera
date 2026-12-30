@@ -192,9 +192,10 @@ it a stylesheet default. On release or cancellation call `preview.cancel()` and
 `services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
 Preview tasks share the frame queue and owner lifetime without requesting a render.
 
-If a render can replace the element during the gesture, call `services.hold(plot)` when the
-gesture starts. The held element still clears its preview and releases the pointer on the node
-that received them.
+If a render can replace the element during the gesture, call `services.hold(plot)` at the start.
+It returns an empty `Optional` if the plot is absent. Use the held element’s `previewNumber`,
+`clearPreview` and `releasePointer` methods throughout the gesture. Cleanup then reaches the
+original node even if a new plot has taken its place.
 
 State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 

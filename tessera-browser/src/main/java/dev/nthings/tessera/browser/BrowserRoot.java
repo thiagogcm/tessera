@@ -178,11 +178,15 @@ public final class BrowserRoot implements AutoCloseable {
     return phase == Phase.CLOSED;
   }
 
-  /// The committed element bound to `ref`, found within this root's host.
-  JSObject resolve(ElementRef ref) {
+  void requireOpen() {
     if (closed()) {
       throw new IllegalStateException("Browser root '" + hostId + "' is closed");
     }
+  }
+
+  /// The committed element bound to `ref`, found within this root's host.
+  JSObject resolve(ElementRef ref) {
+    requireOpen();
     var node = findReference(ref);
     if (node == null) {
       throw new IllegalStateException(

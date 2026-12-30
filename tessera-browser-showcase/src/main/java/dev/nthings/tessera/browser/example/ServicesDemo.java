@@ -28,6 +28,7 @@ final class ServicesDemo {
   private final ElementRef audio = ElementRef.scoped("audio");
   private final ElementRef confirm = ElementRef.scoped("confirm");
   private final ElementRef end = ElementRef.scoped("end");
+  private final WidthDemo width = new WidthDemo();
   private boolean showDetails;
   private int generation;
   private String draftText = "Hello services";
@@ -135,6 +136,7 @@ final class ServicesDemo {
                 "Load missing bytes",
                 () -> services.fetchBytes("/missing", result -> status = formatFetch(result))),
             Ui.button("Close services root", root::close))
+        .child(width)
         .child(
             Elements.p()
                 .id(end)

@@ -122,7 +122,7 @@ Run `tessera examples check outline` for the [compact version](../examples/stati
 
 ## Place footnotes
 
-A `Footnote` defines one note; `reference()` places an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.
+A `Footnote` defines one note. Use `reference()` to place an inline reference as `DocumentContent`. The first reference on a page assigns the note number. Every reference gets its own marker and backlink, while the note body expands once inside `Footnotes`.
 
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.").id("engine");
@@ -130,6 +130,8 @@ DocumentElement.of(Elements.p().text("Tessera targets current browsers"))
     .child(engine.reference());
 Footnotes.of().title("Notes");
 ```
+
+Both Java and Markdown produce a `section` with `role="doc-endnotes"`, named by its visible heading. References point to ordinary list items in an ordered list. For custom styles, target `[role=doc-endnotes] > ol > li`. Reserve `doc-footnote` for standalone notes outside that collection.
 
 - **Previews**: Plain-text notes automatically generate a text preview. Notes with markup bodies have no preview unless you call `preview(String)` or `preview(IntoElement)`. Because an element preview is inserted at each reference, keep IDs out of reusable preview elements and prefer a string preview when referencing a note multiple times.
 - **Placement and IDs**: `Footnotes.of()` may appear before or after references; if omitted, the list is appended automatically at the end of the document. Placing a second `Footnotes` list repeats entries and reports `duplicate-id`. Call `id(...)` before the first reference to name the endnote `fn-<id>` in the footnotes scope.

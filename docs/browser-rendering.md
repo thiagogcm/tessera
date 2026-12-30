@@ -415,6 +415,27 @@ final class Discard {
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
 
+## Remember a setting
+
+Open `/lifecycle/` and choose **Open settings**. Save a panel title and a tab note.
+Close the panel and reopen it. Both return. Open the URL in a fresh tab without an opener.
+Only the title follows you.
+
+[PanelSetting](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/PanelSetting.java)
+uses `services.localStorage()` for the title and `services.sessionStorage()` for the note.
+Both stores hold strings for the current origin. Session storage also belongs to a tab and
+survives a reload. The panel keeps edits in memory if access fails.
+
+- `store.read(key)` returns `BrowserStorage.Present(value)`, including for `""`, `Missing` for an
+  absent key or `Failure` if the browser could not read the store.
+- `store.write(key, value)` and `store.remove(key)` return `Success` or `Failure`. A write replaces
+  the old value in one call. If quota prevents the write, the old value remains.
+- Check `failure.reason()` for `DENIED`, `QUOTA` or `UNEXPECTED`. Keep defaults, serialization and
+  migration in the application. Closing a root leaves its stored values intact.
+
+Operations run synchronously. Wrap a click that updates a status message with `root.update`.
+Try `tessera examples show remember` for a complete [signature editor](../examples/live/example/Remember.java).
+
 ## Wait in a thread
 
 Code that waits, such as a client library with queues, timers, and executors, runs in a Java thread. `BrowserServices.thread` starts one, and the page keeps responding while it waits:

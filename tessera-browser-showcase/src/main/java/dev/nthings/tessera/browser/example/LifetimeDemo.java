@@ -18,6 +18,9 @@ import org.jspecify.annotations.Nullable;
 final class LifetimeDemo {
   private final ActivityLog activity;
   private final ElementRef settings = ElementRef.scoped("settings");
+  private final PanelSetting title =
+      new PanelSetting("Panel title", "tessera.panel.title", "Panel");
+  private final PanelSetting note = new PanelSetting("Tab note", "tessera.panel.note", "");
   private String host = "lifetime";
   private int ticks;
   private boolean refreshing;
@@ -33,6 +36,9 @@ final class LifetimeDemo {
   BrowserRoot mount(String host) {
     var mounted = BrowserRoot.mount(host, this::view);
     mounted.services().onDispose(() -> activity.record("panel closed"));
+    title.restore(mounted.services().localStorage());
+    note.restore(mounted.services().sessionStorage());
+    mounted.invalidate();
     this.host = host;
     return mounted;
   }
@@ -53,7 +59,8 @@ final class LifetimeDemo {
             Elements.section()
                 .ariaLabel("Panel")
                 .children(
-                    Elements.h2().text("Panel"),
+                    Elements.h2(title.value().isBlank() ? "Panel" : title.value()),
+                    Elements.p(note.value()),
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
         .children(
             refreshing
@@ -71,9 +78,12 @@ final class LifetimeDemo {
                     Elements.dialog()
                         .id(settings)
                         .ariaLabel("Panel settings")
-                        .child(Elements.p().text("Settings for this panel")))
+                        .child(Elements.h2("Panel settings")))
                 .children(
+                    title.editor(root, root.services().localStorage(), "Across visits"),
+                    note.editor(root, root.services().sessionStorage(), "Only in this tab"),
                     Ui.button("Copy settings", () -> copySettings(root.services())),
+                    Ui.button("Done", () -> root.services().close(settings)),
                     Ui.button("Close panel", root::close)),
             Ui.button("Close", root::close));
   }

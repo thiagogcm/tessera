@@ -855,6 +855,29 @@ final class Dom {
           """)
   static native void copyText(String text, Runnable copied, Consumer<Object> failed);
 
+  /// Even looking up a storage area can throw, for example in a sandbox with an opaque origin.
+  @JS.Coerce
+  @JS(
+      args = {"area", "method", "key", "value"},
+      value =
+          """
+          try {
+            const store = window[area];
+            const result = method === 'setItem' ? store.setItem(key, value) : store[method](key);
+            return {missing: result === null, value: result};
+          } catch (error) {
+            const failure = {failed: true, name: '', message: 'Storage operation failed'};
+            try {
+              failure.name = String(error?.name ?? '');
+              failure.message = String(error?.message ?? error ?? failure.message);
+            } catch {
+              // Preserve the failure even if its description is unreadable.
+            }
+            return failure;
+          }
+          """)
+  static native JSObject storage(String area, String method, String key, @Nullable String value);
+
   /// Fetches with a per-request controller; returns the abort cleanup for [#release]. An abort
   /// reports nothing, since only cancellation or disposal aborts. A `binary` body arrives as text
   /// with one character for each byte, because Web Image converts strings but no typed arrays.

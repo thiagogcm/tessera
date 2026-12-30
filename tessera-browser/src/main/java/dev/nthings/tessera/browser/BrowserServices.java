@@ -305,6 +305,18 @@ public final class BrowserServices {
     });
   }
 
+  // --- Storage ------------------------------------------------------------------------------
+
+  /// Synchronous string storage shared by the origin across browser sessions.
+  public BrowserStorage localStorage() {
+    return new BrowserStorage(root, "localStorage");
+  }
+
+  /// Synchronous string storage for this origin in the current tab's page session.
+  public BrowserStorage sessionStorage() {
+    return new BrowserStorage(root, "sessionStorage");
+  }
+
   // --- Focus and selection ------------------------------------------------------------------
 
   public void focus(ElementRef element) {

@@ -118,6 +118,11 @@ record Example(String example, String words, String guidance) {
               "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
                   + " a change."),
           new Example(
+              "Remember",
+              "remember storage localstorage sessionstorage persist persistence save settings preferences quota",
+              "Use BrowserServices.localStorage() across visits or sessionStorage() in one tab."
+                  + " Match Present, Missing and Failure before choosing a fallback."),
+          new Example(
               "Metadata",
               "search metadata category keywords fetched indexed authored",
               "Attach the copy from withCategory with SiteRoute.withSearch. Style authored and"
@@ -169,13 +174,15 @@ record Example(String example, String words, String guidance) {
   }
 
   String group() {
-    return List.of("Counter", "Brush", "Monitor", "Filters", "Sorting").contains(example)
-        ? "live"
-        : "static";
+    return Example.class.getResource("/" + path("live")) != null ? "live" : "static";
   }
 
   String path() {
-    return "examples/" + group() + "/example/" + example + ".java";
+    return path(group());
+  }
+
+  private String path(String group) {
+    return "examples/" + group + "/example/" + example + ".java";
   }
 
   record Summary(String name, List<String> types, String guidance, String group) {}

@@ -33,6 +33,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `tessera examples check metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `tessera examples check notice`   |
 | Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `tessera examples check counter`  |
+| Remember a string across visits or in one tab                  | [Remember](live/example/Remember.java)   | `tessera examples check remember` |
 
 ## Find a task or signature
 

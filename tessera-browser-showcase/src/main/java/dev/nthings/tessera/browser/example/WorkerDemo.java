@@ -10,8 +10,10 @@ import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.LiveField;
 import dev.nthings.tessera.browser.WorkerEvent;
 import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Variant;
 import dev.nthings.tessera.core.Elements;
@@ -42,11 +44,15 @@ final class WorkerDemo {
 
   private LiveContent view(BrowserRoot root, String host) {
     var current = run;
-    var invalid = draft.sample().length == 0;
+    var invalid = draft.error() != null;
     var field =
-        LiveElement.of(Elements.label("Response times (ms)").grid().gap(px(6)).fontWeight(600))
-            .child(
-                LiveElement.of(Forms.input("sample", InputType.TEXT).inlineSize(pct(100)))
+        LiveField.of(
+            Field.of(
+                    "Response times (ms)",
+                    Forms.input("sample", InputType.TEXT).inlineSize(pct(100)))
+                .validation(invalid, draft.error()),
+            control ->
+                control
                     .bindValue(draft.text())
                     .onValueChange(value -> draft = LatencyInput.read(value)));
     var actions =
@@ -78,7 +84,7 @@ final class WorkerDemo {
                     .bg(Tokens.SURFACE_CARD)
                     .border(Border.hairline(Tokens.BORDER_SUBTLE)))
             .child(field)
-            .child(draft.preview())
+            .ifPresent(draft.preview(), LiveElement::child)
             .child(actions);
     var footer =
         LiveElement.of(div().flex().flexWrap().justifyBetween().itemsCenter().gap(px(8)))

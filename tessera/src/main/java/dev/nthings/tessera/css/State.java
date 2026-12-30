@@ -35,10 +35,11 @@ public enum State implements Condition {
   EXPANDED("[aria-expanded=\"true\"]"),
   /// An element with `aria-busy="true"`, such as a busy button.
   BUSY("[aria-busy=\"true\"]"),
-  /// `:user-invalid`: the user changed the control to an invalid value.
-  USER_INVALID(":user-invalid"),
-  /// `:user-valid`: the user changed the control to a valid value.
-  USER_VALID(":user-valid"),
+  /// An explicitly invalid control, or `:user-invalid` when the application leaves validity to the
+  /// browser. Keep each branch at one unit of specificity.
+  USER_INVALID(":is(:user-invalid:not(:where([aria-invalid])),[aria-invalid=\"true\" i])"),
+  /// Native success feedback only when the application leaves validity to the browser.
+  USER_VALID(":user-valid:not(:where([aria-invalid]))"),
   /// A disabled native control or an explicitly unavailable ARIA control. For the latter the
   /// application must also guard its event handlers.
   DISABLED(":is(" + disabledControls() + ")");

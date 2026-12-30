@@ -27,11 +27,12 @@ final class ProjectSources implements JsonSerializer<Site> {
     add(root);
     for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
       var directory = Path.of(entry).toAbsolutePath().normalize().getParent();
-      if (directory != null
-          && directory.startsWith(root)
-          && directory.endsWith("target")
-          && directory.getParent() != null) {
-        add(directory.getParent());
+      if (directory == null || !directory.endsWith("target")) {
+        continue;
+      }
+      var module = directory.getParent();
+      if (module != null) {
+        add(module);
       }
     }
     try (var children = Files.list(root)) {

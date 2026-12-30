@@ -62,7 +62,7 @@ final class Station {
 
   private record Line(Gateway gateway, TelemetryInput<TracesData> traces) {}
 
-  private final Runnable changed;
+  private volatile Runnable changed = () -> {};
   private final Meter meter = new Meter(this::counted);
   private final Backend backend;
   private final Rates rates = new Rates();
@@ -95,9 +95,13 @@ final class Station {
   private int refusals;
   private int delivered;
 
-  /// `changed` runs after every step, on the thread that made it.
-  Station(Duration latency, Runnable changed) {
-    this.changed = changed;
+  /// The shop reports changes only while the browser view owns the subscription.
+  Runnable onChange(Runnable listener) {
+    changed = listener;
+    return () -> changed = () -> {};
+  }
+
+  Station(Duration latency) {
     this.backend =
         new Backend(
             new Backend.Listener() {

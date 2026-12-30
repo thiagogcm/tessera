@@ -22,7 +22,7 @@ class StationTest {
   private static final Duration SOON = Duration.ofSeconds(10);
 
   private final Shop shop = new Shop(new Random(3), () -> 1_800_000_000_000_000_000L);
-  private final Station station = new Station(Duration.ZERO, () -> {});
+  private final Station station = new Station(Duration.ZERO);
 
   @BeforeEach
   void open() {

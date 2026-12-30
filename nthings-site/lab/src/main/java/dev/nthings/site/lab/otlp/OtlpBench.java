@@ -14,9 +14,8 @@ import dev.nthings.site.lab.otlp.Station.Wire;
 import dev.nthings.tessera.browser.BlockingTask;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.browser.Effect;
+import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.CodeBlock;
@@ -45,7 +44,7 @@ import org.jspecify.annotations.Nullable;
 /// A gateway on the bench. A shop sends traces through it to a backend, and the reader decides what
 /// happens in the shop, what the sampler keeps and whether the backend is there. The page publishes
 /// the bench with the traces of one run at build time, and the same class runs it in the browser.
-public final class OtlpBench {
+public final class OtlpBench implements SharedView {
   /// The name of the view of the browser image.
   public static final String VIEW = "otlp";
 
@@ -75,7 +74,7 @@ public final class OtlpBench {
   private boolean bytes;
   private final OperationReport operations = new OperationReport();
   private boolean refreshing;
-  private @Nullable BrowserServices owner;
+  private final Effect.Resource<BrowserServices> shopServices = Effect.resource(this::start);
 
   OtlpBench() {
     this(new Random(), Duration.ofMillis(60), OtlpBench::now);
@@ -84,7 +83,7 @@ public final class OtlpBench {
   private OtlpBench(Random random, Duration latency, java.util.function.LongSupplier clock) {
     this.random = random;
     this.shop = new Shop(random, clock);
-    this.station = new Station(latency, this::changed);
+    this.station = new Station(latency);
   }
 
   private static long now() {
@@ -120,45 +119,29 @@ public final class OtlpBench {
     bench.history =
         new CheckoutChart(
             bench.station, () -> TimeUnit.NANOSECONDS.toSeconds(clock.get()), bench::inspect);
-    return bench.panel(start).fallback();
+    return bench.fallback(start);
   }
 
-  private SharedView panel(@Nullable IntoElement start) {
-    return wiring -> {
-      var counts = station.counts();
-      var state =
-          start == null
-              ? BenchFrame.status(counts.sent() + " traces with " + counts.spans() + " spans sent")
-              : start;
-      return layout(wiring, counts, state, start == null);
-    };
+  LiveComponent view() {
+    return live("shop", shopServices);
   }
 
-  LiveContent view(LiveContext live) {
-    return Live.fragment(
-        panel(null).live(),
-        Live.effect(
-            "shop",
-            services -> {
-              owner = services;
-              services.onDispose(() -> {
-                owner = null;
-                refreshing = false;
-              });
-              bytes =
-                  services.sessionStorage().read(INSPECTOR)
-                          instanceof BrowserStorage.Present(var tab)
-                      && tab.equals("bytes");
-              motion = services.matchesMedia(Media.MOTION_SAFE);
-              services.onMediaChange(
-                  Media.MOTION_SAFE,
-                  enabled -> {
-                    motion = enabled;
-                    travelling.clear();
-                    seen.putAll(station.flows());
-                  });
-              services.thread(this::trade);
-            }));
+  private BrowserServices start(BrowserServices services) {
+    bytes =
+        services.sessionStorage().read(INSPECTOR) instanceof BrowserStorage.Present(var tab)
+            && tab.equals("bytes");
+    motion = services.matchesMedia(Media.MOTION_SAFE);
+    services.onMediaChange(
+        Media.MOTION_SAFE,
+        enabled -> {
+          motion = enabled;
+          travelling.clear();
+          seen.putAll(station.flows());
+        });
+    services.onDispose(station.onChange(() -> changed(services)));
+    services.onDispose(() -> refreshing = false);
+    services.thread(this::trade);
+    return services;
   }
 
   // --- The shop -----------------------------------------------------------------------------
@@ -207,19 +190,16 @@ public final class OtlpBench {
 
   private void inspect(Journey journey) {
     station.inspect(journey);
-    var services = owner;
-    if (services != null) {
-      services.afterRender(() -> {
-        services.focus(inspector);
-        services.scrollIntoView(inspector);
-      });
-    }
+    var services = shopServices.get();
+    services.afterRender(() -> {
+      services.focus(inspector);
+      services.scrollIntoView(inspector);
+    });
   }
 
-  /// Renders soon, and once for all the steps until then.
-  private void changed() {
-    var services = owner;
-    if (services != null && !refreshing) {
+  /// Render at most once per interval, even when several spans arrive at once.
+  private void changed(BrowserServices services) {
+    if (!refreshing) {
       refreshing = true;
       services.timeout(REFRESH, () -> refreshing = false);
     }
@@ -248,8 +228,12 @@ public final class OtlpBench {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(
-      Controls wiring, Station.Counts counts, IntoElement state, boolean live) {
+  @Override
+  public IntoElement render(Controls wiring) {
+    var counts = station.counts();
+    var state =
+        wiring.status(() ->
+            BenchFrame.status(counts.sent() + " traces with " + counts.spans() + " spans sent"));
     if (history == null) {
       history = new CheckoutChart(station, () -> System.currentTimeMillis() / 1000, this::inspect);
     }
@@ -261,12 +245,12 @@ public final class OtlpBench {
             div(h2("A gateway, its sender and its backend"), state).attr("class", "bar"),
             controls(wiring),
             new Circuit(counts, station.backend().mode(), settings, pulses(wiring)),
-            history.markup(wiring, selected, live),
+            history.markup(wiring, selected),
             div(
                     section(list(latest, selected, wiring))
                         .attr("class", "list")
                         .ariaLabel("Traces"),
-                    section(history.returnLink(wiring), detail(shown, wiring, live))
+                    section(history.returnLink(wiring), detail(shown, wiring))
                         .id(inspector)
                         .tabIndex(-1)
                         .attr("class", "trace")
@@ -407,24 +391,22 @@ public final class OtlpBench {
     return li(wiring.button(control, () -> inspect(journey))).key(journey.id());
   }
 
-  private IntoElement detail(@Nullable Journey journey, Controls wiring, boolean live) {
+  private IntoElement detail(@Nullable Journey journey, Controls wiring) {
     if (journey == null) {
       return p("The gateway starts.");
     }
     if (plot == null || plot.index.sent != journey.sent()) {
       plot = new TracePlot(new TraceIndex(journey.sent()));
     }
-    var expired = live && station.journey(journey.id()) == null;
-    return new TraceView(journey, plot, bytes, wiring, this::showBytes, expired, live).markup();
+    var expired = station.journey(journey.id()) == null;
+    return new TraceView(journey, plot, bytes, wiring, this::showBytes, expired).markup();
   }
 
   private void showBytes(boolean show) {
     bytes = show;
-    if (owner != null) {
-      var storage = owner.sessionStorage();
-      if (show) storage.write(INSPECTOR, "bytes");
-      else storage.remove(INSPECTOR);
-    }
+    var storage = shopServices.get().sessionStorage();
+    if (show) storage.write(INSPECTOR, "bytes");
+    else storage.remove(INSPECTOR);
   }
 
   // --- Look ---------------------------------------------------------------------------------

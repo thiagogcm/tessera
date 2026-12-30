@@ -121,10 +121,13 @@ class SiteTest {
     revision = git(upstream, "log", "-1", "--format=%h").strip();
 
     library = Library.read(content, directory.resolve("cache"), clones);
-    var bundle = new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
-    var lab = new Trial.Lab(bundle, 1_500_000);
+    var labs = new Trial.Labs(bundle("adf"), bundle("otlp"), bundle("lucene"));
     var project = new Site();
-    site = project.compiler().compile(project.definition(library, new Trial.Labs(lab, lab, lab)));
+    site = project.compiler().compile(project.definition(library, labs));
+  }
+
+  private static WasmBundle bundle(String entry) {
+    return new WasmBundle(entry, "run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
   }
 
   private static String front(String title) {

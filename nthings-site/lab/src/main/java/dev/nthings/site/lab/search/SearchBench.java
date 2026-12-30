@@ -15,11 +15,9 @@ import dev.nthings.site.lab.search.Answer.Piece;
 import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
 import dev.nthings.tessera.browser.BrowserServices;
+import dev.nthings.tessera.browser.Effect;
 import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.core.AriaCurrent;
@@ -40,7 +38,7 @@ import org.jspecify.annotations.Nullable;
 /// A search of the site that shows its work: what it looks for instead of the words as typed, and
 /// what each of them adds to the score of a result. The page publishes the answer to one query as
 /// plain markup, and the same class answers the others when it runs in the browser.
-public final class SearchBench {
+public final class SearchBench implements SharedView {
   /// The name of the view of the browser image.
   public static final String VIEW = "search";
 
@@ -61,9 +59,11 @@ public final class SearchBench {
 
   private record Result(Entry entry, float score, Finding finding) {}
 
+  private record Jobs(
+      BrowserServices services, BrowserServices.Latest loading, BrowserServices.Latest scoring) {}
+
   private @Nullable SearchIndex index;
-  private BrowserServices.@Nullable Latest loading;
-  private BrowserServices.@Nullable Latest scoring;
+  private final Effect.Resource<Jobs> jobs = Effect.resource(this::open);
   private String problem = "";
   private double opening;
   private double answering;
@@ -75,45 +75,29 @@ public final class SearchBench {
   private List<Result> results = List.of();
   private double maxReasonPoints = 1;
 
-  /// A bench that loads its index when it is first shown, unless it has one.
-  SearchBench(@Nullable SearchIndex index) {
-    this.index = index;
-    ask(query);
-  }
-
-  /// The bench as plain markup, for the page as published. `start`, the control that brings it to
-  /// life, sits where the running bench shows its status.
+  /// Show the sample results without opening any browser services.
   public static IntoElement still(SearchIndex index, IntoElement start) {
-    return new SearchBench(index).panel(start).fallback();
+    var bench = new SearchBench();
+    bench.index = index;
+    bench.ask(bench.query);
+    return bench.fallback(start);
   }
 
-  private SharedView panel(@Nullable IntoElement start) {
-    return controls -> layout(controls, start == null ? BenchFrame.status(status()) : start);
+  LiveComponent view() {
+    return live("search", jobs);
   }
 
-  LiveContent view(LiveContext live) {
-    return Live.fragment(
-        panel(null).live(),
-        Live.effect(
-            "search",
-            services -> {
-              loading = services.latest();
-              scoring = services.latest();
-              services.onDispose(() -> {
-                loading = null;
-                scoring = null;
-              });
-              if (services.focused(BenchFrame.STATE) || services.focused(QUERY)) {
-                services.focus(QUERY);
-                services.selectAll(QUERY);
-              }
-              load();
-            }));
+  private Jobs open(BrowserServices services) {
+    if (services.focused(BenchFrame.STATE) || services.focused(QUERY)) {
+      services.focus(QUERY);
+      services.selectAll(QUERY);
+    }
+    var active = new Jobs(services, services.latest(), services.latest());
+    load(active.loading());
+    return active;
   }
 
-  private void load() {
-    var pending = loading;
-    if (pending == null) return;
+  private void load(BrowserServices.Latest pending) {
     problem = "";
     pending.replace(host ->
         host.fetchBytes(
@@ -137,12 +121,10 @@ public final class SearchBench {
 
   private void edit(String text) {
     query = text;
-    var work = scoring;
-    if (work != null && index != null) work.replace(host -> host.frame(() -> ask(query)));
+    if (index != null) jobs.get().scoring().replace(host -> host.frame(() -> ask(query)));
   }
 
   private void ask(String text) {
-    if (scoring != null) scoring.cancel();
     query = text;
     if (index == null) {
       return;
@@ -187,21 +169,21 @@ public final class SearchBench {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(Controls wiring, IntoElement state) {
-    // Pressing the published field brings the bench to life too, and the real one takes its focus.
+  @Override
+  public IntoElement render(Controls wiring) {
+    var state = wiring.status(() -> BenchFrame.status(status()));
     var field =
-        wiring.bind(
-            () -> Documents.wasmStart(query).ariaLabel("Search this site: " + query).id(QUERY),
-            _ ->
-                LiveElement.of(
-                        input(InputType.SEARCH)
-                            .attr("maxlength", "100")
-                            .attr("autocomplete", "off")
-                            .attr("spellcheck", "false")
-                            .ariaLabel("Search this site")
-                            .id(QUERY))
-                    .bindValue(query)
-                    .onValueChange(this::edit));
+        wiring
+            .handoff(
+                QUERY, () -> Documents.wasmStart(query).ariaLabel("Search this site: " + query))
+            .input(
+                input(InputType.SEARCH)
+                    .attr("maxlength", "100")
+                    .attr("autocomplete", "off")
+                    .attr("spellcheck", "false")
+                    .ariaLabel("Search this site"),
+                query,
+                this::edit);
     var bar =
         div(div(p("Search this site"), field).attr("class", "field"), state).attr("class", "bar");
     var samples = div(span("Try")).attr("class", "samples");
@@ -209,19 +191,20 @@ public final class SearchBench {
       samples.child(
           wiring.button(
               choice(sample).onlyIf(sample.equals(query), c -> c.ariaCurrent(AriaCurrent.TRUE)),
-              () -> ask(sample)));
+              () -> {
+                jobs.get().scoring().cancel();
+                ask(sample);
+              }));
     }
     if (!problem.isEmpty()) {
       samples.child(
-          wiring.bind(
-              () -> empty(),
-              root ->
-                  LiveElement.of(choice("Retry search"))
-                      .onClick(
-                          root.update(() -> {
-                            root.services().focus(QUERY);
-                            load();
-                          }))));
+          wiring.button(
+              choice("Retry search"),
+              () -> {
+                var active = jobs.get();
+                active.services().focus(QUERY);
+                load(active.loading());
+              }));
     }
     var chosen = chosen().size();
     return new Bench(

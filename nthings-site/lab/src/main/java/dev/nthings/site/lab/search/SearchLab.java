@@ -14,6 +14,6 @@ public final class SearchLab {
         args,
         Map.of(
             SearchBench.VIEW,
-            host -> BrowserRoot.mount(host, new SearchBench(null)::view, Look.theme())));
+            host -> BrowserRoot.mount(host, new SearchBench().view(), Look.theme())));
   }
 }

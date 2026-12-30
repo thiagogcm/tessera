@@ -11,6 +11,7 @@ import dev.nthings.site.lab.adf.AdfBench;
 import dev.nthings.site.lab.otlp.OtlpBench;
 import dev.nthings.site.lab.search.SearchBench;
 import dev.nthings.site.lab.search.SearchIndex;
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
@@ -32,16 +33,14 @@ import java.util.function.UnaryOperator;
 /// @param host the id of the element that holds the bench
 /// @param view the view of the image that takes it over
 /// @param library what the button that starts it names
+/// @param lab the resources needed to start the bench
 /// @param still the bench as markup, around that button
 public record Trial(
-    String host, String view, String library, Lab lab, UnaryOperator<IntoElement> still)
+    String host, String view, String library, WasmBundle lab, UnaryOperator<IntoElement> still)
     implements DocumentScope {
 
-  /// Published bytes of the image, launcher and any index, before HTTP compression.
-  public record Lab(WasmBundle bundle, long bytes) {}
-
   /// The image of each library.
-  public record Labs(Lab adf4j, Lab otlp4j, Lab lucene) {}
+  public record Labs(WasmBundle adf4j, WasmBundle otlp4j, WasmBundle lucene) {}
 
   /// adf4j on a sample or a public Confluence page.
   public static Trial adf4j(Labs labs) {
@@ -56,12 +55,11 @@ public record Trial(
   /// Lucene on this site. `index` is what [SearchIndex#write] made of it, and is downloaded too.
   public static Trial lucene(Labs labs, byte[] index) {
     var opened = SearchIndex.read(index);
-    var bytes = labs.lucene().bytes() + index.length;
     return new Trial(
         "search-bench",
         SearchBench.VIEW,
         "Lucene",
-        new Lab(labs.lucene().bundle(), bytes),
+        labs.lucene().withDependency("index", Asset.of(SearchBench.INDEX, index)),
         start -> SearchBench.still(opened, start));
   }
 
@@ -88,9 +86,9 @@ public record Trial(
             Documents.wasmMount(
                 host,
                 view,
-                lab.bundle(),
+                lab,
                 WasmActivation.PRESS,
-                still.apply(new Starter(library, lab.bytes()))));
+                still.apply(new Starter(library, lab.activationBytes()))));
   }
 
   /// The button that starts the library, and the line that fills while it arrives.

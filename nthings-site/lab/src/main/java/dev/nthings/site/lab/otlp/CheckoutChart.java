@@ -128,7 +128,7 @@ final class CheckoutChart {
     return div().flex().flexWrap().itemsCenter().gap(rem(.5)).justifyBetween();
   }
 
-  IntoElement markup(Controls wiring, String selected, boolean live) {
+  IntoElement markup(Controls wiring, String selected) {
     var data = view.visible().series();
     if (plots.source != data || !plots.filter.equals(filter)) {
       if (!plots.data.window().equals(data.window()) && !view.following()) cursor.clear();
@@ -138,54 +138,31 @@ final class CheckoutChart {
     pinned = pinned.filter(p -> p.value().id().equals(selected));
     if (!view.following()) freeze();
     var title = row().child(h3("Checkout history"));
-    if (live) {
-      var peak = plots.peak;
-      var open = choice("Open slowest checkout");
-      if (peak.isEmpty()) open.boolAttr("disabled");
-      title.child(
-          row()
-              .child(
-                  wiring.button(
-                      choice(view.following() ? "Pause history" : "Follow latest"), this::toggle))
-              .child(
-                  wiring.button(
-                      open,
-                      () ->
-                          peak.ifPresent(sample -> {
-                            origin = latency;
-                            open(
-                                sample.time(),
-                                new Sample<>(sample.time(), sample.value().slowest()));
-                          }))));
-    }
+    title.child(interactive(wiring, () -> actions(wiring)));
     var current = cursor.current(plots.readings);
     var chart =
         section(
                 title,
-                live ? filters(wiring) : fragment(),
-                small(
-                        (live ? view.following() ? "Live" : "Paused" : "Recorded")
-                            + " · "
-                            + plots.totals
-                            + " · before sampling")
-                    .block()
-                    .mt(rem(.75))
-                    .tabularNums())
+                interactive(wiring, () -> filters(wiring)),
+                wiring.bind(
+                    () -> totals("Recorded"),
+                    _ -> LiveContent.of(totals(view.following() ? "Live" : "Paused"))))
             .id(panel)
             .tabIndex(-1)
             .ariaLabel("Checkout history")
             .attr("class", "history")
             .mt(rem(2))
             .minInlineSize(zero());
-    if (live) {
-      chart.child(small(plots.comparison).block().tabularNums().textColor(Tokens.TEXT_MUTED));
-    }
+    chart.child(
+        interactive(
+            wiring,
+            () -> small(plots.comparison).block().tabularNums().textColor(Tokens.TEXT_MUTED)));
     chart.child(
         small(current.map(plots::describe).orElse("No matching checkouts in this interval"))
             .block()
             .tabularNums()
             .mt(rem(.5)));
-    chart.child(wiring.bind(() -> charts(null), root -> interactive(root, div())));
+    chart.child(wiring.bind(() -> charts(null), root -> liveCharts(root, div())));
     chart.child(
         small(
                 "UTC · Dashed rule at 1 s · Red ticks mark errors"
@@ -193,49 +170,79 @@ final class CheckoutChart {
                         ? " · Dotted lines show the preceding period"
                         : ""))
             .textColor(Tokens.TEXT_MUTED));
-    if (live) {
-      chart.child(
-          row()
-              .mt(rem(.5))
-              .child(
-                  small(
-                          "Arrows pause and move between seconds. Enter opens the slowest match. Choose an individual checkout below.")
-                      .id(keys)
-                      .textColor(Tokens.TEXT_MUTED))
-              .child(
-                  wiring.button(
-                      choice(tableOpen ? "Hide samples" : "Show samples").ariaExpanded(tableOpen),
-                      () -> {
-                        tableOpen = !tableOpen;
-                        if (tableOpen) view.pause();
-                        else cachedTable = null;
-                      })));
-      if (!view.following()) {
-        cursor.position(plots.readings).ifPresent(sample -> chart.child(matches(wiring, sample)));
-      }
-      if (pinned.isPresent() && pinned.flatMap(plots::position).isEmpty()) {
-        chart.child(
-            small(
-                    "Pinned checkout at "
-                        + clock(pinned.orElseThrow().time())
-                        + " UTC is outside the displayed results.")
-                .block());
-      }
-      chart.child(small(notice).role(Role.STATUS).block());
-      if (tableOpen) {
-        chart.child(
-            small(
-                    "Use Up and Down to move between rows, Home and End to jump and Enter to open a trace.")
-                .textColor(Tokens.TEXT_MUTED));
-        chart.child(wiring.bind(() -> fragment(), root -> sampleTable(root, div())));
-      }
-    } else {
-      chart.child(details(summary("Checkout samples"), samples(null)));
-    }
+    chart.child(
+        wiring.bind(
+            () -> details(summary("Checkout samples"), samples(null)),
+            _ -> LiveContent.of(explore(wiring))));
     return chart;
   }
 
-  private LiveContent interactive(BrowserRoot root, TagElement host) {
+  private IntoElement actions(Controls wiring) {
+    var peak = plots.peak;
+    var open = choice("Open slowest checkout");
+    if (peak.isEmpty()) open.boolAttr("disabled");
+    return row()
+        .child(
+            wiring.button(
+                choice(view.following() ? "Pause history" : "Follow latest"), this::toggle))
+        .child(
+            wiring.button(
+                open,
+                () ->
+                    peak.ifPresent(sample -> {
+                      origin = latency;
+                      open(sample.time(), new Sample<>(sample.time(), sample.value().slowest()));
+                    })));
+  }
+
+  private IntoElement totals(String mode) {
+    return small(mode + " · " + plots.totals + " · before sampling")
+        .block()
+        .mt(rem(.75))
+        .tabularNums();
+  }
+
+  private IntoElement explore(Controls wiring) {
+    var controls = fragment();
+    controls.child(
+        row()
+            .mt(rem(.5))
+            .child(
+                small(
+                        "Arrows pause and move between seconds. Enter opens the slowest match. Choose an individual checkout below.")
+                    .id(keys)
+                    .textColor(Tokens.TEXT_MUTED))
+            .child(
+                wiring.button(
+                    choice(tableOpen ? "Hide samples" : "Show samples").ariaExpanded(tableOpen),
+                    () -> {
+                      tableOpen = !tableOpen;
+                      if (tableOpen) view.pause();
+                      else cachedTable = null;
+                    })));
+    if (!view.following()) {
+      cursor.position(plots.readings).ifPresent(sample -> controls.child(matches(wiring, sample)));
+    }
+    if (pinned.isPresent() && pinned.flatMap(plots::position).isEmpty()) {
+      controls.child(
+          small(
+                  "Pinned checkout at "
+                      + clock(pinned.orElseThrow().time())
+                      + " UTC is outside the displayed results.")
+              .block());
+    }
+    controls.child(small(notice).role(Role.STATUS).block());
+    if (tableOpen) {
+      controls.child(
+          small(
+                  "Use Up and Down to move between rows, Home and End to jump and Enter to open a trace.")
+              .textColor(Tokens.TEXT_MUTED));
+      controls.child(wiring.bind(() -> fragment(), root -> sampleTable(root, div())));
+    }
+    return controls;
+  }
+
+  private LiveContent liveCharts(BrowserRoot root, TagElement host) {
     var controls = overview.controls(root);
     var content =
         LiveElement.of(host)

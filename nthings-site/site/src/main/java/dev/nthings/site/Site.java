@@ -3,7 +3,6 @@ package dev.nthings.site;
 import dev.nthings.site.content.Library;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.search.Related;
-import dev.nthings.site.lab.search.SearchBench;
 import dev.nthings.site.lab.search.SearchIndex;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
@@ -15,13 +14,13 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.document.GraalWebImage;
+import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
@@ -48,9 +47,8 @@ public final class Site implements SiteProject {
   }
 
   /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
-  private static Trial.Lab lab(Path directory, String name) {
-    var bundle = GraalWebImage.read(directory.resolve(name + ".twi"));
-    return new Trial.Lab(bundle, (long) bundle.image().length + bundle.launcher().length);
+  private static WasmBundle lab(Path directory, String name) {
+    return GraalWebImage.read(directory.resolve(name + ".twi"));
   }
 
   /// Compile a first pass to feed search and related sections with the text of all pages.
@@ -66,13 +64,9 @@ public final class Site implements SiteProject {
   private static SiteDefinition pages(
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
-    var assets = new ArrayList<>(library.assets());
-    if (findings != null) {
-      assets.add(Asset.of(SearchBench.INDEX, findings.index()));
-    }
     return SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
         .withBaseUrl(URI.create("https://nthings.dev"))
-        .withAssets(assets)
+        .withAssets(library.assets())
         .withFonts(fonts())
         .withIcon(resource("favicon.svg"))
         .withDynamicRoutes("/api/confluence-adf.json");

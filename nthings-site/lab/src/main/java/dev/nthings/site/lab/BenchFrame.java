@@ -4,6 +4,8 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ComponentStyle;
 import dev.nthings.tessera.core.ElementRef;
@@ -12,6 +14,7 @@ import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
+import java.util.function.Supplier;
 
 /// The parts every bench has: its bar, its status and its buttons.
 public final class BenchFrame {
@@ -30,6 +33,11 @@ public final class BenchFrame {
 
   public static TagElement choice(String label) {
     return button(label).attr("type", "button");
+  }
+
+  /// Controls that only make sense once the bench runs, such as a brush or a filter.
+  public static IntoElement interactive(Controls wiring, Supplier<? extends IntoElement> content) {
+    return wiring.bind(() -> empty(), _ -> LiveContent.of(content.get()));
   }
 
   /// A table that may be wider than its place. The keyboard reaches it, so it can scroll.

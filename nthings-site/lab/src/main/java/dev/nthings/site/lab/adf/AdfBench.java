@@ -20,10 +20,10 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.BrowserStorage;
+import dev.nthings.tessera.browser.Effect;
 import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.Live;
+import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.CodeBlock;
@@ -49,7 +49,7 @@ import org.jspecify.annotations.Nullable;
 /// A document on the bench. Pressing a block shows its node in three forms: the ADF JSON it came
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
 /// markup, and the same class takes over when it runs in the browser.
-public final class AdfBench {
+public final class AdfBench implements SharedView {
   /// The view mounted by the browser image.
   public static final String VIEW = "adf";
 
@@ -68,12 +68,14 @@ public final class AdfBench {
   private String notice = "";
   private static final ElementRef PROBLEMS = ElementRef.scoped("adf-problems");
   private static final String FORMAT = "nthings.adf.format";
-  private BrowserServices.@Nullable Latest request;
-  private BrowserServices.@Nullable Latest feedback;
+
+  private record Editor(
+      BrowserServices services, BrowserServices.Latest request, BrowserServices.Latest feedback) {}
+
+  private final Effect.Resource<Editor> editor = Effect.resource(this::start);
   private String copied = "";
   private String copyError = "";
   private String form = "Markdown";
-  private @Nullable BrowserServices owner;
 
   AdfBench() {
     read(Samples.json(Samples.INCIDENT));
@@ -82,44 +84,27 @@ public final class AdfBench {
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
   public static IntoElement still(IntoElement start) {
-    return new AdfBench().panel(start).fallback();
+    return new AdfBench().fallback(start);
   }
 
-  private SharedView panel(@Nullable IntoElement start) {
-    return controls ->
-        layout(controls, start == null ? BenchFrame.status(status()) : start, start == null);
+  LiveComponent view() {
+    return live("editor", editor);
   }
 
-  LiveContent view(LiveContext live) {
-    var root = live.root();
-    return Live.fragment(
-        panel(null).live(),
-        Live.effect(
-            "editor",
-            services -> {
-              owner = services;
-              request = services.latest();
-              feedback = services.latest();
-              services.onDispose(() -> {
-                owner = null;
-                request = null;
-                feedback = null;
-              });
-              if (services.localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
-                  && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
-                form = saved;
-                root.invalidate();
-              }
-              if (services.focused(BenchFrame.STATE)) services.scrollIntoView(BenchFrame.STATE);
-            }));
+  private Editor start(BrowserServices services) {
+    if (services.localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
+        && !form.equals(saved)
+        && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
+      services.frame(() -> form = saved);
+    }
+    if (services.focused(BenchFrame.STATE)) services.scrollIntoView(BenchFrame.STATE);
+    return new Editor(services, services.latest(), services.latest());
   }
 
   // --- State --------------------------------------------------------------------------------
 
   /// Shows the document in `json`, and measures how long adf4j takes to read and to write it.
   private void read(String json) {
-    clearCopy();
-    cancelOpen();
     source = json;
     var start = System.nanoTime();
     parsed = AdfJson.parse(json);
@@ -143,14 +128,15 @@ public final class AdfBench {
   /// Moves the selection by `step` in document order, through every node that can be pressed.
   private void step(int step) {
     var document = parsed.document();
-    var host = owner;
-    if (document == null || host == null) {
+    if (document == null) {
       return;
     }
     var pointers = new ArrayList<String>();
     collect(document, "", pointers);
+    if (pointers.isEmpty()) return;
     var at = pointers.indexOf(selected);
     select(pointers.get(Math.clamp((long) at + step, 0, pointers.size() - 1)));
+    var host = editor.get().services();
     host.afterRender(() -> host.scrollIntoView(AdfSheet.SELECTED));
   }
 
@@ -166,31 +152,33 @@ public final class AdfBench {
   }
 
   private void cancelOpen() {
-    if (request != null) {
-      request.cancel();
-    }
+    editor.get().request().cancel();
     notice = "";
   }
 
   private void open() {
-    var pending = request;
-    if (pending == null || address.isBlank()) {
+    if (address.isBlank()) {
       return;
     }
     notice = "Loading the page\u2026";
-    pending.replace(load ->
-        load.fetchText(
-            ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
-            result -> {
-              switch (result) {
-                case FetchResult.Ok(var body) -> show(body);
-                case FetchResult.HttpError(_, var body) ->
-                    notice =
-                        Objects.requireNonNullElse(JsonText.of(body).string("/error"), UNEXPECTED);
-                case FetchResult.NetworkError _ ->
-                    notice = "The page could not be reached. Check the connection and try again.";
-              }
-            }));
+    editor
+        .get()
+        .request()
+        .replace(load ->
+            load.fetchText(
+                ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
+                result -> {
+                  switch (result) {
+                    case FetchResult.Ok(var body) -> show(body);
+                    case FetchResult.HttpError(_, var body) ->
+                        notice =
+                            Objects.requireNonNullElse(
+                                JsonText.of(body).string("/error"), UNEXPECTED);
+                    case FetchResult.NetworkError _ ->
+                        notice =
+                            "The page could not be reached. Check the connection and try again.";
+                  }
+                }));
   }
 
   private void show(String body) {
@@ -208,29 +196,32 @@ public final class AdfBench {
   }
 
   private void clearCopy() {
-    if (feedback != null) feedback.cancel();
+    editor.get().feedback().cancel();
     copied = "";
     copyError = "";
   }
 
   private void copy(String title, String text) {
-    var pending = feedback;
-    if (pending == null) return;
     copied = "";
     copyError = "";
-    pending.replace(action ->
-        action.copyText(
-            text,
-            () -> {
-              copied = title;
-              action.timeout(Duration.ofSeconds(2), () -> copied = "");
-            },
-            _ -> copyError = title));
+    editor
+        .get()
+        .feedback()
+        .replace(action ->
+            action.copyText(
+                text,
+                () -> {
+                  copied = title;
+                  action.timeout(Duration.ofSeconds(2), () -> copied = "");
+                },
+                _ -> copyError = title));
   }
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(Controls wiring, IntoElement state, boolean live) {
+  @Override
+  public IntoElement render(Controls wiring) {
+    var state = wiring.status(() -> BenchFrame.status(status()));
     var document = parsed.document();
     var bar =
         div(
@@ -249,8 +240,9 @@ public final class AdfBench {
                 wired ? wire() : empty(),
                 section(forms(document, wiring)).attr("class", "forms").ariaLabel("Selected node"))
             .attr("class", "surface");
-    return new Bench(
-        div(bar, content, live ? opener(wiring) : empty()).attr("class", live ? "live" : "still"));
+    return wiring.bind(
+        () -> new Bench(div(bar, content).attr("class", "still")),
+        _ -> LiveContent.of(new Bench(div(bar, content, opener(wiring)).attr("class", "live"))));
   }
 
   /// The wire from the selected block to its forms. It climbs or falls, whichever has room. Another
@@ -273,7 +265,11 @@ public final class AdfBench {
                   .ariaInvalid(document == null)
                   .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS)),
               source,
-              this::read);
+              json -> {
+                clearCopy();
+                cancelOpen();
+                read(json);
+              });
       return fragment(editor, problems());
     }
     return document == null
@@ -318,7 +314,7 @@ public final class AdfBench {
         () -> {
           clearCopy();
           form = title;
-          if (owner != null) owner.localStorage().write(FORMAT, title);
+          editor.get().services().localStorage().write(FORMAT, title);
         });
   }
 

@@ -10,6 +10,7 @@ import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
@@ -33,20 +34,21 @@ record TraceView(
     boolean bytes,
     Controls wiring,
     Consumer<Boolean> showBytes,
-    boolean expired,
-    boolean live) {
+    boolean expired) {
 
   IntoElement markup() {
     var item = plot.selected();
     var selected = item.value().span();
     var heading = div(h3(journey.root().name()), p(story())).attr("class", "story");
-    if (!live) {
-      heading.child(
-          p("Recorded checkout. Start Java to inspect a new run, including this page load."));
-    }
-    if (expired) {
-      heading.child(p("This trace left recent history. The inspector keeps following it."));
-    }
+    heading.child(
+        wiring.bind(
+            () ->
+                p("Recorded checkout. Start Java to inspect a new run, including this page load."),
+            _ ->
+                LiveContent.of(
+                    expired
+                        ? p("This trace left recent history. The inspector keeps following it.")
+                        : empty())));
     var received = journey.received();
     var count = received == null ? 0 : received.spanCount();
     var fraction = Math.round(1000 * plot.index.full.fraction(item.duration())) / 10.0;
@@ -76,7 +78,7 @@ record TraceView(
         small(count + " of " + journey.sent().spanCount() + " spans delivered")
             .role(Role.STATUS)
             .tabularNums(),
-        plot.chart(wiring, pending, live),
+        plot.chart(wiring, pending),
         div(
                 details,
                 div(

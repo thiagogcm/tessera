@@ -12,6 +12,7 @@ public final class AdfLab {
   public static void main(String[] args) {
     BrowserEntry.start(
         args,
-        Map.of(AdfBench.VIEW, host -> BrowserRoot.mount(host, new AdfBench()::view, Look.theme())));
+        Map.of(
+            AdfBench.VIEW, host -> BrowserRoot.mount(host, new AdfBench().view(), Look.theme())));
   }
 }

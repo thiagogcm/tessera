@@ -1,6 +1,7 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
+import static dev.nthings.site.lab.BenchFrame.interactive;
 import static dev.nthings.site.lab.otlp.TraceView.time;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
@@ -67,16 +68,12 @@ final class TracePlot {
     return selection.selected();
   }
 
-  IntoElement chart(Controls wiring, Set<String> pending, boolean live) {
+  IntoElement chart(Controls wiring, Set<String> pending) {
     var active = selection.highlighted();
     var panel = div().attr("class", "plot").mt(rem(1));
-    if (live) {
-      panel.child(calls(wiring, active));
-    }
-    panel.child(overview(wiring, active, live).key(Journey.id(index.sent)));
-    if (live) {
-      panel.child(controls(wiring));
-    }
+    panel.child(interactive(wiring, () -> calls(wiring, active)));
+    panel.child(overview(wiring, active).key(Journey.id(index.sent)));
+    panel.child(interactive(wiring, () -> controls(wiring)));
     var list = ol().attr("class", "waterfall").ariaLabel("Spans");
     for (var item : index.series.rows()) {
       list.child(li(bar(wiring, item, active, pending.contains(item.key()))).key(item.key()));
@@ -85,22 +82,25 @@ final class TracePlot {
     if (index.duplicates > 0) {
       panel.child(p("Repeated span IDs omitted · " + index.duplicates));
     }
-    if (live) {
-      var parent = index.parent(selected());
-      var outside = range.viewport().window().clip(selected()).isEmpty();
-      if (parent.isPresent() || outside) {
-        var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
-        parent.ifPresent(row ->
-            context.child(
-                wiring.button(
-                    choice("Parent · " + row.value().span().name()), () -> selection.select(row))));
-        if (outside) {
-          context.child(strong("Outside the visible range"));
-        }
-        panel.child(context);
-      }
-    }
+    panel.child(interactive(wiring, () -> context(wiring)));
     return panel;
+  }
+
+  private IntoElement context(Controls wiring) {
+    var parent = index.parent(selected());
+    var outside = range.viewport().window().clip(selected()).isEmpty();
+    if (parent.isPresent() || outside) {
+      var context = div().flex().flexWrap().itemsCenter().gap(rem(.5)).mt(rem(.75));
+      parent.ifPresent(row ->
+          context.child(
+              wiring.button(
+                  choice("Parent · " + row.value().span().name()), () -> selection.select(row))));
+      if (outside) {
+        context.child(strong("Outside the visible range"));
+      }
+      return context;
+    }
+    return empty();
   }
 
   private IntoElement linked(Controls wiring, TagElement button, Interval<Row> row) {
@@ -149,18 +149,13 @@ final class TracePlot {
     return calls;
   }
 
-  private IntoElement overview(Controls wiring, Interval<Row> active, boolean live) {
+  private IntoElement overview(Controls wiring, Interval<Row> active) {
     var svg =
         plot.svg("Full trace overview")
             .block()
             .inlineSize(pct(100))
             .blockSize(rem(4))
             .bg(Look.PACKAGE);
-    if (live) {
-      svg.ariaDescribedBy(instructions)
-          .cursor(Cursor.GRAB)
-          .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)));
-    }
     var full = index.full;
     var window = range.viewport().window();
     svg.child(plot.range(window).orElseThrow().fill(Look.GRID));
@@ -189,11 +184,17 @@ final class TracePlot {
       }
       svg.child(mark);
     }
-    var surface = wiring.bind(() -> svg, root -> brush.bind(root, svg, range));
+    var surface =
+        wiring.bind(
+            () -> svg,
+            root -> {
+              svg.ariaDescribedBy(instructions)
+                  .cursor(Cursor.GRAB)
+                  .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)));
+              return brush.bind(root, svg, range);
+            });
     var frame = div(surface).relative().border(Border.hairline(Look.PACKAGE_EDGE));
-    if (live) {
-      frame.child(brush.overlay().bg(Look.SIGNAL).opacity(.65));
-    }
+    frame.child(interactive(wiring, () -> brush.overlay().bg(Look.SIGNAL).opacity(.65)));
     return div(axis, frame).mt(rem(.75));
   }
 

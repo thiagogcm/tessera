@@ -3,9 +3,11 @@ package dev.nthings.tessera.cli.worker;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.compiler.Inspector;
+import dev.nthings.tessera.compiler.PublicationSizes;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -18,10 +20,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /// Prepared publications belong to one target. Readers always name the complete artifact. The last
 /// successful ID is a recovery hint only, never an implicit choice for inspection.
@@ -41,7 +45,25 @@ public final class Publications {
     }
   }
 
-  private record Prepared(Snapshot snapshot, List<String> routes) {}
+  private record Publication(
+      CompiledSite site, Map<String, StyleReport> reports, @Nullable PublicationSizes sizes) {
+    static Publication compile(SiteProject project, Request.Publish request) {
+      if (request.sources()) {
+        var inspector = Inspector.of(project.compiler());
+        var measured = request.sizes() ? inspector.siteWithSizes(project::definition) : null;
+        var output = measured == null ? inspector.site(project::definition) : measured.output();
+        return new Publication(
+            output.site(), output.styles(), measured == null ? null : measured.sizes());
+      }
+      var compiler = project.compiler().withSources(false);
+      var definition = project.definition();
+      if (request.sizes()) {
+        var measured = compiler.compileWithSizes(definition);
+        return new Publication(measured.output(), Map.of(), measured.sizes());
+      }
+      return new Publication(compiler.compile(definition), Map.of(), null);
+    }
+  }
 
   private static Path directory(Path root, String target) {
     // A build must only advertise a last good publication it can replay.
@@ -54,9 +76,10 @@ public final class Publications {
     return sources ? "inspection" : "release";
   }
 
-  static Reply prepare(String target, SiteProject project, boolean sources) {
+  static Reply publish(String target, SiteProject project, Request.Publish request) {
     var root = Path.of("").toAbsolutePath();
     var directory = directory(root, target);
+    var sources = request.sources();
     var build =
         new Build(
             Packaged.BUILD,
@@ -64,55 +87,81 @@ public final class Publications {
             project.getClass().getName(),
             sources,
             Boolean.getBoolean("tessera.sources"));
-    CompiledSite site;
-    Map<String, StyleReport> reports;
-    if (sources) {
-      var publication = Inspector.of(project.compiler()).site(project::definition);
-      site = publication.site();
-      reports = publication.styles();
-    } else {
-      site = project.compiler().withSources(false).compile(project.definition());
-      reports = Map.of();
-    }
+    var publication = Publication.compile(project, request);
+    var site = publication.site();
+    var output = request.output().isEmpty() ? null : root.resolve(request.output()).normalize();
     try {
       Files.createDirectories(directory);
       var temporary = Files.createTempFile(directory, "preparing-", ".tmp");
       try {
         PreviewSnapshot.write(
-            temporary, site, build, sources ? ProjectSources.capture() : Map.of(), reports);
+            temporary,
+            site,
+            build,
+            sources ? ProjectSources.capture() : Map.of(),
+            publication.reports());
         var id = mode(sources) + "-" + digest(temporary);
-        publish(temporary, directory.resolve(id));
         var current = Files.createTempFile(directory, "current-", ".tmp");
         try {
           Files.writeString(current, id);
+          if (output != null) {
+            try {
+              SiteWriter.writeToDirectory(site, output);
+            } catch (IllegalArgumentException | UncheckedIOException failure) {
+              return Reply.fail(4, "site.publish", failure.getMessage(), List.of())
+                  .withDiagnostics(site.warnings());
+            }
+          }
+          publish(temporary, directory.resolve(id));
           publish(current, directory.resolve(mode(sources)));
         } finally {
           Files.deleteIfExists(current);
         }
-        var snapshot = new Snapshot(id, build);
-        var routes =
-            site.pages().keySet().stream()
-                .map(r -> PageAddress.of(r).documentUri().toString())
-                .toList();
-        var result =
-            Reply.ok(
-                    new Prepared(snapshot, routes),
-                    snapshot.describe() + "\n" + String.join("\n", routes))
-                .withDiagnostics(site.warnings());
-        if (routes.isEmpty()) {
-          return result;
-        }
-        var command =
-            new ArrayList<>(
-                Reply.command("inspect", routes.getFirst(), "--accessibility", "--snapshot", id));
-        command.addAll(projectOptions(root, target));
-        return result.then(List.copyOf(command));
+        return result(root, new Snapshot(id, build), publication, output);
       } finally {
         Files.deleteIfExists(temporary);
       }
     } catch (IOException | UncheckedIOException failure) {
       return Reply.fail(4, "snapshot.write", failure.toString(), List.of());
     }
+  }
+
+  private static Reply result(
+      Path root, Snapshot snapshot, Publication publication, @Nullable Path output) {
+    var site = publication.site();
+    var routes =
+        site.pages().keySet().stream()
+            .map(r -> PageAddress.of(r).documentUri().toString())
+            .toList();
+    var data = new LinkedHashMap<String, Object>();
+    data.put("snapshot", snapshot);
+    var text = snapshot.describe();
+    if (output == null) {
+      data.put("routes", routes);
+      text += "\n" + String.join("\n", routes);
+    } else {
+      int pages = site.pages().size();
+      int assets = site.assets().size();
+      data.put("output", output.toString());
+      data.put("pages", pages);
+      data.put("assets", assets);
+      text = "Published " + pages + " pages and " + assets + " assets to " + output + "\n" + text;
+      var sizes = publication.sizes();
+      if (sizes != null) {
+        data.put("sizes", sizes);
+        text += "\n" + sizes.toText();
+      }
+    }
+    var result = Reply.ok(data, text).withDiagnostics(site.warnings());
+    if (routes.isEmpty()) {
+      return result;
+    }
+    var command =
+        new ArrayList<>(
+            Reply.command(
+                "inspect", routes.getFirst(), "--accessibility", "--snapshot", snapshot.id()));
+    command.addAll(projectOptions(root, snapshot.build().target()));
+    return result.then(List.copyOf(command));
   }
 
   private static List<String> projectOptions(Path root, String target) {

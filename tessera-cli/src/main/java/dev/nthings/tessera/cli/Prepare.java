@@ -1,7 +1,6 @@
 package dev.nthings.tessera.cli;
 
 import dev.nthings.tessera.cli.reply.Reply;
-import dev.nthings.tessera.cli.worker.Publications;
 import dev.nthings.tessera.cli.worker.Request;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Option;
@@ -19,12 +18,6 @@ public final class Prepare extends ProjectCommands {
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    var reply = site.invoke(new Request.Prepare(!release));
-    if (reply.exit() == 0) {
-      return reply;
-    }
-    return Publications.lastGood(site.root(), site.target(), !release)
-        .map(id -> reply.explainFailure("Keeping snapshot " + id + ". "))
-        .orElse(reply);
+    return site.invoke(new Request.Publish("", !release, false));
   }
 }

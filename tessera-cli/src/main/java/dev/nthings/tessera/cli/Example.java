@@ -255,8 +255,11 @@ record Example(String example, String words, String guidance) {
     if (tokens.contains("journey")) {
       return Optional.of(Reference.journey());
     }
-    if (tokens.contains("snapshot") && (tokens.contains("prepare") || tokens.contains("reuse"))) {
-      return Optional.of(Reference.prepare());
+    if (tokens.contains("snapshot")) {
+      boolean release = tokens.contains("build") || tokens.contains("release");
+      if (release || tokens.contains("prepare") || tokens.contains("reuse")) {
+        return Optional.of(Reference.snapshot(release));
+      }
     }
     if (tokens.contains("inspect")) {
       if (tokens.contains("keyboard") || tokens.contains("focus")) {

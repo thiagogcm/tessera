@@ -10,12 +10,10 @@ import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.publish.SiteWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Collectors;
@@ -120,13 +118,12 @@ public final class ProjectWorker {
       return switch (request) {
         case Request.Replay _, Request.Journey _ ->
             throw new IllegalStateException("Replay has no project");
-        case Request.Prepare prepare -> Publications.prepare(target, site, prepare.sources());
         case Request.ListRoutes routes -> routes(site);
         case Request.Snapshot snapshot ->
             PreviewSnapshot.write(
                 Path.of(snapshot.destination()),
                 site.compiler().withSources(snapshot.preview()).compile(site.definition()));
-        case Publish publish -> publish(site, publish);
+        case Publish publish -> Publications.publish(target, site, publish);
         case Tree tree -> {
           var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
@@ -146,32 +143,6 @@ public final class ProjectWorker {
         }
         case Declarations styles -> styles(site, styles);
       };
-    }
-
-    private static Reply publish(SiteProject site, Publish request) {
-      var output = Path.of(request.output()).toAbsolutePath().normalize();
-      var compiler = site.compiler().withSources(request.sources());
-      var definition = site.definition();
-      var measured = request.sizes() ? compiler.compileWithSizes(definition) : null;
-      var compiled = measured == null ? compiler.compile(definition) : measured.output();
-      try {
-        SiteWriter.writeToDirectory(compiled, output);
-      } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {
-        return Reply.fail(4, "site.publish", failure.getMessage(), List.of())
-            .withDiagnostics(compiled.warnings());
-      }
-      int pages = compiled.pages().size();
-      int assets = compiled.assets().size();
-      var result = new LinkedHashMap<String, Object>();
-      result.put("output", output.toString());
-      result.put("pages", pages);
-      result.put("assets", assets);
-      var text = "Published " + pages + " pages and " + assets + " assets to " + output;
-      if (measured != null) {
-        result.put("sizes", measured.sizes());
-        text += "\n" + measured.sizes().toText();
-      }
-      return Reply.ok(result, text).withDiagnostics(compiled.warnings());
     }
 
     private static Reply routes(SiteProject site) {

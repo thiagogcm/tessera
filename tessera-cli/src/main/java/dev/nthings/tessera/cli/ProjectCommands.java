@@ -48,8 +48,10 @@ abstract class ProjectCommands extends Action {
 
   abstract Reply execute(ProjectRun site) throws InterruptedException;
 
-  @CommandDefinition(name = "build", description = "Publish a trusted Maven site to disk")
-  @Reference.Effects({"publish-directory"})
+  @CommandDefinition(
+      name = "build",
+      description = "Publish a trusted site and save its replayable snapshot")
+  @Reference.Effects({"publish-directory", "write-snapshot"})
   public static final class Build extends ProjectCommands {
     @Option(
         name = "output",

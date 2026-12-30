@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.ProjectWorker;
+import dev.nthings.tessera.cli.worker.Publications;
 import dev.nthings.tessera.cli.worker.Request;
 import java.io.File;
 import java.io.IOException;
@@ -96,6 +97,16 @@ record ProjectRun(
   }
 
   Reply invoke(Request request) throws InterruptedException {
+    var reply = execute(request);
+    if (reply.exit() != 0 && request instanceof Request.Publish publish) {
+      return Publications.lastGood(root, target, publish.sources())
+          .map(id -> reply.explainFailure("Keeping snapshot " + id + ". "))
+          .orElse(reply);
+    }
+    return reply;
+  }
+
+  private Reply execute(Request request) throws InterruptedException {
     try {
       var browser = Catalog.libraries().resolveSibling("browser");
       boolean inspect = request instanceof Request.Measure || request.replay();

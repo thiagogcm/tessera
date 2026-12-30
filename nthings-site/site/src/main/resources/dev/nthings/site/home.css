@@ -6,46 +6,6 @@
   max-width: var(--page-width);
   margin-inline: auto;
 }
-.sky {
-  --sky: url("/aurora.webp");
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto;
-  height: clamp(46rem,56vw,58rem);
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, #03091a5e 0, transparent 20%, transparent 55%, #060a1466 81%),
-    linear-gradient(90deg,#0509148a,#0509145c 32%,transparent 54%),
-    var(--sky) center / 100% 100% no-repeat;
-  mask-image: linear-gradient(black 0% 70%,transparent);
-}
-.sky::before, .sky::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 50% 29%;
-  mix-blend-mode: screen;
-  opacity: .65;
-  background:
-    radial-gradient(ellipse at 48% 48%, #2de09a52, transparent 34%),
-    radial-gradient(ellipse at 78% 32%, #7755fc6e, transparent 40%);
-}
-.sky::after {
-  background: repeating-linear-gradient(115deg, transparent 0 12%, #6afffc24 16%, transparent 18% 21%, #96c7fc21 31%, transparent 42%);
-  mask-image: radial-gradient(ellipse 47% 54% at 62% 40%,black,transparent);
-}
-.sky span {
-  position: absolute;
-  top: 7%;
-  left: 53%;
-  height: 1px;
-  width: 6rem;
-  background: linear-gradient(90deg, transparent, #d5fcff);
-  rotate: -32deg;
-  opacity: 0;
-}
-.sky span:nth-child(2) { left: 20%; top: 6%; width: 3rem; }
-.sky span:nth-child(3) { left: 94%; top: 15%; }
 .hero {
   min-height: clamp(25rem,30vw,31.5rem);
   position: relative;
@@ -291,24 +251,9 @@ section > header svg { width: 1rem; height: 1rem; }
 .latest li a:hover { color: var(--accent-text); }
 .history { padding-top: 1rem; }
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes lights {
-    from { opacity: .17; transform: translateX(-8%); }
-    to { opacity: .9; transform: translateX(6%); }
-  }
-  @keyframes meteor {
-    0%, 79% { opacity: 0; translate: 6rem -3.75rem; }
-    84% { opacity: .85; }
-    92%, 100% { opacity: 0; translate: -13rem 8.125rem; }
-  }
   @keyframes enter {
     from { opacity: 0; translate: 0 .85rem; }
   }
-  .sky::before { animation: lights 7s ease-in-out infinite alternate; }
-  .sky::after { animation: lights 11s ease-in-out -6s infinite alternate-reverse; }
-  .sky span { animation: meteor 13s ease-in-out infinite -8s; }
-  .sky span:nth-child(2) { animation-delay: -2s; }
-  .sky span:nth-child(3) { animation-delay: -11s; }
-  .sky[data-still]::before, .sky[data-still]::after, .sky[data-still] span { animation-play-state: paused; }
   .hero > div, .lab {
     animation: enter .61s var(--glide) backwards;
   }
@@ -326,7 +271,6 @@ section > header svg { width: 1rem; height: 1rem; }
   .links a:active, .lab:active { transform: scale(.985); }
 }
 @media (width < 70rem) {
-  .sky { background-size: 100% 100%, 100% 100%, auto 100%; background-position: center, center, 45% center; }
   .intro { max-width: 22em; }
 }
 @media (width < 57rem) {
@@ -339,15 +283,6 @@ section > header svg { width: 1rem; height: 1rem; }
   .latest { grid-template-columns: 1fr; }
 }
 @media (width < 45rem) {
-  .sky {
-    --sky: url("/aurora-small.webp");
-    height: 41rem;
-    background:
-      linear-gradient(#050c19b0, #07102255 18%, #05091691 36%, #050916b3 55%, #060c15cc),
-      linear-gradient(90deg,#050917a1,transparent),
-      var(--sky) 79% 0 / auto 100% no-repeat;
-  }
-  .sky::before, .sky::after { opacity: .26; inset: 0 0 65% 25%; }
   .hero { min-height: 24rem; padding-block: 4rem 3.5rem; }
   .location { font-size: .89rem; }
   h1 { font-size: clamp(2.65rem,12.35vw,4.1rem); }
@@ -379,13 +314,6 @@ section > header svg { width: 1rem; height: 1rem; }
   .links a:not(.explore) svg:last-child { display: none; }
   .lab h3 { font-size: clamp(.98rem,4.9vw,1.12rem); padding-left: 2.95rem; padding-right: 1.25rem; }
 }
-/* Dawn has its own lighting, mountains and water. Load only the selected sky. */
-:root[data-color-scheme=light] :scope .sky {
-  background:
-    linear-gradient(90deg, #f2fbffed, #f0f7ffdd 26%, #e1f2fa40 58%, transparent),
-    linear-gradient(180deg,#e0f4ff4d,transparent 40%, #edf6fbbc 72%, #edf6fb),
-    url("/dawn.webp") center / cover;
-}
 :root[data-color-scheme=light] :scope :is(h1, .location) { color: #101e36; }
 :root[data-color-scheme=light] :scope h1 span { background-image: linear-gradient(110deg,#057e72,#166b95 55%,#6350bc); }
 :root[data-color-scheme=light] :scope .location::before { background: #009a73; }
@@ -396,13 +324,6 @@ section > header svg { width: 1rem; height: 1rem; }
   background: #ffffff9c;
   color: #17243a;
   border-color: #fff9;
-}
-@media (width < 45rem) {
-  :root[data-color-scheme=light] :scope .sky {
-    background:
-      linear-gradient(#e0f2ff4f,#e4f5ffe6 50%, #edf6fb99),
-      url("/dawn.webp") 79% 0 / cover;
-  }
 }
 @media (forced-colors: active) {
   h1 span { -webkit-text-fill-color: currentColor; }

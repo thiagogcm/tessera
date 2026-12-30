@@ -85,9 +85,6 @@ public final class Site implements SiteProject {
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
-    for (String sky : List.of("aurora.webp", "aurora-small.webp", "dawn.webp")) {
-      assets.add(resource(sky));
-    }
     if (findings != null) {
       assets.add(Asset.of(SearchBench.INDEX, findings.index()));
     }

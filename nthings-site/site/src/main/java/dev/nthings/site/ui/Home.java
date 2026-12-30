@@ -33,7 +33,7 @@ public record Home(String traces, String documents, String search, List<Post> po
     context.contributeScript(SKY);
     return DocumentElement.of(div().attr("class", "home"))
         .children(
-            div(span(), span(), span()).attr("class", "sky").ariaHidden(true),
+            new Aurora(),
             introduction(),
             labs(),
             div(

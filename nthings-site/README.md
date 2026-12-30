@@ -62,7 +62,7 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '
 
 - Start at `/`. **Projects** opens the library catalog, **Writing** lists the posts and **Labs** jumps to the three interactive tools. The gallery is ordinary HTML, CSS and decorative SVG. Opening a lab shows a working example in its initial state. **Run** downloads that lab’s Java image.
 - Use **Ctrl K**, **⌘ K** or **/** to search from any page. The full Lucene experiment has its own route at `/search/`.
-- The sun switches the site to daylight. The pause control freezes the aurora. Both choices persist when storage is available. Reduced motion disables the sky animations and removes the playback control. The clock follows Belo Horizonte local time in `America/Sao_Paulo`.
+- The sun switches the site to daylight. The pause control freezes the shifting light. Both choices persist when storage is available. Reduced motion leaves the light still and hides the playback control. The clock follows Belo Horizonte local time in `America/Sao_Paulo`.
 - The front page draws 30 weeks of Git activity. Move the slider to compare projects for a week ending on the displayed date. The build uses full Git history, so a shallow local clone will undercount earlier weeks.
 - On a phone, open the project index or **On this page** above the article. On wider screens each becomes a sidebar as soon as it fits.
 - **Wrap** keeps long examples within the column. **Copy** reads the source lines, independent of wrapping and annotations. The API links below a compiled example use declaration locations to find the public types behind its names and methods.
@@ -70,7 +70,7 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '
 
 ### Appearance and navigation
 
-`Look.java` defines the colors, typography and spacing shared by static pages and running tools. `Shell` adds the shared navigation, search palette and footer. `Home` owns the gallery, activity and sky. The compiler scopes `home.css` to the front page and publishes `shell.css` in the common sheet. The aurora and dawn are original procedural landscape renders. The page animates light and meteors over a static WebP, pauses them when the sky scrolls out of view and uses the same folded mark for the header and favicon.
+`Look.java` defines the colors, typography and spacing shared by static pages and running tools. `Shell` adds the shared navigation, search palette and footer. `Home` owns the gallery and activity. `Aurora` uses Tessera’s CSS masks to shape solid colors into soft folds of light. Container queries keep the brightest colors clear of the introduction. CSS keyframes move the folds, and the page pauses them out of view. Neither theme downloads a background image. The compiler scopes these styles and `home.css` to the front page and publishes `shell.css` in the common sheet. The header and favicon share the same folded mark.
 
 To check the path from the main navigation into the labs with the keyboard, inspect the focused link at phone and desktop widths.
 

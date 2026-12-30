@@ -15,7 +15,7 @@ document.addEventListener("visibilitychange", tick);
 
 const sky = document.querySelector(".sky");
 const button = document.querySelector(".motion");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const staticView = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
 let paused = false;
 let offscreen = false;
 try {
@@ -25,8 +25,9 @@ try {
 }
 
 function sync() {
-  sky.toggleAttribute("data-still", paused || offscreen || reduced.matches);
-  button.hidden = reduced.matches;
+  sky.toggleAttribute("data-still", paused || offscreen || staticView.matches);
+  button.hidden = staticView.matches;
+  button.toggleAttribute("data-paused", paused);
   button.title = paused ? "Play aurora" : "Pause aurora";
   button.setAttribute("aria-label", button.title);
 }
@@ -39,7 +40,7 @@ button.addEventListener("click", () => {
     // Private browsing may have disabled storage.
   }
 });
-reduced.addEventListener("change", sync);
+staticView.addEventListener("change", sync);
 new IntersectionObserver(([entry]) => {
   offscreen = !entry.isIntersecting;
   sync();

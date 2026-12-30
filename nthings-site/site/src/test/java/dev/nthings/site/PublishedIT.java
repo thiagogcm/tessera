@@ -487,6 +487,9 @@ class PublishedIT {
   private static void checkAppearance(Page page) {
     var theme = page.locator(".appearance");
     var motion = page.locator(".motion");
+    var light = page.locator(".sky");
+    var playback = "el => [...new Set(el.getAnimations({subtree: true}).map(a => a.playState))]";
+    assertThat(light.evaluate(playback)).isEqualTo(List.of());
     assertThat(motion).isHidden();
     var canvas = "getComputedStyle(document.body).backgroundColor";
     var night = page.evaluate(canvas);
@@ -499,12 +502,16 @@ class PublishedIT {
     assertThat(page.evaluate(canvas)).isEqualTo(night);
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.NO_PREFERENCE));
     assertThat(motion).isVisible();
+    assertThat(light.evaluate(playback)).isEqualTo(List.of("running"));
     motion.press("Space");
     assertThat(motion).hasAccessibleName("Play aurora");
+    assertThat(light.evaluate(playback)).isEqualTo(List.of("paused"));
     page.reload();
     assertThat(motion).hasAccessibleName("Play aurora");
+    assertThat(light.evaluate(playback)).isEqualTo(List.of("paused"));
     motion.click();
     assertThat(motion).hasAccessibleName("Pause aurora");
+    assertThat(light.evaluate(playback)).isEqualTo(List.of("running"));
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
     assertThat(motion).isHidden();
   }

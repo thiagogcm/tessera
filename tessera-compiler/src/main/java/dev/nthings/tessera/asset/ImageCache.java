@@ -10,11 +10,13 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import org.jspecify.annotations.Nullable;
 
 /// One cache entry per source and output width. A different page layout changes the HTML sizes
 /// attribute without changing the encoded pixels.
 final class ImageCache {
+  // No valid encoded JPEG or PNG can be empty. An incomplete entry is also a miss.
+  static final byte[] MISS = new byte[0];
+
   private final Path directory;
   private final String prefix;
 
@@ -44,13 +46,13 @@ final class ImageCache {
     return directory.resolve(prefix + "-" + width);
   }
 
-  byte @Nullable [] read(int width) throws IOException {
+  byte[] read(int width) throws IOException {
     try (var input = Files.newInputStream(file(width))) {
       var expected = input.readNBytes(32);
       var bytes = input.readAllBytes();
-      return MessageDigest.isEqual(expected, sha256().digest(bytes)) ? bytes : null;
+      return MessageDigest.isEqual(expected, sha256().digest(bytes)) ? bytes : MISS;
     } catch (NoSuchFileException missing) {
-      return null;
+      return MISS;
     }
   }
 

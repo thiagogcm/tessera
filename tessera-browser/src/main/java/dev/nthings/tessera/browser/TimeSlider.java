@@ -23,7 +23,7 @@ public enum TimeSlider {
     long current = this == START ? window.start() : window.end();
     var range =
         input
-            .copy()
+            .toTagElement()
             .attr("dir", "ltr")
             .attr("min", "0")
             .attr("max", Long.toString(steps))

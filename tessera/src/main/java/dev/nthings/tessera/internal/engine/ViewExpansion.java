@@ -352,7 +352,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     attrs.putAll(element.attributes);
     var placedBy = context.location();
     var source =
-        element.source != null ? element.source.placedAt(placedBy.source()) : placedBy.source();
+        element.source != null ? element.source.inContext(placedBy.source()) : placedBy.source();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
     var refs = element.refs;

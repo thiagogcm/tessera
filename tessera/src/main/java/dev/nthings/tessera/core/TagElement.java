@@ -63,9 +63,11 @@ public final class TagElement
   /// identity, not configuration. The tooltip and live styles are copies.
   public TagElement copy() {
     var source = data.source;
-    var copy =
-        new TagElement(
-            data.tag, source == null ? null : source.placedAt(SourceProvenance.capture()));
+    return copy(source == null ? null : source.placedAt(SourceProvenance.capture()));
+  }
+
+  private TagElement copy(@Nullable SourceLocation location) {
+    var copy = new TagElement(data.tag, location);
     copy.data.style.mergeFrom(data.style);
     copy.data.attributes.putAll(data.attributes);
     copy.data.idReferences.putAll(data.idReferences);
@@ -98,10 +100,11 @@ public final class TagElement
     return this;
   }
 
-  /// Captures this host just like [#copy()]. Ordinary [#intoElement()] placement keeps this tag.
+  /// Capture a host for binding without replacing an explicit application placement.
   @Override
   public TagElement toTagElement() {
-    return copy();
+    var source = data.source;
+    return copy(source == null ? null : source.inContext(SourceProvenance.capture()));
   }
 
   // --- Attributes -------------------------------------------------------------------------------

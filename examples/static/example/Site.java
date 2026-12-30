@@ -35,7 +35,12 @@ public class Site {
       var families = FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI);
       compiler = compiler.withTheme(Theme.defaults().with(Tokens.FONT_BODY, families));
     }
-    var site = compiler.compile(routes);
+    var publication = compiler.compileWithSizes(routes);
+    var site = publication.output();
+    System.out.println("Largest published files");
+    publication.sizes().files().stream()
+        .limit(3)
+        .forEach(file -> System.out.println(file.bytes() + "  " + file.path()));
     assert site.page("/").html().contains("href=\"/guide\"");
     assert site.page("/guide").html().contains("href=\"/\"");
   }

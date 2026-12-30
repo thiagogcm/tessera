@@ -76,7 +76,7 @@ public final class Inspector {
           .route(route)
           .map(selected -> {
             var styles = new StyleSheet();
-            var site = compiler.withSources(true).compile(definition, styles, selected);
+            var site = compiler.withSources(true).compile(definition, styles, selected, null);
             return new SiteInspection(
                 site,
                 selected.documentUri().toString(),
@@ -95,7 +95,8 @@ public final class Inspector {
         null,
         document.seo().canonicalUrl(),
         new BundlePublication(mode, true),
-        compiler.warnings());
+        compiler.warnings(),
+        false);
   }
 
   private static List<Node> convert(List<LinkedNode<String>> nodes) {

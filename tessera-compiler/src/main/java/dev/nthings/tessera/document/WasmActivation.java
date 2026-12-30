@@ -1,8 +1,9 @@
 package dev.nthings.tessera.document;
 
 /// When a page starts the Java application of a mount ([Documents#wasmMount(String, String,
-/// WasmBundle, WasmActivation, DocumentContent)]). Until then the page shows the fallback and
-/// downloads nothing of the bundle.
+/// WasmBundle, WasmActivation, DocumentContent)]). Hosts of the same bundle start together at their
+/// first trigger. External output defers the launcher and image until then. Inline output delivers
+/// both with the HTML. The bootstrap runs on page load in either mode.
 public enum WasmActivation {
   /// As soon as the page has loaded.
   LOAD,
@@ -10,7 +11,7 @@ public enum WasmActivation {
   /// When the host comes near the viewport.
   VISIBLE,
 
-  /// When the visitor first presses a button of the fallback, for an application too large to send
-  /// to everyone who opens the page. The fallback should say what the press downloads.
+  /// When the visitor first presses a button of the fallback. For external output the fallback
+  /// should say what the press downloads.
   PRESS
 }

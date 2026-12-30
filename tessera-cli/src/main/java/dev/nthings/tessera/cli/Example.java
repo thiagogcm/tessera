@@ -143,6 +143,11 @@ record Example(String example, String words, String guidance) {
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
                   + " SELECTED_TAB."),
           new Example(
+              "Sizes",
+              "sizes size publication published bytes largest embedded inline external payload wasm activation",
+              "Use Compiler.compileWithSizes for a page or site. Files are listed largest first."
+                  + " Embedded bytes are already in the HTML. Measure network transfer separately."),
+          new Example(
               "Site",
               "site route routes link links pages navigation multipage self host fonts fontface unicode range subset preload",
               "Give each page a route. Compile the site together so the compiler checks local"

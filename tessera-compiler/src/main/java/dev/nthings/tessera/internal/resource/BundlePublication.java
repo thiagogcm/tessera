@@ -11,7 +11,6 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +36,7 @@ public final class BundlePublication {
   public record File(Asset asset, String integrity) {}
 
   /// The published files of one bundle, and the attributes with which a mount host names them.
-  public record Entry(Map<String, String> attributes, List<Asset> assets) {}
+  public record Entry(Map<String, String> attributes, Asset launcher, Asset image) {}
 
   private final String base;
   private final File bootstrap;
@@ -97,9 +96,8 @@ public final class BundlePublication {
     attributes.put("data-tessera-integrity", launcher.integrity());
     attributes.put("data-tessera-image", image.asset().path().value());
     attributes.put("data-tessera-image-integrity", image.integrity());
-    attributes.put("data-tessera-image-size", Integer.toString(bundle.image().length));
-    return new Entry(
-        Collections.unmodifiableMap(attributes), List.of(launcher.asset(), image.asset()));
+    attributes.put("data-tessera-image-size", Integer.toString(image.asset().byteLength()));
+    return new Entry(Collections.unmodifiableMap(attributes), launcher.asset(), image.asset());
   }
 
   private File file(byte[] content, String integrity, String extension) {

@@ -78,6 +78,8 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
       Placement.Extension<DocumentContext, String> content, ExpansionContext context) {
     return switch ((DocumentTree.Special) content) {
       case DocumentTree.Raw(var html) -> new LinkedNode.Special<>(html, !html.isBlank());
+      case DocumentTree.Script(var type, var source) ->
+          new LinkedNode.Special<>(HtmlWriter.script(type, source, assembly.sizes), true);
       case DocumentTree.Deferred deferred ->
           assembly.defer(
               () ->
@@ -88,7 +90,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
       case DocumentTree.Late(var late) -> assembly.late(() -> expand("Late", late, context));
       case DocumentTree.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
-        assembly.contributeBundle(mount.bundle()).forEach(host::attr);
+        assembly.contributeBundle(mount).forEach(host::attr);
         host.attr("data-tessera-view", mount.view());
         styles.registerPercentage("--tessera-progress");
         if (mount.activation() != WasmActivation.LOAD) {

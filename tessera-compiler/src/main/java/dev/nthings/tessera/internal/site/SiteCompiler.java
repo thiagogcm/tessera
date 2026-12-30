@@ -12,6 +12,7 @@ import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
@@ -47,7 +48,8 @@ public final class SiteCompiler {
       StyleSheet sharedStyles,
       @Nullable SiteRoute traced,
       boolean sources,
-      WarningPolicy warnings) {
+      WarningPolicy warnings,
+      @Nullable SizeMeter sizes) {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -80,7 +82,13 @@ public final class SiteCompiler {
     WarningPolicy.requireNoErrors(diagnostics);
 
     var pages =
-        preparePages(site, new BundlePublication(output, sources), traced, warnings, diagnostics);
+        preparePages(
+            site,
+            new BundlePublication(output, sources),
+            traced,
+            warnings,
+            diagnostics,
+            sizes != null);
 
     // Merge route stylesheets in route order so output is deterministic.
     sharedStyles.registerDocument(
@@ -135,6 +143,9 @@ public final class SiteCompiler {
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
       html.put(page.path(), emitted.get(i));
+      if (sizes != null) {
+        sizes.add(page.prepared(), emitted.get(i));
+      }
       var route = resources.forPage(page);
       stylesheets.put(page.path(), route.stylesheets());
       var own = page.prepared().responseHeaders(output, route);
@@ -225,7 +236,8 @@ public final class SiteCompiler {
       BundlePublication bundles,
       @Nullable SiteRoute traced,
       WarningPolicy warnings,
-      List<Diagnostic> diagnostics) {
+      List<Diagnostic> diagnostics,
+      boolean measure) {
     var baseUrl = site.baseUrl();
     Function<SiteRoute, Preparation> prepare =
         route -> {
@@ -242,7 +254,7 @@ public final class SiteCompiler {
                     route,
                     address,
                     PageCompiler.prepare(
-                        route.document(), address, canonicalUrl, bundles, warnings)));
+                        route.document(), address, canonicalUrl, bundles, warnings, measure)));
           } catch (CompilationException failure) {
             return new Failed(failure.diagnostics());
           }

@@ -51,11 +51,13 @@ public final class BrowserStorage {
 
   /// Replaces a value in one `setItem` call so a quota failure leaves the prior value intact.
   public Change write(String key, String value) {
+    root.requireOutsideExpansion();
     return change(access("setItem", key, value));
   }
 
   /// Removes one key. Other entries are untouched.
   public Change remove(String key) {
+    root.requireOutsideExpansion();
     return change(access("removeItem", key, null));
   }
 

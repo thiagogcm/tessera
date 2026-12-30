@@ -66,6 +66,29 @@ class DialogIT {
   }
 
   @BothEngines
+  @DisplayName("a session clock that fails to start cancels the warning it already scheduled")
+  void failedClockReleasesWarning(Session session) {
+    var page = session.page();
+    page.clock().install();
+    page.addInitScript(
+        """
+        const interval = window.setInterval;
+        window.setInterval = (callback, delay, ...args) => {
+          if (delay === 60000) throw new Error('Session clock unavailable');
+          return interval(callback, delay, ...args);
+        };
+        """);
+    session.open("/dialogs/");
+    session.awaitError("Effect failed to start");
+    button(session.dialog("Welcome tour"), "Close").click();
+    page.clock().fastForward(3_600_000);
+    toggleUnsaved(session);
+    assertThat(session.dialog("Session expiring")).isHidden();
+    session.button("Open help").click();
+    assertThat(session.dialog("Help")).isVisible();
+  }
+
+  @BothEngines
   @DisplayName("a modal a timer opens returns focus to the fallback when nothing had focus")
   void timerOpenedModalUsesTheFallback(Session session) {
     var page = session.page();

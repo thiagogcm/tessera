@@ -224,7 +224,7 @@ slot and clear its override on cancellation too. If a render can replace the tar
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
 - Multiple entries can share a page; each launcher executes once regardless of how many hosts it mounts.
-- The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
+- The first committed render replaces the host's static fallback. A rejected first render preserves the fallback, releases ownership and throws from `mount`. `BrowserEntry` reports it and continues mounting siblings. A rejected update leaves the last committed tree interactive. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.
 
@@ -376,7 +376,9 @@ Keyed children retain their DOM nodes, focus, and form state across insertions, 
 
 ## Run effects
 
-Place side effects inside the view tree with `Live.effect(key, effect)` and start work through the `BrowserServices` the effect receives:
+Capture `context.root()` during expansion. Keep `LiveContext` local to that expansion. Start requests, timers and subscriptions in `Live.effect` or an event handler. During expansion, scheduling work, registering cleanup, changing storage or resolving a DOM reference through browser services rejects the candidate. A rejected candidate starts zero effects.
+
+Use the effect’s own `BrowserServices` for every operation that belongs to its lifetime.
 
 ```java
 var ticker =
@@ -389,6 +391,7 @@ var ticker =
 ```
 
 - An effect starts after its render commits and stays alive as long as subsequent renders place the same key in the same parent. Encode effect dependencies in its key.
+- When startup throws, Tessera immediately runs the registered cleanups and cancels pending work. Change the key or remove and remount the effect for an explicit retry.
 - Effect keys share the sibling key namespace with keyed children, so collisions report `duplicate-key`.
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.

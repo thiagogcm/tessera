@@ -67,6 +67,10 @@ Checks compile the shipped source with annotation processing off and execute it 
 
 Use `tessera examples show rejected` for a guide to common type errors. A JVM check runs the example’s main method on the classpath and module path. A live example can check its data model there. Browser mounting and input require Web Image tests. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
+## Investigate an editable chart
+
+Run `tessera examples create checkout` with the installed CLI. It writes [the example](../examples/investigation/README.md) into a new directory and returns a build command for review. The project publishes a sample series, starts a Web Image on Enter and recovers from a failed request. The included journey checks focus and retry, then measures the live chart. Edit `Checkout.java` and build again to see the entry decision and updated Java locations. Creating the project runs no application code.
+
 ## Compile a standalone Java project
 
 Set `build=javac` and `site=example.Site` in `tessera.properties` for a project using only Tessera and the JDK. Put the Java files in `src/main/java`. Each build compiles a fresh tree with annotation processing disabled against the installed CLI libraries. A root `web-images.properties` opts into [Web Image compilation](browser-rendering.md). Verified pairs are cached under `target` for releases and `target/inspection` for inspection. Use the same root-relative paths in the site definition.
@@ -121,7 +125,7 @@ tessera serve --no-watch --port 8081
 
 The loopback server uses port 8080 by default. Port 0 requests a free port. It preserves response headers, redirects, assets and custom 404 pages. It includes source locations for inspection. Stop with Ctrl+C.
 
-By default, edits under the site module's `src/main` trigger a new Maven build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
+By default, edits under the site module's `src/main` trigger a new project build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
 
 In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A failed build retains its original error code and follow-up commands. Other reload failures use `preview.rebuild`. The last good site stays available. An initial failure exits with an error.
 
@@ -136,18 +140,18 @@ tessera inspect /navigation/ --snapshot "$id" --engine firefox --selector h1 --p
 tessera --json serve --snapshot "$id" --port 0
 ```
 
-Use the same `--project` and `--target` for preparation and replay. The ID identifies a complete publication by the digest of its contents. Each response identifies the original CLI build, site class, target, source tracking and Maven source profile in `data.snapshot.build`. Follow-up inspections preserve the ID. Each viewport starts in a fresh browser context. A pinned preview serves only that publication on loopback with watching disabled.
+Use the same `--project` and `--target` for preparation and replay. The ID identifies a complete publication by the digest of its contents. Each response identifies the original CLI build, site class, target, source tracking and image source profile in `data.snapshot.build`. Follow-up inspections preserve the ID. Each viewport starts in a fresh browser context. A pinned preview serves only that publication on loopback with watching disabled.
 
 | Command | What runs |
 | --- | --- |
-| `prepare` | Maven and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
+| `prepare` | The configured build and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
 | `build` | One release compilation writes a directory and a snapshot. `--sizes` reports the file manifest. |
 | `prepare --release` | One release compilation saves only the snapshot. Both release commands omit authored locations and style history. |
 | `prepare --reuse` | Site definition with existing classes. A release classpath can supply static inspection evidence with live image origins unavailable. |
 | `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
 | `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
 
-During `build` and `prepare` Tessera runs the project on a private copy of its runtime classpath. The snapshot records `data.snapshot.build.runtimeSha256` for the ordered runtime files and Web Image archives in the project and reactor targets. The `images` field under `build` preserves Maven’s image decisions for replay. It is empty when Maven supplied none, including with `--reuse`. Read `data.snapshot.mode` and `data.snapshot.authoringNote` for source availability and recovery. The fingerprint covers compiled inputs. The snapshot ID covers the resulting publication, including data the project reads or generates itself.
+During `build` and `prepare` Tessera runs the project on a private copy of its runtime classpath. The snapshot records `data.snapshot.build.runtimeSha256` for the ordered runtime files and Web Image archives in the project and reactor targets. The `images` field under `build` preserves Web Image decisions for replay. It is empty when the build supplied none, including with `--reuse`. Read `data.snapshot.mode` and `data.snapshot.authoringNote` for source availability and recovery. The fingerprint covers compiled inputs. The snapshot ID covers the resulting publication, including data the project reads or generates itself.
 
 One Tessera command at a time can build a project. Pinned replay stays available during a build. On `project.busy`, retry when the other command finishes. If an external Maven process replaces inputs during publication, `project.inputsChanged` leaves the previous site and snapshot current. Wait for Maven to finish and use the rebuild command in `error.next`. Keep other project inputs such as content directories stable while building.
 

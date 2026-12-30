@@ -47,13 +47,15 @@ public final class BrowserRoot implements AutoCloseable {
   /// runaway.
   private static final int RUNAWAY_LIMIT = 32;
 
-  /// The root's lifecycle. A render turn moves an open root to rendering and back; [#close()] moves
-  /// either to closed, and a turn it interrupts releases the root when it ends.
+  /// A turn expands a candidate, commits it and returns to open. A close during either phase
+  /// releases the root when the turn ends.
   private enum Phase {
-    /// Showing the committed tree, or the fallback content, and scheduling a flush on invalidation.
+    /// Scheduling a flush on invalidation.
     OPEN,
-    /// Running a render turn, which renders again when invalidated.
-    RENDERING,
+    /// Preparing a candidate. It cannot start work or touch the committed DOM.
+    EXPANDING,
+    /// Installing the tree, handing off the fallback and running effects.
+    COMMITTING,
     /// Closing or closed: every resource is or is being released, and requests are ignored.
     CLOSED
   }
@@ -114,8 +116,8 @@ public final class BrowserRoot implements AutoCloseable {
   /// [LiveContext#root()] is this root, and returns live content; wrap portable content with
   /// [LiveContent#of].
   ///
-  /// The first render runs synchronously. A rejected candidate keeps the host's fallback content,
-  /// and a later invalidation retries. Other roots mount independently.
+  /// The first render runs synchronously. A rejected first render releases the host, preserves its
+  /// fallback and throws. A later rejection preserves the working root and its last commit.
   ///
   /// Throws IllegalArgumentException, listing the `theme-contrast` diagnostics, if `theme` fails
   /// [ThemeContrast#check(Theme)], the check the static compiler applies. Inside a [BrowserEntry]
@@ -184,9 +186,19 @@ public final class BrowserRoot implements AutoCloseable {
     }
   }
 
+  void requireOutsideExpansion() {
+    if (phase == Phase.EXPANDING) {
+      throw new IllegalStateException(
+          "Browser work during view expansion in root '"
+              + hostId
+              + "'. Start it in Live.effect after commit or in an event handler.");
+    }
+  }
+
   /// The committed element bound to `ref`, found within this root's host.
   JSObject resolve(ElementRef ref) {
     requireOpen();
+    requireOutsideExpansion();
     var node = findReference(ref);
     if (node == null) {
       throw new IllegalStateException(
@@ -254,7 +266,7 @@ public final class BrowserRoot implements AutoCloseable {
     switch (phase) {
       case CLOSED -> {}
       // The running turn counts it as a self-invalidation and renders again.
-      case RENDERING -> dirty = true;
+      case EXPANDING, COMMITTING -> dirty = true;
       case OPEN -> {
         dirty = true;
         selfInvalidations = 0;
@@ -301,7 +313,7 @@ public final class BrowserRoot implements AutoCloseable {
     if (content == null) {
       return;
     }
-    phase = Phase.RENDERING;
+    phase = Phase.EXPANDING;
     try {
       ViewSnapshot<LiveBehavior> snapshot;
       try {
@@ -338,9 +350,16 @@ public final class BrowserRoot implements AutoCloseable {
                 .format());
         return;
       }
+      phase = Phase.COMMITTING;
       commit(snapshot);
     } catch (RuntimeException hostFailure) {
       phase = Phase.CLOSED;
+      if (!renderer.mounted()) {
+        if (hostFailure instanceof IllegalStateException failure) {
+          throw failure;
+        }
+        throw new IllegalStateException(Failures.describe(hostFailure), hostFailure);
+      }
       Failures.report("DOM commit", hostId, hostFailure);
     } finally {
       if (closed()) {
@@ -387,13 +406,14 @@ public final class BrowserRoot implements AutoCloseable {
         : Dom.foreignId(hostElement, introduced.toString(), StyleSheet.ROOT_ATTRIBUTE);
   }
 
-  /// Rejects the candidate: the committed tree is unchanged and a later invalidation retries.
+  /// Before a first commit only the mount caller can retry. Later rejections keep the root.
   private void reject(String details) {
     dirty = false;
-    Dom.reportError(
-        Failures.inRoot("Render rejected", hostId)
-            + "; the committed view is unchanged:\n"
-            + details);
+    var message = Failures.inRoot("Render rejected", hostId) + ":\n" + details;
+    if (!renderer.mounted()) {
+      throw new IllegalStateException(message);
+    }
+    Dom.reportError(message);
   }
 
   private String runawayMessage() {
@@ -415,7 +435,7 @@ public final class BrowserRoot implements AutoCloseable {
     if (closed()) {
       return;
     }
-    var rendering = phase == Phase.RENDERING;
+    var rendering = phase != Phase.OPEN;
     phase = Phase.CLOSED;
     if (!rendering) {
       release();

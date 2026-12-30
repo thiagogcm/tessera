@@ -81,6 +81,77 @@ class DiscoveryIT {
   }
 
   @Test
+  void discoversAndCorrectsAJourneyWithoutRepeatingItsActions() throws Exception {
+    var reference = run(0, "api", "journey").getAsJsonObject("data");
+    var plan = reference.getAsJsonObject("example");
+    var path = directory.resolve("tour.json");
+    handbookProject();
+    var snapshot = run(0, "prepare", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    Files.delete(directory.resolve("guide.txt"));
+    var target = plan.getAsJsonArray("steps").get(1).getAsJsonObject();
+    target.addProperty("selector", "h1, h3");
+    Files.writeString(path, plan.toString());
+    var failed =
+        run(
+            4,
+            "journey",
+            "/",
+            "--snapshot",
+            id,
+            "--plan",
+            path.toString(),
+            "--engine",
+            "firefox",
+            "--run");
+    var error = failed.getAsJsonObject("error");
+    assertThat(error.get("message").getAsString()).contains("step 2", "matched 2");
+    var next = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    var reviewed = follow(next).getAsJsonObject("data");
+    assertThat(reviewed.getAsJsonArray("steps").size()).isZero();
+    assertThat(reviewed.getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(reviewed.get("engine").getAsString()).isEqualTo("firefox");
+    target.addProperty("selector", "a");
+    Files.writeString(path, plan.toString());
+    var command = new ArrayList<>(next.asList().stream().map(JsonElement::getAsString).toList());
+    command.add("--run");
+    var result = invoke(0, command).getAsJsonObject("data");
+    assertThat(
+            result
+                .getAsJsonArray("steps")
+                .get(1)
+                .getAsJsonObject()
+                .getAsJsonObject("measurement")
+                .getAsJsonObject("control")
+                .get("tag")
+                .getAsString())
+        .isEqualTo("a");
+    assertThat(result.toString()).doesNotContain("example.org", "Install");
+  }
+
+  @Test
+  void refusesAnOffSiteFailureBeforeRunningAnEarlierAction() throws Exception {
+    handbookProject();
+    var id =
+        run(0, "prepare", "--reuse")
+            .getAsJsonObject("data")
+            .getAsJsonObject("snapshot")
+            .get("id")
+            .getAsString();
+    var path =
+        Files.writeString(
+            directory.resolve("unsafe.json"),
+            """
+            {"steps":[{"action":"activate","selector":"a"},
+              {"action":"failOnce","path":"//example.org/private","status":503}]}
+            """);
+    var rejected = run(2, "journey", "/", "--snapshot", id, "--plan", path.toString(), "--run");
+    assertThat(rejected.getAsJsonObject("error").get("message").getAsString())
+        .contains("step 2")
+        .doesNotContain("private");
+  }
+
+  @Test
   void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
     var target = handbookProject();
     var file = directory.resolve("guide.txt");
@@ -102,6 +173,44 @@ class DiscoveryIT {
     assertThat(Files.readString(target.resolve("site/index.html")))
         .contains("https://example.org/install")
         .doesNotContain("/missing", "guide.txt");
+  }
+
+  @Test
+  void replaysTheLastGoodPublicationAfterFailedEditsAndRemovalOfProjectClasses() throws Exception {
+    var target = handbookProject();
+    var prepared = run(0, "prepare", "--reuse");
+    var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    Files.writeString(directory.resolve("guide.txt"), "Changed\n/missing");
+    var failure = run(4, "prepare", "--reuse").getAsJsonObject("error");
+    assertThat(failure.get("message").getAsString()).contains(id, "/missing");
+    Files.delete(target.resolve("tessera-runtime.path"));
+    Files.delete(target.resolve("classes"));
+    var read = follow(prepared.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(read.getAsJsonObject("data").getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(read.getAsJsonObject("data").getAsJsonArray("viewports").toString())
+        .contains("Guide", "Install")
+        .doesNotContain("Changed");
+    var layout = follow(read.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(layout.getAsJsonObject("data").getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(layout.getAsJsonArray("diagnostics").toString()).contains("guide.txt");
+  }
+
+  @Test
+  void detectsADamagedReleaseAndOffersPreparationInTheSameMode() throws Exception {
+    var target = handbookProject();
+    var prepared = run(0, "prepare", "--release", "--reuse");
+    var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    try (var files = Files.walk(target)) {
+      var artifact = files.filter(file -> file.endsWith(id)).findFirst().orElseThrow();
+      Files.writeString(artifact, "Interrupted copy");
+    }
+    var error =
+        run(3, "inspect", "/", "--snapshot", id, "--accessibility").getAsJsonObject("error");
+    var recovery = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    assertThat(recovery.asList().stream().map(JsonElement::getAsString))
+        .contains("prepare", "--release", directory.toString());
   }
 
   @Test

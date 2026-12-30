@@ -322,7 +322,21 @@ Configure `unstyled()` before creating external triggers. A trigger captures the
 
 ### Offer a native color scheme picker
 
-Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The system option clears the saved choice. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
+Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The default cycle starts at system, then offers light and dark. Choosing system in that cycle clears the saved preference. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
+
+For a dark-first page with two choices, use the same order on every picker. The first choice controls cold paint and the fallback for an unavailable or unsupported saved value. An action label names the **next** choice. The select labels name the options themselves.
+
+```java
+import static dev.nthings.tessera.components.ColorSchemeToggle.Choice.*;
+
+// Inside the page layout
+var toggle = ColorSchemeToggle.of()
+    .choices(DARK, LIGHT)
+    .actionLabel(next -> next == LIGHT ? "Use light theme" : "Use dark theme");
+var picker = ColorSchemeSelect.of("Theme").choices(DARK, LIGHT);
+```
+
+The compiler reports conflicting policies on a page. The built-in script synchronizes pickers, other tabs and restored pages. When storage is blocked the current page retains the choice.
 
 ### Customize search results
 

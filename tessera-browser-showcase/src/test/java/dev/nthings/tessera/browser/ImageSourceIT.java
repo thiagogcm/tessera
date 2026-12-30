@@ -78,9 +78,7 @@ class ImageSourceIT {
   void cachedDevelopmentImagesAreSafeToLoadOnWorkersButCannotBeRepublished() {
     var path = Path.of(System.getProperty("wasm.build"));
     var bundle =
-        CompletableFuture.supplyAsync(() ->
-                GraalWebImage.read(
-                    path.resolve("tessera-demo.js"), path.resolve("tessera-demo.js.wasm")))
+        CompletableFuture.supplyAsync(() -> GraalWebImage.read(path.resolve("tessera-demo.twi")))
             .join();
     var document =
         PageDocument.of(

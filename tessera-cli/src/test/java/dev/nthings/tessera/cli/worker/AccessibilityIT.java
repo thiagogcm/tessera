@@ -51,7 +51,9 @@ class AccessibilityIT {
             "",
             "",
             List.of());
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
+    var reply =
+        BrowserInspection.inspect(
+            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
         JsonParser.parseString(reply.json())

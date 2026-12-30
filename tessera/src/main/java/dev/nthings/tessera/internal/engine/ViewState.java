@@ -36,7 +36,7 @@ public final class ViewState implements DiagnosticSink {
   /// one in the same namespace share a counter.
   private record IdCounter(String domId, String prefix) {}
 
-  <T> T value(StateKey<T> key) {
+  public <T> T value(StateKey<T> key) {
     return AuthoringAccess.get().state(key, values);
   }
 

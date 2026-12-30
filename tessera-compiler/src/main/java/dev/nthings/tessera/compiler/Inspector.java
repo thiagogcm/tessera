@@ -10,7 +10,6 @@ import dev.nthings.tessera.inspect.PageTree.Tag;
 import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
-import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
@@ -21,7 +20,9 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -75,13 +76,31 @@ public final class Inspector {
       return definition
           .route(route)
           .map(selected -> {
-            var styles = new StyleSheet();
+            var styles = new LinkedHashMap<String, StyleReport>();
             var site = compiler.withSources(true).compile(definition, styles, selected, null);
             return new SiteInspection(
                 site,
                 selected.documentUri().toString(),
-                styles.report(compiler.theme(), site.warnings(selected.path().value())));
+                Objects.requireNonNull(styles.get(selected.path().value())));
           });
+    });
+  }
+
+  /// Every page and its declaration history from one inspection build. Keys are route paths
+  /// matching [CompiledSite#pages()].
+  public record Publication(CompiledSite site, Map<String, StyleReport> styles) {
+    public Publication {
+      styles = Map.copyOf(styles);
+    }
+  }
+
+  /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
+  /// document declarations and its own placements, including previous writes.
+  public Publication site(Supplier<SiteDefinition> build) {
+    return traced(() -> {
+      var styles = new LinkedHashMap<String, StyleReport>();
+      var site = compiler.withSources(true).compile(build.get(), styles, null, null);
+      return new Publication(site, styles);
     });
   }
 

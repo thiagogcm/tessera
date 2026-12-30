@@ -46,9 +46,15 @@ public final class SourceOverlay {
   private SourceOverlay() {}
 
   public static void main(String[] args) throws IOException, URISyntaxException {
-    var file = Path.of(args[0]).toAbsolutePath();
+    arguments(
+        Path.of(args[0]).toAbsolutePath(),
+        Objects.requireNonNull(System.getProperty("java.class.path")),
+        args);
+  }
+
+  static void arguments(Path file, String path, String[] args)
+      throws IOException, URISyntaxException {
     Files.createDirectories(Objects.requireNonNull(file.getParent()));
-    var path = Objects.requireNonNull(System.getProperty("java.class.path"));
     if (Boolean.getBoolean("tessera.sources")) {
       var overlay = file.resolveSibling(file.getFileName() + ".jar");
       new SourceOverlay().write(overlay, args);

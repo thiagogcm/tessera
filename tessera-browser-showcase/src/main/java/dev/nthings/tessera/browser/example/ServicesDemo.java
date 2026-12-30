@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
@@ -16,6 +17,7 @@ import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.zip.CRC32;
+import org.jspecify.annotations.Nullable;
 
 /// Browser services through element references: focus return, scrolling, text selection, the
 /// clipboard, dialogs, popovers, media, timers and requests, each surviving updates and released
@@ -34,7 +36,18 @@ final class ServicesDemo {
   private String draftText = "Hello services";
   private String status = "idle";
 
+  private BrowserServices.@Nullable Latest pending;
+
   private ServicesDemo() {}
+
+  private BrowserServices.Latest feedback(BrowserServices services) {
+    var work = pending;
+    if (work == null) {
+      work = services.latest();
+      pending = work;
+    }
+    return work;
+  }
 
   static BrowserRoot mount(String host) {
     return BrowserRoot.mount(host, new ServicesDemo()::view);
@@ -57,7 +70,11 @@ final class ServicesDemo {
         .child(
             LiveElement.of(Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"))
                 .bindValue(draftText)
-                .onValueChange(value -> draftText = value))
+                .onValueChange(value -> {
+                  feedback(services).cancel();
+                  draftText = value;
+                  status = "editing";
+                }))
         .children(
             Ui.button("Select first word", () -> services.select(draft, 0, 5)),
             Ui.button(
@@ -70,10 +87,15 @@ final class ServicesDemo {
             Ui.button(
                 "Copy draft",
                 () ->
-                    services.copyText(
-                        draftText,
-                        () -> status = "copied",
-                        reason -> status = "not copied: " + reason)),
+                    feedback(services)
+                        .replace(copy ->
+                            copy.copyText(
+                                draftText,
+                                () -> {
+                                  status = "copied";
+                                  copy.timeout(Duration.ofSeconds(4), () -> status = "idle");
+                                },
+                                reason -> status = "not copied: " + reason))),
             LiveElement.of(Elements.button().id(opener).text("Open services dialog"))
                 .onClick(() -> services.showModal(dialog))
                 .key("opener-" + generation),
@@ -125,16 +147,29 @@ final class ServicesDemo {
                     services.timeout(Duration.ofSeconds(5), () -> services.showModal(confirm)))),
             Ui.button(
                 "Load greeting",
-                () -> services.fetchText("/greeting.txt", result -> status = formatFetch(result))),
+                () ->
+                    feedback(services)
+                        .replace(load ->
+                            load.fetchText(
+                                "/greeting.txt", result -> status = formatFetch(result)))),
             Ui.button(
                 "Load missing page",
-                () -> services.fetchText("/missing", result -> status = formatFetch(result))),
+                () ->
+                    feedback(services)
+                        .replace(load ->
+                            load.fetchText("/missing", result -> status = formatFetch(result)))),
             Ui.button(
                 "Load bytes",
-                () -> services.fetchBytes("/bytes.bin", result -> status = formatFetch(result))),
+                () ->
+                    feedback(services)
+                        .replace(load ->
+                            load.fetchBytes("/bytes.bin", result -> status = formatFetch(result)))),
             Ui.button(
                 "Load missing bytes",
-                () -> services.fetchBytes("/missing", result -> status = formatFetch(result))),
+                () ->
+                    feedback(services)
+                        .replace(load ->
+                            load.fetchBytes("/missing", result -> status = formatFetch(result)))),
             Ui.button("Close services root", root::close))
         .child(width)
         .child(

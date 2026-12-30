@@ -1,9 +1,9 @@
 const KEY = "tessera-color-scheme";
-const ORDER = ["system", "light", "dark"];
 const root = document.documentElement;
 
-const choice = (value) => (value === "light" || value === "dark" ? value : "system");
-const current = () => choice(root.dataset.colorScheme);
+const ORDER = root.dataset.schemeChoices.split(" ");
+const choice = value => ORDER.includes(value) ? value : ORDER[0];
+const current = () => choice(root.dataset.colorScheme ?? "system");
 
 const show = (scheme) => {
   if (scheme === "system") delete root.dataset.colorScheme;
@@ -12,11 +12,15 @@ const show = (scheme) => {
 };
 
 // The page holds its first paint for this script, so a saved choice never flashes the system scheme.
-try {
-  show(choice(localStorage.getItem(KEY)));
-} catch {
-  // Storage can be unavailable; the page then follows the system.
+function restore() {
+  try {
+    show(choice(localStorage.getItem(KEY)));
+  } catch {
+    // Keep a page-local choice when storage is disabled.
+  }
 }
+restore();
+addEventListener("pageshow", event => { if (event.persisted) restore(); });
 
 // A change of scheme moves the page as one picture: elements paired between pages stay in it.
 const whole = new CSSStyleSheet();
@@ -43,7 +47,7 @@ class TesseraColorScheme extends HTMLElement {
 
   #choose(next) {
     try {
-      if (next === "system") localStorage.removeItem(KEY);
+      if (next === "system" && ORDER[0] === "system") localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, next);
     } catch {
       // Storage can be unavailable; the choice then lasts for this page only.
@@ -61,7 +65,7 @@ class TesseraColorScheme extends HTMLElement {
   sync() {
     const select = this.querySelector("select");
     if (select) select.value = current();
-    else this.querySelector("button").ariaLabel = `Color scheme: ${current()}`;
+    else this.querySelector("button").ariaLabel = this.getAttribute("data-label-" + current());
   }
 }
 
@@ -73,5 +77,5 @@ if (document.readyState === "loading") {
 
 // Another tab of the site changed the scheme.
 addEventListener("storage", (event) => {
-  if (event.key === KEY || event.key === null) show(choice(event.newValue));
+  if (event.key === KEY || event.key === null) restore();
 });

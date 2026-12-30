@@ -49,7 +49,13 @@ class KeyboardIT {
             "",
             "a",
             List.of("Enter"));
-    var reply = BrowserInspection.inspect(request, "/", snapshot.site(), snapshot.styles(), "web");
+    var reply =
+        BrowserInspection.inspect(
+            request,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project("web"));
     assertThat(reply.error().code()).isEqualTo("keyboard.navigation");
     assertThat(reply.error().next())
         .singleElement()
@@ -93,7 +99,9 @@ class KeyboardIT {
             "",
             "a",
             List.of("Enter"));
-    var reply = BrowserInspection.inspect(request, "/", snapshot.site(), snapshot.styles(), "");
+    var reply =
+        BrowserInspection.inspect(
+            request, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
     var step = viewport(reply).getAsJsonArray("steps").get(1).getAsJsonObject();
     assertThat(step.get("url").getAsString()).isEqualTo("/#details");
     assertThat(name(step)).isEqualTo("Order details");
@@ -131,7 +139,9 @@ class KeyboardIT {
             "",
             "",
             List.of("Tab", "Enter", "Escape", "Tab", "Shift+Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
+    var reply =
+        BrowserInspection.inspect(
+            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
     var steps = viewport(reply).getAsJsonArray("steps");
     assertThat(steps.get(0).getAsJsonObject().get("focus").isJsonNull()).isTrue();
     assertThat(name(steps.get(1).getAsJsonObject())).isEqualTo("View checkout");
@@ -169,7 +179,9 @@ class KeyboardIT {
             "",
             "summary",
             List.of("Enter", "Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
+    var reply =
+        BrowserInspection.inspect(
+            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())

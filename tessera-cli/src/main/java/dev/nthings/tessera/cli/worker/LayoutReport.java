@@ -4,6 +4,7 @@ import com.microsoft.playwright.Locator;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.inspect.BrowserSource;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /// A single layout read for a group of matches. Preserve subpixel positions in the JSON output.
@@ -33,6 +34,55 @@ record LayoutReport(
     }
   }
 
+  private static final String OVERFLOW =
+      """
+      e => ({
+        overflowX: Math.max(0, e.scrollWidth - e.clientWidth),
+        overflowY: Math.max(0, e.scrollHeight - e.clientHeight)
+      })
+      """;
+
+  // Let the browser apply scrollport and ancestor clips, including transforms and the top layer.
+  // The un-clipped viewport test distinguishes a box below the fold from a clipped child.
+  static Map<?, ?> viewport(Locator target, int timeoutMs) {
+    return (Map<?, ?>)
+        target.evaluate(
+            """
+            (e, timeout) => new Promise((resolve, reject) => {
+              const overflow = /* overflow */;
+              const offset = node => ({x:node.scrollLeft, y:node.scrollTop, ...overflow(node)});
+              const observer = new IntersectionObserver(([entry]) => {
+                observer.disconnect();
+                const {boundingClientRect: box, rootBounds: root, intersectionRect: seen} = entry;
+                const width = Math.max(0, Math.min(root.right, box.right) - Math.max(root.left, box.left));
+                const height = Math.max(0, Math.min(root.bottom, box.bottom) - Math.max(root.top, box.top));
+                const intersectsViewport = width > 0 && height > 0;
+                const containers = [];
+                for (let node = e.parentElement; node && node !== document.scrollingElement;
+                     node = node.parentElement) {
+                  const style = getComputedStyle(node);
+                  if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+                    containers.push(offset(node));
+                  }
+                }
+                resolve({
+                  bounds: {x:box.x, y:box.y, width:box.width, height:box.height},
+                  intersectsViewport,
+                  clipped: intersectsViewport && (seen.width < width || seen.height < height),
+                  inViewport: seen.width > 0 && seen.height > 0 && getComputedStyle(e).visibility === 'visible',
+                  intersection: {x:seen.x, y:seen.y, width:seen.width, height:seen.height},
+                  scroll: {page:offset(document.scrollingElement), target:offset(e), containers}
+                });
+                clearTimeout(timer);
+              });
+              const timer = setTimeout(() => { observer.disconnect(); reject(); }, timeout);
+              observer.observe(e);
+            })
+            """
+                .replace("/* overflow */", OVERFLOW),
+            timeoutMs);
+  }
+
   static LayoutReport measure(Locator target) {
     var result =
         target.evaluateAll(
@@ -56,7 +106,7 @@ record LayoutReport(
                 }
                 return [':root', ...path].join(' > ');
               }
-              const overflowX = e => Math.max(0, e.scrollWidth - e.clientWidth);
+              const overflow = /* overflow */;
               // Limit uniqueness checks and structural walks to the proposed follow-ups.
               const boxes = elements.map((e, index) => {
                 const {x, y, width, height} = e.getBoundingClientRect();
@@ -66,7 +116,7 @@ record LayoutReport(
                   label: e.getAttribute('aria-label'),
                   origin, selector: index < 3 ? selector(e) : null,
                   hasBox: e.getClientRects().length > 0, x, y, width, height,
-                  overflowX: overflowX(e), overflowY: Math.max(0, e.scrollHeight - e.clientHeight)
+                  ...overflow(e)
                 };
               });
               const drawn = boxes.filter(box => box.hasBox);
@@ -85,10 +135,11 @@ record LayoutReport(
                 top: spread(b => b.y), bottom: spread(b => b.y + b.height)
               };
               return JSON.stringify({
-                viewportWidth: root.clientWidth, pageOverflowX: overflowX(root), boxes, edgeSpread
+                viewportWidth: root.clientWidth, pageOverflowX: overflow(root).overflowX, boxes, edgeSpread
               });
             }
             """
+                .replace("/* overflow */", OVERFLOW)
                 .replace("/* read Java source */", BrowserSource.script()));
     return Packaged.JSON.fromJson((String) result, LayoutReport.class);
   }

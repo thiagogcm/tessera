@@ -1,9 +1,13 @@
 package dev.nthings.tessera.document;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +21,8 @@ public final class WasmBundle {
   public static final CssLength PROGRESS =
       new DesignToken.Length("tessera-progress", CssLength.pct(0));
 
+  private final String entry;
+  private final Map<String, Asset> dependencies;
   private final boolean includesSources;
   private final byte[] launcher;
   private final byte[] image;
@@ -25,7 +31,9 @@ public final class WasmBundle {
 
   /// Copies the UTF-8 `launcher` source and the `image`. Throws IllegalArgumentException unless
   /// `image` starts with a WebAssembly header.
-  public WasmBundle(byte[] launcher, byte[] image) {
+  public WasmBundle(String entry, byte[] launcher, byte[] image) {
+    this.entry = checkedName(entry);
+    dependencies = Map.of();
     if (!hasWasmHeader(image)) {
       throw new IllegalArgumentException("A bundle image needs a WebAssembly header");
     }
@@ -37,6 +45,65 @@ public final class WasmBundle {
         new String(this.launcher, StandardCharsets.UTF_8).contains("dev.nthings.tessera.sources");
     this.launcherIntegrity = Integrity.of("SHA-384", this.launcher);
     this.imageIntegrity = Integrity.of("SHA-384", this.image);
+  }
+
+  private WasmBundle(WasmBundle source, Map<String, Asset> dependencies) {
+    entry = source.entry;
+    this.dependencies = Collections.unmodifiableMap(dependencies);
+    includesSources = source.includesSources;
+    launcher = source.launcher;
+    image = source.image;
+    launcherIntegrity = source.launcherIntegrity;
+    imageIntegrity = source.imageIntegrity;
+  }
+
+  private static String checkedName(String name) {
+    if (!name.matches("[a-zA-Z0-9][a-zA-Z0-9_-]*")) {
+      throw new IllegalArgumentException("Invalid Web Image resource name " + name);
+    }
+    return name;
+  }
+
+  /// Stable name of the Web Image entry, independent of the content hashes.
+  public String entry() {
+    return entry;
+  }
+
+  /// Publishes a file fetched by the application on activation. The application controls when to
+  /// request it. Use external output and a unique local name such as `index`. Names start with an
+  /// ASCII letter or digit and may also contain underscores and hyphens.
+  public WasmBundle withDependency(String name, Asset asset) {
+    var files = new LinkedHashMap<>(dependencies);
+    if (name.equals("launcher")
+        || name.equals("image")
+        || files.containsKey(checkedName(name))
+        || files.values().stream().anyMatch(file -> file.path().equals(asset.path()))) {
+      throw new IllegalArgumentException("Duplicate resource for " + entry + ": " + name);
+    }
+    files.put(name, Objects.requireNonNull(asset));
+    return new WasmBundle(this, files);
+  }
+
+  /// Additional files by their entry-local name.
+  public Map<String, Asset> dependencies() {
+    return dependencies;
+  }
+
+  /// Length of the UTF-8 launcher without copying it.
+  public int launcherBytes() {
+    return launcher.length;
+  }
+
+  /// Length of the WebAssembly image without copying it.
+  public int imageBytes() {
+    return image.length;
+  }
+
+  /// Uncompressed file bytes for one activation, excluding the page's shared bootstrap.
+  public long activationBytes() {
+    return (long) launcherBytes()
+        + imageBytes()
+        + dependencies.values().stream().mapToLong(Asset::byteLength).sum();
   }
 
   /// Whether the launcher registers Java locations for inspection.
@@ -67,19 +134,28 @@ public final class WasmBundle {
   // Equal digests stand in for equal bytes, so comparing bundles never scans their images.
   @Override
   public boolean equals(@Nullable Object other) {
-    return other instanceof WasmBundle bundle
-        && launcherIntegrity.equals(bundle.launcherIntegrity)
-        && imageIntegrity.equals(bundle.imageIntegrity);
+    return this == other
+        || other instanceof WasmBundle bundle
+            && entry.equals(bundle.entry)
+            && dependencies.equals(bundle.dependencies)
+            && launcherIntegrity.equals(bundle.launcherIntegrity)
+            && imageIntegrity.equals(bundle.imageIntegrity);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(launcherIntegrity, imageIntegrity);
+    return Objects.hash(entry, launcherIntegrity, imageIntegrity, dependencies.keySet());
   }
 
   @Override
   public String toString() {
-    return "WasmBundle[launcher=" + launcherIntegrity + ", image=" + imageIntegrity + "]";
+    return "WasmBundle[entry="
+        + entry
+        + ", launcher="
+        + launcherIntegrity
+        + ", image="
+        + imageIntegrity
+        + "]";
   }
 
   private static boolean hasWasmHeader(byte[] bytes) {

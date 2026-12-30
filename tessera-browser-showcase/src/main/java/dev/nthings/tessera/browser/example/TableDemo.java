@@ -7,7 +7,6 @@ import static dev.nthings.tessera.core.Elements.summary;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTable;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.TableColumn;
@@ -61,21 +60,16 @@ final class TableDemo implements SharedView {
 
   SharedView explorer() {
     return controls -> {
-      var field = ElementRef.scoped("query");
-      var run = ElementRef.scoped("run");
       return Elements.section(
-          controls.bind(
-              () -> Documents.wasmStart("Search services").id(field),
-              _ ->
-                  LiveElement.of(
-                          Elements.input(InputType.SEARCH).id(field).ariaLabel("Search services"))
-                      .bindValue(query)
-                      .onValueChange(text -> query = text)),
-          controls.bind(
-              () -> Documents.wasmStart("Run").id(run),
-              root ->
-                  LiveElement.of(Elements.button("Clear filter").id(run))
-                      .onClick(root.update(() -> query = ""))),
+          controls
+              .handoff(ElementRef.scoped("query"), () -> Documents.wasmStart("Search services"))
+              .input(
+                  Elements.input(InputType.SEARCH).ariaLabel("Search services"),
+                  query,
+                  text -> query = text),
+          controls
+              .handoff(ElementRef.scoped("run"), () -> Documents.wasmStart("Run"))
+              .button(Elements.button("Clear filter"), () -> query = ""),
           controls.button(Elements.button("Refresh readings"), () -> delay++),
           render(controls));
     };

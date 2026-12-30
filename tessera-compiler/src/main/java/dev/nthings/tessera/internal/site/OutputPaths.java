@@ -41,7 +41,7 @@ public final class OutputPaths {
   private final List<Diagnostic> diagnostics;
 
   /// Reports into `diagnostics`.
-  OutputPaths(List<Diagnostic> diagnostics) {
+  public OutputPaths(List<Diagnostic> diagnostics) {
     this.diagnostics = Objects.requireNonNull(diagnostics);
   }
 
@@ -64,7 +64,7 @@ public final class OutputPaths {
 
   /// Publish repeated references to the same content once. A different type or different bytes at
   /// that path still constitute a second, conflicting claim.
-  void file(Asset file, String kind) {
+  public void file(Asset file, String kind) {
     var path = file.path().value();
     var published = files.putIfAbsent(path, file);
     if (!file.equals(published)) {
@@ -94,7 +94,7 @@ public final class OutputPaths {
   }
 
   /// The claimed files with content, in claim order. The compilation adds the files it reserved.
-  SequencedMap<String, Asset> files() {
+  public SequencedMap<String, Asset> files() {
     return files;
   }
 

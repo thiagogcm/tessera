@@ -54,14 +54,14 @@ class WasmPublicationTest {
   private static final byte[] EMPTY_MODULE = {0, 'a', 's', 'm', 1, 0, 0, 0};
 
   private static WasmBundle bundle() {
-    return new WasmBundle("run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
+    return new WasmBundle("reader", "run();".getBytes(StandardCharsets.UTF_8), EMPTY_MODULE);
   }
 
   @Test
   @DisplayName("an image without a WebAssembly header is rejected")
   void rejectsInvalidImages() {
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new WasmBundle(new byte[0], new byte[] {1}));
+        .isThrownBy(() -> new WasmBundle("reader", new byte[0], new byte[] {1}));
   }
 
   /// The URL and integrity `host` declares for its launcher and its image.

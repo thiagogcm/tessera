@@ -58,6 +58,7 @@ class CompiledSiteTest {
         headers,
         new LinkedHashMap<>(),
         Map.of(),
+        List.of(),
         List.of());
   }
 }

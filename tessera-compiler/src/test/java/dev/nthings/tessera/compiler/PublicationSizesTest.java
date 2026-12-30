@@ -88,7 +88,7 @@ class PublicationSizesTest {
   void comparesEmbeddedPayloadsWithTheFilesOfTheSamePressActivatedApplication() {
     var launcher = "start('café');".getBytes(UTF_8);
     var image = new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0};
-    var bundle = new WasmBundle(launcher, image);
+    var bundle = new WasmBundle("reader", launcher, image);
     var document =
         PageDocument.of("Play", wasmMount("play", "game", bundle, PRESS, wasmStart("Play")));
     var compiler = Compiler.forPage();
@@ -102,6 +102,7 @@ class PublicationSizesTest {
     assertThat(sizes.htmlBytes()).isEqualTo(html);
     assertThat(sizes.externalBytes()).isZero();
     var activation = sizes.bundles().getFirst();
+    assertThat(activation.activationBytes()).isZero();
     assertThat(activation.triggers()).containsExactly(PRESS);
     var style = page.element("style").data().getBytes(UTF_8).length;
     var css = inline.output().css().getBytes(UTF_8).length;
@@ -112,16 +113,28 @@ class PublicationSizesTest {
         .isSortedAccordingTo(Comparator.comparingLong(Embedded::bytes).reversed())
         .containsExactlyInAnyOrder(
             new Embedded(null, Kind.STYLE, "stylesheet", style, css),
-            new Embedded(null, Kind.SCRIPT, activation.bootstrap(), bootstrap, bootstrap),
-            new Embedded(null, Kind.SCRIPT, activation.launcher(), encodedScript, launcher.length),
-            new Embedded(null, Kind.WASM, activation.image(), encodedImage, image.length));
+            new Embedded(
+                null, Kind.SCRIPT, activation.resources().get("bootstrap"), bootstrap, bootstrap),
+            new Embedded(
+                null,
+                Kind.SCRIPT,
+                activation.resources().get("reader.launcher"),
+                encodedScript,
+                launcher.length),
+            new Embedded(
+                null,
+                Kind.WASM,
+                activation.resources().get("reader.image"),
+                encodedImage,
+                image.length));
 
     var remote = external.sizes().bundles().getFirst();
+    assertThat(remote.activationBytes()).isEqualTo(launcher.length + image.length);
     assertThat(remote.triggers()).containsExactly(PRESS);
     assertThat(external.sizes().files())
         .contains(
-            new File(remote.image(), image.length, false),
-            new File(remote.launcher(), launcher.length, false));
+            new File(remote.resources().get("reader.image"), image.length, false),
+            new File(remote.resources().get("reader.launcher"), launcher.length, false));
     assertThat(external.sizes().externalBytes())
         .isEqualTo(
             external.output().assets().stream().mapToLong(asset -> asset.content().length).sum());
@@ -130,7 +143,8 @@ class PublicationSizesTest {
   @Test
   void reportsTheFirstTriggerForSharedHostsIndependentlyOnEachPage() {
     var bundle =
-        new WasmBundle("start();".getBytes(UTF_8), new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0});
+        new WasmBundle(
+            "reader", "start();".getBytes(UTF_8), new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0});
     var open = wasmMount("open", "reader", bundle, PRESS, wasmStart("Open"));
     var preview = wasmMount("preview", "reader", bundle, VISIBLE, p("Preview"));
     var editor = wasmMount("edit", "editor", bundle, p("Edit"));
@@ -147,6 +161,56 @@ class PublicationSizesTest {
     assertThat(sizes.files())
         .filteredOn(file -> file.path() != null && file.path().endsWith(".wasm"))
         .hasSize(1);
+  }
+
+  @Test
+  void publishesSharedActivationFilesOnceAndKeepsTheirCachePolicySeparate() {
+    var index = Asset.text("/search/index.bin", "café");
+    var script = "start();".getBytes(UTF_8);
+    var image = new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0};
+    var reader = new WasmBundle("reader", script, image).withDependency("index", index);
+    var editor = new WasmBundle("editor", script, image).withDependency("index", index);
+    var page =
+        PageDocument.of(
+            "Library",
+            fragment(
+                wasmMount("read", "reader", reader, PRESS, wasmStart("Read")),
+                wasmMount("edit", "editor", editor, VISIBLE, p("Edit"))));
+    var site = SiteDefinition.of(SiteRoute.of("/", page));
+    var publication = Compiler.forSite().compileWithSizes(site);
+    assertThat(publication.output().assets().get("/search/index.bin")).isEqualTo(index);
+    assertThat(publication.output().assets().get("/_headers").textContent())
+        .doesNotContain("/search/index.bin");
+    assertThat(publication.sizes().files())
+        .filteredOn(file -> "/search/index.bin".equals(file.path()))
+        .containsExactly(new File("/search/index.bin", 5, false));
+    assertThat(publication.output().bundles())
+        .hasSize(2)
+        .allSatisfy(bundle -> {
+          assertThat(bundle.resources())
+              .containsEntry(bundle.entry() + ".index", "/search/index.bin");
+          assertThat(bundle.activationBytes()).isEqualTo(script.length + image.length + 5);
+          assertThat(bundle.triggers()).containsExactly(VISIBLE, PRESS);
+        });
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> Compiler.forPage().compile(page))
+        .withMessageContaining("external");
+  }
+
+  @Test
+  void rejectsAmbiguousEntryNamesAcrossRoutesEvenWithoutSizeReporting() {
+    var image = new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0};
+    var first = new WasmBundle("play", "first()".getBytes(UTF_8), image);
+    var second = new WasmBundle("play", "second()".getBytes(UTF_8), image);
+    var site =
+        SiteDefinition.of(
+            SiteRoute.of(
+                "/", PageDocument.of("First", wasmMount("start", "view", first, p("One")))),
+            SiteRoute.of(
+                "/next", PageDocument.of("Second", wasmMount("start", "view", second, p("Two")))));
+    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+        .isThrownBy(() -> Compiler.forSite().compile(site))
+        .withMessageContaining("play");
   }
 
   @Test

@@ -3,25 +3,31 @@ package dev.nthings.tessera.cli;
 import com.google.gson.Gson;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.ProjectInputs;
 import dev.nthings.tessera.cli.worker.ProjectWorker;
+import dev.nthings.tessera.cli.worker.Publications;
 import dev.nthings.tessera.cli.worker.Request;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 
-/// Project commands explicitly opt into Maven and application code. The child processes never write
-/// to the CLI's result stream.
+/// Project commands explicitly opt into compilation and application code. The child processes never
+/// write to the CLI's result stream.
 record ProjectRun(
     Path root,
     Path module,
     String site,
     String target,
     String profile,
+    boolean javac,
     boolean resolve,
     boolean reuse) {
   private static boolean validName(String name) {
@@ -49,7 +55,7 @@ record ProjectRun(
       return Reply.fail(
           3,
           "project.missing",
-          "Choose a Maven root containing tessera.properties with --project.",
+          "Choose a project root containing tessera.properties with --project.",
           List.of(Reply.command("schema")));
     }
     try {
@@ -79,23 +85,74 @@ record ProjectRun(
             4, "project.config", "Set " + prefix + "profile to a single Maven profile.", List.of());
       }
       var folder = root.resolve(module).normalize();
-      if (!javax.lang.model.SourceVersion.isName(site)
-          || !Files.isRegularFile(root.resolve("pom.xml"))
-          || !folder.startsWith(root)
-          || !Files.isRegularFile(folder.resolve("pom.xml"))) {
+      var build = config.getProperty(prefix + "build", "maven").strip();
+      if (!build.equals("maven") && !build.equals("javac")) {
+        return Reply.usage("Choose build=maven or build=javac in tessera.properties.");
+      }
+      boolean javac = build.equals("javac");
+      if (javac && (resolve || reuse || !folder.equals(root) || !profile.isEmpty())) {
+        return Reply.usage(
+            "A javac project uses the CLI libraries. Omit module, profile, --resolve and --reuse.");
+      }
+      if (!javax.lang.model.SourceVersion.isName(site)) {
+        return Reply.fail(
+            4, "project.config", "Set " + prefix + "site to a SiteProject class.", List.of());
+      }
+      if (!javac
+          && (!folder.startsWith(root)
+              || !Files.isRegularFile(root.resolve("pom.xml"))
+              || !Files.isRegularFile(folder.resolve("pom.xml")))) {
         return Reply.fail(
             4,
             "project.config",
-            "Set site to a SiteProject class and module to its Maven directory.",
+            "Choose a Maven root with a pom.xml and set "
+                + prefix
+                + "module to a Maven directory within that root.",
             List.of());
       }
-      return command.execute(new ProjectRun(root, folder, site, target, profile, resolve, reuse));
+      return command.execute(
+          new ProjectRun(root, folder, site, target, profile, javac, resolve, reuse));
     } catch (IOException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
     }
   }
 
   Reply invoke(Request request) throws InterruptedException {
+    if (request.replay()) {
+      return execute(request);
+    }
+    var reply = exclusive(request);
+    if (reply.exit() != 0 && request instanceof Request.Publish publish) {
+      return Publications.lastGood(root, target, publish.sources())
+          .map(id -> reply.explainFailure("Keeping snapshot " + id + ". "))
+          .orElse(reply);
+    }
+    return reply;
+  }
+
+  private Reply exclusive(Request request) throws InterruptedException {
+    try {
+      var lock = Files.createDirectories(root.resolve("target")).resolve("tessera-project.lock");
+      try (var channel =
+              FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+          var lease = channel.tryLock()) {
+        if (lease != null) {
+          return execute(request);
+        }
+      }
+    } catch (java.nio.channels.OverlappingFileLockException busy) {
+      // Another command in this JVM holds the same project lease.
+    } catch (IOException failure) {
+      return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
+    }
+    return Reply.fail(
+        4,
+        "project.busy",
+        "A Tessera command is building this project. Retry the same command after it finishes.",
+        List.of());
+  }
+
+  private Reply execute(Request request) throws InterruptedException {
     try {
       var browser = Catalog.libraries().resolveSibling("browser");
       boolean inspect = request instanceof Request.Measure || request.replay();
@@ -119,22 +176,25 @@ record ProjectRun(
                   ChildProcess.jarsIn(examples.resolve("static")),
                   ChildProcess.jarsIn(browser));
         } else {
-          var classes = module.resolve("target/classes");
+          var classes = javac ? work.resolve("classes") : module.resolve("target/classes");
           // A release can still be inspected, with live origins unavailable. Never select a
           // development image for a release, even when it was built more recently.
           if (reuse && sources && !Files.isRegularFile(module.resolve(classpathFile(true)))) {
             sources = false;
           }
-          var classpath = module.resolve(classpathFile(sources));
+          var classpath =
+              javac ? work.resolve("runtime.path") : module.resolve(classpathFile(sources));
           if (!reuse) {
             Files.deleteIfExists(classpath);
             var failure =
-                ChildProcess.run(
-                    maven(sources),
-                    root,
-                    log,
-                    1200,
-                    java.util.Map.of("TESSERA_IMAGE_REPORT", images.toString()));
+                javac
+                    ? JavaProject.compile(root, classes, classpath, sources, log, images)
+                    : ChildProcess.run(
+                        maven(sources),
+                        root,
+                        log,
+                        1200,
+                        java.util.Map.of("TESSERA_IMAGE_REPORT", images.toString()));
             if (!failure.isEmpty()) {
               return Reply.fail(4, "project.build", failure, List.of())
                   .withImages(Files.readAllLines(images));
@@ -147,7 +207,17 @@ record ProjectRun(
                 "Run the project command without --reuse to prepare its classes and dependencies.",
                 List.of(Reply.routes(root, target)));
           }
-          var dependencies = Files.readString(classpath).strip();
+          String runtime;
+          if (request instanceof Request.Publish publish) {
+            try {
+              runtime = ProjectInputs.freeze(root, classes, classpath, sources, work);
+            } catch (IOException | java.io.UncheckedIOException unstable) {
+              return ProjectInputs.changed(root, target, publish)
+                  .withImages(Files.readAllLines(images));
+            }
+          } else {
+            runtime = classes + File.pathSeparator + Files.readString(classpath).strip();
+          }
           // The worker shares its classpath with the project, so it brings no command library.
           path =
               Catalog.library(ProjectWorker.class)
@@ -155,9 +225,7 @@ record ProjectRun(
                   + Catalog.library(Gson.class)
                   + File.pathSeparator
                   + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
-                  + classes
-                  + File.pathSeparator
-                  + dependencies;
+                  + runtime;
         }
         var result = work.resolve("reply.json");
         var cmd =
@@ -173,20 +241,28 @@ record ProjectRun(
                 result.toString(),
                 target);
         var failure = ChildProcess.run(cmd, root, log, 300);
-        if (!failure.isEmpty()) {
-          return Reply.fail(4, "project.worker", failure, List.of());
+        var reply =
+            !failure.isEmpty() || !Files.isRegularFile(result)
+                ? Reply.fail(
+                    4,
+                    "project.worker",
+                    failure.isEmpty() ? "Site exited without a result." : failure,
+                    List.of())
+                : Packaged.JSON.fromJson(Files.readString(result), Reply.class);
+        var problem = reply.error();
+        if (problem != null
+            && !problem.code().equals("project.inputsChanged")
+            && request instanceof Request.Publish publish
+            && !ProjectInputs.read(work).unchanged(root)) {
+          reply = ProjectInputs.changed(root, target, publish);
         }
-        if (!Files.isRegularFile(result)) {
-          return Reply.fail(4, "project.worker", "Site exited without a result.", List.of());
-        }
-        return Packaged.JSON
-            .fromJson(Files.readString(result), Reply.class)
-            .withImages(Files.readAllLines(images));
+        return reply.withImages(Files.readAllLines(images));
       } finally {
-        Files.deleteIfExists(work.resolve("images.log"));
-        Files.deleteIfExists(work.resolve("build.log"));
-        Files.deleteIfExists(work.resolve("reply.json"));
-        Files.delete(work);
+        try (var files = Files.walk(work)) {
+          for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
+            Files.deleteIfExists(file);
+          }
+        }
       }
     } catch (IOException | URISyntaxException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));

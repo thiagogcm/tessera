@@ -157,6 +157,20 @@ jobs:
           ./mvnw -B -ntp -Pcli -pl tessera-cli -am package -DskipTests
           tessera-cli/target/tessera/bin/tessera browsers install --with-deps
 
+      - name: Recover a failed request in an editable Java project outside the checkout
+        run: |
+          cli="$PWD/tessera-cli/target/tessera/bin/tessera"
+          "$cli" examples create "$RUNNER_TEMP/Checkout chart"
+          cd "$RUNNER_TEMP/Checkout chart"
+          "$cli" --json build --sizes --sources > build.json
+          id=$(jq -er '.data.snapshot.id' build.json)
+          for engine in chromium firefox; do
+            "$cli" --json journey / --snapshot "$id" --engine "$engine" --plan journey.json --run |
+              jq -e '([.data.network[] | select(.resources | index("checkout.readings")) | .status] == [503, 200])
+                and any(.data.steps[].measurement; .control.tag == "svg"
+                  and .origin.application.path == "src/main/java/example/Checkout.java")'
+          done
+
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: ./mvnw -B -ntp -Pwasm -pl tessera-browser-showcase -am verify
 

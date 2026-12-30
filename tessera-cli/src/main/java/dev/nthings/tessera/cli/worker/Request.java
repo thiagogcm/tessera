@@ -4,6 +4,14 @@ import java.util.List;
 
 /// One question for the worker process. The JSON form of the record is the wire format.
 public sealed interface Request {
+  default boolean replay() {
+    return this instanceof Replay || this instanceof Journey;
+  }
+
+  record Journey(
+      String route, String id, String engine, String plan, boolean run, String screenshots)
+      implements Request {}
+
   default boolean preview() {
     return this instanceof Snapshot
         || this instanceof Prepare prepare && prepare.sources()

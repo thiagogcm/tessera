@@ -76,6 +76,9 @@ public final class ProjectWorker {
     static Reply load(String site, Request request, String target)
         throws ReflectiveOperationException {
       try {
+        if (request instanceof Request.Journey journey) {
+          return BrowserJourney.run(target, journey);
+        }
         if (request instanceof Request.Replay replay) {
           return Publications.inspect(target, replay);
         }
@@ -115,7 +118,8 @@ public final class ProjectWorker {
 
     private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
-        case Request.Replay replay -> throw new IllegalStateException("Replay has no project");
+        case Request.Replay _, Request.Journey _ ->
+            throw new IllegalStateException("Replay has no project");
         case Request.Prepare prepare -> Publications.prepare(target, site, prepare.sources());
         case Request.ListRoutes routes -> routes(site);
         case Request.Snapshot snapshot ->

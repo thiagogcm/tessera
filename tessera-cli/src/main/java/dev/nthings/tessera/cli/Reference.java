@@ -48,6 +48,62 @@ final class Reference {
       Map<Integer, String> exitCodes,
       List<List<String>> examples) {}
 
+  static Reply journey() {
+    var entries = new ArrayList<Entry>();
+    collect(Journey.class, List.of("tessera"), entries);
+    var example =
+        Map.of(
+            "width",
+            390,
+            "height",
+            844,
+            "density",
+            2,
+            "scheme",
+            "dark",
+            "motion",
+            "reduce",
+            "forcedColors",
+            "none",
+            "steps",
+            List.of(
+                Map.of("action", "waitVisible", "selector", "h1"),
+                Map.of("action", "measure", "selector", "h1")));
+    var actions = dev.nthings.tessera.cli.worker.JourneyPlan.actions();
+    var guidance =
+        "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
+    return Reply.ok(
+            Map.of(
+                "command",
+                entries.getFirst(),
+                "instructions",
+                guidance,
+                "example",
+                example,
+                "actions",
+                actions,
+                "preferences",
+                Map.of(
+                    "scheme",
+                    List.of("dark", "light"),
+                    "motion",
+                    List.of("reduce", "no-preference"),
+                    "forcedColors",
+                    List.of("active", "none")),
+                "states",
+                dev.nthings.tessera.cli.worker.JourneyPlan.STATES,
+                "timeoutMs",
+                "Per wait, 1 to 30000. Default 10000.",
+                "requests",
+                "Exact local path, no query. Use 400–599 for failOnce and 100–599 for waitRequest."),
+            guidance
+                + "\n"
+                + new GsonBuilder().setPrettyPrinting().create().toJson(example)
+                + "\n"
+                + actions)
+        .then(Reply.command("prepare"));
+  }
+
   static Reply prepare() {
     var entries = new ArrayList<Entry>();
     collect(Prepare.class, List.of("tessera"), entries);
@@ -89,6 +145,7 @@ final class Reference {
             List.of(
                 Reply.command("api", "live dashboard"),
                 Reply.command("api", "prepare snapshot"),
+                Reply.command("api", "journey"),
                 Reply.command("api", "Button.st*"),
                 Reply.command("examples", "show", "monitor"),
                 Reply.command("diagnose", "[image-dimensions]")));

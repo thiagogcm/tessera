@@ -81,6 +81,77 @@ class DiscoveryIT {
   }
 
   @Test
+  void discoversAndCorrectsAJourneyWithoutRepeatingItsActions() throws Exception {
+    var reference = run(0, "api", "journey").getAsJsonObject("data");
+    var plan = reference.getAsJsonObject("example");
+    var path = directory.resolve("tour.json");
+    handbookProject();
+    var snapshot = run(0, "prepare", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    Files.delete(directory.resolve("guide.txt"));
+    var target = plan.getAsJsonArray("steps").get(1).getAsJsonObject();
+    target.addProperty("selector", "h1, h3");
+    Files.writeString(path, plan.toString());
+    var failed =
+        run(
+            4,
+            "journey",
+            "/",
+            "--snapshot",
+            id,
+            "--plan",
+            path.toString(),
+            "--engine",
+            "firefox",
+            "--run");
+    var error = failed.getAsJsonObject("error");
+    assertThat(error.get("message").getAsString()).contains("step 2", "matched 2");
+    var next = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    var reviewed = follow(next).getAsJsonObject("data");
+    assertThat(reviewed.getAsJsonArray("steps").size()).isZero();
+    assertThat(reviewed.getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(reviewed.get("engine").getAsString()).isEqualTo("firefox");
+    target.addProperty("selector", "a");
+    Files.writeString(path, plan.toString());
+    var command = new ArrayList<>(next.asList().stream().map(JsonElement::getAsString).toList());
+    command.add("--run");
+    var result = invoke(0, command).getAsJsonObject("data");
+    assertThat(
+            result
+                .getAsJsonArray("steps")
+                .get(1)
+                .getAsJsonObject()
+                .getAsJsonObject("measurement")
+                .getAsJsonObject("control")
+                .get("tag")
+                .getAsString())
+        .isEqualTo("a");
+    assertThat(result.toString()).doesNotContain("example.org", "Install");
+  }
+
+  @Test
+  void refusesAnOffSiteFailureBeforeRunningAnEarlierAction() throws Exception {
+    handbookProject();
+    var id =
+        run(0, "prepare", "--reuse")
+            .getAsJsonObject("data")
+            .getAsJsonObject("snapshot")
+            .get("id")
+            .getAsString();
+    var path =
+        Files.writeString(
+            directory.resolve("unsafe.json"),
+            """
+            {"steps":[{"action":"activate","selector":"a"},
+              {"action":"failOnce","path":"//example.org/private","status":503}]}
+            """);
+    var rejected = run(2, "journey", "/", "--snapshot", id, "--plan", path.toString(), "--run");
+    assertThat(rejected.getAsJsonObject("error").get("message").getAsString())
+        .contains("step 2")
+        .doesNotContain("private");
+  }
+
+  @Test
   void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
     var target = handbookProject();
     var file = directory.resolve("guide.txt");

@@ -130,6 +130,45 @@ Use the same `--project` and `--target` for preparation and replay. The ID ident
 
 Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
 
+## Inspect a sequence of interactions
+
+Use `tessera --json api journey` to discover the command, valid actions, preferences, accessible states and a runnable plan. Pass a prepared publication ID and the path to a UTF-8 JSON file. Validation reads the complete plan and snapshot. Review the file before passing `--run`, which starts a fresh browser context on loopback and executes page scripts and actions.
+
+```sh
+tessera --json prepare --target web
+tessera --json journey /tables/explore/ --target web --snapshot "$id" --plan search.json
+tessera --json journey /tables/explore/ --target web --snapshot "$id" --plan search.json --engine firefox --run
+```
+
+Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json` for the interactive table example.
+
+```json
+{
+  "width": 390, "height": 844, "density": 2,
+  "scheme": "dark", "motion": "reduce", "forcedColors": "none",
+  "timeoutMs": 15000,
+  "steps": [
+    {"action": "waitEnabled", "selector": "button#tables--query"},
+    {"action": "focus", "selector": "button#tables--query"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitState", "selector": "input#tables--query", "state": "focused", "value": "true"},
+    {"action": "fill", "selector": "input#tables--query", "value": "ck"},
+    {"action": "waitText", "selector": "tbody", "text": "Stock"},
+    {"action": "preferences", "scheme": "light", "motion": "no-preference"},
+    {"action": "measure", "selector": "tbody"}
+  ]
+}
+```
+
+Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. A reload keeps the current storage and preferences. A new invocation starts clean.
+
+- `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
+- `waitRequest` consumes one completed local request with the given `path` and numeric HTTP `status`, including completions that arrived during the previous action. Use exact paths without an origin, query or fragment.
+- `{"action":"failOnce","path":"/index.json","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
+- `data.steps` records the actual focus and current preferences. `measure` includes state, geometry and available Java origin. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
+- Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
+- On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
+
 ## Inspect a trusted Maven site
 
 Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.

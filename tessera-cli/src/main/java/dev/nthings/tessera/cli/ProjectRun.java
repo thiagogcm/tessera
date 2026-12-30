@@ -35,8 +35,12 @@ record ProjectRun(
         + ".path";
   }
 
-  static Reply open(
-      Path selected, String target, boolean resolve, boolean reuse, ProjectCommands command)
+  @FunctionalInterface
+  interface Operation {
+    Reply execute(ProjectRun project) throws InterruptedException;
+  }
+
+  static Reply open(Path selected, String target, boolean resolve, boolean reuse, Operation command)
       throws InterruptedException {
     if (!validName(target)) {
       return Reply.usage("Use a target name such as web.");
@@ -94,7 +98,7 @@ record ProjectRun(
   Reply invoke(Request request) throws InterruptedException {
     try {
       var browser = Catalog.libraries().resolveSibling("browser");
-      boolean inspect = request instanceof Request.Measure || request instanceof Request.Replay;
+      boolean inspect = request instanceof Request.Measure || request.replay();
       if (inspect && !Files.isDirectory(browser)) {
         return Browsers.unavailable();
       }
@@ -104,7 +108,7 @@ record ProjectRun(
         var images = Files.createFile(work.resolve("images.log"));
         String path;
         boolean sources = request.preview();
-        if (request instanceof Request.Replay) {
+        if (request.replay()) {
           // Only the packaged libraries can participate in replay, even during a project clean.
           var examples = browser.resolveSibling("examples");
           path =

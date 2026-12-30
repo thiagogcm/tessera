@@ -21,6 +21,15 @@
     {"action": "press", "key": "Space"},
     {"action": "waitState", "selector": "nav[aria-label='On this page'] summary", "state": "expanded", "value": "false"},
     {"action": "waitState", "selector": "nav[aria-label='On this page'] summary", "state": "focused", "value": "true"},
-    {"action": "measure", "selector": "nav[aria-label='On this page'] summary"}
+    {"action": "measure", "selector": "nav[aria-label='On this page'] summary"},
+    {"action": "focus", "selector": "header tessera-color-scheme button"},
+    {"action": "waitState", "selector": "header tessera-color-scheme button", "state": "focused", "value": "true"},
+    {"action": "checkpoint", "selector": "header tessera-color-scheme button", "name": "theme", "properties": ["focused"]},
+    {"action": "waitAccessible", "selector": "header tessera-color-scheme button", "role": "button", "name": "Switch to light theme"},
+    {"action": "preferences", "scheme": "dark"},
+    {"action": "press", "key": "Space"},
+    {"action": "waitAccessible", "selector": "header tessera-color-scheme button", "role": "button", "name": "Switch to dark theme"},
+    {"action": "compare", "name": "theme"},
+    {"action": "measure", "selector": "header tessera-color-scheme button"}
   ]
 }

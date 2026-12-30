@@ -18,11 +18,14 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ScrollbarGutter;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public final class ReduxSite implements SiteProject {
+  static final Path RESOURCES = Path.of("src/main/resources");
+
   @Override
   public SiteDefinition definition() {
     var routes = new ArrayList<SiteRoute>();
@@ -52,12 +55,12 @@ public final class ReduxSite implements SiteProject {
                 .withSearch(
                     dev.nthings.tessera.site.SearchMetadata.of("Page Not Found").withExcluded()));
     return SiteDefinition.of(routes)
-        .withIcon(Asset.of("/img/redux.svg", Resources.bytes("/img/redux.svg")))
-        .withAssets(
-            Asset.of("/img/favicon.ico", Resources.bytes("/img/favicon.ico")),
-            Asset.of("/img/netlify.svg", Resources.bytes("/img/netlify.svg")),
-            Asset.of(
-                "/img/learn-modern-redux.jpg", Resources.bytes("/img/learn-modern-redux.jpg")));
+        .withIcon(image("redux.svg"))
+        .withAssets(image("netlify.svg"), image("learn-modern-redux.jpg"));
+  }
+
+  private static Asset image(String name) {
+    return Asset.file("/img/" + name, RESOURCES.resolve("img").resolve(name));
   }
 
   private static SiteRoute route(Catalog.Page page, List<SiteRoute> navigation, DocumentComponent pager) {

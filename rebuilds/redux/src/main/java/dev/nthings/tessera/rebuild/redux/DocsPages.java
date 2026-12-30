@@ -38,6 +38,8 @@ import dev.nthings.tessera.document.components.CodeControls;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.markdown.Markdown;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 
 final class DocsPages {
   private DocsPages() {}
@@ -76,9 +78,12 @@ final class DocsPages {
               return CodeControls.of(block).separateToolbar().wrapButton().copyButton();
             })
             .withUrlResolver(MarkdownLinks::resolve);
-    var page = markdown.parse("src/main/resources/content/getting-started.md",
-        Resources.text("/content/getting-started.md"));
-    return layout(Catalog.BY_PATH.get(Catalog.GETTING_STARTED), page.body(), true, pager);
+    try {
+      var page = markdown.parse(ReduxSite.RESOURCES.resolve("content/getting-started.md"));
+      return layout(Catalog.BY_PATH.get(Catalog.GETTING_STARTED), page.body(), true, pager);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   static DocumentContent stub(Catalog.Page page, DocumentContent pager) {

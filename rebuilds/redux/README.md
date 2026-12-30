@@ -10,15 +10,16 @@ body text is not copied from the full docset.
 
 ## Build and preview
 
-Use JDK 25 and Maven on PATH. From the repository root, install the local Tessera build and select this standalone site.
+Use JDK 25, Maven and `jq`. The project uses Maven to resolve Tessera Markdown. From the repository root, install the matching libraries and CLI.
 
 ```sh
-./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests -DskipITs
 export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 cd rebuilds/redux
-tessera build --resolve --sizes --output target/site-cli
-tessera --json routes --reuse
-tessera serve --reuse --port 8088
+mkdir -p target
+tessera --json build --resolve --sizes --output target/site-cli > target/release.json
+id=$(jq -er '.data.snapshot.id' target/release.json)
+tessera serve --snapshot "$id" --port 8088
 ```
 
 Open `http://localhost:8088/` and `http://localhost:8088/introduction/getting-started/`.
@@ -33,12 +34,14 @@ Tessera reads the guide as an imported Markdown document. Diagnostics point to `
 
 ## Browser journeys
 
-Open and dismiss the mobile drawer, then expand and collapse the article outline. The summary keeps focus through both changes.
+Dismiss the mobile drawer, then expand and collapse the guide outline. Change the system appearance and press Space on the theme control. Its accessible name must announce the next action and focus must remain on the button.
+
+Use the ID in `target/release.json` for both engines. Stop the preview with Ctrl+C or open another terminal in the project directory.
 
 Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+id=$(jq -er '.data.snapshot.id' target/release.json)
 for engine in chromium firefox; do
   tessera --json journey /introduction/getting-started/ --snapshot "$id" --engine "$engine" --plan journeys/guide.json --run
 done
@@ -52,4 +55,8 @@ tessera --json inspect /introduction/getting-started/ --snapshot "$id" --press T
 
 ## Check the published files
 
-Run `tessera --json build --sizes --output target/site-cli` to inspect the same build from a script. The report in `data.sizes` counts each published file once before HTTP compression. Use `files` to find the largest assets and `htmlBytes` to compare page output across builds. The site total includes every route.
+```sh
+jq '.data.sizes | {totalBytes, htmlBytes, largest: (.files | sort_by(.bytes) | reverse | .[:5])}' target/release.json
+```
+
+The report counts every file in the release once before HTTP compression. For Java source locations, make a separate inspection build with `tessera --json prepare` and use its snapshot ID.

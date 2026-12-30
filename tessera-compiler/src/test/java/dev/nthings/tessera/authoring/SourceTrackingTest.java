@@ -10,6 +10,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
@@ -82,7 +83,7 @@ class SourceTrackingTest {
             () -> {
               line[0] = here() + 1;
               var photo = variants.image("A dot");
-              return Compiler.forPage().explainTree(PageDocument.of("Photo", main(photo)));
+              return Inspector.of(Compiler.forPage()).tree(PageDocument.of("Photo", main(photo)));
             });
     var body = (PageTree.Tag) tree.body().getFirst();
     var image = (PageTree.Tag) body.children().getFirst();
@@ -208,8 +209,8 @@ class SourceTrackingTest {
           var first = highlighted.copy().text("Orders");
           var second = highlighted.copy().text("Revenue");
           var tree =
-              Compiler.forPage()
-                  .explainTree(
+              Inspector.of(Compiler.forPage())
+                  .tree(
                       PageDocument.of(
                           "Cards",
                           DocumentElement.of(main())
@@ -219,7 +220,8 @@ class SourceTrackingTest {
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
                   .filter(tag -> tag.tag().equals("div"))
-                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .map(tag ->
+                      Objects.requireNonNull(Objects.requireNonNull(tag.source()).provenance()))
                   .toList();
           assertThat(cards).hasSize(2);
           assertThat(cards.getFirst().application()).isEqualTo(cards.getLast().application());
@@ -248,24 +250,25 @@ class SourceTrackingTest {
           int bottom = here() - 1;
           var chart = other.chart("Latency", grid, List.of(), List.of());
           var tree =
-              Compiler.forPage()
-                  .explainTree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
+              Inspector.of(Compiler.forPage())
+                  .tree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
           var origins =
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
                   .filter(tag -> tag.tag().equals("svg"))
-                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .map(tag ->
+                      Objects.requireNonNull(Objects.requireNonNull(tag.source()).provenance()))
                   .toList();
           assertThat(origins).hasSize(3);
           var copies = List.of(origins.getFirst(), origins.getLast());
           assertThat(copies)
-              .extracting(origin -> origin.placement().line())
+              .extracting(provenance -> provenance.placement().line())
               .containsExactly(top, bottom);
           assertThat(copies)
-              .allSatisfy(origin -> {
-                assertThat(origin.application().line()).isEqualTo(definition);
-                assertThat(origin.dimensions().line()).isEqualTo(dimensions);
-                assertThat(origin.renderer().file()).isEqualTo("PlotFrame.java");
+              .allSatisfy(provenance -> {
+                assertThat(provenance.application().line()).isEqualTo(definition);
+                assertThat(provenance.dimensions().line()).isEqualTo(dimensions);
+                assertThat(provenance.renderer().file()).isEqualTo("PlotFrame.java");
               });
           assertThat(origins.get(1).dimensions()).isNotEqualTo(origins.getFirst().dimensions());
           return tree;
@@ -277,7 +280,9 @@ class SourceTrackingTest {
     var tree =
         SourceTracking.run(
             true,
-            () -> Compiler.forPage().explainTree(PageDocument.of("Edit", main(Button.of("Save")))));
+            () ->
+                Inspector.of(Compiler.forPage())
+                    .tree(PageDocument.of("Edit", main(Button.of("Save")))));
     var source =
         tree.body().stream()
             .flatMap(SourceTrackingTest::tags)
@@ -332,8 +337,8 @@ class SourceTrackingTest {
         SourceTracking.run(
             true,
             () ->
-                Compiler.forPage()
-                    .explainTree(
+                Inspector.of(Compiler.forPage())
+                    .tree(
                         PageDocument.of(
                             "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
 

@@ -4,7 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
 import dev.nthings.tessera.cli.reply.Packaged;
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Type;
@@ -19,7 +19,7 @@ import javax.lang.model.SourceVersion;
 
 /// The worker starts in the trusted Maven root. Only report existing, unambiguous source files
 /// beneath that root. Neither class loading nor a repository-wide file search is needed.
-final class ProjectSources implements JsonSerializer<Site> {
+final class ProjectSources implements JsonSerializer<CallSite> {
   private final Path root = Path.of("").toAbsolutePath();
   private final Set<Path> roots = new HashSet<>();
   private final Map<String, Optional<String>> paths = new HashMap<>();
@@ -53,13 +53,13 @@ final class ProjectSources implements JsonSerializer<Site> {
   static JsonElement describe(Object report) {
     return Packaged.JSON
         .newBuilder()
-        .registerTypeAdapter(Site.class, new ProjectSources())
+        .registerTypeAdapter(CallSite.class, new ProjectSources())
         .create()
         .toJsonTree(report);
   }
 
   @Override
-  public JsonElement serialize(Site site, Type type, JsonSerializationContext context) {
+  public JsonElement serialize(CallSite site, Type type, JsonSerializationContext context) {
     var result = Packaged.JSON.toJsonTree(site).getAsJsonObject();
     String pkg = site.type().substring(0, Math.max(0, site.type().lastIndexOf('.')));
     if ((pkg.isEmpty() || SourceVersion.isName(pkg))

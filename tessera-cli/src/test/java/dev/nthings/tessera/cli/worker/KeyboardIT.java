@@ -9,6 +9,7 @@ import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.Request.Inspection;
 import dev.nthings.tessera.cli.worker.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -24,8 +25,8 @@ class KeyboardIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void enteringALinkNeverCombinesTheDestinationWithTheInitialDeclaration(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(
@@ -64,8 +65,8 @@ class KeyboardIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void aFragmentLinkKeepsTheSameDocumentAndRecordsTheDestination(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(
@@ -102,8 +103,8 @@ class KeyboardIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void followsNativeTabOrderIntoADialogAndBackToTheOpener(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var details = Modal.of("Checkout details").scopeId("order").closeLabel("Done");
                   var view =
@@ -146,8 +147,8 @@ class KeyboardIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void readsTheRevealedReportAfterTheDisclosureOpens(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var open = summary("View samples");
                   var sample = button("Inspect 00:37");

@@ -12,6 +12,7 @@ import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.Request.Inspection;
 import dev.nthings.tessera.cli.worker.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -36,9 +37,10 @@ class SourceInspectionIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void sharedCssResolvesToTheWriteOnTheSelectedCard(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
-            .inspectSite(
+        Inspector.of(
+                Compiler.forSite()
+                    .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE)))
+            .site(
                 () -> {
                   var latency = section().text("Response time").inlineSize(pct(100));
                   var traffic = section().attr("data-src", "traffic.webp").text("Traffic");
@@ -94,8 +96,8 @@ class SourceInspectionIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void anEmbeddedWidgetCanOnlyUseItsHostAsContext(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var view =
                       DocumentElement.of(main())

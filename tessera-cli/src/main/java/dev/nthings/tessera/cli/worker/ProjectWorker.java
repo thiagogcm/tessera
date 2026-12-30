@@ -5,6 +5,7 @@ import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.Request.Declarations;
 import dev.nthings.tessera.cli.worker.Request.Publish;
 import dev.nthings.tessera.cli.worker.Request.Tree;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -60,7 +61,7 @@ public final class ProjectWorker {
           List.of(Reply.command("version")));
     }
     try {
-      return Inspector.load(site, request, target);
+      return Session.load(site, request, target);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
       return Reply.fail(4, "site.load", site + " " + failure, List.of());
     }
@@ -68,8 +69,8 @@ public final class ProjectWorker {
 
   // The JVM resolves catch types when it verifies a class. Delay loading compiler types until
   // after the classpath and version checks, including when tessera-compiler is missing entirely.
-  private static final class Inspector {
-    private Inspector() {}
+  private static final class Session {
+    private Session() {}
 
     static Reply load(String site, Request request, String target)
         throws ReflectiveOperationException {
@@ -119,13 +120,13 @@ public final class ProjectWorker {
                 site.compiler().withSources(snapshot.preview()).compile(site.definition()));
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
-          var result = site.compiler().explainTree(page(site, tree.route()));
+          var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
         }
         case Request.Measure measure -> {
           var snapshot =
-              site.compiler()
-                  .inspectSite(site::definition, measure.route())
+              Inspector.of(site.compiler())
+                  .site(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
                   measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target)
@@ -172,7 +173,7 @@ public final class ProjectWorker {
     }
 
     private static Reply styles(SiteProject site, Declarations request) {
-      var styles = site.compiler().explainStyles(() -> page(site, request.route()));
+      var styles = Inspector.of(site.compiler()).styles(() -> page(site, request.route()));
       if (!request.token().isEmpty()) {
         styles = styles.forToken(request.token());
       }

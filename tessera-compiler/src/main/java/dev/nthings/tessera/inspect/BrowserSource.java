@@ -1,6 +1,6 @@
 package dev.nthings.tessera.inspect;
 
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.document.PageScript;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -9,14 +9,14 @@ import org.jspecify.annotations.Nullable;
 /// ancestor, when present, is context only. Browser-created and third-party nodes can look alike.
 public record BrowserSource(
     String status,
-    @Nullable Site application,
-    @Nullable Site renderer,
-    @Nullable Site dimensions,
-    @Nullable Site placement,
-    @Nullable Site caller,
-    @Nullable Site placementCaller,
+    @Nullable CallSite application,
+    @Nullable CallSite renderer,
+    @Nullable CallSite dimensions,
+    @Nullable CallSite placement,
+    @Nullable CallSite caller,
+    @Nullable CallSite placementCaller,
     @Nullable Context context) {
-  public record Context(String element, Site site) {}
+  public record Context(String element, CallSite site) {}
 
   /// A function for Playwright's locator.evaluate. Reads an element and the document's own Web
   /// Image index in the same browser task.
@@ -52,13 +52,13 @@ public record BrowserSource(
         context);
   }
 
-  static @Nullable Site site(@Nullable Object value) {
+  static @Nullable CallSite site(@Nullable Object value) {
     if (value instanceof Map<?, ?> fields
         && fields.get("line") instanceof Number line
         && fields.get("type") instanceof String type
         && fields.get("member") instanceof String member
         && fields.get("file") instanceof String file) {
-      return new Site(type, member, file, line.intValue());
+      return new CallSite(type, member, file, line.intValue());
     }
     return null;
   }
@@ -85,7 +85,7 @@ public record BrowserSource(
     return out.toString();
   }
 
-  static void append(StringBuilder out, String role, @Nullable Site site) {
+  static void append(StringBuilder out, String role, @Nullable CallSite site) {
     if (site != null) {
       out.append("    ")
           .append(role)

@@ -42,6 +42,9 @@ public record Location(
     if (!tag.isEmpty()) {
       parts.add("<" + tag + (domId == null ? "" : " id=\"" + domId + "\"") + ">");
     }
-    return parts + (source == null ? "" : " (" + source + ")");
+    if (source == null) {
+      return parts.toString();
+    }
+    return parts.length() == 0 ? source.toString() : parts + " (" + source + ")";
   }
 }

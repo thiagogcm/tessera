@@ -143,7 +143,12 @@ class SiteCompilationTest {
         argumentSet(
             "two assets at one path",
             List.of(pageAt("/")),
-            List.of(logo(), logo()),
+            List.of(logo(), Asset.text(logo().path().value(), "different content")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "identical bytes registered as two different media types",
+            List.of(pageAt("/")),
+            List.of(logo(), new Asset(logo().path(), "text/plain", logo().content())),
             tuple("file-path-collision", null)),
         argumentSet(
             "an asset at a generated file path",

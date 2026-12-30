@@ -5,7 +5,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
 | Publish the two-page guide with a theme and search             | [Guide](static/example/Guide.java)       | `tessera examples check guide`    |
-| Link two pages and compile their routes together                | [Site](static/example/Site.java)         | `tessera examples check site`     |
+| Link two pages and optionally self-host font subsets                | [Site](static/example/Site.java)         | `tessera examples check site`     |
 | Label a select and report a server validation error             | [Form](static/example/Form.java)         | `tessera examples check form`     |
 | Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `tessera examples check outline`  |
 | Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `tessera examples check rail`     |

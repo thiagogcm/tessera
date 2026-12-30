@@ -9,6 +9,7 @@ import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
+import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.JourneyPlan.Action;
 import dev.nthings.tessera.cli.worker.JourneyPlan.Preferences;
@@ -22,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,9 +39,20 @@ final class BrowserJourney {
   private record Observation(
       int step, String action, Preferences preferences, Object focus, Object measurement) {}
 
+  private record Capture(
+      int step,
+      String publication,
+      String engine,
+      String engineVersion,
+      int width,
+      int height,
+      double density,
+      Preferences preferences) {}
+
   private record Report(
       Publications.Snapshot snapshot,
       String engine,
+      String engineVersion,
       int width,
       int height,
       double density,
@@ -57,7 +70,7 @@ final class BrowserJourney {
   private final List<Network> network = new ArrayList<>();
   private final List<Completion> completed = new ArrayList<>();
   private final List<Step> failures = new ArrayList<>();
-  private final Report report;
+  private String engineVersion = "";
   private int index;
   private String problem = "Could not start the browser or open the local page.";
 
@@ -83,18 +96,21 @@ final class BrowserJourney {
       command.addAll(List.of("--target", target));
     }
     review = List.of(List.copyOf(command));
-    report =
-        new Report(
-            new Publications.Snapshot(request.id(), Objects.requireNonNull(content.publication())),
-            request.engine(),
-            plan.width(),
-            plan.height(),
-            plan.density(),
-            plan.preferences(),
-            plan.timeoutMs(),
-            plan.steps().stream().map(s -> s.action().id).toList(),
-            steps,
-            network);
+  }
+
+  private Report report() {
+    return new Report(
+        new Publications.Snapshot(request.id(), Objects.requireNonNull(content.publication())),
+        request.engine(),
+        engineVersion,
+        plan.width(),
+        plan.height(),
+        plan.density(),
+        plan.preferences(),
+        plan.timeoutMs(),
+        plan.steps().stream().map(s -> s.action().id).toList(),
+        steps,
+        network);
   }
 
   static Reply run(String target, Request.Journey request) {
@@ -133,11 +149,12 @@ final class BrowserJourney {
     }
     var journey = new BrowserJourney(target, request, plan, content);
     if (!request.run()) {
+      var report = journey.report();
       return Reply.ok(
-          journey.report,
-          journey.report.snapshot().describe()
+          report,
+          report.snapshot().describe()
               + "\nValidated "
-              + journey.report.actions()
+              + report.actions()
               + ". Review the plan and pass --run to execute.");
     }
     return journey.execute(address.documentUri().toString());
@@ -158,6 +175,7 @@ final class BrowserJourney {
                 .launch();
         var server = SitePreviewServer.start(content.site(), 0);
         var page = browser.newPage(options)) {
+      engineVersion = browser.version();
       if (!request.screenshots().isEmpty()) {
         problem = "Choose a new screenshot directory with an existing parent.";
         Files.createDirectory(Path.of(request.screenshots()));
@@ -197,9 +215,12 @@ final class BrowserJourney {
         problem = "A simulated failure was never requested.";
         return failure();
       }
+      var report = report();
       var text = new StringBuilder(report.snapshot().describe());
       text.append("\n")
           .append(report.engine())
+          .append(" ")
+          .append(engineVersion)
           .append(" ")
           .append(plan.width())
           .append("x")
@@ -243,7 +264,7 @@ final class BrowserJourney {
     return new Reply(
         4,
         message,
-        ProjectSources.describe(report, content.paths()),
+        ProjectSources.describe(report(), content.paths()),
         new Reply.Problem("journey.failed", message, review),
         List.of(),
         List.of(),
@@ -353,17 +374,44 @@ final class BrowserJourney {
               page.waitForCondition(() -> target.isVisible() && target.isEnabled());
           case WAIT_TEXT ->
               page.waitForCondition(() -> target.innerText().contains(step.get("text")));
-          case WAIT_STATE ->
-              page.waitForCondition(() ->
-                  target.evaluate(STATE) instanceof Map<?, ?> state
-                      && state.containsKey(step.get("state"))
-                      && step.get("value").equals(String.valueOf(state.get(step.get("state")))));
+          case WAIT_STATE -> page.waitForCondition(() -> matches(target, step));
+          case WAIT_ACCESSIBLE -> {
+            AccessibilityReport.waitFor(target, step.get("role"), step.get("name"));
+            return Map.of("accessible", true);
+          }
+          case WAIT_DECODED -> {
+            problem = "The image did not decode. Check its source and reveal lazy images first.";
+            return target.evaluate(
+                """
+                (e, timeout) => new Promise((resolve, reject) => {
+                  if (!(e instanceof HTMLImageElement)) return reject();
+                  const timer = setTimeout(reject, timeout);
+                  e.decode().then(() => resolve({
+                    decoded: true, naturalWidth: e.naturalWidth, naturalHeight: e.naturalHeight
+                  }), reject).finally(() => clearTimeout(timer));
+                })
+                """,
+                plan.timeoutMs());
+          }
+          case REVEAL -> target.scrollIntoViewIfNeeded();
           case MEASURE -> {
             target.waitFor();
-            var result = new java.util.LinkedHashMap<String, Object>();
+            var result = new LinkedHashMap<String, Object>();
+            result.put(
+                "capture",
+                new Capture(
+                    index,
+                    request.id(),
+                    request.engine(),
+                    engineVersion,
+                    plan.width(),
+                    plan.height(),
+                    plan.density(),
+                    step.preferences()));
             result.put("control", target.evaluate(STATE));
-            result.put("bounds", target.boundingBox());
-            result.put("origin", BrowserSource.from(target.evaluate(BrowserSource.script())));
+            LayoutReport.viewport(target, plan.timeoutMs())
+                .forEach((key, value) -> result.put(key.toString(), value));
+            result.put("origin", origin(target));
             if (!request.screenshots().isEmpty()) {
               String name = "step-" + index + ".png";
               Files.write(
@@ -381,23 +429,55 @@ final class BrowserJourney {
     return Map.of();
   }
 
+  private boolean matches(Locator target, Step step) {
+    var key = step.get("state");
+    if (key.equals("inViewport")) {
+      var visible = LayoutReport.viewport(target, plan.timeoutMs()).get(key);
+      return step.get("value").equals(String.valueOf(visible));
+    }
+    return target.evaluate(STATE) instanceof Map<?, ?> state
+        && state.containsKey(key)
+        && step.get("value").equals(String.valueOf(state.get(key)));
+  }
+
+  private static BrowserSource origin(Locator target) {
+    // An untracked child's context can include an arbitrary ancestor ID.
+    return BrowserSource.from(
+        target.evaluate(
+            """
+            e => {
+              const read = /* source */;
+              const result = read(e);
+              if (result.context) result.context.element = result.context.element.split('#')[0];
+              return result;
+            }
+            """
+                .replace("/* source */", BrowserSource.script())));
+  }
+
   // Never serialize field values, inner text, links or arbitrary attributes.
   private static final String STATE =
       """
       e => {
-        const state = {tag:e.localName, role:e.getAttribute('role'),
+        const roles = /* roles */;
+        const role = e.getAttribute('role');
+        const state = {tag:e.localName, role:roles.includes(role) ? role : null,
           ordinal:Array.from(document.getElementsByTagName(e.localName)).indexOf(e)+1,
           focused:e===document.activeElement, focusVisible:e.matches(':focus-visible'),
+          scrolled:e.scrollLeft!==0 || e.scrollTop!==0,
           disabled:e.matches(':disabled') || e.getAttribute('aria-disabled')==='true'};
         for (const key of ['expanded','pressed','checked','selected','current','sort','busy']) {
           const value=e.getAttribute('aria-'+key);
-          if (value!==null) state[key]=value;
+          if (['true','false','mixed','undefined','page','step','location','date','time',
+               'ascending','descending','other','none'].includes(value)) state[key]=value;
         }
         if(e.matches('input[type=checkbox],input[type=radio]')) state.checked=e.checked;
         if(e.matches('option')) state.selected=e.selected;
         if(e.matches('details,dialog')) state.open=e.open;
+        if(e.hasAttribute('popover')) state.open=e.matches(':popover-open');
         if(e.matches('details > summary')) state.expanded=e.parentElement.open;
         return state;
       }
-      """;
+      """
+          .replace("/* roles */", Packaged.JSON.toJson(AccessibilityReport.ROLES));
 }

@@ -172,7 +172,10 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
     {"action": "fill", "selector": "input#tables--query", "value": "ck"},
     {"action": "waitText", "selector": "tbody", "text": "Stock"},
     {"action": "preferences", "scheme": "light", "motion": "no-preference"},
-    {"action": "measure", "selector": "tbody"}
+    {"action": "measure", "selector": "tbody"},
+    {"action": "reveal", "selector": "tbody tr:first-child"},
+    {"action": "waitState", "selector": "tbody tr:first-child", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": "tbody tr:first-child"}
   ]
 }
 ```
@@ -182,7 +185,12 @@ Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults
 - `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
 - `waitRequest` consumes one completed local request with the given `path` and numeric HTTP `status`, including completions that arrived during the previous action. Use exact paths without an origin, query or fragment.
 - `{"action":"failOnce","path":"/index.json","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
-- `data.steps` records the actual focus and current preferences. `measure` includes state, geometry and available Java origin. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
+- `waitVisible` checks that the browser renders a visible box. It can be below the fold. Use `waitState` with `inViewport` for positive visible area after clipping, `focusVisible` for keyboard focus indication, `scrolled` for a nonzero offset on the target or `open` for popovers, dialogs and details. State values are strings such as `"true"` and `"false"`.
+- `{"action":"waitAccessible","selector":"header button","role":"button","name":"Switch to dark theme"}` checks the computed role and exact accessible name locally. A successful step reports only `accessible: true`.
+- `{"action":"waitDecoded","selector":"article img"}` awaits the image’s `decode()` promise and records success and density-corrected natural dimensions in CSS pixels. Reveal a lazy image first. Run a separate plan at each density.
+- `measure` reads the target without scrolling. `bounds` and `intersectsViewport` describe the original box. `intersection` gives the rectangle remaining after browser clipping. `clipped` indicates that a clip reduced the portion inside the viewport. `inViewport` requires a positive remaining area with visible CSS visibility. These are geometry checks. An overlay can still obscure a target.
+- `scroll` gives horizontal and vertical offsets and overflow in CSS pixels for the page, target and overflow ancestors, innermost first. `reveal` explicitly scrolls an element into view when needed. Reveal a row inside a scrolling panel to move the panel. Measure again for the new position.
+- `data.steps` records the actual focus and current preferences. Each measurement includes control state, available Java origin and a `capture` with the step, publication ID, browser and version, viewport, density and current preferences. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
 - Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
 - On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
 

@@ -7,17 +7,24 @@ import static dev.nthings.tessera.core.Elements.summary;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTable;
-import dev.nthings.tessera.components.DataTable;
+import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.TableColumn;
 import dev.nthings.tessera.components.TableColumns;
 import dev.nthings.tessera.components.TableOrder;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.TableLayout;
+import dev.nthings.tessera.document.Documents;
 import java.util.List;
+import java.util.Locale;
 
 /// The static report and its interactive counterpart share columns, values and initial order.
 /// Sorting a row moves its native disclosure with it.
-final class TableDemo {
+final class TableDemo implements SharedView {
   private record Reading(String service, int millis, String region) {}
 
   private static final List<Reading> READINGS =
@@ -45,20 +52,48 @@ final class TableDemo {
 
   private TableOrder order = LATENCY.descending();
 
+  private String query = "";
+  private int delay;
+
   static BrowserRoot mount(String host) {
-    var page = new TableDemo();
-    return BrowserRoot.mount(
-        host, _ -> LiveTable.of(report(page.order), next -> page.order = next));
+    return BrowserRoot.mount(host, new TableDemo().explorer().live());
   }
 
-  static DataTable fallback() {
-    return report(LATENCY.descending());
+  SharedView explorer() {
+    return controls -> {
+      var field = ElementRef.scoped("query");
+      var run = ElementRef.scoped("run");
+      return Elements.section(
+          controls.bind(
+              () -> Documents.wasmStart("Search services").id(field),
+              _ ->
+                  LiveElement.of(
+                          Elements.input(InputType.SEARCH).id(field).ariaLabel("Search services"))
+                      .bindValue(query)
+                      .onValueChange(text -> query = text)),
+          controls.bind(
+              () -> Documents.wasmStart("Run").id(run),
+              root ->
+                  LiveElement.of(Elements.button("Clear filter").id(run))
+                      .onClick(root.update(() -> query = ""))),
+          controls.button(Elements.button("Refresh readings"), () -> delay++),
+          render(controls));
+    };
   }
 
-  private static DataTable report(TableOrder order) {
-    return COLUMNS
-        .table("readings", "Request latency", READINGS, order)
-        .tableLayout(TableLayout.FIXED)
-        .stackBelow(rem(36));
+  @Override
+  public IntoElement render(Controls controls) {
+    var rows =
+        READINGS.stream()
+            .filter(row ->
+                row.service().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))
+            .map(row -> new Reading(row.service(), row.millis() + delay, row.region()))
+            .toList();
+    var report =
+        COLUMNS
+            .table("readings", "Request latency", rows, order)
+            .tableLayout(TableLayout.FIXED)
+            .stackBelow(rem(36));
+    return controls.bind(() -> report, _ -> LiveTable.of(report, next -> order = next));
   }
 }

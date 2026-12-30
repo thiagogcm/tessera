@@ -7,6 +7,7 @@ import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,7 +16,10 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
 import javax.lang.model.SourceVersion;
+import org.jspecify.annotations.Nullable;
 
 /// The worker starts in the trusted Maven root. Only report existing, unambiguous source files
 /// beneath that root. Neither class loading nor a repository-wide file search is needed.
@@ -24,7 +28,14 @@ final class ProjectSources implements JsonSerializer<CallSite> {
   private final Set<Path> roots = new HashSet<>();
   private final Map<String, Optional<String>> paths = new HashMap<>();
 
+  private final Function<String, Optional<String>> lookup;
+
+  private ProjectSources(Map<String, String> captured) {
+    lookup = name -> Optional.ofNullable(captured.get(name));
+  }
+
   private ProjectSources() {
+    lookup = this::unique;
     add(root);
     for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
       var directory = Path.of(entry).toAbsolutePath().normalize().getParent();
@@ -50,10 +61,33 @@ final class ProjectSources implements JsonSerializer<CallSite> {
     }
   }
 
-  static JsonElement describe(Object report) {
+  // Resolve paths against the project as it existed when the publication was prepared.
+  static Map<String, String> capture() {
+    var paths = new TreeMap<String, String>();
+    var sources = new ProjectSources();
+    for (var dir : sources.roots) {
+      try (var files = Files.walk(dir)) {
+        files
+            .filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p))
+            .forEach(file -> {
+              var relative = dir.relativize(file).toString().replace(File.separatorChar, '/');
+              var path = sources.root.relativize(file).toString().replace(File.separatorChar, '/');
+              paths.merge(relative, path, (a, b) -> "");
+            });
+      } catch (IOException | UncheckedIOException failure) {
+        // Without the full set of candidates even an apparent unique match is unreliable.
+        return Map.of();
+      }
+    }
+    paths.values().removeIf(String::isEmpty);
+    return paths;
+  }
+
+  static JsonElement describe(Object report, @Nullable Map<String, String> captured) {
     return Packaged.JSON
         .newBuilder()
-        .registerTypeAdapter(CallSite.class, new ProjectSources())
+        .registerTypeAdapter(
+            CallSite.class, captured == null ? new ProjectSources() : new ProjectSources(captured))
         .create()
         .toJsonTree(report);
   }
@@ -66,9 +100,7 @@ final class ProjectSources implements JsonSerializer<CallSite> {
         && site.file().endsWith(".java")
         && SourceVersion.isIdentifier(site.file().substring(0, site.file().length() - 5))) {
       String relative = (pkg.isEmpty() ? "" : pkg.replace('.', '/') + "/") + site.file();
-      paths
-          .computeIfAbsent(relative, this::unique)
-          .ifPresent(path -> result.addProperty("path", path));
+      paths.computeIfAbsent(relative, lookup).ifPresent(path -> result.addProperty("path", path));
     }
     return result;
   }

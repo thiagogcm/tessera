@@ -9,8 +9,8 @@ import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.SourceTracking;
-import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
@@ -21,6 +21,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -151,7 +152,7 @@ public final class Compiler {
   /// and deployment metadata.
   public Measured<CompiledSite> compileWithSizes(SiteDefinition site) {
     var sizes = new SizeMeter();
-    var output = compile(site, new StyleSheet(), null, sizes);
+    var output = compile(site, null, null, sizes);
     return new Measured<>(output, sizes.report(output.assets().values()));
   }
 
@@ -159,13 +160,13 @@ public final class Compiler {
   /// mode, throwing [CompilationException] on authoring errors. The pages of a site share their
   /// files, so the output mode must be external; throws IllegalStateException for inline output.
   public CompiledSite compile(SiteDefinition site) {
-    return compile(site, new StyleSheet(), null, null);
+    return compile(site, null, null, null);
   }
 
-  /// Compiles `site` and writes the style declarations of `traced` to `styles`.
+  /// When collecting reports, trace the selected route or every route if none was selected.
   CompiledSite compile(
       SiteDefinition site,
-      StyleSheet styles,
+      @Nullable Map<String, StyleReport> styles,
       @Nullable SiteRoute traced,
       @Nullable SizeMeter sizes) {
     return switch (outputMode) {

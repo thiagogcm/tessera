@@ -7,22 +7,30 @@ import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+import org.jspecify.annotations.Nullable;
 
-/// Only the manifest uses JSON. The worker appends the documents and assets in manifest order as
-/// length-prefixed bytes. Site URLs never become local filenames.
+/// The manifest fixes page and asset order. Each body and optional per-route declaration report is
+/// length-prefixed. Reading one route skips the other reports. URLs never become filenames.
 public final class PreviewSnapshot {
   private PreviewSnapshot() {}
 
@@ -32,11 +40,29 @@ public final class PreviewSnapshot {
       Map<String, Map<String, String>> headers,
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
-      List<Diagnostic> warnings) {}
+      List<Diagnostic> warnings,
+      Publications.@Nullable Build publication,
+      Map<String, String> paths) {}
+
+  record Contents(
+      CompiledSite site,
+      Publications.@Nullable Build publication,
+      Map<String, String> paths,
+      @Nullable StyleReport styles) {}
 
   private record Resource(String path, String type) {}
 
   static Reply write(Path destination, CompiledSite site) {
+    write(destination, site, null, Map.of(), Map.of());
+    return Reply.text("Snapshot compiled");
+  }
+
+  static void write(
+      Path destination,
+      CompiledSite site,
+      Publications.@Nullable Build publication,
+      Map<String, String> paths,
+      Map<String, StyleReport> reports) {
     var resources =
         site.assets().entrySet().stream()
             .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
@@ -48,7 +74,9 @@ public final class PreviewSnapshot {
             site.headers(),
             site.siteHeaders(),
             site.redirects(),
-            site.warnings());
+            site.warnings(),
+            publication,
+            paths);
     try (var out =
         new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
       write(out, Packaged.JSON.toJson(manifest).getBytes(UTF_8));
@@ -58,7 +86,16 @@ public final class PreviewSnapshot {
       for (var asset : site.assets().values()) {
         write(out, asset.content());
       }
-      return Reply.text("Snapshot compiled");
+      if (publication != null && publication.sources()) {
+        for (var route : site.pages().keySet()) {
+          var buffer = new ByteArrayOutputStream();
+          try (var writer = new OutputStreamWriter(new GZIPOutputStream(buffer), UTF_8)) {
+            Packaged.JSON.toJson(java.util.Objects.requireNonNull(reports.get(route)), writer);
+          }
+          out.writeInt(buffer.size());
+          buffer.writeTo(out);
+        }
+      }
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
@@ -70,6 +107,10 @@ public final class PreviewSnapshot {
   }
 
   public static CompiledSite read(Path source) throws IOException {
+    return read(source, "").site();
+  }
+
+  static Contents read(Path source, String selected) throws IOException {
     try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
       var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), Manifest.class);
       var pages = new LinkedHashMap<String, String>();
@@ -81,14 +122,31 @@ public final class PreviewSnapshot {
         var asset = new Asset(OutputPath.of(resource.path()), resource.type(), read(in));
         assets.put(resource.path(), asset);
       }
-      return new CompiledSite(
-          pages,
-          new LinkedHashMap<>(manifest.stylesheets()),
-          assets,
-          manifest.headers(),
-          new LinkedHashMap<>(manifest.siteHeaders()),
-          manifest.redirects(),
-          manifest.warnings());
+      var site =
+          new CompiledSite(
+              pages,
+              new LinkedHashMap<>(manifest.stylesheets()),
+              assets,
+              manifest.headers(),
+              new LinkedHashMap<>(manifest.siteHeaders()),
+              manifest.redirects(),
+              manifest.warnings());
+      StyleReport styles = null;
+      var publication = manifest.publication();
+      if (publication != null && publication.sources() && !selected.isEmpty()) {
+        for (var route : pages.keySet()) {
+          if (route.equals(selected)) {
+            try (var reader =
+                new InputStreamReader(
+                    new GZIPInputStream(new ByteArrayInputStream(read(in))), UTF_8)) {
+              styles = Packaged.JSON.fromJson(reader, StyleReport.class);
+            }
+            break;
+          }
+          in.skipNBytes(in.readInt());
+        }
+      }
+      return new Contents(site, publication, manifest.paths(), styles);
     }
   }
 

@@ -218,6 +218,12 @@ A `Documents.wasmMount(...)` sits in `<head>`, inside another mount, or inside a
 
 Move each mount to an independent body container outside other mounts.
 
+## wasm-activation
+
+A `WasmActivation.PRESS` fallback has no start button
+
+Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`.
+
 ## script-module-conflict
 
 A page imports two different modules under one name or declares conflicting workers
@@ -301,6 +307,10 @@ Give the corresponding element on another route the same name and transition cla
 A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme
 
 Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`.
+
+## color-scheme-choices
+
+All color scheme controls on a page must declare the same ordered choices. The first choice sets the default before the first paint.
 
 ## color-scheme-toggle-locked
 

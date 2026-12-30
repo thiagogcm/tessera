@@ -87,4 +87,19 @@ class ColorSchemeToggleTest {
     assertThat(dev.nthings.tessera.support.Diagnostics.rules(() -> compiler.compile(doc)))
         .containsExactly("color-scheme-toggle-locked");
   }
+
+  @Test
+  void rejectsConflictingPageDefaults() {
+    var doc =
+        dev.nthings.tessera.page.PageDocument.of(
+            "Conflicting defaults",
+            dev.nthings.tessera.core.Elements.main(
+                ColorSchemeSelect.of("Theme"),
+                ColorSchemeToggle.of()
+                    .choices(ColorSchemeToggle.Choice.DARK, ColorSchemeToggle.Choice.LIGHT)));
+    assertThat(
+            dev.nthings.tessera.support.Diagnostics.rules(
+                () -> dev.nthings.tessera.compiler.Compiler.forPage().compile(doc)))
+        .containsExactly("color-scheme-choices");
+  }
 }

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.document;
 
+import dev.nthings.tessera.internal.resource.ImageArchive;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -39,6 +40,16 @@ public final class GraalWebImage {
       """;
 
   private GraalWebImage() {}
+
+  /// Reads and verifies a complete launcher and image published by
+  /// [dev.nthings.tessera.inspect.WebImageBuild].
+  public static WasmBundle read(Path archive) {
+    try {
+      return ImageArchive.read(archive).bundle();
+    } catch (IOException failure) {
+      throw new UncheckedIOException("Cannot read Web Image " + archive, failure);
+    }
+  }
 
   /// Reads the classic `js` launcher and its corresponding `wasm` image. Only the launcher and
   /// binary are imported. Throws IllegalArgumentException for an unsupported launcher layout and

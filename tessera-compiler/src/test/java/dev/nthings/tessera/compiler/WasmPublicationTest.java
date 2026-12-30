@@ -6,6 +6,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.core.Elements.template;
 import static dev.nthings.tessera.core.Elements.textarea;
 import static dev.nthings.tessera.document.Documents.wasmMount;
+import static dev.nthings.tessera.document.Documents.wasmStart;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
@@ -238,6 +239,15 @@ class WasmPublicationTest {
             DocumentElement.of(textarea().ariaLabel("Text")).child(mount),
             "wasm-mount-placement"),
         argumentSet(
+            "a fallback action that cannot launch Java",
+            wasmMount(
+                "host",
+                "view",
+                bundle,
+                WasmActivation.PRESS,
+                dev.nthings.tessera.core.Elements.button("About")),
+            "wasm-activation"),
+        argumentSet(
             "an unlabeled image in the fallback",
             wasmMount("view", "view", bundle, img("/cover.svg", "").removeAttr("alt")),
             "image-alt"));
@@ -271,7 +281,7 @@ class WasmPublicationTest {
                                     "view",
                                     bundle(),
                                     WasmActivation.PRESS,
-                                    p("Fallback"))))));
+                                    wasmStart("Start"))))));
 
     assertThat(page.elementById("first").hasAttr("data-tessera-activation")).isFalse();
     assertThat(page.elementById("second")).hasAttribute("data-tessera-activation", "press");

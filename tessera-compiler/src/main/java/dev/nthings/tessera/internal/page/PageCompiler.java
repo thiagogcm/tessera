@@ -145,6 +145,7 @@ public final class PageCompiler {
         document,
         address,
         canonicalUrl,
+        state.value(dev.nthings.tessera.internal.authoring.SchemePolicy.KEY).order(),
         pass.styles,
         body,
         head,
@@ -183,8 +184,9 @@ public final class PageCompiler {
         diagnostic.severity());
   }
 
-  private static void validateMounts(
+  private static boolean validateMounts(
       List<LinkedNode<String>> nodes, DiagnosticSink reporter, boolean forbidden) {
+    boolean start = false;
     for (var node : nodes) {
       switch (node) {
         case LinkedNode.Tag<String> tag -> {
@@ -196,15 +198,33 @@ public final class PageCompiler {
                 "Wasm mounts must be independent hosts in the body",
                 "Place the mount outside the head, other mounts, and elements that cannot contain an active host.");
           }
-          validateMounts(
-              tag.children(),
-              reporter,
-              forbidden || mount || MOUNT_UNAVAILABLE.contains(tag.tag()));
+          var childStart =
+              validateMounts(
+                  tag.children(),
+                  reporter,
+                  forbidden || mount || MOUNT_UNAVAILABLE.contains(tag.tag()));
+          if (mount) {
+            if ("press".equals(tag.attributes().get("data-tessera-activation")) && !childStart) {
+              reporter.report(
+                  tag.location(),
+                  "wasm-activation",
+                  "A press-activated Wasm mount needs a start button",
+                  "Place Documents.wasmStart(label) in the fallback, or choose LOAD or VISIBLE.");
+            }
+          } else if (!MOUNT_UNAVAILABLE.contains(tag.tag())) {
+            start |=
+                childStart
+                    || tag.tag() == HtmlTag.BUTTON
+                        && tag.attributes().containsKey(BundlePublication.START_ATTRIBUTE)
+                        && tag.attributes().containsKey("disabled")
+                        && "button".equals(tag.attributes().get("type"));
+          }
         }
         case LinkedNode.Group<String> group ->
-            validateMounts(group.children(), reporter, forbidden);
+            start |= validateMounts(group.children(), reporter, forbidden);
         default -> {}
       }
     }
+    return start;
   }
 }

@@ -29,6 +29,9 @@ import org.jspecify.annotations.Nullable;
 /// keeps a gesture's target available for cleanup after replacement or disposal. The browser
 /// reports unsupported operations such as showing a `<div>` without `popover` as a popover.
 ///
+/// Start browser work in [Live#effect] or an event handler. Starting work, registering cleanup or
+/// resolving a DOM element during view expansion throws `IllegalStateException`.
+///
 /// Scheduled callbacks and request completions run only while the owner is active, then invalidate
 /// the root, like [BrowserRoot#update(Runnable)]. [#pollVisible] invalidates only on change.
 /// [#previewFrame()] and [#afterRender(Runnable)] tasks do not invalidate it again. Disposing the
@@ -50,6 +53,7 @@ public final class BrowserServices {
   /// Registers `cleanup` to run once when the owner is disposed, newest first. After disposal it
   /// runs immediately instead.
   public void onDispose(Runnable cleanup) {
+    root.requireOutsideExpansion();
     if (disposed) {
       cleanup.run();
     } else {
@@ -62,7 +66,65 @@ public final class BrowserServices {
     disposed = true;
     cleanups.reversed().forEach(cleanup -> Failures.attempt(failures, cleanup));
     cleanups.clear();
-    List.copyOf(active).forEach(Task::cancel);
+    List.copyOf(active).forEach(task -> Failures.attempt(failures, task::cancel));
+  }
+
+  /// One replaceable group of operations. Create it once after mount or in a committed effect, then
+  /// keep it for the lifetime of that owner. Each replacement runs synchronously so a clipboard
+  /// write retains the activating gesture.
+  public Latest latest() {
+    root.requireOutsideExpansion();
+    var latest = new Latest();
+    onDispose(latest::cancel);
+    return latest;
+  }
+
+  /// Owns only the most recent group of requests, timers, subscriptions and result callbacks.
+  public final class Latest implements Cancellable {
+    private @Nullable BrowserServices current;
+
+    private Latest() {}
+
+    /// Retires the previous work before starting the next group. Use the supplied services for
+    /// every operation in the group, including follow-up timers. A disposed owner starts nothing.
+    public void replace(Effect work) {
+      root.requireOutsideExpansion();
+      if (disposed || root.closed()) {
+        return;
+      }
+      var next = new BrowserServices(root);
+      switchTo(next);
+      // A cleanup may itself replace this group or close the owner.
+      if (current != next || root.closed()) {
+        return;
+      }
+      try {
+        work.start(next);
+      } catch (RuntimeException failure) {
+        if (current == next) {
+          cancel();
+        }
+        Failures.report("Starting replacement", root.hostId(), failure);
+      }
+    }
+
+    /// Retires current callbacks, aborts cancellable work and runs its cleanups once. The group can
+    /// be used again while its owner is active.
+    @Override
+    public void cancel() {
+      root.requireOutsideExpansion();
+      switchTo(null);
+    }
+
+    private void switchTo(@Nullable BrowserServices next) {
+      var old = current;
+      current = next;
+      if (old != null) {
+        var failures = new ArrayList<RuntimeException>();
+        old.dispose(failures);
+        Failures.reportAll(Failures.inRoot("Replacement cleanup failed", root.hostId()), failures);
+      }
+    }
   }
 
   // --- Scheduling ---------------------------------------------------------------------------
@@ -126,6 +188,7 @@ public final class BrowserServices {
       if (disposed || root.closed()) {
         return;
       }
+      root.requireOutsideExpansion();
       paint = latest;
       if (pending == null) {
         pending =
@@ -185,6 +248,7 @@ public final class BrowserServices {
   /// tree does not bind the reference.
   public Optional<HeldElement> hold(ElementRef element) {
     root.requireOpen();
+    root.requireOutsideExpansion();
     return Optional.ofNullable(root.findReference(element)).map(HeldElement::new);
   }
 
@@ -609,6 +673,7 @@ public final class BrowserServices {
   /// Starts work only while the owner is active; `work` begins the native operation and returns its
   /// cancellation.
   private Cancellable start(Function<Task, Runnable> work) {
+    root.requireOutsideExpansion();
     var task = new Task();
     if (!disposed && !root.closed()) {
       task.cleanup = work.apply(task);

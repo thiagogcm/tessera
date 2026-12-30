@@ -52,6 +52,11 @@ record Example(String example, String words, String guidance) {
               "Use TableColumns.of with a stable row key. Sort on the original value, then format"
                   + " and style its cell. TableGrid handles spanning headers."),
           new Example(
+              "Sorting",
+              "sorting sortable livetable order table interactive reorder controls ascending descending",
+              "Build the report from TableColumns on each render. Pass the current TableOrder"
+                  + " to table and let LiveTable.of request the next order on click, Space or Enter."),
+          new Example(
               "Samples",
               "samples accessible table tabular reading row rows",
               "Use a caption and scoped headers. Look up the exact report for each row so a missing report stays distinct from a zero."),
@@ -150,7 +155,9 @@ record Example(String example, String words, String guidance) {
   }
 
   String group() {
-    return List.of("Counter", "Brush", "Monitor", "Filters").contains(example) ? "live" : "static";
+    return List.of("Counter", "Brush", "Monitor", "Filters", "Sorting").contains(example)
+        ? "live"
+        : "static";
   }
 
   String path() {

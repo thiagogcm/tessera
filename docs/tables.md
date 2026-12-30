@@ -44,6 +44,27 @@ var linked = report.sortHeaders((label, next) ->
 Header controls stay reachable on narrow cards. Empty results retain the column
 headers. Use `tessera examples show columns` for a standalone report.
 
+## Add live sorting
+
+Keep a `TableOrder` in your browser application. Initialize it with
+`latency.descending()` to show the slowest services first. Build a fresh report
+on each render and use `LiveTable` from `dev.nthings.tessera.browser`.
+
+```java
+private LiveTable view() {
+  var report = columns.table("services", "Request latency", readings, order)
+      .stackBelow(CssLength.rem(30));
+  return LiveTable.of(report, next -> order = next);
+}
+```
+
+The header buttons toggle the active column or start a new one in ascending
+order. A click, Enter or Space requests the next order and schedules a render.
+The controls remain in the same headers when the table switches to cards. A
+stable row key keeps native state such as an open disclosure with its record.
+Try `tessera examples check sorting` or open the browser showcase at `/tables/`.
+The same report at `/tables/static/` works without a browser root.
+
 ## Structure a logical grid
 
 `TableGrid.of(...)` organizes rows into `head(...)`, `body(...)`, and `foot(...)` row groups. Include at most one `head` and one `foot` group, and use a separate `body` group for each logical section of data.

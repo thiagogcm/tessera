@@ -95,6 +95,8 @@ public final class PublishedWeb implements SiteProject {
             page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
+            page("/tables", "Service health", mount("tables", demo, TableDemo.fallback())),
+            page("/tables/static", "Service health", TableDemo.fallback()),
             page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
             page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
             page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),

@@ -20,6 +20,13 @@ class DataIT {
     var gateway =
         table.getByRole(AriaRole.ROW, new Locator.GetByRoleOptions().setName("gateway us-east-1"));
     assertThat(gateway).isVisible();
+    assertThat(table).hasCSS("table-layout", "fixed");
+    var latency = table.locator("th[aria-sort=ascending]");
+    assertThat(latency).hasAccessibleName("P99 latency");
+    assertThat(latency.evaluate("th => th.getBoundingClientRect().width")).isEqualTo(144);
+    var slowest = table.locator("tbody tr:last-child td:nth-child(3)");
+    assertThat(slowest.innerText()).isEqualTo("11.9 ms");
+    assertThat(slowest).hasCSS("font-weight", "700");
     assertThat(
             table.getByRole(
                 AriaRole.COLUMNHEADER, new Locator.GetByRoleOptions().setName("Region")))

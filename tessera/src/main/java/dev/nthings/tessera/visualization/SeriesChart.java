@@ -8,6 +8,9 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.diagnostic.SourceCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.visualization.SeriesMetric.Trace;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.ArrayList;
@@ -41,6 +44,13 @@ public final class SeriesChart<T> {
     this.frame = frame;
     this.title = title;
     surface = frame.svg(title, grid);
+    if (SourceProvenance.current() instanceof SourceCapture.Tracking tracking) {
+      var data = AuthoringAccess.get().tag(surface);
+      var dimensions = tracking.dimensions(plot);
+      if (data.source != null && dimensions != null) {
+        data.source = data.source.withDimensions(dimensions);
+      }
+    }
   }
 
   public SeriesPlot<T> plot() {

@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -18,14 +19,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/// Only the manifest uses JSON. The worker appends the stylesheet, documents and assets in manifest
-/// order as length-prefixed bytes. Site URLs never become local filenames.
+/// Only the manifest uses JSON. The worker appends the documents and assets in manifest order as
+/// length-prefixed bytes. Site URLs never become local filenames.
 record PreviewSnapshot(
-    List<String> routes,
+    Map<String, List<String>> stylesheets,
     List<Resource> assets,
     Map<String, Map<String, String>> headers,
     Map<String, String> siteHeaders,
-    Map<String, String> redirects) {
+    Map<String, String> redirects,
+    List<Diagnostic> warnings) {
 
   private record Resource(String path, String type) {}
 
@@ -36,15 +38,15 @@ record PreviewSnapshot(
             .toList();
     var manifest =
         new PreviewSnapshot(
-            List.copyOf(site.pages().keySet()),
+            site.stylesheets(),
             resources,
             site.headers(),
             site.siteHeaders(),
-            site.redirects());
+            site.redirects(),
+            site.warnings());
     try (var out =
         new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
       write(out, Catalog.JSON.toJson(manifest).getBytes(UTF_8));
-      write(out, site.css().getBytes(UTF_8));
       for (var html : site.pages().values()) {
         write(out, html.getBytes(UTF_8));
       }
@@ -65,9 +67,8 @@ record PreviewSnapshot(
   static CompiledSite read(Path source) throws IOException {
     try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
       var manifest = Catalog.JSON.fromJson(new String(read(in), UTF_8), PreviewSnapshot.class);
-      var css = new String(read(in), UTF_8);
       var pages = new LinkedHashMap<String, String>();
-      for (var route : manifest.routes()) {
+      for (var route : manifest.stylesheets().keySet()) {
         pages.put(route, new String(read(in), UTF_8));
       }
       var assets = new LinkedHashMap<String, Asset>();
@@ -77,11 +78,12 @@ record PreviewSnapshot(
       }
       return new CompiledSite(
           pages,
-          css,
+          new LinkedHashMap<>(manifest.stylesheets()),
           assets,
           manifest.headers(),
           new LinkedHashMap<>(manifest.siteHeaders()),
-          manifest.redirects());
+          manifest.redirects(),
+          manifest.warnings());
     }
   }
 

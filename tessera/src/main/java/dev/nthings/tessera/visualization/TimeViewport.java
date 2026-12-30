@@ -1,8 +1,8 @@
 package dev.nthings.tessera.visualization;
 
-/// A fixed overview and its visible detail. Navigation never changes the source data. Pan in source
-/// units, zoom around a position on the visible axis, brush in overview time. A step greater than
-/// one keeps the endpoints on the reporting grid, including across gaps.
+/// A fixed overview and its visible detail. Navigation never changes the source data. Pan by bucket
+/// count or elapsed time, zoom around a position on the visible axis, brush in overview time. A
+/// step greater than one keeps the endpoints on the reporting grid, including across gaps.
 public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
   public TimeViewport {
     if (window.start() < domain.start() || window.end() > domain.end()) {
@@ -38,11 +38,38 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     return bounded - remainder + (remainder >= step - remainder ? step : 0);
   }
 
-  /// Slide the window up to either boundary without shrinking it.
-  public TimeViewport pan(long delta) {
-    long shift = Math.clamp(delta, domain.start() - window.start(), domain.end() - window.end());
-    long start = snap(window.start() + shift);
-    return new TimeViewport(domain, new TimeWindow(start, start + window.duration()), step);
+  /// Slide by a whole number of reporting buckets without shrinking the range at either end.
+  public TimeViewport panBuckets(long buckets) {
+    long shift =
+        Math.clamp(
+                buckets,
+                (domain.start() - window.start()) / step,
+                (domain.end() - window.end()) / step)
+            * step;
+    return shift == 0
+        ? this
+        : new TimeViewport(
+            domain, new TimeWindow(window.start() + shift, window.end() + shift), step);
+  }
+
+  /// Slide by a signed duration in timestamp units. Round half steps away from zero so opposite
+  /// movements cancel away from the boundaries. Bound first so even Long.MIN_VALUE has a magnitude.
+  public TimeViewport panTime(long delta) {
+    long distance = Math.clamp(delta, -domain.duration(), domain.duration());
+    long magnitude = Math.abs(distance);
+    long remainder = magnitude % step;
+    long buckets = magnitude / step + (remainder >= step - remainder ? 1 : 0);
+    return panBuckets(distance < 0 ? -buckets : buckets);
+  }
+
+  /// Center a preset on a report time. Count both endpoints and any gaps on the grid. A preset
+  /// larger than the overview shows the full domain, even when the requested duration would
+  /// overflow in the source units.
+  public TimeViewport centeredBuckets(long time, long buckets) {
+    if (buckets < 2) {
+      throw new IllegalArgumentException("Choose at least two buckets for a time range");
+    }
+    return centeredOnGrid(time, Math.min(buckets - 1, domain.duration() / step));
   }
 
   /// Show a duration around an absolute time. Clamp the window as a whole, preserving its length at
@@ -52,7 +79,13 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
       throw new IllegalArgumentException("Choose a positive visible duration");
     }
     long end = snap(domain.start() + Math.min(duration, domain.duration()));
-    return place(Math.max(step, end - domain.start()), snap(time), .5);
+    return centeredOnGrid(time, Math.max(1, (end - domain.start()) / step));
+  }
+
+  private TimeViewport centeredOnGrid(long time, long intervals) {
+    // On a half-step tie snap picks the later report. Put the extra interval before it
+    // so centering on the same midpoint cannot advance the range by a report.
+    return place(intervals * step, snap(time), Math.ceilDiv(intervals, 2) * step);
   }
 
   /// A factor of two halves the visible duration. The anchor stays put up to rounding and boundary
@@ -67,14 +100,14 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     }
     long intervals = window.duration() / step;
     long length = step * Math.clamp(Math.round(intervals / factor), 1, domain.duration() / step);
-    return length == window.duration() ? this : place(length, window.timeAt(anchor), anchor);
+    return length == window.duration()
+        ? this
+        : place(length, window.timeAt(anchor), Math.min(length, Math.round(length * anchor)));
   }
 
-  private TimeViewport place(long length, long time, double anchor) {
+  private TimeViewport place(long length, long time, long before) {
     long pivot = time - domain.start();
-    long offset =
-        Math.clamp(
-            pivot - Math.min(length, Math.round(length * anchor)), 0, domain.duration() - length);
+    long offset = Math.clamp(pivot - before, 0, domain.duration() - length);
     long start = snap(domain.start() + offset);
     return new TimeViewport(domain, new TimeWindow(start, start + length), step);
   }

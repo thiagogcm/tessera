@@ -43,7 +43,7 @@ tessera api '*.scopeStyles'
 tessera diagnose '[image-dimensions] page "Gallery" > <img>'
 ```
 
-Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns public constructors, factory signatures and member names. Task matches give a summary and suggested source and check commands. Ties list the alternatives. Use `tessera examples show NAME` to read the complete source. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. Task phrases use ranked keywords. See the [example guide](../examples/README.md) for more tasks.
+Use `tessera api Item` to see possible owners. Choose the owner you imported, then ask for `Dropdown.Item` or `SearchPalette.Item`. A type returns public constructors, factory signatures and member names. Task matches give a summary and suggested source and check commands. Ties list the alternatives. Use `tessera examples show NAME` to read the complete source. Append `.*` for signatures. Follow `--offset` for the next page. Queries are case-sensitive for Java names. The offline index uses javac to match calls and method references to their declarations. A member query such as `TimeSeries.align` puts examples using that member ahead of examples using its type. Task phrases use ranked keywords. Try `tessera api "inspect keyboard focus"` for a runnable inspection command. See the [example guide](../examples/README.md) for more tasks.
 
 Use `tessera --help` or help on a subcommand. The ZIP includes a generated [command reference](#agent-use) and four static scripts in `completions/`. Review the script before installing it. To print a fresh copy from the same Aesh command definitions, run `tessera completion bash` with the desired shell name (`bash`, `zsh`, `fish` or `pwsh`).
 
@@ -71,7 +71,7 @@ Use `tessera examples show rejected` for a guide to common type errors. A JVM ch
 
 Run `tessera guide` to publish the bundled two-page [guide](getting-started.md) without Maven or a network connection. The output defaults to `target/guide` under the working directory.
 
-Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. Relative output paths resolve against that root, even when invoking the command from elsewhere.
+Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. With `--sources` it is `target/inspection/site`. Relative output paths resolve against that root, even when invoking the command from elsewhere.
 
 ```sh
 tessera guide --output "my guide"
@@ -197,6 +197,10 @@ order, so omit it to test whether a reader can tab to the control.
 
 Repeat `--press` in order using Playwright key names. `data.viewports[].steps`
 records the starting focus with a null key followed by one entry per keystroke.
+Each step includes the observed local URL, including any fragment. Fragment links keep
+the same document. A full navigation or reload stops the sequence with
+`keyboard.navigation` so a destination can never inherit the original route’s styles.
+For a local destination, use the suggested inspection to start there without replaying the keys.
 A null `focus` means no page control held focus. Read `accessibility.tree` for the
 focused control's label and role. The trace includes one level of children. Use an
 explicit accessibility snapshot for the full tree. `focus` also reports modal containment, slider
@@ -226,10 +230,14 @@ For example, measure the tab strip and its controls at two widths.
 tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=tab]' --width 390 --width 1440
 ```
 
+`data.stylesheets` lists the generated stylesheet URLs in cascade order for the inspected route.
 Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
 `boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
 include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
-Each box includes its own `data-src` location when available. Nodes created at runtime may have none.
+Each box includes a structured `origin` when available. The first
+few boxes provide unique selectors for a follow-up inspection. A shared follow-up
+requires a unique ID or label with matching origin evidence across all widths.
+For positional selectors or changing subjects, each command measures one viewport.
 Element overflow is the excess of scroll size over client size on each axis. A scrollable table
 can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
 Property inspection, hover and focus require exactly one match.
@@ -251,6 +259,34 @@ The individual measurements and Java locations identify which panels differ.
 
 Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
 
+### Follow a measurement to Java
+
+On a trusted Web Image project configured for [source tracing](diagnostics.md#trace-live-web-images), start with a fresh build. The first command builds a development image and waits for the interactive SVG. The second uses the same assets to inspect the active width rule.
+
+```sh
+tessera --json inspect /monitor/ --target web --width 390 \
+  --ready 'svg[aria-label="Requests per second"][role=slider]' \
+  --layout --selector 'svg[aria-label="Response time"], svg[aria-label="Requests per second"]'
+
+tessera --json inspect /monitor/ --target web --reuse --width 390 \
+  --ready 'svg[aria-label="Requests per second"][role=slider]' \
+  --selector 'svg[aria-label="Requests per second"]' --property inline-size
+```
+
+Read `origin` on a layout box, a CSS node, an accessibility report or a keyboard step’s `accessibility` report. Each site names the binary Java type, member, source file and line. The CLI adds `path` when it finds a unique package-qualified source in the project's Maven source roots.
+
+| Question | Evidence |
+| --- | --- |
+| Which plot did I select? | `application` points to the chart definition. `renderer` identifies the shared SVG helper. |
+| Which height did the application request? | `dimensions` points to the plot constructor. Check `block-size` for CSS overrides. |
+| Where does this copy appear? | `placement` identifies the call using it. `caller` and `placementCaller` distinguish calls through shared methods. |
+| Why does the plot fill its column? | A matching `inline-size` rule can show `100%` and its `writer`. Compare the parent and nearest grid or flex ancestor in `sizeContext`. |
+| What if the page lacks source metadata? | An `unknown` status can include a tracked ancestor under `context`. This leaves the element's creator unresolved. |
+
+Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. These commands reuse the prepared project. After editing Java, rerun the original command without `--reuse`.
+
+Fresh `serve`, `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. The showcase stores instrumented images and its development publication under `tessera-browser-showcase/target/inspection`. Use the same property to read the matching images from your site project. The CLI keeps separate runtime classpaths. A release reads only release assets. Keep development output local. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
+
 ## Agent use
 
 ```sh
@@ -271,6 +307,12 @@ Put `--json` before the command. For finite commands, read a single UTF-8 JSON d
 | 4 | A requested check or project operation failed |
 
 The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
+
+Compilation results include a top-level `diagnostics` array in JSON. Each issue has a `severity` (`WARNING` or `ERROR`), `rule`, `message`, `fix`, `location` and optional `firstOccurrence`.
+A warning-only build publishes the site and exits with 0. A rejected build exits with 4, includes both severities and leaves the last published site intact. The preview's ready and reload events also carry compilation diagnostics.
+
+Run `tessera --json diagnose heading-level-skip` to look up `data.editorialRule`.
+A non-null value names a rule a project can [configure for a specific content origin](diagnostics.md#warn-on-imported-content). Configure the project's `Compiler` in Java so the CLI, preview and application use the same policy.
 
 ## Maintain the catalog
 

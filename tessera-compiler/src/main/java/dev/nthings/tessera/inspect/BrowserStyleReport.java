@@ -1,5 +1,6 @@
 package dev.nthings.tessera.inspect;
 
+import dev.nthings.tessera.diagnostic.SourceLocation.Site;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import java.util.HashSet;
 import java.util.List;
@@ -17,14 +18,27 @@ public record BrowserStyleReport(
 
   /// The first node is the target. Subsequent nodes are ancestors in order of increasing distance.
   public record Node(
-      String element, @Nullable String source, String computed, List<Match> matches) {
+      String element,
+      BrowserSource origin,
+      String computed,
+      @Nullable SizeContext sizeContext,
+      List<Match> matches) {
     public Node {
       matches = List.copyOf(matches);
     }
   }
 
+  /// Computed geometry of the parent and nearest grid or flex ancestor for a size query. These are
+  /// layout clues, not proof that an ancestor imposed a constraint.
+  public record SizeContext(String display, String inlineSize, String blockSize, String columns) {}
+
   /// One matched declaration. The first match on each node ranks highest on that node.
-  public record Match(List<String> path, @Nullable String key, String value, String priority) {
+  public record Match(
+      List<String> path,
+      @Nullable String key,
+      String value,
+      String priority,
+      @Nullable Site writer) {
     public Match {
       path = List.copyOf(path);
     }
@@ -60,11 +74,25 @@ public record BrowserStyleReport(
 
   private static Node node(Object value) {
     var map = fields(value);
+    var origin = BrowserSource.from(map.get("origin"));
     return new Node(
         string(map, "element"),
-        (String) map.get("source"),
+        origin,
         string(map, "computed"),
+        size(map.get("sizeContext")),
         list(map, "matches").stream().map(BrowserStyleReport::match).toList());
+  }
+
+  private static @Nullable SizeContext size(@Nullable Object value) {
+    if (value == null) {
+      return null;
+    }
+    var map = fields(value);
+    return new SizeContext(
+        string(map, "display"),
+        string(map, "inlineSize"),
+        string(map, "blockSize"),
+        string(map, "columns"));
   }
 
   private static Match match(Object value) {
@@ -73,7 +101,8 @@ public record BrowserStyleReport(
         strings(map, "path"),
         (String) map.get("key"),
         string(map, "value"),
-        string(map, "priority"));
+        string(map, "priority"),
+        BrowserSource.site(map.get("writer")));
   }
 
   private static Map<?, ?> fields(Object value) {
@@ -109,17 +138,33 @@ public record BrowserStyleReport(
     warnings.forEach(warning -> out.append("Warning: ").append(warning).append('\n'));
     for (int i = 0; i < nodes.size(); i++) {
       var node = nodes.get(i);
-      if (i > 0 && node.matches().isEmpty()) {
+      if (i > 0 && node.matches().isEmpty() && node.sizeContext() == null) {
         continue;
       }
       out.append(i == 0 ? "Target " : "Ancestor +" + i + " ").append(node.element());
-      if (node.source() != null) {
-        out.append(" at ").append(node.source());
+      var location = node.origin().location();
+      if (location != null) {
+        out.append(" at ").append(location);
       }
       if (i > 0) {
         out.append(" (computed ").append(node.computed()).append(')');
       }
       out.append('\n');
+      var size = node.sizeContext();
+      if (size != null) {
+        out.append("  Layout context  ")
+            .append(size.display())
+            .append("  ")
+            .append(size.inlineSize())
+            .append(" inline × ")
+            .append(size.blockSize())
+            .append(" block");
+        if (!size.columns().equals("none")) {
+          out.append("  columns ").append(size.columns());
+        }
+        out.append('\n');
+      }
+      out.append(node.origin().toText());
       if (node.matches().isEmpty()) {
         out.append("  No direct author match.\n");
       }
@@ -130,6 +175,7 @@ public record BrowserStyleReport(
           out.append(" !").append(match.priority());
         }
         out.append("  ").append(String.join(" / ", match.path())).append('\n');
+        BrowserSource.append(out, "Declaration", match.writer());
       }
     }
     if (!tokens.isEmpty()) {
@@ -176,6 +222,6 @@ public record BrowserStyleReport(
         authored.forProperty(property).blocks().stream()
             .filter(block -> keys.contains(block.key()))
             .toList();
-    return new StyleReport(authored.layerOrder(), blocks);
+    return new StyleReport(authored.layerOrder(), blocks, authored.warnings());
   }
 }

@@ -24,8 +24,8 @@ import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
 import dev.nthings.tessera.visualization.PlotFrame;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.TimeHeatmap;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.List;
 import java.util.Optional;
@@ -71,8 +71,8 @@ final class ServiceDistribution {
   private final TagElement heading;
   private final TagElement key;
 
-  ServiceDistribution(TimeSeries<Report> reports, ServiceTimeline timeline) {
-    heat = new TimeHeatmap(reports.map(Report::latency).regular(1), WIDTH, 192, BANDS);
+  ServiceDistribution(RegularSeries<Report> reports, ServiceTimeline timeline) {
+    heat = new TimeHeatmap(reports.map(Report::latency), WIDTH, 192, BANDS);
     frame = heat.frame(heat.window().ticks(4, ServiceFeed::clock), heat.ticks());
     surface =
         frame

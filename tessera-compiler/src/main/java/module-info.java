@@ -2,6 +2,7 @@ module dev.nthings.tessera.compiler {
   requires transitive dev.nthings.tessera;
   requires static transitive com.google.errorprone.annotations;
   requires static transitive org.jspecify;
+  requires static java.desktop;
   requires jdk.httpserver;
   requires owasp.encoder;
 

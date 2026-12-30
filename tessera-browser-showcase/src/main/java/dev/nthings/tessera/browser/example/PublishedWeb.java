@@ -41,11 +41,12 @@ import java.util.List;
 /// Publishes the showcase with the public document API: the home and guide pages, plus one page per
 /// feature that mounts only that feature's views from the two Web Image entries the build produces,
 /// and the greeting, bytes and sound the services view requests. The browser suite serves exactly
-/// these files, and [#embedded(Path)], one page that needs no other file.
+/// these files, and [#embedded(Path, boolean)], one page that needs no other file.
 public final class PublishedWeb implements SiteProject {
   @Override
   public SiteDefinition definition() {
-    return definition(Path.of("tessera-browser-showcase", "target"));
+    var build = Path.of("tessera-browser-showcase", "target");
+    return definition(Boolean.getBoolean("tessera.sources") ? build.resolve("inspection") : build);
   }
 
   @Override
@@ -59,13 +60,15 @@ public final class PublishedWeb implements SiteProject {
 
   public static void main(String[] args) {
     var build = Path.of(args[0]);
-    SiteWriter.writeToDirectory(compile(build, "/assets/demo"), build.resolve("published-web"));
+    SiteWriter.writeToDirectory(
+        compile(build, "/assets/demo", Boolean.parseBoolean(args[1])),
+        build.resolve("published-web"));
   }
 
   /// Compiles the site from the entries built in `build`, publishing bundle files under
   /// `assetBase`.
-  public static CompiledSite compile(Path build, String assetBase) {
-    return compiler(assetBase).compile(definition(build));
+  public static CompiledSite compile(Path build, String assetBase, boolean sources) {
+    return compiler(assetBase).withSources(sources).compile(definition(build));
   }
 
   private static SiteDefinition definition(Path build) {
@@ -92,6 +95,8 @@ public final class PublishedWeb implements SiteProject {
             page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
+            page("/tables", "Service health", mount("tables", demo, TableDemo.fallback())),
+            page("/tables/static", "Service health", TableDemo.fallback()),
             page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
             page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
             page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
@@ -166,7 +171,7 @@ public final class PublishedWeb implements SiteProject {
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that
   /// imports a vendored module. It works without a server, such as in a sandboxed frame.
-  public static CompiledPage embedded(Path build) {
+  public static CompiledPage embedded(Path build, boolean sources) {
     var greeting = ScriptModule.of("greeting", "export const greeting = 'Loaded from the page';");
     var script =
         PageScript.of(
@@ -185,7 +190,9 @@ public final class PublishedWeb implements SiteProject {
                   mount("compose", image(build, "tessera-demo"), p("Loading.")),
                   mount("counter", image(build, "tessera-second"), p("Loading.")));
         };
-    return Compiler.forPage().compile(PageDocument.of("Embedded application", body));
+    return Compiler.forPage()
+        .withSources(sources)
+        .compile(PageDocument.of("Embedded application", body));
   }
 
   /// The Web Image the build wrote to `build` as `name`.

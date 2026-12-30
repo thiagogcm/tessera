@@ -1,5 +1,6 @@
 package dev.nthings.tessera.markdown;
 
+import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import org.commonmark.ext.front.matter.YamlFrontMatterBlock;
 import org.commonmark.ext.front.matter.YamlFrontMatterRawContent;
 import org.commonmark.node.Node;
+import org.jspecify.annotations.Nullable;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.exceptions.MarkedYamlEngineException;
@@ -67,7 +69,7 @@ public final class FrontMatter {
   }
 
   /// The front matter of `document`, reporting invalid YAML at its position in the source `name`.
-  static FrontMatter of(Node document, String name) {
+  static FrontMatter of(Node document, String name, @Nullable ContentOrigin origin) {
     var block = document.getFirstChild();
     if (!(block instanceof YamlFrontMatterBlock)) {
       return NONE;
@@ -90,12 +92,17 @@ public final class FrontMatter {
         }
       }
       throw new MarkdownParseException(
-          new Diagnostic(
+          Diagnostic.error(
               "markdown-front-matter",
               Objects.requireNonNullElse(message, "Invalid YAML front matter"),
               "Use a YAML mapping with unique keys between the separators.",
               new Location(
-                  null, null, List.of(), "", null, SourceLocation.diagnostic(name, line, column)),
+                  null,
+                  null,
+                  List.of(),
+                  "",
+                  null,
+                  new SourceLocation(name, line, column, null, origin)),
               null),
           error);
     }

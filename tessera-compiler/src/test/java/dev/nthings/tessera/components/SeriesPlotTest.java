@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Test;
 class SeriesPlotTest {
   @Test
   void aRetainedSelectionReadsCorrectionsAndDoesNotStickToAnEdgeAfterEviction() {
-    var data = new RollingSeries<Integer>(3, Integer::sum);
+    var data = new RollingSeries<Integer>(3, 1, Integer::sum);
     data.add(1, 4);
-    var pin = data.snapshot(1).at(1);
+    var pin = data.at(1);
     data.add(1, 3);
     data.add(2, 11);
     var count =
@@ -43,7 +43,7 @@ class SeriesPlotTest {
 
   @Test
   void pickingUsesProjectedMidpointsEvenAcrossMissingReports() {
-    var data = new RollingSeries<Integer>(5, Integer::sum);
+    var data = new RollingSeries<Integer>(5, 1, Integer::sum);
     data.add(0, 1);
     data.add(1, 3);
     data.add(4, 2);
@@ -62,7 +62,7 @@ class SeriesPlotTest {
   @Test
   void theFrameUsesTheSameProjectedTicksAsItsSurfaceAndSelection() {
     long end = Long.MAX_VALUE;
-    var data = new RollingSeries<Integer>(4, Integer::sum);
+    var data = new RollingSeries<Integer>(4, 1, Integer::sum);
     data.add(end - 1, 3);
     var plot = new SeriesPlot<>(data.snapshot(end), new LinearScale(0, 4), 120, 40);
     assertThat(plot.timeAt(80)).isEqualTo(end - 1);
@@ -106,7 +106,7 @@ class SeriesPlotTest {
 
   @Test
   void comparisonReadsEachPeriodIndependentlyAtTheCursor() {
-    var data = new RollingSeries<Integer>(6, Integer::sum);
+    var data = new RollingSeries<Integer>(6, 1, Integer::sum);
     data.add(10, 3);
     data.add(12, 0);
     data.add(13, 7);
@@ -115,16 +115,16 @@ class SeriesPlotTest {
     var current = history.slice(new TimeWindow(13, 15));
     var plot = new SeriesPlot<>(current, new LinearScale(0, 10), 120, 60);
     var metric = new SeriesMetric<Integer>(n -> n, n -> "" + (int) n);
-    var earlier = history.regular(1).previous(current.window()).orElseThrow();
+    var earlier = history.previous(current.window()).orElseThrow();
     var chart =
         plot.chart("Calls", CssColor.srgb(0xcccccc), List.of(), List.of())
             .line(metric.as("Now", CssColor.srgb(0x115544)))
             .line(metric.as("Before", CssColor.srgb(0x442211)).against(earlier));
-    var both = current.at(13);
+    var both = current.series().at(13);
     var report = renderMain(chart.legend(both), chart.layout(both));
     assertThat(report.element("main").text()).contains("Now 7", "Before 3");
     assertThat(report.element("main").select("svg ~ span")).hasSize(2);
-    var gap = current.at(14);
+    var gap = current.series().at(14);
     var partial = renderMain(chart.legend(gap), chart.layout(gap));
     assertThat(partial.element("main").text()).contains("Now 5").endsWith("Before");
     assertThat(partial.element("main").select("svg ~ span")).hasSize(1);
@@ -132,7 +132,7 @@ class SeriesPlotTest {
 
   @Test
   void panningClipsASpanAndRemovesAPointAfterItLeavesThePlot() {
-    var history = new RollingSeries<Integer>(12, Integer::sum).snapshot(21);
+    var history = new RollingSeries<Integer>(12, 1, Integer::sum).snapshot(21);
     var spike = new Interval<>("alert", 10, 17, "Slow requests");
     var change = new Interval<>("release", 13, 13, "Rollout");
     var before =

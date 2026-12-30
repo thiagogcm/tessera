@@ -37,6 +37,7 @@ final class Lookup {
           query,
           offset,
           "owners",
+          List.of(),
           "",
           "",
           types.stream()
@@ -96,13 +97,10 @@ final class Lookup {
       symbol.members().stream()
           .filter(name -> !name.equals(simple) && !symbol.factories().contains(name))
           .forEach(entries::add);
-      return page(query, offset, "members", symbol.name(), symbol.module(), entries);
+      return page(query, offset, "members", List.of(), symbol.name(), symbol.module(), entries);
     }
-    var items =
-        symbol.signatures().stream()
-            .filter(s -> match.test(s.member()))
-            .map(Signature::declaration)
-            .toList();
+    var signatures = symbol.signatures().stream().filter(s -> match.test(s.member())).toList();
+    var items = signatures.stream().map(Signature::declaration).toList();
     if (items.isEmpty()) {
       var task = Example.search(query);
       if (task.isPresent()) {
@@ -117,7 +115,8 @@ final class Lookup {
           "No accessible member " + query,
           List.of(Reply.command("api", symbol.name() + suggestion)));
     }
-    return page(query, offset, "signatures", symbol.name(), symbol.module(), items);
+    var direct = signatures.stream().flatMap(s -> s.examples().stream()).distinct().toList();
+    return page(query, offset, "signatures", direct, symbol.name(), symbol.module(), items);
   }
 
   private static Predicate<String> matching(String pattern) {
@@ -135,7 +134,13 @@ final class Lookup {
   }
 
   private static Reply page(
-      String query, int offset, String kind, String owner, String module, List<String> all) {
+      String query,
+      int offset,
+      String kind,
+      List<String> direct,
+      String owner,
+      String module,
+      List<String> all) {
     if (all.isEmpty() && kind.equals("owners")) {
       return Reply.fail(
           3, "api.memberNotFound", "No accessible member " + query, List.of(Reply.command("api")));
@@ -147,7 +152,11 @@ final class Lookup {
     var items = all.subList(offset, limit);
     var header = owner.isEmpty() ? "" : "import " + owner + ";\nrequires " + module + ";\n";
     var tasks =
-        Example.summaries().stream().filter(t -> t.types().contains(owner)).limit(3).toList();
+        Example.summaries().stream()
+            .filter(t -> t.types().contains(owner) || direct.contains(t.name()))
+            .sorted(java.util.Comparator.comparing(t -> !direct.contains(t.name())))
+            .limit(3)
+            .toList();
     String guidance = tasks.size() == 1 ? tasks.getFirst().guidance() : "";
     var reply =
         Reply.ok(

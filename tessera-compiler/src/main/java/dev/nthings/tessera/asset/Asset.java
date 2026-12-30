@@ -2,6 +2,8 @@ package dev.nthings.tessera.asset;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +50,16 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
       return of(path, Files.readAllBytes(source));
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot read asset " + source, e);
+    }
+  }
+
+  /// The encoded, root-relative URL to use in HTML and CSS. For example the file path "/photos/100%
+  /// sun.jpg" becomes "/photos/100%25%20sun.jpg".
+  public String url() {
+    try {
+      return new URI(null, null, path.value(), null).toASCIIString();
+    } catch (URISyntaxException failure) {
+      throw new IllegalArgumentException("Invalid asset path: " + path, failure);
     }
   }
 

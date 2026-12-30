@@ -5,7 +5,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Task                                                            | Source                                   | Check                         |
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
 | Publish the two-page guide with a theme and search             | [Guide](static/example/Guide.java)       | `tessera examples check guide`    |
-| Link two pages and compile their routes together                | [Site](static/example/Site.java)         | `tessera examples check site`     |
+| Link two pages and optionally self-host font subsets                | [Site](static/example/Site.java)         | `tessera examples check site`     |
 | Label a select and report a server validation error             | [Form](static/example/Form.java)         | `tessera examples check form`     |
 | Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `tessera examples check outline`  |
 | Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `tessera examples check rail`     |
@@ -17,12 +17,16 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |
 | Copy and wrap annotated code                                    | [Listing](static/example/Listing.java)   | `tessera examples check listing`  |
+| Generate responsive image files and preload a hero             | [Images](static/example/Images.java)      | `tessera examples check images`   |
 | Keep an image subject in view at two crop ratios                | [Crop](static/example/Crop.java)         | `tessera examples check crop`     |
 | See which edits affect a wrapped host                           | [Capture](static/example/Capture.java)   | `tessera examples check capture`  |
+| Sort records and style a cell from its value                  | [Columns](static/example/Columns.java)     | `tessera examples check columns`   |
 | Distinguish zero requests from a missing report in a table     | [Samples](static/example/Samples.java)     | `tessera examples check samples`   |
 | Draw overlapping build tasks on one time scale                 | [Waterfall](static/example/Waterfall.java) | `tessera examples check waterfall` |
 | Compare equal periods and annotate a chart                  | [Comparison](static/example/Comparison.java) | `tessera examples check comparison` |
 | Cross-filter checkouts by service, result and duration        | [Checkouts](static/example/Checkouts.java) | `tessera examples check checkouts` |
+| Sort a live report with pointer or keyboard                    | [Sorting](live/example/Sorting.java)     | `tessera examples check sorting`   |
+| Bind native filter menus and count available alternatives      | [Filters](live/example/Filters.java)     | `tessera examples check filters`   |
 | Pause a live series, brush a range and inspect its heatmap     | [Monitor](live/example/Monitor.java)     | `tessera examples check monitor`   |
 | Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `tessera examples check brush`     |
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `tessera examples check metric`   |
@@ -60,7 +64,7 @@ Run `tessera diagnose` to list diagnostic codes. Use `tessera diagnose image-dim
 | Java rejects a parent, part owner or event handler | `tessera examples show rejected` | Each rejected call, a valid replacement and a lookup command                               |
 | Tessera reports `empty-content-tabs`               | `tessera diagnose empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
 | A fetched search link ignores a result slot        | `tessera api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
-| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `PageTree.of` and the declaration history from `explainStyles` with the computed value    |
+| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `compiler.explainTree` and the declaration history from `explainStyles` with the computed value    |
 
 For the last check, open the generated `inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
 

@@ -4,7 +4,6 @@ import dev.nthings.tessera.cli.ProjectCommands.Declarations;
 import dev.nthings.tessera.cli.ProjectCommands.Publish;
 import dev.nthings.tessera.cli.ProjectCommands.Request;
 import dev.nthings.tessera.cli.ProjectCommands.Tree;
-import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -76,8 +75,9 @@ public final class ProjectWorker {
       try {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
-        var track = !(request instanceof Publish publish) || publish.sources();
-        return SourceTracking.run(track, () -> inspect(project, request));
+        boolean track =
+            request.preview() || request instanceof Tree || request instanceof Declarations;
+        return SourceTracking.run(track, () -> inspect(project, request, target));
       } catch (MissingRoute missing) {
         return Reply.fail(
             3,
@@ -86,13 +86,14 @@ public final class ProjectWorker {
             List.of(ProjectRun.routes(Path.of("").toAbsolutePath(), target)));
       } catch (CompilationException failure) {
         return Reply.fail(
-            4,
-            "site.invalid",
-            failure.getMessage(),
-            failure.diagnostics().stream()
-                .map(d -> Reply.command("diagnose", d.rule()))
-                .distinct()
-                .toList());
+                4,
+                "site.invalid",
+                failure.getMessage(),
+                failure.diagnostics().stream()
+                    .map(d -> Reply.command("diagnose", d.rule()))
+                    .distinct()
+                    .toList())
+            .withDiagnostics(failure.diagnostics());
       }
     }
 
@@ -108,16 +109,17 @@ public final class ProjectWorker {
 
     private record Published(String output, int pages, int assets) {}
 
-    private static Reply inspect(SiteProject site, Request request) {
+    private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
         case ProjectCommands.ListRoutes routes -> routes(site);
         case ProjectCommands.Snapshot snapshot ->
             PreviewSnapshot.write(
-                Path.of(snapshot.destination()), site.compiler().compile(site.definition()));
+                Path.of(snapshot.destination()),
+                site.compiler().withSources(snapshot.preview()).compile(site.definition()));
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
-          var result = PageTree.of(page(site, tree.route()));
-          yield Reply.ok(result, result.toText());
+          var result = site.compiler().explainTree(page(site, tree.route()));
+          yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
         }
         case ProjectCommands.Measure measure -> {
           var snapshot =
@@ -125,7 +127,8 @@ public final class ProjectWorker {
                   .inspectSite(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
-              measure, snapshot.documentUri(), snapshot.site(), snapshot.styles());
+                  measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target)
+              .withDiagnostics(snapshot.site().warnings());
         }
         case Declarations styles -> styles(site, styles);
       };
@@ -133,17 +136,24 @@ public final class ProjectWorker {
 
     private static Reply publish(SiteProject site, Publish request) {
       var output = Path.of(request.output()).toAbsolutePath().normalize();
-      var compiled = site.compiler().compile(site.definition());
+      var compiled = site.compiler().withSources(request.sources()).compile(site.definition());
       try {
         SiteWriter.writeToDirectory(compiled, output);
       } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {
-        return Reply.fail(4, "site.publish", failure.getMessage(), List.of());
+        return Reply.fail(4, "site.publish", failure.getMessage(), List.of())
+            .withDiagnostics(compiled.warnings());
       }
       var result =
           new Published(output.toString(), compiled.pages().size(), compiled.assets().size());
       return Reply.ok(
-          result,
-          "Published " + result.pages() + " pages and " + result.assets() + " assets to " + output);
+              result,
+              "Published "
+                  + result.pages()
+                  + " pages and "
+                  + result.assets()
+                  + " assets to "
+                  + output)
+          .withDiagnostics(compiled.warnings());
     }
 
     private static Reply routes(SiteProject site) {
@@ -174,7 +184,7 @@ public final class ProjectWorker {
       if (request.overrides()) {
         styles = styles.overrides();
       }
-      return Reply.ok(styles, styles.toText());
+      return Reply.ok(styles, styles.toText()).withDiagnostics(styles.warnings());
     }
   }
 }

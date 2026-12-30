@@ -37,7 +37,7 @@ void main() {
 }
 ```
 
-This Java 25 program prints a complete HTML document with an embedded stylesheet. Use [Site compilation](docs/sites.md) to share one stylesheet across routes and produce files for a static host.
+This Java 25 program prints a complete HTML document with an embedded stylesheet. Use [Site compilation](docs/sites.md) to share one stylesheet or split CSS by route and publish to a static host.
 
 ## Find an API
 

@@ -38,8 +38,8 @@ public record RenderedPage(CompiledPage compiled, Document dom) {
     return of(Compiler.forPage().compile(document));
   }
 
-  /// The page at `route` of `site`, with the site's shared stylesheet and the route's response
-  /// headers. Its assets are empty: the site publishes them in [CompiledSite#assets()].
+  /// The page at `route` of `site`, with the route's CSS and response headers. Its assets are
+  /// empty: the site publishes them in [CompiledSite#assets()].
   public static RenderedPage of(CompiledSite site, String route) {
     return of(site.page(route));
   }

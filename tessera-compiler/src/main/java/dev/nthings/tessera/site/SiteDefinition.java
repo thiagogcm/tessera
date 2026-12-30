@@ -170,8 +170,8 @@ public final class SiteDefinition {
   }
 
   /// Returns a copy with the self-hosted `fonts`, replacing any earlier fonts. Each file is
-  /// published like an asset, every page's stylesheet declares each face, and a preloaded face
-  /// ([FontFace#withPreload()]) is preloaded by every page.
+  /// published like an asset, every page declares each face, and [FontFace#withPreload] selects a
+  /// single file to preload on every page.
   @CheckReturnValue
   public SiteDefinition withFonts(List<FontFace> fonts) {
     return with(settings -> settings.fonts = List.copyOf(fonts));

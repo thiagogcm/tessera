@@ -449,7 +449,8 @@ public final class SearchBench {
       scope
           .root(s -> s.container(FRAME))
           .select(":scope .bar", s -> s.itemsEnd())
-          .select(":scope .field", s -> s.flexGrow(1).minInlineSize(rem(16)))
+          .select(
+              ":scope .field", s -> s.flexGrow(1).minInlineSize(CssLength.min(rem(16), pct(100))))
           .select(
               ":scope .field p",
               s -> s.block().mb(rem(0.375)).typography(Look.LABEL).textColor(Tokens.TEXT_MUTED))

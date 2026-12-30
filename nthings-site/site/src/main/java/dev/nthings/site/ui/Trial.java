@@ -110,6 +110,13 @@ public record Trial(
               s -> s.hidden())
           .select(":scope button", Actions.PRIMARY)
           .select(
+              ":scope button:disabled",
+              s ->
+                  s.bg(CssColor.transparent())
+                      .borderColor(Tokens.BORDER_SUBTLE)
+                      .textColor(Tokens.TEXT_MUTED)
+                      .cursor(Cursor.NOT_ALLOWED))
+          .select(
               ":scope .line",
               s ->
                   s.absolute()

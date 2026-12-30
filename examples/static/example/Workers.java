@@ -57,6 +57,8 @@ public class Workers {
   }
 
   public static void main(String[] args) {
+    var inline = Compiler.forPage().compile(page());
+    assert inline.assets().isEmpty();
     var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(page());
     page.assets().forEach(asset -> System.out.println(asset.url()));
     assert page.assets().stream().anyMatch(asset -> asset.url().endsWith("/math.js"));

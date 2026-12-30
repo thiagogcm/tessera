@@ -21,6 +21,8 @@ import dev.nthings.tessera.support.RenderedPage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -114,6 +116,29 @@ class WorkerModuleTest {
         .containsExactly("script-module-conflict");
   }
 
+  @Test
+  @DisplayName("adding importers never multiplies the inline binary or publishes unrelated sources")
+  void embedsSharedPayloadOnce() {
+    var binary = new byte[48 * 1024];
+    var sources = new ArrayList<Asset>();
+    sources.add(Asset.of("/data.bin", binary));
+    sources.add(
+        Asset.text("/read.js", "export const path = new URL('data.bin', import.meta.url);"));
+    sources.add(Asset.text("/draft.js", "import 'not-for-publication';"));
+    var entry = new StringBuilder();
+    for (var i = 0; i < 32; i++) {
+      sources.add(Asset.text("/plot" + i + ".js", "import './read.js';"));
+      entry.append("import './plot").append(i).append(".js';");
+    }
+    sources.add(Asset.text("/job.js", entry + "self.onmessage = () => postMessage('done');"));
+    var compiled = Compiler.forPage().compile(page(ScriptModule.of("sum", "/job.js", sources)));
+    assertThat(compiled.assets()).isEmpty();
+    assertThat(compiled.html())
+        .containsOnlyOnce(Base64.getEncoder().encodeToString(binary))
+        .doesNotContain("not-for-publication")
+        .hasSizeLessThan(binary.length * 2);
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -130,7 +155,7 @@ class WorkerModuleTest {
         "import.meta.resolve('./lib.js');",
         "new URL(name, import.meta.url);"
       })
-  @DisplayName("invalid nested worker imports point to their importer even in external output")
+  @DisplayName("invalid nested imports point to the same dependency in both modes")
   void reportsInvalidGraph(String expression) {
     var worker =
         ScriptModule.of(
@@ -140,8 +165,12 @@ class WorkerModuleTest {
                 Asset.text("/job.js", "import './lib/add.js';"),
                 Asset.text("/sum.js", "export const add = (a,b)=>a+b;"),
                 Asset.text("/lib/add.js", "// worker dependency\n" + expression)));
+    var document = page(worker);
     var compiler = Compiler.forPage().withOutputMode(OutputMode.external("/assets"));
-    var error = assertThrows(CompilationException.class, () -> compiler.compile(page(worker)));
+    var error = assertThrows(CompilationException.class, () -> compiler.compile(document));
+    var inline =
+        assertThrows(CompilationException.class, () -> Compiler.forPage().compile(document));
+    assertThat(inline.diagnostics()).isEqualTo(error.diagnostics());
     assertThat(error.diagnostics())
         .singleElement()
         .satisfies(issue -> {

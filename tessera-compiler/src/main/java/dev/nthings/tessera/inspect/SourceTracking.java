@@ -92,13 +92,10 @@ public final class SourceTracking {
         }
         continue;
       }
-      String pkg = type.getPackageName();
-      if (COMPILER_PACKAGES.contains(pkg)) {
-        break;
-      }
       if (LIBRARY.get(type)) {
-        // A preset belongs to the library, not the caller that triggered initialization.
-        if (frame.getMethodName().equals("<clinit>")) {
+        String pkg = type.getPackageName();
+        // Stop at the expansion boundary or the initialization of a library preset.
+        if (COMPILER_PACKAGES.contains(pkg) || frame.getMethodName().equals("<clinit>")) {
           break;
         }
         if (application == null && helper == null && renderer(pkg)) {

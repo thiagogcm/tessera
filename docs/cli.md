@@ -197,6 +197,10 @@ order, so omit it to test whether a reader can tab to the control.
 
 Repeat `--press` in order using Playwright key names. `data.viewports[].steps`
 records the starting focus with a null key followed by one entry per keystroke.
+Each step includes the observed local URL, including any fragment. Fragment links keep
+the same document. A full navigation or reload stops the sequence with
+`keyboard.navigation` so a destination can never inherit the original route’s styles.
+For a local destination, use the suggested inspection to start there without replaying the keys.
 A null `focus` means no page control held focus. Read `accessibility.tree` for the
 focused control's label and role. The trace includes one level of children. Use an
 explicit accessibility snapshot for the full tree. `focus` also reports modal containment, slider
@@ -230,7 +234,9 @@ Each `data.viewports[].report` gives the available `viewportWidth`, document `pa
 `boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
 include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
 Each box includes a structured `origin` when available. The first
-few boxes in a group can also provide unique selectors for a follow-up inspection.
+few boxes provide unique selectors for a follow-up inspection. A shared follow-up
+requires a unique ID or label with matching origin evidence across all widths.
+For positional selectors or changing subjects, each command measures one viewport.
 Element overflow is the excess of scroll size over client size on each axis. A scrollable table
 can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
 Property inspection, hover and focus require exactly one match.

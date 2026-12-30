@@ -10,6 +10,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import java.time.Duration;
+import org.jspecify.annotations.Nullable;
 
 /// A panel with an auto-refresh timer, a slow report request and a cancellable preview, plus a
 /// toolbar root that reopens the panel after it closes. What the panel starts and stops is listed
@@ -20,6 +21,7 @@ final class LifetimeDemo {
   private String host = "lifetime";
   private int ticks;
   private boolean refreshing;
+  private @Nullable BrowserServices activeRefresh;
   private int generation;
   private boolean preview;
 
@@ -70,14 +72,33 @@ final class LifetimeDemo {
                         .id(settings)
                         .ariaLabel("Panel settings")
                         .child(Elements.p().text("Settings for this panel")))
-                .child(Ui.button("Close panel", root::close)),
+                .children(
+                    Ui.button("Copy settings", () -> copySettings(root.services())),
+                    Ui.button("Close panel", root::close)),
             Ui.button("Close", root::close));
   }
 
   private void refresh(BrowserServices effect, int current) {
+    activeRefresh = effect;
     activity.record("auto-refresh " + current + " started");
     effect.interval(Duration.ofSeconds(1), () -> ticks++);
-    effect.onDispose(() -> activity.record("auto-refresh " + current + " stopped"));
+    effect.onDispose(() -> {
+      activeRefresh = null;
+      activity.record("auto-refresh " + current + " stopped");
+    });
+  }
+
+  /// A running timer owns feedback about its settings. Stopping it retires that feedback.
+  private void copySettings(BrowserServices panel) {
+    var timer = activeRefresh;
+    var owner = timer == null ? panel : timer;
+    owner.copyText(
+        "Auto-refresh: " + (timer == null ? "off" : "every second"),
+        () -> {
+          activity.record("settings copied");
+          owner.close(settings);
+        },
+        reason -> activity.record("copy failed: " + reason));
   }
 
   /// The preview request belongs to its effect: removing the effect aborts it.

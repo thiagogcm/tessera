@@ -30,6 +30,7 @@ final class ServicesDemo {
   private final ElementRef end = ElementRef.scoped("end");
   private boolean showDetails;
   private int generation;
+  private String draftText = "Hello services";
   private String status = "idle";
 
   private ServicesDemo() {}
@@ -51,11 +52,11 @@ final class ServicesDemo {
                 .ariaLabel("Browser services")
                 .children(
                     Elements.h2().text("Browser services"),
-                    Elements.p().role(Role.STATUS).text(status),
-                    Elements.input(InputType.TEXT)
-                        .id(draft)
-                        .ariaLabel("Draft")
-                        .attr("value", "Hello services")))
+                    Elements.p().role(Role.STATUS).text(status)))
+        .child(
+            LiveElement.of(Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"))
+                .bindValue(draftText)
+                .onValueChange(value -> draftText = value))
         .children(
             Ui.button("Select first word", () -> services.select(draft, 0, 5)),
             Ui.button(
@@ -69,7 +70,7 @@ final class ServicesDemo {
                 "Copy draft",
                 () ->
                     services.copyText(
-                        "Hello services",
+                        draftText,
                         () -> status = "copied",
                         reason -> status = "not copied: " + reason)),
             LiveElement.of(Elements.button().id(opener).text("Open services dialog"))

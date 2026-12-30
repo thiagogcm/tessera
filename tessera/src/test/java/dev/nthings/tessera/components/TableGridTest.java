@@ -36,7 +36,7 @@ class TableGridTest {
           assertThat(cell.rowSpan()).isEqualTo(3);
           assertThat(cell.columnSpan()).isEqualTo(3);
         });
-    assertThat(grid.groups().getFirst().rows().get(1)).isEmpty();
+    assertThat(grid.groups().getFirst().rows().get(1).cells()).isEmpty();
   }
 
   @ParameterizedTest

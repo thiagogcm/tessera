@@ -21,6 +21,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.support.RenderedPage;
 import java.util.List;
 import org.jsoup.nodes.Element;
@@ -96,6 +97,35 @@ class DataTableTest {
         .containsExactly("2026", "Q1", "Americas", "US", "West");
     assertThat(headerTexts(cell("8"))).containsExactly("2026", "Q1", "Europe", "DE", "Central");
     assertThat(headerTexts(cell("20"))).containsExactly("2026", "Q1", "Total");
+  }
+
+  @Test
+  @DisplayName("logical widths span two header rows and a total is styled on its cell")
+  void sizesLogicalColumnsAndStylesCells() {
+    var grid =
+        TableGrid.of(
+            head(
+                row(columnHeader("Region"), columnHeader("Sales"), LEFT),
+                row(UP, columnHeader("Q1"), columnHeader("Q2"))),
+            body(row(rowHeader("East"), data("12"), data("15"))),
+            foot(
+                row(
+                    rowHeader("Total"),
+                    LEFT,
+                    data("27").withStyles(s -> s.fontWeight(700)).withAlign(NUMERIC))));
+    var table =
+        DataTable.of("Sales", grid)
+            .columnWidths(CssLength.pct(40), CssLength.auto(), CssLength.px(80))
+            .tableLayout(TableLayout.FIXED);
+    var rendered = renderMain(table);
+    var columns = rendered.elements("table > caption + colgroup > col");
+    assertThat(columns).hasSize(3);
+    assertThat(rendered.ruleOf(columns.getFirst())).contains("inline-size:40%");
+    assertThat(rendered.ruleOf(columns.getLast())).contains("inline-size:80px");
+    var total = rendered.element("tfoot td");
+    assertThat(total).hasText("27");
+    assertThat(rendered.ruleOf(total)).contains("font-weight:700");
+    assertThatIllegalArgumentException().isThrownBy(() -> table.columnWidths(CssLength.px(10)));
   }
 
   @Test

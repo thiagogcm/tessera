@@ -528,6 +528,18 @@ public final class Elements {
     return with(caption(), first, rest);
   }
 
+  public static TagElement colgroup() {
+    return new TagElement(HtmlTag.COLGROUP);
+  }
+
+  public static TagElement colgroup(IntoElement first, IntoElement... rest) {
+    return with(colgroup(), first, rest);
+  }
+
+  public static TagElement col() {
+    return new TagElement(HtmlTag.COL);
+  }
+
   public static TagElement thead() {
     return new TagElement(HtmlTag.THEAD);
   }

@@ -71,6 +71,24 @@ Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 - `NUMERIC` aligns values to the inline end with tabular numerals.
 - `START`, `CENTER`, and `END` control standard inline alignment.
 
+Use `withStyles` to style the native cell. The same method works for a header, a
+total or a data value. Specify widths in logical column order, including any slots
+a merged header spans. The browser distributes the space left over to auto columns.
+
+```java
+var total = data("24,000").withAlign(NUMERIC).withStyles(s -> s.fontWeight(700));
+var report = DataTable.of("Orders",
+        TableGrid.of(head(row(columnHeader("Region"), columnHeader("Total"))),
+            body(row(rowHeader("East"), total))))
+    .columnWidths(CssLength.auto(), CssLength.ch(14))
+    .tableLayout(TableLayout.FIXED);
+```
+
+`columnWidths` emits a native `colgroup` after the caption. Automatic table layout
+also considers cell content. Fixed layout uses the declared widths and first row.
+For rows that move in a live table, use `row(...).keyed(id)` with a stable key
+and give the table a `scopeId`.
+
 ## Scroll, stick, and stack on narrow viewports
 
 `DataTable.of(caption, grid)` wraps the table in a labelled, keyboard-scrollable region that scrolls horizontally whenever columns exceed the container width.

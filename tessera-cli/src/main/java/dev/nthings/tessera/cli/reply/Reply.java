@@ -12,7 +12,29 @@ public record Reply(
     @Nullable Object data,
     @Nullable Problem error,
     List<List<String>> next,
-    List<?> diagnostics) {
+    List<?> diagnostics,
+    List<Image> images) {
+  public record Image(String entry, String action, String reason) {}
+
+  /// The Web Image compiler emits one decision per entry, in invocation order.
+  public Reply withImages(List<String> decisions) {
+    if (decisions.isEmpty()) {
+      return this;
+    }
+    var lines = new StringBuilder();
+    var report = new ArrayList<Image>();
+    for (var line : decisions) {
+      var parts = line.split(" ", 3);
+      if (parts.length != 3) {
+        continue;
+      }
+      report.add(new Image(parts[0], parts[1], parts[2]));
+      lines.append("Web Image ").append(line).append('\n');
+    }
+    return new Reply(
+        exit, lines.toString() + text, data, error, next, diagnostics, List.copyOf(report));
+  }
+
   public record Problem(String code, String message, List<List<String>> next) {}
 
   private record Message(
@@ -23,10 +45,11 @@ public record Reply(
       @Nullable Object data,
       @Nullable Problem error,
       List<List<String>> next,
-      List<?> diagnostics) {}
+      List<?> diagnostics,
+      List<Image> images) {}
 
   public static Reply ok(Object data, String text) {
-    return new Reply(0, text, data, null, List.of(), List.of());
+    return new Reply(0, text, data, null, List.of(), List.of(), List.of());
   }
 
   public static Reply text(String text) {
@@ -34,7 +57,8 @@ public record Reply(
   }
 
   public static Reply fail(int exit, String code, String message, List<List<String>> next) {
-    return new Reply(exit, message, null, new Problem(code, message, next), List.of(), List.of());
+    return new Reply(
+        exit, message, null, new Problem(code, message, next), List.of(), List.of(), List.of());
   }
 
   public static Reply usage(String message) {
@@ -50,7 +74,7 @@ public record Reply(
   public Reply then(List<String> argv) {
     var commands = new ArrayList<>(next);
     commands.add(argv);
-    return new Reply(exit, text, data, error, List.copyOf(commands), diagnostics);
+    return new Reply(exit, text, data, error, List.copyOf(commands), diagnostics, images);
   }
 
   /// The command that lists the routes of a project.
@@ -73,7 +97,7 @@ public record Reply(
       issues.forEach(issue -> lines.append('\n').append(issue.format()));
       rendered = lines.toString();
     }
-    return new Reply(exit, rendered, data, error, next, issues);
+    return new Reply(exit, rendered, data, error, next, issues, images);
   }
 
   public Reply explainFailure(String context) {
@@ -81,14 +105,22 @@ public record Reply(
       return this;
     }
     var problem = new Problem(error.code(), context + error.message(), error.next());
-    return new Reply(exit, context + text, data, problem, next, diagnostics);
+    return new Reply(exit, context + text, data, problem, next, diagnostics, images);
   }
 
   public String json() {
     var build = Packaged.BUILD;
     return Packaged.JSON.toJson(
         new Message(
-            1, build.version(), build.revision(), exit == 0, data, error, next, diagnostics));
+            1,
+            build.version(),
+            build.revision(),
+            exit == 0,
+            data,
+            error,
+            next,
+            diagnostics,
+            images));
   }
 
   public String human() {

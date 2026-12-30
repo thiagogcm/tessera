@@ -5,7 +5,6 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
-import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.ForcedColors;
 import com.microsoft.playwright.options.ReducedMotion;
@@ -18,7 +17,6 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -32,11 +30,6 @@ import java.util.Objects;
 /// One local publication, one browser context. Keep plan values, page text and URLs out of
 /// evidence.
 final class BrowserJourney {
-  private record Network(
-      int step, String resource, int status, boolean simulated, boolean failed) {}
-
-  private record Completion(String path, int status) {}
-
   private record Observation(
       int step, String action, Preferences preferences, Object focus, Object measurement) {}
 
@@ -61,23 +54,27 @@ final class BrowserJourney {
       int timeoutMs,
       List<String> actions,
       List<Observation> steps,
-      List<Network> network) {}
+      List<String> resources,
+      List<JourneyNetwork.Observation> network) {}
 
   private final Request.Journey request;
   private final JourneyPlan plan;
   private final PreviewSnapshot.Contents content;
   private final List<List<String>> review;
   private final List<Observation> steps = new ArrayList<>();
-  private final List<Network> network = new ArrayList<>();
-  private final List<Completion> completed = new ArrayList<>();
-  private final List<Step> failures = new ArrayList<>();
+  private final JourneyNetwork network;
   private final Map<String, JourneyCheckpoint> checkpoints = new HashMap<>();
   private String engineVersion = "";
   private int index;
   private String problem = "Could not start the browser or open the local page.";
 
   private BrowserJourney(
-      String target, Request.Journey request, JourneyPlan plan, PreviewSnapshot.Contents content) {
+      String target,
+      Request.Journey request,
+      JourneyPlan plan,
+      PreviewSnapshot.Contents content,
+      JourneyNetwork network) {
+    this.network = network;
     this.request = request;
     this.plan = plan;
     this.content = content;
@@ -112,7 +109,8 @@ final class BrowserJourney {
         plan.timeoutMs(),
         plan.steps().stream().map(s -> s.action().id).toList(),
         steps,
-        network);
+        network.resources(),
+        network.observations());
   }
 
   static Reply run(String target, Request.Journey request) {
@@ -149,7 +147,13 @@ final class BrowserJourney {
           "Choose a route in the prepared publication.",
           List.of(Reply.command("api", "journey")));
     }
-    var journey = new BrowserJourney(target, request, plan, content);
+    var network = new JourneyNetwork(content.site(), address);
+    try {
+      network.validate(plan);
+    } catch (IllegalArgumentException invalid) {
+      return Reply.usage(invalid.getMessage());
+    }
+    var journey = new BrowserJourney(target, request, plan, content, network);
     if (!request.run()) {
       var report = journey.report();
       return Reply.ok(
@@ -157,6 +161,8 @@ final class BrowserJourney {
           report.snapshot().describe()
               + "\nValidated "
               + report.actions()
+              + " resources "
+              + report.resources()
               + ". Review the plan and pass --run to execute.");
     }
     return journey.execute(address.documentUri().toString());
@@ -184,12 +190,12 @@ final class BrowserJourney {
       }
       page.setDefaultTimeout(plan.timeoutMs());
       var origin = server.baseUrl();
-      observeNetwork(page, origin);
+      network.observe(page, origin);
       emulate(page, plan.preferences());
       // Leading failures are armed before navigation, including load-activated images.
       while (index < plan.steps().size() && plan.steps().get(index).action() == Action.FAIL_ONCE) {
         var step = plan.steps().get(index++);
-        failures.add(step);
+        network.arm(step);
         steps.add(new Observation(index, step.action().id, step.preferences(), Map.of(), Map.of()));
       }
       problem = "The starting document did not load.";
@@ -203,6 +209,7 @@ final class BrowserJourney {
             "The "
                 + step.action().id
                 + " action failed or timed out. Check its target and readiness.";
+        network.begin(index);
         var measurement = perform(page, step);
         var focus = page.evaluate("() => (" + STATE + ")(document.activeElement || document.body)");
         steps.add(
@@ -218,7 +225,7 @@ final class BrowserJourney {
           return failure();
         }
       }
-      if (!failures.isEmpty()) {
+      if (network.unusedFailure()) {
         problem = "A simulated failure was never requested.";
         return failure();
       }
@@ -244,7 +251,7 @@ final class BrowserJourney {
             .append(" ")
             .append(step.measurement());
       }
-      for (var resource : network) {
+      for (var resource : report.network()) {
         text.append("\n").append(resource);
       }
       return Reply.ok(ProjectSources.describe(report, content.paths()), text.toString());
@@ -276,51 +283,6 @@ final class BrowserJourney {
         List.of(),
         List.of(),
         List.of());
-  }
-
-  private void observeNetwork(Page page, String origin) {
-    page.route(
-        "**/*",
-        route -> {
-          String url = route.request().url();
-          if (!url.startsWith(origin + "/")) {
-            route.abort();
-            return;
-          }
-          var path = URI.create(url).getRawPath();
-          for (var step : List.copyOf(failures)) {
-            if (path.equals(step.get("path"))) {
-              failures.remove(step);
-              simulated.put(route.request(), step.status());
-              route.fulfill(new Route.FulfillOptions().setStatus(step.status()).setBody(""));
-              return;
-            }
-          }
-          route.resume();
-        });
-    page.onRequestFinished(request -> {
-      var response = request.response();
-      if (response != null) {
-        record(request, response.status(), origin);
-      }
-    });
-    page.onRequestFailed(request -> record(request, 0, origin));
-  }
-
-  // Browsers may reject an integrity-protected response before Playwright sees its headers.
-  private final Map<com.microsoft.playwright.Request, Integer> simulated =
-      new java.util.HashMap<>();
-
-  private void record(com.microsoft.playwright.Request req, int status, String origin) {
-    if (!req.url().startsWith(origin + "/")) {
-      return;
-    }
-    var path = URI.create(req.url()).getRawPath();
-    var injected = simulated.remove(req);
-    var code = injected == null ? status : injected;
-    completed.add(new Completion(path, code));
-    var kind = path.endsWith(".wasm") ? "wasm" : req.resourceType();
-    network.add(new Network(index, kind, code, injected != null, status == 0));
   }
 
   private static void emulate(Page page, Preferences settings) {
@@ -361,13 +323,9 @@ final class BrowserJourney {
           throw new IllegalStateException("Reload failed");
         }
       }
-      case FAIL_ONCE -> failures.add(step);
+      case FAIL_ONCE -> network.arm(step);
       case PREFERENCES -> emulate(page, step.preferences());
-      case WAIT_REQUEST -> {
-        var wanted = new Completion(step.get("path"), step.status());
-        page.waitForCondition(() -> completed.contains(wanted));
-        completed.remove(wanted);
-      }
+      case WAIT_REQUEST -> network.await(page, step);
       default -> {
         var target = unique(page, step.get("selector"));
         switch (step.action()) {

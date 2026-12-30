@@ -14,6 +14,12 @@ class JourneyPlanTest {
   @ValueSource(
       strings = {
         """
+        {"action":"failOnce","resource":"search.image","path":"/private","status":503}
+        """,
+        """
+        {"action":"waitRequest","status":200}
+        """,
+        """
         {"action":"compare","name":"unknown"}
         """,
         """

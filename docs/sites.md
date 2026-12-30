@@ -271,25 +271,40 @@ choose a file that is too small.
 
 ### Self-host fonts
 
-Register each font file as a `FontFace`. The site publishes the file, the stylesheet declares its `@font-face` rule with `font-display: swap`, and a preloaded face gets a `<link rel="preload" as="font">` on every page. Point a font token at the family to use it:
+A `FontFace` describes a single `@font-face` rule. Supply equivalent files in
+browser preference order. Use **separate faces** with the same family for scripts
+or subsets, so the browser loads those files only when their characters appear.
+Tessera publishes the files you supply and declares `font-display: swap`.
 
 ```java
-var withFonts =
-    site.withFonts(
-        FontFace.of("Inter", Asset.file("/fonts/inter.woff2", Path.of("fonts/inter.woff2")))
-            .withWeight(100, 900)
-            .withPreload(),
-        FontFace.of("Inter", Asset.file("/fonts/inter-italic.woff2", Path.of("fonts/inter-italic.woff2")))
-            .withWeight(100, 900)
-            .withItalic());
+var latin = Asset.file("/fonts/latin.woff2", Path.of("fonts/latin.woff2"));
+var fallback = Asset.file("/fonts/latin.woff", Path.of("fonts/latin.woff"));
+var greek = Asset.file("/fonts/greek.woff2", Path.of("fonts/greek.woff2"));
+var withFonts = site.withFonts(
+    FontFace.of("Inter", latin, fallback)
+        .withWeight(100, 900)
+        .withUnicodeRange("U+0-FF", "U+20AC")
+        .withPreload(latin),
+    FontFace.of("Inter", greek)
+        .withWeight(100, 900)
+        .withUnicodeRange("U+370-3FF", "U+1F??"));
 
 var theme = Theme.defaults()
     .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI));
 ```
 
+Each range is a CSS code point, inclusive interval or trailing wildcard up to
+`U+10FFFF`. Omit the restriction for a full font. Ranges describe the coverage
+of files that have already been subset. Tessera infers format hints for WOFF2,
+WOFF, TrueType and OpenType files. Faces and ordinary site assets may share
+a path when their bytes and content type agree.
+
 For a variable font with a width axis, declare the available range with `withStretch(62.5, 125)` and select a width on an element with `fontStretch(87.5)`. Both take finite, nonnegative percentages of normal width. Use the range supported by the font file. The compiler accepts widths below 50% and above 200%.
 
-Preload only the faces the first screen draws with; each preload competes with the page for bandwidth.
+Pass one of the face’s sources to `withPreload(file)` only if it is needed on the
+first screen of **every** page. This publishes a single cross-origin font preload
+per selected file and bypasses the browser’s choice to defer a subset.
+See `tessera examples show site` for an application with an optional font directory.
 
 ## Write links as browser URLs
 

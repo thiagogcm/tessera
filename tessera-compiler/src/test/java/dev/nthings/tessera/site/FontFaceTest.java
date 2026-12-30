@@ -12,6 +12,8 @@ import java.util.List;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("FontFace")
 class FontFaceTest {
@@ -28,19 +30,59 @@ class FontFaceTest {
                     SiteRoute.of("/about", PageDocument.of("About", main().text("About"))))
                 .withFonts(
                     List.of(
-                        FontFace.of("Inter", INTER).withWeight(100, 900).withPreload(),
+                        FontFace.of("Inter", INTER).withWeight(100, 900).withPreload(INTER),
                         FontFace.of("Inter", INTER_ITALIC).withWeight(400).withItalic())));
   }
 
   @Test
-  @DisplayName("the stylesheet declares each face with swap display")
+  @DisplayName("script coverage belongs to each face and file fallback follows author order")
   void declaresFaces() {
-    assertThat(site().css())
-        .startsWith(
-            "@font-face{font-family:\"Inter\";src:url(\"/fonts/inter.woff2\");"
-                + "font-weight:100 900;font-style:normal;font-display:swap}"
-                + "@font-face{font-family:\"Inter\";src:url(\"/fonts/inter-italic.woff2\");"
-                + "font-weight:400;font-style:italic;font-display:swap}");
+    var backup = Asset.of("/fonts/inter.ttf", new byte[] {7, 8});
+    var family = FontFace.of("Inter", INTER, backup).withWeight(100, 900);
+    var compiled =
+        Compiler.forSite()
+            .compile(
+                SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
+                    .withAssets(backup)
+                    .withFonts(
+                        family.withUnicodeRange("u+0-ff", "U+20AC").withPreload(backup),
+                        family.withUnicodeRange("U+4??").withItalic().withPreload(backup)));
+    var css = compiled.css();
+    assertThat(css)
+        .contains(
+            "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/inter.ttf\") format(\"truetype\")")
+        .contains(
+            "font-weight:100 900;font-style:normal;unicode-range:U+0-FF,U+20AC;font-display:swap")
+        .contains("font-style:italic;unicode-range:U+4??;font-display:swap");
+    assertThat(compiled.assets())
+        .containsEntry("/fonts/inter.ttf", backup)
+        .containsEntry("/fonts/inter.woff2", INTER);
+    var links = Jsoup.parse(compiled.page("/").html()).select("link[as=font]");
+    assertThat(links.eachAttr("href")).containsExactly("/fonts/inter.ttf");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "U+110000",
+        "U+FF-0",
+        "U+1-110000",
+        "U+12??FF",
+        "U+2?????",
+        "U+00?????",
+        "U+4??-5FF",
+        "U+",
+        "U+42;src:url(elsewhere)"
+      })
+  void rejectsInvalidRanges(String range) {
+    assertThatThrownBy(() -> FontFace.of("Inter", INTER).withUnicodeRange(range))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejectsUnrelatedPreload() {
+    assertThatThrownBy(() -> FontFace.of("Inter", INTER).withPreload(INTER_ITALIC))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -93,12 +135,12 @@ class FontFaceTest {
   }
 
   @Test
-  @DisplayName("a font file that shares a path with another file is reported")
+  @DisplayName("different font content at one path is rejected")
   void reportsCollisions() {
     var site =
         SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
-            .withAssets(List.of(INTER))
-            .withFonts(List.of(FontFace.of("Inter", INTER)));
+            .withAssets(Asset.of("/fonts/inter.woff2", new byte[] {9}))
+            .withFonts(FontFace.of("Inter", INTER));
 
     assertThat(Diagnostics.rules(() -> Compiler.forSite().compile(site)))
         .contains("file-path-collision");

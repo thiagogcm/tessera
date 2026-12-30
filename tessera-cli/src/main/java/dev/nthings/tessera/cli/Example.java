@@ -126,9 +126,10 @@ record Example(String example, String words, String guidance) {
                   + " SELECTED_TAB."),
           new Example(
               "Site",
-              "site route routes link links pages navigation multipage",
+              "site route routes link links pages navigation multipage self host fonts fontface unicode range subset preload",
               "Give each page a route. Compile the site together so the compiler checks local"
-                  + " links across pages."),
+                  + " links across pages. List equivalent files on one FontFace and use a separate"
+                  + " face with withUnicodeRange for each script subset."),
           new Example(
               "Guide",
               "guide getting started starter publish theme",

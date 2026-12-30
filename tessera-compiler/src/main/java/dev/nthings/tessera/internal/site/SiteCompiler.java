@@ -15,7 +15,6 @@ import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.site.CompiledSite;
-import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.charset.StandardCharsets;
@@ -51,7 +50,7 @@ public final class SiteCompiler {
       paths.file(asset, "File");
     }
     for (var font : site.fonts()) {
-      paths.file(font.file(), "Font file");
+      font.files().forEach(file -> paths.file(file, "Font file"));
     }
     var icon = site.icon();
     if (icon != null) {
@@ -104,7 +103,7 @@ public final class SiteCompiler {
     }
     var hashedFiles = new LinkedHashSet<String>();
     for (var asset : linked) {
-      paths.generated(asset);
+      paths.file(asset, "Generated file");
       hashedFiles.add(asset.path().value());
     }
     for (var page : pages) {
@@ -117,8 +116,7 @@ public final class SiteCompiler {
       throw new CompilationException(diagnostics);
     }
 
-    var preloads =
-        site.fonts().stream().filter(FontFace::preloaded).map(FontRules::preloadLink).toList();
+    var preloads = FontRules.preloads(site.fonts());
     var emitted =
         parallelMap(
             pages,

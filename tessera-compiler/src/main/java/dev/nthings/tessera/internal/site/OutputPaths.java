@@ -62,17 +62,13 @@ public final class OutputPaths {
     }
   }
 
-  /// Claims `file`, described as `kind` such as "File".
+  /// Publish repeated references to the same content once. A different type or different bytes at
+  /// that path still constitute a second, conflicting claim.
   void file(Asset file, String kind) {
     var path = file.path().value();
-    files.putIfAbsent(path, file);
-    reserve(path, kind);
-  }
-
-  /// Claims a generated resource, which pages may share: the same file again is published once.
-  void generated(Asset file) {
-    if (!file.equals(files.get(file.path().value()))) {
-      file(file, "Generated file");
+    var published = files.putIfAbsent(path, file);
+    if (!file.equals(published)) {
+      reserve(path, kind);
     }
   }
 

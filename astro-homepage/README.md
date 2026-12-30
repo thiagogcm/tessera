@@ -6,15 +6,16 @@ The live homepage reports Astro v7.5.2. This rebuild copies the visible homepage
 
 ## Build and preview
 
-Use JDK 25 and Maven on PATH. From the repository root, install the local Tessera build and select this standalone site.
+Use JDK 25, the Tessera CLI and `jq`. This project uses `build=javac` and the libraries bundled with the CLI. To build the CLI from this repository, run the following from the repository root. With the matching CLI already installed, start at `cd`.
 
 ```sh
-./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
+./mvnw -Pcli -pl tessera-cli -am clean package -DskipTests -DskipITs
 export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 cd astro-homepage
-tessera build --resolve --sizes --output target/site-cli
-tessera --json routes --reuse
-tessera serve --reuse --port 8090
+mkdir -p target
+tessera --json build --sizes --output target/site-cli > target/release.json
+id=$(jq -er '.data.snapshot.id' target/release.json)
+tessera serve --snapshot "$id" --port 8090
 ```
 
 Open `http://127.0.0.1:8090/`.
@@ -27,14 +28,18 @@ Open a theme category at a 390 px viewport and inspect a preview’s `currentSrc
 
 ## Browser journeys
 
-Use the keyboard to visit the last, first and next ecosystem tabs and focus the first feature. The gallery plan opens the commerce category at twice the default pixel density.
+Visit the last, first and next ecosystem tabs by keyboard and check visible focus on the first feature. Open the commerce gallery at 1× and 2×. Each run brings the first preview into view and waits for it to decode before measuring it.
+
+Use the ID in `target/release.json` for both engines. Stop the preview with Ctrl+C or open another terminal in the project directory.
 
 Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+id=$(jq -er '.data.snapshot.id' target/release.json)
+jq '.density = 1' journeys/gallery.json > target/gallery-1x.json
 for engine in chromium firefox; do
   tessera --json journey / --snapshot "$id" --engine "$engine" --plan journeys/ecosystem.json --run
+  tessera --json journey / --snapshot "$id" --engine "$engine" --plan target/gallery-1x.json --run
   tessera --json journey / --snapshot "$id" --engine "$engine" --plan journeys/gallery.json --run
 done
 ```
@@ -47,4 +52,8 @@ tessera --json inspect / --snapshot "$id" --press Tab --press Enter --width 390 
 
 ## Check the published files
 
-Run `tessera --json build --sizes --output target/site-cli` to inspect the same build from a script. The report in `data.sizes` counts each published file once before HTTP compression. Use `files` to find the largest assets and `htmlBytes` to compare page output across builds. The site total includes every route.
+```sh
+jq '.data.sizes | {totalBytes, htmlBytes, largest: (.files | sort_by(.bytes) | reverse | .[:5])}' target/release.json
+```
+
+The report counts every file in the release once before HTTP compression. For Java source locations, make a separate inspection build with `tessera --json prepare` and use its snapshot ID.

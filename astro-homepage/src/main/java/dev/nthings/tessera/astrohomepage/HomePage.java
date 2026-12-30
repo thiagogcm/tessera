@@ -144,7 +144,7 @@ final class HomePage implements DocumentComponent {
     var row = div().attr("class", "logo-row");
     for (var logo : logos) {
       row.child(
-          ui.svg("/assets/logos/" + logo[0] + ".svg", "assets/logos/" + logo[0] + ".svg", logo[1])
+          ui.svg("/assets/logos/" + logo[0] + ".svg", logo[1])
               .element(el -> el.attr("class", "logo-" + logo[0])));
     }
     return div()
@@ -179,7 +179,6 @@ final class HomePage implements DocumentComponent {
                     introPoint(
                         "gem-blue",
                         "/assets/icons/server-line.svg",
-                        "assets/icons/server-line.svg",
                         "Server-First",
                         "Astro improves website performance by rendering components on the server,"
                             + " sending lightweight HTML to the browser with zero unnecessary"
@@ -187,7 +186,6 @@ final class HomePage implements DocumentComponent {
                     introPoint(
                         "gem-pink",
                         "/assets/icons/file-list-3-line.svg",
-                        "assets/icons/file-list-3-line.svg",
                         "Content-Driven",
                         "Astro was designed to work with your content, no matter where it lives."
                             + " Load data from your file system, external API, or your favorite"
@@ -195,17 +193,16 @@ final class HomePage implements DocumentComponent {
                     introPoint(
                         "gem-orange",
                         "/assets/icons/dashboard-line.svg",
-                        "assets/icons/dashboard-line.svg",
                         "Customizable",
                         "Extend Astro with your favorite tools. Bring your own JavaScript UI"
                             + " components, CSS libraries, themes, integrations, and more.")));
   }
 
   private TagElement introPoint(
-      String gem, String src, String relative, String title, String body) {
+      String gem, String src, String title, String body) {
     return div()
         .children(
-            div().attr("class", "gem " + gem).child(ui.svgDecorative(src, relative)),
+            div().attr("class", "gem " + gem).child(ui.svgDecorative(src)),
             h2(title),
             p(body));
   }
@@ -255,10 +252,7 @@ final class HomePage implements DocumentComponent {
                         .attr("class", glow ? "score-fill glow" : "score-fill")
                         .inlineSize(dev.nthings.tessera.css.CssLength.pct(value))
                         .child(
-                            ui.svg(
-                                "/assets/logos/" + icon + ".svg",
-                                "assets/logos/" + icon + ".svg",
-                                label + " logo")),
+                            ui.svg("/assets/logos/" + icon + ".svg", label + " logo")),
                     p().attr("class", glow ? "score-value glow" : "score-value")
                         .text(value + "%")));
   }
@@ -507,7 +501,7 @@ final class HomePage implements DocumentComponent {
     };
     for (var icon : icons) {
       row.child(
-          ui.svg("/assets/logos/" + icon[0] + ".svg", "assets/logos/" + icon[0] + ".svg", icon[1]));
+          ui.svg("/assets/logos/" + icon[0] + ".svg", icon[1]));
     }
     return row;
   }
@@ -525,7 +519,7 @@ final class HomePage implements DocumentComponent {
     };
     for (var icon : icons) {
       row.child(
-          ui.svg("/assets/logos/" + icon[0] + ".svg", "assets/logos/" + icon[0] + ".svg", icon[1]));
+          ui.svg("/assets/logos/" + icon[0] + ".svg", icon[1]));
     }
     return row;
   }
@@ -814,10 +808,7 @@ final class HomePage implements DocumentComponent {
           a(item[2])
               .attr("rel", "sponsored")
               .children(
-                  ui.svg(
-                      "/assets/sponsors/" + item[0] + ".svg",
-                      "assets/sponsors/" + item[0] + ".svg",
-                      item[1])));
+                  ui.svg("/assets/sponsors/" + item[0] + ".svg", item[1])));
     }
     return row;
   }
@@ -841,16 +832,13 @@ final class HomePage implements DocumentComponent {
           a(item[2])
               .attr("rel", "sponsored")
               .children(
-                  ui.svg(
-                      "/assets/sponsors/" + item[0] + ".svg",
-                      "assets/sponsors/" + item[0] + ".svg",
-                      item[1])));
+                  ui.svg("/assets/sponsors/" + item[0] + ".svg", item[1])));
     }
     row.child(
         a("https://opencollective.com/astrodotbuild")
             .attr("rel", "sponsored")
             .children(
-                ui.svg("/assets/icons/heart.svg", "assets/icons/heart.svg", "Sponsor Astro"),
+                ui.svg("/assets/icons/heart.svg", "Sponsor Astro"),
                 span().text("Sponsor Astro")));
     return row;
   }

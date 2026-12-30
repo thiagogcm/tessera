@@ -17,6 +17,8 @@
     {"action": "measure", "selector": "#framework-tabs--tab-vue"},
     {"action": "focus", "selector": ".feature-card:first-of-type h3 a"},
     {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "focused", "value": "true"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "focusVisible", "value": "true"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "inViewport", "value": "true"},
     {"action": "measure", "selector": ".feature-card:first-of-type"}
   ]
 }

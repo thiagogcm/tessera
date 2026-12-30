@@ -85,7 +85,7 @@ final class Chrome {
     var drawer = Drawer.of("Menu").scopeId("site-menu").body(mobile);
     var menu =
         Button.icon("Show Menu",
-                ui.svgDecorative("/assets/icons/menu-hamburger.svg", "assets/icons/menu-hamburger.svg"))
+                ui.svgDecorative("/assets/icons/menu-hamburger.svg"))
             .command(drawer.dialogRef(), BuiltinCommand.SHOW_MODAL)
             .toTagElement().fontSize(CssLength.px(20)).justifyEnd();
     return DocumentElement.of(
@@ -100,8 +100,7 @@ final class Chrome {
                                 .attr("title", "Home")
                                 .children(
                                     span().attr("class", "sr-only").text("Astro home"),
-                                    ui.svgDecorative(
-                                        "/assets/astro-logo.svg", "assets/astro-logo.svg")),
+                                    ui.svgDecorative("/assets/astro-logo.svg")),
                             nav()
                                 .attr("class", "desktop-nav")
                                 .ariaLabel("Primary")
@@ -121,9 +120,7 @@ final class Chrome {
                                     a("https://github.com/withastro/astro")
                                         .ariaLabel("Go to Astro's GitHub repo")
                                         .child(
-                                            ui.svgDecorative(
-                                                "/assets/icons/github.svg",
-                                                "assets/icons/github.svg"))),
+                                            ui.svgDecorative("/assets/icons/github.svg"))),
                             span().attr("class", "menu-button").child(menu))))
         .child(Documents.deferred(drawer, 10));
   }
@@ -236,10 +233,7 @@ final class Chrome {
           a(item[1])
               .ariaLabel(item[2])
               .child(
-                  ui.svg(
-                      "/assets/icons/" + item[0] + ".svg",
-                      "assets/icons/" + item[0] + ".svg",
-                      item[2])));
+                  ui.svg("/assets/icons/" + item[0] + ".svg", item[2])));
     }
     return row;
   }

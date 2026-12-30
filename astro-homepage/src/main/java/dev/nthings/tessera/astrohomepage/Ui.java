@@ -39,14 +39,13 @@ final class Ui {
     return Image.of(src, "").dimensions(width, height).element(el -> el.ariaHidden(true));
   }
 
-  Image svg(String published, String relative, String alt) {
-    var size = svgSize(assets.resources().resolve(relative));
-    return Image.of(published, alt).dimensions(size[0], size[1]);
+  Image svg(String src, String alt) {
+    var size = svgSize(assets.resources().resolve(src.substring(1)));
+    return Image.of(src, alt).dimensions(size[0], size[1]);
   }
 
-  Image svgDecorative(String published, String relative) {
-    var size = svgSize(assets.resources().resolve(relative));
-    return Image.of(published, "").dimensions(size[0], size[1]).element(el -> el.ariaHidden(true));
+  Image svgDecorative(String src) {
+    return svg(src, "").element(el -> el.ariaHidden(true));
   }
 
   TagElement primaryCta(String href, String label) {
@@ -71,7 +70,7 @@ final class Ui {
                     .inlineSize(CssLength.rem(1.5)).blockSize(CssLength.rem(1.5))));
   }
 
-  static int[] svgSize(Path file) {
+  private static int[] svgSize(Path file) {
     try {
       var text = Files.readString(file);
       var box = VIEW_BOX.matcher(text);

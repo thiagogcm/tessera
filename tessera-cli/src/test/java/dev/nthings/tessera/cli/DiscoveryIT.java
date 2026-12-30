@@ -138,6 +138,18 @@ class DiscoveryIT {
   }
 
   @Test
+  void memberSearchLeadsToCodeUsingThatOperation() throws Exception {
+    assertThat(example("TimeSeries.align").get("java").getAsString()).contains(".align(");
+    assertThat(example("TimeControls.pan").get("java").getAsString()).contains(".pan(");
+    var inspect = run(0, "api", "inspect keyboard focus");
+    var command = inspect.getAsJsonArray("next").get(0).getAsJsonArray();
+    var args = command.asList().stream().map(JsonElement::getAsString).toList();
+    assertThat(args).containsSequence("--press", "Tab");
+    assertThat(invoke(3, args).getAsJsonObject("error").get("code").getAsString())
+        .isEqualTo("project.missing");
+  }
+
+  @Test
   void imageComponentsAndImageTokensHaveDistinctExamples() throws Exception {
     assertThat(example("components.Image.of").get("name").getAsString()).isEqualTo("crop");
     var token = run(0, "api", "DesignToken.Image").getAsJsonArray("next");

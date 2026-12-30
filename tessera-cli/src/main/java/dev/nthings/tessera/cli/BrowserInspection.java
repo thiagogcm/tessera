@@ -28,6 +28,7 @@ final class BrowserInspection {
 
   private record Result(
       String route,
+      List<String> stylesheets,
       String engine,
       Inspection mode,
       String selector,
@@ -49,7 +50,14 @@ final class BrowserInspection {
             (request.engine().equals("chromium") ? playwright.chromium() : playwright.firefox())
                 .launch();
         var server = SitePreviewServer.start(site, 0)) {
-      return inspect(request, route, browser, server, authored, projectTarget);
+      return inspect(
+          request,
+          route,
+          site.stylesheets(request.route()),
+          browser,
+          server,
+          authored,
+          projectTarget);
     } catch (PlaywrightException failure) {
       var detail = String.valueOf(failure.getMessage());
       if (detail.contains("Executable doesn't exist")
@@ -67,12 +75,16 @@ final class BrowserInspection {
   private static Reply inspect(
       Measure request,
       String route,
+      List<String> stylesheets,
       Browser browser,
       SitePreviewServer server,
       StyleReport authored,
       String projectTarget) {
     var views = new ArrayList<Viewport>();
     var output = new StringBuilder();
+    for (var url : stylesheets) {
+      output.append("stylesheet ").append(url).append('\n');
+    }
     for (int width : request.widths()) {
       var options =
           new Browser.NewPageOptions()
@@ -116,6 +128,7 @@ final class BrowserInspection {
     var result =
         new Result(
             route,
+            stylesheets,
             request.engine(),
             request.mode(),
             request.selector(),

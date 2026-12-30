@@ -4,6 +4,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class CompiledSiteTest {
   private static CompiledSite siteWith(Map<String, Map<String, String>> headers) {
     return new CompiledSite(
         new LinkedHashMap<>(Map.of("/", "<p>Home</p>")),
-        "",
+        new LinkedHashMap<>(Map.of("/", List.of())),
         new LinkedHashMap<>(),
         headers,
         new LinkedHashMap<>(),

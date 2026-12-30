@@ -1,24 +1,25 @@
 package example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.Button;
+import dev.nthings.tessera.core.IntoElement;
 
-public class Counter {
+public class Counter implements SharedView {
   private int count;
 
-  private LiveElement view(Runnable increment) {
-    return LiveElement.of(Button.of("Count: " + count)).onClick(increment);
+  @Override
+  public IntoElement render(Controls controls) {
+    return controls.button(Button.of("Count: " + count), () -> count++);
   }
 
   // Call from a Web Image with a host element already in the page.
   public BrowserRoot mount(String hostId) {
-    return BrowserRoot.mount(hostId, context -> view(context.root().update(() -> count++)));
+    return BrowserRoot.mount(hostId, live());
   }
 
   public static void main(String[] args) {
-    var counter = new Counter();
-    // Build the initial content on the JVM. Clicks are handled after mount in the browser.
-    counter.view(() -> counter.count++).intoLiveTree();
+    // On the JVM a page can embed this initial, disabled button in a mount.
+    new Counter().fallback();
   }
 }

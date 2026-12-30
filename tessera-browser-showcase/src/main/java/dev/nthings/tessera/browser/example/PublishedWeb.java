@@ -99,8 +99,18 @@ public final class PublishedWeb implements SiteProject {
             page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
-            page("/tables", "Service health", mount("tables", demo, TableDemo.fallback())),
-            page("/tables/static", "Service health", TableDemo.fallback()),
+            page("/tables", "Service health", mount("tables", demo, new TableDemo().fallback())),
+            page("/tables/static", "Service health", new TableDemo().fallback()),
+            page(
+                "/tables/explore",
+                "Service explorer",
+                Documents.wasmMount(
+                    "tables",
+                    "tables",
+                    demo,
+                    WasmActivation.PRESS,
+                    new TableDemo().explorer().fallback()),
+                a("/tables/static/", "Read the static report")),
             page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
             page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
             page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
@@ -169,7 +179,7 @@ public final class PublishedWeb implements SiteProject {
                 mount("toolbar", demo, p("Loading.")),
                 mount("lifetime", demo, p("Loading.")),
                 mount("activity", demo, p("Loading."))),
-            page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())))
+            page("/handoff", "Handoff", mount("handoff", demo, new HandoffDemo().fallback())))
         .withAssets(
             List.of(
                 Asset.text("/greeting.txt", "hello from tessera"),

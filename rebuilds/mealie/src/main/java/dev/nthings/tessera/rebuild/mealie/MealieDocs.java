@@ -16,6 +16,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.NamedTracks;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentContext;
@@ -87,6 +88,8 @@ final class MealieDocs {
           .child(DocumentElement.of(div().id(outline).popover(PopoverMode.AUTO)
                   .insetInlineStart(CssLength.auto()).insetInlineEnd(CssLength.px(16))
                   .insetBlockStart(CssLength.auto()).insetBlockEnd(CssLength.px(80))
+                  .maxInlineSize(CssLength.dvw(100).minus(CssLength.px(32)))
+                  .maxBlockSize(CssLength.dvh(100).minus(CssLength.px(96))).overflowY(Overflow.AUTO)
                   .border(Border.hairline(Tokens.BORDER_SUBTLE)).shadow(elevation)
                   .bg(MealieUi.canvas()).textColor(Tokens.TEXT_PRIMARY)
                   .p(CssLength.px(16)).rounded(CssLength.px(12)))

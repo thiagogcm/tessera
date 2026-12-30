@@ -12,7 +12,7 @@ Use JDK 25 and Maven on PATH. From the repository root, install the local Tesser
 ./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests
 export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 cd rebuilds/mealie
-tessera build --resolve --output target/site-cli
+tessera build --resolve --sizes --output target/site-cli
 tessera --json routes --reuse
 tessera serve --reuse --port 8090
 ```
@@ -44,3 +44,7 @@ Install Chromium with `tessera browsers install chromium`. The first command che
 tessera --json inspect /documentation/getting-started/introduction/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
 tessera --json inspect /documentation/getting-started/introduction/ --reuse --from 'button[aria-label=Navigation]' --press Enter --press Tab --width 390 --selector 'dialog:modal' --accessibility
 ```
+
+## Check the published files
+
+Run `tessera --json build --sizes --output target/site-cli` to inspect the same build from a script. The report in `data.sizes` counts each published file once before HTTP compression. Use `files` to find the largest assets and `htmlBytes` to compare page output across builds. The site total includes every route.

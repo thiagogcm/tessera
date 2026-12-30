@@ -30,6 +30,7 @@ import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
 
@@ -143,7 +144,9 @@ final class MealieHome {
         .border(Border.solid(CssLength.px(2), MealieTheme.ORANGE))
         .bg(primary ? MealieTheme.ORANGE : CssColor.transparent())
         .textColor(primary ? MealieTheme.WHITE : MealieTheme.ORANGE)
-        .on(State.HOVER, s -> s.bg(MealieTheme.ORANGE).textColor(MealieTheme.WHITE));
+        .transition(Transition.controlFeedback())
+        .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(MealieTheme.ORANGE_DARK))
+        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.bg(MealieTheme.ORANGE).textColor(MealieTheme.WHITE));
   }
 
   private static TagElement installation() {
@@ -223,7 +226,9 @@ final class MealieHome {
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .textDecorationNone()
         .textColor(Tokens.TEXT_PRIMARY)
-        .on(State.HOVER, s -> s.borderColor(MealieTheme.ORANGE))
+        .transition(Transition.controlFeedback())
+        .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(MealieTheme.ORANGE_DARK))
+        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.borderColor(MealieTheme.ORANGE))
         .children(
             MealieUi.brandIcon(icon, 54),
             div().children(heading, MealieUi.muted(description).fontSize(CssLength.px(14.4)).lineHeight(1.7)));
@@ -291,7 +296,7 @@ final class MealieHome {
                     .textColor(MealieTheme.ORANGE)
                     .fontWeight(600)
                     .textDecorationNone()
-                    .on(State.HOVER, s -> s.underline()));
+                    .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline()));
     var media =
         Image.of(image, alt).sources(screenshots(image, "auto, 100vw"))
             .dimensions(1600, 1000)
@@ -473,7 +478,9 @@ final class MealieHome {
         .bg(Tokens.SURFACE_CARD)
         .border(Border.hairline(Tokens.BORDER_SUBTLE))
         .textDecorationNone()
-        .on(State.HOVER, s -> s.borderColor(MealieTheme.ORANGE))
+        .transition(Transition.controlFeedback())
+        .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(MealieTheme.ORANGE_DARK))
+        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.borderColor(MealieTheme.ORANGE))
         .children(
             MealieUi.brandIcon(icon, 22),
             span()

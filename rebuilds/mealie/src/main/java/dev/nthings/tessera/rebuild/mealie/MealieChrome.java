@@ -116,7 +116,8 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                         .child(Icon.stroked(12, Icon.path("M9 4H4v16h16v-5M13 4h7v7M20 4L10 14"))
                             .ms(CssLength.px(4)).textColor(MealieTheme.ORANGE))
                         .textDecorationNone()
-                        .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE).underline())));
+                        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
+                            s -> s.textColor(MealieTheme.ORANGE).underline())));
   }
 
   // Darken the orange behind the white glyphs to keep icon contrast above 3:1.
@@ -331,7 +332,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
             .itemsCenter()
             .gap(CssLength.px(10))
             .on(
-                State.HOVER,
+                State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
                 s ->
                     s.bg(
                         CssColor.lightDark(
@@ -453,7 +454,7 @@ record MealieChrome(boolean docsPage, DocumentContent body)
         .attr("target", "_blank")
         .attr("rel", "noopener")
         .textColor(Tokens.TEXT_MUTED)
-        .on(State.HOVER, s -> s.textColor(MealieTheme.ORANGE))
+        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.textColor(MealieTheme.ORANGE))
         .child(MealieUi.brandIcon(icon, 32));
   }
 
@@ -476,6 +477,6 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                     MealieUi.external("https://github.com/thiagogcm/tessera", "Tessera")
                         .textColor(CssColor.srgb(0xffffff, 0.7))
                         .textDecorationNone()
-                        .on(State.HOVER, s -> s.underline())));
+                        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline())));
   }
 }

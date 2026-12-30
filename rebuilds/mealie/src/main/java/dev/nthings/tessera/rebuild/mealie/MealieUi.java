@@ -111,7 +111,7 @@ final class MealieUi {
         .textColor(MealieTheme.ORANGE)
         .fontWeight(600)
         .textDecorationNone()
-        .on(State.HOVER, s -> s.underline());
+        .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline());
   }
 
   static CssColor canvas() {

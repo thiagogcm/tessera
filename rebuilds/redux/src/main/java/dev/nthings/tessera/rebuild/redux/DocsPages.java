@@ -17,6 +17,8 @@ import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
+import dev.nthings.tessera.css.ImageFocus;
+import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
@@ -24,9 +26,12 @@ import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.components.CodeControls;
 import dev.nthings.tessera.document.components.TableOfContents;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.markdown.Markdown;
 
 final class DocsPages {
@@ -50,6 +55,7 @@ final class DocsPages {
   static DocumentContent gettingStarted(DocumentContent pager) {
     var markdown =
         Markdown.of()
+            .withOrigin(ContentOrigin.named("Redux documentation"))
             .withHeadingPermalinks()
             .withCode(fence -> {
               var block = CodeBlock.of(fence.code());
@@ -65,7 +71,8 @@ final class DocsPages {
               return CodeControls.of(block).separateToolbar().wrapButton().copyButton();
             })
             .withUrlResolver(MarkdownLinks::resolve);
-    var page = markdown.parse("getting-started.md", Resources.text("/content/getting-started.md"));
+    var page = markdown.parse("src/main/resources/content/getting-started.md",
+        Resources.text("/content/getting-started.md"));
     return layout(Catalog.BY_PATH.get(Catalog.GETTING_STARTED), page.body(), true, pager);
   }
 
@@ -174,8 +181,38 @@ final class DocsPages {
                 .borderInlineEnd(
                     Border.hairline(Tokens.BORDER_SUBTLE))
                 .child(Sidebar.docsNav(page.path())))
-        .child(article)
+        .child(full ? new Guide(article) : article)
         .child(toc);
+  }
+
+  /// Only the full guide contains Markdown, section headings and the livestream thumbnail.
+  private record Guide(DocumentElement article) implements DocumentScope {
+    @Override
+    public DocumentElement expand(DocumentContext context) {
+      return article;
+    }
+
+    @Override
+    public void configureScope(ScopeStyle scope) {
+      scope
+        .select(":scope > p, :scope > ul, :scope > ol", s -> s.mb(CssLength.rem(1.25)))
+        .select(":scope > ul, :scope > ol", s -> s.ps(CssLength.rem(2)))
+        .select(":scope > ul > li + li", s -> s.mt(CssLength.em(0.25)))
+        .select(":scope h2", s -> s.typography(ReduxTheme.SECTION)
+            .mt(CssLength.rem(2.5)).mb(CssLength.rem(1)))
+        .select(":scope h3", s -> s.typography(ReduxTheme.SUBSECTION)
+            .mt(CssLength.rem(2)).mb(CssLength.rem(1)))
+        .select(":scope img", s -> s.maxInlineSize(CssLength.pct(100)).blockSize(CssLength.auto()))
+        // The 480 × 360 thumbnail includes black bars around a 16:9 frame.
+        .select(":scope img[src$='learn-modern-redux.jpg']",
+            new ImageFocus(480, 360, 240, 180).crop(16, 9))
+        .on(Chrome.WIDTHS.only(Chrome.Width.PHONE), q -> q
+            .select(":scope > p, :scope > ul, :scope > ol", s -> s.mb(CssLength.em(1.25)))
+            .select(":scope h2", s -> s.fontSize(CssLength.px(22.5))
+                .mt(CssLength.px(37.5)).mb(CssLength.px(18.75)))
+            .select(":scope h3", s -> s.fontSize(CssLength.px(18.75))
+                .mt(CssLength.px(30)).mb(CssLength.px(18.75))));
+    }
   }
 
   private static Breadcrumbs breadcrumbs(Catalog.Page page) {

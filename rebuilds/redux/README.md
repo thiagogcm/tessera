@@ -25,6 +25,12 @@ Open `http://localhost:8088/` and `http://localhost:8088/introduction/getting-st
 
 Search uses Tessera's palette (`Ctrl+K` or `/`). Color mode cycles system, light, and dark.
 
+## Guide styles and sources
+
+The Getting Started article owns the heading spacing, lists and livestream thumbnail crop in a `DocumentScope`. Route styles keep those rules out of the homepage and the placeholder pages. A keyboard-focused article link uses its current text color for the underline.
+
+Tessera reads the guide as an imported Markdown document. Diagnostics point to `src/main/resources/content/getting-started.md` and the source line. Validation stays strict.
+
 ## Keyboard inspection
 
 Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the article. The second exercises the controls on the same page. On mobile, open the navigation drawer and move from Close to Home.

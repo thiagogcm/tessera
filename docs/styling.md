@@ -226,6 +226,16 @@ Negative indents and word spacing are valid. Word spacing takes a length.
 Indentation and line height also take percentages. The inline axis runs vertically
 in `VERTICAL_RL` and `VERTICAL_LR`. Choose `HORIZONTAL_TB` for horizontal text.
 
+### Choose the underline color
+
+`underline()` now follows the text color, including changes on focus, hover and dark
+backgrounds. For the previous accent treatment, request that color explicitly.
+
+```java
+Elements.a("/guide/", "Guide").underline();
+Elements.a("/releases/", "Releases").underline(UnderlineStyle.SOLID, Tokens.ACCENT_PRIMARY);
+```
+
 ### Set variable font axes and OpenType features
 
 Use `fontWeight` and `fontStretch` to select a face by weight and width. For a font with a

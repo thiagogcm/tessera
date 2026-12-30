@@ -100,7 +100,13 @@ record Chrome(List<SiteRoute> routes, DocumentContent body) implements DocumentC
                             .itemsCenter()
                             .gap(CssLength.rem(0.35))
                             .children(
-                                ColorSchemeToggle.of(),
+                                ColorSchemeToggle.of()
+                                    .animated()
+                                    .actionLabel(next -> switch (next) {
+                                      case SYSTEM -> "Use system theme";
+                                      case LIGHT -> "Switch to light theme";
+                                      case DARK -> "Switch to dark theme";
+                                    }),
                                 search.triggerIcon())))
             .scopeId("site-header");
 

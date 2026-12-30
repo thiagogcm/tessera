@@ -31,13 +31,23 @@ The Getting Started article owns the heading spacing, lists and livestream thumb
 
 Tessera reads the guide as an imported Markdown document. Diagnostics point to `src/main/resources/content/getting-started.md` and the source line. Validation stays strict.
 
-## Keyboard inspection
+## Browser journeys
 
-Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the article. The second exercises the controls on the same page. On mobile, open the navigation drawer and move from Close to Home.
+Open and dismiss the mobile drawer, then expand and collapse the article outline. The summary keeps focus through both changes.
+
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-tessera --json inspect /introduction/getting-started/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
-tessera --json inspect /introduction/getting-started/ --reuse --from 'button[aria-label="Toggle navigation bar"]' --press Enter --press Tab --width 390 --selector 'dialog:modal' --accessibility
+id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+for engine in chromium firefox; do
+  tessera --json journey /introduction/getting-started/ --snapshot "$id" --engine "$engine" --plan journeys/guide.json --run
+done
+```
+
+Use the same publication for a layout check at phone and desktop widths.
+
+```sh
+tessera --json inspect /introduction/getting-started/ --snapshot "$id" --press Tab --press Enter --width 390 --width 1440 --selector main --layout
 ```
 
 ## Check the published files

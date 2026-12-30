@@ -16,6 +16,7 @@ public final class BrowserStyles {
   /// with a light DOM. See the diagnostics guide for limitations.
   public static String script() {
     return PageScript.fromResource("browser-styles", BrowserStyles.class, "browser-styles.js")
-        .module();
+        .module()
+        .replace("/* read Java source */", BrowserSource.script());
   }
 }

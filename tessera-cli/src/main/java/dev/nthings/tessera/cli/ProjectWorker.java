@@ -77,7 +77,7 @@ public final class ProjectWorker {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
         var track = !(request instanceof Publish publish) || publish.sources();
-        return SourceTracking.run(track, () -> inspect(project, request));
+        return SourceTracking.run(track, () -> inspect(project, request, target));
       } catch (MissingRoute missing) {
         return Reply.fail(
             3,
@@ -108,7 +108,7 @@ public final class ProjectWorker {
 
     private record Published(String output, int pages, int assets) {}
 
-    private static Reply inspect(SiteProject site, Request request) {
+    private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
         case ProjectCommands.ListRoutes routes -> routes(site);
         case ProjectCommands.Snapshot snapshot ->
@@ -125,7 +125,7 @@ public final class ProjectWorker {
                   .inspectSite(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
-              measure, snapshot.documentUri(), snapshot.site(), snapshot.styles());
+              measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target);
         }
         case Declarations styles -> styles(site, styles);
       };

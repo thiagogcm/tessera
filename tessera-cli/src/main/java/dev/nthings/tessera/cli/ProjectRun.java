@@ -97,7 +97,9 @@ record ProjectRun(
         var classpath = module.resolve(classpathFile());
         if (!reuse) {
           Files.deleteIfExists(classpath);
-          var failure = ChildProcess.run(maven(), root, log, 1200);
+          boolean sources =
+              inspect || request instanceof ProjectCommands.Publish publish && publish.sources();
+          var failure = ChildProcess.run(maven(sources), root, log, 1200);
           if (!failure.isEmpty()) {
             return Reply.fail(4, "project.build", failure, List.of());
           }
@@ -153,12 +155,15 @@ record ProjectRun(
         : Reply.command("routes", "--project", root.toString(), "--target", target);
   }
 
-  private List<String> maven() {
+  private List<String> maven(boolean sources) {
     boolean windows = System.getProperty("os.name").startsWith("Windows");
     var wrapper = root.resolve(windows ? "mvnw.cmd" : "mvnw");
     var command = new ArrayList<String>();
     command.add(Files.exists(wrapper) ? wrapper.toString() : windows ? "mvn.cmd" : "mvn");
     command.addAll(List.of("-B", "-ntp", "-q", "-Dmaven.test.skip=true"));
+    if (sources) {
+      command.add("-Dtessera.sources=true");
+    }
     if (!resolve) {
       command.add("--offline");
     }

@@ -52,9 +52,9 @@ record Example(String example, String words, String guidance) {
               "Use a caption and scoped headers. Look up the exact report for each row so a missing report stays distinct from a zero."),
           new Example(
               "Diagnose",
-              "diagnose diagnostic diagnostics validation error",
+              "diagnose diagnostic diagnostics validation error warning warnings editorial import origin heading",
               "Print Diagnostic.format() for the rule, source location and fix. Build the page"
-                  + " inside SourceTracking.run to include Java line numbers."),
+                  + " inside SourceTracking.run to include Java line numbers. Scope Compiler.withWarning to a ContentOrigin shared with the importer."),
           new Example(
               "Listing",
               "listing copy clipboard wrap codeblock",

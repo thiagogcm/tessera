@@ -308,6 +308,12 @@ Put `--json` before the command. For finite commands, read a single UTF-8 JSON d
 
 The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
 
+Compilation results include a top-level `diagnostics` array in JSON. Each issue has a `severity` (`WARNING` or `ERROR`), `rule`, `message`, `fix`, `location` and optional `firstOccurrence`.
+A warning-only build publishes the site and exits with 0. A rejected build exits with 4, includes both severities and leaves the last published site intact. The preview's ready and reload events also carry compilation diagnostics.
+
+Run `tessera --json diagnose heading-level-skip` to look up `data.editorialRule`.
+A non-null value names a rule a project can [configure for a specific content origin](diagnostics.md#warn-on-imported-content). Configure the project's `Compiler` in Java so the CLI, preview and application use the same policy.
+
 ## Maintain the catalog
 
 Edit [rules.json](../tessera-cli/src/main/resources/rules.json), repackage and run `tessera diagnose > docs/rules.md` to refresh the [rule reference](rules.md). The offline reader uses the structured records directly. The Java indexer uses javac on the four library modules to resolve inherited signatures and public, unqualified exports. Run `./mvnw -Pcli -pl tessera-cli -am verify` to exercise the installed commands.

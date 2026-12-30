@@ -86,13 +86,14 @@ public final class ProjectWorker {
             List.of(ProjectRun.routes(Path.of("").toAbsolutePath(), target)));
       } catch (CompilationException failure) {
         return Reply.fail(
-            4,
-            "site.invalid",
-            failure.getMessage(),
-            failure.diagnostics().stream()
-                .map(d -> Reply.command("diagnose", d.rule()))
-                .distinct()
-                .toList());
+                4,
+                "site.invalid",
+                failure.getMessage(),
+                failure.diagnostics().stream()
+                    .map(d -> Reply.command("diagnose", d.rule()))
+                    .distinct()
+                    .toList())
+            .withDiagnostics(failure.diagnostics());
       }
     }
 
@@ -118,7 +119,7 @@ public final class ProjectWorker {
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
           var result = site.compiler().explainTree(page(site, tree.route()));
-          yield Reply.ok(result, result.toText());
+          yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());
         }
         case ProjectCommands.Measure measure -> {
           var snapshot =
@@ -126,7 +127,8 @@ public final class ProjectWorker {
                   .inspectSite(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
-              measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target);
+                  measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target)
+              .withDiagnostics(snapshot.site().warnings());
         }
         case Declarations styles -> styles(site, styles);
       };
@@ -138,13 +140,20 @@ public final class ProjectWorker {
       try {
         SiteWriter.writeToDirectory(compiled, output);
       } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {
-        return Reply.fail(4, "site.publish", failure.getMessage(), List.of());
+        return Reply.fail(4, "site.publish", failure.getMessage(), List.of())
+            .withDiagnostics(compiled.warnings());
       }
       var result =
           new Published(output.toString(), compiled.pages().size(), compiled.assets().size());
       return Reply.ok(
-          result,
-          "Published " + result.pages() + " pages and " + result.assets() + " assets to " + output);
+              result,
+              "Published "
+                  + result.pages()
+                  + " pages and "
+                  + result.assets()
+                  + " assets to "
+                  + output)
+          .withDiagnostics(compiled.warnings());
     }
 
     private static Reply routes(SiteProject site) {
@@ -175,7 +184,7 @@ public final class ProjectWorker {
       if (request.overrides()) {
         styles = styles.overrides();
       }
-      return Reply.ok(styles, styles.toText());
+      return Reply.ok(styles, styles.toText()).withDiagnostics(styles.warnings());
     }
   }
 }

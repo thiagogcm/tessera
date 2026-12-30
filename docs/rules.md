@@ -356,6 +356,8 @@ Heading levels jump by more than one in document order
 
 Choose the next heading level in document order and style its size separately.
 
+A project can use `compiler.withWarning(origin, EditorialRule.HEADING_LEVEL_SKIP)` for an imported content origin. Other sources stay strict.
+
 ## tabindex-positive
 
 A positive `tabindex` disrupts natural keyboard focus order

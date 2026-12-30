@@ -54,6 +54,7 @@ public final class Card extends BuiltinScope<Card> {
   private boolean checked;
 
   private Card(String title) {
+    super(Card::styles);
     this.title = title;
   }
 
@@ -153,8 +154,7 @@ public final class Card extends BuiltinScope<Card> {
   private static final Container CONTAINER =
       Container.named("tessera-card", Container.Type.INLINE_SIZE);
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s ->
             s.container(CONTAINER)

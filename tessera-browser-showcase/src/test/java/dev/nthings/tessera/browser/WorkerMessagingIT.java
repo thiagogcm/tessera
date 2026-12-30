@@ -27,6 +27,7 @@ class WorkerMessagingIT {
     var status = page.getByRole(AriaRole.STATUS);
     var input = session.field(FIELD);
     input.fill("0 255");
+    assertThat(session.text("2 readings · Median 127.5 ms")).isVisible();
     session.button("Keep refining").click();
     assertThat(status).hasText("Refining");
     var progress = page.getByText(Pattern.compile("Mean 127.5 ms"));
@@ -37,7 +38,7 @@ class WorkerMessagingIT {
     assertThat(progress).not().hasText(first);
     assertThat(input).hasValue("7 7");
     assertThat(session.text("Estimate for previous input")).isVisible();
-    assertThat(session.text("2 readings · Median 7 ms")).isVisible();
+    assertThat(session.text("2 readings · Median 7.0 ms")).isVisible();
 
     session.button("Estimate").click();
     assertThat(status).hasText("Estimate ready");

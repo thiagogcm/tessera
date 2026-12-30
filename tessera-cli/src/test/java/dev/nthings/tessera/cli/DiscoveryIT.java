@@ -184,9 +184,11 @@ class DiscoveryIT {
 
   @Test
   void treatsFilesAsDataAndRecoversFromParserFailures() throws Exception {
-    Files.writeString(directory.resolve("query"), "Button.styles");
-    var missing = run(3, "api", "@query").getAsJsonObject("error");
-    assertThat(missing.get("message").getAsString()).contains("@query");
+    // A file that also names an existing task must neither expand nor match that task.
+    Files.writeString(directory.resolve("counter"), "Button.styles");
+    var missing = run(3, "api", "@counter").getAsJsonObject("error");
+    assertThat(missing.get("message").getAsString()).contains("@counter");
+    assertThat(example("@media").get("name").getAsString()).isEqualTo("preferences");
     var error = run(2, "api", "Button", "--offset", "0", "--offset", "1").getAsJsonObject("error");
     var schema =
         follow(error.getAsJsonArray("next").get(0).getAsJsonArray()).getAsJsonObject("data");

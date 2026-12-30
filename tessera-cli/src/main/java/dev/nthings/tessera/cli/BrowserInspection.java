@@ -95,55 +95,21 @@ final class BrowserInspection {
                 List.of());
           }
         }
-        var steps = new ArrayList<FocusStep>();
-        output.append(request.engine()).append(" ").append(width).append("px");
-        if (!request.keys().isEmpty()) {
-          output.append('\n');
-          var problem = play(page, request, server.baseUrl(), width, steps);
-          if (problem != null) {
-            return problem;
+        var navigation = new Navigation(page, server.baseUrl(), route);
+        Reply failure;
+        try {
+          failure = measure(page, request, width, views, output, authored, navigation);
+        } catch (PlaywrightException error) {
+          if (!navigation.changed()) {
+            throw error;
           }
-          for (var step : steps) {
-            output.append(step.toText());
-          }
+          return navigation.problem(request, projectTarget, width);
         }
-        if (request.mode() == Inspection.KEYBOARD) {
-          views.add(new Viewport(width, steps, null, null));
-          continue;
+        if (navigation.changed()) {
+          return navigation.problem(request, projectTarget, width);
         }
-
-        var target = page.locator("css=" + request.selector());
-        boolean group = request.mode() == Inspection.LAYOUT && request.state().equals("rest");
-        var failure = prepare(target, request.selector(), request.state(), width, group);
         if (failure != null) {
           return failure;
-        }
-        output
-            .append(" ")
-            .append(request.state())
-            .append(" ")
-            .append(request.selector())
-            .append('\n');
-        if (request.mode() == Inspection.ACCESSIBILITY) {
-          var report = AccessibilityReport.read(target, new Locator.AriaSnapshotJSONOptions());
-          views.add(new Viewport(width, steps, report, null));
-          output.append(report.toText());
-        } else if (request.mode() == Inspection.LAYOUT) {
-          var report = LayoutReport.measure(target);
-          if (report.boxes().isEmpty()) {
-            return Reply.fail(
-                3,
-                "selector.count",
-                "No matches remaining for " + request.selector() + " at " + width + "px.",
-                List.of());
-          }
-          views.add(new Viewport(width, steps, report, null));
-          output.append(report.toText());
-        } else {
-          var report =
-              BrowserStyleReport.from(target.evaluate(BrowserStyles.script(), request.property()));
-          views.add(new Viewport(width, steps, report, report.related(authored)));
-          output.append(report.toText(authored));
         }
       }
     }
@@ -159,6 +125,125 @@ final class BrowserInspection {
             views);
     var reply = Reply.ok(ProjectSources.describe(result), output.toString());
     return followUp(reply, request, projectTarget, views);
+  }
+
+  private static @Nullable Reply measure(
+      Page page,
+      Measure request,
+      int width,
+      List<Viewport> views,
+      StringBuilder output,
+      StyleReport authored,
+      Navigation navigation) {
+    var steps = new ArrayList<FocusStep>();
+    output.append(request.engine()).append(" ").append(width).append("px");
+    if (!request.keys().isEmpty()) {
+      output.append('\n');
+      var problem = play(page, request, width, steps, navigation);
+      if (problem != null || navigation.changed()) {
+        return problem;
+      }
+      for (var step : steps) {
+        output.append(step.toText());
+      }
+    }
+    if (request.mode() == Inspection.KEYBOARD) {
+      views.add(new Viewport(width, steps, null, null));
+      return null;
+    }
+
+    var target = page.locator("css=" + request.selector());
+    boolean group = request.mode() == Inspection.LAYOUT && request.state().equals("rest");
+    var failure = prepare(target, request.selector(), request.state(), width, group);
+    if (failure != null) {
+      return failure;
+    }
+    output.append(" ").append(request.state()).append(" ").append(request.selector()).append('\n');
+    if (request.mode() == Inspection.ACCESSIBILITY) {
+      var report = AccessibilityReport.read(target, new Locator.AriaSnapshotJSONOptions());
+      views.add(new Viewport(width, steps, report, null));
+      output.append(report.toText());
+    } else if (request.mode() == Inspection.LAYOUT) {
+      var report = LayoutReport.measure(target);
+      if (report.boxes().isEmpty()) {
+        return Reply.fail(
+            3,
+            "selector.count",
+            "No matches remaining for " + request.selector() + " at " + width + "px.",
+            List.of());
+      }
+      views.add(new Viewport(width, steps, report, null));
+      output.append(report.toText());
+    } else {
+      var report =
+          BrowserStyleReport.from(target.evaluate(BrowserStyles.script(), request.property()));
+      views.add(new Viewport(width, steps, report, report.related(authored)));
+      output.append(report.toText(authored));
+    }
+    return null;
+  }
+
+  // Only one route has authored styles in this snapshot. Stop a new main-document request
+  // before the browser can destroy its execution context, including a same-URL reload.
+  // A fragment jump does not request a document and keeps the current source evidence.
+  private static final class Navigation {
+    private final Page page;
+    private final String origin;
+    private final String expected;
+    private @Nullable String destination;
+
+    Navigation(Page page, String origin, String route) {
+      this.page = page;
+      this.origin = origin;
+      expected = origin + route;
+      page.route(
+          "**/*",
+          intercepted -> {
+            var request = intercepted.request();
+            if (request.isNavigationRequest() && request.frame().equals(page.mainFrame())) {
+              if (destination == null) {
+                destination = request.url();
+              }
+              intercepted.fulfill(
+                  new com.microsoft.playwright.Route.FulfillOptions().setStatus(204));
+            } else {
+              intercepted.resume();
+            }
+          });
+    }
+
+    boolean changed() {
+      var current = page.url();
+      return destination != null
+          || !(current.equals(expected) || current.startsWith(expected + "#"));
+    }
+
+    Reply problem(Measure request, String target, int width) {
+      var url = destination == null ? page.url() : destination;
+      boolean local = url.startsWith(origin + "/");
+      var path = local ? url.substring(origin.length()) : url;
+      var commands = new ArrayList<List<String>>();
+      if (local) {
+        var probe =
+            new Measure(
+                java.net.URI.create(url).getRawPath(),
+                "body",
+                Inspection.ACCESSIBILITY,
+                "",
+                List.of(width),
+                request.engine(),
+                "rest",
+                "",
+                "",
+                List.of());
+        commands.add(next(probe, target, "body", "--accessibility"));
+      }
+      return Reply.fail(
+          3,
+          request.keys().isEmpty() ? "browser.navigation" : "keyboard.navigation",
+          "Navigation to " + path + " at " + width + "px requires a separate inspection.",
+          commands);
+    }
   }
 
   private static Reply followUp(
@@ -186,38 +271,30 @@ final class BrowserInspection {
     };
   }
 
-  // A property probe requires one match. Intersect the individual selectors observed at all
-  // widths, including the case where a responsive layout changes the number of cards.
+  // A positional path only identifies a box in the viewport where we observed it.
   private static Reply sizes(Reply reply, Measure request, String target, List<Viewport> views) {
-    var selectors = new java.util.LinkedHashSet<String>();
-    boolean group = false;
-    boolean plots = false;
-    for (var view : views) {
-      if (view.report() instanceof LayoutReport layout) {
-        group |= layout.boxes().size() > 1;
-        plots |= layout.boxes().stream().anyMatch(box -> box.origin().dimensions() != null);
-        var current =
-            layout.boxes().stream()
-                .map(LayoutReport.Box::selector)
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        if (view == views.getFirst()) {
-          selectors.addAll(current);
-        } else {
-          selectors.retainAll(current);
+    var layouts =
+        views.stream()
+            .map(v -> (LayoutReport) java.util.Objects.requireNonNull(v.report()))
+            .toList();
+    for (int i = 0; i < views.size(); i++) {
+      for (var box : layouts.get(i).boxes()) {
+        var selector = box.selector();
+        if (selector == null) {
+          continue;
         }
-      }
-    }
-    if (!group) {
-      selectors.add(request.selector());
-    }
-    if (selectors.isEmpty()) {
-      return reply.then(next(request, target, "body", "--accessibility"));
-    }
-    for (var selector : selectors) {
-      reply = reply.then(next(request, target, selector, "--property", "inline-size"));
-      if (plots) {
-        reply = reply.then(next(request, target, selector, "--property", "block-size"));
+        boolean shared =
+            views.size() == 1
+                || layouts.stream()
+                    .allMatch(layout -> layout.boxes().stream().anyMatch(box::sameSubject));
+        if (shared && i != 0) {
+          continue;
+        }
+        var widths = shared ? request.widths() : List.of(views.get(i).width());
+        reply = reply.then(next(request, target, widths, selector, "--property", "inline-size"));
+        if (box.origin().dimensions() != null) {
+          reply = reply.then(next(request, target, widths, selector, "--property", "block-size"));
+        }
       }
     }
     return reply;
@@ -225,6 +302,11 @@ final class BrowserInspection {
 
   private static List<String> next(
       Measure request, String target, String selector, String... mode) {
+    return next(request, target, request.widths(), selector, mode);
+  }
+
+  private static List<String> next(
+      Measure request, String target, List<Integer> widths, String selector, String... mode) {
     var command =
         new ArrayList<>(
             Reply.command(
@@ -238,7 +320,7 @@ final class BrowserInspection {
     if (!target.isEmpty()) {
       command.addAll(List.of("--target", target));
     }
-    for (int width : request.widths()) {
+    for (int width : widths) {
       command.addAll(List.of("--width", Integer.toString(width)));
     }
     if (!request.ready().isBlank()) {
@@ -256,7 +338,7 @@ final class BrowserInspection {
   }
 
   private static @Nullable Reply play(
-      Page page, Measure request, String origin, int width, List<FocusStep> steps) {
+      Page page, Measure request, int width, List<FocusStep> steps, Navigation navigation) {
     if (!request.from().isBlank()) {
       var start = page.locator("css=" + request.from());
       var failure = prepare(start, request.from(), "focus", width, false);
@@ -266,9 +348,8 @@ final class BrowserInspection {
     }
     steps.add(FocusStep.read(page, null));
     for (var key : request.keys()) {
-      if (!page.url().startsWith(origin + "/")) {
-        return Reply.fail(
-            3, "keyboard.navigation", "Focus left the local site before " + key, List.of());
+      if (navigation.changed()) {
+        break;
       }
       try {
         page.keyboard().press(key);
@@ -278,8 +359,8 @@ final class BrowserInspection {
         }
         throw error;
       }
-      if (!page.url().startsWith(origin + "/")) {
-        return Reply.fail(3, "keyboard.navigation", "Left the local site on " + key, List.of());
+      if (navigation.changed()) {
+        break;
       }
       steps.add(FocusStep.read(page, key));
     }

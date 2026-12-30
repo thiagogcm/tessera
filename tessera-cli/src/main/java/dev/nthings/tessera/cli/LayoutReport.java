@@ -21,7 +21,16 @@ record LayoutReport(
       double width,
       double height,
       int overflowX,
-      int overflowY) {}
+      int overflowY) {
+    boolean sameSubject(Box other) {
+      return selector != null
+          && !selector.startsWith(":root >")
+          && selector.equals(other.selector)
+          && element.equals(other.element)
+          && java.util.Objects.equals(label, other.label)
+          && origin.equals(other.origin);
+    }
+  }
 
   static LayoutReport measure(Locator target) {
     var result =
@@ -54,7 +63,7 @@ record LayoutReport(
                 return {
                   element: e.localName + (e.id ? '#' + e.id : ''),
                   label: e.getAttribute('aria-label'),
-                  origin, selector: elements.length > 1 && index < 3 ? selector(e) : null,
+                  origin, selector: index < 3 ? selector(e) : null,
                   hasBox: e.getClientRects().length > 0, x, y, width, height,
                   overflowX: overflowX(e), overflowY: Math.max(0, e.scrollHeight - e.clientHeight)
                 };

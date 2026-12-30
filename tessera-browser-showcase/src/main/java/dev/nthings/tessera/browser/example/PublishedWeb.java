@@ -133,6 +133,7 @@ public final class PublishedWeb implements SiteProject {
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
+            page("/workers", "Response times", sampler(demo)),
             page(
                 "/activation",
                 "Activation",
@@ -167,6 +168,25 @@ public final class PublishedWeb implements SiteProject {
                 Asset.text("/greeting.txt", "hello from tessera"),
                 Asset.of("/bytes.bin", everyByte()),
                 new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence())));
+  }
+
+  /// The same worker and UI as the hosted calculator, packaged in a standalone file.
+  public static CompiledPage embeddedSampler(Path build, boolean sources) {
+    DocumentComponent content = sampler(image(build, "tessera-demo"));
+    return Compiler.forPage()
+        .withSources(sources)
+        .compile(
+            PageDocument.of(
+                "Response times",
+                DocumentElement.of(Elements.main(h1("Response times"))).child(content)));
+  }
+
+  private static DocumentComponent sampler(WasmBundle demo) {
+    var latency = ScriptModule.fromResource("latency", PublishedWeb.class, "latency.js");
+    return context -> {
+      context.contributeWorker(latency);
+      return mount("workers", demo, p("Loading the sampler."));
+    };
   }
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that

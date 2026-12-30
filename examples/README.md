@@ -83,6 +83,8 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 
 `tessera examples check counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
 
+`tessera examples check workers` checks the same worker published externally and inline. For the Java side, see [WorkerDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) and [worker messaging](../docs/browser-rendering.md#compute-in-a-dedicated-worker).
+
 `tessera examples check brush` checks the gesture example's portable geometry and live range bindings. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
 
 For a complete two-page site, see [Getting started](../docs/getting-started.md).

@@ -104,9 +104,10 @@ record Example(String example, String words, String guidance) {
               "Use decorative content for the separator. The final link is the current page."),
           new Example(
               "Workers",
-              "worker workers offload background dedicated javascript module wasm import scripts",
-              "Declare a ScriptModule with context.contributeWorker. Install the reply handler"
-                  + " before awaiting task.ready. Terminate the task when finished."),
+              "worker workers offload background computation dedicated javascript module wasm import scripts",
+              "Declare a ScriptModule with context.contributeWorker. From live Java call"
+                  + " BrowserServices.worker and send text or bytes immediately. In JavaScript"
+                  + " await task.ready before sending. See WorkerDemo for the live sampler."),
           new Example(
               "Outline",
               "outline toc contents collapsible headings parent placement intoelement",

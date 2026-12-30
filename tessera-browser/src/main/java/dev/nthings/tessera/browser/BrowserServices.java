@@ -249,6 +249,46 @@ public final class BrowserServices {
     return Math.toIntExact(duration.toMillis());
   }
 
+  /// Starts the dedicated module worker declared as `name` on this page. Use it for computation
+  /// that must leave the UI responsive. [#thread(BlockingTask)] can wait but still computes on the
+  /// UI thread. The JavaScript module can use Wasm. Java closures stay on the page.
+  ///
+  /// Send immediately or later with the returned [BrowserWorker]. Each event requests a render.
+  /// [WorkerEvent.Failure] stops the worker before delivery. Removing the owner cancels it.
+  public BrowserWorker worker(String name, Consumer<WorkerEvent> receive) {
+    var worker = new BrowserWorker();
+    start(handle -> {
+      worker.bind(handle);
+      var cleanup =
+          Dom.worker(
+              name,
+              peer ->
+                  handle.run(() -> worker.ready((data, binary) -> Dom.post(peer, data, binary))),
+              (kind, value) ->
+                  handle.run(
+                      root.update(() -> {
+                        var event = workerEvent(text(kind), text(value));
+                        if (event instanceof WorkerEvent.Failure) {
+                          handle.cancel();
+                        }
+                        receive.accept(event);
+                      })));
+      return () -> {
+        worker.dispose();
+        Dom.release(cleanup);
+      };
+    });
+    return worker;
+  }
+
+  private static WorkerEvent workerEvent(String kind, String data) {
+    return switch (kind) {
+      case "text" -> new WorkerEvent.Text(data);
+      case "bytes" -> new WorkerEvent.Bytes(data.getBytes(StandardCharsets.ISO_8859_1));
+      default -> new WorkerEvent.Failure(WorkerEvent.Stage.valueOf(kind), data);
+    };
+  }
+
   // --- Requests -----------------------------------------------------------------------------
 
   /// Fetches `url` as text with `GET` and delivers one [FetchResult] while the request is active:

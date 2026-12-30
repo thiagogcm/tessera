@@ -10,7 +10,6 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
 import dev.nthings.tessera.browser.SeriesOverview;
-import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.browser.TimeCursor;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -57,7 +56,8 @@ public class Monitor {
     live = new LiveSeries<>(() -> history.snapshot(second.getAsLong()));
     view = live.view();
     cursor = live.cursor();
-    overview = new SeriesOverview<>(view, 15, GREEN, data -> chart(data, "Select a range", 64));
+    overview = new SeriesOverview<>(view, 15, GREEN, n -> n + " s",
+        data -> chart(data, "Select a range", 64));
   }
 
   // Send batches of observed requests to the UI thread. Missing reports stay gaps.
@@ -107,7 +107,7 @@ public class Monitor {
     }
     var chart = detail;
     var active = cursor.current(data);
-    var range = new TimeControls(root, view, n -> n + " s");
+    var range = overview.controls(root);
     var panel = LiveElement.of(div())
         .child(overview)
         .child(range.endpoints("Start", "End"))

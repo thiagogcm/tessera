@@ -81,11 +81,21 @@ public final class TimeControls {
   /// Move by a signed number of reporting buckets. Disable the button at a boundary.
   public LiveElement panBuckets(TagElement button, long buckets) {
     var view = navigation.viewport();
-    var host = button.toTagElement().attr("type", "button");
-    if (view.panBuckets(buckets).equals(view)) {
-      host.boolAttr("disabled");
-    }
+    var host =
+        button
+            .toTagElement()
+            .attr("type", "button")
+            .ariaDisabled(view.panBuckets(buckets).equals(view));
+    // A native disabled button drops keyboard focus at the edge. Keep the target in the tab
+    // order and check the current range on every activation, including before the next paint.
     return LiveElement.of(host)
-        .onClick(root.update(() -> navigation.navigate(navigation.viewport().panBuckets(buckets))));
+        .onClick(
+            root.update(() -> {
+              var current = navigation.viewport();
+              var next = current.panBuckets(buckets);
+              if (!current.equals(next)) {
+                navigation.navigate(next);
+              }
+            }));
   }
 }

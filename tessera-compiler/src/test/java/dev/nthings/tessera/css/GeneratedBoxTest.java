@@ -28,7 +28,7 @@ class GeneratedBoxTest {
             "&::before{content:\"\";opacity:0.4}",
             "&::after{content:\"!\" / \"\"}",
             "&::before{opacity:0.8}&::after{display:none}",
-            "&:hover:not(:where(:disabled)){&::before{opacity:1}}");
+            State.HOVER.prelude() + "{&::before{opacity:1}}");
   }
 
   @Test

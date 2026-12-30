@@ -586,7 +586,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
-Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
+Because state order is fixed regardless of call order, `ACTIVE` always beats `HOVER`, and `DISABLED` beats all other states. This includes both native disabled controls and elements with `aria-disabled="true"`. Guard the event handlers of ARIA controls. Hover and active rules exclude disabled elements with a zero-specificity guard. A state adds the specificity of its pseudo-class, so state styles stay active across container breakpoints. Container queries that hold at the same time apply in the order you write them, so write `atLeast` queries from narrow to wide. Repeating a query after a different one starts a new rule at that point. `ScopeStyle.on(query, rules)` wraps multiple rules in one media or container query.
 
 Use `on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline())` for a shared pointer and keyboard treatment. Alternatives share one rule regardless of order or duplicates. Its rank follows the last supplied state in the table. Ties retain first-use order. Nest two `on` calls to require both states.
 
@@ -606,7 +606,7 @@ Elements.li()
 
 `row.anyOf(...)` combines states in one selector. Reordering or repeating states reuses the same rule, ranked by its last state in declaration order. Use the same condition on several descendants to coordinate their response.
 
-`group(row)` adds the class `g-row`, and `row.state(State.HOVER)` emits `:where(.g-row:hover:not(:where(:disabled))) &`, so it works the same in static pages and live roots. A descendant matches while *any* enclosing element marked with the group is in the state, not only the nearest, so give nested groups distinct names. To style an element by the state of its descendants instead, use a `:has()` selector in a `ScopeStyle` rule.
+`group(row)` adds the class `g-row`, and `row.state(State.HOVER)` emits `:where(.g-row:hover:not(:where(:disabled,[aria-disabled="true" i]))) &`, so it works the same in static pages and live roots. A descendant matches while *any* enclosing element marked with the group is in the state, not only the nearest, so give nested groups distinct names. To style an element by the state of its descendants instead, use a `:has()` selector in a `ScopeStyle` rule.
 
 Use `startingStyle(...)` to define entry-transition starting values:
 

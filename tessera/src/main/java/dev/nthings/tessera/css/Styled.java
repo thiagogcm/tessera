@@ -96,11 +96,11 @@ public interface Styled<SELF extends Styled<SELF>>
   }
 
   /// Runs `styles` on declarations that apply only while `condition` holds: a [State] such as
-  /// [State#HOVER] (a nested `&:hover:not(:where(:disabled))` rule), a state of an enclosing
-  /// [Group] such as `row.state(State.HOVER)`, a [Media] feature such as [Media#MOTION_SAFE], or a
-  /// query of a [Container]. Calling again with an equal condition extends the same rules, except
-  /// for a container query with another one written in between. `styles` may call `on` again to
-  /// nest conditions.
+  /// [State#HOVER] (a nested `&:hover:not(:where(:disabled,[aria-disabled="true" i]))` rule), a
+  /// state of an enclosing [Group] such as `row.state(State.HOVER)`, a [Media] feature such as
+  /// [Media#MOTION_SAFE], or a query of a [Container]. Calling again with an equal condition
+  /// extends the same rules, except for a container query with another one written in between.
+  /// `styles` may call `on` again to nest conditions.
   ///
   /// Conditional rules nest in the rule of the style they are written on, after its plain
   /// declarations, in a fixed order whatever the call order: container queries, states in [State]

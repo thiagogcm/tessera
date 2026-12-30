@@ -18,8 +18,11 @@ import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.DataTable;
+import dev.nthings.tessera.components.TableColumn;
+import dev.nthings.tessera.components.TableColumns;
 import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.components.CodeControls;
 import java.util.List;
@@ -28,7 +31,7 @@ import java.util.List;
 final class DataPage {
 
   record ServiceMetric(
-      String service, String region, String latency, String throughput, String availability) {}
+      String service, String region, double latency, String throughput, String availability) {}
 
   private DataPage() {}
 
@@ -75,46 +78,44 @@ final class DataPage {
   private static Demo dataTable() {
     var rows =
         List.of(
-            new ServiceMetric("gateway", "us-east-1", "3.4 ms", "94,200/s", "99.99%"),
-            new ServiceMetric("compiler", "eu-central-1", "8.1 ms", "41,800/s", "99.98%"),
-            new ServiceMetric("bundler", "ap-northeast-1", "6.2 ms", "52,100/s", "99.97%"),
-            new ServiceMetric("audit", "us-west-2", "11.9 ms", "29,400/s", "99.95%"));
+            new ServiceMetric("gateway", "us-east-1", 3.4, "94,200/s", "99.99%"),
+            new ServiceMetric("compiler", "eu-central-1", 8.1, "41,800/s", "99.98%"),
+            new ServiceMetric("bundler", "ap-northeast-1", 6.2, "52,100/s", "99.97%"),
+            new ServiceMetric("audit", "us-west-2", 11.9, "29,400/s", "99.95%"));
+    var latency =
+        TableColumn.of("P99 latency", ServiceMetric::latency)
+            .sortable("p99", Double::compare)
+            .width(CssLength.rem(9))
+            .align(NUMERIC)
+            .format(ms -> ms + " ms")
+            .styles((ms, cell) -> cell.fontWeight(ms > 10 ? 700 : 400));
+    var columns =
+        TableColumns.of(
+            ServiceMetric::service,
+            TableColumn.of("Service", ServiceMetric::service).rowHeader(),
+            TableColumn.of("Region", ServiceMetric::region),
+            latency,
+            TableColumn.of("Rate", ServiceMetric::throughput).align(NUMERIC),
+            TableColumn.of("Uptime", ServiceMetric::availability).align(NUMERIC));
     return Demo.of("data-table", "Data table")
         .summary(
-            "Sticky column and row headers in a labelled, keyboard-scrollable region. Below 36rem "
-                + "of container width, rows become cards whose cells are labelled from the headers. "
-                + "Narrow the window to see it.")
-        .features("@container (inline-size < 36rem)", "position: sticky", "tabular-nums")
+            "Services are ordered by latency before formatting, with slow responses in bold. "
+                + "Headers stick as you scroll. Below 36rem of container width, "
+                + "rows become cards with the same labels.")
+        .features("colgroup", "aria-sort", "table-layout: fixed", "tabular-nums")
         .example(
-            DataTable.of(
-                    "Service health by region",
-                    TableGrid.of(
-                        head(
-                            row(
-                                columnHeader("Service"),
-                                columnHeader("Region"),
-                                columnHeader("P99 latency"),
-                                columnHeader("Throughput"),
-                                columnHeader("Availability"))),
-                        body(
-                            rows.stream()
-                                .map(r ->
-                                    row(
-                                        rowHeader(r.service()),
-                                        data(r.region()),
-                                        data(r.latency()).withAlign(NUMERIC),
-                                        data(r.throughput()).withAlign(NUMERIC),
-                                        data(r.availability()).withAlign(NUMERIC)))
-                                .toArray(TableGrid.Row[]::new))))
+            columns
+                .table("services", "Service health by region", rows, latency.ascending())
+                .tableLayout(TableLayout.FIXED)
                 .stackBelow(CssLength.rem(36))
                 .stickyHead()
-                .stickyFirstColumn()
-                .scopeId("services"))
+                .stickyFirstColumn())
         .code(
-            "DataTable.of(\"Service health\", TableGrid.of(",
-            "    head(row(columnHeader(\"Service\"), columnHeader(\"Latency\"))),",
-            "    body(row(rowHeader(\"gateway\"), data(\"3.4 ms\").withAlign(NUMERIC)))))",
-            "    .stackBelow(CssLength.rem(36)).stickyHead().stickyFirstColumn();");
+            "var latency = TableColumn.of(\"P99 latency\", ServiceMetric::latency)",
+            "    .format(ms -> ms + \" ms\").sortable(\"p99\", Double::compare);",
+            "var columns = TableColumns.of(ServiceMetric::service,",
+            "    TableColumn.of(\"Service\", ServiceMetric::service).rowHeader(), latency);",
+            "columns.table(\"services\", \"Service health\", rows, latency.ascending());");
   }
 
   private static Demo groupedTable() {

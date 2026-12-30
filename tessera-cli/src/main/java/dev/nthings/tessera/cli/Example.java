@@ -47,6 +47,11 @@ record Example(String example, String words, String guidance) {
               "Use stable interval keys and a shared TimeWindow for bars and picking. See"
                   + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
           new Example(
+              "Columns",
+              "columns column widths width table tables datatable tablecolumn colgroup sort sorting order comparator header cell styling",
+              "Use TableColumns.of with a stable row key. Sort on the original value, then format"
+                  + " and style its cell. TableGrid handles spanning headers."),
+          new Example(
               "Samples",
               "samples accessible table tabular reading row rows",
               "Use a caption and scoped headers. Look up the exact report for each row so a missing report stays distinct from a zero."),

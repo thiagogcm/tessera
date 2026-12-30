@@ -14,7 +14,7 @@ import java.util.List;
 
 public class Workers {
   // For an existing build use ScriptModule.directory("sum", directory, "job.js").
-  static final ScriptModule SUM =
+  public static final ScriptModule SUM =
       ScriptModule.of(
           "sum",
           "/job.js",
@@ -23,7 +23,7 @@ public class Workers {
                   "/job.js",
                   """
                   import { sum } from './math.js';
-                  self.onmessage = event => postMessage(sum(event.data));
+                  self.onmessage = event => postMessage(String(sum(new Uint8Array(event.data))));
                   """),
               Asset.text("/math.js", "export const sum = xs => xs.reduce((a, b) => a + b, 0);")));
 
@@ -40,7 +40,7 @@ public class Workers {
           };
           try {
             await task.ready;
-            task.worker.postMessage([2, 3]);
+            task.worker.postMessage(new Uint8Array([2, 3]).buffer);
           } catch (error) {
             total.textContent = error.message;
           }

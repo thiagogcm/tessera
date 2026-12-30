@@ -561,6 +561,23 @@ Threads that the task or a library starts work too: `Thread`, virtual threads, `
 
 Use a worker for CPU-bound work while the page keeps accepting input. The [published entry](documents.md#dedicated-module-workers) is a JavaScript module that can load Wasm. Java code on the page sends data to the module. Application objects and closures stay on the page.
 
+The packaged [worker](../examples/static/example/Workers.java) and [Java client](../examples/live/example/WorkerClient.java) show a single calculation. The client sends bytes and receives a text total.
+
+Map the view in your Web Image entry point.
+
+```java
+BrowserEntry.start(args, Map.of("total", host -> new WorkerClient().mount(host)));
+```
+
+Publish the same module on the page that mounts this view. The static example's page script is a separate JavaScript client, so the Java version needs only the worker declaration and mount.
+
+```java
+DocumentComponent calculation = context -> {
+  context.contributeWorker(Workers.SUM);
+  return Documents.wasmMount("total", "total", image, p("Computing…"));
+};
+```
+
 Declare the worker in a document component with `context.contributeWorker(ScriptModule.fromResource("latency", PublishedWeb.class, "latency.js"))`. The [sampler](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) starts a fresh job on each request. Its [worker](../tessera-browser-showcase/src/main/resources/dev/nthings/tessera/browser/example/latency.js) takes a mode and a byte array of observations. It reports progress as text and sends the bounds as two bytes.
 
 ```java

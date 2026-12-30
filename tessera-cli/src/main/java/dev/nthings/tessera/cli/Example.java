@@ -116,10 +116,15 @@ record Example(String example, String words, String guidance) {
               "Use decorative content for the separator. The final link is the current page."),
           new Example(
               "Workers",
-              "worker workers offload background computation dedicated javascript module wasm import scripts",
-              "Declare a ScriptModule with context.contributeWorker. From live Java call"
-                  + " BrowserServices.worker and send text or bytes immediately. In JavaScript"
-                  + " await task.ready before sending. See WorkerDemo for the live sampler."),
+              "workers worker offload background computation dedicated javascript module wasm import scripts",
+              "Declare a ScriptModule with context.contributeWorker. In JavaScript await task.ready"
+                  + " before sending. For the Java client see tessera examples show workerclient."),
+          new Example(
+              "WorkerClient",
+              "workerclient worker browserworker workerevent messages messaging binary offload computation",
+              "Send text or bytes immediately with BrowserServices.worker in a Live.effect."
+                  + " Remove the effect to terminate the worker. Publish the sum module from"
+                  + " tessera examples show workers. See WorkerDemo for a live sampler."),
           new Example(
               "Outline",
               "outline toc contents collapsible headings parent placement intoelement",

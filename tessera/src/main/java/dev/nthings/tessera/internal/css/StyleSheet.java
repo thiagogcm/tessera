@@ -7,8 +7,8 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
-import dev.nthings.tessera.internal.diagnostic.ImageCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
+import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -131,7 +131,7 @@ public final class StyleSheet {
     if (sources != null && !body.rules().isEmpty()) {
       sources.declarations(className, body.rules());
     }
-    if (!ImageCapture.enabled()) {
+    if (!WebImageCapture.enabled()) {
       observe(UTILITIES, className, owner, body);
     }
     register(className, UTILITIES, () -> "." + className + "{" + body.css().get() + "}");

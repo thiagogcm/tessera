@@ -1,7 +1,7 @@
 package dev.nthings.tessera.inspect;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.internal.diagnostic.SourceCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.Objects;
@@ -76,9 +76,9 @@ public final class SourceTracking {
 
   private static Optional<SourceLocation> authoringFrame(
       java.util.stream.Stream<StackWalker.StackFrame> frames) {
-    Site helper = null;
-    Site application = null;
-    Site caller = null;
+    CallSite helper = null;
+    CallSite application = null;
+    CallSite caller = null;
     var iterator = frames.iterator();
     while (iterator.hasNext()) {
       var frame = iterator.next();
@@ -120,11 +120,11 @@ public final class SourceTracking {
         : Optional.of(SourceLocation.tracked(application, helper, caller));
   }
 
-  private static @Nullable Site site(StackWalker.StackFrame frame) {
+  private static @Nullable CallSite site(StackWalker.StackFrame frame) {
     String file = frame.getFileName();
     return file == null || frame.getLineNumber() < 1
         ? null
-        : new Site(frame.getClassName(), frame.getMethodName(), file, frame.getLineNumber());
+        : new CallSite(frame.getClassName(), frame.getMethodName(), file, frame.getLineNumber());
   }
 
   private static boolean isPlatform(Class<?> type) {

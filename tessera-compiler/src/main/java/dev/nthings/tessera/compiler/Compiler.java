@@ -9,14 +9,10 @@ import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
-import dev.nthings.tessera.diagnostic.StyleReport;
-import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
-import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.WarningPolicy;
-import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
@@ -24,10 +20,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
-import java.util.ArrayList;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// Immutable compiler configuration pairing a [Theme] with an [OutputMode]. Start from [#forPage()]
@@ -41,7 +34,7 @@ import org.jspecify.annotations.Nullable;
 ///
 /// [#compile(PageDocument)] and [#compile(SiteDefinition)] throw [CompilationException] on
 /// authoring errors, carrying every collected diagnostic. Exceptions thrown by expand callbacks
-/// propagate unchanged.
+/// propagate unchanged. [Inspector] explains what a compiler does with a page.
 public final class Compiler {
   private final Theme theme;
   private final OutputMode outputMode;
@@ -130,12 +123,6 @@ public final class Compiler {
     return new Compiler(theme, outputMode, documentStyles, sources, warnings.with(origin, rule));
   }
 
-  /// Lays out and validates one document using this compiler's editorial policy. Use
-  /// [SourceTracking] to include Java call sites in the result.
-  public PageTree explainTree(PageDocument document) {
-    return PageCompiler.tree(document, warnings);
-  }
-
   /// Compiles `document` with this compiler's theme and output mode, throwing
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
   /// output has none) and apply the response headers to the page when serving it.
@@ -150,32 +137,8 @@ public final class Compiler {
     return compile(site, new StyleSheet(), null);
   }
 
-  /// Published output and authored declarations for one route in that exact build.
-  public record SiteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
-
-  /// Evaluate the site once with declaration tracking enabled. An unknown route returns empty. Only
-  /// the selected page and shared document styles contribute placements to the report.
-  public Optional<SiteInspection> inspectSite(Supplier<SiteDefinition> build, String route) {
-    return SourceTracking.run(
-        true,
-        () ->
-            CssAccess.get()
-                .inspect(() -> {
-                  var definition = build.get();
-                  return definition
-                      .route(route)
-                      .map(selected -> {
-                        var styles = new StyleSheet();
-                        var site = withSources(true).compile(definition, styles, selected);
-                        return new SiteInspection(
-                            site,
-                            selected.documentUri().toString(),
-                            styles.report(theme, site.warnings(selected.path().value())));
-                      });
-                }));
-  }
-
-  private CompiledSite compile(SiteDefinition site, StyleSheet styles, @Nullable SiteRoute traced) {
+  /// Compiles `site` and writes the style declarations of `traced` to `styles`.
+  CompiledSite compile(SiteDefinition site, StyleSheet styles, @Nullable SiteRoute traced) {
     return switch (outputMode) {
       case OutputMode.External external ->
           SiteCompiler.compile(
@@ -187,32 +150,19 @@ public final class Compiler {
     };
   }
 
-  /// Builds and validates one page with declaration tracing enabled. Construct the elements inside
-  /// `build` so their authoring lines and previous values are available. A prebuilt element still
-  /// reports its emitted styles. The supplier runs once. Style callbacks run as for ordinary
-  /// compilation. The report covers document, theme, component and utility rules. It does not run a
-  /// browser.
-  public StyleReport explainStyles(Supplier<PageDocument> build) {
-    return SourceTracking.run(
-        true,
-        () ->
-            CssAccess.get()
-                .inspect(() -> {
-                  var document = build.get();
-                  var page =
-                      PageCompiler.prepare(
-                          document,
-                          null,
-                          document.seo().canonicalUrl(),
-                          new BundlePublication(outputMode, true),
-                          warnings);
-                  var diagnostics = new ArrayList<>(page.warnings());
-                  page.styles()
-                      .registerDocument(
-                          documentStyles,
-                          nested -> diagnostics.addAll(ThemeContrast.check(nested)));
-                  WarningPolicy.requireNoErrors(diagnostics);
-                  return page.styles().report(theme, page.warnings());
-                }));
+  Theme theme() {
+    return theme;
+  }
+
+  ScopeBlock documentStyles() {
+    return documentStyles;
+  }
+
+  OutputMode outputMode() {
+    return outputMode;
+  }
+
+  WarningPolicy warnings() {
+    return warnings;
   }
 }

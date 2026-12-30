@@ -1,7 +1,7 @@
 package dev.nthings.tessera.internal.diagnostic;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.ToIntFunction;
@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Runtime for instrumented Web Images. The compiler replaces only enabled() in a private copy. All
 /// other references in a normal build are behind that constant.
-public final class ImageCapture {
-  private ImageCapture() {}
+public final class WebImageCapture {
+  private WebImageCapture() {}
 
   public static boolean enabled() {
     return false;
@@ -33,11 +33,12 @@ public final class ImageCapture {
   }
 
   private static final class State {
-    static final Map<Integer, Site> SITES = new HashMap<>();
-    static final SourceCapture.Tracking CAPTURE = new SourceCapture.Tracking(ImageCapture::current);
+    static final Map<Integer, CallSite> SITES = new HashMap<>();
+    static final SourceCapture.Tracking CAPTURE =
+        new SourceCapture.Tracking(WebImageCapture::current);
     // A suspended Java task must not lend its application caller to the next browser callback.
     static final ThreadLocal<@Nullable SourceLocation> FRAME = new ThreadLocal<>();
-    static final Map<Site, String> REFERENCES = new HashMap<>();
+    static final Map<CallSite, String> REFERENCES = new HashMap<>();
     static @Nullable ToIntFunction<String> index;
   }
 
@@ -45,7 +46,7 @@ public final class ImageCapture {
     State.index = index;
   }
 
-  static String reference(Site site) {
+  static String reference(CallSite site) {
     var index = State.index;
     if (index == null) {
       return SourceAttributes.descriptor(site);
@@ -78,14 +79,14 @@ public final class ImageCapture {
       boolean renderer) {
     var site = State.SITES.get(id);
     if (site == null) {
-      site = new Site(type, member, file, line);
+      site = new CallSite(type, member, file, line);
       State.SITES.put(id, site);
     }
-    var origin = parent == null ? null : parent.origin();
-    var app = origin == null ? null : origin.application();
+    var provenance = parent == null ? null : parent.provenance();
+    var app = provenance == null ? null : provenance.application();
     restore(
         renderer
-            ? SourceLocation.tracked(app, site, origin == null ? null : origin.caller())
+            ? SourceLocation.tracked(app, site, provenance == null ? null : provenance.caller())
             : SourceLocation.tracked(site, null, app));
   }
 }

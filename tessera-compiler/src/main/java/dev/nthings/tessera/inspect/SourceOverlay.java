@@ -3,8 +3,8 @@ package dev.nthings.tessera.inspect;
 import static java.lang.constant.ConstantDescs.*;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
-import dev.nthings.tessera.internal.diagnostic.ImageCapture;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
+import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import java.io.File;
 import java.io.IOException;
 import java.lang.classfile.Attributes;
@@ -37,13 +37,13 @@ import java.util.jar.JarOutputStream;
 /// Writes a native-image argument file for the current class path. Supply the argument file path
 /// followed by the application class directories. With -Dtessera.sources=true a fresh overlay jar
 /// comes first. Neither the application classes nor their dependencies are modified.
-public final class WebImageSources {
-  private static final ClassDesc CAPTURE = ClassDesc.of(ImageCapture.class.getName());
+public final class SourceOverlay {
+  private static final ClassDesc CAPTURE = ClassDesc.of(WebImageCapture.class.getName());
   private static final ClassDesc LOCATION = ClassDesc.of(SourceLocation.class.getName());
   private static final ClassFile CLASSES = ClassFile.of();
-  private final Map<Site, Integer> sites = new HashMap<>();
+  private final Map<CallSite, Integer> sites = new HashMap<>();
 
-  private WebImageSources() {}
+  private SourceOverlay() {}
 
   public static void main(String[] args) throws IOException, URISyntaxException {
     var file = Path.of(args[0]).toAbsolutePath();
@@ -51,7 +51,7 @@ public final class WebImageSources {
     var path = Objects.requireNonNull(System.getProperty("java.class.path"));
     if (Boolean.getBoolean("tessera.sources")) {
       var overlay = file.resolveSibling(file.getFileName() + ".jar");
-      new WebImageSources().write(overlay, args);
+      new SourceOverlay().write(overlay, args);
       path = overlay + File.pathSeparator + path;
     }
     Files.writeString(file, "-cp \"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\"\n");
@@ -61,7 +61,8 @@ public final class WebImageSources {
     var core =
         Path.of(
             Objects.requireNonNull(
-                    Objects.requireNonNull(ImageCapture.class.getProtectionDomain().getCodeSource())
+                    Objects.requireNonNull(
+                            WebImageCapture.class.getProtectionDomain().getCodeSource())
                         .getLocation())
                 .toURI());
     try (var out = new JarOutputStream(Files.newOutputStream(overlay))) {
@@ -142,7 +143,7 @@ public final class WebImageSources {
             ClassTransform.endHandler(builder -> {
               var interfaces = new ArrayList<ClassDesc>();
               model.interfaces().forEach(type -> interfaces.add(type.asSymbol()));
-              interfaces.add(ClassDesc.of(ImageCapture.Local.class.getName()));
+              interfaces.add(ClassDesc.of(WebImageCapture.Local.class.getName()));
               builder.withInterfaceSymbols(interfaces);
               builder.withField(
                   slot,
@@ -198,7 +199,7 @@ public final class WebImageSources {
           && element instanceof InvokeInstruction invoke
           && !invoke.owner().asInternalName().startsWith("java/")
           && !initializesThis(invoke)) {
-        int id = sites.computeIfAbsent(new Site(type, member, file, line), _ -> sites.size());
+        int id = sites.computeIfAbsent(new CallSite(type, member, file, line), _ -> sites.size());
         code.aload(parent)
             .loadConstant(id)
             .ldc(type)

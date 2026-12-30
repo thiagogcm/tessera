@@ -2,8 +2,8 @@ package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
-import dev.nthings.tessera.internal.diagnostic.ImageCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -26,7 +26,7 @@ final class StyleHistory {
   }
 
   static @Nullable StyleHistory current() {
-    if (ImageCapture.enabled()) {
+    if (WebImageCapture.enabled()) {
       return Image.HISTORY;
     }
     return ACTIVE.isBound() ? ACTIVE.get() : null;
@@ -35,10 +35,10 @@ final class StyleHistory {
   private record Writes(Map<String, Declaration> values) {}
 
   private Map<String, Declaration> history(Declarations owner) {
-    if (!ImageCapture.enabled()) {
+    if (!WebImageCapture.enabled()) {
       return writes.computeIfAbsent(owner, _ -> new HashMap<>());
     }
-    var local = ImageCapture.local(owner);
+    var local = WebImageCapture.local(owner);
     var stored = local.tesseraMetadata();
     if (stored == null) {
       stored = new Writes(new HashMap<>());
@@ -48,7 +48,7 @@ final class StyleHistory {
   }
 
   Declaration read(Declarations owner, String name, String value) {
-    var known = ImageCapture.enabled() ? history(owner) : writes.get(owner);
+    var known = WebImageCapture.enabled() ? history(owner) : writes.get(owner);
     var write = known == null ? null : known.get(name);
     return write != null && write.value().equals(value)
         ? write
@@ -71,14 +71,14 @@ final class StyleHistory {
       List<CssProperty> covered,
       Map<CssProperty, String> values) {
     var prior = new ArrayList<Declaration>();
-    if (!ImageCapture.enabled() && previous != null) {
+    if (!WebImageCapture.enabled() && previous != null) {
       prior.add(read(owner, name, previous));
     }
     var history = history(owner);
     for (var property : covered) {
       var old = values.get(property);
       if (old != null) {
-        if (!ImageCapture.enabled()) {
+        if (!WebImageCapture.enabled()) {
           prior.add(read(owner, property.cssName(), old));
         }
         history.remove(property.cssName());

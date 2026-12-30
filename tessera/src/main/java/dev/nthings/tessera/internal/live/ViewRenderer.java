@@ -8,8 +8,8 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.diagnostic.ImageCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
+import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
@@ -84,7 +84,7 @@ public final class ViewRenderer {
     @Override
     protected @Nullable SourceAttributes sources(
         Map<String, String> attributes, @Nullable SourceLocation source) {
-      return ImageCapture.enabled() ? new SourceAttributes(attributes, source) : null;
+      return WebImageCapture.enabled() ? new SourceAttributes(attributes, source) : null;
     }
 
     @Override

@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import dev.nthings.tessera.cli.worker.Request.Inspection;
 import dev.nthings.tessera.cli.worker.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -21,8 +22,8 @@ class AccessibilityIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void describesTheShippingGroupUsingItsLegendAndWrappedLabel(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(

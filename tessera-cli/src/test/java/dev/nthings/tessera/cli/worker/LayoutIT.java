@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageScript;
@@ -21,8 +22,8 @@ class LayoutIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void positionalProbesStayAtTheirOwnWidthWhenCardsReorder(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   DocumentComponent report =
                       context -> {
@@ -81,8 +82,8 @@ class LayoutIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void wideTimelineScrollsInsideItsPanelOnPhones(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var timeline =
                       section(div("Recorded minute").inlineSize(px(720)))
@@ -133,8 +134,8 @@ class LayoutIT {
   @ValueSource(strings = {"chromium", "firefox"})
   void detectsAMisalignedLeftEdgeWithoutTreatingCollapsedContentAsABlockAtZero(String engine) {
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var panels =
                       main(

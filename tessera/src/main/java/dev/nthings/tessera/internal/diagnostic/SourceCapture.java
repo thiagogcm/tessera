@@ -18,7 +18,8 @@ public interface SourceCapture {
   /// Geometry is a value object. Track individual instances, including equal plots, for this
   /// authoring turn only. Site compilation can expand different pages in parallel.
   final class Tracking implements SourceCapture {
-    private final IdentityHashMap<Object, SourceLocation.Site> dimensions = new IdentityHashMap<>();
+    private final IdentityHashMap<Object, SourceLocation.CallSite> dimensions =
+        new IdentityHashMap<>();
     private final SourceCapture sites;
 
     public Tracking(SourceCapture sites) {
@@ -32,11 +33,11 @@ public interface SourceCapture {
 
     public void remember(Object plot) {
       var location = capture();
-      var origin = location == null ? null : location.origin();
-      var application = origin == null ? null : origin.application();
+      var provenance = location == null ? null : location.provenance();
+      var application = provenance == null ? null : provenance.application();
       if (application != null) {
-        if (ImageCapture.enabled()) {
-          ImageCapture.local(plot).tesseraMetadata(application);
+        if (WebImageCapture.enabled()) {
+          WebImageCapture.local(plot).tesseraMetadata(application);
         } else {
           synchronized (dimensions) {
             dimensions.put(plot, application);
@@ -45,9 +46,9 @@ public interface SourceCapture {
       }
     }
 
-    public SourceLocation.@Nullable Site dimensions(Object plot) {
-      if (ImageCapture.enabled()) {
-        return (SourceLocation.Site) ImageCapture.local(plot).tesseraMetadata();
+    public SourceLocation.@Nullable CallSite dimensions(Object plot) {
+      if (WebImageCapture.enabled()) {
+        return (SourceLocation.CallSite) WebImageCapture.local(plot).tesseraMetadata();
       }
       synchronized (dimensions) {
         return dimensions.get(plot);

@@ -1,26 +1,33 @@
 package dev.nthings.tessera.starlight;
 
+import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Breakpoints;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssContent;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssFilter;
 import dev.nthings.tessera.css.CssImage;
-import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.Layout;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.ScrollbarGutter;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 
 /// Document-level Starlight layout, color, and type that no Tessera component owns.
@@ -221,6 +228,12 @@ final class StarlightStyles {
             s ->
                 s.typography(DISPLAY).textColor(Tokens.TEXT_PRIMARY))
         .select(".hero-star", s -> s.inlineSize(CssLength.min(CssLength.rem(24), CssLength.pct(100))))
+        .select(".hero-actions a", s -> s
+            .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY)))
+        .select(".hero-cta svg", s -> s.transition(
+            Transition.of(CssDuration.ms(180), Easing.easeOut(), Animatable.TRANSFORM).whenMotionSafe()))
+        .select(".hero-cta:is(:hover, :focus-visible) svg", s -> s
+            .on(Media.MOTION_SAFE, safe -> safe.transform(Transform.translateX(CssLength.px(3)))))
         .select(
             ".hero-cta",
             s ->
@@ -241,6 +254,8 @@ final class StarlightStyles {
                     .itemsCenter()
                     .gap(CssLength.rem(0.4))
                     .textColor(Tokens.TEXT_PRIMARY)
+                    .transition(Transition.controlFeedback())
+                    .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.textColor(Tokens.ACCENT_TEXT))
                     .textDecorationNone()
                     .fontWeight(400))
         .select(

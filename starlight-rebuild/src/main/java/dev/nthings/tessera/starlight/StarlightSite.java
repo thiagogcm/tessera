@@ -10,7 +10,7 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.site.NavigationMetadata;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;

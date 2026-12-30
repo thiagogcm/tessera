@@ -24,12 +24,14 @@ import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScrollTimeline;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.TransformOrigin;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocumentSection;
 
@@ -211,6 +213,7 @@ final class GettingStartedPage {
                 .bg(CssColor.transparent()).textColor(Tokens.TEXT_MUTED)
                 .fontSize(CssLength.rem(1)).fontWeight(500)
                 .px(CssLength.rem(1.25)).py(CssLength.rem(0.25)).cursor(Cursor.POINTER)
+                .transition(Transition.controlFeedback())
                 .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.textColor(Tokens.TEXT_PRIMARY))
                 .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))
                 .on(State.SELECTED, selected -> selected.textColor(Tokens.TEXT_PRIMARY)
@@ -235,7 +238,8 @@ final class GettingStartedPage {
                     .insetInlineStart(CssLength.zero()).inlineSize(CssLength.pct(100))
                     .blockSize(CssLength.px(2)).bg(Tokens.ACCENT_PRIMARY)
                     .transformOrigin(TransformOrigin.LEFT).transform(Transform.scaleX(0))
-                    .animation(Animation.scrollProgress(progress, line).fill(Animation.Fill.FORWARDS))))
+                    .on(Media.MOTION_SAFE, safe -> safe
+                        .animation(Animation.scrollProgress(progress, line).fill(Animation.Fill.FORWARDS)))))
             .select(":scope .code-header::before", s -> s.content(CssContent.decorative("● ● ●"))
                 .textColor(Tokens.BORDER_SUBTLE))
             .part(CodeBlock.PRE, s -> s.textColor(Tokens.ACCENT_TEXT).py(CssLength.rem(0.875)).scrollTimeline(line, TimelineAxis.INLINE))
@@ -243,6 +247,9 @@ final class GettingStartedPage {
     var copy = CopyButton.of(block.source()).unstyled()
         .styles(s -> s.bg(Tokens.SURFACE_CARD)
             .border(Border.hairline(Tokens.BORDER_SUBTLE)).rounded(Tokens.RADIUS_SM)
+            .transition(Transition.controlFeedback())
+            .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.borderColor(Tokens.ACCENT_PRIMARY))
+            .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))
             .px(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS).cursor(Cursor.POINTER));
     var tools = div(copy).absolute().insetBlockStart(CssLength.rem(0.25))
         .insetInlineEnd(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_XS);

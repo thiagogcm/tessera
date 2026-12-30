@@ -53,7 +53,7 @@ public final class BundlePublication {
     this.sources = sources;
     base =
         switch (output) {
-          case OutputMode.External(var externalBase) -> externalBase;
+          case OutputMode.External external -> external.assetBase();
           // Names the embedded resource; nothing is published there.
           case OutputMode.Inline() -> "";
         };

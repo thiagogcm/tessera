@@ -59,7 +59,8 @@ final class CssCollection extends CssAccess {
           styles.accept(text);
           return text.toString();
         },
-        inspection == null ? List.of() : inspection.snapshot());
+        inspection == null ? List.of() : inspection.snapshot(),
+        hash.hasVerbatimRules());
   }
 
   @Override

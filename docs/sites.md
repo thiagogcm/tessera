@@ -82,6 +82,25 @@ Under external output, vendored modules that page scripts import are published a
 
 Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
+### Split large sites by route
+
+Share one sheet for sites whose visitors move between many similar pages. If visitors typically open just one page, try the route policy used by the [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java).
+
+```java
+var compiler = Compiler.forSite()
+    .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
+var site = compiler.compile(definition);
+for (var url : site.stylesheets("/guide/")) {
+  System.out.println(url + " " + site.assets().get(url).content().length);
+}
+```
+
+Every page loads a common stylesheet followed by at most one additional file. Identical files share a content hash. A page with no extra rules makes no extra request. Font faces, document styles, the layer order, theme, keyframes, property registrations and transitions stay global.
+
+The compiler keeps the common prefix of each component and utility layer. Once routes diverge, it emits the remaining rules in the original site order, including a repeated rule if moving it earlier could change the cascade. A component with verbatim stylesheet blocks may define names used outside the component, so its rules reach every page. Use typed styles or scoped selectors for route-local styling.
+
+Compare the total compressed bytes on the first visit and the additional files on typical subsequent visits. `tessera --json inspect` reports the generated links in `data.stylesheets`. The default `OutputMode.Stylesheets.SHARED` emits one file for the whole site. Standalone pages always have one generated stylesheet.
+
 ### Allow the page transition rule
 
 Under external output, each page also holds the rule that animates navigation between pages in a small `<style>`, before the stylesheet link. Chromium can cancel the animation when the stylesheet arrives late and the rule exists only there.

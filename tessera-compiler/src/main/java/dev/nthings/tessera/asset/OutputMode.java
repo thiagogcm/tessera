@@ -1,5 +1,6 @@
 package dev.nthings.tessera.asset;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /// How a compilation packages the files it generates: stylesheet, page scripts, vendored modules
@@ -21,6 +22,13 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
     private static final Inline INSTANCE = new Inline();
   }
 
+  /// How external site styles are published. ROUTE adds at most one stylesheet per page to the
+  /// shared base, keeping the cascade order. A standalone document always has one stylesheet.
+  enum Stylesheets {
+    SHARED,
+    ROUTE
+  }
+
   /// External output: the page links `<assetBase>/styles-<hash>.css` from `<head>` and loads each
   /// page script from `<assetBase>/scripts/<sanitized id>-<hash>.js`. Vendored modules publish
   /// under `<assetBase>/modules/` and Wasm bundles under `<assetBase>/wasm/`. Hashes derive from
@@ -31,10 +39,11 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
   /// digits, `.`, `_` and `-`, so every generated URL reads the same in HTML, CSS and `_headers`. A
   /// trailing slash is removed, so the root path `/` becomes `""`. Throws IllegalArgumentException
   /// otherwise.
-  record External(String assetBase) implements OutputMode {
+  record External(String assetBase, Stylesheets stylesheets) implements OutputMode {
     private static final Pattern URL_SAFE = Pattern.compile("(?:/[A-Za-z0-9._-]+)*");
 
     public External {
+      Objects.requireNonNull(stylesheets);
       assetBase = OutputPath.of(assetBase).value();
       if (assetBase.endsWith("/")) {
         assetBase = assetBase.substring(0, assetBase.length() - 1);
@@ -52,6 +61,11 @@ public sealed interface OutputMode permits OutputMode.Inline, OutputMode.Externa
 
   /// Returns external output mode under `assetBase`.
   static External external(String assetBase) {
-    return new External(assetBase);
+    return external(assetBase, Stylesheets.SHARED);
+  }
+
+  /// Returns external output with an explicit stylesheet policy for multi-page sites.
+  static External external(String assetBase, Stylesheets stylesheets) {
+    return new External(assetBase, stylesheets);
   }
 }

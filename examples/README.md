@@ -29,6 +29,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Sort a live report with pointer or keyboard                    | [Sorting](live/example/Sorting.java)     | `tessera examples check sorting`   |
 | Bind native filter menus and count available alternatives      | [Filters](live/example/Filters.java)     | `tessera examples check filters`   |
 | Pause a live series, brush a range and inspect its heatmap     | [Monitor](live/example/Monitor.java)     | `tessera examples check monitor`   |
+| Follow reduced motion and system color preferences                | [Preferences](live/example/Preferences.java) | `tessera examples check preferences` |
 | Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `tessera examples check brush`     |
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `tessera examples check metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `tessera examples check notice`   |

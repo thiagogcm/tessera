@@ -34,7 +34,9 @@ final class LifetimeDemo {
 
   /// Mounts the panel; the toolbar also uses it to reopen the panel after it closes.
   BrowserRoot mount(String host) {
-    var mounted = BrowserRoot.mount(host, this::view);
+    var preferences = new PreferencePanel(activity);
+    var mounted = BrowserRoot.mount(host, context -> view(context, preferences));
+    preferences.followMotion(mounted);
     mounted.services().onDispose(() -> activity.record("panel closed"));
     title.restore(mounted.services().localStorage());
     note.restore(mounted.services().sessionStorage());
@@ -52,7 +54,7 @@ final class LifetimeDemo {
                 .children(Ui.button("Reopen panel", () -> mount(this.host))));
   }
 
-  private LiveContent view(LiveContext context) {
+  private LiveContent view(LiveContext context, PreferencePanel preferences) {
     var root = context.root();
     var current = generation;
     return LiveElement.of(
@@ -62,6 +64,7 @@ final class LifetimeDemo {
                     Elements.h2(title.value().isBlank() ? "Panel" : title.value()),
                     Elements.p(note.value()),
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
+        .child(preferences.view(root))
         .children(
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))

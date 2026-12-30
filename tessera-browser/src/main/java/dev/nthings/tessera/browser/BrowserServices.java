@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.CustomProperty;
+import dev.nthings.tessera.css.Media;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -442,6 +443,33 @@ public final class BrowserServices {
       throw new IllegalArgumentException(media + " is not an <audio> or <video>");
     }
     return node;
+  }
+
+  /// Whether the same media query used by CSS currently matches the browser.
+  public boolean matchesMedia(Media media) {
+    return matchesMedia(media.query());
+  }
+
+  /// Evaluates a browser media query such as `(prefers-color-scheme: dark)` without an `@media`
+  /// prefix. This reports the system preference even if the application selected its own theme.
+  public boolean matchesMedia(String query) {
+    root.requireOpen();
+    return Dom.flag(Dom.matchMedia(query), "matches");
+  }
+
+  /// Read [#matchesMedia(Media)] first. Delivers the new match and requests a render on each change
+  /// until cancelled or disposed. There is no initial notification.
+  public Cancellable onMediaChange(Media media, Consumer<Boolean> changed) {
+    return onMediaChange(media.query(), changed);
+  }
+
+  /// As [#onMediaChange(Media, Consumer)] for a browser query such as `(prefers-contrast: more)`.
+  public Cancellable onMediaChange(String query, Consumer<Boolean> changed) {
+    return start(handle -> {
+      Consumer<JSObject> listener =
+          event -> handle.run(root.update(() -> changed.accept(Dom.flag(event, "matches"))));
+      return releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
+    });
   }
 
   /// Whether the URL fragment names this committed element, including after replacing fallback

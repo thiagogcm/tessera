@@ -16,7 +16,7 @@ public class Sizes {
     if (args.length == 0) {
       return PageDocument.of("Appearance", Elements.main(ColorSchemeToggle.of()));
     }
-    var bundle = GraalWebImage.read(Path.of(args[0]), Path.of(args[1]));
+    var bundle = GraalWebImage.read("editor", Path.of(args[0]), Path.of(args[1]));
     return PageDocument.of(
         "Editor",
         Documents.wasmMount("editor", args[2], bundle, WasmActivation.PRESS, Documents.wasmStart("Edit")));

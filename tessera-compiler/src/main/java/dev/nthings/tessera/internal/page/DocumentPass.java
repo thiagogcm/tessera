@@ -1,7 +1,5 @@
 package dev.nthings.tessera.internal.page;
 
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.OutlineHeading;
@@ -20,7 +18,6 @@ import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.engine.ViewNode;
 import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
 import dev.nthings.tessera.internal.resource.BundlePublication;
-import dev.nthings.tessera.internal.resource.BundlePublication.File;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import java.net.URI;
@@ -61,8 +58,7 @@ final class DocumentPass {
   private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
   private final Map<String, ScriptModule> workers = new LinkedHashMap<>();
   private final Map<String, ScriptModule> modules = new HashMap<>();
-  private final Map<OutputPath, Asset> bundleAssets = new LinkedHashMap<>();
-  private @Nullable File bootstrap;
+  final BundlePublication.Mounts mounts;
 
   DocumentPass(
       PageDocument document,
@@ -74,6 +70,7 @@ final class DocumentPass {
     this.address = address;
     this.canonicalUrl = canonicalUrl;
     this.bundles = bundles;
+    mounts = bundles.new Mounts();
     this.sizes = sizes;
   }
 
@@ -245,27 +242,10 @@ final class DocumentPass {
 
   /// Contributes the mount's bundle and bootstrap, and returns its host attributes.
   Map<String, String> contributeBundle(DocumentTree.Mount mount) {
-    var entry = bundles.entry(mount.bundle());
-    var shared = bundles.bootstrap();
-    bootstrap = shared;
-    bundleAssets.putIfAbsent(shared.asset().path(), shared.asset());
-    bundleAssets.putIfAbsent(entry.launcher().path(), entry.launcher());
-    bundleAssets.putIfAbsent(entry.image().path(), entry.image());
-    if (sizes != null) {
-      sizes.mount(shared.asset(), entry.launcher(), entry.image(), mount.activation());
-    }
-    return entry.attributes();
+    return mounts.mount(mount.bundle(), mount.activation());
   }
 
   List<PageScript> scripts() {
     return scripts.values().stream().map(Contribution::content).toList();
-  }
-
-  List<Asset> bundleAssets() {
-    return List.copyOf(bundleAssets.values());
-  }
-
-  @Nullable File bootstrap() {
-    return bootstrap;
   }
 }

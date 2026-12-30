@@ -1,6 +1,7 @@
 package dev.nthings.tessera.site;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.CompiledPage;
@@ -23,6 +24,7 @@ import org.jspecify.annotations.Nullable;
 /// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 /// - `redirects`: the declared redirects, each source path mapped to its target.
+/// - `bundles`: Web Image resources and triggers in page and mount order.
 /// - `warnings`: the editorial diagnostics in route declaration order.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
@@ -39,6 +41,7 @@ public record CompiledSite(
     Map<String, Map<String, String>> headers,
     SequencedMap<String, String> siteHeaders,
     Map<String, String> redirects,
+    List<Bundle> bundles,
     List<Diagnostic> warnings) {
   public static final String SITEMAP_PATH = "/sitemap.xml";
   public static final String SEARCH_INDEX_PATH = "/search-index.json";
@@ -64,6 +67,7 @@ public record CompiledSite(
     headers = Collections.unmodifiableMap(routeHeaders);
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
+    bundles = List.copyOf(bundles);
     warnings = List.copyOf(warnings);
   }
 

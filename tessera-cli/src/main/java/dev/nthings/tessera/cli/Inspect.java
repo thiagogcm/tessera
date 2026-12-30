@@ -26,7 +26,7 @@ public final class Inspect extends ProjectCommands {
   @Option(
       name = "snapshot",
       exclusiveWith = {"resolve", "reuse"},
-      description = "Publication ID from prepare. Skip Maven and project code.")
+      description = "Publication ID from prepare. Skip compilation and project code.")
   private String snapshot = "";
 
   @Argument(required = true, description = "Site route")

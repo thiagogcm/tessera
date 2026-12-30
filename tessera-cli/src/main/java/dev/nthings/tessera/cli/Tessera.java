@@ -220,8 +220,23 @@ public final class Tessera extends Action {
   @CommandDefinition(
       name = "examples",
       description = "Explore the Java examples bundled with this release",
-      groupCommands = {ListExamples.class, Show.class, Check.class})
+      groupCommands = {ListExamples.class, Show.class, Check.class, Create.class})
   public static final class Examples extends Action {}
+
+  @CommandDefinition(
+      name = "create",
+      description =
+          "Create an editable latency chart, live entry and browser journey in a new directory")
+  @Reference.Effects({"create-project-directory", "write-example-files"})
+  public static final class Create extends Action {
+    @Argument(required = true, description = "New project directory under an existing parent")
+    private String directory = "";
+
+    @Override
+    Reply run(CommandInvocation invocation) {
+      return Investigation.create(directory);
+    }
+  }
 
   @CommandDefinition(name = "list", description = "List tasks and example names")
   public static final class ListExamples extends Action {

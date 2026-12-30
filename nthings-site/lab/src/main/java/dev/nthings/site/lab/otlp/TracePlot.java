@@ -198,12 +198,13 @@ final class TracePlot {
       zoom.boolAttr("disabled");
     }
     return div(
-            div(
-                    endpoint(wiring, "Start", TimeSlider.START, range.viewport().window().start()),
-                    endpoint(wiring, "End", TimeSlider.END, range.viewport().window().end()))
-                .grid()
-                .gridColumns(TrackList.equal(2))
-                .gap(rem(1)),
+            wiring.enhance(
+                div().fontSize(rem(.875)).accentColor(Look.TRACE),
+                (root, host) ->
+                    LiveElement.of(host)
+                        .child(
+                            new TimeControls(root, range, TracePlot::at)
+                                .endpoints("Start of visible range", "End of visible range"))),
             div(
                     wiring.button(
                         zoom,
@@ -223,19 +224,6 @@ final class TracePlot {
         .grid()
         .gap(rem(.5))
         .mt(rem(.5));
-  }
-
-  private IntoElement endpoint(Wiring wiring, String name, TimeSlider end, long value) {
-    var field =
-        input(InputType.RANGE)
-            .ariaLabel(name + " of visible range")
-            .inlineSize(pct(100))
-            .accentColor(Look.TRACE);
-    return label(
-            small(name + " · " + at(value)),
-            wiring.enhance(field, (_, tag) -> end.bind(tag, range, TracePlot::at)))
-        .minInlineSize(zero())
-        .tabularNums();
   }
 
   static String at(long nanos) {

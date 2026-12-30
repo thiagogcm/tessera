@@ -8,6 +8,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
+import com.microsoft.playwright.options.SelectOption;
 import com.sun.net.httpserver.SimpleFileServer;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
@@ -178,7 +179,7 @@ class PublishedIT {
           assertThat(page.locator(".history svg[role=img]")).hasCount(2);
           var history = page.locator(".history");
           history.locator("summary").click();
-          var counts = history.locator("tbody td:first-of-type");
+          var counts = history.locator("tbody td:first-of-type span:not([aria-hidden])");
           assertThat(counts.first()).isVisible();
           int total = counts.allTextContents().stream().mapToInt(Integer::parseInt).sum();
           assertThat(history).containsText(total + " checkouts");
@@ -387,6 +388,14 @@ class PublishedIT {
     assertThat(history).containsText("Previous period");
     assertThat(history).containsText("p95");
     var from = history.locator("input[aria-label='From UTC']");
+    var start = Integer.parseInt(from.inputValue());
+    page.getByText("Earlier 5 s", exact).press("Enter");
+    assertThat(from).hasValue(Integer.toString(start - 5));
+    assertThat(rate).hasAttribute("aria-valuemax", "14");
+    var later = page.getByText("Later 5 s", exact);
+    later.press("Space");
+    assertThat(from).hasValue(Integer.toString(start));
+    assertThat(later).isFocused();
     from.press("ArrowLeft");
     assertThat(rate).hasAttribute("aria-valuemax", "15");
     assertThat(latency).hasAttribute("aria-valuemax", "15");
@@ -431,7 +440,7 @@ class PublishedIT {
     service.selectOption("payment");
     outcome.selectOption("error");
     assertThat(matching.locator("option:checked")).containsText("payment · error");
-    band.selectOption("≥1000");
+    band.selectOption(new SelectOption().setLabel("≥1000 ms"));
     assertThat(history).containsText("no matches");
     assertThat(matching).hasCount(0);
     assertThat(page.getByText("Open slowest checkout", exact)).isDisabled();
@@ -446,13 +455,36 @@ class PublishedIT {
     assertThat(outcome).hasValue("");
     assertThat(band).hasValue("");
     service.selectOption("stock");
-    band.selectOption("≥1000");
+    band.selectOption(new SelectOption().setLabel("≥1000 ms"));
     latency.press("End");
     assertThat(matching.locator("option:checked")).containsText("stock · success");
     latency.press("Enter");
     assertThat(page.locator(".trace .story")).containsText("because it took a second or longer");
     page.getByText("Back to checkout history", exact).press("Enter");
     assertThat(latency).isFocused();
+    inspectOperations(page);
+  }
+
+  private static void inspectOperations(Page page) {
+    var report = page.locator(".rates table");
+    var errors = report.locator("thead button:has-text('Errors')");
+    var payments = report.locator("tbody tr:has-text('/charge')");
+    payments.locator("summary").press("Enter");
+    assertThat(payments.locator("li").first()).containsText("call");
+    errors.press("Enter");
+    assertThat(report.locator("[aria-sort=ascending]")).containsText("Errors");
+    // The health probe has no errors. A declined payment does, even after sampling.
+    assertThat(report.locator("tbody tr").first().locator("td").nth(1))
+        .containsText(Pattern.compile("(^|\\s)0$"));
+    page.setViewportSize(390, 844);
+    errors.press("Space");
+    assertThat(report.locator("[aria-sort=descending]")).containsText("Errors");
+    assertThat(errors).isFocused();
+    assertThat(report.locator("tbody tr").first().locator("td").nth(1))
+        .containsText(Pattern.compile("[1-9]"));
+    assertThat(payments.locator("li").first()).isVisible();
+    assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+    page.setViewportSize(1440, 900);
   }
 
   private static void awaitBrushPreview(Page page) {

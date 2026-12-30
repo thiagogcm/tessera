@@ -60,7 +60,11 @@ final class CheckoutPlots {
             })
             .orElse("Select a shorter or later range to compare with the preceding period.");
     var ticks = data.window().ticks(5, CheckoutPlots::clock);
-    var duration = latency(data, 112);
+    var reports =
+        filter.equals(CheckoutHistory.Filter.ALL)
+            ? view.visible()
+            : data.regular(view.visible().step());
+    var duration = latency(reports, 112);
     latency =
         duration
             .chart(
@@ -78,7 +82,7 @@ final class CheckoutPlots {
             .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
     int max = Math.max(busiest(data), previous.map(p -> busiest(p.source())).orElse(0));
     int ceiling = Math.max(2, (max + 1) / 2 * 2);
-    var volume = new SeriesPlot<>(data, new LinearScale(0, ceiling), WIDTH, 66);
+    var volume = new SeriesPlot<>(reports, new LinearScale(0, ceiling), WIDTH, 66);
     traffic =
         volume
             .chart(
@@ -103,7 +107,7 @@ final class CheckoutPlots {
     }
   }
 
-  static SeriesChart<CheckoutHistory> overview(TimeSeries<CheckoutHistory> data) {
+  static SeriesChart<CheckoutHistory> overview(RegularSeries<CheckoutHistory> data) {
     var plot = latency(data, 48);
     return plot.chart(
             "Checkout range", Look.GRID, data.window().ticks(4, CheckoutPlots::clock), List.of())
@@ -111,7 +115,8 @@ final class CheckoutPlots {
         .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
   }
 
-  private static SeriesPlot<CheckoutHistory> latency(TimeSeries<CheckoutHistory> data, int height) {
+  private static SeriesPlot<CheckoutHistory> latency(
+      RegularSeries<CheckoutHistory> data, int height) {
     return new SeriesPlot<>(data, new LinearScale(0, 3000), WIDTH, height);
   }
 

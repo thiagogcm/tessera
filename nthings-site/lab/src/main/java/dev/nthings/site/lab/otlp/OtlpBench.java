@@ -1,8 +1,6 @@
 package dev.nthings.site.lab.otlp;
 
 import static dev.nthings.site.lab.BenchFrame.choice;
-import static dev.nthings.site.lab.BenchFrame.column;
-import static dev.nthings.site.lab.BenchFrame.scroller;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
@@ -30,7 +28,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.TextAlign;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +67,7 @@ public final class OtlpBench {
   private @Nullable CheckoutChart history;
   private @Nullable TracePlot plot;
   private boolean bytes;
+  private final OperationReport operations = new OperationReport();
   private boolean refreshing;
   private @Nullable LiveContext context;
 
@@ -239,8 +237,8 @@ public final class OtlpBench {
                             h3("What the backend knows without the traces"),
                             p(
                                 "span_metrics counts every span before the sampler, so the rates stay"
-                                    + " right when most traces are gone."),
-                            rates())
+                                    + " right when most traces are gone. Expand a duration chart for the bucket counts."),
+                            operations.show(station.operations(), wiring))
                         .attr("class", "rates"),
                     section(
                             h3("The Java that runs here"),
@@ -380,67 +378,6 @@ public final class OtlpBench {
     return new TraceView(journey, plot, bytes, wiring, wire -> bytes = wire, expired).markup();
   }
 
-  // --- Rates --------------------------------------------------------------------------------
-
-  private IntoElement rates() {
-    var operations = station.operations();
-    var first = Integer.MAX_VALUE;
-    var last = 0;
-    for (var operation : operations) {
-      for (var i = 0; i < operation.buckets().size(); i++) {
-        if (operation.buckets().get(i) > 0) {
-          first = Math.min(first, i);
-          last = Math.max(last, i);
-        }
-      }
-    }
-    var body = tbody();
-    for (var operation : operations) {
-      body.child(
-          tr(
-              th(text(operation.name()), span(operation.service()).attr("class", "service"))
-                  .attr("scope", "row"),
-              td(operation.calls() + ""),
-              td(operation.errors() + "").attr("class", operation.errors() > 0 ? "failed" : ""),
-              td(histogram(operation, first, last)),
-              td(bound(operation.within95()))));
-    }
-    return scroller(
-        "Rates of each operation",
-        table(
-            thead(
-                tr(
-                    column("Operation"),
-                    column("Calls"),
-                    column("Errors"),
-                    column("Duration"),
-                    column("95\u00a0% within"))),
-            body));
-  }
-
-  /// How the calls spread over the durations that occur, short ones first.
-  private static IntoElement histogram(Rates.Operation operation, int first, int last) {
-    var most = operation.buckets().stream().mapToLong(Long::longValue).max().orElse(1);
-    var bars = new ArrayList<TagElement>();
-    for (var i = first; i <= last; i++) {
-      var count = operation.buckets().get(i);
-      var height = count == 0 ? 0 : Math.max(6, 100.0 * count / most);
-      var limit =
-          i < operation.bounds().size() ? operation.bounds().get(i) : Double.POSITIVE_INFINITY;
-      bars.add(
-          span(span().live(s -> s.blockSize(pct(height))))
-              .attr("title", bound(limit) + ": " + count + (count == 1 ? " call" : " calls")));
-    }
-    return div().attr("class", "histogram").ariaHidden(true).children(bars);
-  }
-
-  private static String bound(double seconds) {
-    if (Double.isInfinite(seconds)) {
-      return "over 60 s";
-    }
-    return TraceView.time(Duration.ofNanos(Math.round(seconds * 1e9)));
-  }
-
   // --- Look ---------------------------------------------------------------------------------
 
   private record Bench(TagElement content) implements Scope {
@@ -486,6 +423,9 @@ public final class OtlpBench {
                       .textColor(Tokens.TEXT_PRIMARY)
                       .p(rem(.5))
                       .border(Border.solid(px(1), Look.PACKAGE_EDGE)))
+          .select(
+              ":scope .history button[aria-disabled=true]",
+              s -> s.textColor(Tokens.TEXT_MUTED).cursor(Cursor.NOT_ALLOWED))
           .select(":scope .bar h2", s -> s.fontSize(rem(1.25)))
           .select(":scope h3", s -> s.fontSize(rem(1.0625)))
           .select(":scope :is(.work, .below)", s -> s.grid().gap(rem(2)).mt(rem(2.5)))
@@ -543,9 +483,6 @@ public final class OtlpBench {
               narrow ->
                   narrow
                       .select(":scope button", s -> s.minBlockSize(rem(2.75)))
-                      .select(":scope .rates :is(th, td)", s -> s.pe(rem(0.625)))
-                      .select(":scope .rates :is(th, td):last-child", s -> s.pe(zero()))
-                      .select(":scope .rates thead th", s -> s.whiteSpace(WhiteSpace.NORMAL))
                       // The bar of a span gets a line of its own.
                       .select(
                           ":scope .waterfall button",
@@ -557,9 +494,7 @@ public final class OtlpBench {
                           ":scope .track",
                           s ->
                               s.gridColumn(GridPlacement.between(1, -1))
-                                  .gridRow(GridPlacement.at(2)))
-                      .select(":scope .histogram", s -> s.minInlineSize(rem(3)).gap(px(1)))
-                      .select(":scope .histogram > span", s -> s.inlineSize(px(4))));
+                                  .gridRow(GridPlacement.at(2))));
     }
 
     private static void list(ScopeStyle scope) {
@@ -692,17 +627,8 @@ public final class OtlpBench {
               s -> s.typography(Look.LABEL).fontSize(rem(0.8125)).textColor(Tokens.TEXT_MUTED))
           .select(":scope tbody th", s -> s.fontWeight(560))
           .select(":scope td", s -> s.tabularNums())
-          .select(":scope .rates :is(th, td)", s -> s.whiteSpace(WhiteSpace.NOWRAP))
           .select(":scope .trace :is(th, td)", s -> s.overflowWrapAnywhere())
           .select(":scope td del", s -> s.textColor(Tokens.TEXT_MUTED))
-          .select(":scope .rates tbody .service", s -> s.block())
-          .select(
-              ":scope .histogram",
-              s -> s.flex().itemsEnd().gap(px(2)).blockSize(rem(2)).minInlineSize(rem(7)))
-          .select(
-              ":scope .histogram > span",
-              s -> s.flex().itemsEnd().blockSize(pct(100)).inlineSize(px(10)))
-          .select(":scope .histogram span span", s -> s.block().inlineSize(pct(100)).bg(Look.TRACE))
           .select(
               ":scope .bytes",
               s ->

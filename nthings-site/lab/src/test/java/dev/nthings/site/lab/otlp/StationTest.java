@@ -58,7 +58,7 @@ class StationTest {
     var declined = send(Shop.Event.DECLINED);
     send(Shop.Event.ORDER);
     station.flush(SOON);
-    var first = station.checkouts(now);
+    var first = station.checkouts(now).series();
     var report = first.samples().getFirst().value();
     assertThat(report.requests()).isEqualTo(3);
     assertThat(report.errors()).isOne();
@@ -83,7 +83,7 @@ class StationTest {
       send(Shop.Event.ORDER);
     }
     assertThat(station.journey(slow)).isNull();
-    var later = station.checkouts(now + 59);
+    var later = station.checkouts(now + 59).series();
     assertThat(later.samples()).hasSize(1);
     var retained = later.samples().getFirst().value();
     assertThat(retained.requests()).isEqualTo(203);
@@ -100,7 +100,7 @@ class StationTest {
     assertThat(station.inspected().id()).isEqualTo(declined);
     assertThat(station.frozen(slow).received()).isNotNull();
     assertThat(pending.received()).isNull();
-    assertThat(station.checkouts(now + 60).samples()).isEmpty();
+    assertThat(station.checkouts(now + 60).series().samples()).isEmpty();
     station.resume();
     station.freeze(now + 60);
     assertThat(station.frozen(slow)).isNull();
@@ -114,7 +114,7 @@ class StationTest {
     send(Shop.Event.SLOW);
     var next = new Shop(new Random(4), () -> TimeUnit.SECONDS.toNanos(start + 15));
     station.send(next.trace(Shop.Event.ORDER));
-    var view = station.checkouts(start + 29).regular(1).view();
+    var view = station.checkouts(start + 29).view();
     view.navigate(view.viewport().brush(start + 15, start + 29));
 
     var plots =
@@ -131,7 +131,7 @@ class StationTest {
     assertThat(plots.position(pin)).contains(start + 15);
     view.navigate(view.viewport().reset());
     assertThat(new CheckoutPlots(view, plots.filter).position(pin)).contains(start);
-    var later = station.checkouts(start + 60).regular(1).view();
+    var later = station.checkouts(start + 60).view();
     assertThat(new CheckoutPlots(later, CheckoutHistory.Filter.ALL).position(pin)).isEmpty();
   }
 

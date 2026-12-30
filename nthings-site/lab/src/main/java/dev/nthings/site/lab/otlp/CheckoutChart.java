@@ -10,6 +10,9 @@ import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Filter;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Order;
 import dev.nthings.tessera.browser.*;
+import dev.nthings.tessera.components.TableColumn;
+import dev.nthings.tessera.components.TableColumns;
+import dev.nthings.tessera.components.TableGrid;
 import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;
@@ -30,7 +33,7 @@ final class CheckoutChart {
   private final LiveSeries<CheckoutHistory> live;
   private final SeriesView<CheckoutHistory> view;
   private final TimeCursor cursor;
-  private final TimeBrush brush;
+  private final SeriesOverview<CheckoutHistory> overview;
   private final ElementRef panel = ElementRef.scoped("checkout-history");
   private final ElementRef latency = ElementRef.scoped("checkout-latency");
   private final ElementRef traffic = ElementRef.scoped("checkout-traffic");
@@ -43,27 +46,21 @@ final class CheckoutChart {
   private final ElementRef picker = ElementRef.scoped("matching-checkouts");
   private ElementRef origin = latency;
   private CheckoutPlots plots;
-  private @Nullable SeriesChart<CheckoutHistory> overview;
   private boolean tableOpen;
+  private @Nullable SampleTable cachedTable;
+
+  private record SampleTable(CheckoutPlots plots, Optional<Long> position, LiveContent content) {}
 
   CheckoutChart(Station station, LongSupplier clock, Consumer<Journey> inspect) {
     this.station = station;
     this.inspect = inspect;
-    live = new LiveSeries<>(1, () -> station.checkouts(clock.getAsLong()));
+    live = new LiveSeries<>(() -> station.checkouts(clock.getAsLong()));
     view = live.view();
     cursor = live.cursor();
     plots = new CheckoutPlots(view, filter);
-    brush =
-        TimeBrush.svg(
-            WIDTH,
-            (_, point) -> {
-              var range = view.viewport();
-              var time = range.domain().timeAt(point.x() / WIDTH);
-              view.navigate(
-                  range.centered(
-                      time,
-                      range.window().equals(range.domain()) ? 14 : range.window().duration()));
-            });
+    overview =
+        new SeriesOverview<>(
+            view, 15, Look.SIGNAL_LINE, CheckoutPlots::clock, CheckoutPlots::overview);
   }
 
   private void toggle() {
@@ -71,6 +68,7 @@ final class CheckoutChart {
     if (view.following()) {
       station.resume();
       tableOpen = false;
+      cachedTable = null;
       notice = "";
     }
   }
@@ -85,14 +83,6 @@ final class CheckoutChart {
   private void freeze() {
     view.pause();
     station.freeze(view.viewport().domain().end());
-  }
-
-  private void zoom() {
-    var range = view.viewport();
-    var full = range.domain();
-    long at = pinned.map(Sample::time).filter(full::contains).orElse(full.end());
-    view.navigate(range.window().equals(full) ? range.centered(at, 14) : range.reset());
-    cursor.clear();
   }
 
   private void open(Sample<Aligned<CheckoutHistory>> sample) {
@@ -155,13 +145,6 @@ final class CheckoutChart {
               .child(
                   wiring.button(
                       choice(view.following() ? "Pause history" : "Follow latest"), this::toggle))
-              .child(
-                  wiring.button(
-                      choice(
-                          data.window().equals(view.viewport().domain())
-                              ? "15 seconds"
-                              : "Full minute"),
-                      this::zoom))
               .child(
                   wiring.button(
                       open,
@@ -227,6 +210,7 @@ final class CheckoutChart {
                       () -> {
                         tableOpen = !tableOpen;
                         if (tableOpen) view.pause();
+                        else cachedTable = null;
                       })));
       if (!view.following()) {
         cursor.position(plots.readings).ifPresent(sample -> chart.child(matches(wiring, sample)));
@@ -254,10 +238,7 @@ final class CheckoutChart {
   }
 
   private LiveContent interactive(BrowserRoot root, TagElement host) {
-    var data = view.overview().series();
-    if (overview == null || overview.plot().series() != data)
-      overview = CheckoutPlots.overview(data);
-    var range = brush.overview(root, overview, view, Look.SIGNAL_LINE);
+    var controls = overview.controls(root);
     var content =
         LiveElement.of(host)
             .child(
@@ -277,36 +258,36 @@ final class CheckoutChart {
                                   .tabularNums()
                                   .maxInlineSize(CssLength.min(dvw(85), rem(23))));
                   return div(
-                      div(at.place(range)).fontSize(px(11)).mt(rem(.75)),
+                      div(at.place(overview)).fontSize(px(11)).mt(rem(.75)),
+                      div(at.place(controls.endpoints("From UTC", "To UTC")))
+                          .fontSize(rem(.875))
+                          .accentColor(Look.SIGNAL_LINE),
                       row()
-                          .child(endpoint(at, "From", TimeSlider.START))
-                          .child(endpoint(at, "To", TimeSlider.END)),
-                      small("Drag across the minute to compare a range, or tap to center it.")
+                          .mt(rem(.5))
+                          .role(Role.GROUP)
+                          .ariaLabel("Checkout range controls")
+                          .children(
+                              row()
+                                  .children(
+                                      at.place(
+                                          controls.preset(
+                                              choice("15 seconds"),
+                                              15,
+                                              range ->
+                                                  pinned
+                                                      .flatMap(plots::position)
+                                                      .orElse(range.window().end()))),
+                                      at.place(controls.preset(choice("Full minute"), 60))),
+                              row()
+                                  .children(
+                                      at.place(controls.panBuckets(choice("Earlier 5 s"), -5)),
+                                      at.place(controls.panBuckets(choice("Later 5 s"), 5)))),
+                      small("Drag to compare a range, or tap to center it.")
                           .textColor(Tokens.TEXT_MUTED),
                       charts(binding));
                 }));
     return content.child(
-        live.watch("checkout-clock", panel, Duration.ofSeconds(1), brush::dragging));
-  }
-
-  private IntoElement endpoint(Placer<LiveContent> at, String name, TimeSlider end) {
-    return label(
-            small(
-                    name
-                        + " · "
-                        + clock(
-                            end == TimeSlider.START
-                                ? view.viewport().window().start()
-                                : view.viewport().window().end()))
-                .tabularNums(),
-            at.place(
-                end.bind(
-                    input(InputType.RANGE).ariaLabel(name + " UTC").accentColor(Look.SIGNAL_LINE),
-                    view,
-                    CheckoutPlots::clock)))
-        .flex()
-        .itemsCenter()
-        .gap(rem(.5));
+        live.watch("checkout-clock", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
   private IntoElement charts(TimeCursor.@Nullable Binding<Aligned<CheckoutHistory>> binding) {
@@ -458,56 +439,122 @@ final class CheckoutChart {
   }
 
   private LiveContent sampleTable(BrowserRoot root, TagElement host) {
+    var position = cursor.position(plots.readings).map(Sample::time);
+    if (cachedTable != null
+        && cachedTable.plots == plots
+        && cachedTable.position.equals(position)) {
+      return cachedTable.content;
+    }
     var buttons = cursor.rows(root);
-    return LiveElement.of(host)
-        .child(
-            Live.compose(at ->
-                samples(sample -> {
-                  long time = sample.time();
-                  var button =
-                      choice(clock(time))
-                          .ariaLabel(
-                              (sample.value().current().isPresent()
-                                      ? "Open slowest checkout at "
-                                      : "Open previous checkout for ")
-                                  + plots.describe(sample));
-                  if (cursor.position(plots.readings).orElseThrow().time() == time)
-                    button.ariaCurrent(AriaCurrent.TRUE);
-                  return at.place(
-                      buttons.button(
-                          time,
-                          button,
-                          () -> {
-                            origin = latency;
-                            open(sample);
-                          }));
-                })));
+    var content =
+        LiveElement.of(host)
+            .child(
+                Live.compose(at ->
+                    samples(sample -> {
+                      long time = sample.time();
+                      var button =
+                          choice(clock(time))
+                              .ariaLabel(
+                                  (sample.value().current().isPresent()
+                                          ? "Open slowest checkout at "
+                                          : "Open previous checkout for ")
+                                      + plots.describe(sample));
+                      if (position.orElseThrow() == time) button.ariaCurrent(AriaCurrent.TRUE);
+                      return at.place(
+                          buttons.button(
+                              time,
+                              button,
+                              () -> {
+                                origin = latency;
+                                open(sample);
+                              }));
+                    })));
+    cachedTable = new SampleTable(plots, position, content);
+    return content;
+  }
+
+  /// Register the row buttons in the same newest-first order as the time cursor. Empty intervals in
+  /// this period can still point at an actual checkout in the previous one.
+  private record Second(Sample<Aligned<CheckoutHistory>> sample) {
+    String key() {
+      return Long.toString(sample.time());
+    }
+
+    Optional<CheckoutHistory> report() {
+      return sample.value().current().map(Sample::value);
+    }
+
+    int requests() {
+      return report().map(CheckoutHistory::requests).orElse(0);
+    }
+
+    int errors() {
+      return report().map(CheckoutHistory::errors).orElse(0);
+    }
   }
 
   private IntoElement samples(
       java.util.function.@Nullable Function<Sample<Aligned<CheckoutHistory>>, IntoElement>
           control) {
-    var headers =
-        tr(column("UTC"), column("Checkouts"), column("Errors"), column("Mean"), column("Peak"));
-    plots.previous.ifPresent(_ -> headers.child(column("Previous period")));
-    var body = tbody();
-    for (var sample : plots.readings.samples().reversed()) {
-      var time = control == null ? span(clock(sample.time())) : control.apply(sample);
-      var row = tr(th(time).attr("scope", "row"));
-      var current = sample.value().current();
-      if (current.isPresent()) {
-        var second = current.orElseThrow().value();
-        row.children(
-            td(Integer.toString(second.requests())),
-            td(Integer.toString(second.errors())),
-            td(MEAN.reading(second)),
-            td(PEAK.reading(second)));
-      } else {
-        row.children(td("0"), td("0"), td("—"), td("—"));
-      }
-      plots.previous.ifPresent(p -> row.child(td(prior(p, sample.time()))));
-      body.child(row.key(Long.toString(sample.time())));
-    }
-    return scroller("Checkout samples", table(thead(headers), body)).maxBlockSize(rem(20));
+    var utc =
+        TableColumn.of("UTC", Second::sample)
+            .width(rem(7))
+            .rowHeader()
+            .render(sample ->
+                control == null ? span(clock(sample.time())).tabularNums() : control.apply(sample));
+    var counts =
+        TableColumn.of("Checkouts", Second::requests)
+            .align(TableGrid.Align.NUMERIC)
+            .width(rem(6))
+            .render(count -> span(count.toString()));
+    var errors =
+        TableColumn.of("Errors", Second::errors)
+            .align(TableGrid.Align.NUMERIC)
+            .width(rem(4.5))
+            .styles((count, cell) -> {
+              if (count > 0) cell.textColor(Tokens.STATUS_DANGER_TEXT).fontWeight(700);
+            });
+    var mean =
+        TableColumn.of("Mean", Second::report)
+            .align(TableGrid.Align.NUMERIC)
+            .width(rem(6))
+            .format(value -> value.map(MEAN::reading).orElse("—"));
+    var peak =
+        TableColumn.of("Peak", Second::report)
+            .align(TableGrid.Align.NUMERIC)
+            .width(rem(6))
+            .format(value -> value.map(PEAK::reading).orElse("—"))
+            .styles((value, cell) -> {
+              if (value.isPresent() && value.get().peakMillis() >= Settings.SLOW.toMillis()) {
+                cell.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).fontWeight(700);
+              }
+            });
+    var columns =
+        plots
+            .previous
+            .map(period ->
+                TableColumns.of(
+                    Second::key,
+                    utc,
+                    counts,
+                    errors,
+                    mean,
+                    peak,
+                    TableColumn.of("Previous period", Second::sample)
+                        .format(s -> prior(period, s.time()))))
+            .orElseGet(() -> TableColumns.of(Second::key, utc, counts, errors, mean, peak));
+    var seconds = plots.readings.samples().reversed().stream().map(Second::new).toList();
+    return columns
+        .table("samples", "Checkout samples", seconds)
+        .tableLayout(TableLayout.FIXED)
+        .stickyHead()
+        .stackBelow(rem(plots.previous.isPresent() ? 48 : 32))
+        .scopeStyles(s ->
+            s.root(root -> root.maxBlockSize(rem(24)).fontSize(rem(.875)))
+                .select(
+                    ":scope table :is(thead, tbody) tr :is(th, td)",
+                    cell -> cell.px(rem(.5)).py(rem(.375)))
+                .select(":scope button", b -> b.styles(Look.button()).tabularNums().p(rem(.375)))
+                .select(":scope button[aria-current]", Look.lit()));
   }
 }

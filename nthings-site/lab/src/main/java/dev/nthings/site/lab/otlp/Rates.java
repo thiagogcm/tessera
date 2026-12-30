@@ -24,6 +24,10 @@ final class Rates {
       List<Long> buckets,
       List<Double> bounds) {
 
+    String key() {
+      return service + " " + name;
+    }
+
     private Operation plus(long errors, List<Long> added, List<Double> bounds) {
       var sums = new ArrayList<Long>();
       for (var i = 0; i < added.size(); i++) {

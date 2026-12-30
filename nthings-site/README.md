@@ -51,6 +51,13 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from 'butt
 tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from '.history summary' --press Enter --press Tab --selector '.history svg[role=img]' --layout --width 390 --width 1440 --engine firefox
 ```
 
+Inspect the range controls after starting Java, then try the recorded report in Firefox. A phone uses labelled cards. A wider view uses five columns. Both reports should fit the page.
+
+```sh
+tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from 'button#bench-state' --press Enter --selector '.history [aria-label="Checkout range controls"]' --accessibility --width 390 --width 1440
+tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '.rates table' --layout --width 390 --width 1440 --engine firefox
+```
+
 ## Exploring the site
 
 - The front page draws 30 weeks of Git activity. Move the slider to compare projects for a week ending on the displayed date. The build uses full Git history, so a shallow local clone will undercount earlier weeks.
@@ -64,9 +71,9 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from '.his
 
 The charts share a rolling minute of shop traffic, grouped by completion time before sampling. Gaps mean no checkout completed that second. The dashed line marks one second and red ticks indicate errors. The median and p95 use every matching checkout in the selected window, including those that never reach the backend.
 
-Start Java, choose **10 / s** and send **A slow one**. Choose **Open slowest checkout** and look for **SELECT stock FOR UPDATE** in the waterfall. You can also move over either chart or use the arrow keys and press Enter to inspect one second. **Show samples** pauses the window and offers the same traces in a table. Focus a time, then use **↑** and **↓** to move through reported seconds or **Home** and **End** for the first and last row. **15 seconds** zooms around a pin or the latest traffic.
+Start Java, choose **10 / s** and send **A slow one**. Choose **Open slowest checkout** and look for **SELECT stock FOR UPDATE** in the waterfall. You can also move over either chart or use the arrow keys and press Enter to inspect one second. **Show samples** pauses the window and offers the same traces in a table. Focus a time, then use **↑** and **↓** to move through reported seconds or **Home** and **End** for the first and last row. **15 seconds** zooms around a pin or the latest traffic. **Earlier 5 s** and **Later 5 s** move both charts together without changing the duration. **Full minute** restores the complete window. In the samples, an em dash means there was no matching checkout in that second. A slow peak is highlighted at one second or more.
 
-Drag across the overview or adjust **From** and **To**. The overview accepts the arrow keys to pan, **+** and **−** to zoom and **Home** to reset. When an equal number of earlier seconds fits in the minute, dotted lines compare previous peaks and traffic. The tooltip and table show the original UTC times. Missing seconds stay empty. **Follow latest** restores the rolling minute and keeps the inspector open.
+Drag across the overview or adjust **From UTC** and **To UTC**. The overview accepts the arrow keys to pan, **+** and **−** to zoom and **Home** to reset. When an equal number of earlier seconds fits in the minute, dotted lines compare previous peaks and traffic. The tooltip and table show the original UTC times. Missing seconds stay empty. **Follow latest** restores the rolling minute and keeps the inspector open.
 
 Send **A declined card** and **A slow one**. Set **Slowest downstream service** to **Payment** and **Outcome** to **Error**. The selection pauses the window. Both periods count each checkout once, even if its trace never reached the backend. The overview still shows the full traffic. Try **≥1000 ms** to see an empty result and restore **All latencies** to find the decline.
 
@@ -83,6 +90,12 @@ Each delayed batch occupies one of the two trace export workers until you choose
 Hover or focus **checkout → stock** to see when the request ran. Its row and overview bar light up while the inspector stays on **authorize card**. Activate a service, a row or a bar to pin another span. Selection belongs to this run and stays out of the URL.
 
 The overview always shows the full trace. Drag either way to zoom the waterfall. Escape cancels the drag. With the overview focused, use **+** and **−** to zoom, **←** and **→** to pan and **Home** to reset. **Alt + wheel** zooms around the pointer. **Start** and **End** are native range inputs with time values. **Zoom to span** brings a selection outside the visible range back into view. A new trace starts at its full range.
+
+### Comparing server operations
+
+The report below the waterfall counts every server call before sampling. Changing the chart range or a checkout filter leaves these cumulative counts intact. Start Java, set traffic to **None**, then send **A health probe**, **A declined card** and **A slow one**. Expand the payment row under **Duration**. The bars use the same time buckets across operations. Heights are relative to the busiest bucket in that row. The disclosure lists exact counts.
+
+Sort by **Errors** twice to put failures first, or use **P95 bound** to order by the duration bucket that contains the 95th percentile. The header buttons accept Enter and Space. The breakdown stays with its operation while rows move. On a phone the same controls sit above a stack of labelled cards.
 
 ## The search with Lucene
 
@@ -124,6 +137,10 @@ A type or member that has no documentation in the code has none on the page eith
 ## The loop in the post about verification
 
 Below "Code Is Cheap. Verification Is Not", a small model of the ecosystem in the post has a server with a defect that the reader picks. The build of the site runs `dev.nthings.site.ecosystem` once for each defect and publishes the calls, the checks and the claims that it recorded, so the page needs neither a script nor a download for them. The tests hold the model to what the page says: the server passes its own checks with every defect, and the complete flow finds each defect. The model is not Atacama, and the text of the post is unchanged.
+
+## Publishing and source locations
+
+The compiler publishes a common stylesheet and adds route CSS as needed. The first pass builds the search index and related sections. Both passes carry the repository origin, original Markdown file and line through to diagnostics. The example checker uses the same source coordinates. A project guide retains its location under `docs/` even when the leading heading supplies the page title. A post retains its original file when front matter gives it a different URL. All content rules remain errors.
 
 ## Content
 

@@ -11,6 +11,7 @@ import dev.nthings.otlp4j.model.MetricsData;
 import dev.nthings.otlp4j.model.SignalData;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.otlp4j.service.Gateway;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.TimeSeries;
 import java.time.Duration;
@@ -66,10 +67,12 @@ final class Station {
   private final Backend backend;
   private final Rates rates = new Rates();
   private final RollingSeries<CheckoutHistory> history =
-      new RollingSeries<>(60, CheckoutHistory::combine);
+      new RollingSeries<>(60, 1, CheckoutHistory::combine);
   private final RollingSeries<Journey> retired =
       new RollingSeries<>(
-          60, (a, b) -> a.id().equals(b.id()) || b.duration().compareTo(a.duration()) > 0 ? b : a);
+          60,
+          1,
+          (a, b) -> a.id().equals(b.id()) || b.duration().compareTo(a.duration()) > 0 ? b : a);
   private @Nullable Map<String, Journey> frozen;
   private @Nullable Journey inspected;
   private final SequencedMap<String, Journey> journeys = new LinkedHashMap<>();
@@ -328,7 +331,7 @@ final class Station {
     return TimeUnit.NANOSECONDS.toSeconds(journey.root().endEpochNanos());
   }
 
-  synchronized TimeSeries<CheckoutHistory> checkouts(long now) {
+  synchronized RegularSeries<CheckoutHistory> checkouts(long now) {
     return history.snapshot(now);
   }
 
@@ -336,7 +339,7 @@ final class Station {
   synchronized void freeze(long now) {
     if (frozen != null) return;
     var result = new HashMap<String, Journey>();
-    retired.snapshot(now).samples().forEach(s -> result.put(s.value().id(), s.value()));
+    retired.snapshot(now).series().samples().forEach(s -> result.put(s.value().id(), s.value()));
     result.putAll(journeys);
     frozen = result;
   }

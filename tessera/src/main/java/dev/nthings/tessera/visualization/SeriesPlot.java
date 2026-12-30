@@ -22,9 +22,10 @@ import org.jspecify.annotations.Nullable;
 public record SeriesPlot<T>(
     TimeSeries<T> series, LinearScale scale, int width, int height, long maxGap)
     implements SamplePlot<T> {
-  /// By default a missing tick breaks the path.
-  public SeriesPlot(TimeSeries<T> series, LinearScale scale, int width, int height) {
-    this(series, scale, width, height, 1);
+  /// Connect adjacent reporting buckets. A missing report breaks the path. For irregular
+  /// observations supply a [TimeSeries] and an explicit maximum gap.
+  public SeriesPlot(RegularSeries<T> reports, LinearScale scale, int width, int height) {
+    this(reports.series(), scale, width, height, reports.step());
   }
 
   public SeriesPlot {

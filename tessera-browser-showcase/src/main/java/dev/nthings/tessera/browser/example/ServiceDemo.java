@@ -28,8 +28,8 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.PlotFrame;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
@@ -40,7 +40,7 @@ import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
-  private final LiveSeries<Report> live = new LiveSeries<>(1, new ServiceFeed()::read);
+  private final LiveSeries<Report> live = new LiveSeries<>(new ServiceFeed()::read);
   private final SeriesView<Report> view = live.view();
   private final TimeCursor cursor = live.cursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
@@ -62,14 +62,14 @@ final class ServiceDemo {
     var demo = new ServiceDemo();
     var data = demo.view.visible().series();
     var latest = data.latest();
-    var chart = new ServiceChart(data, Optional.empty());
+    var chart = new ServiceChart(demo.view.visible(), Optional.empty());
     var spike = data.slice(ServiceFeed.spike(0));
     var prior = demo.view.overview().previous(spike.window()).orElseThrow().source();
     var selected = ServicePeriod.of(spike);
     return demo.panel()
         .child(demo.title("Recorded minute"))
         .child(chart.totals)
-        .child(ServiceFilters.summary(data))
+        .child(ServiceFilters.summary(demo.view.visible()))
         .child(chart.timeline.key())
         .child(readout(latest.orElseThrow()))
         .child(
@@ -91,8 +91,8 @@ final class ServiceDemo {
                 .child(chart.samples(Optional.empty(), sample -> text(clock(sample.time())))));
   }
 
-  private ServiceChart chart(TimeSeries<Report> data) {
-    if (prepared == null || prepared.series() != data) {
+  private ServiceChart chart(RegularSeries<Report> data) {
+    if (prepared == null || prepared.series() != data.series()) {
       prepared = new ServiceChart(data, filters.previous());
     }
     return prepared;
@@ -202,7 +202,7 @@ final class ServiceDemo {
                                       root,
                                       linkButton(text(checkout.id()))
                                           .ariaLabel("Open checkout " + checkout.id()),
-                                      data.at(checkout.second()).orElseThrow(),
+                                      data.series().at(checkout.second()).orElseThrow(),
                                       null,
                                       checkout.id()))),
                       at.place(samples.render(root, chart, view, cursor, inspector)),
@@ -350,7 +350,7 @@ final class ServiceDemo {
       var button =
           control(direction < 0 ? "Earlier" : "Later", false)
               .on(State.DISABLED, s -> s.opacity(.5).cursor(Cursor.DEFAULT));
-      pan.child(at.place(time.pan(button, direction * 5L)));
+      pan.child(at.place(time.panBuckets(button, direction * 5L)));
     }
     return row().child(zoom).child(pan);
   }

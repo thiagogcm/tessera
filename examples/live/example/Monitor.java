@@ -26,7 +26,6 @@ import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeHeatmap;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
@@ -40,7 +39,7 @@ public class Monitor {
       new SeriesMetric<>(
           data -> data.percentile(95).orElseThrow(), n -> (int) n + " ms");
 
-  private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
+  private final RollingSeries<Distribution> history = new RollingSeries<>(60, 1, Distribution::merge);
   private final LiveSeries<Distribution> live;
   private final SeriesView<Distribution> view;
   private final SeriesOverview<Distribution> overview;
@@ -55,7 +54,7 @@ public class Monitor {
   }
 
   public Monitor(LongSupplier second) {
-    live = new LiveSeries<>(1, () -> history.snapshot(second.getAsLong()));
+    live = new LiveSeries<>(() -> history.snapshot(second.getAsLong()));
     view = live.view();
     cursor = live.cursor();
     overview = new SeriesOverview<>(view, 15, GREEN, data -> chart(data, "Select a range", 64));
@@ -70,7 +69,7 @@ public class Monitor {
     return s.time() + " s · " + P95.reading(s.value());
   }
 
-  private static SeriesChart<Distribution> chart(TimeSeries<Distribution> data, String title, int height) {
+  private static SeriesChart<Distribution> chart(RegularSeries<Distribution> data, String title, int height) {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), WIDTH, height);
     return plot.chart(title, CssColor.srgb(0xd8e5eb),
         plot.window().ticks(2, t -> t + " s"),
@@ -103,7 +102,7 @@ public class Monitor {
   private LiveContent render(BrowserRoot root) {
     var data = view.visible().series();
     if (detail == null || detail.plot().series() != data) {
-      detail = chart(data, "95th percentile per second", 140);
+      detail = chart(view.visible(), "95th percentile per second", 140);
       distribution = distribution(heatmap(view.visible()));
     }
     var chart = detail;
@@ -113,8 +112,8 @@ public class Monitor {
         .child(overview)
         .child(range.endpoints("Start", "End"))
         .child(range.preset(button("15 seconds"), 15))
-        .child(range.pan(button("Earlier"), -5))
-        .child(range.pan(button("Later"), 5))
+        .child(range.panBuckets(button("Earlier"), -5))
+        .child(range.panBuckets(button("Later"), 5))
         .child(chart.legend(active))
         .child(Live.compose(at -> chart.layout(active,
             cursor.link(root, at, data, this::pin)

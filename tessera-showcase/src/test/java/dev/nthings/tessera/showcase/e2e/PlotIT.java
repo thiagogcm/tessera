@@ -19,12 +19,12 @@ import java.util.List;
 class PlotIT {
   @BrowserTest
   void linesStepsAreasAndBandsLeaveTheSameGap(Session session) {
-    var reports = new RollingSeries<Integer>(41, Math::max);
+    var reports = new RollingSeries<Integer>(5, 10, Math::max);
     reports.add(0, 1);
     reports.add(10, 3);
     reports.add(20, 2);
     reports.add(40, 1);
-    var plot = new SeriesPlot<>(reports.snapshot(40), new LinearScale(0, 4), 100, 40, 10);
+    var plot = new SeriesPlot<>(reports.snapshot(40), new LinearScale(0, 4), 100, 40);
     var ink = CssColor.srgb(0x124559);
     var chart =
         plot.svg("Request latency")

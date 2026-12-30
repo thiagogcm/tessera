@@ -1,9 +1,9 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
-import dev.nthings.tessera.visualization.TimeSeries;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -20,7 +20,7 @@ public final class SeriesOverview<T> implements LiveComponent {
   private final SeriesView<T> view;
   private final long tapBuckets;
   private final CssColor accent;
-  private final Function<TimeSeries<T>, SeriesChart<T>> prepare;
+  private final Function<RegularSeries<T>, SeriesChart<T>> prepare;
   private @Nullable SeriesChart<T> chart;
   private @Nullable TimeBrush brush;
 
@@ -31,7 +31,7 @@ public final class SeriesOverview<T> implements LiveComponent {
       SeriesView<T> view,
       long tapBuckets,
       CssColor accent,
-      Function<TimeSeries<T>, SeriesChart<T>> prepare) {
+      Function<RegularSeries<T>, SeriesChart<T>> prepare) {
     if (tapBuckets < 2) {
       throw new IllegalArgumentException("Choose at least two buckets for a time range");
     }
@@ -48,8 +48,8 @@ public final class SeriesOverview<T> implements LiveComponent {
 
   @Override
   public LiveContent expand(LiveContext context) {
-    var series = view.overview().series();
-    if (chart == null || chart.plot().series() != series) {
+    var series = view.overview();
+    if (chart == null || chart.plot().series() != series.series()) {
       chart = prepare.apply(series);
     }
     if (brush == null) {

@@ -21,11 +21,16 @@ public final class SeriesView<T> implements TimeNavigation {
   /// Keep the newest snapshot even while paused. Return true only when the display advances. Reuse
   /// the previous immutable snapshot when nothing changed, as [RollingSeries#snapshot] does. Late
   /// corrections can replace a snapshot without advancing its timestamp.
-  public boolean update(TimeSeries<T> next) {
-    if (latest.series() == next) {
+  public boolean update(RegularSeries<T> next) {
+    if (latest.step() != next.step()
+        || Math.floorMod(latest.window().start(), latest.step())
+            != Math.floorMod(next.window().start(), next.step())) {
+      throw new IllegalArgumentException("Keep incoming snapshots on the original reporting grid");
+    }
+    if (latest.series() == next.series()) {
       return false;
     }
-    latest = next.regular(latest.step());
+    latest = next;
     if (!following) {
       return false;
     }
@@ -62,7 +67,7 @@ public final class SeriesView<T> implements TimeNavigation {
     }
     pause();
     if (!next.equals(viewport)) {
-      visible = displayed.series().slice(next.window()).regular(next.step());
+      visible = displayed.slice(next.window());
       viewport = next;
     }
   }

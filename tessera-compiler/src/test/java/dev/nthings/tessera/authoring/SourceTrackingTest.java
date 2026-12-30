@@ -208,7 +208,7 @@ class SourceTrackingTest {
     SourceTracking.run(
         true,
         () -> {
-          var series = new TimeSeries<Integer>(new TimeWindow(0, 10), List.of());
+          var series = new TimeSeries<Integer>(new TimeWindow(0, 10), List.of()).regular(1);
           var scale = new LinearScale(0, 10);
           var plot = new SeriesPlot<>(series, scale, 300, 90);
           int dimensions = here() - 1;

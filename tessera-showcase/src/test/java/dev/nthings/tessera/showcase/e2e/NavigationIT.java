@@ -106,6 +106,8 @@ class NavigationIT {
     }
     Session.link(nav(session, "Primary navigation"), "Motion").click();
     assertThat(page).hasURL(session.url("/motion/"));
+    // The URL can change while the new page is still waiting for its stylesheet.
+    page.waitForLoadState();
     assertThat(session.fitsViewport()).isTrue();
   }
 

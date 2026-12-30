@@ -470,6 +470,12 @@ final class Dom {
 
   @JS.Coerce
   @JS(
+      args = {"query"},
+      value = "return window.matchMedia(query);")
+  static native JSObject matchMedia(String query);
+
+  @JS.Coerce
+  @JS(
       args = {"node"},
       value =
           """

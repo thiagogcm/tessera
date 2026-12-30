@@ -89,6 +89,12 @@ record Example(String example, String words, String guidance) {
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
                   + " with multiple parts, see tessera api tabs."),
           new Example(
+              "Preferences",
+              "preferences preference media query matchmedia motion reduced forced colors scheme dark",
+              "Read matchesMedia on mount, then use onMediaChange for later changes."
+                  + " Use Media.MOTION_SAFE in Java and CSS. Keep the system color preference"
+                  + " separate from an explicit theme."),
+          new Example(
               "Responsive",
               "responsive breakpoints container recipe presets compose scopeblock style button",
               "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
@@ -164,13 +170,15 @@ record Example(String example, String words, String guidance) {
   }
 
   String group() {
-    return List.of("Counter", "Brush", "Monitor", "Filters", "Sorting").contains(example)
-        ? "live"
-        : "static";
+    return Example.class.getResource("/" + path("live")) != null ? "live" : "static";
   }
 
   String path() {
-    return "examples/" + group() + "/example/" + example + ".java";
+    return path(group());
+  }
+
+  private String path(String group) {
+    return "examples/" + group + "/example/" + example + ".java";
   }
 
   record Summary(String name, List<String> types, String guidance, String group) {}

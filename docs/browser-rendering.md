@@ -364,6 +364,42 @@ var ticker =
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
 
+## Follow browser preferences
+
+Use the same `dev.nthings.tessera.css.Media` value for CSS and Java. Read the initial value after
+mount, then subscribe once in an effect. Registration produces no initial callback. Each change
+delivers the new match and requests a render.
+
+```java
+Live.effect("motion", services -> {
+  motionSafe = services.matchesMedia(Media.MOTION_SAFE);
+  root.invalidate();
+  services.onMediaChange(Media.MOTION_SAFE, safe -> {
+    motionSafe = safe;
+    if (!safe && pending != null) {
+      pending.cancel();
+      pending = null;
+      advance();
+    }
+  });
+});
+```
+
+For a timed slide preview, advance immediately when motion is reduced. Otherwise keep a single
+pending `Cancellable` from `services.timeout` and clear it when the delay expires. The listener
+above ends an outstanding wait as soon as the preference changes. See
+[PreferencePanel](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/PreferencePanel.java)
+on the lifecycle page.
+
+Use `Media.FORCED_COLORS` for a browser-enforced palette. Both calls also accept direct queries
+such as `"(prefers-color-scheme: dark)"` without an `@media` prefix. That query describes the
+system preference. An application can still choose a light theme. See
+[Preferences](../examples/live/example/Preferences.java) or run `tessera examples show preferences`.
+
+Call `cancel()` on the subscription to stop listening early. Changing an effect key or removing
+the effect stops its listeners. Listeners registered through `root.services()` last until the
+root closes unless cancelled first.
+
 ## Use browser host services
 
 Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:

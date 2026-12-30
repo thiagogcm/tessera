@@ -331,6 +331,27 @@ private LiveContent order(BrowserRoot root) {
 - The result is `LiveContent`, so it cannot enter a static page. [`Documents.compose`](documents.md#place-document-content-in-portable-components) does the same for document content.
 - Call `place` while the callback builds the layout, and return the place in that layout. A place used anywhere else reports `foreign-placement`.
 
+## Share a layout across activation
+
+Implement `SharedView` in the application. Its `render` method returns ordinary content for a card, form or page. Publish a fresh instance's `fallback()` in the document. Mount another instance's `live()` with `BrowserRoot.mount`. The compiler only sees portable markup. A static page needs no Web Image.
+
+```java
+final class Filter implements SharedView {
+  private String query = "";
+
+  @Override
+  public IntoElement render(Controls controls) {
+    return Elements.section(
+        controls.input(Elements.input(InputType.SEARCH).ariaLabel("Filter"), query, text -> query = text),
+        controls.button(Elements.button("Clear"), () -> query = ""));
+  }
+}
+```
+
+A button starts disabled. An input publishes its initial value and follows the application state after activation. Leave fields unbound when browser edits should survive the handoff. Use native links and disclosures directly.
+
+Use `controls.bind` where the controls differ. Only one callback runs. In the [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java), a `Documents.wasmStart` button and its live search field share a scoped ID. This allows focus to follow the visitor's choice. The table shares its columns and order, with `LiveTable` handling sorting after activation. A binding can return any live content, including event handlers that use the supplied root.
+
 ## Adapt portable widgets
 
 Browser roots do not load static component ES modules. Wrap built-in portable widgets with live adapters to run their interactive behavior in Java while sharing identical markup and CSS. Elements configured with `tooltip(...)` need no adapter:

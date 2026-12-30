@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import java.util.ArrayList;
@@ -628,7 +629,7 @@ final class AccessibilityRules {
       if (previous != null && heading.level() > previous.level() + 1) {
         state.report(
             heading.tag().location(),
-            "heading-level-skip",
+            EditorialRule.HEADING_LEVEL_SKIP.code(),
             "Heading level jumps from "
                 + previous.level()
                 + " to "

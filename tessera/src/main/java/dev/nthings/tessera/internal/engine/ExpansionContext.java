@@ -70,11 +70,18 @@ public record ExpansionContext(
     return new ExpansionContext(idScope, shared, location, owner, namespace, frame, scopedColumns);
   }
 
+  /// Java placement can help explain an untracked child. A source of imported content can only mark
+  /// elements that were actually built by that importer.
+  @Nullable SourceLocation fallbackSource() {
+    var source = location.source();
+    return source != null && source.contentOrigin() == null ? source : null;
+  }
+
   ExpansionContext withComponent(String component, @Nullable SourceLocation placedAt) {
     var path = new ArrayList<>(location.components());
     path.add(component);
     return withPlacement(
-        new Location(null, null, path, "", null, placedAt != null ? placedAt : location.source()));
+        new Location(null, null, path, "", null, placedAt != null ? placedAt : fallbackSource()));
   }
 
   public ExpansionContext withPlacement(Location placedBy) {

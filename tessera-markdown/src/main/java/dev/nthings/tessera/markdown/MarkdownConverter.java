@@ -135,8 +135,12 @@ final class MarkdownConverter {
         children.add(convert(child, at).intoElement());
       } else {
         var origin =
-            SourceLocation.diagnostic(
-                name, spans.getFirst().getLineIndex() + 1, spans.getFirst().getColumnIndex() + 1);
+            new SourceLocation(
+                name,
+                spans.getFirst().getLineIndex() + 1,
+                spans.getFirst().getColumnIndex() + 1,
+                null,
+                options.origin);
         children.add(SourceProvenance.with(() -> origin, () -> convert(child, at).intoElement()));
       }
     }

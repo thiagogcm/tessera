@@ -222,6 +222,6 @@ public record BrowserStyleReport(
         authored.forProperty(property).blocks().stream()
             .filter(block -> keys.contains(block.key()))
             .toList();
-    return new StyleReport(authored.layerOrder(), blocks);
+    return new StyleReport(authored.layerOrder(), blocks, authored.warnings());
   }
 }

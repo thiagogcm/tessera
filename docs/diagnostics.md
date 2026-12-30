@@ -19,9 +19,39 @@ tessera diagnose duplicate-id
 tessera diagnose '[missing-route-fragment] Route "/manual"'
 ```
 
+## Warn on imported content
+
+Every rule is an error by default. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
+
+```java
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
+import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.markdown.Markdown;
+import dev.nthings.tessera.page.PageDocument;
+
+var archive = ContentOrigin.named("Handbook archive");
+var imported = Markdown.of().withOrigin(archive).parse("reader.md", "# Reader\n\n### Install");
+var compiler = Compiler.forPage().withWarning(archive, EditorialRule.HEADING_LEVEL_SKIP);
+var result = compiler.compile(PageDocument.of("Reader", imported.body()));
+result.warnings().forEach(issue -> System.err.println(issue.format()));
+```
+
+A warning points to the heading at `reader.md:3:1`. First-party headings on the same page remain strict.
+A fresh origin with the same label, the same filename or a value in front matter cannot grant a warning.
+Keep the origin in host code and reuse it in both `SiteProject.compiler()` and `SiteProject.definition()`.
+A custom importer can mark each element as it builds it with `archive.at(file, line, column, () -> h3(title))`.
+An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
+Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
+
+`EditorialRule.HEADING_LEVEL_SKIP` is the only eligible rule. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
+
+Successful page and site builds expose `warnings()`. Site warnings follow route declaration order. Use `site.page(path).warnings()` for one route.
+If another issue blocks the build, `CompilationException.diagnostics()` includes the warnings collected so far alongside the errors.
+
 ## Read a diagnostic
 
-`compile(...)` collects every error before throwing `CompilationException`. Read the collected diagnostics from the exception:
+A failed stage reports each independent issue. Print the diagnostics from the exception to see both the problem and the suggested fix.
 
 ```java
 try {
@@ -41,6 +71,7 @@ Compilation failed with 1 error:
 
 | Accessor | Meaning |
 | --- | --- |
+| `severity()` | `Diagnostic.Severity.ERROR` or `Diagnostic.Severity.WARNING` |
 | `rule()` | Stable rule code identifying the check |
 | `message()` | What failed validation |
 | `fix()` | Actionable correction |
@@ -173,7 +204,7 @@ Tracking adds authoring locations to diagnostics. Only `withSources(true)` inclu
 
 Read `PageTree.Tag.source().origin()` for the Java calls behind a tracked element. Each available site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
 
-Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
+Inspect a page's linked structure without reading HTML using `compiler.explainTree(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
 
 ```sh
 tessera routes --resolve

@@ -1,40 +1,24 @@
 package dev.nthings.tessera.inspect;
 
-import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.internal.page.PageCompiler;
-import dev.nthings.tessera.internal.resource.BundlePublication;
-import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/// Immutable snapshot of a page's element tree, for inspection, from [#of(PageDocument)]. `head`
-/// and `body` hold the nodes emitted into `<head>` and `<body>`. Source locations are present only
-/// while [SourceTracking] is active.
-public record PageTree(List<Node> head, List<Node> body) {
+/// Immutable snapshot of a page's element tree, for inspection, from
+/// [Compiler#explainTree(PageDocument)]. `head` and `body` hold the nodes emitted into `<head>` and
+/// `<body>`. Java call sites require [SourceTracking]. Parser locations are always available.
+public record PageTree(List<Node> head, List<Node> body, List<Diagnostic> warnings) {
 
   public PageTree {
     head = List.copyOf(head);
     body = List.copyOf(body);
-  }
-
-  /// Lays out and validates `document` and returns its element tree instead of HTML. The theme and
-  /// output mode of a compiler do not affect the element tree. Throws [CompilationException] on
-  /// authoring errors.
-  public static PageTree of(PageDocument document) {
-    var page =
-        PageCompiler.prepare(
-            document,
-            null,
-            document.seo().canonicalUrl(),
-            new BundlePublication(OutputMode.inline(), true));
-    return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()));
+    warnings = List.copyOf(warnings);
   }
 
   /// A node in the snapshot: an element, text, or trusted raw HTML.
@@ -130,32 +114,5 @@ public record PageTree(List<Node> head, List<Node> body) {
   private static String abbreviate(String content) {
     var oneLine = content.strip().replaceAll("\\s+", " ");
     return oneLine.length() <= 60 ? oneLine : oneLine.substring(0, 57) + "...";
-  }
-
-  private static List<Node> convert(List<LinkedNode<String>> nodes) {
-    var converted = new ArrayList<Node>(nodes.size());
-    convert(nodes, converted);
-    return converted;
-  }
-
-  /// Converts `nodes` into `converted`, emitting each group's children in its place.
-  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
-    for (var node : nodes) {
-      switch (node) {
-        case LinkedNode.Group<String> group -> convert(group.children(), converted);
-        case LinkedNode.Text(var content) -> converted.add(new Text(content));
-        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
-        case LinkedNode.Tag<String> tag -> {
-          var location = tag.location();
-          converted.add(
-              new Tag(
-                  tag.tag().tagName(),
-                  location.components(),
-                  location.source(),
-                  tag.attributes(),
-                  convert(tag.children())));
-        }
-      }
-    }
   }
 }

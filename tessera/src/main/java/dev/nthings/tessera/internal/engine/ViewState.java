@@ -40,6 +40,10 @@ public final class ViewState implements DiagnosticSink {
     return AuthoringAccess.get().state(key, values);
   }
 
+  public void report(Diagnostic issue) {
+    diagnostics.add(issue);
+  }
+
   @Override
   public void report(Location location, String rule, String message, String fix) {
     report(location, rule, message, fix, null);
@@ -47,7 +51,7 @@ public final class ViewState implements DiagnosticSink {
 
   void report(
       Location location, String rule, String message, String fix, @Nullable Location first) {
-    diagnostics.add(new Diagnostic(rule, message, fix, location, first));
+    report(Diagnostic.error(rule, message, fix, location, first));
   }
 
   /// Binds every ref of one element in `scope` to a single DOM id and registers it. The id comes

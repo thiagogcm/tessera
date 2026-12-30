@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -25,7 +26,8 @@ record PreviewSnapshot(
     List<Resource> assets,
     Map<String, Map<String, String>> headers,
     Map<String, String> siteHeaders,
-    Map<String, String> redirects) {
+    Map<String, String> redirects,
+    List<Diagnostic> warnings) {
 
   private record Resource(String path, String type) {}
 
@@ -36,7 +38,12 @@ record PreviewSnapshot(
             .toList();
     var manifest =
         new PreviewSnapshot(
-            site.stylesheets(), resources, site.headers(), site.siteHeaders(), site.redirects());
+            site.stylesheets(),
+            resources,
+            site.headers(),
+            site.siteHeaders(),
+            site.redirects(),
+            site.warnings());
     try (var out =
         new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
       write(out, Catalog.JSON.toJson(manifest).getBytes(UTF_8));
@@ -75,7 +82,8 @@ record PreviewSnapshot(
           assets,
           manifest.headers(),
           new LinkedHashMap<>(manifest.siteHeaders()),
-          manifest.redirects());
+          manifest.redirects(),
+          manifest.warnings());
     }
   }
 

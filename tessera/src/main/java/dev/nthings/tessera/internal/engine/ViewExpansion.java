@@ -23,6 +23,7 @@ import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -295,11 +296,16 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// suppressed diagnostic from the backend.
   protected final <T> T callback(ExpansionContext context, String phase, Supplier<T> work) {
     try {
-      return work.get();
+      // An importer can emit a component (e.g. Markdown headings) whose tags are created later.
+      // Bind the position while it builds them, keeping prebuilt children independent.
+      var source = context.location().source();
+      return source != null && source.contentOrigin() != null
+          ? SourceProvenance.with(() -> source, work)
+          : work.get();
     } catch (RuntimeException failure) {
       failure.addSuppressed(
           failureContext(
-              new Diagnostic(
+              Diagnostic.error(
                   "callback-failure",
                   phase + " callback failed: " + failure.getMessage(),
                   "Correct the callback before expanding again.",
@@ -352,7 +358,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     attrs.putAll(element.attributes);
     var placedBy = context.location();
     var source =
-        element.source != null ? element.source.inContext(placedBy.source()) : placedBy.source();
+        element.source != null
+            ? element.source.inContext(placedBy.source())
+            : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
     var refs = element.refs;

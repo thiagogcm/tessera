@@ -45,7 +45,7 @@ final class SiteValidator {
       if (locations.size() < 2) {
         var location = locations.getFirst();
         diagnostics.add(
-            new Diagnostic(
+            Diagnostic.error(
                 "unshared-transition-key",
                 "TransitionKey '"
                     + key.name()
@@ -66,7 +66,7 @@ final class SiteValidator {
         .forEach((from, to) -> {
           if (!paths.claimed().contains(to)) {
             diagnostics.add(
-                new Diagnostic(
+                Diagnostic.error(
                     "invalid-redirect",
                     "Invalid redirect from " + from + " to " + to,
                     "Target a published page, asset or dynamic endpoint directly."
@@ -92,7 +92,7 @@ final class SiteValidator {
         var reference = URI.create(href);
         if (source.equals(SiteRoute.NOT_FOUND_PATH) && hasRelativePath(reference)) {
           diagnostics.add(
-              new Diagnostic(
+              Diagnostic.error(
                   "not-found-relative-link",
                   "The not-found page links to \"" + href + "\" relative to its own URL",
                   "Start the link with / so it resolves from any URL the host serves the page at.",
@@ -107,7 +107,7 @@ final class SiteValidator {
         var path = site.redirects().getOrDefault(local, local);
         if (!paths.claimed().contains(path)) {
           diagnostics.add(
-              new Diagnostic(
+              Diagnostic.error(
                   "missing-route-or-asset",
                   "Route \""
                       + source
@@ -128,7 +128,7 @@ final class SiteValidator {
             && !fragment.equalsIgnoreCase(TOP_FRAGMENT)
             && !Objects.requireNonNull(idsByRoute.get(target)).contains(fragment)) {
           diagnostics.add(
-              new Diagnostic(
+              Diagnostic.error(
                   "missing-route-fragment",
                   "Route \""
                       + source
@@ -198,7 +198,7 @@ final class SiteValidator {
       reference = new URI(url);
     } catch (URISyntaxException invalid) {
       return Optional.of(
-          new Diagnostic(
+          Diagnostic.error(
               "invalid-url",
               source + " loads \"" + url + "\", which is not a valid URI: " + invalid.getReason(),
               "Correct the URL syntax and percent-encode spaces and literal percent signs.",
@@ -210,7 +210,7 @@ final class SiteValidator {
         .map(local -> site.redirects().getOrDefault(local, local))
         .filter(path -> !paths.claimed().contains(path))
         .map(path ->
-            new Diagnostic(
+            Diagnostic.error(
                 "missing-route-or-asset",
                 source + " loads unregistered image \"" + url + "\"",
                 "Register the image as a site asset, or correct the URL passed to CssImage.url."

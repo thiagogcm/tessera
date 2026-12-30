@@ -12,14 +12,15 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
   public record Site(String type, String member, String file, int line) implements Serializable {}
 
   /// The application call that produced the element and, when present, the shared library
-  /// implementation, plot geometry and separate use of a prepared object. Caller is the immediate
-  /// application caller of the placement (or of the application call when there is no placement).
+  /// implementation, plot geometry and separate use of a prepared object. Each application site
+  /// keeps its caller so two uses through the same helper remain distinguishable.
   public record Origin(
       @Nullable Site application,
       @Nullable Site renderer,
       @Nullable Site dimensions,
       @Nullable Site placement,
-      @Nullable Site caller)
+      @Nullable Site caller,
+      @Nullable Site placementCaller)
       implements Serializable {}
 
   public static SourceLocation diagnostic(String file, int line, int column) {
@@ -30,7 +31,7 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
       @Nullable Site application, @Nullable Site renderer, @Nullable Site caller) {
     var site = application != null ? application : java.util.Objects.requireNonNull(renderer);
     return new SourceLocation(
-        site.file(), site.line(), 0, new Origin(application, renderer, null, null, caller));
+        site.file(), site.line(), 0, new Origin(application, renderer, null, null, caller, null));
   }
 
   /// Use the actual writer for CSS diagnostics, even inside a shared helper.
@@ -55,7 +56,8 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
             origin.renderer(),
             dimensions,
             origin.placement(),
-            origin.caller()));
+            origin.caller(),
+            origin.placementCaller()));
   }
 
   public SourceLocation placedAt(@Nullable SourceLocation use) {
@@ -77,6 +79,7 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
             origin.renderer(),
             origin.dimensions(),
             placement,
+            origin.caller(),
             use.origin.caller()));
   }
 

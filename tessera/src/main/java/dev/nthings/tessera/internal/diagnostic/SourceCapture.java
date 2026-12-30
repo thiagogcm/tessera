@@ -35,13 +35,20 @@ public interface SourceCapture {
       var origin = location == null ? null : location.origin();
       var application = origin == null ? null : origin.application();
       if (application != null) {
-        synchronized (dimensions) {
-          dimensions.put(plot, application);
+        if (ImageCapture.enabled()) {
+          ImageCapture.local(plot).tesseraMetadata(application);
+        } else {
+          synchronized (dimensions) {
+            dimensions.put(plot, application);
+          }
         }
       }
     }
 
     public SourceLocation.@Nullable Site dimensions(Object plot) {
+      if (ImageCapture.enabled()) {
+        return (SourceLocation.Site) ImageCapture.local(plot).tesseraMetadata();
+      }
       synchronized (dimensions) {
         return dimensions.get(plot);
       }

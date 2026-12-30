@@ -26,6 +26,7 @@ import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -44,7 +45,13 @@ final class Palette {
         .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))
         .select(".btn-primary, .btn-secondary", s -> s.transition(
             Transition.of(CssDuration.ms(500), Easing.easeInOut(), Animatable.COLOR,
-                Animatable.BORDER_COLOR, Animatable.BACKGROUND_COLOR).whenMotionSafe()))
+                Animatable.BORDER_COLOR, Animatable.BACKGROUND_COLOR)))
+        .select(".feature-card", s -> s.transition(
+            Transition.of(CssDuration.ms(180), Easing.ease(), Animatable.BORDER_COLOR),
+            Transition.of(CssDuration.ms(220), Easing.easeOut(), Animatable.TRANSFORM).whenMotionSafe())
+            .on(State.anyOf(State.HOVER, State.FOCUS_WITHIN), active -> active
+                .borderColor(CssColor.srgb(0x858b98, 0.4))
+                .on(Media.MOTION_SAFE, safe -> safe.transform(Transform.translateY(CssLength.px(-2))))))
         .select(".hero h1", display.lineHeight(1.1))
         .select(".section h2", display.lineHeight(1.2))
         .select(".section.intro > h2", display.weight(290).lineHeight(1.12))

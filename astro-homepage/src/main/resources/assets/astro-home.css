@@ -109,7 +109,7 @@ main {
   color: var(--astro-gray-200);
 }
 
-.nav-link:hover {
+.nav-link:is(:hover, :focus-visible) {
   color: #fff;
 }
 
@@ -197,7 +197,7 @@ main {
   }
 }
 
-.announce:hover .announce-sub span {
+.announce:is(:hover, :focus-visible) .announce-sub span {
   text-decoration: underline;
 }
 
@@ -734,8 +734,9 @@ main {
   background: var(--astro-card);
 }
 
-.feature-card:hover {
-  border-color: rgb(133 139 152 / 0.4);
+.feature-card:has(a:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 
 .feature-card h3 {

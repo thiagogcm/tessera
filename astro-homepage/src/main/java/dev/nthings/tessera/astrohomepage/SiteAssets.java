@@ -1,7 +1,7 @@
 package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.ImageVariants;
+import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.site.FontFace;
 import java.io.IOException;

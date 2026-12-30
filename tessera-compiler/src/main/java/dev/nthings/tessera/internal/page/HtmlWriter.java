@@ -1,13 +1,14 @@
 package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.compiler.PublicationSizes.Kind;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
+import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
 import dev.nthings.tessera.internal.resource.PageResources;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,6 +23,7 @@ import org.owasp.encoder.Encode;
 /// Encodes a linked document for the HTML output boundary.
 public final class HtmlWriter {
 
+  private static final Pattern SCRIPT_CLOSE = Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
   private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
   private HtmlWriter() {}
@@ -36,6 +38,7 @@ public final class HtmlWriter {
       List<String> preloads,
       @Nullable String speculationRules) {
     var doc = page.document();
+    var sizes = page.sizes();
     var behaviors = page.scripts();
     var bootstrap = page.bundleBootstrap();
     var out = new StringBuilder(4096);
@@ -68,15 +71,15 @@ public final class HtmlWriter {
           .append("\">\n");
     }
     if (speculationRules != null) {
-      writeScript(speculationRules, "speculationrules", out);
+      writeScript("speculationrules", speculationRules, out, sizes);
     }
     // Before every module script, which it resolves the imports of.
     var importMap = resources.importMap(behaviors);
     if (importMap != null) {
-      writeScript(importMap, "importmap", out);
+      writeScript("importmap", importMap, out, sizes);
     }
     for (var head : page.headNodes()) {
-      writeNode(head, out);
+      writeNode(head, out, sizes);
       out.append('\n');
     }
 
@@ -92,19 +95,29 @@ public final class HtmlWriter {
     }
     var inlineCss = resources.inlineCss();
     if (inlineCss != null) {
-      out.append("<style>\n");
-      out.append(escapeStyle(inlineCss));
+      out.append("<style>");
+      writeStyle(inlineCss, true, out, sizes);
       out.append("</style>\n");
       for (var behavior : behaviors) {
         openModule(behavior, out).append('>');
-        out.append(DocumentTree.Raw.escapeScript(behavior.module())).append("</script>\n");
+        out.append(scriptBody(behavior.module(), behavior.id(), sizes)).append("</script>\n");
       }
       if (bootstrap != null) {
-        writeScript(bootstrap.asset().textContent(), "module", out);
+        var asset = bootstrap.asset();
+        out.append("<script type=\"module\">")
+            .append(scriptBody(asset.textContent(), asset.path().value(), sizes))
+            .append("</script>\n");
       }
     } else {
       // Exactly the rule, since the bundle policy allows it by hash.
       out.append("<style>").append(StyleSheet.PAGE_TRANSITION).append("</style>\n");
+      if (sizes != null) {
+        sizes.text(
+            Kind.STYLE,
+            "page transition",
+            StyleSheet.PAGE_TRANSITION,
+            StyleSheet.PAGE_TRANSITION.length());
+      }
       for (var path : resources.stylesheets()) {
         out.append("<link rel=\"stylesheet\" href=\"");
         out.append(Encode.forHtmlAttribute(path));
@@ -125,13 +138,13 @@ public final class HtmlWriter {
     }
     out.append("</head>\n<body>\n");
     for (var node : page.bodyNodes()) {
-      writeNode(node, out);
+      writeNode(node, out, sizes);
     }
     if (inlineCss != null) {
       // Last, so the browser shows the page before it parses megabytes of text.
       for (var resource : page.bundleAssets()) {
         if (bootstrap == null || !resource.path().equals(bootstrap.asset().path())) {
-          writeEmbedded(resource, out);
+          writeEmbedded(resource, out, sizes);
         }
       }
     }
@@ -146,18 +159,40 @@ public final class HtmlWriter {
         .append(behavior.blocksRendering() ? " async blocking=\"render\"" : "");
   }
 
-  private static void writeScript(String source, String type, StringBuilder out) {
-    out.append(DocumentTree.Raw.script(type, source).html()).append('\n');
+  private static void writeScript(
+      String type, String source, StringBuilder out, @Nullable PageSizes sizes) {
+    // Append directly because an import map can contain an entire module graph.
+    out.append(scriptStart(type)).append(scriptBody(source, type, sizes)).append("</script>\n");
+  }
+
+  static String script(String type, String source, @Nullable PageSizes sizes) {
+    return scriptStart(type) + scriptBody(source, type, sizes) + "</script>";
+  }
+
+  private static String scriptStart(String type) {
+    return "<script type=\"" + Encode.forHtmlAttribute(type) + "\">";
+  }
+
+  private static String scriptBody(String source, String name, @Nullable PageSizes sizes) {
+    var encoded = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script");
+    if (sizes != null) {
+      sizes.text(Kind.SCRIPT, name, source, encoded.length());
+    }
+    return encoded;
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
-  private static void writeEmbedded(Asset resource, StringBuilder out) {
+  private static void writeEmbedded(Asset resource, StringBuilder out, @Nullable PageSizes sizes) {
+    var encoded = Base64.getEncoder().encodeToString(gzip(resource.content()));
+    if (sizes != null) {
+      sizes.compressed(resource, encoded.length());
+    }
     out.append("\n<script type=\"application/gzip\" data-tessera-embedded=\"")
         .append(Encode.forHtmlAttribute(resource.path().value()))
         .append("\" data-tessera-type=\"")
         .append(Encode.forHtmlAttribute(resource.contentType()))
         .append("\">")
-        .append(Base64.getEncoder().encodeToString(gzip(resource.content())))
+        .append(encoded)
         .append("</script>");
   }
 
@@ -171,10 +206,11 @@ public final class HtmlWriter {
     return compressed.toByteArray();
   }
 
-  private static void writeNode(LinkedNode<String> node, StringBuilder out) {
+  private static void writeNode(
+      LinkedNode<String> node, StringBuilder out, @Nullable PageSizes sizes) {
     switch (node) {
       case LinkedNode.Group<String> group ->
-          group.children().forEach(child -> writeNode(child, out));
+          group.children().forEach(child -> writeNode(child, out, sizes));
       case Text(var content) -> HtmlEscape.content(content, out);
       case LinkedNode.Special<String> raw -> out.append(raw.payload());
       case Tag<String> tag -> {
@@ -201,10 +237,10 @@ public final class HtmlWriter {
             // The closing sequence may span text nodes or fragments.
             var css = new StringBuilder();
             writeStyleText(tag.children(), css);
-            out.append(escapeStyle(css.toString()));
+            writeStyle(css.toString(), false, out, sizes);
           } else {
             for (var child : tag.children()) {
-              writeNode(child, out);
+              writeNode(child, out, sizes);
             }
           }
           out.append("</").append(tag.tag().tagName()).append('>');
@@ -228,10 +264,17 @@ public final class HtmlWriter {
     return null;
   }
 
-  /// `css` for the text of a `<style>` element, which holds it unencoded: only a literal end tag,
-  /// which would close the element, is escaped.
-  private static String escapeStyle(String css) {
-    return STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1");
+  /// Only a literal end tag would close a style element. Escape it even across text nodes.
+  private static void writeStyle(
+      String css, boolean sheet, StringBuilder out, @Nullable PageSizes sizes) {
+    int start = out.length();
+    if (sheet) {
+      out.append('\n');
+    }
+    out.append(STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1"));
+    if (sizes != null) {
+      sizes.text(Kind.STYLE, sheet ? "stylesheet" : "style", css, out.length() - start);
+    }
   }
 
   /// Writes the text of a `<style>` element.
@@ -240,7 +283,7 @@ public final class HtmlWriter {
       switch (node) {
         case Text(var content) -> out.append(content);
         case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
-        default -> writeNode(node, out);
+        default -> writeNode(node, out, null);
       }
     }
   }

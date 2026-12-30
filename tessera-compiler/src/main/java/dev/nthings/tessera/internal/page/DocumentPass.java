@@ -13,12 +13,12 @@ import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
-import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.engine.ViewNode;
+import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.BundlePublication.File;
 import dev.nthings.tessera.page.CompilationException;
@@ -45,6 +45,7 @@ final class DocumentPass {
   final @Nullable PageAddress address;
   final @Nullable URI canonicalUrl;
   final BundlePublication bundles;
+  final @Nullable PageSizes sizes;
   final StyleSheet styles = new StyleSheet();
   final DocumentExpansion expansion = new DocumentExpansion(this, styles);
 
@@ -66,11 +67,13 @@ final class DocumentPass {
       PageDocument document,
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
-      BundlePublication bundles) {
+      BundlePublication bundles,
+      @Nullable PageSizes sizes) {
     this.document = document;
     this.address = address;
     this.canonicalUrl = canonicalUrl;
     this.bundles = bundles;
+    this.sizes = sizes;
   }
 
   private record Deferred(int priority, ViewNode<String> node) {}
@@ -222,13 +225,17 @@ final class DocumentPass {
     }
   }
 
-  /// Contributes `bundle` and its bootstrap, and returns the attributes of a host that mounts it.
-  Map<String, String> contributeBundle(WasmBundle bundle) {
-    var entry = bundles.entry(bundle);
+  /// Contributes the mount's bundle and bootstrap, and returns its host attributes.
+  Map<String, String> contributeBundle(DocumentTree.Mount mount) {
+    var entry = bundles.entry(mount.bundle());
     var shared = bundles.bootstrap();
     bootstrap = shared;
     bundleAssets.putIfAbsent(shared.asset().path(), shared.asset());
-    entry.assets().forEach(asset -> bundleAssets.putIfAbsent(asset.path(), asset));
+    bundleAssets.putIfAbsent(entry.launcher().path(), entry.launcher());
+    bundleAssets.putIfAbsent(entry.image().path(), entry.image());
+    if (sizes != null) {
+      sizes.mount(shared.asset(), entry.launcher(), entry.image(), mount.activation());
+    }
     return entry.attributes();
   }
 

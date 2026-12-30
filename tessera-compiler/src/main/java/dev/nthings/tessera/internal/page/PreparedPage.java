@@ -9,6 +9,7 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.BundlePublication.File;
 import dev.nthings.tessera.internal.resource.PageResources;
@@ -32,6 +33,7 @@ import org.jspecify.annotations.Nullable;
 /// - `scripts`: page scripts, in contribution order
 /// - `bundleAssets`: the files of the page's Wasm bundles, `bundleBootstrap` included
 /// - `bundleBootstrap`: the module that starts the page's Wasm mounts, or null without any
+/// - `sizes`: measurements collected while preparing and writing this page, or null when disabled
 public record PreparedPage(
     PageDocument document,
     @Nullable PageAddress address,
@@ -46,7 +48,8 @@ public record PreparedPage(
     List<PageScript> scripts,
     List<Asset> bundleAssets,
     @Nullable File bundleBootstrap,
-    List<Diagnostic> warnings) {
+    List<Diagnostic> warnings,
+    @Nullable PageSizes sizes) {
 
   /// `location` of this page's expansion, with the page's route and title.
   public Location locate(Location location) {

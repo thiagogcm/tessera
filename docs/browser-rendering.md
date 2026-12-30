@@ -109,7 +109,7 @@ Follow these deployment rules when publishing pages with mounts:
 
 ### Choose when the application starts
 
-A Web Image is several megabytes. Pass a `WasmActivation` to `Documents.wasmMount` to download it only when it is needed; until then the page shows the fallback and requests only the bootstrap:
+Pass a `WasmActivation` to `Documents.wasmMount` to decide when the application starts. The bootstrap runs on page load. External output waits for activation to request the launcher and image. Inline output delivers both with the HTML, even under `PRESS`. [Compare the published bytes](sites.md#measure-published-bytes) before choosing an output mode.
 
 | Activation | The application starts |
 | --- | --- |

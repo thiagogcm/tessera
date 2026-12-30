@@ -1,10 +1,21 @@
 package dev.nthings.tessera.browser;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.options.AriaRole;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.inspect.BrowserSource;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 class ImageSourceIT {
@@ -60,6 +71,28 @@ class ImageSourceIT {
     session.open("/monitor/");
     var traffic = session.role(AriaRole.SLIDER, "Requests per second");
     assertThat(source(traffic).status()).isEqualTo("unknown");
-    assertThat(traffic.getAttribute("data-src")).isNull();
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "tessera.sources", matches = "true")
+  void cachedDevelopmentImagesAreSafeToLoadOnWorkersButCannotBeRepublished() {
+    var path = Path.of(System.getProperty("wasm.build"));
+    var bundle =
+        CompletableFuture.supplyAsync(() ->
+                GraalWebImage.read(
+                    path.resolve("tessera-demo.js"), path.resolve("tessera-demo.js.wasm")))
+            .join();
+    var document =
+        PageDocument.of(
+            "Monitor", Documents.wasmMount("monitor", "monitor", bundle, Elements.p("Loading")));
+    var release = Compiler.forPage();
+    assertThat(release.withSources(true).compile(document).html()).contains("Loading");
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> release.compile(document))
+        .withMessageContaining("source locations");
+    var site = SiteDefinition.of(SiteRoute.of("/", document));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Compiler.forSite().compile(site))
+        .withMessageContaining("source locations");
   }
 }

@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 /// Opt-in capture of the Java call site that builds each element.
 ///
 /// Records the application call separately from a shared component or visualization renderer.
-/// Compilation carries the primary site into diagnostics and, as `data-src="File.java:42"`, into
-/// the emitted HTML. Tracking costs a stack walk per element; leave it off in production.
+/// Captured sites appear in diagnostics. Opt into local HTML metadata separately with
+/// `Compiler.withSources(true)`. Tracking costs a stack walk per element.
 ///
 /// Wrap tracked authoring and compilation in [#run(boolean, Supplier)]. Component-generated
 /// elements point to the line that placed the component.

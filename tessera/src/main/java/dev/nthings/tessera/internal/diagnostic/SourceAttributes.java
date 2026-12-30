@@ -18,7 +18,6 @@ public final class SourceAttributes {
     if (source == null || origin == null) {
       return;
     }
-    attrs.put("data-src", source.toString());
     attrs.put(
         "data-tessera-origin",
         String.join(

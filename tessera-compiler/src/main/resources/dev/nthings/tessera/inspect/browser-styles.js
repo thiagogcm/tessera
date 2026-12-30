@@ -16,7 +16,6 @@
     const context = sizing && i > 0 && (i === 1 || (layout && !foundLayout));
     if (i > 0 && layout) foundLayout = true;
     return {
-      source: origin.status === "tracked" ? el.getAttribute("data-src") : null,
       element: el.localName + (el.id ? "#" + el.id : ""),
       origin,
       computed: style.getPropertyValue(property).trim(),

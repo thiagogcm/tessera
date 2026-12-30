@@ -4,15 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.microsoft.playwright.Locator;
 import dev.nthings.tessera.inspect.BrowserSource;
-import org.jspecify.annotations.Nullable;
 
 /// Keep Playwright's computed names and states, including nested roles and plain text nodes. Both
 /// output formats describe the same observation.
-record AccessibilityReport(JsonArray tree, @Nullable String source, BrowserSource origin) {
+record AccessibilityReport(JsonArray tree, BrowserSource origin) {
   static AccessibilityReport read(Locator target, Locator.AriaSnapshotJSONOptions options) {
     var tree = JsonParser.parseString(target.ariaSnapshotJSON(options)).getAsJsonArray();
     var origin = BrowserSource.from(target.evaluate(BrowserSource.script()));
-    return new AccessibilityReport(tree, origin.location(), origin);
+    return new AccessibilityReport(tree, origin);
   }
 
   String toText() {

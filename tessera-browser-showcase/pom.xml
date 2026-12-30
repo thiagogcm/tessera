@@ -15,7 +15,23 @@
 
     <properties>
         <tessera.sources>false</tessera.sources>
+        <web.build>${project.build.directory}</web.build>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>inspection-images</id>
+            <activation>
+                <property>
+                    <name>tessera.sources</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <web.build>${project.build.directory}/inspection</web.build>
+            </properties>
+        </profile>
+    </profiles>
 
     <dependencies>
         <dependency>
@@ -73,7 +89,7 @@
                             <excludeDefaultDirectories>true</excludeDefaultDirectories>
                             <filesets>
                                 <fileset>
-                                    <directory>${project.build.directory}/published-web</directory>
+                                    <directory>${web.build}/published-web</directory>
                                     <followSymlinks>false</followSymlinks>
                                 </fileset>
                             </filesets>
@@ -92,7 +108,7 @@
                         <argument>--tool:svm-wasm</argument>
                         <argument>-H:+UnlockExperimentalVMOptions</argument>
                         <argument>-H:-AutoRunVM</argument>
-                        <argument>@tessera-image.args</argument>
+                        <argument>@${web.build}/tessera-image.args</argument>
                     </arguments>
                 </configuration>
                 <executions>
@@ -109,7 +125,7 @@
                                 <argument>-cp</argument>
                                 <classpath />
                                 <argument>dev.nthings.tessera.inspect.WebImageSources</argument>
-                                <argument>tessera-image.args</argument>
+                                <argument>${web.build}/tessera-image.args</argument>
                                 <argument>${project.build.outputDirectory}</argument>
                             </arguments>
                         </configuration>
@@ -123,7 +139,7 @@
                         <configuration>
                             <arguments combine.children="append">
                                 <argument>-o</argument>
-                                <argument>${project.build.directory}/tessera-demo</argument>
+                                <argument>${web.build}/tessera-demo</argument>
                                 <argument>dev.nthings.tessera.browser.example.WebImageDemo</argument>
                             </arguments>
                         </configuration>
@@ -138,7 +154,7 @@
                         <configuration>
                             <arguments combine.children="append">
                                 <argument>-o</argument>
-                                <argument>${project.build.directory}/tessera-second</argument>
+                                <argument>${web.build}/tessera-second</argument>
                                 <argument>dev.nthings.tessera.browser.example.SecondEntry</argument>
                             </arguments>
                         </configuration>
@@ -152,7 +168,8 @@
                         <configuration>
                             <mainClass>dev.nthings.tessera.browser.example.PublishedWeb</mainClass>
                             <arguments combine.self="override">
-                                <argument>${project.build.directory}</argument>
+                                <argument>${web.build}</argument>
+                                <argument>${tessera.sources}</argument>
                             </arguments>
                         </configuration>
                     </execution>
@@ -163,7 +180,7 @@
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <configuration>
                     <systemPropertyVariables>
-                        <wasm.build>${project.build.directory}</wasm.build>
+                        <wasm.build>${web.build}</wasm.build>
                         <tessera.sources>${tessera.sources}</tessera.sources>
                     </systemPropertyVariables>
                 </configuration>

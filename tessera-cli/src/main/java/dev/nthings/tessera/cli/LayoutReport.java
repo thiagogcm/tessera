@@ -13,7 +13,6 @@ record LayoutReport(
   record Box(
       String element,
       @Nullable String label,
-      @Nullable String source,
       BrowserSource origin,
       @Nullable String selector,
       boolean hasBox,
@@ -55,7 +54,6 @@ record LayoutReport(
                 return {
                   element: e.localName + (e.id ? '#' + e.id : ''),
                   label: e.getAttribute('aria-label'),
-                  source: origin.status === 'tracked' ? e.getAttribute('data-src') : null,
                   origin, selector: elements.length > 1 && index < 3 ? selector(e) : null,
                   hasBox: e.getClientRects().length > 0, x, y, width, height,
                   overflowX: overflowX(e), overflowY: Math.max(0, e.scrollHeight - e.clientHeight)

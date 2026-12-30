@@ -55,7 +55,13 @@ class LayoutIT {
     assertThat(phone.get("pageOverflowX").getAsInt()).isZero();
     assertThat(panel.get("overflowX").getAsInt()).isPositive();
     assertThat(panel.get("width").getAsDouble()).isBetween(300d, 390d);
-    assertThat(panel.get("source").getAsString()).startsWith("LayoutIT.java:");
+    assertThat(
+            panel
+                .getAsJsonObject("origin")
+                .getAsJsonObject("application")
+                .get("file")
+                .getAsString())
+        .isEqualTo("LayoutIT.java");
     var desktop = views.get(1).getAsJsonObject().getAsJsonObject("report");
     assertThat(desktop.getAsJsonArray("boxes").get(0).getAsJsonObject().get("overflowX").getAsInt())
         .isZero();

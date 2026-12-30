@@ -33,7 +33,7 @@ public record PageTree(List<Node> head, List<Node> body) {
             document,
             null,
             document.seo().canonicalUrl(),
-            new BundlePublication(OutputMode.inline()));
+            new BundlePublication(OutputMode.inline(), true));
     return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()));
   }
 

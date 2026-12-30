@@ -37,7 +37,13 @@ abstract class ProjectCommands extends Action {
       exclusiveWith = "resolve")
   private boolean reuse;
 
-  sealed interface Request {}
+  sealed interface Request {
+    default boolean preview() {
+      return this instanceof Snapshot
+          || this instanceof Measure
+          || this instanceof Publish publish && publish.sources();
+    }
+  }
 
   record ListRoutes() implements Request {}
 
@@ -82,15 +88,18 @@ abstract class ProjectCommands extends Action {
   public static final class Build extends ProjectCommands {
     @Option(
         name = "output",
-        defaultValue = "target/site",
-        description = "Site directory relative to the project, defaults to target/site")
-    private String output = "target/site";
+        description =
+            "Site directory relative to the project, defaults to target/site or target/inspection/site with --sources")
+    private String output = "";
 
     @Option(name = "sources", hasValue = false, description = "Include authoring locations in HTML")
     private boolean sources;
 
     @Override
     Reply execute(ProjectRun site) throws InterruptedException {
+      if (output.isEmpty()) {
+        output = sources ? "target/inspection/site" : "target/site";
+      }
       if (output.isBlank()) {
         return Reply.usage("Choose a dedicated output directory.");
       }

@@ -17,8 +17,6 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
-import dev.nthings.tessera.internal.diagnostic.SourceCapture;
-import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
@@ -67,9 +65,7 @@ final class DocumentExpansion extends ViewExpansion<DocumentContext, String> {
   @Override
   protected @Nullable SourceAttributes sources(
       Map<String, String> attributes, @Nullable SourceLocation source) {
-    return source != null || SourceProvenance.current() instanceof SourceCapture.Tracking
-        ? new SourceAttributes(attributes, source)
-        : null;
+    return assembly.bundles.sources() ? new SourceAttributes(attributes, source) : null;
   }
 
   @Override

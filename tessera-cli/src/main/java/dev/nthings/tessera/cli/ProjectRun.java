@@ -23,8 +23,11 @@ record ProjectRun(
     return name.isEmpty() || name.matches("[A-Za-z0-9][A-Za-z0-9_-]*");
   }
 
-  private String classpathFile() {
-    return "target/tessera-runtime" + (target.isEmpty() ? "" : "-" + target) + ".path";
+  private String classpathFile(boolean sources) {
+    return (sources ? "target/inspection/" : "target/")
+        + "tessera-runtime"
+        + (target.isEmpty() ? "" : "-" + target)
+        + ".path";
   }
 
   static Reply open(
@@ -94,11 +97,15 @@ record ProjectRun(
       try {
         var log = work.resolve("build.log");
         var classes = module.resolve("target/classes");
-        var classpath = module.resolve(classpathFile());
+        boolean sources = request.preview();
+        // A release can still be inspected, with live origins unavailable. Never select a
+        // development image for a release, even when it was built more recently.
+        if (reuse && sources && !Files.isRegularFile(module.resolve(classpathFile(true)))) {
+          sources = false;
+        }
+        var classpath = module.resolve(classpathFile(sources));
         if (!reuse) {
           Files.deleteIfExists(classpath);
-          boolean sources =
-              inspect || request instanceof ProjectCommands.Publish publish && publish.sources();
           var failure = ChildProcess.run(maven(sources), root, log, 1200);
           if (!failure.isEmpty()) {
             return Reply.fail(4, "project.build", failure, List.of());
@@ -123,6 +130,7 @@ record ProjectRun(
         var cmd =
             List.of(
                 ChildProcess.javaTool("java"),
+                "-Dtessera.sources=" + sources,
                 "-cp",
                 path,
                 ProjectWorker.class.getName(),
@@ -178,7 +186,7 @@ record ProjectRun(
             "package",
             "org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath",
             "-DincludeScope=runtime",
-            "-Dmdep.outputFile=" + classpathFile()));
+            "-Dmdep.outputFile=" + classpathFile(sources)));
     return command;
   }
 }

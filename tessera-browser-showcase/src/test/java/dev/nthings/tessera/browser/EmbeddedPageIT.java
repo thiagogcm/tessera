@@ -17,7 +17,8 @@ class EmbeddedPageIT {
   @BothEngines
   @DisplayName("one document runs both entries and its module, sandboxed, under its own policy")
   void oneDocumentHoldsTheApplication(Session session) {
-    var compiled = PublishedWeb.embedded(session.fixture().build());
+    var compiled =
+        PublishedWeb.embedded(session.fixture().build(), Boolean.getBoolean("tessera.sources"));
     Assertions.assertThat(compiled.assets()).isEmpty();
     // A sandboxed document has an opaque origin, so nothing in it matches 'self'.
     var headers = new HashMap<>(compiled.headers());
@@ -56,7 +57,8 @@ class EmbeddedPageIT {
   @BothEngines
   @DisplayName("altered embedded content fails its integrity check and keeps the fallback")
   void alteredContentKeepsTheFallback(Session session) {
-    var compiled = PublishedWeb.embedded(session.fixture().build());
+    var compiled =
+        PublishedWeb.embedded(session.fixture().build(), Boolean.getBoolean("tessera.sources"));
     // The declared integrity no longer matches the bytes the page holds.
     var html = compiled.html().replaceFirst("(data-tessera-image-integrity=\"sha384-)...", "$1AAA");
     var page = session.page();

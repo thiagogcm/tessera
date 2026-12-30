@@ -7,6 +7,7 @@ import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -47,7 +48,7 @@ public final class SiteCompiler {
       Theme theme,
       ScopeBlock documentStyles,
       OutputMode.External output,
-      StyleSheet sharedStyles,
+      @Nullable Map<String, StyleReport> reports,
       @Nullable SiteRoute traced,
       boolean sources,
       WarningPolicy warnings,
@@ -88,13 +89,25 @@ public final class SiteCompiler {
             site,
             new BundlePublication(output, sources),
             traced,
+            reports != null && traced == null,
             warnings,
             diagnostics,
             sizes != null);
 
     // Merge route stylesheets in route order so output is deterministic.
+    var sharedStyles = new StyleSheet();
     sharedStyles.registerDocument(
         documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+    if (reports != null) {
+      for (var page : pages) {
+        if (traced == null || page.route() == traced) {
+          var local = new StyleSheet();
+          local.mergeFrom(sharedStyles);
+          local.mergeFrom(page.prepared().styles());
+          reports.put(page.path(), local.report(theme, page.prepared().warnings()));
+        }
+      }
+    }
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
     var workers = new LinkedHashSet<ScriptModule>();
@@ -252,6 +265,7 @@ public final class SiteCompiler {
       SiteDefinition site,
       BundlePublication bundles,
       @Nullable SiteRoute traced,
+      boolean traceAll,
       WarningPolicy warnings,
       List<Diagnostic> diagnostics,
       boolean measure) {
@@ -276,13 +290,15 @@ public final class SiteCompiler {
             return new Failed(failure.diagnostics());
           }
         };
-    // Declaration history is scoped to the authoring thread. Prepare just the inspected
-    // route there. The remaining routes still run concurrently without sharing mutable history.
+    // The declaration history belongs to the authoring thread. Prepare traced pages there.
+    // Untraced routes retain the concurrent path and never share mutable history.
     var selected = traced == null ? null : prepare.apply(traced);
     var preparations =
-        parallelMap(
-            site.routes(),
-            route -> route == traced ? Objects.requireNonNull(selected) : prepare.apply(route));
+        traceAll
+            ? site.routes().stream().map(prepare).toList()
+            : parallelMap(
+                site.routes(),
+                route -> route == traced ? Objects.requireNonNull(selected) : prepare.apply(route));
     var pages = new ArrayList<SitePage>(preparations.size());
     for (var preparation : preparations) {
       switch (preparation) {

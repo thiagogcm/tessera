@@ -68,8 +68,35 @@ final class Reference {
             "steps",
             List.of(
                 Map.of("action", "waitVisible", "selector", "h1"),
-                Map.of("action", "measure", "selector", "h1")));
+                Map.of("action", "measure", "selector", "h1"),
+                Map.of(
+                    "action",
+                    "checkpoint",
+                    "name",
+                    "heading",
+                    "selector",
+                    "h1",
+                    "properties",
+                    List.of("focused")),
+                Map.of("action", "reveal", "selector", "h1"),
+                Map.of(
+                    "action",
+                    "waitState",
+                    "selector",
+                    "h1",
+                    "state",
+                    "inViewport",
+                    "value",
+                    "true"),
+                Map.of("action", "compare", "name", "heading")));
     var actions = dev.nthings.tessera.cli.worker.JourneyPlan.actions();
+    var observations =
+        "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
+            + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
+            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name. "
+            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only. "
+            + "Use resource (for example search.image or search.index) from data.resources or path for a local file. "
+            + "Network events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null means unavailable.";
     var guidance =
         "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
     return Reply.ok(
@@ -82,6 +109,8 @@ final class Reference {
                 example,
                 "actions",
                 actions,
+                "observations",
+                observations,
                 "preferences",
                 Map.of(
                     "scheme",
@@ -92,25 +121,31 @@ final class Reference {
                     List.of("active", "none")),
                 "states",
                 dev.nthings.tessera.cli.worker.JourneyPlan.STATES,
+                "checkpointProperties",
+                dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES,
                 "timeoutMs",
                 "Per wait, 1 to 30000. Default 10000.",
                 "requests",
-                "Exact local path, no query. Use 400–599 for failOnce and 100–599 for waitRequest."),
+                "Choose one resource ID on the route or an exact local path without a query. Use 400–599 for failOnce and 100–599 for waitRequest."),
             guidance
                 + "\n"
                 + new GsonBuilder().setPrettyPrinting().create().toJson(example)
                 + "\n"
-                + actions)
+                + actions
+                + "\n"
+                + observations
+                + "\nCheckpoint properties "
+                + dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES)
         .then(Reply.command("prepare"));
   }
 
-  static Reply prepare() {
+  static Reply snapshot(boolean release) {
     var entries = new ArrayList<Entry>();
-    collect(Prepare.class, List.of("tessera"), entries);
+    collect(release ? ProjectCommands.Build.class : Prepare.class, List.of("tessera"), entries);
     return Reply.ok(
             entries.getFirst(),
-            "Prepare a trusted project once. Pass data.snapshot.id to inspect or serve with --snapshot.")
-        .then(Reply.command("prepare"));
+            "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
+        .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 
   static Reply inspect(String... options) {
@@ -148,6 +183,7 @@ final class Reference {
                 Reply.command("api", "journey"),
                 Reply.command("api", "Button.st*"),
                 Reply.command("examples", "show", "monitor"),
+                Reply.command("examples", "create", "checkout"),
                 Reply.command("diagnose", "[image-dimensions]")));
     return Reply.ok(schema, new GsonBuilder().setPrettyPrinting().create().toJson(schema));
   }

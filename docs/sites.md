@@ -163,7 +163,17 @@ sizes.files().stream().limit(5)
 
 For a standalone document, use `Compiler.forPage().compileWithSizes(document)`. The HTML has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
 
-`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. These hints describe execution. Use the browser’s network panel to measure transfers with caching and HTTP compression.
+`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. `publication.output().bundles()` also works without size measurement. Each entry maps stable resource IDs to output paths. For example, `search.image` resolves to the hashed Wasm file for that build.
+
+Declare files fetched by the application on activation with the entry. Tessera publishes them at their original paths and checks collisions. The application decides when to fetch them.
+
+```java
+var search = GraalWebImage.read(Path.of("target/search.twi"))
+    .withDependency("index", Asset.of("/search/index.bin", index));
+var label = "Start search (" + search.activationBytes() + " bytes)";
+```
+
+`activationBytes()` sums the launcher, image and declared dependencies before HTTP compression. It excludes the shared bootstrap. The manifest reports zero external activation bytes for embedded output, which cannot publish separate dependencies. A shared index can appear under several entries. Use the file list for site totals and browser observations for actual requests.
 
 ## Register assets and images
 

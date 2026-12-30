@@ -1,6 +1,6 @@
 ---
 name: tessera
-description: Build and debug Tessera sites, Java components and interactive visualizations. Find public APIs, run examples, trace CSS and inspect a Maven application with the Tessera CLI.
+description: Build and debug Tessera sites, Java components and interactive visualizations. Find public APIs, run examples, trace CSS and inspect a Java application with the Tessera CLI.
 ---
 
 # Work on a Tessera application
@@ -18,10 +18,14 @@ These commands work offline, including in a broken checkout. For a small offline
 
 ## Inspect a trusted project
 
-Project commands execute Maven and application code. Choose the root containing `tessera.properties` with `--project` and select a named site with `--target` if needed. Add `--resolve` only when dependency downloads are intended. After a successful build, `--reuse` skips Maven and uses existing classes. Omit it after edits.
+For an editable chart, run `tessera examples create checkout` in a directory where `checkout` does not exist. Review the generated sources and journey before building with Oracle GraalVM and Binaryen. The `build=javac` project compiles with the installed libraries. Omit Maven flags, including `--reuse` and `--resolve`.
 
-- For repeated measurements run `tessera --json prepare` once. Use `data.snapshot.id` with `inspect --snapshot ID` and `serve --snapshot ID` on the same project and target. These skip Maven and project code. Inspection still runs page scripts. Follow `next` to preserve the ID. Run `prepare --release` for a publication without authoring evidence. After edits prepare again and read the resulting ID.
+Project builds execute application code and default to Maven. Choose the root containing `tessera.properties` with `--project` and select a named site with `--target` if needed. Add `--resolve` only when dependency downloads are intended. After a successful build, `--reuse` skips Maven and uses existing classes. Omit it after edits.
+
+- For repeated measurements run `tessera --json prepare` once. Use `data.snapshot.id` with `inspect --snapshot ID` and `serve --snapshot ID` on the same project and target. These skip compilation and project code. Inspection still runs page scripts. Follow `next` to preserve the ID. Use the ID from `build` to verify the exact release. `prepare --release` runs a new compilation without writing a site directory. After edits prepare again and read the resulting ID.
 - For ordered interactions use `tessera --json api journey`. Validate a JSON plan with `tessera --json journey / --snapshot ID --plan FILE`. Review the actions before passing `--run`. Recovery validates without replaying side effects. Screenshots are opt-in and may contain private data.
+- In a journey, `measure` records geometry and clipping without scrolling. Use `reveal` explicitly and `waitState` with `inViewport` to check for a positive visible area. Use `waitDecoded` for images and `waitAccessible` for computed roles and names.
+- Use `checkpoint` with a unique name, one selector and a `properties` array such as `["focused","value","selection"]`. Wait for the application to update, then `compare` by name. Check `measurement.equal` for changed properties. Compare each range endpoint with `value` and a scrolling panel with `scroll` separately.
 - Read the top-level `diagnostics` array even after a successful build. Each issue has a `severity`, source location, `rule` and `fix`. Look up the rule with `tessera --json diagnose heading-level-skip`. A non-null `data.editorialRule` identifies a rule the host can configure for an explicit imported content origin.
 - List paths with `tessera routes`. Pass a returned path to `tessera explain /forms/` to find the generating Java code.
 - Inspect a page with `tessera --json inspect /forms/ --accessibility`. Scope the ARIA tree with a single `--selector`. Read `report.tree` for names, roles and states. Use test data because text and values can appear in results.
@@ -31,7 +35,7 @@ Project commands execute Maven and application code. Choose the root containing 
 - Compare declarations with `tessera styles /navigation/ --property font-weight --overrides`. Inspect computed values with `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440`. Inspection runs page scripts. Browser installation and OS package installation are separate, explicit operations.
 - Preview with `tessera --json serve --port 0`. Read the URL from the first event. A rebuild error keeps the previous successful site available. Stop the server when done.
 - Publish with `tessera build --output target/site`. Both build and guide replace earlier generated output in the chosen directory.
-- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Measure network transfer in a browser.
+- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Target a stable ID from `data.sizes.bundles[].resources` in journey `waitRequest` and `failOnce` with `"resource":"search.image"` in place of `path`. Validation lists route IDs. Compare `startedStep` and `completedStep`. A null `encodedBodyBytes` means unavailable.
 
 ## Read the result
 

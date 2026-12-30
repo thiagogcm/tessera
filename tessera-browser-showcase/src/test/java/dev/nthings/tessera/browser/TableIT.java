@@ -81,6 +81,22 @@ class TableIT {
     assertThat(session.button("Refresh readings")).isFocused();
   }
 
+  @Chromium
+  @DisplayName("the search handoff waits for text composition before filtering")
+  void composedFilter(Session session) {
+    var page = session.open("/tables/explore/");
+    session.button("Search services").press("Enter");
+    var field = session.role(AriaRole.SEARCHBOX, "Search services");
+    assertThat(field).isFocused();
+    var ime = new Ime(session);
+    ime.compose("ca");
+    assertThat(field).hasValue("ca");
+    assertThat(page.locator("tbody th")).hasCount(4);
+    ime.commit("cat");
+    assertThat(page.locator("tbody th")).hasText(new String[] {"Catalog"});
+    assertThat(field).hasValue("cat");
+  }
+
   @BothEngines
   @DisplayName("a second launch control respects focus moved outside the host during download")
   void leaveDuringDownload(Session session) {

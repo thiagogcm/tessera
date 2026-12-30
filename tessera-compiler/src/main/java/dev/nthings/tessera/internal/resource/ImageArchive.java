@@ -29,7 +29,9 @@ public record ImageArchive(
       if (length <= 0 || length >= Files.size(file)) {
         throw new IOException("Invalid launcher length");
       }
-      var bundle = new WasmBundle(in.readNBytes(length), in.readAllBytes());
+      var name = java.util.Objects.requireNonNull(file.getFileName()).toString();
+      var entry = name.endsWith(".twi") ? name.substring(0, name.length() - 4) : name;
+      var bundle = new WasmBundle(entry, in.readNBytes(length), in.readAllBytes());
       if (!script.equals(bundle.launcherIntegrity()) || !wasm.equals(bundle.imageIntegrity())) {
         throw new IOException("Web Image integrity check failed for " + file);
       }

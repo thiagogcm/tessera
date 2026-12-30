@@ -2,15 +2,20 @@ package dev.nthings.tessera.internal.resource;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.Integrity;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
@@ -38,11 +43,17 @@ public final class BundlePublication {
   public record File(Asset asset, String integrity) {}
 
   /// The published files of one bundle, and the attributes with which a mount host names them.
-  public record Entry(Map<String, String> attributes, Asset launcher, Asset image) {}
+  private record Entry(
+      WasmBundle bundle,
+      Map<String, String> attributes,
+      Asset launcher,
+      Asset image,
+      Map<String, String> resources) {}
 
   private final String base;
   private final File bootstrap;
-  private final Map<WasmBundle, Entry> entries = new ConcurrentHashMap<>();
+  private final boolean inline;
+  private final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
   private final boolean sources;
 
@@ -52,6 +63,7 @@ public final class BundlePublication {
 
   public BundlePublication(OutputMode output, boolean sources) {
     this.sources = sources;
+    inline = output instanceof OutputMode.Inline;
     base =
         switch (output) {
           case OutputMode.External external -> external.assetBase();
@@ -76,16 +88,70 @@ public final class BundlePublication {
     return " '" + Integrity.of("SHA-256", text.getBytes(StandardCharsets.UTF_8)) + "'";
   }
 
-  /// The bootstrap module every page with a mount shares.
-  public File bootstrap() {
-    return bootstrap;
-  }
+  /// One page's hosts in document order. The browser groups by the published pair, so even entries
+  /// sharing both files observe the same first trigger.
+  public final class Mounts {
+    private final Map<String, Entry> mounted = new LinkedHashMap<>();
+    private final Map<List<OutputPath>, EnumSet<WasmActivation>> triggers = new LinkedHashMap<>();
+    private final Map<OutputPath, Asset> assets = new LinkedHashMap<>();
 
-  public Entry entry(WasmBundle bundle) {
-    return entries.computeIfAbsent(bundle, this::publish);
+    public Map<String, String> mount(WasmBundle bundle, WasmActivation activation) {
+      var entry = entries.computeIfAbsent(bundle.entry(), _ -> publish(bundle));
+      if (!entry.bundle().equals(bundle)) {
+        throw new IllegalArgumentException(
+            "Conflicting definitions of Web Image entry " + bundle.entry());
+      }
+      if (mounted.putIfAbsent(bundle.entry(), entry) == null) {
+        for (var asset : List.of(bootstrap.asset(), entry.launcher(), entry.image())) {
+          assets.putIfAbsent(asset.path(), asset);
+        }
+      }
+      triggers
+          .computeIfAbsent(pair(entry), _ -> EnumSet.noneOf(WasmActivation.class))
+          .add(activation);
+      return entry.attributes();
+    }
+
+    private static List<OutputPath> pair(Entry entry) {
+      return List.of(entry.launcher().path(), entry.image().path());
+    }
+
+    public @Nullable File script() {
+      return mounted.isEmpty() ? null : bootstrap;
+    }
+
+    public List<Asset> generated() {
+      return List.copyOf(assets.values());
+    }
+
+    public List<Asset> dependencies() {
+      return mounted.values().stream()
+          .flatMap(entry -> entry.bundle().dependencies().values().stream())
+          .toList();
+    }
+
+    public List<Bundle> manifest(@Nullable String page) {
+      return mounted.values().stream()
+          .map(entry -> {
+            var activation = java.util.Objects.requireNonNull(triggers.get(pair(entry)));
+            var bundle = entry.bundle();
+            return new Bundle(
+                page,
+                bundle.entry(),
+                entry.resources(),
+                inline ? 0 : bundle.activationBytes(),
+                activation.contains(WasmActivation.LOAD)
+                    ? List.of(WasmActivation.LOAD)
+                    : List.copyOf(activation));
+          })
+          .toList();
+    }
   }
 
   private Entry publish(WasmBundle bundle) {
+    if (inline && !bundle.dependencies().isEmpty()) {
+      throw new IllegalArgumentException("Activation dependencies require external output");
+    }
     if (!sources && bundle.includesSources()) {
       throw new IllegalArgumentException(
           "Cannot publish a Web Image containing Java source locations. Rebuild the release image or use withSources(true) for local development.");
@@ -99,7 +165,14 @@ public final class BundlePublication {
     attributes.put("data-tessera-image", image.asset().path().value());
     attributes.put("data-tessera-image-integrity", image.integrity());
     attributes.put("data-tessera-image-size", Integer.toString(image.asset().byteLength()));
-    return new Entry(Collections.unmodifiableMap(attributes), launcher.asset(), image.asset());
+    var paths = new LinkedHashMap<String, String>();
+    paths.put("bootstrap", bootstrap.asset().path().value());
+    var prefix = bundle.entry() + ".";
+    paths.put(prefix + "launcher", launcher.asset().path().value());
+    paths.put(prefix + "image", image.asset().path().value());
+    bundle.dependencies().forEach((name, file) -> paths.put(prefix + name, file.path().value()));
+    return new Entry(
+        bundle, Collections.unmodifiableMap(attributes), launcher.asset(), image.asset(), paths);
   }
 
   private File file(byte[] content, String integrity, String extension) {

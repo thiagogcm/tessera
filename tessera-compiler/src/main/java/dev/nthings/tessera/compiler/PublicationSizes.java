@@ -1,7 +1,10 @@
 package dev.nthings.tessera.compiler;
 
 import dev.nthings.tessera.document.WasmActivation;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -64,13 +67,19 @@ public record PublicationSizes(
         if (bundle.page() != null) {
           out.append(bundle.page()).append("  ");
         }
-        out.append(bundle.triggers().stream().map(Enum::name).collect(Collectors.joining(" or ")))
-            .append("\n    bootstrap on load  ")
-            .append(bundle.bootstrap())
-            .append("\n    launcher  ")
-            .append(bundle.launcher())
-            .append("\n    image  ")
-            .append(bundle.image());
+        out.append(bundle.entry())
+            .append("  ")
+            .append(bundle.triggers().stream().map(Enum::name).collect(Collectors.joining(" or ")))
+            .append("  ")
+            .append(bundle.activationBytes())
+            .append(" external activation bytes");
+        bundle
+            .resources()
+            .forEach((id, path) ->
+                out.append("\n    ")
+                    .append(id)
+                    .append(id.equals("bootstrap") ? " on load  " : "  ")
+                    .append(path));
       }
     }
     return out.toString();
@@ -93,17 +102,19 @@ public record PublicationSizes(
   public record Embedded(
       @Nullable String page, Kind kind, String name, long bytes, long sourceBytes) {}
 
-  /// One bundle on one page (null for a standalone document). The bootstrap runs on page load. The
-  /// launcher and image start together at the first of the listed triggers across all hosts. An
-  /// immediate host makes `LOAD` the only trigger. In inline mode the paths identify embedded
-  /// resources already delivered with the document.
+  /// One entry on one page (null for a standalone document). Resource IDs map to output paths. The
+  /// shared `bootstrap` runs on page load. `entry.launcher` and `entry.image` start together at the
+  /// first trigger across all hosts. The application fetches its own named dependencies.
+  /// `activationBytes` excludes the bootstrap and is zero for embedded output, whose resource paths
+  /// identify payloads inside the HTML. Shared paths can occur in several entries.
   public record Bundle(
       @Nullable String page,
-      String bootstrap,
-      String launcher,
-      String image,
+      String entry,
+      Map<String, String> resources,
+      long activationBytes,
       List<WasmActivation> triggers) {
     public Bundle {
+      resources = Collections.unmodifiableMap(new LinkedHashMap<>(resources));
       triggers = List.copyOf(triggers);
     }
   }

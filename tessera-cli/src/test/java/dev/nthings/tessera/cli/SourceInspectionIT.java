@@ -37,8 +37,8 @@ class SourceInspectionIT {
         Compiler.forSite()
             .inspectSite(
                 () -> {
-                  var latency = section("Response time").inlineSize(pct(100));
-                  var traffic = section("Traffic");
+                  var latency = section().text("Response time").inlineSize(pct(100));
+                  var traffic = section().text("Traffic");
                   traffic.inlineSize(pct(100));
                   var cards = main(latency, traffic).grid().inlineSize(px(300));
                   return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Monitor", cards)));

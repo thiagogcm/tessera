@@ -46,6 +46,8 @@ final class Palette {
         .select(".btn-primary, .btn-secondary", s -> s.transition(
             Transition.of(CssDuration.ms(500), Easing.easeInOut(), Animatable.COLOR,
                 Animatable.BORDER_COLOR, Animatable.BACKGROUND_COLOR)))
+        .select(".feature-card:has(h3 a:focus-visible), .theme-card:focus-visible",
+            card -> card.focusRing(CssColor.white()))
         .select(".feature-card", s -> s.transition(
             Transition.of(CssDuration.ms(180), Easing.ease(), Animatable.BORDER_COLOR),
             Transition.of(CssDuration.ms(220), Easing.easeOut(), Animatable.TRANSFORM).whenMotionSafe())

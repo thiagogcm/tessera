@@ -25,13 +25,24 @@ The build derives PNG dimensions, candidate URLs and `srcset` from the images in
 
 Open a theme category at a 390 px viewport and inspect a preview’s `currentSrc`. A regular display can fetch the 400 px candidate. A higher density display can select a larger file. The decorative background keeps its CSS dimensions and blur while its preload and image reference the same smaller file.
 
-## Keyboard inspection
+## Browser journeys
 
-Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Move to the last tab, return to React and move right to Vue. Compare the selected tab at both widths.
+Use the keyboard to visit the last, first and next ecosystem tabs and focus the first feature. The gallery plan opens the commerce category at twice the default pixel density.
+
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-tessera --json inspect / --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
-tessera --json inspect / --reuse --from '[aria-label="Ecosystem Tabs"] [role=tab]:first-child' --press End --press Home --press ArrowRight --width 390 --width 1440 --selector '[aria-label="Ecosystem Tabs"]' --accessibility
+id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+for engine in chromium firefox; do
+  tessera --json journey / --snapshot "$id" --engine "$engine" --plan journeys/ecosystem.json --run
+  tessera --json journey / --snapshot "$id" --engine "$engine" --plan journeys/gallery.json --run
+done
+```
+
+Use the same publication for a layout check at phone and desktop widths.
+
+```sh
+tessera --json inspect / --snapshot "$id" --press Tab --press Enter --width 390 --width 1440 --selector main --layout
 ```
 
 ## Check the published files

@@ -1,0 +1,22 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "focus", "selector": "#framework-tabs--tab-react"},
+    {"action": "press", "key": "End"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-solid", "state": "selected", "value": "true"},
+    {"action": "press", "key": "Home"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-react", "state": "selected", "value": "true"},
+    {"action": "press", "key": "ArrowRight"},
+    {"action": "waitState", "selector": "#framework-tabs--tab-vue", "state": "selected", "value": "true"},
+    {"action": "measure", "selector": "#framework-tabs--tab-vue"},
+    {"action": "focus", "selector": ".feature-card:first-of-type h3 a"},
+    {"action": "waitState", "selector": ".feature-card:first-of-type h3 a", "state": "focused", "value": "true"},
+    {"action": "measure", "selector": ".feature-card:first-of-type"}
+  ]
+}

@@ -2,15 +2,10 @@ package dev.nthings.tessera.core;
 
 import dev.nthings.tessera.internal.authoring.TagData;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /// Checks shared by the generic attribute setters.
 final class Attributes {
   private Attributes() {}
-
-  /// An attribute name output can emit verbatim: ASCII letters, digits, `-`, `_`, `.` and `:`,
-  /// starting with a letter, `_` or `:`.
-  private static final Pattern NAME = Pattern.compile("[A-Za-z_:][A-Za-z0-9_:.-]*");
 
   /// Refuses names that are not plain attribute names, `id`, `role` and `aria-*`, which have typed
   /// methods, and the attributes that embed script or markup: inline event handlers (`on*`) and
@@ -39,8 +34,21 @@ final class Attributes {
     return name;
   }
 
+  /// Whether output can emit `name` verbatim: ASCII letters, digits, `-`, `_`, `.` and `:`,
+  /// starting with a letter, `_` or `:`.
+  private static boolean isPlain(String name) {
+    for (var i = 0; i < name.length(); i++) {
+      var c = name.charAt(i);
+      var start = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == ':';
+      if (!start && (i == 0 || !((c >= '0' && c <= '9') || c == '-' || c == '.'))) {
+        return false;
+      }
+    }
+    return !name.isEmpty();
+  }
+
   static void requireGeneric(String attribute) {
-    if (!NAME.matcher(attribute).matches()) {
+    if (!isPlain(attribute)) {
       throw new IllegalArgumentException(
           "Attribute name '"
               + attribute

@@ -130,7 +130,7 @@ record ProjectRun(
                 + File.pathSeparator
                 + Catalog.library(Gson.class)
                 + File.pathSeparator
-                + (inspect ? browser.resolve("*") + File.pathSeparator : "")
+                + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
                 + classes
                 + File.pathSeparator
                 + dependencies;

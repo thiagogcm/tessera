@@ -23,23 +23,26 @@ import java.util.Map;
 
 /// Only the manifest uses JSON. The worker appends the documents and assets in manifest order as
 /// length-prefixed bytes. Site URLs never become local filenames.
-public record PreviewSnapshot(
-    Map<String, List<String>> stylesheets,
-    List<Resource> assets,
-    Map<String, Map<String, String>> headers,
-    Map<String, String> siteHeaders,
-    Map<String, String> redirects,
-    List<Diagnostic> warnings) {
+public final class PreviewSnapshot {
+  private PreviewSnapshot() {}
+
+  private record Manifest(
+      Map<String, List<String>> stylesheets,
+      List<Resource> assets,
+      Map<String, Map<String, String>> headers,
+      Map<String, String> siteHeaders,
+      Map<String, String> redirects,
+      List<Diagnostic> warnings) {}
 
   private record Resource(String path, String type) {}
 
-  public static Reply write(Path destination, CompiledSite site) {
+  static Reply write(Path destination, CompiledSite site) {
     var resources =
         site.assets().entrySet().stream()
             .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
             .toList();
     var manifest =
-        new PreviewSnapshot(
+        new Manifest(
             site.stylesheets(),
             resources,
             site.headers(),
@@ -68,7 +71,7 @@ public record PreviewSnapshot(
 
   public static CompiledSite read(Path source) throws IOException {
     try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
-      var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), PreviewSnapshot.class);
+      var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), Manifest.class);
       var pages = new LinkedHashMap<String, String>();
       for (var route : manifest.stylesheets().keySet()) {
         pages.put(route, new String(read(in), UTF_8));

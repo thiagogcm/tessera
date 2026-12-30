@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +13,11 @@ final class ChildProcess {
 
   static String javaTool(String tool) {
     return Path.of(System.getProperty("java.home"), "bin", tool).toString();
+  }
+
+  /// The Java launcher expands the wildcard. Windows does not allow it in a Path.
+  static String jarsIn(Path directory) {
+    return directory + File.separator + "*";
   }
 
   static String run(List<String> args, Path directory, Path log, int timeoutSeconds)

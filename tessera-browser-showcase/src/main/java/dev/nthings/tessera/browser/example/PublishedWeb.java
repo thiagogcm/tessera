@@ -186,7 +186,8 @@ public final class PublishedWeb implements SiteProject {
     var shell =
         Elements.main(
                 h1("Response times"),
-                p("Estimate a 95% bootstrap interval for the mean. Separate times with spaces and use whole milliseconds from 0 to 255.")
+                p("Estimate a 95% bootstrap interval for the mean. "
+                        + "Separate times with spaces and use whole milliseconds from 0 to 255.")
                     .textColor(Tokens.TEXT_MUTED)
                     .mb(CssLength.px(16)))
             .maxInlineSize(CssLength.rem(44))

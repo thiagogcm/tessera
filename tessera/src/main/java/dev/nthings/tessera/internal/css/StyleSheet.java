@@ -6,6 +6,8 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.internal.diagnostic.ImageCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -114,13 +116,18 @@ public final class StyleSheet {
   /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
   /// too, and `themes` receives each theme it sets, for the backend to check.
   public @Nullable String registerElement(
-      Declarations style, Location owner, Consumer<Theme> themes) {
+      Declarations style, Location owner, Consumer<Theme> themes, Map<String, String> attrs) {
     var body = CssAccess.get().element(style, uses(themes));
     if (body == null) {
       return null;
     }
     var className = "u-" + body.hash();
-    observe(UTILITIES, className, owner, body);
+    if (!body.rules().isEmpty()) {
+      SourceAttributes.declarations(attrs, className, body.rules());
+    }
+    if (!ImageCapture.enabled()) {
+      observe(UTILITIES, className, owner, body);
+    }
     register(className, UTILITIES, () -> "." + className + "{" + body.css().get() + "}");
     return className;
   }

@@ -187,10 +187,6 @@ public final class HtmlWriter {
                 .append('"');
           }
         }
-        var source = tag.location().source();
-        if (source != null && source.origin() != null) {
-          out.append(" data-src=\"").append(Encode.forHtmlAttribute(source.toString())).append('"');
-        }
         out.append('>');
 
         if (!tag.tag().isVoid()) {

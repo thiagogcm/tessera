@@ -13,6 +13,10 @@
     <name>Tessera WASM Showcase and Browser Tests</name>
     <description>Browser examples and real-image acceptance for the WASM runtime.</description>
 
+    <properties>
+        <tessera.sources>false</tessera.sources>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>
@@ -88,11 +92,28 @@
                         <argument>--tool:svm-wasm</argument>
                         <argument>-H:+UnlockExperimentalVMOptions</argument>
                         <argument>-H:-AutoRunVM</argument>
-                        <argument>-cp</argument>
-                        <classpath />
+                        <argument>@tessera-image.args</argument>
                     </arguments>
                 </configuration>
                 <executions>
+                    <execution>
+                        <id>image-classpath</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments combine.self="override">
+                                <argument>-Dtessera.sources=${tessera.sources}</argument>
+                                <argument>-cp</argument>
+                                <classpath />
+                                <argument>dev.nthings.tessera.inspect.WebImageSources</argument>
+                                <argument>tessera-image.args</argument>
+                                <argument>${project.build.outputDirectory}</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>web-image</id>
                         <phase>package</phase>
@@ -143,6 +164,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <wasm.build>${project.build.directory}</wasm.build>
+                        <tessera.sources>${tessera.sources}</tessera.sources>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

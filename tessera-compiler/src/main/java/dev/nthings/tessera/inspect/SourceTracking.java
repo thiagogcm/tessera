@@ -87,7 +87,13 @@ public final class SourceTracking {
     while (iterator.hasNext()) {
       var frame = iterator.next();
       var type = frame.getDeclaringClass();
-      if (type == SourceTracking.class || isPlatform(type)) {
+      if (type == SourceTracking.class) {
+        continue;
+      }
+      if (isPlatform(type)) {
+        if (application != null) {
+          break;
+        }
         continue;
       }
       String pkg = type.getPackageName();
@@ -109,7 +115,7 @@ public final class SourceTracking {
         break;
       }
       application = site(frame);
-      if (application == null || helper == null) {
+      if (application == null) {
         break;
       }
     }

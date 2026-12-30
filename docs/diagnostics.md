@@ -182,6 +182,14 @@ tessera explain /overlays/
 
 `tessera serve` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
 
+### Trace live Web Images
+
+For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Import the development launcher inside source tracking or with the same system property enabled. A normal publication rejects a traced launcher even when it was left by a previous build.
+
+For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.WebImageSources` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
+
+The JDK 25 Class-File API copies the instrumented classes to a private jar. The Web Image embeds the site index in the code that uses it. Each image registers sites lazily in the document, so two images can mount together. The normal attribute reconciliation updates references on retained nodes. No sidecar lookup or runtime stack walk is needed. Read a locator with `BrowserSource.from(locator.evaluate(BrowserSource.script()))`. A node without evidence has status `unknown`, even if a parent has a Java source.
+
 ## Explain a style
 
 Start with a property you expected to see on a showcase page. This command shows changes to font weight, including the recipe that refines the selected tab.

@@ -22,6 +22,7 @@ import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
@@ -377,7 +378,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       }
     }
 
-    var classes = styles.registerElement(style, location, themesAt(location));
+    if (source != null) {
+      SourceAttributes.element(attrs, source);
+    }
+    var classes = styles.registerElement(style, location, themesAt(location), attrs);
     if (!element.groups.isEmpty()) {
       var names = new ArrayList<String>();
       element.groups.forEach(group -> names.add(group.className()));

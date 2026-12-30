@@ -1,12 +1,13 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import static dev.nthings.tessera.core.Elements.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.nthings.tessera.cli.ProjectCommands.Inspection;
-import dev.nthings.tessera.cli.ProjectCommands.Measure;
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.Request.Inspection;
+import dev.nthings.tessera.cli.worker.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Modal;

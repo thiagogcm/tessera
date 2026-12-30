@@ -1,6 +1,7 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import com.microsoft.playwright.Locator;
+import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.inspect.BrowserSource;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -89,7 +90,7 @@ record LayoutReport(
             }
             """
                 .replace("/* read Java source */", BrowserSource.script()));
-    return Catalog.JSON.fromJson((String) result, LayoutReport.class);
+    return Packaged.JSON.fromJson((String) result, LayoutReport.class);
   }
 
   String toText() {

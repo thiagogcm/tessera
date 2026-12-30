@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Locator;
@@ -6,8 +6,9 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ReducedMotion;
-import dev.nthings.tessera.cli.ProjectCommands.Inspection;
-import dev.nthings.tessera.cli.ProjectCommands.Measure;
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.Request.Inspection;
+import dev.nthings.tessera.cli.worker.Request.Measure;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;

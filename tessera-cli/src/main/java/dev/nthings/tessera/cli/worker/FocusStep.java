@@ -1,7 +1,8 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import dev.nthings.tessera.cli.reply.Packaged;
 import org.jspecify.annotations.Nullable;
 
 /// The initial focus has no key. A null focus means no page control held focus at this step.
@@ -43,7 +44,7 @@ record FocusStep(
     return new FocusStep(
         key,
         url,
-        Catalog.JSON.fromJson((String) details, Control.class),
+        Packaged.JSON.fromJson((String) details, Control.class),
         // A scrollable region can contain thousands of rows. Leave its full tree to
         // --accessibility.
         AccessibilityReport.read(active, new Locator.AriaSnapshotJSONOptions().setDepth(1)));

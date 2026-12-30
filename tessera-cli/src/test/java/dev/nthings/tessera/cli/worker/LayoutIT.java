@@ -1,4 +1,4 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.px;
@@ -44,10 +44,10 @@ class LayoutIT {
                 "/")
             .orElseThrow();
     var request =
-        new ProjectCommands.Measure(
+        new Request.Measure(
             "/",
             "section",
-            ProjectCommands.Inspection.LAYOUT,
+            Request.Inspection.LAYOUT,
             "",
             List.of(390, 1440),
             engine,
@@ -94,10 +94,10 @@ class LayoutIT {
                 "/")
             .orElseThrow();
     var measure =
-        new ProjectCommands.Measure(
+        new Request.Measure(
             "/",
             "section",
-            ProjectCommands.Inspection.LAYOUT,
+            Request.Inspection.LAYOUT,
             "",
             List.of(390, 1024),
             engine,
@@ -146,10 +146,10 @@ class LayoutIT {
                 "/")
             .orElseThrow();
     var measure =
-        new ProjectCommands.Measure(
+        new Request.Measure(
             "/",
             "section",
-            ProjectCommands.Inspection.LAYOUT,
+            Request.Inspection.LAYOUT,
             "",
             List.of(390),
             engine,

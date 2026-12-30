@@ -1,9 +1,11 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
@@ -21,7 +23,7 @@ import java.util.Map;
 
 /// Only the manifest uses JSON. The worker appends the documents and assets in manifest order as
 /// length-prefixed bytes. Site URLs never become local filenames.
-record PreviewSnapshot(
+public record PreviewSnapshot(
     Map<String, List<String>> stylesheets,
     List<Resource> assets,
     Map<String, Map<String, String>> headers,
@@ -31,7 +33,7 @@ record PreviewSnapshot(
 
   private record Resource(String path, String type) {}
 
-  static Reply write(Path destination, CompiledSite site) {
+  public static Reply write(Path destination, CompiledSite site) {
     var resources =
         site.assets().entrySet().stream()
             .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
@@ -46,7 +48,7 @@ record PreviewSnapshot(
             site.warnings());
     try (var out =
         new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
-      write(out, Catalog.JSON.toJson(manifest).getBytes(UTF_8));
+      write(out, Packaged.JSON.toJson(manifest).getBytes(UTF_8));
       for (var html : site.pages().values()) {
         write(out, html.getBytes(UTF_8));
       }
@@ -64,9 +66,9 @@ record PreviewSnapshot(
     out.write(bytes);
   }
 
-  static CompiledSite read(Path source) throws IOException {
+  public static CompiledSite read(Path source) throws IOException {
     try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
-      var manifest = Catalog.JSON.fromJson(new String(read(in), UTF_8), PreviewSnapshot.class);
+      var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), PreviewSnapshot.class);
       var pages = new LinkedHashMap<String, String>();
       for (var route : manifest.stylesheets().keySet()) {
         pages.put(route, new String(read(in), UTF_8));

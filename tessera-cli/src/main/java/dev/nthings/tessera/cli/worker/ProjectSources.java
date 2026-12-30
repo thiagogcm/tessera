@@ -1,8 +1,9 @@
-package dev.nthings.tessera.cli;
+package dev.nthings.tessera.cli.worker;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
+import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.diagnostic.SourceLocation.Site;
 import java.io.File;
 import java.io.IOException;
@@ -50,7 +51,7 @@ final class ProjectSources implements JsonSerializer<Site> {
   }
 
   static JsonElement describe(Object report) {
-    return Catalog.JSON
+    return Packaged.JSON
         .newBuilder()
         .registerTypeAdapter(Site.class, new ProjectSources())
         .create()
@@ -59,7 +60,7 @@ final class ProjectSources implements JsonSerializer<Site> {
 
   @Override
   public JsonElement serialize(Site site, Type type, JsonSerializationContext context) {
-    var result = Catalog.JSON.toJsonTree(site).getAsJsonObject();
+    var result = Packaged.JSON.toJsonTree(site).getAsJsonObject();
     String pkg = site.type().substring(0, Math.max(0, site.type().lastIndexOf('.')));
     if ((pkg.isEmpty() || SourceVersion.isName(pkg))
         && site.file().endsWith(".java")

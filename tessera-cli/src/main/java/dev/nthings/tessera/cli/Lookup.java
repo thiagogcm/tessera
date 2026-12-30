@@ -2,6 +2,7 @@ package dev.nthings.tessera.cli;
 
 import dev.nthings.tessera.cli.Catalog.Signature;
 import dev.nthings.tessera.cli.Catalog.Symbol;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.util.List;
 import java.util.function.Predicate;
 import javax.lang.model.SourceVersion;

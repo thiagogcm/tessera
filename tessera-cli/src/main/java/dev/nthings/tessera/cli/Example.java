@@ -1,5 +1,7 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -174,7 +176,7 @@ record Example(String example, String words, String guidance) {
   record Summary(String name, List<String> types, String guidance, String group) {}
 
   private static final class Index {
-    static final List<Summary> ITEMS = List.of(Catalog.read("examples.json", Summary[].class));
+    static final List<Summary> ITEMS = List.of(Packaged.read("examples.json", Summary[].class));
   }
 
   static List<Summary> summaries() {
@@ -275,7 +277,7 @@ record Example(String example, String words, String guidance) {
   }
 
   private static Reply source(String name, String path, String guidance) {
-    var source = new Source(name, path, Catalog.BUILD.link(path), guidance, Catalog.source(path));
+    var source = new Source(name, path, Packaged.BUILD.link(path), guidance, Packaged.source(path));
     return Reply.ok(source, guidance + "\n" + source.link() + "\n\n" + source.java());
   }
 

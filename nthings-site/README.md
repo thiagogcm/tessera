@@ -19,15 +19,19 @@ export PATH="$PWD/tessera-cli/target/tessera/bin:$PATH"
 
 Install adf4j and otlp4j with `./mvnw -DskipTests install` in each repository. The sampler in otlp4j must split batches larger than the export queue.
 
-From `nthings-site`, use Oracle GraalVM and Binaryen as described in [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase). The `full` target compiles all three Java benches to WebAssembly and publishes the site to `target/site`.
+From `nthings-site`, use Oracle GraalVM and Binaryen as described in [browser rendering](../docs/browser-rendering.md#build-and-verify-the-showcase). The default build compiles the three benches to WebAssembly and publishes the Worker’s files to `target/site`.
 
 ```sh
-tessera build --target full --resolve --sizes
-tessera --json routes --target full --reuse
-tessera serve --port 8080
+tessera --json build --resolve --sizes
+id=$(tessera --json prepare --release --reuse | jq -er '.data.snapshot.id')
+tessera serve --snapshot "$id" --port 8080
 ```
 
-For page and content edits, `tessera build` and `tessera serve` use the existing images. Rebuild the full target after changing the lab code. The Worker serves `target/site`. The site reads the documented projects from GitHub into `site/target/sources`. To work offline, set `NTHINGS_SOURCES` to a directory containing local clones of adf4j, otlp4j and helm4j. It reads each clone’s `origin/main`.
+The lab declares each entry and its inputs in [web-images.properties](lab/web-images.properties). Tessera checks the Java classes, resources, dependencies and tools before reusing each `.twi` archive. Edits to one bench rebuild its image. The frame and design classes belong to all three. Only search loads Lucene’s native initialization settings.
+
+Use `tessera --json prepare` to build with live Java source references. The instrumented images live in `lab/target/inspection` and release images in `lab/target`. Read the new `data.snapshot.id` after each preparation. A snapshot stays fixed while you edit the project.
+
+The site reads the documented projects from GitHub into `site/target/sources`. To work offline, set `NTHINGS_SOURCES` to a directory containing local clones of adf4j, otlp4j and helm4j. It reads each clone’s `origin/main`.
 
 Run `tessera --json build --sizes` with the images in place for a machine-readable manifest. The launch controls show the uncompressed image and launcher sizes in decimal MB. Search includes `/search/index.bin` too. Compare those files in `data.sizes.files` with the bundles in `data.sizes.bundles`. HTTP compression and caching affect the actual transfer. None of the three images starts on the home page.
 
@@ -43,21 +47,31 @@ tessera browsers install firefox
 
 Run `PublishedIT` after publishing the full site. It serves the actual files on loopback, follows a compiled example to the public API and runs all three WebAssembly images in both browsers. It expects the otlp4j transport guide and the `OtlpClient.flush` method.
 
-### Keyboard and accessibility inspection
+### Browser journeys
 
-Run these against the full build. The first follows the skip link through to the project navigation. The second starts Java with Enter and reports the service, outcome and latency selectors, their available options and whether the reset button is disabled. The third opens the recorded samples in Firefox without loading Java. Compare the charts’ left and right edges and check the page for horizontal overflow. Each step includes the focused element and its accessible name when present.
+Use the publication ID from the build. Review each [plan](journeys/) before passing `--run`. Omit that flag to validate the plan without executing it.
 
 ```sh
-tessera --json inspect /projects/otlp4j/transport/ --target full --reuse --press Tab --press Enter --press Tab --selector main --layout --width 390 --width 1440
-tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from 'button#bench-state' --press Enter --selector '.history [aria-label="Checkout filters"]' --accessibility --width 390 --width 1440
-tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from '.history summary' --press Enter --press Tab --selector '.history svg[role=img]' --layout --width 390 --width 1440 --engine firefox
+for engine in chromium firefox; do
+  tessera --json journey / --snapshot "$id" --engine "$engine" --plan journeys/appearance.json --run
+  tessera --json journey /search/ --snapshot "$id" --engine "$engine" --plan journeys/search.json --run
+  tessera --json journey /projects/adf4j/demo/ --snapshot "$id" --engine "$engine" --plan journeys/converter.json --run
+  tessera --json journey /projects/otlp4j/demo/ --snapshot "$id" --engine "$engine" --plan journeys/trace.json --run
+done
 ```
 
-Inspect the range controls after starting Java, then try the recorded report in Firefox. A phone uses labelled cards. A wider view uses five columns. Both reports should fit the page.
+- **Appearance** checks theme and animation preferences through a reload and a change to reduced motion.
+- **Search** simulates one failed index request, edits the query and retries. The field keeps focus and the results reflect the edited query.
+- **Converter** checks that Java output survives a reload at 320 px, then repairs malformed JSON and reads the resulting document.
+- **Trace** follows a delayed payment from five delivered spans to seven, with the stock call and compressed payload in view.
+
+The published-site tests cover a separate network failure during WebAssembly activation. They check the readable sample, keyboard retry and transfer of focus to the search field. They also exercise a late clipboard completion after the selected format changes.
+
+Compare the recorded report and live filters on the same publication.
 
 ```sh
-tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --from 'button#bench-state' --press Enter --selector '.history [aria-label="Checkout range controls"]' --accessibility --width 390 --width 1440
-tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '.rates table' --layout --width 390 --width 1440 --engine firefox
+tessera --json inspect /projects/otlp4j/demo/ --snapshot "$id" --selector '.rates table' --layout --width 390 --width 1440 --engine firefox
+tessera --json inspect /projects/otlp4j/demo/ --snapshot "$id" --from 'button#bench-state' --press Enter --selector '.history [aria-label="Checkout filters"]' --accessibility --width 390 --width 1440
 ```
 
 ## Exploring the site
@@ -77,7 +91,7 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '
 To check the path from the main navigation into the labs with the keyboard, inspect the focused link at phone and desktop widths.
 
 ```sh
-tessera --json inspect / --reuse --from 'nav a[href="/#labs"]' --press Enter --press Tab --selector '#labs a:focus' --accessibility --width 390 --width 1440
+tessera --json inspect / --snapshot "$id" --from 'nav a[href="/#labs"]' --press Enter --press Tab --selector '#labs a:focus' --accessibility --width 390 --width 1440
 ```
 
 ## The adf4j bench

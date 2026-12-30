@@ -1,0 +1,31 @@
+{
+  "width": 320,
+  "height": 760,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "waitEnabled", "selector": "button#bench-state"},
+    {"action": "focus", "selector": "button#bench-state"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitText", "selector": "#bench-state strong", "text": "Java is running here"},
+    {"action": "activate", "selector": ".tabs button:text-is(\"Java\")"},
+    {"action": "waitState", "selector": ".tabs button:text-is(\"Java\")", "state": "pressed", "value": "true"},
+    {"action": "reload"},
+    {"action": "waitEnabled", "selector": "button#bench-state"},
+    {"action": "focus", "selector": "button#bench-state"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitText", "selector": "#bench-state strong", "text": "Java is running here"},
+    {"action": "waitState", "selector": ".tabs button:text-is(\"Java\")", "state": "pressed", "value": "true"},
+    {"action": "activate", "selector": ".modes button:text-is(\"ADF JSON\")"},
+    {"action": "fill", "selector": "textarea[aria-label=\"ADF JSON\"]", "value": "{"},
+    {"action": "measure", "selector": "textarea[aria-invalid=true][aria-errormessage]"},
+    {"action": "fill", "selector": "textarea[aria-label=\"ADF JSON\"]", "value": "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Recovery\"}]}]}"},
+    {"action": "measure", "selector": "textarea:not([aria-invalid=true]):not([aria-errormessage])"},
+    {"action": "activate", "selector": ".modes button:text-is(\"Document\")"},
+    {"action": "waitText", "selector": ".experiment .sheet", "text": "Recovery"},
+    {"action": "measure", "selector": ".experiment .sheet"}
+  ]
+}

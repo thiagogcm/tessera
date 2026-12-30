@@ -1,0 +1,33 @@
+{
+  "width": 1440,
+  "height": 900,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "waitEnabled", "selector": "button#bench-state"},
+    {"action": "focus", "selector": "button#bench-state"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitText", "selector": "#bench-state strong", "text": "Java is running here"},
+    {"action": "activate", "selector": "[aria-label=\"Traffic\"][role=group] button:text-is(\"None\")"},
+    {"action": "activate", "selector": "[aria-label=\"Backend\"][role=group] button:text-is(\"Delay payment\")"},
+    {"action": "activate", "selector": "[aria-label=\"Send\"][role=group] button:text-is(\"A declined card\")"},
+    {"action": "waitText", "selector": ".trace", "text": "5 of 7 spans delivered"},
+    {"action": "activate", "selector": ".trace .waterfall button:has-text(\"SELECT stock FOR UPDATE\")"},
+    {"action": "activate", "selector": ".trace button:text-is(\"OTLP bytes\")"},
+    {"action": "focus", "selector": ".trace svg[aria-label=\"Full trace overview\"]"},
+    {"action": "press", "key": "="},
+    {"action": "waitText", "selector": ".trace .transport", "text": "5 delivered spans"},
+    {"action": "waitText", "selector": ".trace .transport", "text": "B gzip"},
+    {"action": "measure", "selector": ".trace .bytes"},
+    {"action": "activate", "selector": "[aria-label=\"Backend\"][role=group] button:text-is(\"Up\")"},
+    {"action": "waitText", "selector": ".trace", "text": "7 of 7 spans delivered"},
+    {"action": "waitText", "selector": ".trace h4", "text": "SELECT stock FOR UPDATE"},
+    {"action": "waitText", "selector": ".trace .transport", "text": "7 delivered spans"},
+    {"action": "waitText", "selector": ".trace .transport", "text": "B gzip"},
+    {"action": "measure", "selector": ".trace .waterfall button:has-text(\"SELECT stock FOR UPDATE\")"},
+    {"action": "measure", "selector": ".trace .bytes"}
+  ]
+}

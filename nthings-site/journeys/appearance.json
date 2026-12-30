@@ -1,0 +1,22 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "focus", "selector": ".mast tessera-color-scheme button"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
+    {"action": "preferences", "motion": "no-preference"},
+    {"action": "activate", "selector": ".motion"},
+    {"action": "measure", "selector": "button[aria-label=\"Play aurora\"]"},
+    {"action": "reload"},
+    {"action": "waitVisible", "selector": "html[data-color-scheme=light]"},
+    {"action": "measure", "selector": "button[aria-label=\"Play aurora\"]"},
+    {"action": "preferences", "motion": "reduce"},
+    {"action": "measure", "selector": ".mast tessera-color-scheme button"}
+  ]
+}

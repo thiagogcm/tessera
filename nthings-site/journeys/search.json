@@ -1,0 +1,24 @@
+{
+  "width": 320,
+  "height": 760,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "failOnce", "path": "/search/index.bin", "status": 503},
+    {"action": "waitEnabled", "selector": "button#lucene-query"},
+    {"action": "focus", "selector": "button#lucene-query"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitRequest", "path": "/search/index.bin", "status": 503},
+    {"action": "waitState", "selector": "input#lucene-query", "state": "focused", "value": "true"},
+    {"action": "fill", "selector": "input#lucene-query", "value": "SpanExporter"},
+    {"action": "activate", "selector": ".samples button:text-is(\"Retry search\")"},
+    {"action": "waitRequest", "path": "/search/index.bin", "status": 200},
+    {"action": "waitState", "selector": "input#lucene-query", "state": "focused", "value": "true"},
+    {"action": "waitText", "selector": ".results", "text": "SpanExporter"},
+    {"action": "measure", "selector": "input#lucene-query"},
+    {"action": "measure", "selector": ".results > li:first-child"}
+  ]
+}

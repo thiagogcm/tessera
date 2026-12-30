@@ -202,10 +202,45 @@ class PublishedIT {
         }
       }
       assertThat(downloads).doesNotHaveDuplicates().hasSize(3);
+      recoverSearch(page, base, downloads);
+      page.navigate(base + "/projects/adf4j/demo/");
+      var run = page.locator("button#bench-state");
+      assertThat(run).isEnabled();
+      run.press("Enter");
+      assertThat(
+              page.locator(".tabs")
+                  .getByText("Java", new Locator.GetByTextOptions().setExact(true)))
+          .hasAttribute("aria-pressed", "true");
       assertThat(errors).isEmpty();
     } finally {
       server.stop(0);
     }
+  }
+
+  private static void recoverSearch(Page page, String base, List<String> downloads) {
+    page.setViewportSize(320, 760);
+    page.route(
+        "**/*.wasm",
+        route ->
+            route.fulfill(
+                new com.microsoft.playwright.Route.FulfillOptions().setStatus(503).setBody("")),
+        new Page.RouteOptions().setTimes(1));
+    page.navigate(base + "/search/");
+    var sample = page.locator("button#lucene-query");
+    assertThat(sample).isEnabled();
+    sample.press("Enter");
+    var retry = page.locator("[data-tessera-load-error] button");
+    assertThat(retry).isFocused();
+    assertThat(page.locator(".results li").first()).isVisible();
+    assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth")).isEqualTo(true);
+    retry.press("Enter");
+    var query = page.locator("input#lucene-query");
+    assertThat(query).isFocused();
+    query.fill("SpanExporter");
+    assertThat(page.locator(".results")).containsText("SpanExporter");
+    assertThat(query).hasValue("SpanExporter");
+    assertThat(downloads).hasSize(5);
+    assertThat(downloads.get(4)).isEqualTo(downloads.get(3));
   }
 
   private static void inspectDocument(Page page) {
@@ -227,6 +262,20 @@ class PublishedIT {
     page.locator("button[aria-label='Copy Java']").click();
     assertThat(page.locator(".form.open"))
         .containsText(Pattern.compile("Copied|Clipboard unavailable"));
+    // A delayed clipboard completion belongs to the selected block and format.
+    page.evaluate(
+        """
+        () => Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {writeText: () => new Promise(resolve => window.finishCopy = resolve)}
+        }) && true
+        """);
+    java.click();
+    page.locator("button[aria-label='Copy Java']").click();
+    page.locator(".tabs").getByText("Markdown").click();
+    page.evaluate("() => window.finishCopy()");
+    java.click();
+    assertThat(page.locator(".form.open button")).hasAccessibleName("Copy Java");
     page.setViewportSize(1440, 900);
   }
 
@@ -535,7 +584,7 @@ class PublishedIT {
   }
 
   private static void checkAppearance(Page page) {
-    var theme = page.locator(".appearance");
+    var theme = page.locator(".mast tessera-color-scheme button");
     var motion = page.locator(".motion");
     var light = page.locator(".sky");
     var playback = "el => [...new Set(el.getAnimations({subtree: true}).map(a => a.playState))]";

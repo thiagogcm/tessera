@@ -33,7 +33,7 @@ public final class TagData {
           "data");
 
   public final TagName tag;
-  public final @Nullable SourceLocation source;
+  public @Nullable SourceLocation source;
   public final Declarations style = new Declarations();
   public final Map<String, String> attributes = new LinkedHashMap<>();
 

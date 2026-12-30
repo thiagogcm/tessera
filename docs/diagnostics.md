@@ -171,6 +171,8 @@ var page =
 
 When enabled, emitted HTML elements carry `data-src="Page.java:42"` attributes and diagnostics include the exact Java source line. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
+Read `PageTree.Tag.source().origin()` for the Java calls behind a tracked element. Each available site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
+
 Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
 
 ```sh

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.ArrayList;
@@ -31,6 +32,11 @@ final class StyleHistory {
         : new Declaration(name, value, null, List.of());
   }
 
+  private static @Nullable SourceLocation writer() {
+    var source = SourceProvenance.capture();
+    return source == null ? null : source.declaration();
+  }
+
   /// A merge carries the original write and any history it had at its source. Never attribute a
   /// preset to the line that copies it into a control.
   void record(
@@ -54,9 +60,7 @@ final class StyleHistory {
       }
     }
     var incoming =
-        from == null
-            ? new Declaration(name, value, SourceProvenance.capture(), List.of())
-            : read(from, name, value);
+        from == null ? new Declaration(name, value, writer(), List.of()) : read(from, name, value);
     if (prior.isEmpty()) {
       history.put(name, incoming);
     } else {

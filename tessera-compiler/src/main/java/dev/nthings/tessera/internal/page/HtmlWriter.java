@@ -188,7 +188,7 @@ public final class HtmlWriter {
           }
         }
         var source = tag.location().source();
-        if (source != null && source.emitInHtml()) {
+        if (source != null && source.origin() != null) {
           out.append(" data-src=\"").append(Encode.forHtmlAttribute(source.toString())).append('"');
         }
         out.append('>');

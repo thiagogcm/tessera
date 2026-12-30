@@ -1,6 +1,7 @@
 package dev.nthings.tessera.inspect;
 
 import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.diagnostic.SourceLocation.Site;
 import dev.nthings.tessera.internal.diagnostic.SourceCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.Optional;
@@ -10,10 +11,9 @@ import org.jspecify.annotations.Nullable;
 
 /// Opt-in capture of the Java call site that builds each element.
 ///
-/// While active, each element and component wrapper records the first calling frame that is neither
-/// in a Tessera package nor the platform's. Compilation carries it into diagnostics and, as
-/// `data-src="File.java:42"`, into the emitted HTML. Tracking costs a stack walk per element; leave
-/// it off in production.
+/// Records the application call separately from a shared component or visualization renderer.
+/// Compilation carries the primary site into diagnostics and, as `data-src="File.java:42"`, into
+/// the emitted HTML. Tracking costs a stack walk per element; leave it off in production.
 ///
 /// Wrap tracked authoring and compilation in [#run(boolean, Supplier)]. Component-generated
 /// elements point to the line that placed the component.
@@ -52,12 +52,26 @@ public final class SourceTracking {
           "dev.nthings.tessera.internal.document",
           "dev.nthings.tessera.internal.foundation");
 
+  static boolean renderer(String pkg) {
+    return pkg.equals("dev.nthings.tessera.visualization")
+        || pkg.equals("dev.nthings.tessera.components")
+        || pkg.equals("dev.nthings.tessera.document.components");
+  }
+
+  static boolean library(String pkg) {
+    return renderer(pkg)
+        || LIBRARY_PACKAGES.contains(pkg)
+        || pkg.equals("dev.nthings.tessera.browser")
+        || COMPILER_PACKAGES.contains(pkg);
+  }
+
   private SourceTracking() {}
 
   /// Runs `work` with tracking on when `enabled` holds, such as from a command-line flag, and off
   /// otherwise. With tracking on, elements `work` builds or compiles carry their call sites.
   public static <R> R run(boolean enabled, Supplier<R> work) {
-    return SourceProvenance.with(enabled ? SourceTracking::capture : SourceCapture.NONE, work);
+    return SourceProvenance.with(
+        enabled ? new SourceCapture.Tracking(SourceTracking::capture) : SourceCapture.NONE, work);
   }
 
   private static @Nullable SourceLocation capture() {
@@ -66,34 +80,49 @@ public final class SourceTracking {
 
   private static Optional<SourceLocation> authoringFrame(
       java.util.stream.Stream<StackWalker.StackFrame> frames) {
+    Site helper = null;
+    Site application = null;
+    Site caller = null;
     var iterator = frames.iterator();
     while (iterator.hasNext()) {
       var frame = iterator.next();
       var type = frame.getDeclaringClass();
-      if (type == SourceTracking.class) {
+      if (type == SourceTracking.class || isPlatform(type)) {
         continue;
       }
-      if (COMPILER_PACKAGES.contains(type.getPackageName())) {
-        // Reached before any authoring code: a library component is expanding.
-        return Optional.empty();
+      String pkg = type.getPackageName();
+      if (COMPILER_PACKAGES.contains(pkg)) {
+        break;
       }
-      if (LIBRARY_PACKAGES.contains(type.getPackageName())) {
-        // A shared preset such as Typography.LABEL belongs to the library. The first caller
-        // that happened to trigger its initialization did not author those declarations.
+      if (library(pkg)) {
+        // A preset belongs to the library, not the caller that triggered initialization.
         if (frame.getMethodName().equals("<clinit>")) {
-          return Optional.empty();
+          break;
+        }
+        if (application == null && helper == null && renderer(pkg)) {
+          helper = site(frame);
         }
         continue;
       }
-      if (isPlatform(type)) {
-        continue;
+      if (application != null) {
+        caller = site(frame);
+        break;
       }
-      var file = frame.getFileName();
-      return file == null
-          ? Optional.empty()
-          : Optional.of(SourceLocation.tracked(file, frame.getLineNumber()));
+      application = site(frame);
+      if (application == null || helper == null) {
+        break;
+      }
     }
-    return Optional.empty();
+    return application == null && helper == null
+        ? Optional.empty()
+        : Optional.of(SourceLocation.tracked(application, helper, caller));
+  }
+
+  private static @Nullable Site site(StackWalker.StackFrame frame) {
+    String file = frame.getFileName();
+    return file == null || frame.getLineNumber() < 1
+        ? null
+        : new Site(frame.getClassName(), frame.getMethodName(), file, frame.getLineNumber());
   }
 
   private static boolean isPlatform(Class<?> type) {

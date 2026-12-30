@@ -62,7 +62,10 @@ public final class TagElement
   /// still holds. The children are the same objects, as are the [ElementRef] handles: a ref is an
   /// identity, not configuration. The tooltip and live styles are copies.
   public TagElement copy() {
-    var copy = new TagElement(data.tag, data.source);
+    var source = data.source;
+    var copy =
+        new TagElement(
+            data.tag, source == null ? null : source.placedAt(SourceProvenance.capture()));
     copy.data.style.mergeFrom(data.style);
     copy.data.attributes.putAll(data.attributes);
     copy.data.idReferences.putAll(data.idReferences);

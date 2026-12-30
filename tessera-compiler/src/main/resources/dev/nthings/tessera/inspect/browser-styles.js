@@ -4,14 +4,27 @@
     throw new Error("Expected a CSS longhand or custom property: " + property);
   }
 
+  const source = /* read Java source */;
   const elements = [];
   for (let el = target; el; el = el.parentElement) elements.push(el);
-  const nodes = elements.map(el => ({
-    element: el.localName + (el.id ? "#" + el.id : ""),
-    source: el.getAttribute("data-src"),
-    computed: getComputedStyle(el).getPropertyValue(property).trim(),
-    matches: []
-  }));
+  const sizing = ["width", "height", "inline-size", "block-size"].includes(property);
+  let foundLayout = false;
+  const nodes = elements.map((el, i) => {
+    const origin = source(el);
+    const style = getComputedStyle(el);
+    const layout = /^(inline-)?(flex|grid)$/.test(style.display);
+    const context = sizing && i > 0 && (i === 1 || (layout && !foundLayout));
+    if (i > 0 && layout) foundLayout = true;
+    return {
+      source: origin.status === "tracked" ? el.getAttribute("data-src") : null,
+      element: el.localName + (el.id ? "#" + el.id : ""),
+      origin,
+      computed: style.getPropertyValue(property).trim(),
+      sizeContext: context ? {display: style.display, inlineSize: style.inlineSize,
+        blockSize: style.blockSize, columns: style.gridTemplateColumns} : null,
+      matches: []
+    };
+  });
   const warnings = new Set();
   if (elements.some(el => el.getAnimations().length)) {
     warnings.add("Active animations or transitions may affect computed values.");
@@ -91,7 +104,7 @@
           const [id, depth] = computed.getPropertyValue(marker).trim().split(/\s+/);
           if (depth !== String(i)) break;
           const candidate = candidates[id];
-          matches.push(candidate.entry);
+          matches.push({...candidate.entry, writer: source(el, candidate.entry, name)});
           candidate.style.removeProperty(marker);
           removed.push(Number(id));
         }

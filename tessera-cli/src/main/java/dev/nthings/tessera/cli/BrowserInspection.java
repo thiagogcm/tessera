@@ -13,6 +13,7 @@ import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,12 @@ final class BrowserInspection {
       String from,
       List<Viewport> viewports) {}
 
-  static Reply inspect(Measure request, String route, CompiledSite site, StyleReport authored) {
+  static Reply inspect(
+      Measure request,
+      String route,
+      CompiledSite site,
+      StyleReport authored,
+      String projectTarget) {
     var options =
         new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"));
     try (var playwright = Playwright.create(options);
@@ -43,7 +49,7 @@ final class BrowserInspection {
             (request.engine().equals("chromium") ? playwright.chromium() : playwright.firefox())
                 .launch();
         var server = SitePreviewServer.start(site, 0)) {
-      return inspect(request, route, browser, server, authored);
+      return inspect(request, route, browser, server, authored, projectTarget);
     } catch (PlaywrightException failure) {
       var detail = String.valueOf(failure.getMessage());
       if (detail.contains("Executable doesn't exist")
@@ -63,7 +69,8 @@ final class BrowserInspection {
       String route,
       Browser browser,
       SitePreviewServer server,
-      StyleReport authored) {
+      StyleReport authored,
+      String projectTarget) {
     var views = new ArrayList<Viewport>();
     var output = new StringBuilder();
     for (int width : request.widths()) {
@@ -140,7 +147,7 @@ final class BrowserInspection {
         }
       }
     }
-    return Reply.ok(
+    var result =
         new Result(
             route,
             request.engine(),
@@ -149,8 +156,103 @@ final class BrowserInspection {
             request.state(),
             request.ready(),
             request.from(),
-            views),
-        output.toString());
+            views);
+    var reply = Reply.ok(ProjectSources.describe(result), output.toString());
+    return followUp(reply, request, projectTarget, views);
+  }
+
+  private static Reply followUp(
+      Reply reply, Measure request, String projectTarget, List<Viewport> views) {
+    var selector = request.selector();
+    return switch (request.mode()) {
+      case KEYBOARD ->
+          reply.then(
+              next(
+                  request,
+                  projectTarget,
+                  views.stream().allMatch(v -> v.steps().getLast().focus() != null)
+                      ? ":focus"
+                      : "body",
+                  "--accessibility"));
+      case ACCESSIBILITY -> reply.then(next(request, projectTarget, selector, "--layout"));
+      case LAYOUT -> sizes(reply, request, projectTarget, views);
+      case PROPERTY ->
+          reply.then(
+              switch (request.property()) {
+                case "width" -> next(request, projectTarget, selector, "--property", "inline-size");
+                case "height" -> next(request, projectTarget, selector, "--property", "block-size");
+                default -> next(request, projectTarget, selector, "--layout");
+              });
+    };
+  }
+
+  // A property probe requires one match. Intersect the individual selectors observed at all
+  // widths, including the case where a responsive layout changes the number of cards.
+  private static Reply sizes(Reply reply, Measure request, String target, List<Viewport> views) {
+    var selectors = new java.util.LinkedHashSet<String>();
+    boolean group = false;
+    boolean plots = false;
+    for (var view : views) {
+      if (view.report() instanceof LayoutReport layout) {
+        group |= layout.boxes().size() > 1;
+        plots |= layout.boxes().stream().anyMatch(box -> box.origin().dimensions() != null);
+        var current =
+            layout.boxes().stream()
+                .map(LayoutReport.Box::selector)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (view == views.getFirst()) {
+          selectors.addAll(current);
+        } else {
+          selectors.retainAll(current);
+        }
+      }
+    }
+    if (!group) {
+      selectors.add(request.selector());
+    }
+    if (selectors.isEmpty()) {
+      return reply.then(next(request, target, "body", "--accessibility"));
+    }
+    for (var selector : selectors) {
+      reply = reply.then(next(request, target, selector, "--property", "inline-size"));
+      if (plots) {
+        reply = reply.then(next(request, target, selector, "--property", "block-size"));
+      }
+    }
+    return reply;
+  }
+
+  private static List<String> next(
+      Measure request, String target, String selector, String... mode) {
+    var command =
+        new ArrayList<>(
+            Reply.command(
+                "inspect",
+                request.route(),
+                "--project",
+                Path.of("").toAbsolutePath().toString(),
+                "--reuse",
+                "--engine",
+                request.engine()));
+    if (!target.isEmpty()) {
+      command.addAll(List.of("--target", target));
+    }
+    for (int width : request.widths()) {
+      command.addAll(List.of("--width", Integer.toString(width)));
+    }
+    if (!request.ready().isBlank()) {
+      command.addAll(List.of("--ready", request.ready()));
+    }
+    if (!request.from().isBlank()) {
+      command.addAll(List.of("--from", request.from()));
+    }
+    for (var key : request.keys()) {
+      command.addAll(List.of("--press", key));
+    }
+    command.addAll(List.of("--state", request.state(), "--selector", selector));
+    command.addAll(List.of(mode));
+    return List.copyOf(command);
   }
 
   private static @Nullable Reply play(

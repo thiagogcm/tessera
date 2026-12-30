@@ -229,7 +229,8 @@ tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=t
 Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
 `boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
 include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
-Each box includes its own `data-src` location when available. Nodes created at runtime may have none.
+Each box includes a short `source` location and a structured `origin` when available. The first
+few boxes in a group can also provide unique selectors for a follow-up inspection.
 Element overflow is the excess of scroll size over client size on each axis. A scrollable table
 can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
 Property inspection, hover and focus require exactly one match.
@@ -250,6 +251,34 @@ It excludes nodes without a box and returns `null` when fewer than two boxes rem
 The individual measurements and Java locations identify which panels differ.
 
 Run this on a trusted project. The worker compiles the application, serves it on loopback and executes its page scripts. Each width gets a fresh browser context. Compare `data.viewports[].report.computed` with the matching Java placements in `authored`. A missing browser returns an installation command in `error.next`. See [browser diagnostics](diagnostics.md#compare-live-styles-across-widths) for hover, inheritance and cascade limitations.
+
+### Follow a measurement to Java
+
+On a trusted Web Image project configured for [source tracing](diagnostics.md#trace-live-web-images), start with a fresh build. The first command builds a development image and waits for the interactive SVG. The second uses the same assets to inspect the active width rule.
+
+```sh
+tessera --json inspect /monitor/ --target web --width 390 \
+  --ready 'svg[aria-label="Requests per second"][role=slider]' \
+  --layout --selector 'svg[aria-label="Response time"], svg[aria-label="Requests per second"]'
+
+tessera --json inspect /monitor/ --target web --reuse --width 390 \
+  --ready 'svg[aria-label="Requests per second"][role=slider]' \
+  --selector 'svg[aria-label="Requests per second"]' --property inline-size
+```
+
+Read `origin` on a layout box, a CSS node, an accessibility report or a keyboard step’s `accessibility` report. Each site names the binary Java type, member, source file and line. The CLI adds `path` when it finds a unique package-qualified source in the project's Maven source roots.
+
+| Question | Evidence |
+| --- | --- |
+| Which plot did I select? | `application` points to the chart definition. `renderer` identifies the shared SVG helper. |
+| Which height did the application request? | `dimensions` points to the plot constructor. Check `block-size` for CSS overrides. |
+| Where does this copy appear? | `placement` identifies the call using it. `caller` and `placementCaller` distinguish calls through shared methods. |
+| Why does the plot fill its column? | A matching `inline-size` rule can show `100%` and its `writer`. Compare the parent and nearest grid or flex ancestor in `sizeContext`. |
+| What if the page lacks source metadata? | An `unknown` status can include a tracked ancestor under `context`. This leaves the element's creator unresolved. |
+
+Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. These commands reuse the prepared project. After editing Java, rerun the original command without `--reuse`.
+
+Fresh `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. Keep the resulting assets local. An ordinary `build` rebuilds release assets. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
 
 ## Agent use
 

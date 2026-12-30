@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import com.microsoft.playwright.Locator;
+import dev.nthings.tessera.inspect.BrowserSource;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -13,6 +14,8 @@ record LayoutReport(
       String element,
       @Nullable String label,
       @Nullable String source,
+      BrowserSource origin,
+      @Nullable String selector,
       boolean hasBox,
       double x,
       double y,
@@ -26,14 +29,34 @@ record LayoutReport(
         target.evaluateAll(
             """
             elements => {
+              const source = /* read Java source */;
               const root = document.documentElement;
+              function selector(e) {
+                if (e.id && document.querySelectorAll('#' + CSS.escape(e.id)).length === 1) {
+                  return '#' + CSS.escape(e.id);
+                }
+                const label = e.getAttribute('aria-label');
+                if (label) {
+                  const name = CSS.escape(e.localName) + '[aria-label="' + CSS.escape(label) + '"]';
+                  if (document.querySelectorAll(name).length === 1) return name;
+                }
+                const path = [];
+                for (let node = e; node.parentElement; node = node.parentElement) {
+                  const position = Array.prototype.indexOf.call(node.parentElement.children, node);
+                  path.unshift(':nth-child(' + (position + 1) + ')');
+                }
+                return [':root', ...path].join(' > ');
+              }
               const overflowX = e => Math.max(0, e.scrollWidth - e.clientWidth);
-              const boxes = elements.map(e => {
+              // Limit uniqueness checks and structural walks to the proposed follow-ups.
+              const boxes = elements.map((e, index) => {
                 const {x, y, width, height} = e.getBoundingClientRect();
+                const origin = source(e);
                 return {
                   element: e.localName + (e.id ? '#' + e.id : ''),
                   label: e.getAttribute('aria-label'),
-                  source: e.getAttribute('data-src'),
+                  source: origin.status === 'tracked' ? e.getAttribute('data-src') : null,
+                  origin, selector: elements.length > 1 && index < 3 ? selector(e) : null,
                   hasBox: e.getClientRects().length > 0, x, y, width, height,
                   overflowX: overflowX(e), overflowY: Math.max(0, e.scrollHeight - e.clientHeight)
                 };
@@ -57,7 +80,8 @@ record LayoutReport(
                 viewportWidth: root.clientWidth, pageOverflowX: overflowX(root), boxes, edgeSpread
               });
             }
-            """);
+            """
+                .replace("/* read Java source */", BrowserSource.script()));
     return Catalog.JSON.fromJson((String) result, LayoutReport.class);
   }
 
@@ -103,10 +127,7 @@ record LayoutReport(
       } else {
         out.append(" no box");
       }
-      if (box.source != null) {
-        out.append("  ").append(box.source);
-      }
-      out.append('\n');
+      out.append('\n').append(box.origin.toText());
     }
     return out.toString();
   }

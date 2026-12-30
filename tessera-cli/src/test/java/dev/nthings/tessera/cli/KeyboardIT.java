@@ -51,7 +51,7 @@ class KeyboardIT {
             "",
             "",
             List.of("Tab", "Enter", "Escape", "Tab", "Shift+Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
+    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
     var steps = viewport(reply).getAsJsonArray("steps");
     assertThat(steps.get(0).getAsJsonObject().get("focus").isJsonNull()).isTrue();
     assertThat(name(steps.get(1).getAsJsonObject())).isEqualTo("View checkout");
@@ -69,13 +69,12 @@ class KeyboardIT {
     var snapshot =
         Compiler.forSite()
             .inspectSite(
-                () ->
-                    SiteDefinition.of(
-                        SiteRoute.of(
-                            "/",
-                            PageDocument.of(
-                                "Latency",
-                                main(details(summary("View samples"), button("Inspect 00:37")))))),
+                () -> {
+                  var open = summary("View samples");
+                  var sample = button("Inspect 00:37");
+                  var page = PageDocument.of("Latency", main(details(open, sample)));
+                  return SiteDefinition.of(SiteRoute.of("/", page));
+                },
                 "/")
             .orElseThrow();
     var measure =
@@ -90,7 +89,7 @@ class KeyboardIT {
             "",
             "summary",
             List.of("Enter", "Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
+    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())
@@ -117,6 +116,13 @@ class KeyboardIT {
                   .getAsBoolean())
           .isTrue();
       assertThat(name(steps.get(2).getAsJsonObject())).isEqualTo("Inspect 00:37");
+      var buttonOrigin = result.getAsJsonObject("report").getAsJsonObject("origin");
+      assertThat(buttonOrigin.getAsJsonObject("application").get("file").getAsString())
+          .isEqualTo("KeyboardIT.java");
+      assertThat(steps.get(2).getAsJsonObject().getAsJsonObject("accessibility").get("origin"))
+          .isEqualTo(buttonOrigin);
+      assertThat(steps.get(0).getAsJsonObject().getAsJsonObject("accessibility").get("origin"))
+          .isNotEqualTo(buttonOrigin);
       assertThat(
               result
                   .getAsJsonObject("report")

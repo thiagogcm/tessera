@@ -211,7 +211,7 @@ tessera routes --resolve
 tessera explain /overlays/
 ```
 
-`tessera inspect` enables source tracking automatically. `tessera serve` previews ordinary output. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+`tessera inspect` and `tessera serve` include source locations for local development. Stack walking adds per-element overhead. For publication, use `tessera build` without `--sources`.
 
 ### Trace live Web Images
 

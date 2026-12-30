@@ -3,13 +3,13 @@ package dev.nthings.tessera.css;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
@@ -25,7 +25,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The number of [State] constants: states rank first, then group states, then [Media] features.
   private static final int STATE_COUNT = State.values().length;
 
-  private final EnumMap<CssProperty, String> declarations = new EnumMap<>(CssProperty.class);
+  /// Preserve shorthand-before-longhand order without allocating or scanning every CSS property for
+  /// each mark or table cell. Most elements set only a handful.
+  private final Map<CssProperty, String> declarations = new TreeMap<>();
 
   /// Custom properties (with --) and authored properties outside CssProperty.
   private final Map<String, String> namedProperties = new LinkedHashMap<>();
@@ -173,10 +175,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (other == this) {
       return this;
     }
-    // EnumMap.forEach scans every property even on a host with no declarations.
-    if (!other.declarations.isEmpty()) {
-      other.declarations.forEach((key, value) -> write(key, value, other));
-    }
+    other.declarations.forEach((key, value) -> write(key, value, other));
     frameColumns |= other.frameColumns;
     other.namedProperties.forEach((name, value) -> writeNamed(name, value, other));
     if (other.darkProperties != null) {
@@ -387,6 +386,16 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
         || nested.stream()
             .anyMatch(
                 rule -> !(rule.condition() instanceof Generated) && rule.style().placesColumn());
+  }
+
+  /// Whether an element can skip style collection, including its themes and animation rules.
+  boolean isEmpty() {
+    return declarations.isEmpty()
+        && namedProperties.isEmpty()
+        && nested.isEmpty()
+        && keyframes.isEmpty()
+        && themes.isEmpty()
+        && (darkProperties == null || darkProperties.isEmpty());
   }
 
   /// Writes the plain declarations and custom properties into `sink`.

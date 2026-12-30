@@ -124,6 +124,11 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink
 
     private final CssAccess.Uses uses;
     private long hash = Fnv1a64.OFFSET_BASIS;
+    private boolean verbatim;
+
+    boolean hasVerbatimRules() {
+      return verbatim;
+    }
 
     /// A hash that passes what the hashed styles use to `uses`.
     Hash(CssAccess.Uses uses) {
@@ -144,6 +149,7 @@ abstract sealed class CssSink permits CssSink.Text, CssSink.Hash, InspectionSink
 
     @Override
     void writeRules(String rules) {
+      verbatim = true;
       hash = Fnv1a64.updateText(Fnv1a64.updateByte(hash, RULES), rules);
     }
 

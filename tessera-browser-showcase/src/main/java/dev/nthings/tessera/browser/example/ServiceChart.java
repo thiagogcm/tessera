@@ -26,6 +26,7 @@ import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.PlotFrame;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
@@ -78,13 +79,13 @@ final class ServiceChart {
   final Optional<Sample<Report>> peak;
   final TagElement totals;
 
-  ServiceChart(TimeSeries<Report> series, Optional<SeriesReference<Report>> previous) {
+  ServiceChart(RegularSeries<Report> reports, Optional<SeriesReference<Report>> previous) {
+    series = reports.series();
     this.previous = previous;
     readings = series.align(previous);
     timeline = new ServiceTimeline(series.window());
-    this.series = series;
     var times = series.window().ticks(6, ServiceFeed::clock);
-    var populated = series.filter(Report::hasMatches);
+    var populated = reports.filter(Report::hasMatches);
     var duration = new SeriesPlot<>(populated, new LinearScale(0, 800), WIDTH, 192);
     // Preserve a stable scale during live traffic, but make rare errors legible when filtering.
     long busiest =
@@ -96,7 +97,7 @@ final class ServiceChart {
         break;
       }
     }
-    var volume = new SeriesPlot<>(series, new LinearScale(0, ceiling), WIDTH, 94);
+    var volume = new SeriesPlot<>(reports, new LinearScale(0, ceiling), WIDTH, 94);
     var band = gradient(MINT);
     latency =
         duration
@@ -109,14 +110,15 @@ final class ServiceChart {
     // A filtered interval can contain just one matching second between two zeroes. Give each
     // isolated point a round cap wide enough to remain visible behind the vertical pin.
     var isolated =
-        populated.samples().stream()
-            .filter(
-                s -> populated.at(s.time() - 1).isEmpty() && populated.at(s.time() + 1).isEmpty())
+        populated.series().samples().stream()
+            .filter(s ->
+                populated.series().at(s.time() - reports.step()).isEmpty()
+                    && populated.series().at(s.time() + reports.step()).isEmpty())
             .toList();
     if (!isolated.isEmpty()) {
       var points =
           new SeriesPlot<>(
-              new TimeSeries<>(series.window(), isolated),
+              new TimeSeries<>(series.window(), isolated).regular(reports.step()),
               duration.scale(),
               WIDTH,
               duration.height());
@@ -132,8 +134,9 @@ final class ServiceChart {
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
             .line(RATE.as("Traffic", GOLD), path -> animate(path, 2.3));
-    distribution = new ServiceDistribution(series, timeline);
-    peak = populated.samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
+    distribution = new ServiceDistribution(reports, timeline);
+    peak =
+        populated.series().samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
     var selected = ServicePeriod.of(series, distribution.heat.total());
     totals = selected.totals();
     if (previous.isPresent()) {
@@ -223,7 +226,7 @@ final class ServiceChart {
         : clock(prior.sourceTime(time)) + ", no report";
   }
 
-  static SeriesChart<Report> overview(TimeSeries<Report> data) {
+  static SeriesChart<Report> overview(RegularSeries<Report> data) {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 800), WIDTH, 58);
     return plot.chart(
             "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())

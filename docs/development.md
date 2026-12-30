@@ -52,6 +52,7 @@ tessera browsers install
 | Trace authored styles and earlier values | `tessera styles /navigation/ --property font-weight --overrides` |
 | Build Wasm showcase images and published site | `./mvnw -Pwasm -pl tessera-browser-showcase -am package -DskipTests` |
 | Build and verify Wasm showcase in Chromium and Firefox | `./mvnw -Pwasm -pl tessera-browser-showcase -am verify` |
+| Check source attribution across live updates in both browsers | `./mvnw -Pwasm -pl tessera-browser-showcase -am verify -Dtessera.sources=true -Dit.test=ImageSourceIT -Dfailsafe.failIfNoSpecifiedTests=false` |
 | Check for forbidden `@SuppressWarnings` annotations | `./mvnw -Pcli,wasm validate` |
 | Check Java formatting | `./mvnw -Pcli,wasm spotless:check` |
 | Format Java source files in place | `./mvnw -Pcli,wasm spotless:apply` |

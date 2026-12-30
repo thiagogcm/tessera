@@ -78,7 +78,7 @@ record Shell(List<Page> pages, Page page) implements DocumentComponent {
                                 data("Check accessibility, links, duplicates and invokers")),
                             row(
                                 data("4. Emit"),
-                                data("Write encoded HTML and one shared stylesheet"))))));
+                                data("Write HTML with shared and route-specific CSS"))))));
 
     var search =
         SearchPalette.of()

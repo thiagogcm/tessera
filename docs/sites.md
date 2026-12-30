@@ -82,6 +82,25 @@ Under external output, vendored modules that page scripts import are published a
 
 Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
+### Split large sites by route
+
+Share one sheet for sites whose visitors move between many similar pages. If visitors typically open just one page, try the route policy used by the [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java).
+
+```java
+var compiler = Compiler.forSite()
+    .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
+var site = compiler.compile(definition);
+for (var url : site.stylesheets("/guide/")) {
+  System.out.println(url + " " + site.assets().get(url).content().length);
+}
+```
+
+Every page loads a common stylesheet followed by at most one additional file. Identical files share a content hash. A page with no extra rules makes no extra request. Font faces, document styles, the layer order, theme, keyframes, property registrations and transitions stay global.
+
+The compiler keeps the common prefix of each component and utility layer. Once routes diverge, it emits the remaining rules in the original site order, including a repeated rule if moving it earlier could change the cascade. A component with verbatim stylesheet blocks may define names used outside the component, so its rules reach every page. Use typed styles or scoped selectors for route-local styling.
+
+Compare the total compressed bytes on the first visit and the additional files on typical subsequent visits. `tessera --json inspect` reports the generated links in `data.stylesheets`. The default `OutputMode.Stylesheets.SHARED` emits one file for the whole site. Standalone pages always have one generated stylesheet.
+
 ### Allow the page transition rule
 
 Under external output, each page also holds the rule that animates navigation between pages in a small `<style>`, before the stylesheet link. Chromium can cancel the animation when the stylesheet arrives late and the rule exists only there.
@@ -122,7 +141,9 @@ erDiagram
 | Result type | Accessors |
 | --- | --- |
 | `CompiledPage` | `html()`, `css()`, `assets()`, `headers()` |
-| `CompiledSite` | `pages()` (in route order), `css()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
+| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
+
+`site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
 
 ## Register assets and images
 
@@ -183,9 +204,47 @@ Image.of("/assets/mark.png", "Trail guide").dimensions(48, 48)
 
 Each call to `sources` replaces the previous set. Descriptors must be positive
 and unique. Register every local variant as an asset. The compiler checks
-the URLs in `srcset` and `imagesrcset`, including on raw elements. It does
-not generate files or inspect their dimensions. Use the same composition
-and aspect ratio across resolutions to preserve focal points.
+the URLs in `srcset` and `imagesrcset`, including on raw elements. When supplying
+your own candidates, use files with the stated intrinsic widths and the same
+composition and aspect ratio to preserve focal points.
+
+### Generate image files during the build
+
+For a local static JPEG or PNG, `ImageVariants` produces the files, dimensions
+and width descriptors in one operation on the JVM. A named module using
+generation needs `requires java.desktop;`. It works in a headless build.
+The browser sees a normal responsive image. Try `tessera examples check images`.
+
+```java
+var original = Asset.file("/images/coast.jpg", Path.of("art/coast.jpg"));
+var coast = ImageVariants.of(original, "(min-width: 60rem) 45vw, 100vw", 480, 960, 1440);
+var hero = HeroImage.of(coast.image("Lighthouse at dusk"));
+var home = PageDocument.of("The coast", hero);
+var site = SiteDefinition.of(SiteRoute.of("/", home)).withAssets(coast.assets());
+```
+
+Call this once while assembling the site. Each `image(alt)` creates a fresh
+component. The largest result supplies `src`, `width` and `height`. To mix
+compositions, pass `coast.width()`, `coast.height()` and `coast.sources()` to
+`Picture.at` and register the assets from all compositions. The supplied
+`sizes` should describe the drawn width, including any crop.
+
+The input path sets the output directory and filename stem. The original
+stays local unless you explicitly publish it. Each output filename includes
+its width and a hash of the encoded bytes. Widths are positive, capped at
+the source width after EXIF orientation, deduplicated and sorted. Every
+result keeps the original aspect ratio to the nearest pixel. Generation
+applies orientation to the pixels, preserves PNG transparency and encodes
+JPEG at 90% quality. It drops source metadata and rejects animated PNG and
+multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
+The combined outputs are limited to 80 million pixels per operation.
+
+To reuse work across builds, substitute
+`ImageVariants.cached(Path.of("target/image-cache"), original, "100vw", 480, 960)`.
+Use a private build directory outside the published site. Each encoded width
+is cached by source contents, format, transformation version and JDK version.
+Changing just the layout or adding one width reuses existing results.
+Removing the cache forces a fresh encode.
 
 ### Change composition with the viewport
 
@@ -271,25 +330,40 @@ choose a file that is too small.
 
 ### Self-host fonts
 
-Register each font file as a `FontFace`. The site publishes the file, the stylesheet declares its `@font-face` rule with `font-display: swap`, and a preloaded face gets a `<link rel="preload" as="font">` on every page. Point a font token at the family to use it:
+A `FontFace` describes a single `@font-face` rule. Supply equivalent files in
+browser preference order. Use **separate faces** with the same family for scripts
+or subsets, so the browser loads those files only when their characters appear.
+Tessera publishes the files you supply and declares `font-display: swap`.
 
 ```java
-var withFonts =
-    site.withFonts(
-        FontFace.of("Inter", Asset.file("/fonts/inter.woff2", Path.of("fonts/inter.woff2")))
-            .withWeight(100, 900)
-            .withPreload(),
-        FontFace.of("Inter", Asset.file("/fonts/inter-italic.woff2", Path.of("fonts/inter-italic.woff2")))
-            .withWeight(100, 900)
-            .withItalic());
+var latin = Asset.file("/fonts/latin.woff2", Path.of("fonts/latin.woff2"));
+var fallback = Asset.file("/fonts/latin.woff", Path.of("fonts/latin.woff"));
+var greek = Asset.file("/fonts/greek.woff2", Path.of("fonts/greek.woff2"));
+var withFonts = site.withFonts(
+    FontFace.of("Inter", latin, fallback)
+        .withWeight(100, 900)
+        .withUnicodeRange("U+0-FF", "U+20AC")
+        .withPreload(latin),
+    FontFace.of("Inter", greek)
+        .withWeight(100, 900)
+        .withUnicodeRange("U+370-3FF", "U+1F??"));
 
 var theme = Theme.defaults()
     .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Inter"), FontStack.Generic.SYSTEM_UI));
 ```
 
+Each range is a CSS code point, inclusive interval or trailing wildcard up to
+`U+10FFFF`. Omit the restriction for a full font. Ranges describe the coverage
+of files that have already been subset. Tessera infers format hints for WOFF2,
+WOFF, TrueType and OpenType files. Faces and ordinary site assets may share
+a path when their bytes and content type agree.
+
 For a variable font with a width axis, declare the available range with `withStretch(62.5, 125)` and select a width on an element with `fontStretch(87.5)`. Both take finite, nonnegative percentages of normal width. Use the range supported by the font file. The compiler accepts widths below 50% and above 200%.
 
-Preload only the faces the first screen draws with; each preload competes with the page for bandwidth.
+Pass one of the face’s sources to `withPreload(file)` only if it is needed on the
+first screen of **every** page. This publishes a single cross-origin font preload
+per selected file and bypasses the browser’s choice to defer a subset.
+See `tessera examples show site` for an application with an optional font directory.
 
 ## Write links as browser URLs
 
@@ -307,7 +381,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 

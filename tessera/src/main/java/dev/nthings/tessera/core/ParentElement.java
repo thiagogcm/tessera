@@ -4,8 +4,8 @@ import java.util.Collection;
 import java.util.stream.Stream;
 
 /// Child-accumulation contract: single children, text, varargs, collections and streams. Adding a
-/// child to a void element (`input`, `img`, `br`, `hr`, `meta`, `link`, `source`, `track`) throws
-/// IllegalStateException.
+/// child to a void element (`input`, `img`, `br`, `hr`, `meta`, `link`, `source`, `track`, `col`)
+/// throws IllegalStateException.
 ///
 /// @param <SELF> concrete element type
 public interface ParentElement<SELF extends ParentElement<SELF>> {

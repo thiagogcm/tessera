@@ -30,6 +30,10 @@ public record Location(
     if (page != null) {
       head.add("page \"" + page + "\"");
     }
+    var content = source == null ? null : source.contentOrigin();
+    if (content != null) {
+      head.add("origin \"" + content.name() + "\"");
+    }
     var parts = new StringJoiner(" > ");
     if (head.length() > 0) {
       parts.add(head.toString());

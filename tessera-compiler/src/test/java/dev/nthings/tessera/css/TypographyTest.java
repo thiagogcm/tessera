@@ -51,9 +51,39 @@ class TypographyTest {
   }
 
   @Test
+  void rawAndTypedValuesShareTheirPositionAcrossFontResets() {
+    var pullQuote =
+        Typography.empty()
+            .lineHeight(CssLength.px(30))
+            .wordSpacing(CssLength.em(-0.1))
+            .textIndent(CssLength.pct(-5));
+    var page =
+        renderMain(
+            div("Quote")
+                .css("word-spacing", "1em")
+                .typography(pullQuote)
+                .fontInherit()
+                .css("text-indent", "-1em")
+                .lineHeight(CssLength.pct(130)));
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("font:inherit", "text-indent:-1em", "word-spacing:-0.1em", "line-height:130%")
+        .doesNotContain("word-spacing:1em", "text-indent:-5%", "line-height:30px");
+  }
+
+  @Test
   void validatesLiteralSettingsAtConstruction() {
     assertThatIllegalArgumentException().isThrownBy(() -> Typography.empty().weight(1001));
     assertThatIllegalArgumentException().isThrownBy(() -> Typography.empty().lineHeight(-1));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Typography.empty().lineHeight(CssLength.px(-1)));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Typography.empty().lineHeight(CssNumber.of(-1)));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Typography.empty().lineHeight(CssLength.auto()));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Typography.empty().wordSpacing(CssLength.pct(1)));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> Typography.empty().textIndent(CssLength.auto()));
     assertThatIllegalArgumentException().isThrownBy(() -> Typography.empty().stretch(-1));
   }
 }

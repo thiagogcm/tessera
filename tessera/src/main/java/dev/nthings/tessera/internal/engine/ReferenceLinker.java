@@ -31,6 +31,9 @@ final class ReferenceLinker<M> {
     if (nodes.isEmpty()) {
       return List.of();
     }
+    if (nodes.size() == 1 && nodes.getFirst() instanceof LinkedNode.Text<M> text) {
+      return List.of(text);
+    }
     var siblings = new Siblings(new ArrayList<>(nodes.size()));
     nodes.forEach(siblings::link);
     return siblings.out;

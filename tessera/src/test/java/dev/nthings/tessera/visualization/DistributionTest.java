@@ -44,13 +44,13 @@ class DistributionTest {
   @Test
   void aRangeCountsRequestsAcrossUnequalReportsAndLeavesTheGapUnobserved() {
     long first = Long.MAX_VALUE - 4;
-    var history = new RollingSeries<Distribution>(5, Distribution::merge);
+    var history = new RollingSeries<Distribution>(5, 1, Distribution::merge);
     history.add(first, Distribution.of(40, 40, 40, 40, 40, 40, 40, 40, 40, 40));
     history.add(first + 1, Distribution.of(400, 300));
     history.add(first + 3, Distribution.of());
     history.add(first + 4, Distribution.of(9_000));
     history.add(first, Distribution.of(40, 40, 40, 40, 40, 40, 40, 40, 40, 200));
-    var view = history.snapshot(first + 4).regular(1).view();
+    var view = history.snapshot(first + 4).view();
     view.navigate(view.viewport().brush(first, first + 3));
     var heat = new TimeHeatmap(view.visible(), 300, 80, Bands.splitAt(100, 200, 400));
 

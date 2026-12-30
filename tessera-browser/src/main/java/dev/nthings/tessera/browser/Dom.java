@@ -11,6 +11,17 @@ final class Dom {
 
   private Dom() {}
 
+  /// A document can host several independently compiled images. Each publishes only sites it uses.
+  @JS.Coerce
+  @JS(
+      args = {"site"},
+      value =
+          """
+          const sites = globalThis[Symbol.for('dev.nthings.tessera.sources')] ??= [];
+          return sites.push(site) - 1;
+          """)
+  static native int source(String site);
+
   @JS.Coerce
   @JS(
       args = {"id"},

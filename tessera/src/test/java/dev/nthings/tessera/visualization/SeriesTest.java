@@ -35,24 +35,24 @@ class SeriesTest {
 
   @Test
   void foldsLateObservationsWithoutFillingGapsOrRewritingSnapshots() {
-    var history = new RollingSeries<Integer>(4, Integer::sum);
-    assertThat(history.snapshot(9).samples()).isEmpty();
+    var history = new RollingSeries<Integer>(4, 1, Integer::sum);
+    assertThat(history.snapshot(9).series().samples()).isEmpty();
     history.add(11, 0);
     history.add(9, 5);
-    var before = history.snapshot(10);
+    var before = history.snapshot(10).series();
     assertThat(before.window()).isEqualTo(new TimeWindow(8, 11));
     assertThat(history.add(7, 9)).isFalse();
     assertThat(history.add(9, 4)).isTrue();
-    assertThat(history.snapshot(12).samples())
+    assertThat(history.snapshot(12).series().samples())
         .containsExactly(new Sample<>(9, 9), new Sample<>(11, 0));
-    assertThat(history.snapshot(13).samples()).containsExactly(new Sample<>(11, 0));
-    assertThat(history.snapshot(Long.MAX_VALUE).samples()).isEmpty();
+    assertThat(history.snapshot(13).series().samples()).containsExactly(new Sample<>(11, 0));
+    assertThat(history.snapshot(Long.MAX_VALUE).series().samples()).isEmpty();
     assertThat(history.add(Long.MIN_VALUE, 3)).isFalse();
     assertThat(before.samples()).containsExactly(new Sample<>(9, 5), new Sample<>(11, 0));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new RollingSeries<Integer>(1, Integer::sum));
+        .isThrownBy(() -> new RollingSeries<Integer>(1, 1, Integer::sum));
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> new RollingSeries<Integer>(3, Integer::sum).snapshot(Long.MIN_VALUE));
+        .isThrownBy(() -> new RollingSeries<Integer>(3, 1, Integer::sum).snapshot(Long.MIN_VALUE));
   }
 
   @Test
@@ -81,16 +81,16 @@ class SeriesTest {
 
   @Test
   void checkingForAMissingReportDoesNotEvictOlderReadings() {
-    var reports = new RollingSeries<Integer>(4, Integer::sum);
+    var reports = new RollingSeries<Integer>(4, 1, Integer::sum);
     reports.add(6, 3);
     reports.add(8, 5);
     assertThat(reports.at(12)).isEmpty();
     assertThat(reports.at(6)).contains(new Sample<>(6L, 3));
-    var view = reports.snapshot(8);
+    var view = reports.snapshot(8).series();
     assertThat(view.at(7)).isEmpty();
     assertThat(view.at(8)).contains(new Sample<>(8L, 5));
     assertThat(view.latest()).contains(new Sample<>(8L, 5));
-    assertThat(reports.snapshot(13).latest()).isEmpty();
+    assertThat(reports.snapshot(13).series().latest()).isEmpty();
     assertThat(reports.at(8)).isEmpty();
   }
 

@@ -9,6 +9,19 @@ import org.junit.jupiter.api.Test;
 
 class ScaleTest {
   @Test
+  void panningRoundsDisplacementSymmetricallyWithinTheAvailableRange() {
+    var millis = new TimeViewport(new TimeWindow(42, 60042), new TimeWindow(20042, 35042), 1000);
+    assertThat(millis.panTime(1500).window()).isEqualTo(new TimeWindow(22042, 37042));
+    assertThat(millis.panTime(1500).panTime(-1500)).isEqualTo(millis);
+    assertThat(millis.panBuckets(-5).window()).isEqualTo(new TimeWindow(15042, 30042));
+    var thirds = new TimeViewport(new TimeWindow(-5, 25), new TimeWindow(4, 16), 3);
+    assertThat(thirds.panTime(-1)).isEqualTo(thirds);
+    assertThat(thirds.panTime(-2).window()).isEqualTo(new TimeWindow(1, 13));
+    assertThat(thirds.panBuckets(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-5, 7));
+    assertThat(thirds.panTime(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(13, 25));
+  }
+
+  @Test
   void labelsUseTheSameProjectionAsPicking() {
     var scale = new LinearScale(-20, 60);
     assertThat(scale.valueAt(.25)).isZero();
@@ -58,8 +71,8 @@ class ScaleTest {
     var detail = full.zoom(2, .2);
     assertThat(detail.window()).isEqualTo(new TimeWindow(-10, 40));
     assertThat(detail.zoom(.5, .2)).isEqualTo(full);
-    assertThat(detail.pan(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-20, 30));
-    assertThat(detail.pan(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(30, 80));
+    assertThat(detail.panTime(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(-20, 30));
+    assertThat(detail.panTime(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(30, 80));
     assertThat(detail.brush(200, 50).window()).isEqualTo(new TimeWindow(50, 80));
     assertThat(detail.brush(70, 70)).isEqualTo(detail);
     assertThat(detail.reset()).isEqualTo(full);
@@ -70,6 +83,20 @@ class ScaleTest {
     var extreme = TimeViewport.full(new TimeWindow(Long.MIN_VALUE, -1));
     assertThat(extreme.zoom(1, .4)).isEqualTo(extreme);
     assertThat(extreme.zoom(Double.MAX_VALUE, 1).window()).isEqualTo(new TimeWindow(-2, -1));
+  }
+
+  @Test
+  void reapplyingTheHalfMinutePresetKeepsTheSameReportsInSecondsAndMilliseconds() {
+    for (long second : new long[] {1, 1000}) {
+      var minute = new TimeWindow(0, 59 * second);
+      var full = new TimeViewport(minute, minute, second);
+      var detail = full.centeredBuckets(30 * second, 30);
+      var expected = new TimeWindow(15 * second, 44 * second);
+      assertThat(detail.window()).isEqualTo(expected);
+      long midpoint = detail.window().timeAt(.5);
+      assertThat(detail.centeredBuckets(midpoint, 30).window()).isEqualTo(expected);
+      assertThat(detail.centered(midpoint, 29 * second).window()).isEqualTo(expected);
+    }
   }
 
   @Test

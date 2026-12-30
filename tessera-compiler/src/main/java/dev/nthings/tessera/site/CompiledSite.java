@@ -1,6 +1,7 @@
 package dev.nthings.tessera.site;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.CompiledPage;
 import java.util.Collections;
@@ -9,18 +10,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.SequencedMap;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /// Immutable output of [Compiler][dev.nthings.tessera.compiler.Compiler#compile(SiteDefinition)].
 ///
 /// - `pages`: each route path mapped to its HTML document, in route declaration order.
-/// - `css`: the stylesheet every page shares, which is also one of the `assets`.
-/// - `assets`: each published URL path mapped to its file: registered assets, the shared stylesheet
-///   and page scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the
-///   site has a base URL.
+/// - `stylesheets`: the generated CSS URLs for each route in link order. Look them up in `assets`.
+/// - `assets`: each published URL path mapped to its file: registered assets, stylesheets and page
+///   scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the site has a
+///   base URL.
 /// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 /// - `redirects`: the declared redirects, each source path mapped to its target.
+/// - `warnings`: the editorial diagnostics in route declaration order.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed
@@ -31,11 +34,12 @@ import org.jspecify.annotations.Nullable;
 /// together.
 public record CompiledSite(
     SequencedMap<String, String> pages,
-    String css,
+    SequencedMap<String, List<String>> stylesheets,
     SequencedMap<String, Asset> assets,
     Map<String, Map<String, String>> headers,
     SequencedMap<String, String> siteHeaders,
-    Map<String, String> redirects) {
+    Map<String, String> redirects,
+    List<Diagnostic> warnings) {
   public static final String SITEMAP_PATH = "/sitemap.xml";
   public static final String SEARCH_INDEX_PATH = "/search-index.json";
   public static final String HEADERS_PATH = "/_headers";
@@ -43,13 +47,24 @@ public record CompiledSite(
 
   public CompiledSite {
     pages = copy(pages);
-    Objects.requireNonNull(css);
     assets = copy(assets);
+    var links = new LinkedHashMap<String, List<String>>();
+    for (var path : pages.keySet()) {
+      var urls = List.copyOf(Objects.requireNonNull(stylesheets.get(path), path));
+      for (var url : urls) {
+        if (!assets.containsKey(url)) {
+          throw new IllegalArgumentException("No stylesheet asset for " + url + " on " + path);
+        }
+      }
+      links.put(path, urls);
+    }
+    stylesheets = Collections.unmodifiableSequencedMap(links);
     var routeHeaders = new LinkedHashMap<String, Map<String, String>>();
     headers.forEach((route, values) -> routeHeaders.put(route, copy(values)));
     headers = Collections.unmodifiableMap(routeHeaders);
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
+    warnings = List.copyOf(warnings);
   }
 
   private static <V> SequencedMap<String, V> copy(Map<String, V> map) {
@@ -60,8 +75,6 @@ public record CompiledSite(
   public String toString() {
     return "CompiledSite[pages="
         + pages.size()
-        + ", cssChars="
-        + css.length()
         + ", assets="
         + assets.size()
         + ", redirects="
@@ -69,14 +82,43 @@ public record CompiledSite(
         + "]";
   }
 
-  /// The HTML and response headers for a single route. Shared assets belong to this site.
-  public CompiledPage page(String route) {
-    var path = PageAddress.of(route).routePath();
-    var html = pages.get(path);
-    if (html == null) {
+  /// Generated stylesheet paths for the route, in the same order as its HTML links.
+  public List<String> stylesheets(String route) {
+    return forRoute(stylesheets, PageAddress.of(route).routePath());
+  }
+
+  private static <V> V forRoute(Map<String, V> entries, String path) {
+    var value = entries.get(path);
+    if (value == null) {
       throw new IllegalArgumentException("No page at route: " + path);
     }
-    return new CompiledPage(html, css, List.of(), headers.getOrDefault(path, Map.of()));
+    return value;
+  }
+
+  /// Editorial diagnostics for one route in document order. Does not decode the route's styles.
+  public List<Diagnostic> warnings(String route) {
+    var path = PageAddress.of(route).routePath();
+    forRoute(pages, path);
+    return warningsFor(path);
+  }
+
+  private List<Diagnostic> warningsFor(String path) {
+    return warnings.isEmpty()
+        ? List.of()
+        : warnings.stream().filter(d -> path.equals(d.location().route())).toList();
+  }
+
+  /// The HTML, combined CSS in link order and response headers for a single route. Shared assets
+  /// belong to this site. Use `pages()` to read just the HTML.
+  public CompiledPage page(String route) {
+    var path = PageAddress.of(route).routePath();
+    var html = forRoute(pages, path);
+    var css =
+        forRoute(stylesheets, path).stream()
+            .map(url -> Objects.requireNonNull(assets.get(url), url).textContent())
+            .collect(Collectors.joining("\n"));
+    return new CompiledPage(
+        html, css, List.of(), headers.getOrDefault(path, Map.of()), warningsFor(path));
   }
 
   /// The text of `sitemap.xml`, or null when the site has no base URL.

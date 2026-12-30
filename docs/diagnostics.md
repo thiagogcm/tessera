@@ -19,9 +19,39 @@ tessera diagnose duplicate-id
 tessera diagnose '[missing-route-fragment] Route "/manual"'
 ```
 
+## Warn on imported content
+
+Every rule is an error by default. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
+
+```java
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
+import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.markdown.Markdown;
+import dev.nthings.tessera.page.PageDocument;
+
+var archive = ContentOrigin.named("Handbook archive");
+var imported = Markdown.of().withOrigin(archive).parse("reader.md", "# Reader\n\n### Install");
+var compiler = Compiler.forPage().withWarning(archive, EditorialRule.HEADING_LEVEL_SKIP);
+var result = compiler.compile(PageDocument.of("Reader", imported.body()));
+result.warnings().forEach(issue -> System.err.println(issue.format()));
+```
+
+A warning points to the heading at `reader.md:3:1`. First-party headings on the same page remain strict.
+A fresh origin with the same label, the same filename or a value in front matter cannot grant a warning.
+Keep the origin in host code and reuse it in both `SiteProject.compiler()` and `SiteProject.definition()`.
+A custom importer can mark each element as it builds it with `archive.at(file, line, column, () -> h3(title))`.
+An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
+Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
+
+`EditorialRule.HEADING_LEVEL_SKIP` is the only eligible rule. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
+
+Successful page and site builds expose `warnings()`. Site warnings follow route declaration order. Use `site.page(path).warnings()` for one route.
+If another issue blocks the build, `CompilationException.diagnostics()` includes the warnings collected so far alongside the errors.
+
 ## Read a diagnostic
 
-`compile(...)` collects every error before throwing `CompilationException`. Read the collected diagnostics from the exception:
+A failed stage reports each independent issue. Print the diagnostics from the exception to see both the problem and the suggested fix.
 
 ```java
 try {
@@ -41,6 +71,7 @@ Compilation failed with 1 error:
 
 | Accessor | Meaning |
 | --- | --- |
+| `severity()` | `Diagnostic.Severity.ERROR` or `Diagnostic.Severity.WARNING` |
 | `rule()` | Stable rule code identifying the check |
 | `message()` | What failed validation |
 | `fix()` | Actionable correction |
@@ -156,7 +187,7 @@ See [`markdown-front-matter`](rules.md#markdown-front-matter).
 
 `diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links and images use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.
 
-Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and never generate `data-src`.
+Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and stay out of HTML.
 
 ## Trace elements to Java source
 
@@ -166,19 +197,29 @@ Wrap authoring and compilation in `SourceTracking.run(enabled, work)` to record 
 var page =
     SourceTracking.run(
         true,
-        () -> Compiler.forPage().compile(PageDocument.of("Home", Elements.main(Elements.h1("Home")))));
+        () -> Compiler.forPage().withSources(true).compile(PageDocument.of("Home", Elements.main(Elements.h1("Home")))));
 ```
 
-When enabled, emitted HTML elements carry `data-src="Page.java:42"` attributes and diagnostics include the exact Java source line. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
+Tracking adds authoring locations to diagnostics. Only `withSources(true)` includes the captured Java locations in compiled HTML. Application attributes such as `data-src` are preserved in either mode. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
-Inspect a page's linked structure without reading HTML using `PageTree.of(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
+Read `PageTree.Tag.source().origin()` for the Java calls behind a tracked element. Each available site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
+
+Inspect a page's linked structure without reading HTML using `compiler.explainTree(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
 
 ```sh
 tessera routes --resolve
 tessera explain /overlays/
 ```
 
-`tessera serve` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+`tessera inspect` enables source tracking automatically. `tessera serve` previews ordinary output. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+
+### Trace live Web Images
+
+For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Load bundles on any thread. Compile with `withSources(true)` for local development. Ordinary compilation rejects traced bundles, including cached and embedded ones.
+
+For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.WebImageSources` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
+
+The JDK 25 Class-File API copies the instrumented classes to a private jar. The Web Image embeds the site index in the code that uses it. Each image registers sites lazily in the document, so two images can mount together. The normal attribute reconciliation updates references on retained nodes. No sidecar lookup or runtime stack walk is needed. Read a locator with `BrowserSource.from(locator.evaluate(BrowserSource.script()))`. A node without evidence has status `unknown`, even if a parent has a Java source.
 
 ## Explain a style
 
@@ -239,7 +280,7 @@ System.out.println(result.nodes().getFirst().matches());
 System.out.print(result.toText(report)); // Use the StyleReport for this same page.
 ```
 
-The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, optional `source` from `data-src`, its own `computed` value and `matches` in descending author cascade order. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
+The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, a structured `origin` when tracked, its own `computed` value and `matches` in descending author cascade order. For size queries, `sizeContext` adds computed geometry on the parent and nearest grid or flex ancestor. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A direct utility match has a `writer` only when its selector, property and normalized value agree with that element’s captured declaration. Conditional, shorthand and scope matches can lack a writer. The separate authored list can contain other placements and inactive rules. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
 
 The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
 

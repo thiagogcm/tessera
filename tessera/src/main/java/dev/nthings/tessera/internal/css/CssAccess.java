@@ -24,7 +24,7 @@ public abstract class CssAccess {
   /// serializes: equal styles get equal hashes without serializing them. `css` serializes the body
   /// from those styles, so the stylesheet calls it only for a hash it does not hold yet, before the
   /// styles can change.
-  public record Body(String hash, Supplier<String> css, List<StyleRule> rules) {}
+  public record Body(String hash, Supplier<String> css, List<StyleRule> rules, boolean verbatim) {}
 
   /// Collects declaration history and structured rules only within this callback.
   public abstract <T> T inspect(Supplier<T> work);

@@ -2,6 +2,7 @@
   "resources": {
     "includes": [
       {
+        "condition": { "typeReachable": "dev.nthings.tessera.document.PageScript" },
         "pattern": "^dev/nthings/tessera/.*\\.js$"
       }
     ]

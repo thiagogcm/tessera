@@ -9,9 +9,8 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeBrush;
-import dev.nthings.tessera.browser.TimeSlider;
+import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssNumber;
@@ -69,17 +68,8 @@ final class RangeBrush {
                 .my(px(6)))
         .child(surface)
         .child(
-            LiveElement.of(Elements.div().flex().flexWrap().gap(px(12)).my(px(8)))
-                .child(endpoint("Start", TimeSlider.START))
-                .child(endpoint("End", TimeSlider.END)));
-  }
-
-  private LiveElement endpoint(String name, TimeSlider end) {
-    return LiveElement.of(Elements.label(name + " (ms) "))
-        .child(
-            end.bind(
-                Elements.input(InputType.RANGE).accentColor(Checkout.Service.CHECKOUT.color),
-                navigation,
-                n -> n + " ms"));
+            LiveElement.of(Elements.div().my(px(8)).accentColor(Checkout.Service.CHECKOUT.color))
+                .child(
+                    new TimeControls(root, navigation, n -> n + " ms").endpoints("Start", "End")));
   }
 }

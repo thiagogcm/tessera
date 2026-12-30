@@ -93,7 +93,7 @@ class DisclosureIT {
     assertThat(javaPanel).isVisible();
     page.keyboard().press("End");
     assertThat(tab(session, "CSS")).isFocused();
-    assertThat(session.text("Styles compile into one layered stylesheet.")).isVisible();
+    assertThat(session.text("Shared styles load before the CSS for this route.")).isVisible();
     page.keyboard().press("Home");
     assertThat(java).isFocused();
 

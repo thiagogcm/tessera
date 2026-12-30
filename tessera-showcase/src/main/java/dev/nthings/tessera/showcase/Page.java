@@ -16,7 +16,13 @@ record Page(
   /// A page whose body lays the demos out beside a scroll-spy table of contents.
   static Page ofDemos(String path, String navLabel, String title, String summary, Demo... demos) {
     var sections = List.of(demos);
-    return new Page(path, navLabel, title, summary, sections, DocLayout.of().children(sections));
+    return new Page(
+        path,
+        navLabel,
+        title,
+        summary,
+        sections,
+        DocLayout.of().scopeId("examples").children(sections));
   }
 
   /// Fragment link to a demo section, by its page-level id.

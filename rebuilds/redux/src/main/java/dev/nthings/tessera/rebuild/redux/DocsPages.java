@@ -11,21 +11,26 @@ import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Link;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssContent;
+import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.GridTemplate;
 import dev.nthings.tessera.css.GridTrack;
 import dev.nthings.tessera.css.ImageFocus;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Keyframes;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ResponsiveGrid;
+import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Shadow;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TimelineAxis;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
@@ -134,8 +139,13 @@ final class DocsPages {
               .scopeStyles(scope -> scope
                   .part(TableOfContents.DISCLOSURE, s -> s.border(Border.none()).ps(CssLength.zero()))
                   .part(TableOfContents.SUMMARY, s -> s.fontSize(CssLength.px(15)).fontWeight(400)
-                      .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4)).minBlockSize(CssLength.px(32)))
+                      .textColor(Tokens.TEXT_PRIMARY).px(CssLength.zero()).py(CssLength.px(4))
+                      .minBlockSize(CssLength.px(32)).transition(Transition.controlFeedback())
+                      .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), h -> h.textColor(Tokens.ACCENT_TEXT))
+                      .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY)))
                   .part(TableOfContents.CHEVRON, s -> s.transform(Transform.rotate(90))
+                      .transition(Transition.of(CssDuration.ms(180), Easing.easeOut(),
+                          Animatable.TRANSFORM).whenMotionSafe())
                       .inlineSize(CssLength.px(20)).blockSize(CssLength.px(20)))
                   .part(TableOfContents.OPEN_CHEVRON, s -> s.transform(Transform.rotate(270))))));
     }

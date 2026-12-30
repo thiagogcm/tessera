@@ -8,6 +8,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.PageAddress;
 
 final class Links {
@@ -34,6 +35,8 @@ final class Links {
     var link =
         a(href, text)
             .textColor(Tokens.TEXT_PRIMARY)
+            .transition(Transition.controlFeedback())
+            .on(State.FOCUS_VISIBLE, focus -> focus.focusRing(Tokens.ACCENT_PRIMARY))
             .on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE, State.CURRENT),
                 s -> s.textColor(Tokens.ACCENT_TEXT))
             .textDecorationNone()

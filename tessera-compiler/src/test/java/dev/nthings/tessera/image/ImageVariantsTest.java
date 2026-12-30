@@ -1,8 +1,9 @@
-package dev.nthings.tessera.asset;
+package dev.nthings.tessera.image;
 
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Picture;
 import dev.nthings.tessera.document.components.HeroImage;

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.asset;
+package dev.nthings.tessera.image;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

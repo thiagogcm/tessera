@@ -105,7 +105,7 @@ public final class WebImageSources {
           boolean storage =
               name.equals("dev/nthings/tessera/css/Declarations")
                   || name.equals("dev/nthings/tessera/visualization/SeriesPlot");
-          boolean trace = library ? renderer : !SourceTracking.library(descriptor.packageName());
+          boolean trace = !library || renderer;
           if (!storage && !trace) {
             continue;
           }

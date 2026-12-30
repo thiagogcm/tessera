@@ -1,5 +1,6 @@
-package dev.nthings.tessera.asset;
+package dev.nthings.tessera.image;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
 import java.io.IOException;

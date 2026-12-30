@@ -1,5 +1,6 @@
-package dev.nthings.tessera.asset;
+package dev.nthings.tessera.image;
 
+import dev.nthings.tessera.asset.Asset;
 import java.awt.AlphaComposite;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;

@@ -81,6 +81,18 @@ tessera --json build --project "/work/Another site" --output target/public
 
 Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
 
+### Replay the files you publish
+
+`build` saves a snapshot of the same compilation it writes to disk. Pass `data.snapshot.id` directly to `inspect`, `journey` or `serve`. Running `prepare --release` separately invokes the project definition again. A fresh generation can change identifiers in assets such as a search index, even with `--reuse`.
+
+```sh
+tessera --json build --sizes > release.json
+id=$(jq -er '.data.snapshot.id' release.json)
+tessera inspect / --snapshot "$id" --accessibility
+```
+
+Use `build --sources` for a separate inspection publication with authoring locations and declaration history. Keep this output private.
+
 ### Find the largest files
 
 ```sh
@@ -109,7 +121,7 @@ In machine mode, read one JSON response per line. Wait for `data.event` equal to
 
 ## Inspect one publication across browsers
 
-Run `tessera api "prepare snapshot"` for the command and its effects. Prepare a trusted project once, then use the ID in `data.snapshot.id` for every comparison. The first suggested command in `next` opens an accessibility inspection of the first route.
+Run `tessera api "release snapshot"` for the publication command and its effects, or `tessera api "prepare snapshot"` for authoring evidence. Prepare a trusted project once, then use the ID in `data.snapshot.id` for every comparison. The first suggested command in `next` opens an accessibility inspection of the first route.
 
 ```sh
 id=$(tessera --json prepare | jq -er '.data.snapshot.id')
@@ -123,12 +135,13 @@ Use the same `--project` and `--target` for preparation and replay. The ID ident
 | Command | What runs |
 | --- | --- |
 | `prepare` | Maven and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
-| `prepare --release` | Release build and site definition. Authored locations and style history are unavailable. |
+| `build` | One release compilation writes a directory and a snapshot. `--sizes` reports the file manifest. |
+| `prepare --release` | One release compilation saves only the snapshot. Both release commands omit authored locations and style history. |
 | `prepare --reuse` | Site definition with existing classes. A release classpath can supply static inspection evidence with live image origins unavailable. |
 | `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
 | `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
 
-Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
+Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed build or preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
 
 ## Inspect a sequence of interactions
 

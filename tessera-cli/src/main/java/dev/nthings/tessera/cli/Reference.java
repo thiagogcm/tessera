@@ -104,13 +104,13 @@ final class Reference {
         .then(Reply.command("prepare"));
   }
 
-  static Reply prepare() {
+  static Reply snapshot(boolean release) {
     var entries = new ArrayList<Entry>();
-    collect(Prepare.class, List.of("tessera"), entries);
+    collect(release ? ProjectCommands.Build.class : Prepare.class, List.of("tessera"), entries);
     return Reply.ok(
             entries.getFirst(),
-            "Prepare a trusted project once. Pass data.snapshot.id to inspect or serve with --snapshot.")
-        .then(Reply.command("prepare"));
+            "Use build --sizes for the exact release or prepare for authoring evidence. Pass data.snapshot.id to inspect, journey or serve with --snapshot.")
+        .then(release ? Reply.command("build", "--sizes") : Reply.command("prepare"));
   }
 
   static Reply inspect(String... options) {

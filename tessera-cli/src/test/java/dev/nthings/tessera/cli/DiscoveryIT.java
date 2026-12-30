@@ -6,12 +6,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.cli.worker.Publications;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
@@ -60,6 +64,29 @@ class DiscoveryIT {
       } catch (IOException failure) {
         throw new java.io.UncheckedIOException(failure);
       }
+    }
+  }
+
+  public static final class Edition implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      var edition = java.util.UUID.randomUUID().toString();
+      try {
+        Files.writeString(
+            Path.of("editions"),
+            edition + "\n",
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.APPEND);
+      } catch (IOException failure) {
+        throw new java.io.UncheckedIOException(failure);
+      }
+      return SiteDefinition.of(
+              SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))),
+              SiteRoute.of(
+                  "/issue",
+                  PageDocument.of(
+                      "Issue", Elements.main(Elements.h1(edition).fontSize(CssLength.px(37))))))
+          .withAssets(Asset.text("/edition.txt", edition));
     }
   }
 
@@ -167,6 +194,8 @@ class DiscoveryIT {
 
     Files.writeString(file, "Updated guide\n/missing");
     var rejected = run(4, "build", "--reuse");
+    var id = reply.getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+    assertThat(rejected.getAsJsonObject("error").get("message").getAsString()).contains(id);
     assertThat(rejected.getAsJsonArray("diagnostics").asList())
         .extracting(item -> item.getAsJsonObject().get("severity").getAsString())
         .containsExactly("WARNING", "ERROR");
@@ -194,6 +223,60 @@ class DiscoveryIT {
     var layout = follow(read.getAsJsonArray("next").get(0).getAsJsonArray());
     assertThat(layout.getAsJsonObject("data").getAsJsonObject("snapshot")).isEqualTo(snapshot);
     assertThat(layout.getAsJsonArray("diagnostics").toString()).contains("guide.txt");
+  }
+
+  @Test
+  void replaysEveryPublishedByteFromOneEditionAndSeparatesSourceInspection() throws Exception {
+    var target = handbookProject();
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + Edition.class.getName());
+    var suggestion =
+        run(0, "api", "release snapshot").getAsJsonArray("next").get(0).getAsJsonArray();
+    suggestion.add("--reuse");
+    var build = follow(suggestion).getAsJsonObject("data");
+    var id = build.getAsJsonObject("snapshot").get("id").getAsString();
+    var replay = Publications.preview(directory, "", id);
+    var copy = target.resolve("copy");
+    SiteWriter.writeToDirectory(replay.site(), copy);
+    var edition = Files.readString(target.resolve("site/edition.txt"));
+    assertThat(Files.readAllLines(directory.resolve("editions"))).containsExactly(edition);
+    assertThat(Files.readString(copy.resolve("issue/index.html"))).contains(edition);
+    var paths =
+        build.getAsJsonObject("sizes").getAsJsonArray("files").asList().stream()
+            .map(file -> file.getAsJsonObject().get("path").getAsString().substring(1))
+            .toList();
+    assertThat(paths).contains("edition.txt", "index.html", "issue/index.html", "_headers");
+    try (var files = Files.walk(copy)) {
+      assertThat(
+              files
+                  .filter(Files::isRegularFile)
+                  .map(copy::relativize)
+                  .filter(path -> !path.endsWith(".tessera-site"))
+                  .map(path -> path.toString().replace(java.io.File.separatorChar, '/')))
+          .containsExactlyInAnyOrderElementsOf(paths);
+    }
+    for (var path : paths) {
+      assertThat(Files.mismatch(copy.resolve(path), target.resolve("site").resolve(path)))
+          .as(path)
+          .isEqualTo(-1);
+    }
+    var inspection = run(0, "build", "--sources", "--sizes", "--reuse").getAsJsonObject("data");
+    var inspected = inspection.getAsJsonObject("snapshot").get("id").getAsString();
+    assertThat(Files.readString(target.resolve("inspection/site/edition.txt")))
+        .isNotEqualTo(edition);
+    assertThat(Files.readString(target.resolve("site/edition.txt"))).isEqualTo(edition);
+    var styles =
+        run(
+                0,
+                "inspect",
+                "/issue/",
+                "--snapshot",
+                inspected,
+                "--selector",
+                "h1",
+                "--property",
+                "font-size")
+            .getAsJsonObject("data");
+    assertThat(styles.getAsJsonArray("viewports").toString()).contains("37px", "DiscoveryIT.java");
   }
 
   @Test

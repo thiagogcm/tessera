@@ -3,6 +3,7 @@ package dev.nthings.tessera.cli;
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.Request.Inspection;
 import dev.nthings.tessera.cli.worker.Request.Measure;
+import dev.nthings.tessera.cli.worker.Request.Replay;
 import java.util.ArrayList;
 import java.util.List;
 import org.aesh.command.CommandDefinition;
@@ -15,12 +16,19 @@ import org.aesh.command.option.OptionList;
     description =
         "Inspect keyboard focus, accessibility, layout or computed CSS in a local browser")
 @Reference.Effects({
+  "skip-project-with-snapshot",
   "listen-loopback",
   "launch-browser",
   "execute-page-scripts",
   "send-keys-with-press"
 })
 public final class Inspect extends ProjectCommands {
+  @Option(
+      name = "snapshot",
+      exclusiveWith = {"resolve", "reuse"},
+      description = "Publication ID from prepare. Skip Maven and project code.")
+  private String snapshot = "";
+
   @Argument(required = true, description = "Site route")
   private String route = "";
 
@@ -107,7 +115,7 @@ public final class Inspect extends ProjectCommands {
     if (widths.stream().anyMatch(w -> w <= 0)) {
       return Reply.usage("Specify a positive number of pixels for each --width.");
     }
-    return site.invoke(
+    var measure =
         new Measure(
             route,
             target,
@@ -118,6 +126,7 @@ public final class Inspect extends ProjectCommands {
             state,
             ready,
             from,
-            List.copyOf(keys)));
+            List.copyOf(keys));
+    return site.invoke(snapshot.isEmpty() ? measure : new Replay(snapshot, measure));
   }
 }

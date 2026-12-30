@@ -43,7 +43,7 @@ abstract class ProjectCommands extends Action {
 
   @Override
   final Reply run(CommandInvocation invocation) throws InterruptedException {
-    return ProjectRun.open(Path.of(project), target, resolve, reuse, this);
+    return ProjectRun.open(Path.of(project), target, resolve, reuse, this::execute);
   }
 
   abstract Reply execute(ProjectRun site) throws InterruptedException;

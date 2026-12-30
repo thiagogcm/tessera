@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.ArrayList;
@@ -141,6 +142,7 @@ class BundleLoadingIT {
     assertThat(page.getByRole(AriaRole.LINK)).hasText("Open the static guide");
     assertThat(session.text("Counter is unavailable.")).isVisible();
     assertThat(session.field("Fallback notes")).isEditable();
+    assertThat(session.button("Retry")).hasCount(0);
     Assertions.assertThat(requested).noneMatch(url -> url.endsWith(".wasm"));
   }
 
@@ -157,8 +159,9 @@ class BundleLoadingIT {
     var progress = page.locator("#app--progress");
     assertThat(progress).hasCSS("inline-size", "0px");
 
-    page.locator("#app").getByText("Pressing Start").click();
-    page.mouse().move(0, 0);
+    session.button("About the download").click();
+    assertThat(session.text("The application runs locally.")).isVisible();
+    page.keyboard().press("Escape");
     Assertions.assertThat(requested).noneMatch(url -> url.endsWith(app.attr("data-tessera-image")));
 
     session.button("Start").click();
@@ -173,6 +176,85 @@ class BundleLoadingIT {
   }
 
   @BothEngines
+  @DisplayName("start stays disabled without scripting and ordinary controls remain usable")
+  void noScripts(Session session) {
+    var browser = Objects.requireNonNull(session.page().context().browser());
+    try (var page = browser.newPage(new Browser.NewPageOptions().setJavaScriptEnabled(false))) {
+      page.navigate(session.url("/activation/"));
+      assertThat(
+              page.getByText(
+                  "Start", new com.microsoft.playwright.Page.GetByTextOptions().setExact(true)))
+          .isDisabled();
+      page.getByText("About the download").click();
+      assertThat(page.getByText("The application runs locally.")).isVisible();
+    }
+  }
+
+  @BothEngines
+  @DisplayName("one keyboard retry recovers a failed image without reloading or overflowing")
+  void retryAfterOutage(Session session) {
+    var page = session.page();
+    var images = new ArrayList<String>();
+    page.onRequest(request -> {
+      if (request.url().endsWith(".wasm")) {
+        images.add(request.url());
+      }
+    });
+    session.expectError("Unable to load or verify");
+    session.expectError("Failed to load resource");
+    page.route(
+        "**/*.wasm",
+        route -> route.fulfill(new Route.FulfillOptions().setStatus(503)),
+        new com.microsoft.playwright.Page.RouteOptions().setTimes(1));
+    page.setViewportSize(320, 844);
+    session.open("/activation/");
+    session.button("Start").press("Enter");
+    var retry = session.button("Retry");
+    assertThat(retry).isFocused();
+    for (int width : List.of(320, 390)) {
+      page.setViewportSize(width, 844);
+      Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+          .isEqualTo(true);
+    }
+    retry.press("Enter");
+    session.button("Increment").click();
+    assertThat(page.getByRole(AriaRole.STATUS)).hasText("Count: 1");
+    Assertions.assertThat(images).hasSize(2).containsOnly(images.getFirst());
+  }
+
+  @BothEngines
+  @DisplayName("a failed launcher retires an in-flight download before retry")
+  void lateDownload(Session session) {
+    var page = session.page();
+    var fallback =
+        Jsoup.parse(Objects.requireNonNull(session.fixture().site().pages().get("/activation")));
+    var launcher = fallback.expectFirst("#app").attr("data-tessera-entry");
+    var pending = new ArrayList<Route>();
+    var scripts = new ArrayList<Route>();
+    page.route("**/*.wasm", pending::add);
+    page.route("**" + launcher, scripts::add);
+    session.expectError("Unable to load or verify");
+    session.expectError("Failed to load resource");
+    session.expectError("Loading failed for the <script>");
+    session.expectError("None of the");
+    session.open("/activation/");
+    session.button("Start").press("Enter");
+    page.waitForCondition(() -> !pending.isEmpty() && !scripts.isEmpty());
+    page.keyboard().press("Enter");
+    scripts.getFirst().fulfill(new Route.FulfillOptions().setStatus(503));
+    var retry = session.button("Retry");
+    assertThat(retry).isVisible();
+    page.unrouteAll();
+    assertThat(page.locator("#app--progress")).hasCSS("inline-size", "0px");
+    retry.click();
+    session.button("Increment").click();
+    assertThat(page.getByRole(AriaRole.STATUS)).hasText("Count: 1");
+    assertThat(page.locator("[data-tessera-loading]")).hasCount(0);
+    Assertions.assertThat(pending).hasSize(1);
+    Assertions.assertThat(scripts).hasSize(1);
+  }
+
+  @BothEngines
   @DisplayName("a host naming a view its entry lacks keeps its fallback while other hosts mount")
   void unknownViewsKeepTheFallback(Session session) {
     var page = session.page();
@@ -181,7 +263,7 @@ class BundleLoadingIT {
     session.awaitError("missing");
 
     session.button("Increment").click();
-    assertThat(page.getByRole(AriaRole.STATUS)).hasText("Count: 1");
+    assertThat(page.locator("#app").getByRole(AriaRole.STATUS)).hasText("Count: 1");
     assertThat(session.text("Counter is unavailable.")).isVisible();
   }
 
@@ -197,7 +279,14 @@ class BundleLoadingIT {
     assertThat(session.text("Page footer")).isVisible();
     session.button("Second increment").click();
     assertThat(session.text("Second count: 1")).isVisible();
-    session.role(AriaRole.LINK, "Open the static guide").click();
-    assertThat(session.role(AriaRole.LINK, "Return to the static home")).isVisible();
+    assertThat(session.role(AriaRole.LINK, "Open the static guide")).isVisible();
+    var notes = session.field("Notes");
+    notes.fill("Keep this edit");
+    session.text("Page footer").evaluate("footer => footer.remove()");
+    session.button("Retry").press("Enter");
+    session.button("Increment").click();
+    assertThat(session.text("Count: 1")).isVisible();
+    assertThat(notes).hasValue("Keep this edit");
+    assertThat(session.text("Second count: 1")).isVisible();
   }
 }

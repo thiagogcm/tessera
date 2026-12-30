@@ -1,11 +1,14 @@
 package dev.nthings.tessera.document;
 
 import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.resource.BundlePublication;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -63,6 +66,13 @@ public final class Documents {
     return place(new DocumentTree.Late(content));
   }
 
+  /// A start button for a [WasmActivation#PRESS] fallback. Give it a label describing what it
+  /// starts. Place as many as needed among ordinary controls. Each stays disabled until the
+  /// bootstrap can respond. Use [TagElement#child] for a richer label.
+  public static TagElement wasmStart(String label) {
+    return Elements.button(label).boolAttr("disabled").attr(BundlePublication.START_ATTRIBUTE, "");
+  }
+
   /// Declares a host for `view` from an already built `bundle`. The compiler validates and
   /// publishes the fallback as document content, with generated and
   /// [dev.nthings.tessera.core.ElementRef#scoped] ids prefixed by the host id as the live root
@@ -76,7 +86,8 @@ public final class Documents {
   }
 
   /// As [#wasmMount(String, String, WasmBundle, DocumentContent)], starting at `activation`. Hosts
-  /// of one bundle start together, at the first activation among them.
+  /// of one bundle start together, at the first activation among them. A [WasmActivation#PRESS]
+  /// fallback requires at least one [#wasmStart] button.
   ///
   /// While the application loads, its host carries `data-tessera-loading`, and
   /// [WasmBundle#PROGRESS] tells the fallback how much of the image has arrived.

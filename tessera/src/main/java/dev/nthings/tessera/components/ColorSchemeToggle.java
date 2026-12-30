@@ -9,12 +9,17 @@ import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import dev.nthings.tessera.internal.authoring.SchemePolicy;
 import dev.nthings.tessera.internal.components.Icons;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/// Icon button that cycles the page's color scheme through system, light and dark, and remembers
-/// the choice in `localStorage` for every page of the site. Create one with [#of()] and place it in
-/// the site header.
+/// Icon button that cycles the page's color scheme (system, light and dark by default) and
+/// remembers the choice in `localStorage` for every page of the site. Create one with [#of()] and
+/// place it in the site header.
 ///
 /// The choice is the `data-color-scheme` attribute of `<html>`, `light` or `dark`, or none for the
 /// system preference; the stylesheet sets `color-scheme` from it, so every token follows. In a
@@ -32,7 +37,42 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
   public enum Choice {
     SYSTEM,
     LIGHT,
-    DARK
+    DARK;
+
+    String value() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+
+    static List<Choice> order(Choice[] choices) {
+      var order = List.of(choices);
+      if (order.size() < 2 || order.stream().distinct().count() != order.size()) {
+        throw new IllegalArgumentException(
+            "Choose at least two distinct schemes, with no duplicates");
+      }
+      return order;
+    }
+
+    static void register(ViewContext context, List<Choice> order) {
+      context
+          .state(SchemePolicy.KEY)
+          .register(context, order.stream().map(Choice::value).collect(Collectors.joining(" ")));
+    }
+  }
+
+  private List<Choice> order = List.of(Choice.values());
+  private @Nullable Function<Choice, String> actionLabel;
+
+  /// Available schemes in activation order. The first is the default without a saved choice.
+  public ColorSchemeToggle choices(Choice... choices) {
+    order = Choice.order(choices);
+    return this;
+  }
+
+  /// Names the action by its destination, for example "Switch to light". By default the accessible
+  /// name identifies the current choice.
+  public ColorSchemeToggle actionLabel(Function<Choice, String> label) {
+    this.actionLabel = label;
+    return this;
   }
 
   private @Nullable Slot<Choice> choiceSlot;
@@ -69,26 +109,41 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
 
   @Override
   TagElement expand(ViewContext context) {
-    var icons =
-        Elements.fragment(
-            Icons.monitor().attr("class", "scheme-icon scheme-system"),
-            Icons.sun().attr("class", "scheme-icon scheme-light"),
-            Icons.moon().attr("class", "scheme-icon scheme-dark"));
-    var label = "Color scheme: system";
+    Choice.register(context, order);
+    var icons = Elements.fragment();
+    var root = div().onlyIf(styled(), el -> el.inlineFlex());
+    var slot = choiceSlot;
+    var action = actionLabel;
+    String label = "";
+    for (int i = 0; i < order.size(); i++) {
+      var current = order.get(i);
+      var next = order.get((i + 1) % order.size());
+      var text = action == null ? "Color scheme: " + current.value() : action.apply(next);
+      if (text.isBlank()) {
+        throw new IllegalArgumentException("A scheme action needs an accessible name");
+      }
+      if (i == 0) {
+        label = text;
+      }
+      root.attr("data-label-" + current.value(), text);
+      var name = "scheme-" + current.value();
+      if (slot == null) {
+        var icon =
+            switch (current) {
+              case SYSTEM -> Icons.monitor();
+              case LIGHT -> Icons.sun();
+              case DARK -> Icons.moon();
+            };
+        icons.child(icon.attr("class", "scheme-icon " + name));
+      } else {
+        icons.child(choice(slot, current, name));
+      }
+    }
     var control =
-        choiceSlot == null
+        slot == null
             ? Button.icon(label, icons)
-            : Button.of(
-                    label,
-                    choice(choiceSlot, Choice.SYSTEM, "scheme-system"),
-                    choice(choiceSlot, Choice.LIGHT, "scheme-light"),
-                    choice(choiceSlot, Choice.DARK, "scheme-dark"))
-                .tone(Tone.NEUTRAL)
-                .variant(Variant.GHOST);
-    var root =
-        div()
-            .onlyIf(styled(), el -> el.inlineFlex())
-            .child(control.onlyIf(!styled(), Button::unstyled));
+            : Button.of(label, icons).tone(Tone.NEUTRAL).variant(Variant.GHOST);
+    root.child(control.onlyIf(!styled(), Button::unstyled));
     if (animated) {
       root.attr("data-animated", "");
     }

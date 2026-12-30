@@ -20,9 +20,11 @@ const capabilities = new Uint8Array([
   31, 64, 1, 0, 0, 0, 8, 0, 11, 0, 11, 210, 0, 20, 0, 11
 ]);
 
+class InvalidResource extends Error {}
+
 function requireIntegrity(integrity) {
   if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(integrity ?? "")) {
-    throw new Error("Missing or invalid SHA-384 integrity.");
+    throw new InvalidResource("Missing or invalid SHA-384 integrity.");
   }
 }
 
@@ -38,7 +40,7 @@ async function locate(url) {
   return { url: blob, release: () => URL.revokeObjectURL(blob) };
 }
 
-// One script execution per entry, with the VM captured before the next launcher runs.
+// One script execution per attempt, with the VM captured before the next launcher runs.
 async function loadLauncher(url, integrity) {
   requireIntegrity(integrity);
   const source = await locate(url);
@@ -54,11 +56,12 @@ async function loadLauncher(url, integrity) {
       script.onerror = () => reject(new Error(
         `Unable to load or verify the Java launcher at ${url}.`
       ));
+      script.addEventListener("error", () => script.remove());
       document.head.append(script);
     });
     const vm = globalThis.GraalVM;
     if (typeof vm?.run !== "function" || typeof vm.Config !== "function") {
-      throw new Error(`Invalid Java launcher at ${url}.`);
+      throw new InvalidResource(`Invalid Java launcher at ${url}.`);
     }
     return vm;
   } finally {
@@ -72,7 +75,7 @@ async function readImage(response, size, progress) {
   const bytes = new Uint8Array(size);
   let read = 0;
   for await (const chunk of response.body) {
-    if (read + chunk.length > size) throw new Error("The image is larger than expected.");
+    if (read + chunk.length > size) throw new InvalidResource("The image is larger than expected.");
     bytes.set(chunk, read);
     read += chunk.length;
     progress(read / size);
@@ -83,10 +86,10 @@ async function readImage(response, size, progress) {
 
 async function verify(bytes, integrity) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-384", bytes));
-  if (`sha384-${digest.toBase64()}` !== integrity) throw new Error("Integrity check failed.");
+  if (`sha384-${digest.toBase64()}` !== integrity) throw new InvalidResource("Integrity check failed.");
 }
 
-async function loadImage(url, integrity, size, progress) {
+async function loadImage(url, integrity, size, signal, progress) {
   try {
     requireIntegrity(integrity);
     const source = await locate(url);
@@ -95,11 +98,11 @@ async function loadImage(url, integrity, size, progress) {
       // check done here. The browser has no digests outside a secure context.
       const streamed = Boolean(globalThis.crypto?.subtle);
       const response = await fetch(source.url, {
-        mode: "same-origin", ...(streamed ? {} : { integrity })
+        mode: "same-origin", signal, ...(streamed ? {} : { integrity })
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       if (response.headers.get("Content-Type")?.split(";")[0] !== "application/wasm") {
-        throw new Error("Expected application/wasm.");
+        throw new InvalidResource("Expected application/wasm.");
       }
       if (!streamed) return await response.arrayBuffer();
       const bytes = await readImage(response, size, progress);
@@ -113,105 +116,137 @@ async function loadImage(url, integrity, size, progress) {
   }
 }
 
-function report(hosts, error) {
-  console.error(error);
+// Arm only dedicated start buttons. All hosts in an entry share the first trigger.
+function activation(hosts) {
+  if (hosts.some(host => !host.dataset.tesseraActivation)) return Promise.resolve();
+  return new Promise(resolve => {
+    const listeners = new AbortController();
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) activate();
+    }, { rootMargin: "50%" });
+    function activate() {
+      observer.disconnect();
+      listeners.abort();
+      resolve();
+    }
+    for (const host of hosts) {
+      if (host.dataset.tesseraActivation === "visible") {
+        observer.observe(host);
+      } else {
+        for (const button of triggers(host)) {
+          button.addEventListener("click", activate, { signal: listeners.signal });
+          button.disabled = false;
+        }
+      }
+    }
+  });
+}
+
+function triggers(host) {
+  return host.querySelectorAll("button[data-tessera-start]");
+}
+
+// A failed attempt owns its recovery buttons. Pressing any one retires them all before retry.
+function report(hosts, message, retryable) {
+  const notices = [];
+  const actions = new AbortController();
   for (const host of hosts) {
     const status = document.createElement("p");
     status.setAttribute("role", "status");
-    status.setAttribute("data-tessera-load-error", "");
-    status.textContent = `Unable to start the Java browser application. ${error.message}`;
+    status.dataset.tesseraLoadError = "";
+    status.textContent = message;
+    const focused = document.activeElement;
+    const trigger = host.contains(focused) && focused.matches("[data-tessera-start]") ? focused : null;
+    for (const button of triggers(host)) button.disabled = true;
     host.append(status);
-  }
-}
-
-async function runEntry(vm, group, image) {
-  const config = new vm.Config();
-  config.tesseraWasmBytes = await image;
-  await vm.run(group.map(host => `${host.id}=${host.dataset.tesseraView}`), config);
-}
-
-// Resolves when one of `hosts` is due to start, as its `data-tessera-activation` says.
-function activation(hosts) {
-  return Promise.any(hosts.map(host => new Promise(resolve => {
-    switch (host.dataset.tesseraActivation) {
-      case "visible": {
-        const observer = new IntersectionObserver(entries => {
-          if (!entries.some(entry => entry.isIntersecting)) return;
-          observer.disconnect();
-          resolve();
-        }, { rootMargin: "50%" });
-        observer.observe(host);
-        break;
+    notices.push(status);
+    if (!retryable) continue;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Retry";
+    retry.addEventListener("click", () => {
+      actions.abort();
+      const start = trigger ?? host.querySelector("button[data-tessera-start]");
+      if (start && document.activeElement === retry) {
+        start.disabled = false;
+        start.focus({ preventScroll: true });
       }
-      case "press": {
-        const press = event => {
-          if (!event.target.closest("button")) return;
-          host.removeEventListener("click", press);
-          resolve();
-        };
-        host.addEventListener("click", press);
-        break;
-      }
-      default:
-        resolve();
-    }
-  })));
-}
-
-function loading(hosts, share) {
-  for (const host of hosts) {
-    host.dataset.tesseraLoading = "";
-    host.style.setProperty("--tessera-progress", `${share * 100}%`);
+      for (const notice of notices) notice.remove();
+      startEntry(hosts);
+    }, { signal: actions.signal });
+    status.append(" ", retry);
+    if (trigger) retry.focus({ preventScroll: true });
   }
 }
 
-function loaded(hosts) {
-  for (const host of hosts) {
-    delete host.dataset.tesseraLoading;
-    host.style.removeProperty("--tessera-progress");
-  }
-}
-
-// Only launcher execution is serialized; images download in parallel.
+// Only launcher execution is serialized. Each attempt has its own download and progress lifetime.
 let launchers = Promise.resolve();
 
 async function startEntry(group) {
+  const attempt = new AbortController();
+  const { signal } = attempt;
+  const progress = share => {
+    if (signal.aborted) return;
+    for (const host of group) host.style.setProperty("--tessera-progress", `${share * 100}%`);
+  };
+  for (const host of group) {
+    host.dataset.tesseraLoading = "";
+    // Keep the activating button focused so a matching live control inherits focus on commit.
+    for (const button of triggers(host)) button.setAttribute("aria-disabled", "true");
+  }
+  let message = "The application could not load.";
+  let retryable = true;
   try {
     const {
       tesseraEntry, tesseraIntegrity, tesseraImage, tesseraImageIntegrity, tesseraImageSize
     } = group[0].dataset;
-    loading(group, 0);
     const image = loadImage(tesseraImage, tesseraImageIntegrity, Number(tesseraImageSize),
-      share => loading(group, share));
-    image.catch(() => {});
-    const launcher = launchers.then(() => loadLauncher(tesseraEntry, tesseraIntegrity));
+      signal, progress);
+    const launcher = launchers.then(() => {
+      signal.throwIfAborted();
+      return loadLauncher(tesseraEntry, tesseraIntegrity);
+    });
     launchers = launcher.catch(() => {});
-    await runEntry(await launcher, group, image);
+    const [vm, bytes] = await Promise.all([launcher, image]);
+    message = "The application could not start.";
+    const config = new vm.Config();
+    config.tesseraWasmBytes = bytes;
+    await vm.run(group.map(host => `${host.id}=${host.dataset.tesseraView}`), config);
   } catch (error) {
-    report(group.filter(host => !host.hasAttribute("data-tessera-root")), error);
+    console.error(error);
+    if (error instanceof InvalidResource || error?.cause instanceof InvalidResource) {
+      message = "The application could not be verified.";
+      retryable = false;
+    }
   } finally {
-    loaded(group);
+    attempt.abort();
+    for (const host of group) {
+      delete host.dataset.tesseraLoading;
+      host.style.removeProperty("--tessera-progress");
+    }
   }
+  // BrowserEntry reports individual failures and continues mounting the other hosts.
+  const failed = group.filter(host => host.isConnected && !host.hasAttribute("data-tessera-root"));
+  if (failed.length) report(failed, message, retryable);
 }
 
 async function start() {
   const hosts = [...document.querySelectorAll("[data-tessera-bundle]")];
-  if (typeof WebAssembly === "undefined" || !WebAssembly.validate(capabilities)) {
-    report(hosts, new Error("This application requires WebAssembly GC, exception handling and typed function references."));
+  try {
+    if (typeof WebAssembly === "undefined" || !WebAssembly.validate(capabilities)) {
+      throw new Error("This application requires WebAssembly GC, exception handling and typed function references.");
+    }
+    const probe = await WebAssembly.instantiate(capabilities);
+    probe.instance.exports.check();
+  } catch (error) {
+    console.error(error);
+    report(hosts, "This browser cannot run the application.", false);
     return;
   }
 
   const entries = Map.groupBy(hosts, ({ dataset }) => JSON.stringify([
     dataset.tesseraEntry, dataset.tesseraIntegrity, dataset.tesseraImage, dataset.tesseraImageIntegrity
   ]));
-  try {
-    const probe = await WebAssembly.instantiate(capabilities);
-    probe.instance.exports.check();
-  } catch (error) {
-    report(hosts, error);
-    return;
-  }
-
   await Promise.all([...entries.values()].map(async group => {
     await activation(group);
     await startEntry(group);

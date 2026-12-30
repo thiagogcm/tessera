@@ -59,6 +59,36 @@ class StyleReportTest {
   }
 
   @Test
+  void publicationSeparatesTheHistoryOfIdenticalRulesAcrossRoutes() {
+    var publication =
+        Inspector.of(Compiler.forSite())
+            .site(() ->
+                SiteDefinition.of(
+                    SiteRoute.of(
+                        "/",
+                        PageDocument.of(
+                            "Home", main(p("Summary").fontWeight(300).fontWeight(600)))),
+                    SiteRoute.of(
+                        "/article",
+                        PageDocument.of(
+                            "Story", main(p("Story").fontWeight(400).fontWeight(600))))));
+    for (var path : publication.site().pages().keySet()) {
+      var block =
+          java.util.Objects.requireNonNull(publication.styles().get(path))
+              .overrides()
+              .forProperty("font-weight")
+              .blocks()
+              .getFirst();
+      assertThat(publication.site().page(path).html()).contains(block.key());
+      var write = block.rules().getFirst().declarations().getFirst();
+      assertThat(write.replaced())
+          .extracting(Declaration::value)
+          .containsExactly(path.equals("/") ? "300" : "400");
+      assertThat(write.source()).isNotNull();
+    }
+  }
+
+  @Test
   void placementsShareCssButKeepTheirOwnWrites() {
     var compiler = Compiler.forPage();
     var report =

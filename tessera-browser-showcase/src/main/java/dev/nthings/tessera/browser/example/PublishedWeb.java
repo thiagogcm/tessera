@@ -11,11 +11,13 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -75,6 +77,7 @@ public final class PublishedWeb implements SiteProject {
   private static SiteDefinition definition(Path build) {
     var demo = image(build, "tessera-demo");
     var second = image(build, "tessera-second");
+    var about = p("The application runs locally.").popover(PopoverMode.AUTO);
     var counter = mount("counter", second, p().text("Counter is unavailable."));
     return SiteDefinition.of(
             page(
@@ -96,8 +99,18 @@ public final class PublishedWeb implements SiteProject {
             page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
-            page("/tables", "Service health", mount("tables", demo, TableDemo.fallback())),
-            page("/tables/static", "Service health", TableDemo.fallback()),
+            page("/tables", "Service health", mount("tables", demo, new TableDemo().fallback())),
+            page("/tables/static", "Service health", new TableDemo().fallback()),
+            page(
+                "/tables/explore",
+                "Service explorer",
+                Documents.wasmMount(
+                    "tables",
+                    "tables",
+                    demo,
+                    WasmActivation.PRESS,
+                    new TableDemo().explorer().fallback()),
+                a("/tables/static/", "Read the static report")),
             page("/tabs", "Tabs", mount("tabs", demo, p("Loading."))),
             page("/tabs/static", "Static tabs", TabsDemo.mailboxes(TabsDemo.MAILBOXES)),
             page("/dialogs", "Dialogs", mount("dialogs", demo, p("Loading."))),
@@ -145,7 +158,10 @@ public final class PublishedWeb implements SiteProject {
                     WasmActivation.PRESS,
                     Elements.section(
                         p("Pressing Start downloads the application."),
-                        Elements.button("Start").attr("type", "button"),
+                        Elements.button("About the download")
+                            .command(about.ref(), BuiltinCommand.TOGGLE_POPOVER),
+                        about,
+                        Documents.wasmStart("Start"),
                         Elements.div()
                             .id(ElementRef.scoped("progress"))
                             .blockSize(CssLength.px(4))
@@ -163,7 +179,7 @@ public final class PublishedWeb implements SiteProject {
                 mount("toolbar", demo, p("Loading.")),
                 mount("lifetime", demo, p("Loading.")),
                 mount("activity", demo, p("Loading."))),
-            page("/handoff", "Handoff", mount("handoff", demo, HandoffDemo.fallback())))
+            page("/handoff", "Handoff", mount("handoff", demo, new HandoffDemo().fallback())))
         .withAssets(
             List.of(
                 Asset.text("/greeting.txt", "hello from tessera"),
@@ -215,7 +231,12 @@ public final class PublishedWeb implements SiteProject {
           return DocumentElement.of(Elements.main(h1("Embedded application")))
               .child(p("Waiting").id(ElementRef.page("greeting")))
               .children(
-                  mount("compose", image(build, "tessera-demo"), p("Loading.")),
+                  Documents.wasmMount(
+                      "compose",
+                      "compose",
+                      image(build, "tessera-demo"),
+                      WasmActivation.PRESS,
+                      Documents.wasmStart("Open orders")),
                   mount("counter", image(build, "tessera-second"), p("Loading.")));
         };
     return Compiler.forPage()
@@ -225,7 +246,7 @@ public final class PublishedWeb implements SiteProject {
 
   /// The Web Image the build wrote to `build` as `name`.
   private static WasmBundle image(Path build, String name) {
-    return GraalWebImage.read(build.resolve(name + ".js"), build.resolve(name + ".js.wasm"));
+    return GraalWebImage.read(build.resolve(name + ".twi"));
   }
 
   /// A host named after the view it mounts.

@@ -19,6 +19,7 @@ import dev.nthings.tessera.components.Carousel;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ColorSchemeSelect;
 import dev.nthings.tessera.components.ColorSchemeToggle;
+import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Field;
@@ -97,6 +98,19 @@ final class Fixtures {
                         ColorSchemeToggle.of()
                             .unstyled()
                             .choiceContent(choice -> span(choice.name()))))));
+    sites.put(
+        "night",
+        site(
+            "Night mode",
+            DocumentElement.of(
+                main()
+                    .children(
+                        h1("Night mode"),
+                        ColorSchemeToggle.of()
+                            .choices(Choice.DARK, Choice.LIGHT)
+                            .actionLabel(choice ->
+                                choice == Choice.DARK ? "Switch to dark" : "Switch to light"),
+                        ColorSchemeSelect.of("Appearance").choices(Choice.DARK, Choice.LIGHT)))));
     sites.put("dialogs", site("Dialog layouts", dialogsPage()));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));

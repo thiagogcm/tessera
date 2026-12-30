@@ -408,7 +408,7 @@ final class Discard {
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
-- **Clipboard**: `copyText(text, copied, failed)`, inside a user event handler. The browser refuses it elsewhere.
+- **Clipboard** — Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
 - **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
 - **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
 - **Media**: `play`, `pause`, `seek`, `muted`, and `media`.

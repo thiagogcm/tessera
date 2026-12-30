@@ -831,15 +831,27 @@ final class Dom {
           """)
   static native JSObject frame(Runnable task);
 
-  /// Writes `text` to the clipboard, which the browser allows during a user event of a focused
-  /// page.
+  /// Start the write within user activation. Even a throwing getter rejects asynchronously, after
+  /// the owner has registered the task.
   @JS.Coerce
   @JS(
       args = {"text", "copied", "failed"},
       value =
           """
-          navigator.clipboard.writeText(text).then(
-            () => copied(), error => failed(String(error.message)));
+          const write = async () => {
+            const clipboard = navigator.clipboard;
+            if (typeof clipboard?.writeText !== 'function') throw new Error('Clipboard unavailable');
+            return clipboard.writeText(text);
+          };
+          write().then(() => copied(), error => {
+            let reason = 'Clipboard write failed';
+            try {
+              reason = String(error?.message ?? error ?? reason) || reason;
+            } catch {
+              // Even reading or converting a rejection reason can throw.
+            }
+            failed(reason);
+          });
           """)
   static native void copyText(String text, Runnable copied, Consumer<Object> failed);
 

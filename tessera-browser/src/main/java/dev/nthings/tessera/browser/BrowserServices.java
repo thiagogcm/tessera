@@ -292,17 +292,17 @@ public final class BrowserServices {
 
   // --- Clipboard ----------------------------------------------------------------------------
 
-  /// Copies `text` to the clipboard. Call it from a user event handler, since the browser allows it
-  /// only within the user's activation. `copied` runs once the text is there; `failed` receives the
-  /// browser's reason. Both request a render.
+  /// Starts a clipboard write during the user event handler that calls it. While the owner is
+  /// active, one callback runs asynchronously and requests a render: `copied` on success or
+  /// `failed` with the reason. Disposal drops the callback but cannot undo the write.
   public void copyText(String text, Runnable copied, Consumer<String> failed) {
-    Dom.copyText(
-        text,
-        root.update(copied),
-        reason -> {
-          var message = text(reason);
-          root.update(() -> failed.accept(message)).run();
-        });
+    start(handle -> {
+      Dom.copyText(
+          text,
+          () -> handle.complete(root.update(copied)),
+          reason -> handle.complete(root.update(() -> failed.accept(text(reason)))));
+      return NO_CLEANUP;
+    });
   }
 
   // --- Focus and selection ------------------------------------------------------------------

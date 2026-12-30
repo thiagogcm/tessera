@@ -178,7 +178,7 @@ public final class Publications {
         content.site(), new Snapshot(id, Objects.requireNonNull(content.publication())));
   }
 
-  private static PreviewSnapshot.Contents load(Path root, String target, String id, String route)
+  static PreviewSnapshot.Contents load(Path root, String target, String id, String route)
       throws IOException {
     if (!valid(id)) {
       throw new IOException("Invalid publication ID");

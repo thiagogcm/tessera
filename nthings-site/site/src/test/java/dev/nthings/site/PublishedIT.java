@@ -58,6 +58,8 @@ class PublishedIT {
       assertThat(page.locator("button#bench-state")).containsText("Run otlp4j");
       assertThat(downloads).isEmpty();
       page.locator("a[aria-label='NThings home']").click();
+      // Let Firefox finish loading the destination before changing its viewport.
+      page.waitForURL(base + "/");
       page.setViewportSize(390, 844);
       var week = page.locator("[data-weeks]");
       week.press("Home");

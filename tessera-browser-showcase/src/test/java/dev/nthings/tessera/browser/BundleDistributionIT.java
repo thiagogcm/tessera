@@ -4,12 +4,30 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 
 import com.microsoft.playwright.options.AriaRole;
 import com.sun.net.httpserver.SimpleFileServer;
+import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.publish.SiteWriter;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class BundleDistributionIT {
+  @Test
+  void refusesAnImageWhosePublishedBytesHaveChanged(@TempDir Path output) throws IOException {
+    var build = Path.of(System.getProperty("wasm.build"));
+    var copy = output.resolve("copied.twi");
+    var bytes = Files.readAllBytes(build.resolve("tessera-second.twi"));
+    bytes[bytes.length - 1] ^= 1;
+    Files.write(copy, bytes);
+    Assertions.assertThatThrownBy(() -> GraalWebImage.read(copy))
+        .isInstanceOf(UncheckedIOException.class)
+        .hasRootCauseInstanceOf(IOException.class);
+  }
+
   @BothEngines
   void aStaticHostServesDeepLinksAndBothWebImages(Session session, @TempDir Path output) {
     var site = output.resolve("shop");

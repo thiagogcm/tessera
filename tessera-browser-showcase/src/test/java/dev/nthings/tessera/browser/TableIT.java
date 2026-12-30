@@ -57,4 +57,45 @@ class TableIT {
     assertThat(table.locator("thead button")).hasCount(0);
     assertThat(table.locator("th[aria-sort=descending]")).hasAccessibleName("Latency");
   }
+
+  @BothEngines
+  @DisplayName(
+      "activating a search sample hands focus to the query and keeps the selected row on refresh")
+  void explore(Session session) {
+    var page = session.open("/tables/explore/");
+    assertThat(session.button("Refresh readings")).isDisabled();
+    assertThat(session.button("Search services")).isEnabled();
+    session.button("Search services").press("Enter");
+    var field = session.role(AriaRole.SEARCHBOX, "Search services");
+    assertThat(field).isFocused();
+    field.fill("ck");
+    var table = page.locator("table");
+    assertThat(table.locator("tbody th")).hasText(new String[] {"Checkout", "Stock"});
+    table.locator("summary").first().click();
+    session.button("Latency").click();
+    session.button("Refresh readings").press("Enter");
+    assertThat(table.locator("tbody th")).hasText(new String[] {"Stock", "Checkout"});
+    assertThat(session.text("Paris")).isVisible();
+    assertThat(table).containsText("126 ms");
+    assertThat(field).hasValue("ck");
+    assertThat(session.button("Refresh readings")).isFocused();
+  }
+
+  @BothEngines
+  @DisplayName("a second launch control respects focus moved outside the host during download")
+  void leaveDuringDownload(Session session) {
+    var page = session.page();
+    var pending = new java.util.ArrayList<com.microsoft.playwright.Route>();
+    page.route("**/*.wasm", pending::add);
+    session.open("/tables/explore/");
+    assertThat(session.button("Run")).isEnabled();
+    session.button("Run").press("Enter");
+    page.waitForCondition(() -> !pending.isEmpty());
+    var guide = session.role(AriaRole.LINK, "Read the static report");
+    guide.focus();
+    page.unrouteAll();
+    pending.forEach(com.microsoft.playwright.Route::resume);
+    assertThat(session.button("Latency")).isVisible();
+    assertThat(guide).isFocused();
+  }
 }

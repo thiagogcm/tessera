@@ -107,6 +107,68 @@ By default, edits under the site module's `src/main` trigger a new Maven build a
 
 In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A failed build retains its original error code and follow-up commands. Other reload failures use `preview.rebuild`. The last good site stays available. An initial failure exits with an error.
 
+## Inspect one publication across browsers
+
+Run `tessera api "prepare snapshot"` for the command and its effects. Prepare a trusted project once, then use the ID in `data.snapshot.id` for every comparison. The first suggested command in `next` opens an accessibility inspection of the first route.
+
+```sh
+id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+tessera inspect /forms/ --snapshot "$id" --engine chromium --accessibility
+tessera inspect /navigation/ --snapshot "$id" --engine firefox --selector h1 --property font-size --width 390 --width 1440
+tessera --json serve --snapshot "$id" --port 0
+```
+
+Use the same `--project` and `--target` for preparation and replay. The ID identifies a complete publication by the digest of its contents. Each response identifies the original CLI build, site class, target, source tracking and Maven source profile in `data.snapshot.build`. Follow-up inspections preserve the ID. Each viewport starts in a fresh browser context. A pinned preview serves only that publication on loopback with watching disabled.
+
+| Command | What runs |
+| --- | --- |
+| `prepare` | Maven and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
+| `prepare --release` | Release build and site definition. Authored locations and style history are unavailable. |
+| `prepare --reuse` | Site definition with existing classes. A release classpath can supply static inspection evidence with live image origins unavailable. |
+| `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
+| `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
+
+Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
+
+## Inspect a sequence of interactions
+
+Use `tessera --json api journey` to discover the command, valid actions, preferences, accessible states and a runnable plan. Pass a prepared publication ID and the path to a UTF-8 JSON file. Validation reads the complete plan and snapshot. Review the file before passing `--run`, which starts a fresh browser context on loopback and executes page scripts and actions.
+
+```sh
+tessera --json prepare --target web
+tessera --json journey /tables/explore/ --target web --snapshot "$id" --plan search.json
+tessera --json journey /tables/explore/ --target web --snapshot "$id" --plan search.json --engine firefox --run
+```
+
+Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json` for the interactive table example.
+
+```json
+{
+  "width": 390, "height": 844, "density": 2,
+  "scheme": "dark", "motion": "reduce", "forcedColors": "none",
+  "timeoutMs": 15000,
+  "steps": [
+    {"action": "waitEnabled", "selector": "button#tables--query"},
+    {"action": "focus", "selector": "button#tables--query"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitState", "selector": "input#tables--query", "state": "focused", "value": "true"},
+    {"action": "fill", "selector": "input#tables--query", "value": "ck"},
+    {"action": "waitText", "selector": "tbody", "text": "Stock"},
+    {"action": "preferences", "scheme": "light", "motion": "no-preference"},
+    {"action": "measure", "selector": "tbody"}
+  ]
+}
+```
+
+Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. A reload keeps the current storage and preferences. A new invocation starts clean.
+
+- `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
+- `waitRequest` consumes one completed local request with the given `path` and numeric HTTP `status`, including completions that arrived during the previous action. Use exact paths without an origin, query or fragment.
+- `{"action":"failOnce","path":"/index.json","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
+- `data.steps` records the actual focus and current preferences. `measure` includes state, geometry and available Java origin. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
+- Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
+- On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
+
 ## Inspect a trusted Maven site
 
 Run the following commands from the Tessera checkout after installing the CLI. The first invocation allows Maven to resolve the build plugins and dependencies. Subsequent commands use Maven's offline mode by default.
@@ -121,7 +183,7 @@ tessera --json routes --project "/work/Another site"
 
 **Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
 
-Each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
+Without `--snapshot`, each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
 
 To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/compiler/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
 
@@ -170,7 +232,7 @@ tessera inspect /monitor/static/ --target web --reuse --selector h1 --property f
 tessera --json serve --target web --reuse --port 0
 ```
 
-Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use it to compare multiple routes or browsers against the same build. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
+Only the Web Image build requires [Oracle GraalVM and Binaryen](browser-rendering.md). After a successful project command, `--reuse` skips Maven, loads the existing classes and still executes the application. Use `prepare` and `--snapshot` to keep the exact published pages across routes and browsers. The preview is fixed in this mode. Omit `--reuse` to pick up source changes. A clean build directory requires a new build. Use separate output directories to keep both publications.
 
 ## Inspect accessible names and roles
 
@@ -294,7 +356,7 @@ Read `origin` on a layout box, a CSS node, an accessibility report or a keyboard
 | Why does the plot fill its column? | A matching `inline-size` rule can show `100%` and its `writer`. Compare the parent and nearest grid or flex ancestor in `sizeContext`. |
 | What if the page lacks source metadata? | An `unknown` status can include a tracked ancestor under `context`. This leaves the element's creator unresolved. |
 
-Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. These commands reuse the prepared project. After editing Java, rerun the original command without `--reuse`.
+Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. Snapshot follow-ups retain their publication ID. Other follow-ups reuse existing classes. After editing Java, run `prepare` again or inspect without `--reuse`.
 
 Fresh `serve`, `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. The showcase stores instrumented images and its development publication under `tessera-browser-showcase/target/inspection`. Use the same property to read the matching images from your site project. The CLI keeps separate runtime classpaths. A release reads only release assets. Keep development output local. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
 
@@ -328,3 +390,7 @@ A non-null value names a rule a project can [configure for a specific content or
 ## Maintain the catalog
 
 Edit [rules.json](../tessera-cli/src/main/resources/rules.json), repackage and run `tessera diagnose > docs/rules.md` to refresh the [rule reference](rules.md). The offline reader uses the structured records directly. The Java indexer uses javac on the four library modules to resolve inherited signatures and public, unqualified exports. Run `./mvnw -Pcli -pl tessera-cli -am verify` to exercise the installed commands.
+
+## Explain Web Image builds
+
+A Maven project using [WebImageBuild](browser-rendering.md#rebuild-one-web-image) reports a decision for each entry. Fresh project commands such as `tessera --json prepare` return `images` with `entry`, `action` (`reuse` or `rebuild`) and `reason`. An empty list means the command received no image decisions. Pinned inspection reads the prepared publication directly.

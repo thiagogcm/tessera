@@ -180,6 +180,11 @@
     "fix": "Move each mount to an independent body container outside other mounts."
   },
   {
+    "code": "wasm-activation",
+    "when": "A `WasmActivation.PRESS` fallback has no start button",
+    "fix": "Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`."
+  },
+  {
     "code": "script-module-conflict",
     "when": "A page imports two different modules under one name or declares conflicting workers",
     "fix": "Share one module definition or give different sources separate names."
@@ -248,6 +253,11 @@
     "code": "theme-contrast",
     "when": "A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme",
     "fix": "Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`."
+  },
+  {
+    "code": "color-scheme-choices",
+    "when": "The page's color scheme controls disagree on the available choices or the default",
+    "fix": "Use the same choices in the same order on every color scheme control."
   },
   {
     "code": "color-scheme-toggle-locked",

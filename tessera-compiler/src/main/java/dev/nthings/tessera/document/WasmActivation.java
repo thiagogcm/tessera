@@ -11,7 +11,7 @@ public enum WasmActivation {
   /// When the host comes near the viewport.
   VISIBLE,
 
-  /// When the visitor first presses a button of the fallback. For external output the fallback
-  /// should say what the press downloads.
+  /// When the visitor first presses a [Documents#wasmStart] button. For external output the
+  /// fallback should say what the press downloads.
   PRESS
 }

@@ -2,7 +2,9 @@ package dev.nthings.tessera.cli;
 
 import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.cli.worker.PreviewSnapshot;
-import dev.nthings.tessera.cli.worker.Request.Snapshot;
+import dev.nthings.tessera.cli.worker.Publications;
+import dev.nthings.tessera.cli.worker.Publications.Snapshot;
+import dev.nthings.tessera.cli.worker.Request;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
@@ -16,11 +18,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Option;
+import org.jspecify.annotations.Nullable;
 
 @CommandDefinition(
     name = "serve",
     description = "Preview a trusted Maven site on loopback and rebuild on edits")
-@Reference.Effects({"listen-loopback", "watch-by-default", "stream-events"})
+@Reference.Effects({
+  "skip-project-with-snapshot",
+  "listen-loopback",
+  "watch-by-default",
+  "stream-events"
+})
 public final class Serve extends ProjectCommands {
   @Option(
       name = "port",
@@ -40,11 +48,18 @@ public final class Serve extends ProjectCommands {
       description = "Keep a fixed snapshot without live reload")
   private boolean fixed;
 
-  private record Started(String event, String url, int port, List<String> watching) {}
+  @Option(
+      name = "snapshot",
+      exclusiveWith = {"resolve", "reuse", "watch"},
+      description = "Serve one publication ID from prepare. Skip Maven, project code and watching.")
+  private String id = "";
+
+  private record Started(
+      String event, String url, int port, List<String> watching, @Nullable Snapshot snapshot) {}
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
-    boolean live = !fixed && !site.reuse();
+    boolean live = id.isEmpty() && !fixed && !site.reuse();
     var events = Tessera.EVENTS.get();
     if (port < 0 || port > 65535) {
       return Reply.usage("Choose a port between 0 and 65535.");
@@ -61,12 +76,25 @@ public final class Serve extends ProjectCommands {
           "Use --watch with a source directory outside the Maven build outputs, or --no-watch.");
     }
     var warnings = new AtomicReference<List<Diagnostic>>(List.of());
-    Supplier<CompiledSite> snapshot =
-        () -> {
-          var compiled = build(site);
-          warnings.set(compiled.warnings());
-          return compiled;
-        };
+    Snapshot prepared = null;
+    Supplier<CompiledSite> snapshot;
+    if (id.isEmpty()) {
+      snapshot =
+          () -> {
+            var compiled = build(site);
+            warnings.set(compiled.warnings());
+            return compiled;
+          };
+    } else {
+      try {
+        var preview = Publications.preview(site.root(), site.target(), id);
+        warnings.set(preview.site().warnings());
+        prepared = preview.snapshot();
+        snapshot = preview::site;
+      } catch (IOException | RuntimeException missing) {
+        return Publications.unavailable(site.root(), site.target(), id);
+      }
+    }
     try (var server =
         !live
             ? SitePreviewServer.start(snapshot.get(), port)
@@ -84,9 +112,15 @@ public final class Serve extends ProjectCommands {
               "ready",
               server.baseUrl(),
               server.port(),
-              live ? List.of(source.toString()) : List.of());
+              live ? List.of(source.toString()) : List.of(),
+              prepared);
       events.accept(
-          Reply.ok(started, "Serving " + started.url() + " (Ctrl+C to stop)")
+          Reply.ok(
+                  started,
+                  (prepared == null ? "" : prepared.describe() + "\n")
+                      + "Serving "
+                      + started.url()
+                      + " (Ctrl+C to stop)")
               .withDiagnostics(warnings.get()));
       new CountDownLatch(1).await();
       return Reply.text("Stopped");
@@ -109,7 +143,7 @@ public final class Serve extends ProjectCommands {
     try {
       var path = Files.createTempFile("tessera-preview-", ".bin");
       try {
-        var reply = site.invoke(new Snapshot(path.toString()));
+        var reply = site.invoke(new Request.Snapshot(path.toString()));
         if (reply.exit() != 0) {
           throw new BuildFailure(reply);
         }

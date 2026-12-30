@@ -22,12 +22,23 @@ final class ChildProcess {
 
   static String run(List<String> args, Path directory, Path log, int timeoutSeconds)
       throws IOException, InterruptedException {
-    var process =
+    return run(args, directory, log, timeoutSeconds, java.util.Map.of());
+  }
+
+  static String run(
+      List<String> args,
+      Path directory,
+      Path log,
+      int timeoutSeconds,
+      java.util.Map<String, String> environment)
+      throws IOException, InterruptedException {
+    var builder =
         new ProcessBuilder(args)
             .directory(directory.toFile())
             .redirectErrorStream(true)
-            .redirectOutput(log.toFile())
-            .start();
+            .redirectOutput(log.toFile());
+    builder.environment().putAll(environment);
+    var process = builder.start();
     try {
       process.getOutputStream().close();
       if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {

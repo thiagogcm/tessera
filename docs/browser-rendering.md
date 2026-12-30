@@ -117,7 +117,7 @@ Pass a `WasmActivation` to `Documents.wasmMount` to decide when the application 
 | --- | --- |
 | `LOAD` (default) | As soon as the page has loaded |
 | `VISIBLE` | When the host comes near the viewport |
-| `PRESS` | When the reader first presses a button of the fallback |
+| `PRESS` | When the reader activates a `Documents.wasmStart` button |
 
 ```java
 Documents.wasmMount(
@@ -126,7 +126,7 @@ Documents.wasmMount(
     bundle,
     WasmActivation.PRESS,
     Elements.section(
-        Elements.button("Open the editor (6 MB)").attr("type", "button"),
+        Documents.wasmStart("Open the editor (6 MB)"),
         Elements.div()
             .blockSize(CssLength.px(4))
             .inlineSize(WasmBundle.PROGRESS)
@@ -136,7 +136,8 @@ Documents.wasmMount(
 - `WasmBundle.PROGRESS` is the downloaded share of the image, from `0%` to `100%`, as a CSS length inside the host. It is `0%` outside a download.
 - The host carries `data-tessera-loading` from the start of the download until the application runs or fails. Select it in a scope's styles, as in `:is([data-tessera-loading] *)`, to show the progress.
 - Hosts of one bundle start together, at the first activation among them.
-- The press that starts the application is not repeated to it. Say in the fallback what the button downloads.
+- Give each `PRESS` fallback at least one `Documents.wasmStart(label)`. Start buttons are disabled until the bootstrap can respond. Native disclosure buttons, links and editable fields keep their normal behavior. The launch gesture only starts Java.
+- A failed download or mount keeps the fallback and offers **Retry**. Retry starts only the failed hosts of that entry. A working sibling keeps its focus, listeners and state. An unsupported browser or a known invalid digest leaves the fallback available. Inspect the console for the resource URL and technical cause.
 
 ## Mount a view
 
@@ -223,8 +224,8 @@ slot and clear its override on cancellation too. If a render can replace the tar
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
-- Multiple entries can share a page; each launcher executes once regardless of how many hosts it mounts.
-- The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
+- Multiple entries can share a page. Each launcher executes once per attempt for all its participating hosts.
+- The first committed render replaces the host's static fallback. A rejected first render preserves the fallback, releases ownership and throws from `mount`. `BrowserEntry` reports it and continues mounting siblings. A rejected update leaves the last committed tree interactive. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.
 
@@ -330,6 +331,27 @@ private LiveContent order(BrowserRoot root) {
 - The result is `LiveContent`, so it cannot enter a static page. [`Documents.compose`](documents.md#place-document-content-in-portable-components) does the same for document content.
 - Call `place` while the callback builds the layout, and return the place in that layout. A place used anywhere else reports `foreign-placement`.
 
+## Share a layout across activation
+
+Implement `SharedView` in the application. Its `render` method returns ordinary content for a card, form or page. Publish a fresh instance's `fallback()` in the document. Mount another instance's `live()` with `BrowserRoot.mount`. The compiler only sees portable markup. A static page needs no Web Image.
+
+```java
+final class Filter implements SharedView {
+  private String query = "";
+
+  @Override
+  public IntoElement render(Controls controls) {
+    return Elements.section(
+        controls.input(Elements.input(InputType.SEARCH).ariaLabel("Filter"), query, text -> query = text),
+        controls.button(Elements.button("Clear"), () -> query = ""));
+  }
+}
+```
+
+A button starts disabled. An input publishes its initial value and follows the application state after activation. Leave fields unbound when browser edits should survive the handoff. Use native links and disclosures directly.
+
+Use `controls.bind` where the controls differ. Only one callback runs. In the [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java), a `Documents.wasmStart` button and its live search field share a scoped ID. This allows focus to follow the visitor's choice. The table shares its columns and order, with `LiveTable` handling sorting after activation. A binding can return any live content, including event handlers that use the supplied root.
+
 ## Adapt portable widgets
 
 Browser roots do not load static component ES modules. Wrap built-in portable widgets with live adapters to run their interactive behavior in Java while sharing identical markup and CSS. Elements configured with `tooltip(...)` need no adapter:
@@ -376,7 +398,9 @@ Keyed children retain their DOM nodes, focus, and form state across insertions, 
 
 ## Run effects
 
-Place side effects inside the view tree with `Live.effect(key, effect)` and start work through the `BrowserServices` the effect receives:
+Capture `context.root()` during expansion. Keep `LiveContext` local to that expansion. Start requests, timers and subscriptions in `Live.effect` or an event handler. During expansion, scheduling work, registering cleanup, changing storage or resolving a DOM reference through browser services rejects the candidate. A rejected candidate starts zero effects.
+
+Use the effect’s own `BrowserServices` for every operation that belongs to its lifetime.
 
 ```java
 var ticker =
@@ -389,9 +413,27 @@ var ticker =
 ```
 
 - An effect starts after its render commits and stays alive as long as subsequent renders place the same key in the same parent. Encode effect dependencies in its key.
+- When startup throws, Tessera immediately runs the registered cleanups and cancels pending work. Change the key or remove and remount the effect for an explicit retry.
 - Effect keys share the sibling key namespace with keyed children, so collisions report `duplicate-key`.
 - Removing the effect, changing its key, or closing the root runs its `onDispose` cleanups (newest first) and cancels the timers and requests started through its `BrowserServices`; on a key change, the old effect is disposed before the new one starts.
 - Use `root.services()` for work and cleanups that last until the root closes. It offers the same services as an effect's `BrowserServices`.
+
+### Replace work while the view stays open
+
+Create one `services.latest()` per independent operation in a committed effect or event handler. Keep it for the owner's lifetime. Start the replacement in the gesture, using its services for requests **and** follow-up timers.
+
+```java
+// feedback belongs to this editor. Run on a copy gesture.
+feedback.replace(copy -> copy.copyText(
+    draft,
+    () -> {
+      message = "Copied";
+      copy.timeout(Duration.ofSeconds(4), () -> message = "");
+    },
+    reason -> message = "Select and copy the text manually"));
+```
+
+Call `feedback.cancel()` on edit. Replacement or cancellation retires the prior callbacks immediately and aborts cancellable operations. A clipboard write may still reach the OS. Its late completion and timers can no longer change this editor. Closing the owner retires its work, including cleanup registered before a failed start.
 
 ## Follow browser preferences
 
@@ -640,3 +682,18 @@ Elements.div()
 In a browser root, `live(...)` keeps one stable CSS rule and updates an element-local custom property through CSSOM, staying compatible with `style-src 'self'`. Static pages compile `live(...)` like ordinary declarations.
 
 See [Browser runtime internals](browser-internals.md) for commit phases, reconciliation matching, failure containment, and embedded styles.
+
+## Rebuild one Web Image
+
+Run `dev.nthings.tessera.inspect.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
+
+```properties
+search.main=example.search.Main
+search.include={example/search/**,example/shared/**,search-data/**}
+timeline.main=example.timeline.Main
+timeline.include=example/{timeline,shared}/**
+```
+
+Each include glob matches files relative to the application directory using Java path glob syntax. An optional `.exclude` glob removes files such as the publication entry. Include nested classes, shared helpers, resources and any native-image metadata. Only selected files enter the isolated application class path. Page-only styles and assets can stay outside the selection. Every runtime dependency participates in the fingerprint. Omit `.include` for an entry whose inputs cannot be isolated. It rebuilds on every invocation.
+
+Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.

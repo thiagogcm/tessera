@@ -145,6 +145,7 @@ public final class PageCompiler {
         document,
         address,
         canonicalUrl,
+        state.value(dev.nthings.tessera.internal.authoring.SchemePolicy.KEY).order(),
         pass.styles,
         body,
         head,

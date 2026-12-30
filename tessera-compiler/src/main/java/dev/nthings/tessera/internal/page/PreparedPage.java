@@ -40,6 +40,7 @@ public record PreparedPage(
     PageDocument document,
     @Nullable PageAddress address,
     @Nullable URI canonicalUrl,
+    String schemeOrder,
     StyleSheet styles,
     List<LinkedNode<String>> bodyNodes,
     List<LinkedNode<String>> headNodes,

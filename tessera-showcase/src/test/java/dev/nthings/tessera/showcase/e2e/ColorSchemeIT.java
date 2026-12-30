@@ -220,4 +220,42 @@ class ColorSchemeIT {
     assertThat(box).hasCSS("background-image", Pattern.compile("none, linear-gradient.*"));
     assertThat(box).hasCSS("color-scheme", "dark");
   }
+
+  @BrowserTest
+  @DisplayName("two choices share their default and action label across tabs, clearing and history")
+  void night(Session session) {
+    var page = session.colorScheme(ColorScheme.LIGHT).open("/fixtures/night/");
+    var select = page.getByRole(AriaRole.COMBOBOX);
+    var button = page.getByRole(AriaRole.BUTTON);
+    assertThat(select.locator("option")).hasCount(2);
+    assertThat(select).hasValue("dark");
+    assertThat(scheme(page)).isEqualTo("dark");
+    assertThat(button).hasAccessibleName("Switch to light");
+    try (var tab = page.context().newPage()) {
+      tab.navigate(page.url());
+      button.click();
+      assertThat(tab.getByRole(AriaRole.COMBOBOX)).hasValue("light");
+      assertThat(button).hasAccessibleName("Switch to dark");
+      session.open("/");
+      tab.evaluate("localStorage.clear()");
+      page.goBack();
+      assertThat(select).hasValue("dark");
+      assertThat(button).hasAccessibleName("Switch to light");
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("a dark default and both controls work when preference storage is denied")
+  void deniedStorage(Session session) {
+    session
+        .page()
+        .addInitScript(
+            "Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } });");
+    var page = session.colorScheme(ColorScheme.LIGHT).open("/fixtures/night/");
+    assertThat(scheme(page)).isEqualTo("dark");
+    page.getByRole(AriaRole.COMBOBOX).selectOption("light");
+    assertThat(page.getByRole(AriaRole.BUTTON)).hasAccessibleName("Switch to dark");
+    page.reload();
+    assertThat(page.getByRole(AriaRole.COMBOBOX)).hasValue("dark");
+  }
 }

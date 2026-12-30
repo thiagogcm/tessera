@@ -255,6 +255,11 @@
     "fix": "Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`."
   },
   {
+    "code": "color-scheme-choices",
+    "when": "The page's color scheme controls disagree on the available choices or the default",
+    "fix": "Use the same choices in the same order on every color scheme control."
+  },
+  {
     "code": "color-scheme-toggle-locked",
     "when": "A page places `ColorSchemeToggle` or `ColorSchemeSelect` while the compiler theme is locked to `ColorScheme.LIGHT` or `ColorScheme.DARK`",
     "fix": "Allow both schemes in the theme or remove the switcher."

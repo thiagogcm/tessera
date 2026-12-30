@@ -9,6 +9,8 @@ import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.internal.diagnostic.SourceCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
@@ -31,6 +33,9 @@ public record SeriesPlot<T>(
     }
     if (maxGap < 1) {
       throw new IllegalArgumentException("Expected a positive maximum gap");
+    }
+    if (SourceProvenance.current() instanceof SourceCapture.Tracking tracking) {
+      tracking.remember(this);
     }
   }
 

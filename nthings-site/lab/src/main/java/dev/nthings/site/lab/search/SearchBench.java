@@ -73,6 +73,7 @@ public final class SearchBench {
   private int limit = STEP;
   private Answer answer = Answer.NONE;
   private List<Result> results = List.of();
+  private double maxReasonPoints = 1;
 
   /// A bench that loads its index when it is first shown, unless it has one.
   SearchBench(@Nullable SearchIndex index) {
@@ -170,6 +171,12 @@ public final class SearchBench {
                 .limit(limit)
                 .map(hit -> new Result(hit.entry(), hit.score(), opened.explain(answer, hit)))
                 .toList();
+    maxReasonPoints =
+        results.stream()
+            .flatMap(result -> result.finding().reasons().stream())
+            .mapToDouble(Reason::points)
+            .max()
+            .orElse(1);
   }
 
   private List<Hit> chosen() {
@@ -386,12 +393,7 @@ public final class SearchBench {
   }
 
   private IntoElement reason(Reason reason) {
-    var most =
-        results.stream()
-            .flatMap(result -> result.finding().reasons().stream())
-            .mapToDouble(Reason::points)
-            .max()
-            .orElse(1);
+    var width = pct(100 * reason.points() / maxReasonPoints);
     var place = reason.isInTitle() ? "in the title" : "in the text";
     return li(
             span(
@@ -400,9 +402,7 @@ public final class SearchBench {
                 span(" " + (reason.times() == 1 ? place : place + ", " + reason.times() + " times"))
                     .attr("class", "note")),
             span(points(reason.points())).attr("class", "points"),
-            span(span()
-                    .attr("class", "extent")
-                    .live(s -> s.inlineSize(pct(100 * reason.points() / most))))
+            span(span().attr("class", "extent").live(s -> s.inlineSize(width)))
                 .attr("class", "track")
                 .ariaHidden(true))
         .attr("data-stem", "" + reason.stem());

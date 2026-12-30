@@ -107,6 +107,9 @@ final class MealieDocs {
                   article().id(ElementRef.page("content")).tabIndex(-1)
                       .scrollMarginBlockStart(CssLength.px(60))
                       .attr("class", "introduction")
+                      // Give the floating outline its own gutter when there is room beside the text.
+                      .on(PAGE.between(CssLength.px(448), CssLength.px(960)),
+                          s -> s.pe(CssLength.px(52)))
                       .on(desktop, s -> s.gridColumn(columns.track("article")))
                       .typography(MealieTheme.ARTICLE)
                       .letterSpacing(CssLength.em(-0.01))

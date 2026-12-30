@@ -164,7 +164,7 @@ jobs:
         run: |
           build=tessera-browser-showcase/target
           cp -a "$build/published-web" "$RUNNER_TEMP/release"
-          sha256sum "$build"/tessera-*.js{,.wasm} > "$RUNNER_TEMP/images.sha256"
+          sha256sum "$build"/tessera-*.twi > "$RUNNER_TEMP/images.sha256"
           ./mvnw -B -ntp -Pwasm -pl tessera-browser-showcase -am verify \
             -Dtessera.sources=true -Dit.test=ImageSourceIT -Dfailsafe.failIfNoSpecifiedTests=false
           diff -qr "$RUNNER_TEMP/release" "$build/published-web"

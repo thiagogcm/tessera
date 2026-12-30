@@ -644,3 +644,18 @@ Elements.div()
 In a browser root, `live(...)` keeps one stable CSS rule and updates an element-local custom property through CSSOM, staying compatible with `style-src 'self'`. Static pages compile `live(...)` like ordinary declarations.
 
 See [Browser runtime internals](browser-internals.md) for commit phases, reconciliation matching, failure containment, and embedded styles.
+
+## Rebuild one Web Image
+
+Run `dev.nthings.tessera.inspect.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
+
+```properties
+search.main=example.search.Main
+search.include={example/search/**,example/shared/**,search-data/**}
+timeline.main=example.timeline.Main
+timeline.include=example/{timeline,shared}/**
+```
+
+Each include glob matches files relative to the application directory using Java path glob syntax. An optional `.exclude` glob removes files such as the publication entry. Include nested classes, shared helpers, resources and any native-image metadata. Only selected files enter the isolated application class path. Page-only styles and assets can stay outside the selection. Every runtime dependency participates in the fingerprint. Omit `.include` for an entry whose inputs cannot be isolated. It rebuilds on every invocation.
+
+Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.

@@ -100,62 +100,23 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <!-- Shared native-image invocation; each entry point appends its output and class. -->
-                <configuration>
-                    <workingDirectory>${project.build.directory}</workingDirectory>
-                    <executable>${java.home}/bin/native-image</executable>
-                    <arguments>
-                        <argument>--tool:svm-wasm</argument>
-                        <argument>-H:+UnlockExperimentalVMOptions</argument>
-                        <argument>-H:-AutoRunVM</argument>
-                        <argument>@${web.build}/tessera-image.args</argument>
-                    </arguments>
-                </configuration>
                 <executions>
                     <execution>
-                        <id>image-classpath</id>
-                        <phase>prepare-package</phase>
+                        <id>web-images</id>
+                        <phase>package</phase>
                         <goals>
                             <goal>exec</goal>
                         </goals>
                         <configuration>
                             <executable>${java.home}/bin/java</executable>
-                            <arguments combine.self="override">
+                            <arguments>
                                 <argument>-Dtessera.sources=${tessera.sources}</argument>
                                 <argument>-cp</argument>
                                 <classpath />
-                                <argument>dev.nthings.tessera.inspect.SourceOverlay</argument>
-                                <argument>${web.build}/tessera-image.args</argument>
+                                <argument>dev.nthings.tessera.inspect.WebImageBuild</argument>
+                                <argument>${project.basedir}/web-images.properties</argument>
                                 <argument>${project.build.outputDirectory}</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>web-image</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <arguments combine.children="append">
-                                <argument>-o</argument>
-                                <argument>${web.build}/tessera-demo</argument>
-                                <argument>dev.nthings.tessera.browser.example.WebImageDemo</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                    <!-- A second entry point evidences two images coexisting in one page. -->
-                    <execution>
-                        <id>web-image-second</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <arguments combine.children="append">
-                                <argument>-o</argument>
-                                <argument>${web.build}/tessera-second</argument>
-                                <argument>dev.nthings.tessera.browser.example.SecondEntry</argument>
+                                <argument>${web.build}</argument>
                             </arguments>
                         </configuration>
                     </execution>

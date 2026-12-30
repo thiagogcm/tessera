@@ -236,7 +236,7 @@ public final class PublishedWeb implements SiteProject {
 
   /// The Web Image the build wrote to `build` as `name`.
   private static WasmBundle image(Path build, String name) {
-    return GraalWebImage.read(build.resolve(name + ".js"), build.resolve(name + ".js.wasm"));
+    return GraalWebImage.read(build.resolve(name + ".twi"));
   }
 
   /// A host named after the view it mounts.

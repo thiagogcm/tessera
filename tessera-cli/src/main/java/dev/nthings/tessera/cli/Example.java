@@ -115,6 +115,11 @@ record Example(String example, String words, String guidance) {
               "breadcrumb breadcrumbs trail separator",
               "Use decorative content for the separator. The final link is the current page."),
           new Example(
+              "Workers",
+              "worker workers offload background dedicated javascript module wasm import scripts",
+              "Declare a ScriptModule with context.contributeWorker. Install the reply handler"
+                  + " before awaiting task.ready. Terminate the task when finished."),
+          new Example(
               "Outline",
               "outline toc contents collapsible headings parent placement intoelement",
               "Wrap the nearest host with DocumentElement.of. Sections register their links during"

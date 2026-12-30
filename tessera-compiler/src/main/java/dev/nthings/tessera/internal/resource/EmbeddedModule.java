@@ -30,7 +30,8 @@ final class EmbeddedModule {
 
   static Map<String, String> specifiers(ScriptModule module, DiagnosticSink reporter) {
     var embedded = new EmbeddedModule(module);
-    embedded.enqueue(module.name(), new ModuleFiles(module, reporter).entry(module.entry()));
+    embedded.enqueue(
+        module.name(), new ModuleFiles(module, "unembeddable-module", reporter).entry());
     for (Source next; (next = embedded.pending.poll()) != null; ) {
       embedded.specifiers.put(embedded.name(next.file), embedded.embed(next));
     }

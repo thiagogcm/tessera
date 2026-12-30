@@ -234,3 +234,31 @@ For generated files, use `ScriptModule.of("charts", "/main.mjs", files)` with a 
 - On a page with a [browser bundle](browser-rendering.md) under external output, the deployment `Content-Security-Policy` allows the inline import map by its SHA-256 hash.
 
 The `unembeddable-module` diagnostic identifies the importing file, one-based line and column, the offending expression and the first path from the entry. The compiler scans reachable modules without evaluating branches. Inline publication recognizes `import.meta.url` as the base of a literal `new URL(...)` and cannot evaluate `import.meta.resolve(...)`. A missing file or a path outside the module requires correcting the browser build even if the external publisher can copy the directory.
+
+### Dedicated module workers
+
+Declare the entry that should run off the main thread. The name belongs to this page and can be reused with a different implementation on another route. A worker is created only when the application calls `startWorker`.
+
+```java
+var sum = ScriptModule.directory("sum", Path.of("dist/calculator"), "job.js");
+DocumentComponent calculator = context -> {
+  context.contributeWorker(sum);
+  context.contributeScript(PageScript.of("total", """
+      import { startWorker } from 'tessera:workers';
+      const task = startWorker("sum");
+      task.worker.onmessage = event => {
+        document.querySelector("p").textContent = "Total " + event.data;
+        task.terminate();
+      };
+      await task.ready;
+      task.worker.postMessage([2, 3]);
+      """));
+  return Elements.main(p("Computing…"));
+};
+```
+
+Install reply handlers immediately. Await `task.ready` before sending input, including when the entry uses top-level `await`. Startup sends a private port to the worker and completes only after the entry has evaluated. Catch startup errors on `ready`, handle later failures with `task.worker.onerror`, and use `task.terminate()` to close both the port and the worker. Cancelling startup rejects `ready` with `AbortError`.
+
+An external build publishes a hashed tree under `<assetBase>/workers/` containing just the reachable files. An unused source file stays private. Use static imports and re-exports relative to each importer, and literal `new URL("./file.wasm", import.meta.url)` for assets. Bundle bare dependencies ahead of time. Cycles, absolute URLs, dynamic imports, escaped paths, queries and fragments report `invalid-worker-module`. The page import map is unavailable in the worker. The compiler scans these module references, leaving arbitrary network access and application protocols to the application.
+
+Run `tessera examples check workers` for the [complete Java example](../examples/static/example/Workers.java) with a two-file worker.

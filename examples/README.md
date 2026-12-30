@@ -14,6 +14,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Open a drawer with a native button command                      | [Menu](static/example/Menu.java)         | `tessera examples check menu`     |
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `tessera examples check metadata` |
 | Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `tessera examples check diagnose` |
+| Publish a dedicated worker with a shared helper                 | [Workers](static/example/Workers.java)   | `tessera examples check workers`  |
 | Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `tessera examples check inspect --output inspect-example.html`  |
 | Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |

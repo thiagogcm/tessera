@@ -6,6 +6,7 @@ import dev.nthings.tessera.core.StateKey;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import java.util.List;
@@ -49,6 +50,11 @@ final class PageContext implements DocumentContext {
   @Override
   public void contributeScript(PageScript script) {
     backend.contributeScript(script, context.location());
+  }
+
+  @Override
+  public void contributeWorker(ScriptModule worker) {
+    backend.contributeWorker(worker, context.location());
   }
 
   @Override

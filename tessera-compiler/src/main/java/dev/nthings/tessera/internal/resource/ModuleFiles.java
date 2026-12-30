@@ -21,21 +21,29 @@ final class ModuleFiles {
   private static final Pattern CONTROL = Pattern.compile("\\p{Cc}|\\R");
 
   private final String name;
+  private final String entry;
+  private final String rule;
   private final Map<String, Asset> files = new HashMap<>();
   private final DiagnosticSink reporter;
 
-  ModuleFiles(ScriptModule module, DiagnosticSink reporter) {
+  ModuleFiles(ScriptModule module, String rule, DiagnosticSink reporter) {
     this.name = module.name();
+    this.entry = module.entry();
+    this.rule = rule;
     this.reporter = reporter;
     module.files().forEach(file -> files.put(file.path().value(), file));
   }
 
-  Source entry(String path) {
-    return new Source(Objects.requireNonNull(files.get(path)), null);
+  Source entry() {
+    return new Source(Objects.requireNonNull(files.get(entry)), null);
   }
 
   static boolean script(Asset file) {
-    return file.contentType().startsWith("text/javascript");
+    var type = file.contentType();
+    var parameter = type.indexOf(';');
+    var mime = parameter < 0 ? type : type.substring(0, parameter).strip();
+    return mime.equalsIgnoreCase("text/javascript")
+        || mime.equalsIgnoreCase("application/javascript");
   }
 
   final class Source {
@@ -89,7 +97,7 @@ final class ModuleFiles {
       var excerpt = excerpt(text, reference.start(), reference.end());
       reporter.report(
           new Location(null, null, List.of(), "", null, source),
-          "unembeddable-module",
+          rule,
           problem + " " + excerpt + "\n  " + String.join(" → ", chain),
           fix);
     }

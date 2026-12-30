@@ -74,7 +74,7 @@ public final class HtmlWriter {
       writeScript("speculationrules", speculationRules, out, sizes);
     }
     // Before every module script, which it resolves the imports of.
-    var importMap = resources.importMap(behaviors);
+    var importMap = resources.importMap(behaviors, page.workers());
     if (importMap != null) {
       writeScript("importmap", importMap, out, sizes);
     }
@@ -89,6 +89,13 @@ public final class HtmlWriter {
           .append("\" href=\"")
           .append(Encode.forHtmlAttribute(icon.url()))
           .append("\">\n");
+    }
+    for (var worker : page.workers()) {
+      out.append("<script type=\"application/json\" data-tessera-worker=\"")
+          .append(worker.name())
+          .append("\">")
+          .append(resources.workerData(worker))
+          .append("</script>\n");
     }
     for (var font : preloads) {
       out.append(font).append('\n');

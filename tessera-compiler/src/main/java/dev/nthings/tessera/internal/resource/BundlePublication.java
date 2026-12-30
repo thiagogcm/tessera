@@ -28,6 +28,8 @@ public final class BundlePublication {
   /// Marks a mount host; the bootstrap module starts every element carrying it.
   public static final String MOUNT_ATTRIBUTE = "data-tessera-bundle";
 
+  public static final String START_ATTRIBUTE = "data-tessera-start";
+
   private static final byte[] BOOTSTRAP =
       PageScript.fromResource("wasm-bootstrap", BundlePublication.class, "wasm-bootstrap.js")
           .module()

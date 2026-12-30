@@ -29,6 +29,7 @@ class EmbeddedPageIT {
     session.openSandboxed(compiled);
 
     assertThat(session.text("Loaded from the page")).isVisible();
+    session.button("Open orders").press("Enter");
     // The two images finish independently. Mounting the form above the counter can move
     // its button between pointer down and pointer up. Wait for both roots before clicking.
     assertThat(session.button("Cancel order")).isVisible();
@@ -63,8 +64,10 @@ class EmbeddedPageIT {
     session.expectError("Unable to load or verify");
     session.open("/embedded");
 
+    session.button("Open orders").click();
     assertThat(page.locator("#compose [data-tessera-load-error]")).isVisible();
-    assertThat(page.locator("#compose")).containsText("Loading.");
+    assertThat(session.button("Open orders")).isDisabled();
+    assertThat(session.button("Retry")).hasCount(0);
     assertThat(session.button("Second increment")).isVisible();
   }
 }

@@ -11,11 +11,13 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
@@ -75,6 +77,7 @@ public final class PublishedWeb implements SiteProject {
   private static SiteDefinition definition(Path build) {
     var demo = image(build, "tessera-demo");
     var second = image(build, "tessera-second");
+    var about = p("The application runs locally.").popover(PopoverMode.AUTO);
     var counter = mount("counter", second, p().text("Counter is unavailable."));
     return SiteDefinition.of(
             page(
@@ -145,7 +148,10 @@ public final class PublishedWeb implements SiteProject {
                     WasmActivation.PRESS,
                     Elements.section(
                         p("Pressing Start downloads the application."),
-                        Elements.button("Start").attr("type", "button"),
+                        Elements.button("About the download")
+                            .command(about.ref(), BuiltinCommand.TOGGLE_POPOVER),
+                        about,
+                        Documents.wasmStart("Start"),
                         Elements.div()
                             .id(ElementRef.scoped("progress"))
                             .blockSize(CssLength.px(4))
@@ -215,7 +221,12 @@ public final class PublishedWeb implements SiteProject {
           return DocumentElement.of(Elements.main(h1("Embedded application")))
               .child(p("Waiting").id(ElementRef.page("greeting")))
               .children(
-                  mount("compose", image(build, "tessera-demo"), p("Loading.")),
+                  Documents.wasmMount(
+                      "compose",
+                      "compose",
+                      image(build, "tessera-demo"),
+                      WasmActivation.PRESS,
+                      Documents.wasmStart("Open orders")),
                   mount("counter", image(build, "tessera-second"), p("Loading.")));
         };
     return Compiler.forPage()

@@ -180,6 +180,11 @@
     "fix": "Move each mount to an independent body container outside other mounts."
   },
   {
+    "code": "wasm-activation",
+    "when": "A `WasmActivation.PRESS` fallback has no start button",
+    "fix": "Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`."
+  },
+  {
     "code": "script-module-conflict",
     "when": "A page imports two different modules under one name or declares conflicting workers",
     "fix": "Share one module definition or give different sources separate names."

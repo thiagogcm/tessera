@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -35,9 +36,13 @@ final class ProjectSources implements JsonSerializer<CallSite> {
   }
 
   private ProjectSources() {
+    this(List.of(System.getProperty("java.class.path", "").split(File.pathSeparator)));
+  }
+
+  private ProjectSources(List<String> entries) {
     lookup = this::unique;
     add(root);
-    for (String entry : System.getProperty("java.class.path", "").split(File.pathSeparator)) {
+    for (String entry : entries) {
       var directory = Path.of(entry).toAbsolutePath().normalize().getParent();
       if (directory == null || !directory.endsWith("target")) {
         continue;
@@ -62,9 +67,9 @@ final class ProjectSources implements JsonSerializer<CallSite> {
   }
 
   // Resolve paths against the project as it existed when the publication was prepared.
-  static Map<String, String> capture() {
+  static Map<String, String> capture(List<String> entries) {
     var paths = new TreeMap<String, String>();
-    var sources = new ProjectSources();
+    var sources = new ProjectSources(entries);
     for (var dir : sources.roots) {
       try (var files = Files.walk(dir)) {
         files

@@ -16,8 +16,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.DigestOutputStream;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -33,15 +31,35 @@ public final class Publications {
   private Publications() {}
 
   public record Build(
-      Packaged.Build cli, String target, String site, boolean sources, boolean sourceProfile) {}
+      Packaged.Build cli,
+      String target,
+      String site,
+      boolean sources,
+      boolean sourceProfile,
+      String runtimeSha256,
+      List<Reply.Image> images) {}
 
-  public record Snapshot(String id, Build build) {
+  public record Snapshot(String id, Build build, String mode, @Nullable String authoringNote) {
+    Snapshot(String id, Build build) {
+      this(id, build, Publications.mode(build.sources()), note(build));
+    }
+
+    private static @Nullable String note(Build build) {
+      if (!build.sources()) {
+        return "Release output omits authoring locations and style history. Run prepare for source evidence.";
+      }
+      return build.sourceProfile()
+          ? null
+          : "The release classpath omits live image origins. Run prepare without --reuse to rebuild for inspection.";
+    }
+
     public String describe() {
       return "Snapshot "
           + id
-          + (build.sources()
-              ? build.sourceProfile() ? " (inspection)" : " (inspection with release classpath)"
-              : " (release, authoring locations and style history unavailable)");
+          + " ("
+          + mode
+          + ")"
+          + (authoringNote == null ? "" : " " + authoringNote);
     }
   }
 
@@ -76,31 +94,40 @@ public final class Publications {
     return sources ? "inspection" : "release";
   }
 
-  static Reply publish(String target, SiteProject project, Request.Publish request) {
+  static Reply publish(String target, SiteProject project, Request.Publish request, Path work) {
     var root = Path.of("").toAbsolutePath();
     var directory = directory(root, target);
     var sources = request.sources();
-    var build =
-        new Build(
-            Packaged.BUILD,
-            target,
-            project.getClass().getName(),
-            sources,
-            Boolean.getBoolean("tessera.sources"));
     var publication = Publication.compile(project, request);
     var site = publication.site();
     var output = request.output().isEmpty() ? null : root.resolve(request.output()).normalize();
     try {
+      var inputs = ProjectInputs.read(work);
+      var build =
+          new Build(
+              Packaged.BUILD,
+              target,
+              project.getClass().getName(),
+              sources,
+              inputs.sourceProfile(),
+              inputs.fingerprint(),
+              Reply.imageDecisions(Files.readAllLines(work.resolve("images.log"))));
       Files.createDirectories(directory);
       var temporary = Files.createTempFile(directory, "preparing-", ".tmp");
       try {
-        PreviewSnapshot.write(
-            temporary,
-            site,
-            build,
-            sources ? ProjectSources.capture() : Map.of(),
-            publication.reports());
-        var id = mode(sources) + "-" + digest(temporary);
+        var digest = ProjectInputs.sha256();
+        try (var out = new DigestOutputStream(Files.newOutputStream(temporary), digest)) {
+          PreviewSnapshot.write(
+              out,
+              site,
+              build,
+              sources ? ProjectSources.capture(inputs.entries()) : Map.of(),
+              publication.reports());
+        }
+        var id = mode(sources) + "-" + HexFormat.of().formatHex(digest.digest());
+        if (!inputs.unchanged(root)) {
+          return ProjectInputs.changed(root, target, request);
+        }
         var current = Files.createTempFile(directory, "current-", ".tmp");
         try {
           Files.writeString(current, id);
@@ -196,13 +223,9 @@ public final class Publications {
 
   private static String digest(Path file) throws IOException {
     try (var in = Files.newInputStream(file);
-        var out =
-            new DigestOutputStream(
-                OutputStream.nullOutputStream(), MessageDigest.getInstance("SHA-256"))) {
+        var out = new DigestOutputStream(OutputStream.nullOutputStream(), ProjectInputs.sha256())) {
       in.transferTo(out);
       return HexFormat.of().formatHex(out.getMessageDigest().digest());
-    } catch (NoSuchAlgorithmException impossible) {
-      throw new IllegalStateException(impossible);
     }
   }
 

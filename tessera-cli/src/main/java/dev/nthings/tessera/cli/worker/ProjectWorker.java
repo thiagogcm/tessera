@@ -29,11 +29,12 @@ public final class ProjectWorker {
             .findFirst()
             .orElseThrow();
     var request = Packaged.JSON.fromJson(args[2], type.asSubclass(Request.class));
-    var reply = run(args[0], request, args[4]);
+    var reply = run(args[0], request, args[4], Path.of(args[3]).getParent());
     Files.writeString(Path.of(args[3]), Packaged.JSON.toJson(reply));
   }
 
-  private static Reply run(String site, Request request, String target) throws IOException {
+  private static Reply run(String site, Request request, String target, Path work)
+      throws IOException {
     var pom = new Properties();
     try (var input =
         ProjectWorker.class.getResourceAsStream(
@@ -60,7 +61,7 @@ public final class ProjectWorker {
           List.of(Reply.command("version")));
     }
     try {
-      return Session.load(site, request, target);
+      return Session.load(site, request, target, work);
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
       return Reply.fail(4, "site.load", site + " " + failure, List.of());
     }
@@ -71,7 +72,7 @@ public final class ProjectWorker {
   private static final class Session {
     private Session() {}
 
-    static Reply load(String site, Request request, String target)
+    static Reply load(String site, Request request, String target, Path work)
         throws ReflectiveOperationException {
       try {
         if (request instanceof Request.Journey journey) {
@@ -84,7 +85,7 @@ public final class ProjectWorker {
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
         boolean track =
             request.preview() || request instanceof Tree || request instanceof Declarations;
-        return SourceTracking.run(track, () -> inspect(project, request, target));
+        return SourceTracking.run(track, () -> inspect(project, request, target, work));
       } catch (MissingRoute missing) {
         return Reply.fail(
             3,
@@ -114,7 +115,7 @@ public final class ProjectWorker {
 
     private record Route(String path, String title) {}
 
-    private static Reply inspect(SiteProject site, Request request, String target) {
+    private static Reply inspect(SiteProject site, Request request, String target, Path work) {
       return switch (request) {
         case Request.Replay _, Request.Journey _ ->
             throw new IllegalStateException("Replay has no project");
@@ -123,7 +124,7 @@ public final class ProjectWorker {
             PreviewSnapshot.write(
                 Path.of(snapshot.destination()),
                 site.compiler().withSources(snapshot.preview()).compile(site.definition()));
-        case Publish publish -> Publications.publish(target, site, publish);
+        case Publish publish -> Publications.publish(target, site, publish, work);
         case Tree tree -> {
           var result = Inspector.of(site.compiler()).tree(page(site, tree.route()));
           yield Reply.ok(result, result.toText()).withDiagnostics(result.warnings());

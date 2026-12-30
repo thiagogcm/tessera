@@ -141,6 +141,10 @@ Use the same `--project` and `--target` for preparation and replay. The ID ident
 | `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
 | `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
 
+During `build` and `prepare` Tessera runs the project on a private copy of its runtime classpath. The snapshot records `data.snapshot.build.runtimeSha256` for the ordered runtime files and Web Image archives in the project and reactor targets. The `images` field under `build` preserves Maven’s image decisions for replay. It is empty when Maven supplied none, including with `--reuse`. Read `data.snapshot.mode` and `data.snapshot.authoringNote` for source availability and recovery. The fingerprint covers compiled inputs. The snapshot ID covers the resulting publication, including data the project reads or generates itself.
+
+One Tessera command at a time can build a project. Pinned replay stays available during a build. On `project.busy`, retry when the other command finishes. If an external Maven process replaces inputs during publication, `project.inputsChanged` leaves the previous site and snapshot current. Wait for Maven to finish and use the rebuild command in `error.next`. Keep other project inputs such as content directories stable while building.
+
 Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed build or preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
 
 ## Inspect a sequence of interactions

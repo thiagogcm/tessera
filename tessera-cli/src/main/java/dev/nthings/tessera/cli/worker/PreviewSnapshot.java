@@ -18,6 +18,7 @@ import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -53,16 +54,21 @@ public final class PreviewSnapshot {
   private record Resource(String path, String type) {}
 
   static Reply write(Path destination, CompiledSite site) {
-    write(destination, site, null, Map.of(), Map.of());
-    return Reply.text("Snapshot compiled");
+    try (var out = Files.newOutputStream(destination)) {
+      write(out, site, null, Map.of(), Map.of());
+      return Reply.text("Snapshot compiled");
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
   }
 
   static void write(
-      Path destination,
+      OutputStream destination,
       CompiledSite site,
       Publications.@Nullable Build publication,
       Map<String, String> paths,
-      Map<String, StyleReport> reports) {
+      Map<String, StyleReport> reports)
+      throws IOException {
     var resources =
         site.assets().entrySet().stream()
             .map(e -> new Resource(e.getKey(), e.getValue().contentType()))
@@ -77,8 +83,7 @@ public final class PreviewSnapshot {
             site.warnings(),
             publication,
             paths);
-    try (var out =
-        new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(destination)))) {
+    try (var out = new DataOutputStream(new BufferedOutputStream(destination))) {
       write(out, Packaged.JSON.toJson(manifest).getBytes(UTF_8));
       for (var html : site.pages().values()) {
         write(out, html.getBytes(UTF_8));
@@ -96,8 +101,6 @@ public final class PreviewSnapshot {
           buffer.writeTo(out);
         }
       }
-    } catch (IOException failure) {
-      throw new UncheckedIOException(failure);
     }
   }
 

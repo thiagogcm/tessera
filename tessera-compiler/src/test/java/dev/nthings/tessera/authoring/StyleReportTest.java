@@ -7,6 +7,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatThrownBy;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Size;
@@ -32,8 +33,8 @@ class StyleReportTest {
   void measuredSiteAndDeclarationHistoryBelongToTheSameEdition() {
     var editions = java.util.List.of("Morning", "Evening").iterator();
     var snapshot =
-        Compiler.forSite()
-            .inspectSite(
+        Inspector.of(Compiler.forSite())
+            .site(
                 () -> {
                   var edition = editions.next();
                   var headline =
@@ -60,11 +61,12 @@ class StyleReportTest {
   void placementsShareCssButKeepTheirOwnWrites() {
     var compiler = Compiler.forPage();
     var report =
-        compiler.explainStyles(() -> {
-          var first = p("First").fontWeight(400).fontWeight(700);
-          var second = p("Second").fontWeight(700);
-          return PageDocument.of("Page", main(first, second));
-        });
+        Inspector.of(compiler)
+            .styles(() -> {
+              var first = p("First").fontWeight(400).fontWeight(700);
+              var second = p("Second").fontWeight(700);
+              return PageDocument.of("Page", main(first, second));
+            });
     var blocks = report.forProperty("font-weight").blocks();
     assertThat(blocks).hasSize(2);
     var key = blocks.getFirst().key();
@@ -84,8 +86,8 @@ class StyleReportTest {
   @Test
   void filtersRetainTheWriteThatClearedALonghandInAControlRecipe() {
     var report =
-        Compiler.forPage()
-            .explainStyles(() -> {
+        Inspector.of(Compiler.forPage())
+            .styles(() -> {
               var recipe =
                   StyleRecipe.element(Variant.OUTLINE, Size.MD, s -> s.pt(CssLength.px(6)))
                       .size(Size.MD, s -> s.py(CssLength.px(9)));
@@ -114,9 +116,9 @@ class StyleReportTest {
   @Test
   void scopesKeepConditionsAndTrustedRulesAtTheirActualPositions() {
     var report =
-        Compiler.forSite()
-            .withDocumentStyles(s -> s.select("p", p -> p.fontWeight(400)))
-            .explainStyles(() ->
+        Inspector.of(
+                Compiler.forSite().withDocumentStyles(s -> s.select("p", p -> p.fontWeight(400))))
+            .styles(() ->
                 PageDocument.of(
                     "Mail",
                     main(
@@ -151,7 +153,7 @@ class StyleReportTest {
   @Test
   void prebuiltStylesHaveUnknownSourceAndValidationStillRuns() {
     var page = PageDocument.of("Page", main(p("Test").css("font-weight", "500")));
-    var report = Compiler.forPage().explainStyles(() -> page);
+    var report = Inspector.of(Compiler.forPage()).styles(() -> page);
     var write =
         report
             .forProperty("font-weight")
@@ -163,8 +165,8 @@ class StyleReportTest {
             .getFirst();
     assertThat(write.source()).isNull();
     assertThat(write.value()).isEqualTo("500");
-    assertThatThrownBy(
-            () -> Compiler.forPage().explainStyles(() -> PageDocument.of("Bad", main(button()))))
+    assertThatThrownBy(() ->
+            Inspector.of(Compiler.forPage()).styles(() -> PageDocument.of("Bad", main(button()))))
         .isInstanceOf(CompilationException.class)
         .hasMessageContaining("role-name-required");
     assertThat(Compiler.forPage().compile(page).html()).doesNotContain("StyleReportTest.java");
@@ -178,9 +180,8 @@ class StyleReportTest {
             .with(label, Tokens.CONTROL_FONT_SIZE)
             .with(Tokens.FONT_SIZE_SM, CssLength.px(15));
     var report =
-        Compiler.forPage()
-            .withTheme(theme)
-            .explainStyles(
+        Inspector.of(Compiler.forPage().withTheme(theme))
+            .styles(
                 () -> PageDocument.of("Example", main(p("Hello").token(label, CssLength.px(20)))));
     var trace = report.forToken("--label-size");
     assertThat(trace.blocks()).extracting(Block::layer).containsExactly("theme", "utilities");
@@ -200,9 +201,8 @@ class StyleReportTest {
     var b = new DesignToken.Length("second", CssLength.px(2));
     var theme = Theme.defaults().with(a, b).with(b, a);
     var report =
-        Compiler.forPage()
-            .withTheme(theme)
-            .explainStyles(() -> PageDocument.of("Example", main(p("Hello"))));
+        Inspector.of(Compiler.forPage().withTheme(theme))
+            .styles(() -> PageDocument.of("Example", main(p("Hello"))));
     var trace = report.forToken("--first").toText();
     assertThat(trace)
         .containsOnlyOnce("--first: var(--second)")

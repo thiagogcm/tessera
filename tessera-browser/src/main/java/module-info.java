@@ -5,4 +5,5 @@ module dev.nthings.tessera.browser {
   requires static org.graalvm.nativeimage;
 
   exports dev.nthings.tessera.browser;
+  exports dev.nthings.tessera.browser.visualization;
 }

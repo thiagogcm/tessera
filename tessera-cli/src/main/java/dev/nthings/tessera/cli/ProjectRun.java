@@ -1,5 +1,10 @@
 package dev.nthings.tessera.cli;
 
+import com.google.gson.Gson;
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.ProjectWorker;
+import dev.nthings.tessera.cli.worker.Request;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -58,7 +63,8 @@ record ProjectRun(
             config.stringPropertyNames().stream()
                 .filter(k -> k.equals("site") || k.endsWith(".site"))
                 .sorted()
-                .map(k -> routes(root, k.equals("site") ? "" : k.substring(0, k.length() - 5)))
+                .map(
+                    k -> Reply.routes(root, k.equals("site") ? "" : k.substring(0, k.length() - 5)))
                 .toList());
       }
       var site = config.getProperty(prefix + "site", "").strip();
@@ -85,11 +91,10 @@ record ProjectRun(
     }
   }
 
-  Reply invoke(ProjectCommands.Request request) throws InterruptedException {
+  Reply invoke(Request request) throws InterruptedException {
     try {
-      var lib = Catalog.libraries();
-      var browser = lib.resolveSibling("browser");
-      boolean inspect = request instanceof ProjectCommands.Measure;
+      var browser = Catalog.libraries().resolveSibling("browser");
+      boolean inspect = request instanceof Request.Measure;
       if (inspect && !Files.isDirectory(browser)) {
         return Browsers.unavailable();
       }
@@ -116,13 +121,16 @@ record ProjectRun(
               4,
               "project.unbuilt",
               "Run the project command without --reuse to prepare its classes and dependencies.",
-              List.of(routes(root, target)));
+              List.of(Reply.routes(root, target)));
         }
         var dependencies = Files.readString(classpath).strip();
+        // The worker shares its classpath with the project, so it brings no command library.
         String path =
-            lib.resolve("*")
+            Catalog.library(ProjectWorker.class)
                 + File.pathSeparator
-                + (inspect ? browser.resolve("*") + File.pathSeparator : "")
+                + Catalog.library(Gson.class)
+                + File.pathSeparator
+                + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
                 + classes
                 + File.pathSeparator
                 + dependencies;
@@ -136,7 +144,7 @@ record ProjectRun(
                 ProjectWorker.class.getName(),
                 site,
                 request.getClass().getSimpleName(),
-                Catalog.JSON.toJson(request),
+                Packaged.JSON.toJson(request),
                 result.toString(),
                 target);
         var failure = ChildProcess.run(cmd, root, log, 300);
@@ -146,7 +154,7 @@ record ProjectRun(
         if (!Files.isRegularFile(result)) {
           return Reply.fail(4, "project.worker", "Site exited without a result.", List.of());
         }
-        return Catalog.JSON.fromJson(Files.readString(result), Reply.class);
+        return Packaged.JSON.fromJson(Files.readString(result), Reply.class);
       } finally {
         Files.deleteIfExists(work.resolve("build.log"));
         Files.deleteIfExists(work.resolve("reply.json"));
@@ -155,12 +163,6 @@ record ProjectRun(
     } catch (IOException | URISyntaxException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
     }
-  }
-
-  static List<String> routes(Path root, String target) {
-    return target.isEmpty()
-        ? Reply.command("routes", "--project", root.toString())
-        : Reply.command("routes", "--project", root.toString(), "--target", target);
   }
 
   private List<String> maven(boolean sources) {

@@ -22,8 +22,9 @@ import org.jspecify.annotations.Nullable;
 /// Element operations take an [ElementRef] bound in the root's committed tree and resolve it at
 /// call time within the root's host, so application code never holds a native object and cannot
 /// reach an element of another root. Resolving a reference that the committed tree does not bind,
-/// or using a closed root, fails with an `IllegalStateException`; the browser reports an operation
-/// the element does not support, such as showing a `<div>` without `popover` as a popover.
+/// or using a closed root, throws `IllegalStateException`. [#hold] allows an unbound reference and
+/// keeps a gesture's target available for cleanup after replacement or disposal. The browser
+/// reports unsupported operations such as showing a `<div>` without `popover` as a popover.
 ///
 /// Scheduled callbacks and request completions run only while the owner is active, then invalidate
 /// the root, like [BrowserRoot#update(Runnable)]. [#pollVisible] invalidates only on change.
@@ -160,15 +161,52 @@ public final class BrowserServices {
   /// it separate from declarative live styles. The override lasts until cleared or the node is
   /// replaced.
   public void previewNumber(ElementRef element, CustomProperty property, double number) {
+    setPreview(root.resolve(element), property, number);
+  }
+
+  private static void setPreview(JSObject node, CustomProperty property, double number) {
     if (!Double.isFinite(number)) {
       throw new IllegalArgumentException("Preview number must be finite");
     }
-    Dom.setStyleNumber(root.resolve(element), property.toCss(), number);
+    Dom.setStyleNumber(node, property.toCss(), number);
   }
 
   /// Restores the stylesheet default after a gesture completes or is cancelled.
   public void clearPreview(ElementRef element, CustomProperty property) {
     Dom.removeStyleProperty(root.resolve(element), property.toCss());
+  }
+
+  /// Holds the node now bound to `element` for one gesture. Other operations resolve a reference
+  /// when called, so after a keyed replacement they reach the new node or fail. A held element
+  /// always reaches the node that received the preview and the pointer. Empty when the committed
+  /// tree does not bind the reference.
+  public Optional<HeldElement> hold(ElementRef element) {
+    root.requireOpen();
+    return Optional.ofNullable(root.findReference(element)).map(HeldElement::new);
+  }
+
+  /// A node held by a gesture, even after a render replaces it. Drop it when the gesture ends.
+  public static final class HeldElement {
+    private final JSObject node;
+
+    private HeldElement(JSObject node) {
+      this.node = node;
+    }
+
+    /// As [BrowserServices#previewNumber] on this node.
+    public void previewNumber(CustomProperty property, double number) {
+      setPreview(node, property, number);
+    }
+
+    /// As [BrowserServices#clearPreview] on this node.
+    public void clearPreview(CustomProperty property) {
+      Dom.removeStyleProperty(node, property.toCss());
+    }
+
+    /// Releases capture early if this node still owns the pointer.
+    public void releasePointer(int pointerId) {
+      Dom.releasePointer(node, pointerId);
+    }
   }
 
   /// Runs `task` once after the next committed render, when the committed tree contains the

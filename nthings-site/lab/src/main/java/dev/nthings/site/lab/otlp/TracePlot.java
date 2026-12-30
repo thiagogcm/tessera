@@ -11,6 +11,8 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
 import dev.nthings.tessera.browser.*;
+import dev.nthings.tessera.browser.visualization.TimeBrush;
+import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.*;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.visualization.*;

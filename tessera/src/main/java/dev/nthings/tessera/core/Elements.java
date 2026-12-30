@@ -1,6 +1,10 @@
 package dev.nthings.tessera.core;
 
+import dev.nthings.tessera.diagnostic.ContentOrigin;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.PortableNode;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import java.util.function.Supplier;
 
 /// Static factories for portable element trees, usually imported statically. Most [HtmlTag] values
 /// have a zero-arg factory returning a mutable [TagElement], plus overloads accepting child nodes
@@ -783,6 +787,13 @@ public final class Elements {
   /// Creates a text node. Its content is HTML-escaped.
   public static Element text(String content) {
     return new PortablePlacement(new PortableNode.Text(content));
+  }
+
+  /// Builds imported content at its position in the source, for a custom importer. Diagnostics
+  /// report that position for every element and component `build` creates. Get the position from
+  /// [ContentOrigin#at].
+  public static Element at(SourceLocation source, Supplier<? extends IntoElement> build) {
+    return SourceProvenance.with(() -> source, () -> build.get().intoElement());
   }
 
   /// Returns an element that emits no markup.

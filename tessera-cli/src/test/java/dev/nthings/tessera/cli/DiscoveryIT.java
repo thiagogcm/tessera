@@ -7,12 +7,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -52,8 +52,9 @@ class DiscoveryIT {
       try {
         var lines = Files.readAllLines(input);
         var content =
-            MANUAL.at(
-                input.toString(), 2, 1, () -> Elements.h3(Elements.a(lines.get(1), "Install")));
+            Elements.at(
+                MANUAL.at(input.toString(), 2, 1),
+                () -> Elements.h3(Elements.a(lines.get(1), "Install")));
         var page = PageDocument.of("Guide", Elements.main(Elements.h1(lines.getFirst()), content));
         return SiteDefinition.of(SiteRoute.of("/", page));
       } catch (IOException failure) {

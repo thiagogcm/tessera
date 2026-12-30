@@ -14,7 +14,7 @@ Follow the [browser setup](browser-rendering.md#build-and-verify-the-showcase) t
 
 ## Project once
 
-Import the data and scale types from `dev.nthings.tessera.visualization`. They live in the portable module and use no browser classes.
+Import the data and scale types from `dev.nthings.tessera.visualization`. They live in the portable module and use no browser classes. Browser input for these plots lives in `dev.nthings.tessera.browser.visualization`.
 
 ```java
 var tasks = new IntervalSeries<>(List.of(
@@ -443,7 +443,7 @@ The reducer combines values from the same tick. Choose immutable payloads and a 
 
 ### Connect plots and timers
 
-For a browser panel that pulls its data, keep one [LiveSeries](../tessera-browser/src/main/java/dev/nthings/tessera/browser/LiveSeries.java) for the lifetime of the panel. Its source returns an immutable snapshot on the UI thread. Record observations independently, including while the reader inspects an older interval.
+For a browser panel that pulls its data, keep one [LiveSeries](../tessera-browser/src/main/java/dev/nthings/tessera/browser/visualization/LiveSeries.java) for the lifetime of the panel. Its source returns an immutable snapshot on the UI thread. Record observations independently, including while the reader inspects an older interval.
 
 ```java
 // Set up once. Each timestamp unit in this history is one second.

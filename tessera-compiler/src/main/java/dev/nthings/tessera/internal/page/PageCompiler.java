@@ -10,11 +10,6 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.inspect.PageTree;
-import dev.nthings.tessera.inspect.PageTree.Node;
-import dev.nthings.tessera.inspect.PageTree.Raw;
-import dev.nthings.tessera.inspect.PageTree.Tag;
-import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.ViewValidation;
@@ -182,44 +177,6 @@ public final class PageCompiler {
         locate(diagnostic.location(), document, address),
         first == null ? null : locate(first, document, address),
         diagnostic.severity());
-  }
-
-  public static PageTree tree(PageDocument document, WarningPolicy warnings) {
-    var page =
-        prepare(
-            document,
-            null,
-            document.seo().canonicalUrl(),
-            new BundlePublication(OutputMode.inline(), true),
-            warnings);
-    return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()), page.warnings());
-  }
-
-  private static List<Node> convert(List<LinkedNode<String>> nodes) {
-    var converted = new ArrayList<Node>(nodes.size());
-    convert(nodes, converted);
-    return converted;
-  }
-
-  /// Converts `nodes` into `converted`, emitting each group's children in its place.
-  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
-    for (var node : nodes) {
-      switch (node) {
-        case LinkedNode.Group<String> group -> convert(group.children(), converted);
-        case LinkedNode.Text(var content) -> converted.add(new Text(content));
-        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
-        case LinkedNode.Tag<String> tag -> {
-          var location = tag.location();
-          converted.add(
-              new Tag(
-                  tag.tag().tagName(),
-                  location.components(),
-                  location.source(),
-                  tag.attributes(),
-                  convert(tag.children())));
-        }
-      }
-    }
   }
 
   private static void validateMounts(

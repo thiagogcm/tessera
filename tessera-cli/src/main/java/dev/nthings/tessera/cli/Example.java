@@ -6,18 +6,16 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-record Example(String example, String type, String words, String guidance) {
+record Example(String example, String words, String guidance) {
   static final List<Example> TASKS =
       List.of(
           new Example(
               "Brush",
-              "TimeBrush",
               "brush brushing linked selection zoom pan picking svg viewport drag sliders navigation endpoints",
               "Share TimeNavigation between the brush and TimeControls. Use endpoints"
                   + " for two labelled sliders with current readings. See BuildDemo for linked views."),
           new Example(
               "Monitor",
-              "RollingSeries",
               "monitor live dashboard presets preset buckets timecontrols streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
               "Use LiveSeries(step, source) for a rolling display. Give SeriesOverview the"
                   + " same view and a tap preset in buckets. Pass overview::dragging to live.watch"
@@ -29,138 +27,115 @@ record Example(String example, String type, String words, String guidance) {
                   + " Pass view.visible() to TimeHeatmap for counts and a range histogram."),
           new Example(
               "Comparison",
-              "SeriesChart",
               "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",
               "Use regular(step).previous for adjacent periods. SeriesReference aligns equal"
                   + " durations. Use current.align(previous) to reach reports from either period"
                   + " by keyboard and in the table. TimePlot.annotation clips points and spans."),
           new Example(
               "Filters",
-              "FacetMenu",
               "filters facetmenu facet menus dropdowns native options counts alternatives",
               "Keep one FacetMenu per single choice. Bind a labelled select to the current"
                   + " CrossFilter. Pass counts for the whole time window to show alternatives."),
           new Example(
               "Checkouts",
-              "CrossFilter",
               "checkouts crossfilter cross filtering filter filters facet facets service error category latency bucket matching requests",
               "Classify each checkout once per facet. Apply the same CrossFilter to every"
                   + " reported second. Use counts for alternatives under the other facets."),
           new Example(
               "Waterfall",
-              "TimeWindow",
               "waterfall interval timeline visualization chart axis scales ticks",
               "Use stable interval keys and a shared TimeWindow for bars and picking. See"
                   + " WaterfallDemo in tessera-browser-showcase for interactive brushing."),
           new Example(
               "Samples",
-              "TimeSeries",
               "samples accessible table tabular reading row rows",
               "Use a caption and scoped headers. Look up the exact report for each row so a missing report stays distinct from a zero."),
           new Example(
               "Diagnose",
-              "CompilationException",
               "diagnose diagnostic diagnostics validation error",
               "Print Diagnostic.format() for the rule, source location and fix. Build the page"
                   + " inside SourceTracking.run to include Java line numbers."),
           new Example(
               "Listing",
-              "CodeControls",
               "listing copy clipboard wrap codeblock",
               "Use CodeControls for document buttons. Copy uses CodeBlock.source(). Use wrapped()"
                   + " on the block to start with wrapping enabled."),
           new Example(
               "Capture",
-              "TagHost",
               "host capture snapshot wrapping",
               "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
                   + " list and shares the child objects."),
           new Example(
               "Crop",
-              "Image",
               "image photo crop focal",
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
                   + " with multiple parts, see tessera api tabs."),
           new Example(
               "Responsive",
-              "StyleRecipe",
               "responsive breakpoints container recipe presets compose scopeblock style button",
               "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
                   + " document rules with ScopeBlock.andThen."),
           new Example(
               "Rail",
-              "DocLayout",
               "rail sidebar doclayout",
               "Pass a configured TableOfContents to the layout. Its parts stay inside the outline"
                   + " scope."),
           new Example(
               "Trail",
-              "Breadcrumbs",
               "breadcrumb breadcrumbs trail separator",
               "Use decorative content for the separator. The final link is the current page."),
           new Example(
               "Outline",
-              "TableOfContents",
               "outline toc contents collapsible headings parent placement intoelement",
               "Wrap the nearest host with DocumentElement.of. Sections register their links during"
                   + " layout."),
           new Example(
               "Menu",
-              "Drawer",
               "menu drawer modal dialog native command button.onclick",
               "Use the drawer's triggerButton for a native command. Configure it before"
                   + " placement."),
           new Example(
               "Counter",
-              "LiveElement",
               "counter live callback click onclick interaction backend button.onclick",
               "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
                   + " a change."),
           new Example(
               "Metadata",
-              "SearchMetadata",
               "search metadata category keywords fetched indexed authored",
               "Attach the copy from withCategory with SiteRoute.withSearch. Style authored and"
                   + " indexed links independently."),
           new Example(
               "Inspect",
-              "PageTree",
               "inspect explain trace source tree computed cascade",
               "Use PageTree for structure, explainStyles for Java writes and BrowserStyles for"
                   + " computed values. Use the Inspect example to compare them on a local page."),
           new Example(
               "Metric",
-              "ScopedComponent",
               "metric design system defaults overrides variants scopedcomponent builder",
               "Extend ScopedComponent for a fluent builder. Put optional presentation in"
                   + " defaultStyles and apply caller overrides with scopeStyles."),
           new Example(
               "Notice",
-              "ComponentPart",
               "notice custom publish",
               "Declare parts on the component. Apply caller styles after defaults in"
                   + " configureScope."),
           new Example(
               "Tabs",
-              "ContentTabs",
               "tabs tab navigation selected part parts owner",
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
                   + " SELECTED_TAB."),
           new Example(
               "Site",
-              "SiteDefinition",
               "site route routes link links pages navigation multipage",
               "Give each page a route. Compile the site together so the compiler checks local"
                   + " links across pages."),
           new Example(
               "Guide",
-              "SiteProject",
               "guide getting started starter publish theme",
               "Run tessera guide for the two-page example. Copy Guide.java into a Maven project"
                   + " and set site=example.Guide in tessera.properties to build your own site."),
           new Example(
               "Form",
-              "Field",
               "form field select label hint validation invalid",
               "Wrap Select in Field to connect the control, label and hint. Use validation for"
                   + " a server error or error for browser validation."));
@@ -219,6 +194,17 @@ record Example(String example, String type, String words, String guidance) {
   static Optional<Reply> search(String query) {
     var words = query.toLowerCase(Locale.ROOT).strip();
     var tokens = Arrays.asList(words.split("[^a-z0-9.]+"));
+    if (tokens.contains("inspect")) {
+      if (tokens.contains("keyboard") || tokens.contains("focus")) {
+        return Optional.of(Reference.inspect("--press", "Tab"));
+      }
+      if (tokens.contains("layout")) {
+        return Optional.of(Reference.inspect("--selector", "main", "--layout"));
+      }
+      if (tokens.contains("accessibility")) {
+        return Optional.of(Reference.inspect("--accessibility"));
+      }
+    }
     var best = new java.util.ArrayList<Example>();
     long score = 0;
     for (var task : TASKS) {

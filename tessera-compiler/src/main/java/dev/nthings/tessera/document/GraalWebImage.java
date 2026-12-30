@@ -42,7 +42,7 @@ public final class GraalWebImage {
   private GraalWebImage() {}
 
   /// Reads and verifies a complete launcher and image published by
-  /// [dev.nthings.tessera.inspect.WebImageBuild].
+  /// [dev.nthings.tessera.inspect.WebImageBuild]. The archive name before `.twi` is the entry.
   public static WasmBundle read(Path archive) {
     try {
       return ImageArchive.read(archive).bundle();
@@ -54,7 +54,7 @@ public final class GraalWebImage {
   /// Reads the classic `js` launcher and its corresponding `wasm` image. Only the launcher and
   /// binary are imported. Throws IllegalArgumentException for an unsupported launcher layout and
   /// UncheckedIOException if the supplied files cannot be read.
-  public static WasmBundle read(Path launcher, Path image) {
+  public static WasmBundle read(String entry, Path launcher, Path image) {
     try {
       var source = Files.readString(launcher);
       var position = source.indexOf(LOADER);
@@ -72,7 +72,8 @@ public final class GraalWebImage {
           source.substring(0, position)
               + VERIFIED_LOADER
               + source.substring(position + LOADER.length());
-      return new WasmBundle(verified.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(image));
+      return new WasmBundle(
+          entry, verified.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(image));
     } catch (IOException failure) {
       throw new UncheckedIOException(
           "Cannot read GraalVM Web Image " + launcher + " and " + image, failure);

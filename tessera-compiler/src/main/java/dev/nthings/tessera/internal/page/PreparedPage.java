@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
@@ -50,6 +51,8 @@ public record PreparedPage(
     List<PageHeading> headings,
     List<PageScript> scripts,
     List<ScriptModule> workers,
+    List<Bundle> bundles,
+    List<Asset> dependencies,
     List<Asset> bundleAssets,
     @Nullable File bundleBootstrap,
     List<Diagnostic> warnings,

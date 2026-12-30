@@ -15,6 +15,7 @@ import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.ViewValidation;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
+import dev.nthings.tessera.internal.site.OutputPaths;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
@@ -22,7 +23,6 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /// The page phases: [#prepare] lays out and validates, [HtmlWriter#emit] writes HTML. [#compile]
@@ -100,10 +100,11 @@ public final class PageCompiler {
     switch (outputMode) {
       case OutputMode.External external -> {
         resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
-        assets =
-            Stream.concat(resources.assets().stream(), page.bundleAssets().stream())
-                .distinct()
-                .toList();
+        var paths = new OutputPaths(diagnostics);
+        resources.assets().forEach(asset -> paths.file(asset, "Generated file"));
+        page.bundleAssets().forEach(asset -> paths.file(asset, "Generated file"));
+        page.dependencies().forEach(asset -> paths.file(asset, "Activation dependency"));
+        assets = List.copyOf(paths.files().values());
       }
       case OutputMode.Inline() ->
           resources = PageResources.inline(css, page.scripts(), page.workers(), report);
@@ -134,7 +135,7 @@ public final class PageCompiler {
     var head = layout.headNodes();
     var state = pass.expansion.state();
     var links = ViewValidation.checkDocument(body, head, warnings.documentValidator(state));
-    if (pass.bootstrap() != null) {
+    if (pass.mounts.script() != null) {
       validateMounts(body, state, false);
       validateMounts(head, state, true);
     }
@@ -155,8 +156,10 @@ public final class PageCompiler {
         layout.headings(),
         pass.scripts(),
         pass.workers(),
-        pass.bundleAssets(),
-        pass.bootstrap(),
+        pass.mounts.manifest(address == null ? null : address.outputPath().value()),
+        pass.mounts.dependencies(),
+        pass.mounts.generated(),
+        pass.mounts.script(),
         diagnostics,
         sizes);
   }

@@ -36,9 +36,7 @@ final class CheckoutChart {
   private final ElementRef traffic = ElementRef.scoped("checkout-traffic");
   private final ElementRef keys = ElementRef.scoped("checkout-keys");
 
-  private record Pin(long time, String id) {}
-
-  private Optional<Pin> pinned = Optional.empty();
+  private Optional<Sample<Order>> pinned = Optional.empty();
   private Filter filter = Filter.ALL;
   private String chosen = "";
   private String notice = "";
@@ -92,7 +90,7 @@ final class CheckoutChart {
   private void zoom() {
     var range = view.viewport();
     var full = range.domain();
-    long at = pinned.map(Pin::time).filter(full::contains).orElse(full.end());
+    long at = pinned.map(Sample::time).filter(full::contains).orElse(full.end());
     view.navigate(range.window().equals(full) ? range.centered(at, 14) : range.reset());
     cursor.clear();
   }
@@ -100,20 +98,21 @@ final class CheckoutChart {
   private void open(Sample<Aligned<CheckoutHistory>> sample) {
     var pair = sample.value();
     var match = pair.current().or(pair::reference).orElseThrow();
-    open(sample.time(), match.value().slowest());
+    open(sample.time(), new Sample<>(match.time(), match.value().slowest()));
   }
 
-  private void open(long time, Order order) {
+  private void open(long cursorTime, Sample<Order> match) {
+    var order = match.value();
     freeze();
     var trace = station.frozen(order.id());
-    cursor.seek(time);
+    cursor.seek(cursorTime);
     chosen = order.id();
     if (trace == null) {
       notice = "Trace unavailable. This checkout still contributes to the totals.";
       return;
     }
     notice = "";
-    pinned = Optional.of(new Pin(time, order.id()));
+    pinned = Optional.of(match);
     inspect.accept(trace);
   }
 
@@ -143,7 +142,7 @@ final class CheckoutChart {
       plots = new CheckoutPlots(view, filter);
       notice = "";
     }
-    pinned = pinned.filter(p -> p.id().equals(selected));
+    pinned = pinned.filter(p -> p.value().id().equals(selected));
     if (!view.following()) freeze();
     boolean live = wiring != Wiring.INERT;
     var title = row().child(h3("Checkout history"));
@@ -169,7 +168,9 @@ final class CheckoutChart {
                       () ->
                           peak.ifPresent(sample -> {
                             origin = latency;
-                            open(sample.time(), sample.value().slowest());
+                            open(
+                                sample.time(),
+                                new Sample<>(sample.time(), sample.value().slowest()));
                           }))));
     }
     var current = cursor.current(plots.readings);
@@ -229,6 +230,14 @@ final class CheckoutChart {
                       })));
       if (!view.following()) {
         cursor.position(plots.readings).ifPresent(sample -> chart.child(matches(wiring, sample)));
+      }
+      if (pinned.isPresent() && pinned.flatMap(plots::position).isEmpty()) {
+        chart.child(
+            small(
+                    "Pinned checkout at "
+                        + clock(pinned.orElseThrow().time())
+                        + " UTC is outside the displayed results.")
+                .block());
       }
       chart.child(small(notice).role(Role.STATUS).block());
       if (tableOpen) {
@@ -323,9 +332,9 @@ final class CheckoutChart {
               svg.bg(Look.PACKAGE)
                   .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), Look.SIGNAL_LINE)));
               pinned
-                  .filter(p -> plot.window().contains(p.time()))
+                  .flatMap(plots::position)
                   .ifPresent(
-                      p -> svg.child(plot.rule(p.time()).stroke(Look.TRACE).strokeWidth(px(3))));
+                      time -> svg.child(plot.rule(time).stroke(Look.TRACE).strokeWidth(px(3))));
               current.ifPresent(p ->
                   svg.child(plot.rule(p.time()).stroke(Tokens.TEXT_PRIMARY).strokeDashes(4, 3)));
               if (binding == null) return svg;
@@ -341,7 +350,7 @@ final class CheckoutChart {
         select(option("", "All outcomes"), option("error", "Error"), option("success", "Success"));
     var bands = select(option("", "All latencies"));
     for (var band : CheckoutHistory.BANDS.intervals()) {
-      bands.child(option(band.label(), band.label() + " ms"));
+      bands.child(option(Long.toString(band.first()), band.label() + " ms"));
     }
     var reset = choice("Clear filters");
     if (filter.equals(Filter.ALL)) reset.boolAttr("disabled");
@@ -368,8 +377,16 @@ final class CheckoutChart {
                 "Latency",
                 wiring.edit(
                     bands.ariaLabel("Latency"),
-                    filter.band(),
-                    value -> filter(new Filter(filter.service(), filter.outcome(), value)))))
+                    filter.band().map(b -> Long.toString(b.first())).orElse(""),
+                    value ->
+                        filter(
+                            new Filter(
+                                filter.service(),
+                                filter.outcome(),
+                                value.isEmpty()
+                                    ? Optional.empty()
+                                    : Optional.of(
+                                        CheckoutHistory.BANDS.bandOf(Long.parseLong(value))))))))
         .child(wiring.button(reset, () -> filter(Filter.ALL)));
   }
 
@@ -381,13 +398,17 @@ final class CheckoutChart {
   }
 
   private IntoElement matches(Wiring wiring, Sample<Aligned<CheckoutHistory>> sample) {
-    var orders = new ArrayList<Order>();
+    var orders = new ArrayList<Sample<Order>>();
     var options = select().id(picker).ariaLabel("Matching checkout");
     var pair = sample.value();
     pair.current().ifPresent(s -> addMatches(s, "Selected", orders, options));
     pair.reference().ifPresent(s -> addMatches(s, "Previous", orders, options));
-    var order =
-        orders.stream().filter(o -> o.id().equals(chosen)).findFirst().orElse(orders.getFirst());
+    var match =
+        orders.stream()
+            .filter(o -> o.value().id().equals(chosen))
+            .findFirst()
+            .orElse(orders.getFirst());
+    var order = match.value();
     var trace = station.frozen(order.id());
     var open = choice("Open trace");
     if (trace == null) open.boolAttr("disabled");
@@ -411,14 +432,17 @@ final class CheckoutChart {
                 open,
                 () -> {
                   origin = picker;
-                  open(sample.time(), order);
+                  open(sample.time(), match);
                 }));
   }
 
   private void addMatches(
-      Sample<CheckoutHistory> sample, String period, List<Order> orders, TagElement options) {
+      Sample<CheckoutHistory> sample,
+      String period,
+      List<Sample<Order>> orders,
+      TagElement options) {
     for (var order : sample.value().orders()) {
-      orders.add(order);
+      orders.add(new Sample<>(sample.time(), order));
       options.child(
           option(
               order.id(),

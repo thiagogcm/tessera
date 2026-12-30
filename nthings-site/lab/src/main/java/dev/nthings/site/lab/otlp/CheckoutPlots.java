@@ -142,6 +142,21 @@ final class CheckoutPlots {
         + " at least 1 s";
   }
 
+  Optional<Long> position(Sample<CheckoutHistory.Order> pin) {
+    if (contains(data, pin)) return Optional.of(pin.time());
+    return previous
+        .filter(period -> contains(period.source(), pin))
+        .map(period -> period.window().start() + (pin.time() - period.source().window().start()));
+  }
+
+  private static boolean contains(
+      TimeSeries<CheckoutHistory> series, Sample<CheckoutHistory.Order> pin) {
+    return series
+        .at(pin.time())
+        .filter(report -> report.value().orders().contains(pin.value()))
+        .isPresent();
+  }
+
   String describe(Sample<Aligned<CheckoutHistory>> sample) {
     return sample
             .value()

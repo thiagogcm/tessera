@@ -6,6 +6,7 @@ import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.TimeSeries;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -38,13 +39,13 @@ record CheckoutHistory(
     }
   }
 
-  record Filter(String service, String outcome, String band) {
-    static final Filter ALL = new Filter("", "", "");
+  record Filter(String service, String outcome, Optional<Bands.Band> band) {
+    static final Filter ALL = new Filter("", "", Optional.empty());
 
     boolean matches(Order order) {
       return (service.isEmpty() || service.equals(order.service()))
           && (outcome.isEmpty() || outcome.equals(order.failed() ? "error" : "success"))
-          && (band.isEmpty() || band.equals(BANDS.bandOf(order.millis()).label()));
+          && (band.isEmpty() || band.orElseThrow().contains(order.millis()));
     }
 
     TimeSeries<CheckoutHistory> apply(TimeSeries<CheckoutHistory> source) {

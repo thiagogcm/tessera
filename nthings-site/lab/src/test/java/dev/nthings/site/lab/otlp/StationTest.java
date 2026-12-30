@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
+import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -64,12 +66,14 @@ class StationTest {
     assertThat(report.latency().percentile(50).orElseThrow()).isLessThan(1000);
     assertThat(report.latency().percentile(95)).hasValue(journey(slow).duration().toMillis());
     assertThat(report.slowest().id()).isEqualTo(slow);
-    var failures = new CheckoutHistory.Filter("payment", "error", "");
+    var failures = new CheckoutHistory.Filter("payment", "error", Optional.empty());
     var matches = failures.apply(first).samples().getFirst().value();
     assertThat(matches.requests()).isOne();
     assertThat(matches.slowest().id()).isEqualTo(declined);
     assertThat(matches.latency().percentile(95)).hasValue(journey(declined).duration().toMillis());
-    var locks = new CheckoutHistory.Filter("stock", "success", "≥1000");
+    var locks =
+        new CheckoutHistory.Filter(
+            "stock", "success", Optional.of(CheckoutHistory.BANDS.bandOf(1000)));
     assertThat(locks.apply(first).samples().getFirst().value().orders())
         .extracting(CheckoutHistory.Order::id)
         .containsExactly(slow);
@@ -113,7 +117,8 @@ class StationTest {
     var view = station.checkouts(start + 29).regular(1).view();
     view.navigate(view.viewport().brush(start + 15, start + 29));
 
-    var plots = new CheckoutPlots(view, new CheckoutHistory.Filter("payment", "error", ""));
+    var plots =
+        new CheckoutPlots(view, new CheckoutHistory.Filter("payment", "error", Optional.empty()));
     assertThat(plots.peak).isEmpty();
     var reading = plots.readings.at(start + 15).orElseThrow().value();
     assertThat(reading.current()).isEmpty();
@@ -122,6 +127,12 @@ class StationTest {
     assertThat(previous.value().orders())
         .extracting(CheckoutHistory.Order::id)
         .containsExactly(declined);
+    var pin = new Sample<>(previous.time(), previous.value().slowest());
+    assertThat(plots.position(pin)).contains(start + 15);
+    view.navigate(view.viewport().reset());
+    assertThat(new CheckoutPlots(view, plots.filter).position(pin)).contains(start);
+    var later = station.checkouts(start + 60).regular(1).view();
+    assertThat(new CheckoutPlots(later, CheckoutHistory.Filter.ALL).position(pin)).isEmpty();
   }
 
   @Test

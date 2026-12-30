@@ -1,6 +1,6 @@
 # Browser rendering (experimental)
 
-Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When application state changes, a mounted root re-renders and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
+Build the experimental `tessera-browser` module from source with the opt-in `wasm` profile. It compiles portable Tessera components to WebAssembly through GraalVM Web Image and mounts them as live browser roots. When asked to render, a mounted root reads application state and reconciles the native DOM while preserving focus, selection, and uncontrolled form edits.
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
@@ -157,17 +157,65 @@ public final class Editor {
         .child(
             LiveElement.of(input)
                 .bindValue(name)
-                .on(
-                    Events.INPUT,
-                    event -> {
-                      name = event.control().value();
-                      root.invalidate();
-                    }))
+                .onValueChange(value -> name = value))
         .child(LiveElement.of(Button.of("Save")).onClick(root.update(() -> saved = true)))
         .child(Elements.p(saved ? "Saved " + name : "Not saved"));
   }
 }
 ```
+
+## Schedule updates
+
+Changing a Java field alone leaves the current view in place. `root.update(change)` returns a
+`Runnable`. Pass it to `onClick` as above, or call `.run()` to apply the change now. It requests
+a render even if the change throws. After the root closes the action does nothing.
+
+| Where the change happens | When the root renders |
+| --- | --- |
+| Plain `onClick` or `on` handler | Only on request. Wrap the change with `root.update` or call `root.invalidate()` after it. |
+| User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | Automatically. Accept the edit in the bound state or the render restores the old value. |
+| `services.timeout` or `interval` | After the callback. |
+| `services.frame` | After the batch of frame callbacks, before that frame paints. |
+| `services.pollVisible` | Only when the poll returns `true`. |
+| `submit` on a `services.previewFrame()` slot | No render. Keep one slot per gesture. Only its latest pending task runs in a frame. |
+| `services.afterRender` | Scheduling requests a render. The callback runs after the DOM commit and requests no further render. |
+
+A **commit** updates the DOM. A **paint** is when the browser displays it. Use `afterRender`
+to focus a newly created element. If that callback also changes state that the view reads,
+call `root.invalidate()` again. Pending requests coalesce. A request during a render schedules
+another turn. After eight consecutive turns the root yields to paint. After 32 it reports a
+runaway and waits for an outside request.
+
+### Try a pointer preview
+
+Open [the showcase](#preview-and-inspect-the-web-image-showcase) at `/services/` and press
+**Highlight bar**. The click changes the button label and the timer restores it two seconds
+later. Drag **Bar width**. The bar follows your pointer while the percentage waits for release.
+The arrow keys work too.
+
+[WidthDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WidthDemo.java)
+lets the browser own the slider during the drag. Copy event data while the handler runs.
+The queued task uses the sample, never the event.
+
+```java
+// Keep frame = services.previewFrame() across renders.
+slider.onValueChange(value -> {
+  var sample = Integer.parseInt(value);
+  frame.submit(() -> services.previewNumber(bar, WIDTH, sample));
+}).on(Events.CHANGE, event -> {
+  frame.cancel();
+  width = Integer.parseInt(event.control().value());
+  services.afterRender(() -> services.clearPreview(bar, WIDTH));
+});
+```
+
+The bar reads `CssNumber.property(WIDTH)` with a stylesheet default of `CssNumber.of(width)`.
+Clearing the preview after the commit reveals the new default. For a custom drag, cancel the
+slot and clear its override on cancellation too. If a render can replace the target, use
+`services.hold(bar)` at the start. Its optional held element keeps `previewNumber`,
+`clearPreview` and `releasePointer` on the original node.
+
+## Mount details
 
 - `LiveElement.of(host)` captures the host's current attributes, styles, refs and child list. Existing child objects stay shared. Bind refs before wrapping, as with `input.ref()` above. To reflect changing state on the host, create the wrapper inside the render function.
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
@@ -177,29 +225,6 @@ public final class Editor {
 - The first committed render replaces the host's static fallback. A rejected render keeps the fallback and retries on a later invalidation. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.
-
-## Schedule updates
-
-Call `root.invalidate()` after mutating application state. Multiple invalidations before the scheduled task coalesce into one render, and invalidating during a render schedules a later turn instead of recursing.
-
-`root.update(Runnable)` wraps a state mutation and invalidates the root, even when the mutation throws part-way, so whatever it changed still renders. Once `root.close()` runs, the wrapper becomes a no-op so late callbacks never touch a disposed root.
-
-For transient feedback, retain one `var preview = services.previewFrame()` per gesture.
-Copy the coordinates synchronously, then call
-`preview.submit(() -> services.previewNumber(plot, cursor, fraction))`. Only the latest task
-paints each frame. Read the dedicated CSS variable with `CssNumber.property(cursor)` and give
-it a stylesheet default. On release or cancellation call `preview.cancel()` and
-`services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
-Preview tasks share the frame queue and owner lifetime without requesting a render.
-
-If a render can replace the element during the gesture, call `services.hold(plot)` at the start.
-It returns an empty `Optional` if the plot is absent. Use the held element’s `previewNumber`,
-`clearPreview` and `releasePointer` methods throughout the gesture. Cleanup then reaches the
-original node even if a new plot has taken its place.
-
-State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
-
-A view that invalidates its root on every render yields to paint after 8 render turns in one browser task. After 32 consecutive self-invalidating turns the root reports a runaway and stops until something else invalidates it.
 
 ## Handle events
 
@@ -245,7 +270,7 @@ Declare native reset defaults on portable controls with [`initialValue`, `initia
 var enabled =
     LiveElement.of(Elements.input(InputType.CHECKBOX).initialChecked(true))
         .bindChecked(state.enabled)
-        .onCheckedChange(checked -> root.update(() -> state.enabled = checked).run());
+        .onCheckedChange(checked -> state.enabled = checked);
 
 var picks =
     LiveElement.of(
@@ -255,7 +280,7 @@ var picks =
                 .children(
                     Elements.option("en", "English"), Elements.option("pt", "Portuguese")))
         .bindSelectedValues(state.picks)
-        .onSelectedValuesChange(values -> root.update(() -> state.picks = values).run());
+        .onSelectedValuesChange(values -> state.picks = values);
 ```
 
 | Live binding | Supported hosts | Typed change callback |
@@ -276,7 +301,6 @@ stateDiagram-v2
     AppOwned --> BrowserOwned: Render removes live binding (keeps current DOM state)
 ```
 
-- **Controlled reconciliation**: User edits on a bound control always trigger a render. If application state does not accept the edit, the render writes the bound value back to the DOM.
 - **IME composition**: Controlled text writes pause while an input method composes text. When composition ends, the control dispatches one more `input` event, so its `input` handlers and `onValueChange` receive the committed text with `composing()` set to `false`.
 - **Native form reset**: Reset restores the portable insertion defaults, and the next render reapplies any live bindings. Update application state in the form's `reset` handler when reset should clear bound state too.
 
@@ -403,7 +427,7 @@ final class Discard {
 
 `BrowserServices` covers:
 
-- **Scheduling**: `timeout`, `interval`, `frame`, and `afterRender`. Timers invalidate the root after running, and `frame` tasks render before that frame paints; `afterRender` runs once after the next commit without re-invalidating.
+- See [Schedule updates](#schedule-updates) to choose a timer, frame, poll or post-commit callback.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
 - **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.

@@ -114,9 +114,10 @@ record Example(String example, String words, String guidance) {
                   + " placement."),
           new Example(
               "Counter",
-              "counter live callback click onclick interaction backend button.onclick",
-              "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
-                  + " a change."),
+              "counter live callback click onclick interaction backend button.onclick render rendering invalidate update afterrender previewframe",
+              "Pass root.update(change) to onClick to render after a change."
+                  + " See WidthDemo in tessera-browser-showcase for timer, previewFrame and"
+                  + " afterRender examples."),
           new Example(
               "Metadata",
               "search metadata category keywords fetched indexed authored",

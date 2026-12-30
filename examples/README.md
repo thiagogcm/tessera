@@ -14,6 +14,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `tessera examples check metadata` |
 | Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `tessera examples check diagnose` |
 | Publish a dedicated worker with a shared helper                 | [Workers](static/example/Workers.java)   | `tessera examples check workers`  |
+| Send bytes to that worker from a live Java application         | [WorkerClient](live/example/WorkerClient.java) | `tessera examples check workerclient` |
 | Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `tessera examples check inspect --output inspect-example.html`  |
 | Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |
@@ -83,7 +84,7 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 
 `tessera examples check counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
 
-`tessera examples check workers` checks the same worker published externally and inline. For the Java side, see [WorkerDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) and [worker messaging](../docs/browser-rendering.md#compute-in-a-dedicated-worker).
+`tessera examples check workers` checks the same worker published externally and inline. Run `tessera examples check workerclient` to build its live Java client. Both clients send bytes and receive a text total. For a complete application, see [WorkerDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) and [worker messaging](../docs/browser-rendering.md#compute-in-a-dedicated-worker).
 
 `tessera examples check brush` checks the gesture example's portable geometry and live range bindings. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
 

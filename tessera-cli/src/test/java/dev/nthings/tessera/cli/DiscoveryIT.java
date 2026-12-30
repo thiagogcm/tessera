@@ -279,6 +279,76 @@ class DiscoveryIT {
     assertThat(styles.getAsJsonArray("viewports").toString()).contains("37px", "DiscoveryIT.java");
   }
 
+  public static final class Bulletin implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      try {
+        if (Files.exists(Path.of("hold"))) {
+          Files.createFile(Path.of("loading"));
+          while (Files.exists(Path.of("hold"))) {
+            Thread.sleep(20);
+          }
+        }
+        try (var stream = Bulletin.class.getResourceAsStream("/headline.txt")) {
+          var headline = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+          Files.writeString(Path.of("rendered"), headline);
+          return SiteDefinition.of(
+              SiteRoute.of("/", PageDocument.of("News", Elements.main(Elements.h1(headline)))));
+        }
+      } catch (IOException failure) {
+        throw new java.io.UncheckedIOException(failure);
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(interrupted);
+      }
+    }
+  }
+
+  @Test
+  void isolatesRuntimeResourcesAndRejectsOverlappingWritersWithoutBlockingReplay()
+      throws Exception {
+    var target = handbookProject();
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + Bulletin.class.getName());
+    var headline = Files.writeString(target.resolve("classes/headline.txt"), "Morning");
+    var first = run(0, "build", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = first.get("id").getAsString();
+    Files.writeString(headline, "Evening");
+    var hold = Files.createFile(directory.resolve("hold"));
+    try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+      var publication = executor.submit(() -> run(4, "build", "--reuse", "--sizes"));
+      try {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!Files.exists(directory.resolve("loading"))
+            && !publication.isDone()
+            && System.nanoTime() < deadline) {
+          Thread.sleep(20);
+        }
+        assertThat(directory.resolve("loading")).exists();
+        var busy = run(4, "prepare", "--release", "--reuse").getAsJsonObject("error");
+        assertThat(busy.get("code").getAsString()).isEqualTo("project.busy");
+        Files.writeString(headline, "Weekend");
+        assertThat(Publications.preview(directory, "", id).site().pages().firstEntry().getValue())
+            .contains("Morning");
+      } finally {
+        Files.delete(hold);
+      }
+      var error = publication.get().getAsJsonObject("error");
+      assertThat(error.get("code").getAsString()).isEqualTo("project.inputsChanged");
+      assertThat(error.get("message").getAsString()).contains(id, "Maven");
+      assertThat(
+              error.getAsJsonArray("next").get(0).getAsJsonArray().asList().stream()
+                  .map(JsonElement::getAsString))
+          .contains("build", "--sizes", directory.toString())
+          .doesNotContain("--reuse");
+    }
+    assertThat(Files.readString(directory.resolve("rendered"))).isEqualTo("Evening");
+    assertThat(Files.readString(target.resolve("site/index.html"))).contains("Morning");
+    var last = run(0, "build", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
+    assertThat(Files.readString(target.resolve("site/index.html"))).contains("Weekend");
+    assertThat(last.getAsJsonObject("build").get("runtimeSha256"))
+        .isNotEqualTo(first.getAsJsonObject("build").get("runtimeSha256"));
+  }
+
   @Test
   void detectsADamagedReleaseAndOffersPreparationInTheSameMode() throws Exception {
     var target = handbookProject();
@@ -525,8 +595,8 @@ class DiscoveryIT {
     var command = new ArrayList<>(argv);
     var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
     command.set(0, Path.of("target/tessera/bin", name).toAbsolutePath().toString());
-    var stdout = directory.resolve("stdout");
-    var stderr = directory.resolve("stderr");
+    var stdout = Files.createTempFile(directory, "stdout", ".log");
+    var stderr = Files.createTempFile(directory, "stderr", ".log");
     var builder =
         new ProcessBuilder(command)
             .directory(directory.toFile())

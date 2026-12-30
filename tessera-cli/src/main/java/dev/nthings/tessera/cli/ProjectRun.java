@@ -3,15 +3,19 @@ package dev.nthings.tessera.cli;
 import com.google.gson.Gson;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.cli.worker.ProjectInputs;
 import dev.nthings.tessera.cli.worker.ProjectWorker;
 import dev.nthings.tessera.cli.worker.Publications;
 import dev.nthings.tessera.cli.worker.Request;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 
@@ -97,13 +101,38 @@ record ProjectRun(
   }
 
   Reply invoke(Request request) throws InterruptedException {
-    var reply = execute(request);
+    if (request.replay()) {
+      return execute(request);
+    }
+    var reply = exclusive(request);
     if (reply.exit() != 0 && request instanceof Request.Publish publish) {
       return Publications.lastGood(root, target, publish.sources())
           .map(id -> reply.explainFailure("Keeping snapshot " + id + ". "))
           .orElse(reply);
     }
     return reply;
+  }
+
+  private Reply exclusive(Request request) throws InterruptedException {
+    try {
+      var lock = Files.createDirectories(root.resolve("target")).resolve("tessera-project.lock");
+      try (var channel =
+              FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+          var lease = channel.tryLock()) {
+        if (lease != null) {
+          return execute(request);
+        }
+      }
+    } catch (java.nio.channels.OverlappingFileLockException busy) {
+      // Another command in this JVM holds the same project lease.
+    } catch (IOException failure) {
+      return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
+    }
+    return Reply.fail(
+        4,
+        "project.busy",
+        "A Tessera command is building this project. Retry the same command after it finishes.",
+        List.of());
   }
 
   private Reply execute(Request request) throws InterruptedException {
@@ -158,7 +187,17 @@ record ProjectRun(
                 "Run the project command without --reuse to prepare its classes and dependencies.",
                 List.of(Reply.routes(root, target)));
           }
-          var dependencies = Files.readString(classpath).strip();
+          String runtime;
+          if (request instanceof Request.Publish publish) {
+            try {
+              runtime = ProjectInputs.freeze(root, classes, classpath, sources, work);
+            } catch (IOException | java.io.UncheckedIOException unstable) {
+              return ProjectInputs.changed(root, target, publish)
+                  .withImages(Files.readAllLines(images));
+            }
+          } else {
+            runtime = classes + File.pathSeparator + Files.readString(classpath).strip();
+          }
           // The worker shares its classpath with the project, so it brings no command library.
           path =
               Catalog.library(ProjectWorker.class)
@@ -166,9 +205,7 @@ record ProjectRun(
                   + Catalog.library(Gson.class)
                   + File.pathSeparator
                   + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
-                  + classes
-                  + File.pathSeparator
-                  + dependencies;
+                  + runtime;
         }
         var result = work.resolve("reply.json");
         var cmd =
@@ -184,20 +221,28 @@ record ProjectRun(
                 result.toString(),
                 target);
         var failure = ChildProcess.run(cmd, root, log, 300);
-        if (!failure.isEmpty()) {
-          return Reply.fail(4, "project.worker", failure, List.of());
+        var reply =
+            !failure.isEmpty() || !Files.isRegularFile(result)
+                ? Reply.fail(
+                    4,
+                    "project.worker",
+                    failure.isEmpty() ? "Site exited without a result." : failure,
+                    List.of())
+                : Packaged.JSON.fromJson(Files.readString(result), Reply.class);
+        var problem = reply.error();
+        if (problem != null
+            && !problem.code().equals("project.inputsChanged")
+            && request instanceof Request.Publish publish
+            && !ProjectInputs.read(work).unchanged(root)) {
+          reply = ProjectInputs.changed(root, target, publish);
         }
-        if (!Files.isRegularFile(result)) {
-          return Reply.fail(4, "project.worker", "Site exited without a result.", List.of());
-        }
-        return Packaged.JSON
-            .fromJson(Files.readString(result), Reply.class)
-            .withImages(Files.readAllLines(images));
+        return reply.withImages(Files.readAllLines(images));
       } finally {
-        Files.deleteIfExists(work.resolve("images.log"));
-        Files.deleteIfExists(work.resolve("build.log"));
-        Files.deleteIfExists(work.resolve("reply.json"));
-        Files.delete(work);
+        try (var files = Files.walk(work)) {
+          for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
+            Files.deleteIfExists(file);
+          }
+        }
       }
     } catch (IOException | URISyntaxException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));

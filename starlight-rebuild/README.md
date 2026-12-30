@@ -26,6 +26,10 @@ Search uses Tessera’s palette (`Ctrl+K` or `/`). Theme uses a Starlight-style 
 select backed by Tessera’s `data-color-scheme` attribute. Package-manager samples use Tessera
 content tabs. Navigation is full page loads.
 
+## Stylesheets
+
+The splash is a `DocumentScope`. Its hero, feature grid, logo wall, testimonials and responsive rules are compiled with the home route. The shared stylesheet covers the common page shell. Open Getting Started directly to check the docs without warming the home cache. Resizing across the tablet breakpoint should preserve the sidebar and the content outline.
+
 ## Keyboard inspection
 
 Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Open search, move to a result and dismiss the palette. Check that focus returns to the site title.

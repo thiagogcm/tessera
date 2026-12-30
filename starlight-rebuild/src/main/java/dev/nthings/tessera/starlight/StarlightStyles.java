@@ -46,11 +46,6 @@ final class StarlightStyles {
   }
 
   private static void base(ScopeStyle document) {
-    var hero = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
-      case PHONE -> GridTemplate.of("star", "copy");
-      case TABLET, DESKTOP -> GridTemplate.of("copy star")
-          .columns(GridTrack.fr(1.75), GridTrack.fr(1));
-    });
     document
         .root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO).scrollPaddingBlockStart(CssLength.rem(5)))
         .select(
@@ -138,6 +133,81 @@ final class StarlightStyles {
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
         .select(".menu-button, .compact-search, .mobile-toc", s -> s.hidden())
+        .select(
+            ".docs-frame",
+            s -> s.grid().itemsStart().gridColumns(TrackList.equal(1)))
+        .select(
+            ".sidebar",
+            s ->
+                s.bg(Tokens.SURFACE_CANVAS)
+                    .px(CssLength.rem(1))
+                    .py(CssLength.rem(1))
+                    .overflowY(Overflow.AUTO)
+                    .sticky()
+                    .insetBlockStart(CssLength.rem(4))
+                    .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4))))
+        .select(".sidebar-groups, .sidebar ul", s -> s.listStyleNone().p(CssLength.zero()).m(CssLength.zero()))
+        .select(
+            ".sidebar summary",
+            s ->
+                s.fontWeight(600)
+                    .textColor(Tokens.TEXT_PRIMARY)
+                    .py(CssLength.rem(0.35))
+                    .cursor(Cursor.POINTER))
+        .select(
+            ".sidebar a",
+            s ->
+                s.block()
+                    .px(CssLength.rem(0.6))
+                    .py(CssLength.rem(0.125))
+                    .rounded(CssLength.rem(0.35))
+                    .textColor(Tokens.TEXT_MUTED)
+                    .textDecorationNone()
+                    .fontSize(Tokens.FONT_SIZE_SM))
+        .select(
+            ".sidebar a.current",
+            s -> s.bg(Tokens.ACCENT_PRIMARY).textColor(CssColor.white()).fontWeight(600))
+        .select(
+            ".docs-main",
+            s ->
+                s.grid()
+                    .itemsStart()
+                    .gridColumns(TrackList.equal(1))
+                    .minInlineSize(CssLength.zero()))
+        .select(".doc-title", s -> s.typography(DOC_TITLE).textColor(Tokens.TEXT_PRIMARY))
+        .select(".sl-markdown a, .doc-article a", s -> s.textColor(Tokens.ACCENT_TEXT))
+        .select(
+            ".toc-rail",
+            s ->
+                s.sticky()
+                    .p(CssLength.rem(1))
+                    .borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .insetBlockStart(CssLength.rem(4))
+                    .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4)))
+                    .overflowY(Overflow.AUTO)
+                    .fontSize(Tokens.FONT_SIZE_SM))
+        .select(".page-meta", s -> s.flex().justifyBetween().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).mt(CssLength.rem(2)))
+        .select(".site-title img", s -> s.inlineSize(CssLength.rem(10.0625)).blockSize(CssLength.auto()))
+        .select(".wide-search", s -> s.inlineSize(CssLength.rem(22)))
+        .select(".doc-article", s -> s.minInlineSize(CssLength.zero()).p(CssLength.rem(2.25)))
+        .select(".doc-title", s -> s.pb(CssLength.rem(1.5))
+            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
+        .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5))
+            .token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
+        .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
+        .select(".sl-markdown h2, .sl-markdown h3", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
+        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
+        .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
+        .select(".drawer-sidebar", s -> s.p(CssLength.zero()));
+  }
+
+  static void home(ScopeStyle scope) {
+    var hero = ResponsiveGrid.of(WIDTHS, width -> switch (width) {
+      case PHONE -> GridTemplate.of("star", "copy");
+      case TABLET, DESKTOP -> GridTemplate.of("copy star")
+          .columns(GridTrack.fr(1.75), GridTrack.fr(1));
+    });
+    scope
         .select(
             ".hero",
             s ->
@@ -238,111 +308,23 @@ final class StarlightStyles {
                     .gap(CssLength.rem(0.75))
                     .py(CssLength.rem(3)))
         .select(".astro-wordmark", s -> s.inlineSize(CssLength.rem(12)).blockSize(CssLength.auto()))
-        .select(
-            ".docs-frame",
-            s -> s.grid().itemsStart().gridColumns(TrackList.equal(1)))
-        .select(
-            ".sidebar",
-            s ->
-                s.bg(Tokens.SURFACE_CANVAS)
-                    .px(CssLength.rem(1))
-                    .py(CssLength.rem(1))
-                    .overflowY(Overflow.AUTO)
-                    .sticky()
-                    .insetBlockStart(CssLength.rem(4))
-                    .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4))))
-        .select(".sidebar-groups, .sidebar ul", s -> s.listStyleNone().p(CssLength.zero()).m(CssLength.zero()))
-        .select(
-            ".sidebar summary",
-            s ->
-                s.fontWeight(600)
-                    .textColor(Tokens.TEXT_PRIMARY)
-                    .py(CssLength.rem(0.35))
-                    .cursor(Cursor.POINTER))
-        .select(
-            ".sidebar a",
-            s ->
-                s.block()
-                    .px(CssLength.rem(0.6))
-                    .py(CssLength.rem(0.125))
-                    .rounded(CssLength.rem(0.35))
-                    .textColor(Tokens.TEXT_MUTED)
-                    .textDecorationNone()
-                    .fontSize(Tokens.FONT_SIZE_SM))
-        .select(
-            ".sidebar a.current",
-            s -> s.bg(Tokens.ACCENT_PRIMARY).textColor(CssColor.white()).fontWeight(600))
-        .select(
-            ".docs-main",
-            s ->
-                s.grid()
-                    .itemsStart()
-                    .gridColumns(TrackList.equal(1))
-                    .minInlineSize(CssLength.zero()))
-        .select(".doc-title", s -> s.typography(DOC_TITLE).textColor(Tokens.TEXT_PRIMARY))
-        .select(".sl-markdown a, .doc-article a", s -> s.textColor(Tokens.ACCENT_TEXT))
-        .select(
-            ".toc-rail",
-            s ->
-                s.sticky()
-                    .p(CssLength.rem(1))
-                    .borderInlineStart(Border.hairline(Tokens.BORDER_SUBTLE))
-                    .insetBlockStart(CssLength.rem(4))
-                    .maxBlockSize(CssLength.dvh(100).minus(CssLength.rem(4)))
-                    .overflowY(Overflow.AUTO)
-                    .fontSize(Tokens.FONT_SIZE_SM))
-        .select(".page-meta", s -> s.flex().justifyBetween().textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_SM).mt(CssLength.rem(2)))
         .select(".astro-wordmark svg", s -> s.inlineSize(CssLength.rem(12)).blockSize(CssLength.auto()).textColor(Tokens.TEXT_PRIMARY))
-        .select(".site-title img", s -> s.inlineSize(CssLength.rem(10.0625)).blockSize(CssLength.auto()))
-        .select(".wide-search", s -> s.inlineSize(CssLength.rem(22)))
-        .select(".starlight-home", s -> s.gap(CssLength.rem(4)))
+        .root(s -> s.gap(CssLength.rem(4)))
         .select(".hero", s -> s.pb(CssLength.rem(4)))
         .select(".hero-copy", hero.area("copy"))
         .select(".hero-star", hero.area("star"))
         .select(".hero-tagline", s -> s.fontSize(CssLength.rem(1.25)).maxInlineSize(CssLength.rem(34)))
         .select(".hero-actions", s -> s.mt(CssLength.rem(1)))
         .select(".hero-actions svg", s -> s.inlineSize(CssLength.em(1.5)).blockSize(CssLength.em(1.5)))
-        .select(".hero-star", s -> s.blockSize(CssLength.auto()).mx(CssLength.auto()))
-        .select(".doc-article", s -> s.minInlineSize(CssLength.zero()).p(CssLength.rem(2.25)))
-        .select(".doc-title", s -> s.pb(CssLength.rem(1.5))
-            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
-        .select(".sl-markdown", s -> s.mt(CssLength.rem(1.5))
-            .token(Tokens.FONT_SIZE_2XL, CssLength.px(35)))
-        .select(".sl-markdown section", s -> s.mt(CssLength.rem(3)))
-        .select(".sl-markdown h2, .sl-markdown h3", s -> s.textColor(Tokens.TEXT_PRIMARY).lineHeight(1.2))
-        .select(".sl-markdown h3", s -> s.fontSize(CssLength.rem(1.8)))
-        .select(".sl-markdown section > *", s -> s.minInlineSize(CssLength.zero()))
-        .select(".drawer-sidebar", s -> s.p(CssLength.zero()));
-  }
-
-  private static void responsive(ScopeStyle document) {
-    document.on(WIDTHS.atLeast(Width.TABLET), q -> q
+        .select(".hero-star", s -> s.blockSize(CssLength.auto()).mx(CssLength.auto()));
+    scope.on(WIDTHS.atLeast(Width.TABLET), q -> q
         .select(".feature-grid, .testimonial-grid", s -> s.gridColumns(TrackList.equal(2)))
         .select(".feature-grid > :nth-child(even)", s -> s.relative().insetBlockStart(CssLength.rem(5)))
-        .select(".feature-grid", s -> s.pb(CssLength.rem(5)))
-        .select(".docs-frame:has(.sidebar)", s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.flexible())))
-        .select(".docs .wide-search", s -> s.ms(CssLength.rem(8.4))));
-    document.on(WIDTHS.atLeast(Width.DESKTOP), q -> q
-        .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(22.5))))
-        .select(".doc-article", s -> s.styles(Layout.center(CssLength.rem(49.5))).pt(CssLength.rem(2.5))));
-    document.on(WIDTHS.below(Width.DESKTOP), q -> q
-        .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75)))
-        .select(".toc-rail", s -> s.hidden())
-        .select(".mobile-toc", s -> s.block().minBlockSize(CssLength.rem(3)).gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
-            .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(CssLength.rem(.8125))
-            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
-        .select(".mobile-toc:has(details:not([open]))", s -> s.flex().itemsCenter().after(label -> label
-            .content(CssContent.decorative("Overview")).ms(CssLength.rem(.5))
-            .textColor(Tokens.TEXT_PRIMARY)))
-        .select(".doc-article", s -> s.p(CssLength.rem(1))));
-    document.on(WIDTHS.below(Width.TABLET), q -> q
-        .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
-        .select(".site-title img", s -> s.inlineSize(CssLength.rem(8.0625)))
-        .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
-        .select(".compact-search", s -> s.block().ms(CssLength.auto()))
-        .select(".menu-button", s -> s.block())
-        .select(".sl-markdown section", s -> s.mt(CssLength.rem(2.5)))
-        .select(".starlight-home", s -> s.gap(CssLength.rem(1)))
+        .select(".feature-grid", s -> s.pb(CssLength.rem(5))));
+    scope.on(WIDTHS.below(Width.DESKTOP), q -> q
+        .select(".hero-title", s -> s.fontSize(CssLength.rem(2.75))));
+    scope.on(WIDTHS.below(Width.TABLET), q -> q
+        .root(s -> s.gap(CssLength.rem(1)))
         .select(".hero", s -> s.py(CssLength.rem(1.5))
             .gap(CssLength.rem(1)).textAlign(TextAlign.CENTER))
         .select(".hero-star", s -> s.inlineSize(CssLength.rem(15.75)))
@@ -364,7 +346,32 @@ final class StarlightStyles {
         .select(".feature-icon", s -> s.inlineSize(CssLength.rem(1.6875)).blockSize(CssLength.rem(1.6875)).flexShrink(0))
         .select(".feature-title", s -> s.gap(CssLength.rem(1)))
         .select(".feature-card", s -> s.p(CssLength.rem(1)).gap(CssLength.rem(0.5)).fontSize(Tokens.FONT_SIZE_SM))
-        .select(".feature-title", s -> s.fontSize(CssLength.rem(1.25)))
+        .select(".feature-title", s -> s.fontSize(CssLength.rem(1.25))));
+  }
+
+  private static void responsive(ScopeStyle document) {
+    document.on(WIDTHS.atLeast(Width.TABLET), q -> q
+        .select(".docs-frame:has(.sidebar)", s -> s.gridColumns(TrackList.of(CssLength.rem(18.75), GridTrack.flexible())))
+        .select(".docs .wide-search", s -> s.ms(CssLength.rem(8.4))));
+    document.on(WIDTHS.atLeast(Width.DESKTOP), q -> q
+        .select(".docs-main:has(.toc-rail)", s -> s.gridColumns(TrackList.of(GridTrack.flexible(), CssLength.rem(22.5))))
+        .select(".doc-article", s -> s.styles(Layout.center(CssLength.rem(49.5))).pt(CssLength.rem(2.5))));
+    document.on(WIDTHS.below(Width.DESKTOP), q -> q
+        .select(".toc-rail", s -> s.hidden())
+        .select(".mobile-toc", s -> s.block().minBlockSize(CssLength.rem(3)).gridRow(GridPlacement.at(1)).bg(StarlightTheme.nav())
+            .px(CssLength.rem(1)).py(CssLength.rem(0.375)).fontSize(CssLength.rem(.8125))
+            .borderBlockEnd(Border.hairline(StarlightTheme.hexLightDark(0xedeef3, 0x353841))))
+        .select(".mobile-toc:has(details:not([open]))", s -> s.flex().itemsCenter().after(label -> label
+            .content(CssContent.decorative("Overview")).ms(CssLength.rem(.5))
+            .textColor(Tokens.TEXT_PRIMARY)))
+        .select(".doc-article", s -> s.p(CssLength.rem(1))));
+    document.on(WIDTHS.below(Width.TABLET), q -> q
+        .select(".header-bar", s -> s.px(CssLength.rem(1)).minBlockSize(CssLength.rem(3.5)))
+        .select(".site-title img", s -> s.inlineSize(CssLength.rem(8.0625)))
+        .select(".header-right, .wide-search, .docs-frame > .sidebar", s -> s.hidden())
+        .select(".compact-search", s -> s.block().ms(CssLength.auto()))
+        .select(".menu-button", s -> s.block())
+        .select(".sl-markdown section", s -> s.mt(CssLength.rem(2.5)))
         .select(".doc-article", s -> s.pt(CssLength.rem(2.5)))
         .select(".doc-title", s -> s.fontSize(CssLength.px(35)))
         .select(".sl-markdown", s -> s.token(Tokens.FONT_SIZE_2XL, CssLength.px(29)))

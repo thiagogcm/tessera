@@ -19,12 +19,15 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.components.HeroImage;
 import java.util.List;
 
 /// Splash homepage: hero, feature cards, logo wall, testimonials, and Astro footer.
-final class StarlightHome {
+final class StarlightHome implements DocumentScope {
 
   record Avatar(String file, String name, String handle, String href, String... quotes) {}
 
@@ -135,12 +138,15 @@ final class StarlightHome {
               "Give Starlight a try!",
               "I use it for a few of my sites and it’s great."));
 
-  private StarlightHome() {}
+  @Override
+  public void configureScope(ScopeStyle scope) {
+    StarlightStyles.home(scope);
+  }
 
-  static DocumentContent body() {
+  @Override
+  public DocumentElement expand(DocumentContext context) {
     return DocumentElement.of(
             div()
-                .attr("class", "starlight-home")
                 .flex()
                 .flexCol()
                 .px(CssLength.rem(1)),

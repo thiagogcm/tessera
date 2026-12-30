@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.site.NavigationMetadata;
 import dev.nthings.tessera.page.PageDocument;
@@ -34,7 +35,7 @@ public final class StarlightSite implements SiteProject {
                             false,
                             "Starlight 🌟 Build documentation sites with Astro",
                             "Starlight helps you build beautiful, high-performance documentation websites with Astro.",
-                            StarlightHome.body(),
+                            new StarlightHome(),
                             navigation))
                     .withDescription(
                         "Starlight helps you build beautiful, high-performance documentation websites with Astro."))
@@ -92,6 +93,7 @@ public final class StarlightSite implements SiteProject {
   @Override
   public Compiler compiler() {
     return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
         .withTheme(StarlightTheme.theme())
         .withDocumentStyles(StarlightStyles::apply);
   }

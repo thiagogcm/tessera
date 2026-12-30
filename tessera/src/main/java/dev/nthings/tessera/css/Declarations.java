@@ -411,6 +411,20 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       inspection.owner(this);
     }
     writeDeclarations(sink);
+    // Falling back to the initial transition-property (all) keeps an in-flight transition
+    // running. Exclude motion when its media rule goes away. A plain list already does this,
+    // and must survive even when it was written separately or merged from another style.
+    if (!nested.isEmpty()
+        && !declarations.containsKey(CssProperty.TRANSITION_PROPERTY)
+        && !namedProperties.containsKey("transition")) {
+      for (var rule : nested) {
+        if (rule.condition() == Media.MOTION_SAFE
+            && rule.style().declarations.containsKey(CssProperty.TRANSITION_PROPERTY)) {
+          sink.declaration(CssProperty.TRANSITION_PROPERTY.cssName(), "none");
+          break;
+        }
+      }
+    }
     sink.uses(keyframes, themes);
     writeSchemeRules(sink);
     for (var rule : nested) {

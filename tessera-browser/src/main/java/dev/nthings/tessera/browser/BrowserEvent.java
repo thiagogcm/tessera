@@ -5,7 +5,8 @@ package dev.nthings.tessera.browser;
 /// The event is valid only while the handler runs: [#preventDefault()] and propagation calls take
 /// effect immediately, and user-initiated handlers run within browser user activation (for example,
 /// opening a modal dialog). Copy any values you need to retain beyond the callback.
-public sealed interface BrowserEvent permits BasicEvent, MouseEvent, KeyboardEvent, ControlEvent {
+public sealed interface BrowserEvent
+    permits BasicEvent, MouseEvent, KeyboardEvent, ControlEvent, MotionEvent {
 
   /// The native event type name, such as `click`, `input`, or `keydown`.
   String type();

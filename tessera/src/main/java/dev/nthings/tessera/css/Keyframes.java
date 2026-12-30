@@ -102,7 +102,7 @@ public final class Keyframes {
   }
 
   /// The animation name.
-  String name() {
+  public String name() {
     return name;
   }
 

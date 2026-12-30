@@ -44,6 +44,14 @@ public final class HtmlWriter {
     var out = new StringBuilder(4096);
     out.append("<!doctype html>\n<html lang=\"");
     out.append(Encode.forHtmlAttribute(doc.lang().toLanguageTag()));
+    if (!page.schemeOrder().isEmpty()) {
+      var order = page.schemeOrder();
+      var first = order.substring(0, order.indexOf(' '));
+      out.append("\" data-scheme-choices=\"").append(Encode.forHtmlAttribute(order));
+      if (!first.equals("system")) {
+        out.append("\" data-color-scheme=\"").append(Encode.forHtmlAttribute(first));
+      }
+    }
     out.append("\">\n<head>\n<meta charset=\"utf-8\">\n");
     out.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     // rem layouts follow the OS text size, not only the browser's.

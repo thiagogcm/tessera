@@ -1,11 +1,11 @@
 package dev.nthings.tessera.compiler;
 
-import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.document.Documents.fragment;
 import static dev.nthings.tessera.document.Documents.wasmMount;
+import static dev.nthings.tessera.document.Documents.wasmStart;
 import static dev.nthings.tessera.document.WasmActivation.LOAD;
 import static dev.nthings.tessera.document.WasmActivation.PRESS;
 import static dev.nthings.tessera.document.WasmActivation.VISIBLE;
@@ -90,7 +90,7 @@ class PublicationSizesTest {
     var image = new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0};
     var bundle = new WasmBundle(launcher, image);
     var document =
-        PageDocument.of("Play", wasmMount("play", "game", bundle, PRESS, button("Play")));
+        PageDocument.of("Play", wasmMount("play", "game", bundle, PRESS, wasmStart("Play")));
     var compiler = Compiler.forPage();
     var inline = compiler.compileWithSizes(document);
     var external =
@@ -131,7 +131,7 @@ class PublicationSizesTest {
   void reportsTheFirstTriggerForSharedHostsIndependentlyOnEachPage() {
     var bundle =
         new WasmBundle("start();".getBytes(UTF_8), new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0});
-    var open = wasmMount("open", "reader", bundle, PRESS, button("Open"));
+    var open = wasmMount("open", "reader", bundle, PRESS, wasmStart("Open"));
     var preview = wasmMount("preview", "reader", bundle, VISIBLE, p("Preview"));
     var editor = wasmMount("edit", "editor", bundle, p("Edit"));
     var site =

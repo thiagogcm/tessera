@@ -185,4 +185,61 @@ class BrowserServicesIT {
   private static Locator status(Session session) {
     return session.page().getByRole(AriaRole.STATUS);
   }
+
+  @BothEngines
+  @DisplayName(
+      "editing a copied draft retires old clipboard callbacks and the older feedback timer")
+  void newestDraft(Session session) {
+    var page = session.page();
+    page.clock().install();
+    page.addInitScript(
+        """
+        globalThis.writes = [];
+        navigator.clipboard.writeText = () => {
+          const write = Promise.withResolvers();
+          writes.push(write);
+          return write.promise;
+        };
+        """);
+    session.open("/services/");
+    var copy = session.button("Copy draft");
+    var draft = session.field("Draft");
+    copy.click();
+    draft.fill("second");
+    copy.click();
+    page.evaluate("writes[1].resolve()");
+    assertThat(status(session)).hasText("copied");
+    page.evaluate("writes[0].reject('late')");
+    page.clock().fastForward(3000);
+    draft.fill("third");
+    copy.click();
+    page.evaluate("writes[2].resolve()");
+    assertThat(status(session)).hasText("copied");
+    page.clock().fastForward(1500);
+    assertThat(status(session)).hasText("copied");
+    page.clock().fastForward(3000);
+    assertThat(status(session)).hasText("idle");
+    copy.click();
+    draft.fill("fourth");
+    page.evaluate("writes[3].resolve()");
+    assertThat(status(session)).hasText("editing");
+  }
+
+  @BothEngines
+  @DisplayName("a later request aborts the unfinished one while the panel stays mounted")
+  void replacesRequest(Session session) {
+    var page = session.open("/services/");
+    var delayed = new java.util.ArrayList<com.microsoft.playwright.Route>();
+    var failed = new java.util.ArrayList<String>();
+    page.route("**/greeting.txt", delayed::add);
+    page.onRequestFailed(request -> failed.add(request.url()));
+    session.button("Load greeting").click();
+    page.waitForCondition(() -> !delayed.isEmpty());
+    session.button("Load bytes").click();
+    assertThat(status(session)).hasText("Loaded 20000 bytes, CRC-32 efddd36d");
+    page.unrouteAll();
+    delayed.forEach(com.microsoft.playwright.Route::resume);
+    page.waitForCondition(() -> failed.stream().anyMatch(url -> url.endsWith("greeting.txt")));
+    assertThat(status(session)).hasText("Loaded 20000 bytes, CRC-32 efddd36d");
+  }
 }

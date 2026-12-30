@@ -97,8 +97,7 @@ class StorageIT {
   @DisplayName("opaque origins report denied access and let the reader edit in memory")
   void denied(Session session) {
     var build = session.fixture().build();
-    var image =
-        GraalWebImage.read(build.resolve("tessera-demo.js"), build.resolve("tessera-demo.js.wasm"));
+    var image = GraalWebImage.read(build.resolve("tessera-demo.twi"));
     var panel = Documents.wasmMount("lifetime", "lifetime", image, Elements.p("Loading."));
     session.openSandboxed(
         Compiler.forPage()

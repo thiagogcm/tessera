@@ -121,7 +121,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 
 ### Widgets, mounts, and sites
 
-See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`invalid-worker-module`](rules.md#invalid-worker-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
+See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`wasm-activation`](rules.md#wasm-activation), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`invalid-worker-module`](rules.md#invalid-worker-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
 
 ### Theme contrast
 
@@ -245,6 +245,10 @@ The surviving `padding-block: 9px` **cleared** the earlier `padding-block-start:
 Build the page inside the supplier. Inspection tracks calls for the duration of that build and captures the final declarations of prebuilt styles without inventing missing source lines. It does not run style callbacks again. Normal compilation and `SourceTracking.run` alone keep no declaration history.
 
 For rules that survive in different selectors or conditions, compare the paths in emission order. Within Tessera's layers, later layers win for matching normal declarations on the same element. Within a layer, check selector specificity and scope proximity before source order. Use the browser to check active queries, inherited values, animation and external CSS. Trusted stylesheet fragments appear verbatim in the full report and are omitted by property and override filters.
+
+### Trace a whole publication
+
+Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `site(project::definition, "/forms")` to keep the remaining routes parallel.
 
 ### Follow a theme token
 

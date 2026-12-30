@@ -76,6 +76,12 @@ public final class ProjectWorker {
     static Reply load(String site, Request request, String target)
         throws ReflectiveOperationException {
       try {
+        if (request instanceof Request.Journey journey) {
+          return BrowserJourney.run(target, journey);
+        }
+        if (request instanceof Request.Replay replay) {
+          return Publications.inspect(target, replay);
+        }
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
         boolean track =
@@ -112,6 +118,9 @@ public final class ProjectWorker {
 
     private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
+        case Request.Replay _, Request.Journey _ ->
+            throw new IllegalStateException("Replay has no project");
+        case Request.Prepare prepare -> Publications.prepare(target, site, prepare.sources());
         case Request.ListRoutes routes -> routes(site);
         case Request.Snapshot snapshot ->
             PreviewSnapshot.write(
@@ -128,7 +137,11 @@ public final class ProjectWorker {
                   .site(site::definition, measure.route())
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
-                  measure, snapshot.documentUri(), snapshot.site(), snapshot.styles(), target)
+                  measure,
+                  snapshot.documentUri(),
+                  snapshot.site(),
+                  snapshot.styles(),
+                  BrowserInspection.Input.project(target))
               .withDiagnostics(snapshot.site().warnings());
         }
         case Declarations styles -> styles(site, styles);

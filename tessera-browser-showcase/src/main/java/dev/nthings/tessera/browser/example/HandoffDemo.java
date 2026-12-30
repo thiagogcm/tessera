@@ -2,11 +2,12 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.LiveContent;
-import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Tokens;
@@ -19,40 +20,31 @@ import java.util.List;
 /// the fallback keeps their place when the live view replaces it. The note field is left to the
 /// browser and keeps what the reader typed; the bookmark field is bound to application state, which
 /// it shows instead.
-public final class HandoffDemo {
+final class HandoffDemo implements SharedView {
   private static final int CHAPTERS = 8;
   private static final String FIRST_BOOKMARK = "Chapter 1";
 
   private String bookmark = FIRST_BOOKMARK;
 
-  private HandoffDemo() {}
-
   static BrowserRoot mount(String host) {
-    var demo = new HandoffDemo();
-    return BrowserRoot.mount(host, _ -> demo.view());
+    return BrowserRoot.mount(host, new HandoffDemo().live());
   }
 
-  private LiveContent view() {
-    var chapters = chapters().stream().map(LiveContent::of).toList();
-    return LiveElement.of(Elements.article())
-        .children(
-            LiveContent.of(note()),
-            LiveElement.of(bookmark()).bindValue(bookmark).onValueChange(value -> bookmark = value),
-            LiveContent.of(
-                Elements.aside()
-                    .ariaLabel("Reading tools")
-                    .blockSize(CssLength.px(320))
-                    .p(Tokens.SPACE_4)
-                    .text("Reading tools")))
-        .children(chapters);
-  }
-
-  /// The article as the page publishes it before the live view mounts.
-  public static TagElement fallback() {
+  @Override
+  public IntoElement render(Controls controls) {
     return Elements.article()
         .child(note())
-        .child(bookmark().initialValue(FIRST_BOOKMARK))
-        .child(Elements.p().text("Loading the reading tools."))
+        .child(controls.input(bookmark(), bookmark, value -> bookmark = value))
+        .child(
+            controls.bind(
+                () -> Elements.p("Loading the reading tools."),
+                _ ->
+                    LiveContent.of(
+                        Elements.aside()
+                            .ariaLabel("Reading tools")
+                            .blockSize(CssLength.px(320))
+                            .p(Tokens.SPACE_4)
+                            .text("Reading tools"))))
         .children(chapters());
   }
 

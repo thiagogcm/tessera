@@ -4,11 +4,13 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.option;
 import static dev.nthings.tessera.core.Elements.select;
 
+import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import java.util.List;
 
 /// Native scheme picker for a static page. Shares the saved preference, first-paint restoration and
 /// cross-tab updates with [ColorSchemeToggle]. The browser supplies the default appearance. Use
@@ -23,6 +25,13 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
   private String light = "Light";
   private String dark = "Dark";
   private boolean animated;
+  private List<Choice> order = List.of(Choice.values());
+
+  /// Available choices in display order, starting with the default for this page.
+  public ColorSchemeSelect choices(Choice... choices) {
+    order = Choice.order(choices);
+    return this;
+  }
 
   private ColorSchemeSelect(String label) {
     super(ColorSchemeSelect::styles);
@@ -63,16 +72,19 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   @Override
   TagElement expand(ViewContext context) {
-    var root =
-        div()
-            .onlyIf(animated, el -> el.attr("data-animated", ""))
-            .child(
-                select()
-                    .ariaLabel(label)
-                    // Going back must not restore an option older than the saved choice.
-                    .attr("autocomplete", "off")
-                    .children(
-                        option("system", system), option("light", light), option("dark", dark)));
+    Choice.register(context, order);
+    var picker = select().ariaLabel(label).attr("autocomplete", "off");
+    for (var choice : order) {
+      picker.child(
+          option(
+              choice.value(),
+              switch (choice) {
+                case SYSTEM -> system;
+                case LIGHT -> light;
+                case DARK -> dark;
+              }));
+    }
+    var root = div().onlyIf(animated, el -> el.attr("data-animated", "")).child(picker);
     AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
     return root;
   }

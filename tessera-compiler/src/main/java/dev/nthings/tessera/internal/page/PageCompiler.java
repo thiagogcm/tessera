@@ -91,22 +91,20 @@ public final class PageCompiler {
     var css = page.styles().render(theme);
     checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
+    DiagnosticSink report =
+        (location, rule, message, fix) ->
+            diagnostics.add(Diagnostic.error(rule, message, fix, page.locate(location), null));
     PageResources resources;
     switch (outputMode) {
       case OutputMode.External external -> {
-        resources = PageResources.external(css, external, page.scripts());
+        resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
         assets =
             Stream.concat(resources.assets().stream(), page.bundleAssets().stream())
                 .distinct()
                 .toList();
       }
       case OutputMode.Inline() ->
-          resources =
-              PageResources.inline(
-                  css,
-                  page.scripts(),
-                  (location, rule, message, fix) ->
-                      diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
+          resources = PageResources.inline(css, page.scripts(), page.workers(), report);
     }
     WarningPolicy.requireNoErrors(diagnostics);
     return new CompiledPage(
@@ -151,6 +149,7 @@ public final class PageCompiler {
         state.transitions(),
         layout.headings(),
         pass.scripts(),
+        pass.workers(),
         pass.bundleAssets(),
         pass.bootstrap(),
         diagnostics);

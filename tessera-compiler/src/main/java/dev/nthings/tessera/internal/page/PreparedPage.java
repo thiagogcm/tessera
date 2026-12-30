@@ -7,6 +7,7 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.resource.BundlePublication;
@@ -30,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 ///   and transition key; [#locate(Location)] adds the page to one of them
 /// - `headings`: navigation headings, in registration order
 /// - `scripts`: page scripts, in contribution order
+/// - `workers`: dedicated module entries declared on this page
 /// - `bundleAssets`: the files of the page's Wasm bundles, `bundleBootstrap` included
 /// - `bundleBootstrap`: the module that starts the page's Wasm mounts, or null without any
 public record PreparedPage(
@@ -44,6 +46,7 @@ public record PreparedPage(
     Map<TransitionKey, Location> transitionLocations,
     List<PageHeading> headings,
     List<PageScript> scripts,
+    List<ScriptModule> workers,
     List<Asset> bundleAssets,
     @Nullable File bundleBootstrap,
     List<Diagnostic> warnings) {
@@ -60,11 +63,13 @@ public record PreparedPage(
     var policy =
         switch (mode) {
           case OutputMode.Inline() ->
-              bundleBootstrap == null && scripts.isEmpty() ? null : BundlePublication.INLINE_CSP;
+              bundleBootstrap == null && scripts.isEmpty() && workers.isEmpty()
+                  ? null
+                  : BundlePublication.INLINE_CSP;
           case OutputMode.External _ ->
               bundleBootstrap == null
                   ? null
-                  : BundlePublication.policy(resources.importMap(scripts));
+                  : BundlePublication.policy(resources.importMap(scripts, workers));
         };
     return policy == null ? Map.of() : Map.of("Content-Security-Policy", policy);
   }

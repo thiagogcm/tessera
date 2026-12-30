@@ -220,7 +220,7 @@ Move each mount to an independent body container outside other mounts.
 
 ## script-module-conflict
 
-Page scripts of one page import two different `ScriptModule` sources under one name
+A page imports two different modules under one name or declares conflicting workers
 
 Share one module definition or give different sources separate names.
 
@@ -229,6 +229,12 @@ Share one module definition or give different sources separate names.
 Inline publication cannot resolve an import, a file URL or a use of `import.meta` in a vendored module
 
 Follow the reported path from the entry. Supply missing files inside the module and use literal imports or file URLs. A script loaded by URL needs a self-contained build or external publication with all its dependencies.
+
+## invalid-worker-module
+
+A declared module worker has an unresolved dependency or an unsupported import
+
+Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. A worker has no page import map.
 
 ## page-script-conflict
 

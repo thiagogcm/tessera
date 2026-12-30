@@ -8,8 +8,10 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.WarningPolicy;
@@ -87,11 +89,23 @@ public final class SiteCompiler {
         documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
+    var workers = new LinkedHashSet<ScriptModule>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
       behaviors.addAll(page.prepared().scripts());
+      workers.addAll(page.prepared().workers());
     }
-    var resources = resources(pages, sharedStyles, theme, site.fonts(), output, behaviors);
+    var resources =
+        resources(
+            pages,
+            sharedStyles,
+            theme,
+            site.fonts(),
+            output,
+            behaviors,
+            workers,
+            (location, rule, message, fix) ->
+                diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
     // A page with a bundle has a policy that allows no inline rules, so a header names them.
     var speculationRules = SpeculationRules.of(site);
     var externalRules =
@@ -186,14 +200,17 @@ public final class SiteCompiler {
       Theme theme,
       List<FontFace> fonts,
       OutputMode.External output,
-      Collection<PageScript> scripts) {
+      Collection<PageScript> scripts,
+      Collection<ScriptModule> workers,
+      DiagnosticSink report) {
     var faces = FontRules.css(fonts);
     if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
-      var common = PageResources.external(faces + styles.render(theme), output, scripts);
+      var common =
+          PageResources.external(faces + styles.render(theme), output, scripts, workers, report);
       return new SiteResources(common, Map.of(), common.assets());
     }
     var split = styles.split(theme, pages.stream().map(p -> p.prepared().styles()).toList());
-    var common = PageResources.external(faces + split.shared(), output, scripts);
+    var common = PageResources.external(faces + split.shared(), output, scripts, workers, report);
     var assets = new ArrayList<>(common.assets());
     var routes = new LinkedHashMap<String, PageResources>();
     var variants = new LinkedHashMap<String, PageResources>();

@@ -58,6 +58,7 @@ final class DocumentPass {
   private final Map<ElementRef, Contribution<OutlineHeading>> headings = new LinkedHashMap<>();
   private final Set<StateKey<?>> endSectionOwners = new HashSet<>();
   private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
+  private final Map<String, ScriptModule> workers = new LinkedHashMap<>();
   private final Map<String, ScriptModule> modules = new HashMap<>();
   private final Map<OutputPath, Asset> bundleAssets = new LinkedHashMap<>();
   private @Nullable File bootstrap;
@@ -184,6 +185,23 @@ final class DocumentPass {
     if (endSectionOwners.add(owner)) {
       endSections.add(new Contribution<>(section, placedBy));
     }
+  }
+
+  void contributeWorker(ScriptModule worker, Location placedBy) {
+    var known = workers.putIfAbsent(worker.name(), worker);
+    if (known != null && !known.equals(worker)) {
+      expansion
+          .state()
+          .report(
+              placedBy,
+              "script-module-conflict",
+              "Two dedicated workers on this page use the name " + worker.name(),
+              "Share a single definition or give each worker its own name.");
+    }
+  }
+
+  List<ScriptModule> workers() {
+    return List.copyOf(workers.values());
   }
 
   void contributeScript(PageScript script, Location placedBy) {

@@ -178,9 +178,9 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
             .put(CssProperty.BORDER_RADIUS, Tokens.RADIUS_SM));
   }
 
-  /// A solid underline in the accent token, as `underline(UnderlineStyle.SOLID, <accent>)`.
+  /// A solid underline that follows the element's text color as it changes.
   default SELF underline() {
-    return underline(UnderlineStyle.SOLID, Tokens.ACCENT_PRIMARY);
+    return underline(UnderlineStyle.SOLID, CssColor.currentColor());
   }
 
   /// Underlines in `color` with `lineStyle`, `0.1em` thick, offset `0.18em` from the baseline, with

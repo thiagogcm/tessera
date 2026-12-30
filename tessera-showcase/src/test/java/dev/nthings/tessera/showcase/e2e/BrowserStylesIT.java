@@ -1,12 +1,17 @@
 package dev.nthings.tessera.showcase.e2e;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.ColorScheme;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Typography;
+import dev.nthings.tessera.css.UnderlineStyle;
 import dev.nthings.tessera.css.WritingMode;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
@@ -61,6 +66,30 @@ class BrowserStylesIT {
     var height = report(page, "p:last-child", "line-height");
     assertThat(height.nodes().getFirst().matches().getFirst().value()).isEqualTo("1.5");
     assertThat(report(page, "p:last-child span", "line-height").computed()).isEqualTo("18px");
+  }
+
+  @BrowserTest
+  @DisplayName("a link underline tracks text color on theme and keyboard focus changes")
+  void linkUnderline(Session session) {
+    var page = session.colorScheme(ColorScheme.LIGHT).page();
+    var ink = CssColor.lightDark(CssColor.srgb(0x942440), CssColor.srgb(0xffcbda));
+    var body =
+        Elements.main(
+            Elements.a("/guide/", "Read the guide")
+                .textColor(ink)
+                .underline()
+                .on(State.FOCUS_VISIBLE, s -> s.textColor(CssColor.srgb(0x80e0e0))),
+            Elements.a("/news/", "News")
+                .textColor(ink)
+                .underline(UnderlineStyle.SOLID, CssColor.srgb(0x4499cc)));
+    page.setContent(Compiler.forPage().compile(PageDocument.of("Links", body)).html());
+    var links = page.locator("a");
+    assertThat(links.first()).hasCSS("text-decoration-color", "rgb(148, 36, 64)");
+    session.colorScheme(ColorScheme.DARK);
+    assertThat(links.first()).hasCSS("text-decoration-color", "rgb(255, 203, 218)");
+    page.keyboard().press("Tab");
+    assertThat(links.first()).hasCSS("text-decoration-color", "rgb(128, 224, 224)");
+    assertThat(links.last()).hasCSS("text-decoration-color", "rgb(68, 153, 204)");
   }
 
   @BrowserTest

@@ -65,9 +65,13 @@ record LatencyInput(String text, byte[] sample, TagElement preview) {
               .live(style -> style.blockSize(pct(100.0 * count / peak))));
     }
     var axis = div(small("0 ms"), small("128"), small("255 ms")).flex().justifyBetween();
-    var median = times.percentile(50).orElseThrow();
+    // Nearest-rank p50 gives the lower middle reading. For an odd count both ranks coincide.
+    int count = Math.toIntExact(times.size());
+    long lower = times.percentile(50).orElseThrow();
+    long upper = times.quantile(count / 2 + 1, count).orElseThrow();
+    double median = (lower + upper) / 2.0;
     return div(
-            small(times.size() + " readings · Median " + median + " ms").fontWeight(600),
+            small(count + " readings · Median " + median + " ms").fontWeight(600),
             bars.ariaLabel("Response time histogram. " + readings),
             axis.textColor(Tokens.TEXT_MUTED))
         .grid()

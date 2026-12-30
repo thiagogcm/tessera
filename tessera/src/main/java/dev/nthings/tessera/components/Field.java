@@ -128,8 +128,9 @@ public final class Field extends BuiltinScope<Field> {
   }
 
   private static void styles(ScopeStyle scope) {
-    var invalid = ":scope:has(" + State.selector(State.USER_INVALID) + ") ";
-    var valid = ":scope:has(" + State.selector(State.USER_VALID) + ") ";
+    // Match this field’s own control. Descendant matches can bleed across repeated scopes.
+    var invalid = ":scope:has(> " + State.selector(State.USER_INVALID) + ") ";
+    var valid = ":scope:has(> " + State.selector(State.USER_VALID) + ") ";
     scope
         .root(s -> s.flex().flexCol().gap(Tokens.SPACE_1))
         .select(LABEL.selector(), s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))

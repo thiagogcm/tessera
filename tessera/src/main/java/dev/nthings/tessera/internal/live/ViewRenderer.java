@@ -6,7 +6,10 @@ import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.ImageCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
@@ -18,6 +21,7 @@ import dev.nthings.tessera.internal.engine.ViewValidation;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Renders one turn of a live root. The caller owns the type of its bindings and effect payloads.
 public final class ViewRenderer {
@@ -75,6 +79,12 @@ public final class ViewRenderer {
 
     ViewNode<M> expandRoot(Function<C, Placement<C, M>> content) {
       return expandWith("Expand", content, root);
+    }
+
+    @Override
+    protected @Nullable SourceAttributes sources(
+        Map<String, String> attributes, @Nullable SourceLocation source) {
+      return ImageCapture.enabled() ? new SourceAttributes(attributes, source) : null;
     }
 
     @Override

@@ -116,14 +116,17 @@ public final class StyleSheet {
   /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
   /// too, and `themes` receives each theme it sets, for the backend to check.
   public @Nullable String registerElement(
-      Declarations style, Location owner, Consumer<Theme> themes, Map<String, String> attrs) {
+      Declarations style,
+      Location owner,
+      Consumer<Theme> themes,
+      @Nullable SourceAttributes sources) {
     var body = CssAccess.get().element(style, uses(themes));
     if (body == null) {
       return null;
     }
     var className = "u-" + body.hash();
-    if (!body.rules().isEmpty()) {
-      SourceAttributes.declarations(attrs, className, body.rules());
+    if (sources != null && !body.rules().isEmpty()) {
+      sources.declarations(className, body.rules());
     }
     if (!ImageCapture.enabled()) {
       observe(UTILITIES, className, owner, body);

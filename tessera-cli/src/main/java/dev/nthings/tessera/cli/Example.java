@@ -90,7 +90,7 @@ record Example(String example, String words, String guidance) {
                   + " with multiple parts, see tessera api tabs."),
           new Example(
               "Preferences",
-              "preferences preference media query matchmedia motion reduced forced colors scheme dark",
+              "preferences preference media @media matchmedia motion reduced forced colors scheme dark",
               "Read matchesMedia on mount, then use onMediaChange for later changes."
                   + " Use Media.MOTION_SAFE in Java and CSS. Keep the system color preference"
                   + " separate from an explicit theme."),
@@ -222,7 +222,8 @@ record Example(String example, String words, String guidance) {
 
   static Optional<Reply> search(String query) {
     var words = query.toLowerCase(Locale.ROOT).strip();
-    var tokens = Arrays.asList(words.split("[^a-z0-9.]+"));
+    // Match CSS at-rules explicitly. A literal @counter must not select the counter example.
+    var tokens = Arrays.asList(words.split("[^a-z0-9.@]+"));
     if (tokens.contains("inspect")) {
       if (tokens.contains("keyboard") || tokens.contains("focus")) {
         return Optional.of(Reference.inspect("--press", "Tab"));

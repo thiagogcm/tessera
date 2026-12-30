@@ -15,9 +15,9 @@ import dev.nthings.site.examples.Mark;
 import dev.nthings.site.lab.search.Related;
 import dev.nthings.site.ui.Actions;
 import dev.nthings.site.ui.Article;
-import dev.nthings.site.ui.Board;
 import dev.nthings.site.ui.Code;
 import dev.nthings.site.ui.Facts;
+import dev.nthings.site.ui.Home;
 import dev.nthings.site.ui.Listing;
 import dev.nthings.site.ui.Loop;
 import dev.nthings.site.ui.Nearby;
@@ -37,7 +37,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.Fence;
 import dev.nthings.tessera.markdown.Markdown;
@@ -58,9 +57,8 @@ final class Pages {
   /// The route of the search page.
   static final String SEARCH = "/search";
 
-  private static final ElementRef BENCH = ElementRef.page("bench");
-
-  private static final String TAGLINE = "Experiments, thoughts, and anything in between.";
+  private static final String TAGLINE =
+      "Thiago Moura’s open-source Java projects, interactive labs and writing.";
 
   /// Where a library can be tried, under the page of its project.
   private record Bench(String about, Trial trial) {}
@@ -69,23 +67,13 @@ final class Pages {
   private static final String DEMO = "demo/";
 
   private static final String GATEWAY =
-      "A gateway stands between services and the backend for their telemetry. This one is the real"
-          + " otlp4j with its queues, timers and threads, compiled from Java to WebAssembly. Send it"
-          + " traces, change what it keeps, and take its backend away: it holds on to what it"
-          + " accepted until the backend is there again.";
+      "Send checkout traces through otlp4j. Change the sampling rules, take the backend offline and watch the queue recover. The gateway runs locally in WebAssembly.";
   private static final String TRIAL =
-      "A Confluence page is a tree of nodes. For the one you pick, the bench shows the Markdown"
-          + " adf4j writes, the Java that builds it and its JSON. The library itself runs in the"
-          + " page, compiled from Java to WebAssembly.";
-
+      "Choose a sample or open a public Confluence page. Select any part to see its JSON, the Java that builds it and the Markdown adf4j writes.";
   private static final String SEARCH_TITLE = "Search with Lucene";
   private static final String LUCENE =
-      "Apache Lucene is the library inside Elasticsearch, OpenSearch and Solr. Here it searches this"
-          + " site in the page, compiled from Java to WebAssembly. It finds words with other endings,"
-          + " with a typing mistake or inside a Java name, and each result shows how many points"
-          + " every word gave it.";
+      "Search this site with Apache Lucene running in your browser. Try a typo or a Java class name, then inspect the score for each match.";
 
-  /// The project page about this site itself.
   private static final String WEBSITE = "website";
 
   /// The post that a small ecosystem goes with.
@@ -124,7 +112,7 @@ final class Pages {
     benches =
         Map.of(
             ADF4J,
-            new Bench(TRIAL, Trial.adf4j(labs, true)),
+            new Bench(TRIAL, Trial.adf4j(labs)),
             "otlp4j",
             new Bench(GATEWAY, Trial.otlp4j(labs)));
   }
@@ -229,8 +217,7 @@ final class Pages {
         hgroup(
             h1(title)
                 .fontSize(CssLength.fluid(rem(2.125), CssLength.dvw(4.5), rem(3.25)))
-                .fontStretch(122)
-                .fontWeight(740));
+                .fontWeight(620));
     return lead == null
         ? opening
         : opening.child(
@@ -243,65 +230,39 @@ final class Pages {
   }
 
   private SiteRoute home() {
-    var parts =
-        library.projects().stream()
-            .filter(project -> project.revision() != null)
-            .map(p -> new Board.Part(p.title(), p.description(), p.path(), attempt(p)))
-            .toList();
-    var marking =
-        fragment(
-            p(TAGLINE).mt(rem(1)).fontSize(rem(1.25)).lineHeight(1.4).textWrap(TextWrap.BALANCE),
-            p(a("/about/", "Thiago Moura"), text(", software "), del("stuff"), text(" engineer"))
-                .mt(rem(0.5))
-                .textColor(Tokens.TEXT_MUTED));
-    var board =
-        new Board(
-            marking,
-            List.of("Agentic AI", "Observability", "Cloud-native applications"),
-            parts,
-            List.of(
-                new Board.Part("Lucene", "Search the site", SEARCH + "/", null),
-                new Board.Part("Blog", "Read notes", "/blog/", null)),
-            Pulse.of(library.projects(), LocalDate.now()));
     var body =
-        Documents.fragment(
-            board,
-            new Section(
-                h2("Run adf4j in your browser").id(BENCH),
-                fragment(
-                    text(TRIAL + " "),
-                    a("/projects/" + ADF4J + "/" + DEMO, "Open a page of your own"),
-                    text(" in it."))),
-            Trial.adf4j(labs, false),
-            new Listing.Page(
-                empty(),
-                new Listing(
-                    "Writing",
-                    "/blog/",
-                    "All posts",
-                    rem(27),
-                    library.posts().stream().map(Pages::entry).toList())));
+        new Home(
+            "/projects/otlp4j/" + DEMO,
+            "/projects/" + ADF4J + "/" + DEMO,
+            SEARCH + "/",
+            library.posts(),
+            Pulse.of(library.projects(), LocalDate.now()));
     return SiteRoute.of("/", shell.page("/", "", TAGLINE, body))
         .withSearch(search("Home", "Pages", TAGLINE));
   }
 
-  private SiteRoute bench(Project project, Bench bench) {
-    var path = project.path() + DEMO;
-    var title = project.title() + " on the bench";
-    var body =
-        Documents.fragment(new Section(opening(title, null), text(bench.about())), bench.trial());
-    return SiteRoute.of(path, shell.page(path, title, bench.about(), body))
-        .withSearch(search(title, "Projects", "Try the library in the browser"));
+  private static Section labHeader(
+      String path, String title, String description, @Nullable Project project) {
+    var links =
+        div(a("/#labs", "All labs"))
+            .typography(Look.LABEL)
+            .mb(rem(0.875))
+            .boolAttr("data-search-ignore");
+    if (project != null) {
+      links.children(
+          span(" / ").ariaHidden(true).textColor(Tokens.TEXT_MUTED).mx(rem(0.5)),
+          a(project.path(), project.title() + " docs"));
+    }
+    return new Section(
+        div(links, opening(title, null).transitionKey(Shell.heading(path))), text(description));
   }
 
-  /// The link from the front page to where `project` can be tried, which is there for adf4j.
-  private @Nullable TagElement attempt(Project project) {
-    return !benches.containsKey(project.slug())
-        ? null
-        : project.slug().equals(ADF4J)
-            ? a(BENCH, "Run").ariaLabel("Run adf4j in your browser")
-            : a(project.path() + DEMO, "Run")
-                .ariaLabel("Run " + project.title() + " in your browser");
+  private SiteRoute bench(Project project, Bench bench) {
+    var path = project.path() + DEMO;
+    var title = project.slug().equals(ADF4J) ? "Document converter" : "Trace explorer";
+    var body = Documents.fragment(labHeader(path, title, bench.about(), project), bench.trial());
+    return SiteRoute.of(path, shell.page(path, title, bench.about(), body))
+        .withSearch(search(title, "Projects", "Try the library in the browser"));
   }
 
   private static Listing.Entry entry(Post post) {
@@ -332,8 +293,7 @@ final class Pages {
                 "/projects/",
                 "Projects",
                 lead,
-                new Listing.Page(
-                    opening("Projects", lead), new Listing(null, null, null, rem(15), entries))))
+                new Listing.Page(opening("Projects", lead), new Listing(entries))))
         .withSearch(search("Projects", "Pages", lead));
   }
 
@@ -343,7 +303,7 @@ final class Pages {
     }
     var links = new ArrayList<>(project.pages().stream().map(project::link).toList());
     if (benches.containsKey(project.slug())) {
-      links.add(1, new Link(project.path() + DEMO, "On the bench"));
+      links.add(1, new Link(project.path() + DEMO, "Interactive lab"));
     }
     if (!project.surface().packages().isEmpty()) {
       links.add(new Link(PublicTypes.path(project), "Public types"));
@@ -354,10 +314,8 @@ final class Pages {
   private SiteRoute project(Project project) {
     var title =
         fragment(
-            project.revision() == null
-                ? opening(project.title(), project.description())
-                : opening(project.title(), project.description())
-                    .transitionKey(TransitionKey.of("part-" + project.title())),
+            opening(project.title(), project.description())
+                .transitionKey(Shell.heading(project.path())),
             actions(project),
             Facts.of(project));
     var reading = reading(project, project.overview(), title);
@@ -487,23 +445,18 @@ final class Pages {
             "/blog/",
             shell.page(
                 "/blog/",
-                "Blog",
+                "Writing",
                 lead,
                 new Listing.Page(
-                    opening("Blog", lead),
-                    new Listing(
-                        null,
-                        null,
-                        null,
-                        rem(27),
-                        library.posts().stream().map(Pages::entry).toList()))))
-        .withSearch(search("Blog", "Pages", lead));
+                    opening("Writing", lead),
+                    new Listing(library.posts().stream().map(Pages::entry).toList()))))
+        .withSearch(search("Writing", "Pages", lead));
   }
 
   private SiteRoute post(Post post) {
     var title =
         fragment(
-            opening(post.title(), post.description()),
+            opening(post.title(), post.description()).transitionKey(Shell.heading(post.path())),
             p(Look.DAY.format(post.date()) + ", " + post.minutes() + " min read")
                 .mt(rem(1))
                 .typography(Look.LABEL)
@@ -526,12 +479,12 @@ final class Pages {
             : reading;
     return SiteRoute.of(
             post.path(), shell.page(post.path(), post.title(), post.description(), body))
-        .withSearch(search(post.title(), "Blog", post.description()));
+        .withSearch(search(post.title(), "Writing", post.description()));
   }
 
   private SiteRoute search() {
     var path = SEARCH + "/";
-    var heading = new Section(opening(SEARCH_TITLE, null), text(LUCENE));
+    var heading = labHeader(path, SEARCH_TITLE, LUCENE, null);
     return SiteRoute.of(
             path,
             shell.page(
@@ -547,7 +500,7 @@ final class Pages {
   private SiteRoute notFound() {
     var body =
         new Listing.Page(
-            opening("Not connected", "No page is wired to this address."),
+            opening("Page not found", "This link no longer leads to a page."),
             p(
                     a("/", "Go to the front page"),
                     text(" or "),
@@ -555,6 +508,6 @@ final class Pages {
                     text("."))
                 .mt(rem(1)));
     return SiteRoute.notFound(
-        shell.page("/404", "Not connected", "No page is wired to this address.", body));
+        shell.page("/404", "Page not found", "No page is wired to this address.", body));
   }
 }

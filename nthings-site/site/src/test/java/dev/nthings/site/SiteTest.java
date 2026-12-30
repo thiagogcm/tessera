@@ -334,7 +334,7 @@ class SiteTest {
                 Kind.POST,
                 "First",
                 "/blog/first/",
-                "Blog",
+                "Writing",
                 "A post. 2 Jan 2026, 1 min read Hello."),
             new Entry(
                 Kind.TYPE,
@@ -359,9 +359,10 @@ class SiteTest {
     assertThat(site.assets()).containsKey("/search/index.bin");
     assertThat(bench.select(".typed").eachText()).containsExactly("sampled", "traces");
     assertThat(bench.select(".stem").eachText()).containsExactly("sampl", "trace");
-    assertThat(result.select("h3 a").eachAttr("href")).containsExactly("/projects/otlp4j/");
-    assertThat(result.select("mark").eachText()).containsExactly("sampled", "traces");
-    assertThat(result.select(".why li")).hasSize(2);
+    var overview =
+        Objects.requireNonNull(result.selectFirst("li:has(h3 a[href='/projects/otlp4j/'])"));
+    assertThat(overview.select("mark").eachText()).containsExactly("sampled", "traces");
+    assertThat(overview.select(".why li")).hasSize(2);
     assertThat(bench.select("button:not([disabled])").eachText())
         .containsExactly("sampled traces", "Run Lucene here");
     assertThat(page("/projects/website")).contains("href=\"/search/\"");

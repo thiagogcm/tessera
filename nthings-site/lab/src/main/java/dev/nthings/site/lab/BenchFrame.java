@@ -1,7 +1,6 @@
 package dev.nthings.site.lab;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.design.Look;
@@ -79,7 +78,7 @@ public final class BenchFrame {
                     .minBlockSize(rem(4))
                     .pb(rem(1))
                     .mb(rem(1.5))
-                    .borderBlockEnd(Border.solid(px(2), Look.RULE)))
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope .status",
             s ->
@@ -92,6 +91,11 @@ public final class BenchFrame {
                     .tabularNums())
         .select(
             ":scope .status strong",
-            s -> s.bg(Look.SIGNAL).textColor(Look.SIGNAL_INK).px(rem(0.75)).py(rem(0.4375)));
+            s ->
+                s.rounded(Tokens.RADIUS_MD)
+                    .bg(Look.SIGNAL)
+                    .textColor(Look.SIGNAL_INK)
+                    .px(rem(0.75))
+                    .py(rem(0.4375)));
   }
 }

@@ -82,10 +82,11 @@ public record Reading(
                     .listStyleNone()
                     .bg(Look.PACKAGE)
                     .textColor(Tokens.TEXT_PRIMARY)
-                    .border(Border.solid(px(2), Look.RULE))
+                    .rounded(Tokens.RADIUS_MD)
+                    .border(Border.hairline(Tokens.BORDER_SUBTLE))
                     .ps(rem(0.875))
                     .pe(rem(3))
-                    .py(rem(0.625))
+                    .py(rem(0.75))
                     .on(
                         State.anyOf(State.HOVER, State.FOCUS_VISIBLE),
                         h -> h.borderColor(Look.TRACE)))
@@ -159,6 +160,7 @@ public record Reading(
                 s.block()
                     .px(rem(0.75))
                     .py(rem(0.4375))
+                    .rounded(Tokens.RADIUS_SM)
                     .textColor(Tokens.TEXT_MUTED)
                     .textDecorationNone()
                     .on(State.HOVER, h -> h.textColor(Tokens.TEXT_PRIMARY)))
@@ -167,7 +169,7 @@ public record Reading(
             s ->
                 s.bg(Tokens.SURFACE_SUBTLE)
                     .textColor(Tokens.TEXT_PRIMARY)
-                    .fontWeight(680)
+                    .fontWeight(600)
                     .shadow(Shadow.inset(zero(), zero(), zero(), Look.SIGNAL_LINE).offsetX(px(3))))
         .on(
             WIDTHS.atLeast(Columns.INDEX),
@@ -177,9 +179,9 @@ public record Reading(
                         ":scope .index",
                         s ->
                             s.sticky()
-                                .insetBlockStart(rem(5.5))
+                                .insetBlockStart(rem(6.75))
                                 .selfStart()
-                                .maxBlockSize(CssLength.dvh(100).minus(rem(6.5)))
+                                .maxBlockSize(CssLength.dvh(100).minus(rem(7.75)))
                                 .overflowY(Overflow.AUTO))
                     .select(
                         ":scope .index > nav > strong",
@@ -211,9 +213,9 @@ public record Reading(
                         ":scope .contents",
                         s ->
                             s.sticky()
-                                .insetBlockStart(rem(5.5))
+                                .insetBlockStart(rem(6.75))
                                 .selfStart()
-                                .maxBlockSize(CssLength.dvh(100).minus(rem(6.5)))
+                                .maxBlockSize(CssLength.dvh(100).minus(rem(7.75)))
                                 .overflowY(Overflow.AUTO)
                                 .scrollbarWidthNone()));
   }

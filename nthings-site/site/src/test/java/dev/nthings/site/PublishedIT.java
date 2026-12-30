@@ -47,33 +47,18 @@ class PublishedIT {
       });
 
       page.navigate(base + "/");
-      checkSchemeTransition(page);
-      for (int width : new int[] {900, 1186, 1440}) {
-        page.setViewportSize(width, 900);
-        var identity = page.locator(".frame > .package").boundingBox();
-        var wires = page.locator(".frame > .routing").boundingBox();
-        var projects = page.locator(".frame > .parts").boundingBox();
-        assertThat(Math.abs(identity.x + identity.width - wires.x)).isLessThan(1.0);
-        assertThat(Math.abs(wires.x + wires.width - projects.x - projects.width)).isLessThan(1.0);
-      }
+      checkAppearance(page);
       page.setViewportSize(320, 844);
-      var brand = page.locator("header .brand").boundingBox();
-      var links = page.locator("header nav").boundingBox();
-      assertThat(links.y).isGreaterThanOrEqualTo(brand.y + brand.height - 1);
-      page.setViewportSize(390, 844);
-      // Keyboard users get the same signal on a board action as pointer users.
-      var action = page.locator(".action").first();
-      var paint = "link => getComputedStyle(link).backgroundColor";
-      var idle = action.evaluate(paint);
-      action.hover();
-      var hover = action.evaluate(paint);
-      assertThat(hover).isNotEqualTo(idle);
-      page.mouse().move(0, 0);
-      action.press("Shift+Tab");
+      var labs = page.locator("nav a[href='/#labs']");
+      labs.press("Enter");
+      assertThat(page.locator("#labs")).isFocused();
       page.keyboard().press("Tab");
-      assertThat(action).isFocused();
-      assertThat(action.evaluate(paint)).isEqualTo(hover);
-
+      assertThat(page.locator("main a[href='/projects/otlp4j/demo/']")).isFocused();
+      page.keyboard().press("Enter");
+      assertThat(page.locator("button#bench-state")).containsText("Run otlp4j");
+      assertThat(downloads).isEmpty();
+      page.locator("a[aria-label='NThings home']").click();
+      page.setViewportSize(390, 844);
       var week = page.locator("[data-weeks]");
       week.press("Home");
       assertThat(week).hasValue("0");
@@ -169,10 +154,10 @@ class PublishedIT {
       page.setViewportSize(1440, 900);
       assertThat(downloads).isEmpty();
 
+      int started = 0;
       for (var path : List.of("/projects/adf4j/demo/", "/projects/otlp4j/demo/", "/search/")) {
         page.navigate(base + path);
         var launcher = page.locator("button#bench-state");
-        assertThat(launcher).hasCSS("font-weight", "680");
         if (path.contains("otlp4j")) {
           assertThat(page.locator(".waterfall button:disabled")).hasCount(7);
           assertThat(page.locator(".plot svg")).isVisible();
@@ -185,7 +170,9 @@ class PublishedIT {
           assertThat(history).containsText(total + " checkouts");
           history.locator("summary").click();
         }
+        assertThat(downloads).hasSize(started);
         launcher.click();
+        started++;
         assertThat(page.locator("#bench-state strong"))
             .hasText(
                 "Java is running here",
@@ -497,41 +484,28 @@ class PublishedIT {
         """);
   }
 
-  private static void checkSchemeTransition(Page page) {
-    page.evaluate(
-        """
-        () => {
-          window.wipes = [];
-          const start = document.startViewTransition.bind(document);
-          document.startViewTransition = options => {
-            const transition = start(options);
-            window.wipeFinished = transition.finished;
-            transition.ready.then(() => window.wipes.push(document.getAnimations()
-              .filter(a => a.animationName?.startsWith('scheme-'))
-              .map(a => {
-                const { duration, fill } = a.effect.getTiming();
-                const snapshot = getComputedStyle(document.documentElement, a.effect.pseudoElement);
-                return [a.animationName, duration, fill, snapshot.mixBlendMode];
-              }).sort()));
-            return transition;
-          };
-        }
-        """);
-    var toggle = page.locator("button[aria-label^='Color scheme']");
+  private static void checkAppearance(Page page) {
+    var theme = page.locator(".appearance");
+    var motion = page.locator(".motion");
+    assertThat(motion).isHidden();
+    var canvas = "getComputedStyle(document.body).backgroundColor";
+    var night = page.evaluate(canvas);
+    theme.press("Enter");
+    assertThat(theme).hasAccessibleName("Switch to dark mode");
+    assertThat(page.evaluate(canvas)).isNotEqualTo(night);
+    page.reload();
+    assertThat(theme).hasAccessibleName("Switch to dark mode");
+    theme.click();
+    assertThat(page.evaluate(canvas)).isEqualTo(night);
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.NO_PREFERENCE));
-    toggle.click();
-    page.waitForFunction("() => window.wipes.length === 1");
-    assertThat(page.evaluate("window.wipes[0]"))
-        .isEqualTo(
-            List.of(
-                List.of("scheme-cover", 700, "both", "normal"),
-                List.of("scheme-uncover", 700, "both", "normal")));
-    page.evaluate("() => window.wipeFinished");
+    assertThat(motion).isVisible();
+    motion.press("Space");
+    assertThat(motion).hasAccessibleName("Play aurora");
+    page.reload();
+    assertThat(motion).hasAccessibleName("Play aurora");
+    motion.click();
+    assertThat(motion).hasAccessibleName("Pause aurora");
     page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
-    toggle.click();
-    assertThat(toggle).hasAccessibleName("Color scheme: dark");
-    toggle.click();
-    assertThat(toggle).hasAccessibleName("Color scheme: system");
-    assertThat(page.evaluate("window.wipes.length")).isEqualTo(1);
+    assertThat(motion).isHidden();
   }
 }

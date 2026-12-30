@@ -42,14 +42,9 @@ public record Trial(
   /// The image of each library.
   public record Labs(Lab adf4j, Lab otlp4j, Lab lucene) {}
 
-  /// adf4j on a document. `opener` says whether it can also open a page from Confluence.
-  public static Trial adf4j(Labs labs, boolean opener) {
-    return new Trial(
-        "adf-bench",
-        opener ? AdfBench.VIEW : AdfBench.SAMPLE_VIEW,
-        "adf4j",
-        labs.adf4j(),
-        AdfBench::still);
+  /// adf4j on a sample or a public Confluence page.
+  public static Trial adf4j(Labs labs) {
+    return new Trial("adf-bench", AdfBench.VIEW, "adf4j", labs.adf4j(), AdfBench::still);
   }
 
   /// otlp4j between a shop and its backend.
@@ -82,7 +77,7 @@ public record Trial(
   @Override
   public DocumentElement expand(DocumentContext context) {
     // What is on a bench is a sample, and not what a page is about.
-    return DocumentElement.of(div().boolAttr("data-search-ignore"))
+    return DocumentElement.of(div().attr("class", "experiment").boolAttr("data-search-ignore"))
         .child(
             Documents.wasmMount(
                 host,
@@ -107,7 +102,7 @@ public record Trial(
           .select(
               ":scope:not([data-tessera-loading] *) .busy, :scope:is([data-tessera-loading] *) .idle",
               s -> s.hidden())
-          .select(":scope button", Actions.PADS.forVariant(Actions.Finish.SIGNAL))
+          .select(":scope button", Actions.PRIMARY)
           .select(
               ":scope .line",
               s ->

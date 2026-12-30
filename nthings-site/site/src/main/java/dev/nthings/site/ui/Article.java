@@ -33,8 +33,8 @@ public record Article(DocumentContent text) implements DocumentScope {
             s ->
                 s.mt(rem(3))
                     .mb(rem(1))
-                    .pt(rem(0.75))
-                    .borderBlockStart(Border.solid(px(3), Look.RULE))
+                    .pt(rem(1.5))
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .fontSize(rem(1.625)))
         .select(":scope > :first-child", s -> s.mt(px(0)))
         .select(":scope h3", s -> s.mt(rem(2)).mb(rem(0.625)).fontSize(rem(1.25)))
@@ -59,7 +59,6 @@ public record Article(DocumentContent text) implements DocumentScope {
             s ->
                 s.fontSize(rem(1.375))
                     .fontWeight(620)
-                    .fontStretch(108)
                     .lineHeight(1.35)
                     .py(rem(0.25))
                     .ps(rem(1.25))
@@ -73,16 +72,16 @@ public record Article(DocumentContent text) implements DocumentScope {
                     .borderSeparateZero()
                     .fontSize(Tokens.FONT_SIZE_SM)
                     .lineHeight(1.45)
-                    .borderBlockEnd(Border.solid(px(2), Look.RULE)))
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope thead > tr > :is(th,td)",
             s ->
                 s.textAlign(TextAlign.START)
-                    .fontStretch(92)
-                    .fontWeight(680)
+                    .textColor(Tokens.TEXT_MUTED)
+                    .fontWeight(600)
                     .whiteSpace(WhiteSpace.NOWRAP)
-                    .borderBlockStart(Border.solid(px(2), Look.RULE))
-                    .borderBlockEnd(Border.solid(px(1), Look.RULE)))
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope tbody td",
             s ->

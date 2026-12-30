@@ -85,6 +85,9 @@ public final class Site implements SiteProject {
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     var assets = new ArrayList<>(library.assets());
+    for (String sky : List.of("aurora.webp", "aurora-small.webp", "dawn.webp")) {
+      assets.add(resource(sky));
+    }
     if (findings != null) {
       assets.add(Asset.of(SearchBench.INDEX, findings.index()));
     }
@@ -92,7 +95,7 @@ public final class Site implements SiteProject {
         .withBaseUrl(URI.create("https://nthings.dev"))
         .withAssets(assets)
         .withFonts(fonts())
-        .withIcon(icon())
+        .withIcon(resource("favicon.svg"))
         .withDynamicRoutes("/api/confluence-adf.json");
   }
 
@@ -102,7 +105,8 @@ public final class Site implements SiteProject {
     return Compiler.forSite()
         .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
         .withTheme(Look.theme())
-        .withDocumentStyles(base.andThen(Symbols::document).andThen(Reading::document));
+        .withDocumentStyles(
+            base.andThen(Shell::document).andThen(Symbols::document).andThen(Reading::document));
   }
 
   private static List<FontFace> fonts() throws IOException {
@@ -116,15 +120,13 @@ public final class Site implements SiteProject {
         FontFace.of(Look.MONO, font("martian-mono")).withWeight(100, 800).withStretch(75, 112.5));
   }
 
-  private static Asset icon() throws IOException {
-    try (var file = Site.class.getResourceAsStream("favicon.svg")) {
-      return Asset.of("/favicon.svg", Objects.requireNonNull(file).readAllBytes());
+  private static Asset resource(String name) throws IOException {
+    try (var file = Site.class.getResourceAsStream(name)) {
+      return Asset.of("/" + name, Objects.requireNonNull(file).readAllBytes());
     }
   }
 
   private static Asset font(String name) throws IOException {
-    try (var file = Site.class.getResourceAsStream("fonts/" + name + ".woff2")) {
-      return Asset.of("/fonts/" + name + ".woff2", Objects.requireNonNull(file).readAllBytes());
-    }
+    return resource("fonts/" + name + ".woff2");
   }
 }

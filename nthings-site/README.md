@@ -60,10 +60,23 @@ tessera --json inspect /projects/otlp4j/demo/ --target full --reuse --selector '
 
 ## Exploring the site
 
+- Start at `/`. **Projects** opens the library catalog, **Writing** lists the posts and **Labs** jumps to the three interactive tools. The gallery is ordinary HTML, CSS and decorative SVG. Opening a lab shows a working example in its initial state. **Run** downloads that lab’s Java image.
+- Use **Ctrl K**, **⌘ K** or **/** to search from any page. The full Lucene experiment has its own route at `/search/`.
+- The sun switches the site to daylight. The pause control freezes the aurora. Both choices persist when storage is available. Reduced motion disables the sky animations and removes the playback control. The clock follows Belo Horizonte local time in `America/Sao_Paulo`.
 - The front page draws 30 weeks of Git activity. Move the slider to compare projects for a week ending on the displayed date. The build uses full Git history, so a shallow local clone will undercount earlier weeks.
 - On a phone, open the project index or **On this page** above the article. On wider screens each becomes a sidebar as soon as it fits.
 - **Wrap** keeps long examples within the column. **Copy** reads the source lines, independent of wrapping and annotations. The API links below a compiled example use declaration locations to find the public types behind its names and methods.
 - On **Public types**, try `OtlpClient flush`. Search terms can match across the package, type and a member. Matching members open in place. Clear the filter to restore the previous disclosure state, or follow a type link to open the full declaration. Filtering uses the published page and never downloads Lucene.
+
+### Appearance and navigation
+
+`Look.java` defines the colors, typography and spacing shared by static pages and running tools. `Shell` adds the shared navigation, search palette and footer. `Home` owns the gallery, activity and sky. The compiler scopes `home.css` to the front page and publishes `shell.css` in the common sheet. The aurora and dawn are original procedural landscape renders. The page animates light and meteors over a static WebP, pauses them when the sky scrolls out of view and uses the same folded mark for the header and favicon.
+
+To check the path from the main navigation into the labs with the keyboard, inspect the focused link at phone and desktop widths.
+
+```sh
+tessera --json inspect / --reuse --from 'nav a[href="/#labs"]' --press Enter --press Tab --selector '#labs a:focus' --accessibility --width 390 --width 1440
+```
 
 ## The otlp4j bench
 

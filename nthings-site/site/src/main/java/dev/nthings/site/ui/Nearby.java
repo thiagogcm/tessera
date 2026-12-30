@@ -1,7 +1,6 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
@@ -32,7 +31,10 @@ public record Nearby(List<Related> sections) implements Scope {
             s -> s.typography(Look.LABEL).fontWeight(660).textColor(Tokens.TEXT_PRIMARY))
         .select(
             ":scope ul",
-            s -> s.listStyleNone().mt(rem(0.75)).borderBlockStart(Border.solid(px(3), Look.RULE)))
+            s ->
+                s.listStyleNone()
+                    .mt(rem(0.75))
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope li",
             s ->

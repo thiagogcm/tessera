@@ -1,7 +1,6 @@
 package dev.nthings.site.ui;
 
 import static dev.nthings.tessera.core.Elements.*;
-import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.content.Project;
@@ -51,7 +50,7 @@ public record Facts(List<Fact> facts) implements Scope {
     scope
         .root(s ->
             s.mt(rem(1.75))
-                .borderBlockStart(Border.solid(px(2), Look.RULE))
+                .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                 .fontSize(Tokens.FONT_SIZE_SM))
         .select(
             ":scope > div",

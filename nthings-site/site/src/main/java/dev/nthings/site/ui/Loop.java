@@ -48,7 +48,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .p(zero())
                     .pb(rem(1))
                     .border(Border.none())
-                    .borderBlockEnd(Border.solid(px(2), Look.RULE)))
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
         .select(
             ":scope legend",
             s -> s.typography(Look.LABEL).textColor(Tokens.TEXT_MUTED).p(zero()).mb(rem(0.625)))
@@ -81,7 +81,7 @@ public record Loop(List<Rehearsal> runs) implements Scope {
                     .colGap(rem(1))
                     .pt(rem(0.625))
                     .pb(rem(0.625))
-                    .borderBlockStart(Border.solid(px(3), Look.RULE))
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .fontSize(rem(1.1875)))
         .select(
             ":scope h3 span",

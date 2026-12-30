@@ -19,8 +19,8 @@ final class About {
   static SiteRoute route(Shell shell, MarkdownSource source) {
     var title =
         hgroup(
-            h1("Thiago Moura").fontSize(rem(3)).fontStretch(122).fontWeight(740),
-            p(text("Software "), del("stuff"), text(" engineer"))
+            h1("Thiago Moura").fontSize(rem(3)),
+            p(a(Shell.GITHUB, "GitHub"), text(" · "), a(Shell.LINKEDIN, "LinkedIn"))
                 .mt(rem(0.5))
                 .fontSize(rem(1.25))
                 .textColor(Tokens.TEXT_MUTED));

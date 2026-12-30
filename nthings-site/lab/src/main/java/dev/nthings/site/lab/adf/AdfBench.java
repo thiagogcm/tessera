@@ -45,17 +45,14 @@ import org.jspecify.annotations.Nullable;
 /// from, the Java that builds it and the Markdown it becomes. The page publishes the bench as plain
 /// markup, and the same class takes over when it runs in the browser.
 public final class AdfBench {
-  /// The names of the views of the browser image: with and without the opener.
+  /// The view mounted by the browser image.
   public static final String VIEW = "adf";
-
-  public static final String SAMPLE_VIEW = "adf-sample";
 
   private static final AdfToMarkdown MARKDOWN = AdfToMarkdown.create();
   private static final String FIRST = "/content/2";
   private static final String ENDPOINT = "/api/confluence-adf.json?url=";
   private static final String UNEXPECTED = "The site did not answer as expected. Try again later.";
 
-  private final boolean opener;
   private String source;
   private ParseResult parsed;
   private double reading;
@@ -68,16 +65,14 @@ public final class AdfBench {
   private String form = "Markdown";
   private @Nullable LiveContext context;
 
-  /// A bench that can also open a public Confluence page when `opener` is set.
-  AdfBench(boolean opener) {
-    this.opener = opener;
+  AdfBench() {
     read(Samples.json(Samples.INCIDENT));
   }
 
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
   public static IntoElement still(IntoElement start) {
-    return new AdfBench(false).layout(Wiring.INERT, start);
+    return new AdfBench().layout(Wiring.INERT, start);
   }
 
   LiveContent view(LiveContext live) {
@@ -205,8 +200,7 @@ public final class AdfBench {
                 section(forms(document, wiring)).attr("class", "forms").ariaLabel("Selected node"))
             .attr("class", "surface");
     return new Bench(
-        div(bar, content, live && opener ? opener(wiring) : empty())
-            .attr("class", live ? "live" : "still"));
+        div(bar, content, live ? opener(wiring) : empty()).attr("class", live ? "live" : "still"));
   }
 
   /// The wire from the selected block to its forms. It climbs or falls, whichever has room. Another

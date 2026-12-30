@@ -1,6 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="3" fill="#0d1626"/>
-  <path d="M8 24V8h4.6l7 9.4V8H24v16h-4.4l-7.2-9.6V24z" fill="#f2f6fb"/>
-  <path d="M0 11h4M0 16h4M0 21h4M28 11h4M28 16h4M28 21h4" stroke="#e8c884" stroke-width="2.4"/>
-  <circle cx="25.5" cy="6.5" r="2.5" fill="#c9ea6d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="rise" x2="0.35" y2="1">
+      <stop stop-color="#178ba5"/>
+      <stop offset=".38" stop-color="#23c7c4"/>
+      <stop offset="1" stop-color="#8cffdc"/>
+    </linearGradient>
+    <linearGradient id="fall" x2=".9" y2=".7">
+      <stop stop-color="#bcffea"/>
+      <stop offset=".4" stop-color="#63f4dc"/>
+      <stop offset=".77" stop-color="#5ecbff"/>
+      <stop offset="1" stop-color="#8b96ff"/>
+    </linearGradient>
+    <linearGradient id="peak" x1=".54" y1="1" x2=".63" y2="0">
+      <stop stop-color="#4253c5"/>
+      <stop offset=".56" stop-color="#7c97ff"/>
+      <stop offset="1" stop-color="#cab1ff"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(3 0) skewX(-8)">
+    <path fill="url(#rise)" d="M5 14C5 4 15 2 17 11V34C17 41 10 44 5 44Z"/>
+    <path fill="url(#peak)" d="M43 34C43 44 33 46 31 37V14C31 7 38 4 43 4Z"/>
+    <path fill="url(#fall)" d="M5 15V12C5 3 15 1 20 8.5L34 29Q38 35 43 31V35C43 44 33.5 47 28 39.5L14 19Q10 13 5 15Z"/>
+    <path fill="none" stroke="#fff" stroke-opacity=".65" stroke-width=".8" d="M5.6 11C6.3 3.4 15 2.2 19.5 8.8L33.5 29.4Q37.5 35 42.6 31.6"/>
+  </g>
 </svg>

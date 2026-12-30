@@ -128,10 +128,13 @@ public final class SiteCompiler {
                     preloads,
                     page.prepared().bundleBootstrap() == null ? speculationRules : null));
     var html = new LinkedHashMap<String, String>();
+    var stylesheets = new LinkedHashMap<String, List<String>>();
+    var links = resources.stylesheets();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
       html.put(page.path(), emitted.get(i));
+      stylesheets.put(page.path(), links);
       var own = page.prepared().responseHeaders(output, resources);
       if (!own.isEmpty()) {
         if (externalRules != null) {
@@ -163,7 +166,7 @@ public final class SiteCompiler {
             "text/plain; charset=utf-8",
             SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
                 .getBytes(StandardCharsets.UTF_8)));
-    return new CompiledSite(html, css, files, headers, site.headers(), site.redirects());
+    return new CompiledSite(html, stylesheets, files, headers, site.headers(), site.redirects());
   }
 
   private sealed interface Preparation permits Prepared, Failed {}

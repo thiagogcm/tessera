@@ -47,7 +47,7 @@ class FontFaceTest {
                     .withFonts(
                         family.withUnicodeRange("u+0-ff", "U+20AC").withPreload(backup),
                         family.withUnicodeRange("U+4??").withItalic().withPreload(backup)));
-    var css = compiled.css();
+    var css = compiled.page("/").css();
     assertThat(css)
         .contains(
             "src:url(\"/fonts/inter.woff2\") format(\"woff2\"),url(\"/fonts/inter.ttf\") format(\"truetype\")")
@@ -94,7 +94,8 @@ class FontFaceTest {
                 SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
                     .withFonts(List.of(FontFace.of("Inter", INTER).withStretch(37.5, 250))));
 
-    assertThat(site.css()).contains("font-style:normal;font-stretch:37.5% 250%;font-display:swap");
+    assertThat(site.page("/").css())
+        .contains("font-style:normal;font-stretch:37.5% 250%;font-display:swap");
   }
 
   @Test

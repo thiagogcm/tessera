@@ -230,6 +230,7 @@ For example, measure the tab strip and its controls at two widths.
 tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=tab]' --width 390 --width 1440
 ```
 
+`data.stylesheets` lists the generated stylesheet URLs in cascade order for the inspected route.
 Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
 `boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
 include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.

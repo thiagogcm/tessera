@@ -16,13 +16,12 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
-/// The stylesheet and modules shared by the pages of one compilation, hashed and encoded once.
+/// The stylesheets and modules shared by the pages of one compilation, hashed and encoded once.
 /// Under external output each file is an [Asset] at a content-hashed path, which every page painted
 /// with these resources links; under inline output the page holds them.
 public final class PageResources {
-  private final String css;
-  // Null for inline output.
-  private final @Nullable Asset stylesheet;
+  private final @Nullable String inlineCss;
+  private final List<Asset> stylesheets;
   private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
 
   /// The import map entries of each vendored module.
@@ -30,9 +29,9 @@ public final class PageResources {
 
   private final List<Asset> vendored = new ArrayList<>();
 
-  private PageResources(String css, @Nullable Asset stylesheet) {
-    this.css = css;
-    this.stylesheet = stylesheet;
+  private PageResources(@Nullable String inlineCss, List<Asset> stylesheets) {
+    this.inlineCss = inlineCss;
+    this.stylesheets = stylesheets;
   }
 
   /// The published resources for `css` and every module in `behaviors`, in order; a repeated
@@ -40,7 +39,7 @@ public final class PageResources {
   public static PageResources external(
       String css, OutputMode.External output, Collection<PageScript> behaviors) {
     var base = output.assetBase();
-    var resources = new PageResources(css, Asset.text(stylesheetPath(base, css), css));
+    var resources = new PageResources(null, List.of(Asset.text(stylesheetPath(base, css), css)));
     for (var module : ScriptModules.imported(behaviors)) {
       var directory = ScriptModules.directory(base, module);
       resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
@@ -58,22 +57,18 @@ public final class PageResources {
   /// The resources one page holds itself. Reports a vendored module it cannot embed to `reporter`.
   public static PageResources inline(
       String css, Collection<PageScript> behaviors, DiagnosticSink reporter) {
-    var resources = new PageResources(css, null);
+    var resources = new PageResources(css, List.of());
     for (var module : ScriptModules.imported(behaviors)) {
       resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
     }
     return resources;
   }
 
-  /// The files the pages link: the stylesheet, each module in first-use order, then the files of
+  /// The files the pages link: the stylesheets, each module in first-use order, then the files of
   /// each vendored module the scripts import. Inline output links none.
   public List<Asset> assets() {
-    var assets = new ArrayList<Asset>(modules.size() + vendored.size() + 1);
-    var linked = stylesheet;
-    if (linked != null) {
-      assets.add(linked);
-      assets.addAll(modules.values());
-    }
+    var assets = new ArrayList<>(stylesheets);
+    assets.addAll(modules.values());
     assets.addAll(vendored);
     return assets;
   }
@@ -83,13 +78,13 @@ public final class PageResources {
     return ScriptModules.importMap(behaviors, specifiers);
   }
 
-  /// The stylesheet file the pages link, or null for inline output.
-  public @Nullable Asset stylesheet() {
-    return stylesheet;
+  /// External stylesheet URLs in cascade order. Inline output links none.
+  public List<String> stylesheets() {
+    return stylesheets.stream().map(a -> a.path().value()).toList();
   }
 
-  public String css() {
-    return css;
+  public @Nullable String inlineCss() {
+    return inlineCss;
   }
 
   /// The path of `behavior`'s module, which must be one these resources were built with.

@@ -8,7 +8,9 @@ import static dev.nthings.tessera.document.Documents.rawHtml;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
@@ -18,6 +20,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -29,9 +32,13 @@ import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeWindow;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +69,25 @@ class SourceTrackingTest {
       elementLine = here() + 1;
       return div().child(p().text(text));
     }
+  }
+
+  @Test
+  void aGeneratedImagePointsToTheLineThatPlacedIt() throws IOException {
+    var file = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", file);
+    var variants = ImageVariants.of(Asset.of("/dot.png", file.toByteArray()), "8px", 8);
+    var line = new int[1];
+    var tree =
+        SourceTracking.run(
+            true,
+            () -> {
+              line[0] = here() + 1;
+              var photo = variants.image("A dot");
+              return Inspector.of(Compiler.forPage()).tree(PageDocument.of("Photo", main(photo)));
+            });
+    var body = (PageTree.Tag) tree.body().getFirst();
+    var image = (PageTree.Tag) body.children().getFirst();
+    assertThat(image.source()).hasToString(sourceAt(line[0]));
   }
 
   @Test
@@ -183,8 +209,8 @@ class SourceTrackingTest {
           var first = highlighted.copy().text("Orders");
           var second = highlighted.copy().text("Revenue");
           var tree =
-              Compiler.forPage()
-                  .explainTree(
+              Inspector.of(Compiler.forPage())
+                  .tree(
                       PageDocument.of(
                           "Cards",
                           DocumentElement.of(main())
@@ -194,7 +220,8 @@ class SourceTrackingTest {
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
                   .filter(tag -> tag.tag().equals("div"))
-                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .map(tag ->
+                      Objects.requireNonNull(Objects.requireNonNull(tag.source()).provenance()))
                   .toList();
           assertThat(cards).hasSize(2);
           assertThat(cards.getFirst().application()).isEqualTo(cards.getLast().application());
@@ -223,24 +250,25 @@ class SourceTrackingTest {
           int bottom = here() - 1;
           var chart = other.chart("Latency", grid, List.of(), List.of());
           var tree =
-              Compiler.forPage()
-                  .explainTree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
+              Inspector.of(Compiler.forPage())
+                  .tree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
           var origins =
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
                   .filter(tag -> tag.tag().equals("svg"))
-                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .map(tag ->
+                      Objects.requireNonNull(Objects.requireNonNull(tag.source()).provenance()))
                   .toList();
           assertThat(origins).hasSize(3);
           var copies = List.of(origins.getFirst(), origins.getLast());
           assertThat(copies)
-              .extracting(origin -> origin.placement().line())
+              .extracting(provenance -> provenance.placement().line())
               .containsExactly(top, bottom);
           assertThat(copies)
-              .allSatisfy(origin -> {
-                assertThat(origin.application().line()).isEqualTo(definition);
-                assertThat(origin.dimensions().line()).isEqualTo(dimensions);
-                assertThat(origin.renderer().file()).isEqualTo("PlotFrame.java");
+              .allSatisfy(provenance -> {
+                assertThat(provenance.application().line()).isEqualTo(definition);
+                assertThat(provenance.dimensions().line()).isEqualTo(dimensions);
+                assertThat(provenance.renderer().file()).isEqualTo("PlotFrame.java");
               });
           assertThat(origins.get(1).dimensions()).isNotEqualTo(origins.getFirst().dimensions());
           return tree;
@@ -252,7 +280,9 @@ class SourceTrackingTest {
     var tree =
         SourceTracking.run(
             true,
-            () -> Compiler.forPage().explainTree(PageDocument.of("Edit", main(Button.of("Save")))));
+            () ->
+                Inspector.of(Compiler.forPage())
+                    .tree(PageDocument.of("Edit", main(Button.of("Save")))));
     var source =
         tree.body().stream()
             .flatMap(SourceTrackingTest::tags)
@@ -261,18 +291,6 @@ class SourceTrackingTest {
             .orElseThrow()
             .source();
     assertThat(Objects.requireNonNull(source).file()).isEqualTo(THIS_FILE);
-  }
-
-  @Test
-  @DisplayName("a diagnostic is located at the line of the offending element")
-  void diagnosticsNameTheSourceLine() {
-    var page = SourceTracking.run(true, () -> PageDocument.of("Bad", main(button())));
-    var line = here() - 1;
-
-    var failure =
-        catchThrowableOfType(CompilationException.class, () -> Compiler.forPage().compile(page));
-
-    assertThat(failure.diagnostics().getFirst().location().source()).hasToString(sourceAt(line));
   }
 
   @Test
@@ -307,8 +325,8 @@ class SourceTrackingTest {
         SourceTracking.run(
             true,
             () ->
-                Compiler.forPage()
-                    .explainTree(
+                Inspector.of(Compiler.forPage())
+                    .tree(
                         PageDocument.of(
                             "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
 

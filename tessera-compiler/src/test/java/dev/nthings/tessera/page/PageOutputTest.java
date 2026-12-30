@@ -34,10 +34,12 @@ import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.owasp.encoder.Encode;
 
 @DisplayName("Page output")
 class PageOutputTest {
@@ -54,6 +56,31 @@ class PageOutputTest {
     assertThat(page.element("main > p")).hasAttribute("title", value + "\r\n");
     assertThat(page.elements("script")).isEmpty();
     assertThat(page.dom().body().children()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("text and attributes are encoded as the OWASP encoder does, whatever they hold")
+  void encodesEveryKindOfCharacter() {
+    var values =
+        IntStream.of(0, 0x80, 0x2000, 0xd7f0, 0xdc00, 0xfdc0, 0xff80)
+            .flatMap(start -> IntStream.range(start, start + 0x80))
+            .mapToObj(c -> "a<" + (char) c + "&b")
+            .toList();
+    var html =
+        render(
+                main()
+                    .children(values.stream().map(value -> p(value).attr("title", value)).toList()))
+            .html();
+
+    for (var value : values) {
+      assertThat(html)
+          .contains(
+              "title=\""
+                  + Encode.forHtmlAttribute(value).replace("\r", "&#13;")
+                  + "\">"
+                  + Encode.forHtmlContent(value)
+                  + "</p>");
+    }
   }
 
   @Test

@@ -18,6 +18,7 @@ import java.util.List;
 /// visible event log.
 final class EventsDemo {
   private final List<String> log = new ArrayList<>();
+  private final MotionDemo motion = new MotionDemo();
   private boolean readOnly;
   private boolean rearming;
   private boolean claimed;
@@ -149,7 +150,8 @@ final class EventsDemo {
                       services.releasePointer(plot, e.pointerId());
                       log(root, "released");
                     }))
-        .child(entries);
+        .child(entries)
+        .child(motion.view(root));
   }
 
   private void log(BrowserRoot root, String entry) {

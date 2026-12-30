@@ -81,6 +81,17 @@ tessera --json build --project "/work/Another site" --output target/public
 
 Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
 
+### Find the largest files
+
+```sh
+tessera build --sizes
+tessera --json build --sizes
+```
+
+Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. The `bundles` list gives Web Image activation hints by page. Use a browser to measure network transfer.
+
+For a standalone page, compare inline and external output with `tessera examples show sizes`.
+
 ## Preview and recover from an edit
 
 ```sh
@@ -108,11 +119,11 @@ tessera styles /forms/ --token --control-font-size
 tessera --json routes --project "/work/Another site"
 ```
 
-**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions.
+**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
 
 Each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
 
-To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
+To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/compiler/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
 
 ```java
 package sample;
@@ -120,7 +131,7 @@ package sample;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 
 public final class Docs implements SiteProject {

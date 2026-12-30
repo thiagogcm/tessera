@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
@@ -54,8 +55,8 @@ class ImportedContentTest {
             assertThat(warning.severity()).isEqualTo(WARNING);
             assertThat(warning.format())
                 .contains("heading-level-skip", "private/guide.md:3:1", "level 2");
-            assertThat(compiler.explainTree(guide).warnings()).containsExactly(warning);
-            assertThat(compiler.explainStyles(() -> guide).forProperty("color").warnings())
+            assertThat(Inspector.of(compiler).tree(guide).warnings()).containsExactly(warning);
+            assertThat(Inspector.of(compiler).styles(() -> guide).forProperty("color").warnings())
                 .containsExactly(warning);
             return page;
           });
@@ -98,7 +99,7 @@ class ImportedContentTest {
                         h1("Archive"), h3("Install"),
                         h1("Current"), existing,
                         h1("Orders"), existingComponent);
-            var imported = ARCHIVE.at("history.txt", 6, 1, () -> panel);
+            var imported = Elements.at(ARCHIVE.at("history.txt", 6, 1), () -> panel);
             var guide = PageDocument.of("Guide", imported);
             var failure =
                 assertThatExceptionOfType(CompilationException.class)

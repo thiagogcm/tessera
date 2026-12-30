@@ -29,6 +29,7 @@ public final class StepList extends BuiltinScope<StepList> {
   private final List<TagElement> steps;
 
   private StepList(List<TagElement> steps) {
+    super(StepList::styles);
     this.steps = steps;
   }
 
@@ -47,8 +48,7 @@ public final class StepList extends BuiltinScope<StepList> {
     return this;
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_3).counterReset(STEP))
         .select(

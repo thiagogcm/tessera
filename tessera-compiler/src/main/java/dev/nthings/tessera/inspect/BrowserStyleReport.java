@@ -1,6 +1,6 @@
 package dev.nthings.tessera.inspect;
 
-import dev.nthings.tessera.diagnostic.SourceLocation.Site;
+import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import java.util.HashSet;
 import java.util.List;
@@ -38,7 +38,7 @@ public record BrowserStyleReport(
       @Nullable String key,
       String value,
       String priority,
-      @Nullable Site writer) {
+      @Nullable CallSite writer) {
     public Match {
       path = List.copyOf(path);
     }

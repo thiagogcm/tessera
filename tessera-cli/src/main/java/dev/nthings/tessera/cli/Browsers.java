@@ -1,5 +1,7 @@
 package dev.nthings.tessera.cli;
 
+import com.google.gson.Gson;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -44,17 +46,11 @@ public final class Browsers extends Action {
         return Reply.usage("Choose chromium or firefox.");
       }
       try {
-        var lib = Catalog.libraries();
-        var tools = lib.resolveSibling("browser");
+        var tools = Catalog.libraries().resolveSibling("browser");
         if (!Files.isDirectory(tools)) {
           return unavailable();
         }
-        var path =
-            String.join(
-                File.pathSeparator,
-                lib.resolve("*").toString(),
-                lib.resolveSibling("examples/common/*").toString(),
-                tools.resolve("*").toString());
+        var path = Catalog.library(Gson.class) + File.pathSeparator + ChildProcess.jarsIn(tools);
         var args =
             new ArrayList<>(
                 List.of(

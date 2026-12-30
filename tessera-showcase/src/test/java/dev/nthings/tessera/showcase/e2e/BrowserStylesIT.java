@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.ColorScheme;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
@@ -191,10 +192,8 @@ class BrowserStylesIT {
     var report = report(page, "[role=tab][aria-selected=true]", "font-weight");
     var project = new ShowcaseSite();
     var authored =
-        project
-            .compiler()
-            .explainStyles(
-                () -> project.definition().route("/navigation/").orElseThrow().document());
+        Inspector.of(project.compiler())
+            .styles(() -> project.definition().route("/navigation/").orElseThrow().document());
     assertThat(report.computed()).isEqualTo("700");
     var selected = report.nodes().getFirst().matches().getFirst();
     assertThat(selected.key()).startsWith("content-tabs-");

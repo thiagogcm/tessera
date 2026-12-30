@@ -9,6 +9,7 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
@@ -30,7 +31,6 @@ import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.file.Path;
 import java.util.List;

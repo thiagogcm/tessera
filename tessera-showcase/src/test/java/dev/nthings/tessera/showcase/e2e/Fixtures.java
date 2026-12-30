@@ -77,6 +77,8 @@ final class Fixtures {
     for (var mode : WIDGET_MODES) {
       sites.put("widgets-" + mode, site("Widget controls", widgets(mode)));
     }
+    sites.put(
+        "worker", Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", WorkerIT.sum()))));
     sites.put("indexed", indexedSearch());
     sites.put("search", site("Search examples", searchPage()));
     sites.put(

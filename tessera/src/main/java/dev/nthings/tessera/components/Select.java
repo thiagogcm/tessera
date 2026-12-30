@@ -41,6 +41,7 @@ public final class Select extends BuiltinScope<Select> {
   private final TagElement select;
 
   private Select(String name) {
+    super(Select::styles);
     select =
         Elements.select()
             .attr("name", name)
@@ -96,8 +97,7 @@ public final class Select extends BuiltinScope<Select> {
     return select;
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s -> Forms.controlChrome(s.appearance(Appearance.BASE_SELECT)).cursor(Cursor.POINTER))
         .select(

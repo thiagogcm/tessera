@@ -8,6 +8,7 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -29,6 +30,8 @@ public final class PageResources {
   private final Map<ScriptModule, Map<String, String>> specifiers;
 
   private final List<Asset> vendored;
+  private final Map<ScriptModule, String> workerData;
+  private @Nullable String workerRuntime;
 
   private PageResources(@Nullable String inlineCss, List<Asset> stylesheets) {
     this.inlineCss = inlineCss;
@@ -37,6 +40,7 @@ public final class PageResources {
     modules = new LinkedHashMap<>();
     specifiers = new LinkedHashMap<>();
     vendored = new ArrayList<>();
+    workerData = new LinkedHashMap<>();
   }
 
   private PageResources(PageResources shared, Asset suffix) {
@@ -46,6 +50,8 @@ public final class PageResources {
     modules = shared.modules;
     specifiers = shared.specifiers;
     vendored = shared.vendored;
+    workerData = shared.workerData;
+    workerRuntime = shared.workerRuntime;
   }
 
   /// The same script graph with a second stylesheet linked after the shared one.
@@ -56,15 +62,25 @@ public final class PageResources {
   /// The published resources for `css` and every module in `behaviors`, in order; a repeated
   /// behavior is encoded once.
   public static PageResources external(
-      String css, OutputMode.External output, Collection<PageScript> behaviors) {
+      String css,
+      OutputMode.External output,
+      Collection<PageScript> behaviors,
+      Collection<ScriptModule> workers,
+      DiagnosticSink reporter) {
     var base = output.assetBase();
     var resources = new PageResources(null, List.of(stylesheet(output, css)));
     for (var module : ScriptModules.imported(behaviors)) {
-      var directory = ScriptModules.directory(base, module);
+      var directory = resources.publish(base + "/modules", module.name(), module.files());
       resources.specifiers.put(module, Map.of(module.name(), directory + module.entry()));
-      for (var file : module.files()) {
-        resources.vendored.add(
-            new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content()));
+    }
+    if (!workers.isEmpty()) {
+      var path = hashedPath(base + "/scripts", "workers", WorkerGraph.RUNTIME, ".js");
+      resources.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
+      resources.workerRuntime = path;
+      for (var worker : workers) {
+        var files = new WorkerGraph(worker, reporter).files();
+        var directory = resources.publish(base + "/workers", worker.name(), files);
+        resources.workerData.put(worker, Json.string(directory + files.getLast().url()));
       }
     }
     for (var behavior : behaviors) {
@@ -73,10 +89,31 @@ public final class PageResources {
     return resources;
   }
 
+  private String publish(String base, String name, List<Asset> files) {
+    var directory = ScriptModules.directory(base, name, files);
+    for (var file : files) {
+      vendored.add(
+          new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content()));
+    }
+    return directory;
+  }
+
   /// The resources one page holds itself. Reports a vendored module it cannot embed to `reporter`.
   public static PageResources inline(
-      String css, Collection<PageScript> behaviors, DiagnosticSink reporter) {
+      String css,
+      Collection<PageScript> behaviors,
+      Collection<ScriptModule> workers,
+      DiagnosticSink reporter) {
     var resources = new PageResources(css, List.of());
+    if (!workers.isEmpty()) {
+      resources.workerRuntime =
+          EmbeddedModule.dataUrl(
+              "text/javascript; charset=utf-8",
+              WorkerGraph.RUNTIME.getBytes(StandardCharsets.UTF_8));
+      for (var worker : workers) {
+        resources.workerData.put(worker, new WorkerGraph(worker, reporter).embedded());
+      }
+    }
     for (var module : ScriptModules.imported(behaviors)) {
       resources.specifiers.put(module, EmbeddedModule.specifiers(module, reporter));
     }
@@ -93,8 +130,12 @@ public final class PageResources {
   }
 
   /// The import map resolving the vendored modules `behaviors` import, or null for none.
-  public @Nullable String importMap(List<PageScript> behaviors) {
-    return ScriptModules.importMap(behaviors, specifiers);
+  public @Nullable String importMap(List<PageScript> behaviors, List<ScriptModule> workers) {
+    return ScriptModules.importMap(behaviors, specifiers, workers.isEmpty() ? null : workerRuntime);
+  }
+
+  public String workerData(ScriptModule worker) {
+    return Objects.requireNonNull(workerData.get(worker), worker.name());
   }
 
   /// External stylesheet URLs in cascade order. Inline output links none.

@@ -15,10 +15,11 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
-/// A third-party ES module, such as a chart or date library, that a [PageScript] imports by
-/// [#name]. Declare it with [PageScript#withImports(ScriptModule...)]. Each page that runs an
-/// importing script gets a `<script type="importmap">` that maps the name to the entry file, so the
-/// script can write `import { format } from "date-fns";`.
+/// A browser-ready ES module. Declare a dedicated worker with
+/// [DocumentContext#contributeWorker(ScriptModule)] or import it on the page by [#name] with
+/// [PageScript#withImports(ScriptModule...)]. Each page that runs an importing script gets a
+/// `<script type="importmap">` that maps the name to the entry file, so the script can write
+/// `import { format } from "date-fns";`.
 ///
 /// External output publishes the files in a content-hashed directory under `<assetBase>/modules/`
 /// on the site's own origin. Inline output holds them in the import map as `data:` URLs; there, a

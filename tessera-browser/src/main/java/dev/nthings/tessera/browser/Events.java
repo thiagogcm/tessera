@@ -53,6 +53,17 @@ public final class Events {
   public static final EventType<ControlEvent> CHANGE =
       new EventType<>("change", ControlEvent.class);
 
+  // --- CSS motion events --------------------------------------------------------------------
+
+  public static final EventType<AnimationEvent> ANIMATIONEND =
+      new EventType<>("animationend", AnimationEvent.class);
+  public static final EventType<AnimationEvent> ANIMATIONCANCEL =
+      new EventType<>("animationcancel", AnimationEvent.class);
+  public static final EventType<TransitionEvent> TRANSITIONEND =
+      new EventType<>("transitionend", TransitionEvent.class);
+  public static final EventType<TransitionEvent> TRANSITIONCANCEL =
+      new EventType<>("transitioncancel", TransitionEvent.class);
+
   // --- Form, focus, overlay, and media events -----------------------------------------------
 
   public static final EventType<BasicEvent> SUBMIT = new EventType<>("submit", BasicEvent.class);

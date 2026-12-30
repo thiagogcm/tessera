@@ -22,6 +22,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.TableOfContents;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.markdown.Markdown;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -42,7 +43,9 @@ final class MealieDocs {
         });
         """));
     try {
-      var markdown = Markdown.of().parse(MealieSite.RESOURCES.resolve("content/introduction.md"));
+      var markdown = Markdown.of()
+          .withOrigin(ContentOrigin.named("Mealie documentation"))
+          .parse(MealieSite.RESOURCES.resolve("content/introduction.md"));
       var columns = NamedTracks.of("navigation", CssLength.px(220))
           .then("article", GridTrack.flexible())
           .then("outline", CssLength.px(220));

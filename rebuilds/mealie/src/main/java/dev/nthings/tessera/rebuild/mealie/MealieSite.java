@@ -117,6 +117,7 @@ public final class MealieSite implements SiteProject {
   private static List<Asset> assets() {
     var assets = new ArrayList<Asset>();
     addTree(assets, "assets");
+    assets.add(font("OFL.txt"));
     return assets;
   }
 
@@ -138,17 +139,28 @@ public final class MealieSite implements SiteProject {
   }
 
   private static List<FontFace> fonts() {
-    return List.of(
-        face("Roboto", "fonts/roboto-400.ttf", 400, true),
-        face("Roboto", "fonts/roboto-500.ttf", 500, false),
-        face("Roboto", "fonts/roboto-700.ttf", 700, true),
-        face("Roboto Mono", "fonts/roboto-mono-400.ttf", 400, false),
-        face("Roboto Mono", "fonts/roboto-mono-700.ttf", 700, false));
+    var faces = new ArrayList<FontFace>();
+    for (int weight : List.of(400, 500, 700)) {
+      addWeight(faces, "Roboto", "roboto-" + weight, weight, weight != 500);
+    }
+    for (int weight : List.of(400, 700)) {
+      addWeight(faces, "Roboto Mono", "roboto-mono-" + weight, weight, false);
+    }
+    return faces;
   }
 
-  private static FontFace face(String family, String path, int weight, boolean preload) {
-    var published = "/" + path;
-    var face = FontFace.of(family, Asset.file(published, RESOURCES.resolve(path))).withWeight(weight);
-    return preload ? face.withPreload() : face;
+  private static void addWeight(
+      List<FontFace> faces, String family, String name, int weight, boolean preload) {
+    var latin = font(name + "-latin.woff2");
+    var face = FontFace.of(family, latin).withWeight(weight)
+        .withUnicodeRange("U+0000-00FF", "U+2000-25FF");
+    faces.add(preload ? face.withPreload(latin) : face);
+    // Remaining ranges from the original fonts. Emoji in the feature list use the system font.
+    faces.add(FontFace.of(family, font(name + ".ttf")).withWeight(weight)
+        .withUnicodeRange("U+0100-1FFF", "U+EE00-FB04", "U+FEFF-FFFF"));
+  }
+
+  private static Asset font(String file) {
+    return Asset.file("/fonts/" + file, RESOURCES.resolve("fonts").resolve(file));
   }
 }

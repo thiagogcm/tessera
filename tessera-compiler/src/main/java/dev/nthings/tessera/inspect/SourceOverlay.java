@@ -89,7 +89,7 @@ public final class SourceOverlay {
           continue;
         }
         var descriptor = model.thisClass().asSymbol();
-        boolean renderer = SourceTracking.renderer(descriptor.packageName());
+        boolean renderer = library && SourceTracking.renderer(descriptor.packageName());
         ClassTransform transform = ClassTransform.ACCEPT_ALL;
         if (descriptor.equals(CAPTURE)) {
           transform =

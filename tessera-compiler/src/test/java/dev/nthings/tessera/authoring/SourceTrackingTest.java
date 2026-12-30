@@ -294,18 +294,6 @@ class SourceTrackingTest {
   }
 
   @Test
-  @DisplayName("a diagnostic is located at the line of the offending element")
-  void diagnosticsNameTheSourceLine() {
-    var page = SourceTracking.run(true, () -> PageDocument.of("Bad", main(button())));
-    var line = here() - 1;
-
-    var failure =
-        catchThrowableOfType(CompilationException.class, () -> Compiler.forPage().compile(page));
-
-    assertThat(failure.diagnostics().getFirst().location().source()).hasToString(sourceAt(line));
-  }
-
-  @Test
   @DisplayName("site pages rendered on worker threads keep their sources; head content has none")
   void tracksSiteWorkerThreads() {
     var first = new Panel("a");

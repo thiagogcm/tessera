@@ -18,6 +18,7 @@ import static dev.nthings.tessera.core.Elements.span;
 import static dev.nthings.tessera.core.Elements.ul;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
+import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
@@ -34,6 +35,8 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
+import dev.nthings.tessera.inspect.SourceTracking;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -53,6 +56,19 @@ class AuthoringDiagnosticsTest {
 
   private static List<Found> diagnosticsOf(Element body) {
     return Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", body)));
+  }
+
+  @Test
+  @DisplayName("the diagnostic points to the author even when their package matches the compiler")
+  void diagnosticsNameTheSourceLine() {
+    var page = SourceTracking.run(true, () -> PageDocument.of("Bad", main(button())));
+    var line = new Throwable().getStackTrace()[0].getLineNumber() - 1;
+
+    var failure =
+        catchThrowableOfType(CompilationException.class, () -> Compiler.forPage().compile(page));
+
+    assertThat(failure.diagnostics().getFirst().location().source())
+        .hasToString("AuthoringDiagnosticsTest.java:" + line);
   }
 
   static Stream<Arguments> violations() {

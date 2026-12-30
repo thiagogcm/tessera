@@ -557,6 +557,35 @@ Threads that the task or a library starts work too: `Thread`, virtual threads, `
 - **`synchronized` does not lock.** Threads only change where one waits, so a block without a wait inside needs no lock. Use a `ReentrantLock` when the block waits. `Object.wait()` is not available.
 - **`Thread.isAlive()` is true only for the current thread.** Use `getState()` or `join`.
 
+## Compute in a dedicated worker
+
+Use a worker for CPU-bound work while the page keeps accepting input. The [published entry](documents.md#dedicated-module-workers) is a JavaScript module that can load Wasm. Java code on the page sends data to the module. Application objects and closures stay on the page.
+
+Declare the worker in a document component with `context.contributeWorker(ScriptModule.fromResource("latency", PublishedWeb.class, "latency.js"))`. The [sampler](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) starts a fresh job on each request. Its [worker](../tessera-browser-showcase/src/main/resources/dev/nthings/tessera/browser/example/latency.js) takes a mode and a byte array of observations. It reports progress as text and sends the bounds as two bytes.
+
+```java
+Live.effect("sample-" + revision, owner -> {
+  var job = owner.worker("latency", event -> {
+    switch (event) {
+      case WorkerEvent.Text(String text) -> progress = text;
+      case WorkerEvent.Bytes(byte[] bounds) ->
+          interval = (bounds[0] & 255) + "–" + (bounds[1] & 255) + " ms";
+      case WorkerEvent.Failure(var stage, String reason) -> progress = stage + " " + reason;
+    }
+  });
+  job.send("continuous");
+  job.send(sample);
+})
+```
+
+Start the worker in an effect for a job that belongs to the current view. Change the key to replace it or remove the effect to cancel. Use `root.services().worker` if the whole root owns it. Calling `job.cancel()` more than once is safe. After cancellation, queued sends are dropped and late replies cannot update the view.
+
+- Send text or a `byte[]` immediately. Delivery starts after module evaluation and preserves send order. Startup holds up to 64 messages and 4 MiB of data, counting two bytes per UTF-16 code unit. A send beyond either limit or after shutdown throws `IllegalStateException`.
+- The bridge copies the Java array and transfers its own `ArrayBuffer`. You can reuse the Java array immediately. Send a string, an `ArrayBuffer` or a typed view back. A binary reply gives Java its own copy of just the view's bytes.
+- Each event requests a render. A `Failure` stops the worker. Its stage distinguishes loading and initialization (`STARTUP`), an uncaught worker error (`RUNTIME`) and an unsupported or unreadable message (`DECODE`). The application owns message formats, request identifiers, deadlines and retries.
+
+Try `/workers/` in the showcase. Choose **Keep refining**, edit the measurements while the count advances, then choose **Estimate** to replace that run with a single batch.
+
 ## Animate values without new rules
 
 Ordinary CSS declarations generate one content-addressed rule per distinct value. For values that change frequently across renders, wrap them in `live(...)`:

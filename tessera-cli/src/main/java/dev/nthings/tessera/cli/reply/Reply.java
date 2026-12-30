@@ -21,7 +21,22 @@ public record Reply(
     if (decisions.isEmpty()) {
       return this;
     }
+    var report = imageDecisions(decisions);
     var lines = new StringBuilder();
+    for (var image : report) {
+      lines
+          .append("Web Image ")
+          .append(image.entry())
+          .append(' ')
+          .append(image.action())
+          .append(' ')
+          .append(image.reason())
+          .append('\n');
+    }
+    return new Reply(exit, lines.toString() + text, data, error, next, diagnostics, report);
+  }
+
+  public static List<Image> imageDecisions(List<String> decisions) {
     var report = new ArrayList<Image>();
     for (var line : decisions) {
       var parts = line.split(" ", 3);
@@ -29,10 +44,8 @@ public record Reply(
         continue;
       }
       report.add(new Image(parts[0], parts[1], parts[2]));
-      lines.append("Web Image ").append(line).append('\n');
     }
-    return new Reply(
-        exit, lines.toString() + text, data, error, next, diagnostics, List.copyOf(report));
+    return List.copyOf(report);
   }
 
   public record Problem(String code, String message, List<List<String>> next) {}

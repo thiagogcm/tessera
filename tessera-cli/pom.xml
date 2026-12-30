@@ -66,6 +66,11 @@
                     <include>static/**/*.java</include>
                     <include>live/**/*.java</include>
                     <include>rejected/**/*.java</include>
+                    <include>investigation/src/**/*.java</include>
+                    <include>investigation/*.properties</include>
+                    <include>investigation/*.txt</include>
+                    <include>investigation/*.json</include>
+                    <include>investigation/README.md</include>
                 </includes>
             </resource>
         </resources>

@@ -148,7 +148,7 @@ public final class WebImageBuild {
           }
         }
         var bundle =
-            GraalWebImage.read(stage.resolve(name + ".js"), stage.resolve(name + ".js.wasm"));
+            GraalWebImage.read(name, stage.resolve(name + ".js"), stage.resolve(name + ".js.wasm"));
         new ImageArchive(tools, libraries, inputs, bundle).publish(destination);
       } finally {
         try (var stream = Files.walk(stage)) {

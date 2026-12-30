@@ -1,0 +1,21 @@
+{
+  "width": 390,
+  "height": 844,
+  "timeoutMs": 30000,
+  "steps": [
+    {"action": "failOnce", "resource": "checkout.readings", "status": 503},
+    {"action": "waitText", "selector": "[role=status]", "text": "Sample readings"},
+    {"action": "waitEnabled", "selector": "button"},
+    {"action": "focus", "selector": "button"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitRequest", "resource": "checkout.image", "status": 200},
+    {"action": "waitRequest", "resource": "checkout.readings", "status": 503},
+    {"action": "waitAccessible", "selector": "button", "role": "button", "name": "Retry"},
+    {"action": "waitState", "selector": "button", "state": "focused", "value": "true"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitRequest", "resource": "checkout.readings", "status": 200},
+    {"action": "waitText", "selector": "[role=status]", "text": "Latest readings"},
+    {"action": "measure", "selector": "section"},
+    {"action": "measure", "selector": "section svg"}
+  ]
+}

@@ -71,7 +71,7 @@ integer endpoints with the keyboard.
 Compile your GraalVM Web Image entry with `-H:-AutoRunVM`. On the JVM side, load the generated launcher and `.wasm` image with `GraalWebImage.read` (in `tessera-compiler`, with no dependency on `tessera-browser`) and declare a mount point using `Documents.wasmMount`:
 
 ```java
-var bundle = GraalWebImage.read(Path.of("editor.js"), Path.of("editor.js.wasm"));
+var bundle = GraalWebImage.read("editor", Path.of("editor.js"), Path.of("editor.js.wasm"));
 var page =
     Compiler.forPage()
         .withOutputMode(OutputMode.external("/assets/editor"))
@@ -350,7 +350,18 @@ final class Filter implements SharedView {
 
 A button starts disabled. An input publishes its initial value and follows the application state after activation. Leave fields unbound when browser edits should survive the handoff. Use native links and disclosures directly.
 
-Use `controls.bind` where the controls differ. Only one callback runs. In the [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java), a `Documents.wasmStart` button and its live search field share a scoped ID. This allows focus to follow the visitor's choice. The table shares its columns and order, with `LiveTable` handling sorting after activation. A binding can return any live content, including event handlers that use the supplied root.
+Use `controls.handoff` for a start button that becomes a field or another button. Both elements receive one reference. The browser keeps provisional IME text while the user composes it. The handler receives the committed value. Use `controls.bind` with `Events.INPUT` for native events including intermediate edits.
+
+```java
+var search = controls.handoff(ElementRef.scoped("query"), () -> Documents.wasmStart("Search"))
+    .input(Elements.input(InputType.SEARCH).ariaLabel("Search"), query, this::filter);
+```
+
+Use `controls.status(() -> Elements.p(message))` where a launcher becomes a status. Supply the launcher with `view.fallback(Documents.wasmStart("Start"))`. Only the active view evaluates the supplier. A plain `fallback()` leaves this position empty.
+
+Mount `view.live("search", setup)` to run an effect after the first commit. An `Effect.resource` gives event handlers synchronous access to a value owned by that effect. Keep one handle on each view instance. For example, place `private final Effect.Resource<BrowserServices.Latest> requests = Effect.resource(BrowserServices::latest);` on the view, mount `view.live("search", requests)` and call `requests.get().replace(...)` from a retry handler. Access before startup or after disposal throws. Register cleanup with the factory’s services. A rejected first render never starts the factory. Use `Live.effect` directly for conditional work or changing keys.
+
+Use `controls.bind` for specialized live components. Only one callback runs. In the [search and table example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/TableDemo.java), a `Documents.wasmStart` button and its live search field share a scoped ID. This allows focus to follow the visitor's choice. The table shares its columns and order, with `LiveTable` handling sorting after activation. A binding can return any live content, including event handlers that use the supplied root.
 
 ## Adapt portable widgets
 
@@ -696,4 +707,4 @@ timeline.include=example/{timeline,shared}/**
 
 Each include glob matches files relative to the application directory using Java path glob syntax. An optional `.exclude` glob removes files such as the publication entry. Include nested classes, shared helpers, resources and any native-image metadata. Only selected files enter the isolated application class path. Page-only styles and assets can stay outside the selection. Every runtime dependency participates in the fingerprint. Omit `.include` for an entry whose inputs cannot be isolated. It rebuilds on every invocation.
 
-Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.
+Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. The archive stem names the entry. Use a consistent name across builds and a distinct name for each application. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.

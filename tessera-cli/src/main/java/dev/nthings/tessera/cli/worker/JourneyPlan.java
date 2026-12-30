@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +34,21 @@ public record JourneyPlan(
           "sort",
           "busy",
           "open",
-          "focused");
+          "focused",
+          "focusVisible",
+          "scrolled",
+          "inViewport");
+
+  public static final List<String> PROPERTIES =
+      List.of(
+          "value",
+          "selection",
+          "focused",
+          "selected",
+          "checked",
+          "current",
+          "scroll",
+          "pageScroll");
 
   enum Action {
     FOCUS("focus", "selector"),
@@ -44,13 +59,18 @@ public record JourneyPlan(
     DRAG("drag", "selector", "to"),
     RELOAD("reload"),
     WAIT_VISIBLE("waitVisible", "selector"),
+    WAIT_ACCESSIBLE("waitAccessible", "selector", "role", "name"),
+    WAIT_DECODED("waitDecoded", "selector"),
     WAIT_ENABLED("waitEnabled", "selector"),
     WAIT_TEXT("waitText", "selector", "text"),
     WAIT_STATE("waitState", "selector", "state", "value"),
-    WAIT_REQUEST("waitRequest", "path", "status"),
-    FAIL_ONCE("failOnce", "path", "status"),
+    WAIT_REQUEST("waitRequest", "resource|path", "status"),
+    FAIL_ONCE("failOnce", "resource|path", "status"),
     PREFERENCES("preferences"),
-    MEASURE("measure", "selector");
+    REVEAL("reveal", "selector"),
+    MEASURE("measure", "selector"),
+    CHECKPOINT("checkpoint", "name", "selector", "properties"),
+    COMPARE("compare", "name");
     final String id;
     final List<String> fields;
 
@@ -76,7 +96,11 @@ public record JourneyPlan(
     return result;
   }
 
-  record Step(Action action, Map<String, String> arguments, Preferences preferences) {
+  record Step(
+      Action action,
+      Map<String, String> arguments,
+      Preferences preferences,
+      List<String> properties) {
     String get(String name) {
       return arguments.getOrDefault(name, "");
     }
@@ -129,6 +153,22 @@ public record JourneyPlan(
     return n;
   }
 
+  private static List<String> properties(JsonElement input) {
+    var names = input.getAsJsonArray();
+    if (names.isEmpty() || names.size() > PROPERTIES.size()) {
+      throw new IllegalArgumentException("Choose checkpoint properties");
+    }
+    var result = new ArrayList<String>();
+    for (var item : names) {
+      var name = string(item);
+      if (!PROPERTIES.contains(name) || result.contains(name)) {
+        throw new IllegalArgumentException("Unknown or duplicate property");
+      }
+      result.add(name);
+    }
+    return List.copyOf(result);
+  }
+
   static JourneyPlan read(Path file) throws IOException {
     int index = 0;
     try {
@@ -158,6 +198,7 @@ public record JourneyPlan(
       var current = new Preferences("light", "reduce", "none").apply(object);
       var initial = current;
       var steps = new ArrayList<Step>();
+      var checkpoints = new HashMap<String, Step>();
       var input = object.getAsJsonArray("steps");
       if (input.isEmpty() || input.size() > 128) {
         throw new IllegalArgumentException("Choose 1 to 128 steps");
@@ -167,6 +208,7 @@ public record JourneyPlan(
         var step = raw.getAsJsonObject();
         var action = Action.parse(string(step.get("action")));
         var values = new LinkedHashMap<String, String>();
+        List<String> properties = List.of();
         if (action == Action.PREFERENCES) {
           if (step.size() == 1
               || !List.of("action", "scheme", "motion", "forcedColors")
@@ -178,7 +220,15 @@ public record JourneyPlan(
           if (step.size() != 1 + action.fields.size()) {
             throw new IllegalArgumentException("Wrong arguments");
           }
-          for (var name : action.fields) {
+          for (var field : action.fields) {
+            var name =
+                field.equals("resource|path")
+                    ? (step.has("resource") ? "resource" : "path")
+                    : field;
+            if (name.equals("properties")) {
+              properties = properties(step.get(name));
+              continue;
+            }
             var value =
                 name.equals("status")
                     ? Integer.toString(
@@ -193,10 +243,29 @@ public record JourneyPlan(
             if (name.equals("state") && !STATES.contains(value)) {
               throw new IllegalArgumentException("Unknown state");
             }
+            if (name.equals("role") && !AccessibilityReport.ROLES.contains(value)) {
+              throw new IllegalArgumentException("Unknown role");
+            }
             values.put(name, value);
           }
         }
-        steps.add(new Step(action, Map.copyOf(values), current));
+        var parsed = new Step(action, Map.copyOf(values), current, properties);
+        var name = parsed.get("name");
+        if (action == Action.CHECKPOINT) {
+          if (!name.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}")
+              || checkpoints.put(name, parsed) != null) {
+            throw new IllegalArgumentException("Invalid or duplicate checkpoint");
+          }
+        } else if (action == Action.COMPARE) {
+          // Bind the selector and property set during validation. A comparison cannot silently
+          // switch targets or omit one of the requested checks.
+          var saved = checkpoints.get(name);
+          if (saved == null) {
+            throw new IllegalArgumentException("Unknown checkpoint");
+          }
+          parsed = new Step(action, saved.arguments(), current, saved.properties());
+        }
+        steps.add(parsed);
       }
       return new JourneyPlan(width, height, density, initial, timeout, List.copyOf(steps));
     } catch (RuntimeException invalid) {

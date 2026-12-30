@@ -13,6 +13,7 @@ import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
+import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.page.CompilationException;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /// Explains what a [Compiler] does with a page: the elements it lays out, the style declarations
 /// behind each rule, and both beside the published site. It applies the compiler's theme, document
@@ -97,9 +99,20 @@ public final class Inspector {
   /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
   /// document declarations and its own placements, including previous writes.
   public Publication site(Supplier<SiteDefinition> build) {
+    return publication(build, null);
+  }
+
+  /// Traces every route and measures the same output, including the authoring attributes.
+  public Compiler.Measured<Publication> siteWithSizes(Supplier<SiteDefinition> build) {
+    var sizes = new SizeMeter();
+    var result = publication(build, sizes);
+    return new Compiler.Measured<>(result, sizes.report(result.site().assets().values()));
+  }
+
+  private Publication publication(Supplier<SiteDefinition> build, @Nullable SizeMeter sizes) {
     return traced(() -> {
       var styles = new LinkedHashMap<String, StyleReport>();
-      var site = compiler.withSources(true).compile(build.get(), styles, null, null);
+      var site = compiler.withSources(true).compile(build.get(), styles, null, sizes);
       return new Publication(site, styles);
     });
   }

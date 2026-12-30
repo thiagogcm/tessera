@@ -1,6 +1,6 @@
 # Tessera CLI
 
-Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection separately runs a trusted Maven build.
+Use the CLI to find an example, resolve a Java member or understand a diagnostic. The installed tool reads the API index and Java sources bundled with it. Discovery and bundled checks work in an empty directory or a broken Maven checkout without network access, Git, Maven or a browser. Project inspection compiles and executes a trusted application.
 
 ## Install
 
@@ -67,6 +67,16 @@ Checks compile the shipped source with annotation processing off and execute it 
 
 Use `tessera examples show rejected` for a guide to common type errors. A JVM check runs the example’s main method on the classpath and module path. A live example can check its data model there. Browser mounting and input require Web Image tests. Use the [Web Image suite](browser-rendering.md) for browser interaction.
 
+## Investigate an editable chart
+
+Run `tessera examples create checkout` with the installed CLI. It writes [the example](../examples/investigation/README.md) into a new directory and returns a build command for review. The project publishes a sample series, starts a Web Image on Enter and recovers from a failed request. The included journey checks focus and retry, then measures the live chart. Edit `Checkout.java` and build again to see the entry decision and updated Java locations. Creating the project runs no application code.
+
+## Compile a standalone Java project
+
+Set `build=javac` and `site=example.Site` in `tessera.properties` for a project using only Tessera and the JDK. Put the Java files in `src/main/java`. Each build compiles a fresh tree with annotation processing disabled against the installed CLI libraries. A root `web-images.properties` opts into [Web Image compilation](browser-rendering.md). Verified pairs are cached under `target` for releases and `target/inspection` for inspection. Use the same root-relative paths in the site definition.
+
+This mode needs no Maven, local artifact repository or framework checkout. Omit `module`, `profile`, `--resolve` and `--reuse`. For third-party libraries, resources or build plugins, use the default Maven build.
+
 ## Publish a site
 
 Run `tessera guide` to publish the bundled two-page [guide](getting-started.md) without Maven or a network connection. The output defaults to `target/guide` under the working directory.
@@ -81,6 +91,18 @@ tessera --json build --project "/work/Another site" --output target/public
 
 Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
 
+### Replay the files you publish
+
+`build` saves a snapshot of the same compilation it writes to disk. Pass `data.snapshot.id` directly to `inspect`, `journey` or `serve`. Running `prepare --release` separately invokes the project definition again. A fresh generation can change identifiers in assets such as a search index, even with `--reuse`.
+
+```sh
+tessera --json build --sizes > release.json
+id=$(jq -er '.data.snapshot.id' release.json)
+tessera inspect / --snapshot "$id" --accessibility
+```
+
+Use `build --sources` for a separate inspection publication with authoring locations and declaration history. Keep this output private.
+
 ### Find the largest files
 
 ```sh
@@ -88,7 +110,7 @@ tessera build --sizes
 tessera --json build --sizes
 ```
 
-Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. The `bundles` list gives Web Image activation hints by page. Use a browser to measure network transfer.
+Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. Each item in `bundles` maps stable resource IDs to file paths for an entry on a page. Its `activationBytes` excludes the bootstrap. Shared paths count once in the publication total.
 
 For a standalone page, compare inline and external output with `tessera examples show sizes`.
 
@@ -103,13 +125,13 @@ tessera serve --no-watch --port 8081
 
 The loopback server uses port 8080 by default. Port 0 requests a free port. It preserves response headers, redirects, assets and custom 404 pages. It includes source locations for inspection. Stop with Ctrl+C.
 
-By default, edits under the site module's `src/main` trigger a new Maven build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
+By default, edits under the site module's `src/main` trigger a new project build and a fresh application JVM. To watch a different source directory, use `--watch` relative to the project root. Restart after changing the project configuration. A failed rebuild leaves the previous version live. The next successful build replaces the snapshot at the same address and reloads open tabs. Choose `--no-watch` for a fixed snapshot without a reload script.
 
 In machine mode, read one JSON response per line. Wait for `data.event` equal to `ready` and read `data.url`. A successful replacement sends `reloaded`. A failed build retains its original error code and follow-up commands. Other reload failures use `preview.rebuild`. The last good site stays available. An initial failure exits with an error.
 
 ## Inspect one publication across browsers
 
-Run `tessera api "prepare snapshot"` for the command and its effects. Prepare a trusted project once, then use the ID in `data.snapshot.id` for every comparison. The first suggested command in `next` opens an accessibility inspection of the first route.
+Run `tessera api "release snapshot"` for the publication command and its effects, or `tessera api "prepare snapshot"` for authoring evidence. Prepare a trusted project once, then use the ID in `data.snapshot.id` for every comparison. The first suggested command in `next` opens an accessibility inspection of the first route.
 
 ```sh
 id=$(tessera --json prepare | jq -er '.data.snapshot.id')
@@ -118,17 +140,22 @@ tessera inspect /navigation/ --snapshot "$id" --engine firefox --selector h1 --p
 tessera --json serve --snapshot "$id" --port 0
 ```
 
-Use the same `--project` and `--target` for preparation and replay. The ID identifies a complete publication by the digest of its contents. Each response identifies the original CLI build, site class, target, source tracking and Maven source profile in `data.snapshot.build`. Follow-up inspections preserve the ID. Each viewport starts in a fresh browser context. A pinned preview serves only that publication on loopback with watching disabled.
+Use the same `--project` and `--target` for preparation and replay. The ID identifies a complete publication by the digest of its contents. Each response identifies the original CLI build, site class, target, source tracking and image source profile in `data.snapshot.build`. Follow-up inspections preserve the ID. Each viewport starts in a fresh browser context. A pinned preview serves only that publication on loopback with watching disabled.
 
 | Command | What runs |
 | --- | --- |
-| `prepare` | Maven and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
-| `prepare --release` | Release build and site definition. Authored locations and style history are unavailable. |
+| `prepare` | The configured build and the site definition. Captures HTML, assets, headers, redirects, diagnostics, route-specific declaration histories and the project source path index. |
+| `build` | One release compilation writes a directory and a snapshot. `--sizes` reports the file manifest. |
+| `prepare --release` | One release compilation saves only the snapshot. Both release commands omit authored locations and style history. |
 | `prepare --reuse` | Site definition with existing classes. A release classpath can supply static inspection evidence with live image origins unavailable. |
 | `inspect --snapshot ID` | Packaged CLI libraries, loopback server and browser. Page scripts and keyboard actions still run. |
 | `serve --snapshot ID` | Packaged CLI libraries and loopback server. Maven, compiled project classes and the site definition stay out of replay. |
 
-Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
+During `build` and `prepare` Tessera runs the project on a private copy of its runtime classpath. The snapshot records `data.snapshot.build.runtimeSha256` for the ordered runtime files and Web Image archives in the project and reactor targets. The `images` field under `build` preserves Web Image decisions for replay. It is empty when the build supplied none, including with `--reuse`. Read `data.snapshot.mode` and `data.snapshot.authoringNote` for source availability and recovery. The fingerprint covers compiled inputs. The snapshot ID covers the resulting publication, including data the project reads or generates itself.
+
+One Tessera command at a time can build a project. Pinned replay stays available during a build. On `project.busy`, retry when the other command finishes. If an external Maven process replaces inputs during publication, `project.inputsChanged` leaves the previous site and snapshot current. Wait for Maven to finish and use the rebuild command in `error.next`. Keep other project inputs such as content directories stable while building.
+
+Snapshots are local build artifacts in `target/tessera-snapshots` under the project root. Keep them private. Use the same CLI build to replay a snapshot. A failed build or preparation reports the last good ID for that CLI build, target and mode when available. Readers always name an ID and see one complete publication. Cleaning the root target removes saved snapshots. A missing, damaged or incompatible snapshot returns `snapshot.unavailable` with a preparation command in `error.next`. Read the resulting ID before inspecting again.
 
 ## Inspect a sequence of interactions
 
@@ -154,8 +181,13 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
     {"action": "waitState", "selector": "input#tables--query", "state": "focused", "value": "true"},
     {"action": "fill", "selector": "input#tables--query", "value": "ck"},
     {"action": "waitText", "selector": "tbody", "text": "Stock"},
+    {"action": "checkpoint", "name": "query", "selector": "input#tables--query", "properties": ["value", "focused", "selection"]},
     {"action": "preferences", "scheme": "light", "motion": "no-preference"},
-    {"action": "measure", "selector": "tbody"}
+    {"action": "measure", "selector": "tbody"},
+    {"action": "reveal", "selector": "tbody tr:first-child"},
+    {"action": "waitState", "selector": "tbody tr:first-child", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": "tbody tr:first-child"},
+    {"action": "compare", "name": "query"}
   ]
 }
 ```
@@ -163,11 +195,35 @@ Here `id` is `data.snapshot.id` from preparation. Save this plan as `search.json
 Choose one CSS match per target. A plan takes 1 to 128 steps. Each wait defaults to ten seconds and accepts up to thirty seconds. A reload keeps the current storage and preferences. A new invocation starts clean.
 
 - `activate` clicks a control. `press` sends a key to the current focus. `select` uses an option value. `drag` takes a source selector and a destination selector in `to`.
-- `waitRequest` consumes one completed local request with the given `path` and numeric HTTP `status`, including completions that arrived during the previous action. Use exact paths without an origin, query or fragment.
-- `{"action":"failOnce","path":"/index.json","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
-- `data.steps` records the actual focus and current preferences. `measure` includes state, geometry and available Java origin. `data.network` distinguishes Wasm from application requests. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
+- `waitRequest` consumes one completed local request with the given `resource` or `path` and numeric HTTP `status`, including completions that arrived during the previous action. Choose exactly one target. Use a stable ID from the starting route’s `data.resources` in validation output or an exact path without an origin, query or fragment. Both actions resolve IDs against the pinned snapshot, including builds without `--sizes`.
+- `{"action":"failOnce","resource":"search.image","status":503}` intercepts the next matching request once. Leading failures are armed before navigation. Unused failures fail the journey. Requests to other origins are blocked by the route handler. Service workers are disabled.
+- `waitVisible` checks that the browser renders a visible box. It can be below the fold. Use `waitState` with `inViewport` for positive visible area after clipping, `focusVisible` for keyboard focus indication, `scrolled` for a nonzero offset on the target or `open` for popovers, dialogs and details. State values are strings such as `"true"` and `"false"`.
+- `{"action":"waitAccessible","selector":"header button","role":"button","name":"Switch to dark theme"}` checks the computed role and exact accessible name locally. A successful step reports only `accessible: true`.
+- `{"action":"waitDecoded","selector":"article img"}` awaits the image’s `decode()` promise and records success and density-corrected natural dimensions in CSS pixels. Reveal a lazy image first. Run a separate plan at each density.
+- `measure` reads the target without scrolling. `bounds` and `intersectsViewport` describe the original box. `intersection` gives the rectangle remaining after browser clipping. `clipped` indicates that a clip reduced the portion inside the viewport. `inViewport` requires a positive remaining area with visible CSS visibility. These are geometry checks. An overlay can still obscure a target.
+- `scroll` gives horizontal and vertical offsets and overflow in CSS pixels for the page, target and overflow ancestors, innermost first. `reveal` explicitly scrolls an element into view when needed. Reveal a row inside a scrolling panel to move the panel. Measure again for the new position.
+- `data.steps` records the actual focus and current preferences. Each measurement includes control state, available Java origin and a `capture` with the step, publication ID, browser and version, viewport, density and current preferences. `data.network` lists local requests in start order. `resources` contains the IDs for that path on the starting route, possibly several for shared files. `startedStep` and `completedStep` record the steps when Playwright observed the events. Zero denotes initial navigation. A pending request has a null completion. These observations do not establish which action caused a request.
+- `publishedBytes` gives the asset length in the snapshot. `encodedBodyBytes` measures the encoded response body Playwright observed, excluding headers. Null means unavailable, including pending, failed and simulated transfers. Routing disables browser caching. A simulated response retains its configured status even when the browser reports a failed transfer. A zero status indicates no response.
 - Results omit field contents, text, request bodies and resource URLs. Use test data. `--screenshots NEW_DIRECTORY` records unredacted viewport PNGs at measurement steps. Keep the plan and screenshot directory private.
 - On failure inspect the step in `error.message`, completed steps and network evidence. `error.next` suggests validation with the same file, engine, publication and target. Correct the plan, review the validation output and pass `--run` deliberately to repeat the actions.
+
+### Check what an interaction preserves
+
+`checkpoint` takes a local sample of one target. Give it a unique name of up to 64 characters starting with an ASCII letter and containing letters, digits, underscores or hyphens. Choose at least one property. Duplicate names, unknown properties and references to later steps fail validation before the browser starts.
+
+`compare` reads the original selector and all its properties again. You can compare against the same checkpoint more than once, including across a reload. Wait for the desired application state first. The comparison samples once and fails immediately if a property differs or becomes unavailable. An unsupported property at the checkpoint also fails.
+
+| Property | What must match |
+| --- | --- |
+| `value` | Current input or textarea value, including a range slider’s position, or the ordered values of selected options. File inputs are excluded. |
+| `selection` | Both endpoints and direction of the selection in a text input or textarea. A collapsed selection checks the caret. |
+| `focused` | Whether this target has focus. Use `waitState` with `focused` and `"true"` before the checkpoint to establish focus. |
+| `selected`, `checked`, `current` | Native option selection, checkbox or radio state, or the corresponding ARIA state. |
+| `scroll`, `pageScroll` | Exact horizontal and vertical offsets of this element or of the document, respectively. |
+
+For two sliders, make a separate checkpoint with `["value"]` for each endpoint. For a scrollable table, reveal a row, check `scrolled` on its panel and save `["scroll"]` on that panel. A later action can scroll the document independently.
+
+The `compare` step reports `measurement.checkpointStep` and a boolean per property in `measurement.equal`. For example, `{"value":true,"selection":false}` means the text stayed the same but its selection changed. The CLI keeps names, selectors and sampled field values out of the report. Failure stops the journey and offers the same validation command as other failed steps.
 
 ## Inspect a trusted Maven site
 
@@ -181,7 +237,7 @@ tessera styles /forms/ --token --control-font-size
 tessera --json routes --project "/work/Another site"
 ```
 
-**Use project commands only on code you trust.** By default, each invocation executes the Maven build and the application's own Java code. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
+**Use project commands only on code you trust.** Builds execute the project's Java code. The default build also runs Maven. It writes build outputs under the selected project. Maven's offline flag restricts artifact resolution. The wrapper may still download Maven itself and project code can access the network. The worker process separates the project's output from the CLI response. It has the caller's permissions. Its classpath holds the project, the CLI JAR and Gson, plus Playwright when a command measures in a browser.
 
 Without `--snapshot`, each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
 

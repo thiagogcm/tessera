@@ -39,17 +39,20 @@ sequenceDiagram
     end
 ```
 
-`BrowserRoot` records its lifecycle in one private `Phase` enum (`OPEN`, `RENDERING`, `CLOSED`). A render turn first prepares a candidate (expansion, linking, and validation, leaving the DOM untouched), then commits it, retires what it replaced, and activates what it placed. `CLOSED` is terminal and idempotent: `close()` enters it before releasing anything, so callbacks that run during the release see a closed root.
+`BrowserRoot` records its lifecycle in one private `Phase` enum (`OPEN`, `EXPANDING`, `COMMITTING`, `CLOSED`). A render turn first prepares a candidate (expansion, linking, and validation, leaving the DOM untouched), then commits it, retires what it replaced, and activates what it placed. `CLOSED` is terminal and idempotent: `close()` enters it before releasing anything, so callbacks that run during the release see a closed root.
 
 ```mermaid
 stateDiagram-v2
     accTitle: BrowserRoot lifecycle states
     accDescr: An open root runs render turns. Closing an open root releases every owned resource at once; closing a rendering root releases them when its turn ends.
     [*] --> Open
-    Open --> Rendering: Flush runs a turn
-    Rendering --> Open: Candidate rejected, or committed, retired, and activated
+    Open --> Expanding: Prepare a candidate
+    Expanding --> Open: Update rejected
+    Expanding --> Committing: Candidate validated
+    Committing --> Open: Retired and activated
     Open --> Closed: close()
-    Rendering --> Closed: close() or native DOM failure
+    Expanding --> Closed: close() or initial rejection
+    Committing --> Closed: close() or native DOM failure
     Closed --> [*]
 ```
 
@@ -58,7 +61,8 @@ No application effect cleanup runs mid-reconciliation. If a callback calls `clos
 | Phase | `invalidate()` | Event dispatch and host callbacks |
 | --- | --- | --- |
 | `OPEN` | Marks the root dirty and schedules a flush unless one is pending | Run |
-| `RENDERING` | Marks the root dirty; the running flush renders again and counts a self-invalidation | Run (only callbacks the commit itself triggers) |
+| `EXPANDING` | Marks the root dirty | Starting browser work through services rejects the candidate |
+| `COMMITTING` | Marks the root dirty | Runs callbacks triggered by the commit |
 | `CLOSED` | Ignored | Dropped |
 
 ### Failure containment
@@ -67,11 +71,11 @@ Failures are surfaced as readable browser `Error` reports naming the host root r
 
 | Failure point | Runtime behavior |
 | --- | --- |
-| Validation diagnostics, `cross-root-id`, or throwing render/style callback | Rejects candidate; committed DOM (or initial fallback) stays untouched; later invalidation retries. Callback failures include component and key path. |
+| Validation diagnostics, `cross-root-id`, or throwing render/style callback | Initial rejection releases the host and throws from `mount`. A rejected update preserves the committed DOM and can retry on invalidation. Callback failures include component and key path. |
 | `BrowserRoot.mount` given a theme that fails [theme contrast](diagnostics.md#theme-contrast) | `mount` throws `IllegalArgumentException` listing the `theme-contrast` diagnostics; inside a `BrowserEntry` mount this is reported as a failed mount and the host keeps its fallback content. |
 | DOM failure during the first commit | The first commit builds off-host and then replaces the fallback in one step. The original fallback nodes stay, or return with focus on the element that had it; the root closes and reports the error, and other hosts continue mounting. |
 | Unexpected native DOM failure during update of live tree | Closes the root, releases everything it owns, and reports the error without claiming arbitrary DOM rollback. |
-| Event handler or effect startup failure | Reports error with context; root stays open and interactive unless `close()` was requested. |
+| Event handler or effect startup failure | Reports the error and disposes any partial effect immediately. Siblings continue unless the root closes. |
 | `update(change)` wrapper whose change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
 | Cleanup failure during retirement or close | Continues running all remaining cleanups and reports collected failures together once. |
 | Async completion after cancellation or close | Ignored; never invokes application callback or invalidates the root. |

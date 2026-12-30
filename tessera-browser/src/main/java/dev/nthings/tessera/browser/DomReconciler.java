@@ -67,6 +67,10 @@ final class DomReconciler {
     this.root = root;
   }
 
+  boolean mounted() {
+    return mounted;
+  }
+
   /// Patches the DOM to `snapshot` and makes it the committed tree. The first commit builds off the
   /// host and replaces the fallback content in one step; if that installation fails, the original
   /// fallback nodes return, with their native state and focus. A failure of a later commit leaves
@@ -152,8 +156,13 @@ final class DomReconciler {
       var placement = (LinkedNode.Special<LiveBehavior>) instance.view;
       var effect = ((LiveBehavior.Reaction) placement.payload()).effect();
       var services = new BrowserServices(root);
-      instance.effect = services;
-      Failures.attempt(failures, () -> effect.start(services));
+      try {
+        effect.start(services);
+        instance.effect = services;
+      } catch (RuntimeException failure) {
+        failures.add(failure);
+        services.dispose(failures);
+      }
     }
     starting.clear();
     report("Effect failed to start", failures);

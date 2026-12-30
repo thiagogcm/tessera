@@ -308,6 +308,18 @@ A declared role that requires an accessible name, or a native link, `<button>`, 
 
 Provide visible text, `.ariaLabel(...)` or `.ariaLabelledBy(...)` as appropriate for the control.
 
+## endnotes-container
+
+An `aside`, `ol` or `ul` declares `doc-endnotes`
+
+Place `doc-endnotes` on a section around the list or use `Footnotes.of()`.
+
+## footnote-in-endnotes
+
+A `doc-endnotes` collection contains an explicit `doc-footnote`
+
+Remove `doc-footnote` and keep the list item semantics.
+
 ## role-required-children
 
 A role such as `tablist`, `list`, `listbox`, `menu`, or `tree` lacks required owned roles

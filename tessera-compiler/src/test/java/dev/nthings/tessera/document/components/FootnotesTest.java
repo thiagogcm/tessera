@@ -6,6 +6,8 @@ import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 
 import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
@@ -59,7 +61,7 @@ class FootnotesTest {
     void linksToNoteAndTooltip() {
       var first = references(page).getFirst();
 
-      assertThat(destination(page, first)).hasAttribute("role", "doc-footnote");
+      assertThat(destination(page, first)).hasTagName("li").doesNotHaveAttribute("role");
       assertThat(destination(page, first).text()).startsWith("First footnote.");
       assertThat(page.target(first, "aria-describedby"))
           .hasAttribute("role", "tooltip")
@@ -71,15 +73,15 @@ class FootnotesTest {
     void appendsNotesWithoutSection() {
       var endnotes = page.dom().body().children().last();
 
-      assertThat(endnotes).hasAttribute("role", "doc-endnotes");
-      assertThat(endnotes.select("[role=doc-footnote]"))
+      assertThat(endnotes).hasTagName("section").hasAttribute("role", "doc-endnotes");
+      assertThat(endnotes.select("ol > li"))
           .extracting(Element::text)
           .satisfiesExactly(
               note -> assertThat(note).startsWith("First footnote."),
               note -> assertThat(note).startsWith("Second footnote."));
       assertThat(references(page))
           .extracting(reference -> destination(page, reference))
-          .containsExactlyElementsOf(endnotes.select("[role=doc-footnote]"));
+          .containsExactlyElementsOf(endnotes.select("ol > li"));
     }
 
     @Test
@@ -105,7 +107,7 @@ class FootnotesTest {
     var endnotes = page.element("main > :first-child");
     assertThat(endnotes).hasAttribute("role", "doc-endnotes");
     assertThat(page.elements("[role=doc-endnotes]")).hasSize(1);
-    assertThat(endnotes.selectFirst("h2")).hasText("Notes");
+    assertThat(page.target(endnotes, "aria-labelledby")).hasTagName("h2").hasText("Notes");
     assertThat(references(page))
         .extracting(reference -> destination(page, reference).closest("[role=doc-endnotes]"))
         .containsOnly(endnotes);
@@ -151,7 +153,7 @@ class FootnotesTest {
     assertThat(refs).extracting(Element::text).containsExactly("[1]", "[1]");
     var endnote = destination(page, refs.getFirst());
     assertThat(destination(page, refs.getLast())).isSameAs(endnote);
-    assertThat(page.elements("[role=doc-footnote]")).containsExactly(endnote);
+    assertThat(page.elements("[role=doc-endnotes] > ol > li")).containsExactly(endnote);
     assertThat(endnote.select("a[role=doc-backlink]"))
         .extracting(backlink -> destination(page, backlink).selectFirst("a[role=doc-noteref]"))
         .containsExactlyElementsOf(refs);
@@ -193,9 +195,29 @@ class FootnotesTest {
             renderDocumentMain(note.reference(), note.reference()),
             renderDocumentMain(note.reference(), note.reference()))) {
       assertThat(references(page)).extracting(Element::text).containsExactly("[1]", "[1]");
-      assertThat(page.elements("[role=doc-footnote]")).hasSize(1);
+      assertThat(page.elements("[role=doc-endnotes] > ol > li")).hasSize(1);
       assertThat(page.elements("a[role=doc-backlink]")).hasSize(2);
     }
+  }
+
+  @Test
+  void distinguishesIndividualFootnotesFromCollections() {
+    var note = Elements.aside(p("A side note.")).role(Role.DOC_FOOTNOTE);
+    renderDocumentMain(note);
+    assertThat(
+            Diagnostics.rules(() ->
+                renderDocumentMain(
+                    Elements.aside(Elements.ol(Elements.li("A note"))).role(Role.DOC_ENDNOTES))))
+        .containsExactly("endnotes-container");
+    assertThat(
+            Diagnostics.rules(() ->
+                renderDocumentMain(
+                    Elements.section(Elements.ol(Elements.li(note))).role(Role.DOC_ENDNOTES))))
+        .containsExactly("footnote-in-endnotes");
+    assertThat(
+            Diagnostics.rules(
+                () -> renderDocumentMain(Elements.section(p("A note")).role(Role.DOC_ENDNOTES))))
+        .containsExactly("role-required-children");
   }
 
   @Test
@@ -220,7 +242,7 @@ class FootnotesTest {
     var first = Footnote.of(DocumentElement.of(p()).text("See").child(second.reference()));
     var page = renderDocumentMain(first.reference(), first.reference());
 
-    var notes = page.elements("[role=doc-footnote]");
+    var notes = page.elements("[role=doc-endnotes] > ol > li");
     assertThat(notes).hasSize(2);
     assertThat(notes.get(0).select("a[role=doc-backlink]")).hasSize(2);
     assertThat(destination(page, notes.get(0).selectFirst("a[role=doc-noteref]")))

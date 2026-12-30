@@ -255,6 +255,16 @@
     "fix": "Provide visible text, `.ariaLabel(...)` or `.ariaLabelledBy(...)` as appropriate for the control."
   },
   {
+    "code": "endnotes-container",
+    "when": "An `aside`, `ol` or `ul` declares `doc-endnotes`",
+    "fix": "Place `doc-endnotes` on a section around the list or use `Footnotes.of()`."
+  },
+  {
+    "code": "footnote-in-endnotes",
+    "when": "A `doc-endnotes` collection contains an explicit `doc-footnote`",
+    "fix": "Remove `doc-footnote` and keep the list item semantics."
+  },
+  {
     "code": "role-required-children",
     "when": "A role such as `tablist`, `list`, `listbox`, `menu`, or `tree` lacks required owned roles",
     "fix": "Add a child with the role listed in the diagnostic or change the parent role."

@@ -274,6 +274,24 @@ final class AccessibilityRules {
       }
     }
 
+    if (role == Role.DOC_ENDNOTES) {
+      // ARIA in HTML and DPUB-ARIA 1.1 distinguish the collection from a single footnote.
+      if (tag.tag() == HtmlTag.ASIDE || tag.tag() == HtmlTag.OL || tag.tag() == HtmlTag.UL) {
+        state.report(
+            tag.location(),
+            "endnotes-container",
+            describe(tag) + " cannot represent the endnotes collection",
+            "Place doc-endnotes on a section around the list.");
+      }
+      if (ownsAny(tag.children(), Set.of(Role.DOC_FOOTNOTE))) {
+        state.report(
+            tag.location(),
+            "footnote-in-endnotes",
+            "The endnotes collection contains an explicit doc-footnote",
+            "Keep each endnote as a list item and remove the doc-footnote role.");
+      }
+    }
+
     var children = requiredChildren(role);
     if (!children.isEmpty() && !ownsAny(tag.children(), children)) {
       state.report(
@@ -353,6 +371,7 @@ final class AccessibilityRules {
 
   private static Set<Role> requiredChildren(Role role) {
     return switch (role) {
+      case DOC_ENDNOTES -> EnumSet.of(Role.LIST);
       case LIST -> EnumSet.of(Role.LISTITEM);
       case TABLIST -> EnumSet.of(Role.TAB);
       case LISTBOX -> EnumSet.of(Role.OPTION);

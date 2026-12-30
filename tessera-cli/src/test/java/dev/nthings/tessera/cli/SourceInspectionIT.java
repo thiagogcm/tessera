@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.cli.ProjectCommands.Inspection;
 import dev.nthings.tessera.cli.ProjectCommands.Measure;
 import dev.nthings.tessera.compiler.Compiler;
@@ -35,13 +36,16 @@ class SourceInspectionIT {
   void sharedCssResolvesToTheWriteOnTheSelectedCard(String engine) {
     var snapshot =
         Compiler.forSite()
+            .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
             .inspectSite(
                 () -> {
                   var latency = section().text("Response time").inlineSize(pct(100));
                   var traffic = section().attr("data-src", "traffic.webp").text("Traffic");
                   traffic.inlineSize(pct(100));
                   var cards = main(latency, traffic).grid().inlineSize(px(300));
-                  return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Monitor", cards)));
+                  return SiteDefinition.of(
+                      SiteRoute.of("/", PageDocument.of("Monitor", cards)),
+                      SiteRoute.of("/help", PageDocument.of("Help", main(h1("Help")))));
                 },
                 "/")
             .orElseThrow();
@@ -59,6 +63,14 @@ class SourceInspectionIT {
             List.of());
     var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
     var result = report(reply);
+    var urls =
+        JsonParser.parseString(reply.json())
+            .getAsJsonObject()
+            .getAsJsonObject("data")
+            .getAsJsonArray("stylesheets");
+    assertThat(urls.asList().stream().map(url -> url.getAsString()).toList())
+        .hasSize(2)
+        .containsExactlyElementsOf(snapshot.site().stylesheets("/"));
     assertThat(result.get("computed").getAsString()).isEqualTo("300px");
     var nodes = result.getAsJsonArray("nodes");
     var target = nodes.get(0).getAsJsonObject();

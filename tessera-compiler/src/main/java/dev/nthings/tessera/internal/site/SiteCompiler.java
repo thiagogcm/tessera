@@ -15,14 +15,17 @@ import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.site.CompiledSite;
+import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -85,9 +88,7 @@ public final class SiteCompiler {
       sharedStyles.mergeFrom(page.prepared().styles());
       behaviors.addAll(page.prepared().scripts());
     }
-    var css = FontRules.css(site.fonts()) + sharedStyles.render(theme);
-    // One stylesheet and one file per distinct module, hashed and encoded once for every page.
-    var resources = PageResources.external(css, output, behaviors);
+    var resources = resources(pages, sharedStyles, theme, site.fonts(), output, behaviors);
     // A page with a bundle has a policy that allows no inline rules, so a header names them.
     var speculationRules = SpeculationRules.of(site);
     var externalRules =
@@ -123,19 +124,19 @@ public final class SiteCompiler {
             page ->
                 HtmlWriter.emit(
                     page.prepared(),
-                    resources,
+                    resources.forPage(page),
                     icon,
                     preloads,
                     page.prepared().bundleBootstrap() == null ? speculationRules : null));
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
-    var links = resources.stylesheets();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
       html.put(page.path(), emitted.get(i));
-      stylesheets.put(page.path(), links);
-      var own = page.prepared().responseHeaders(output, resources);
+      var route = resources.forPage(page);
+      stylesheets.put(page.path(), route.stylesheets());
+      var own = page.prepared().responseHeaders(output, route);
       if (!own.isEmpty()) {
         if (externalRules != null) {
           own = new LinkedHashMap<>(own);
@@ -167,6 +168,48 @@ public final class SiteCompiler {
             SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
                 .getBytes(StandardCharsets.UTF_8)));
     return new CompiledSite(html, stylesheets, files, headers, site.headers(), site.redirects());
+  }
+
+  private record SiteResources(
+      PageResources common, Map<String, PageResources> routes, List<Asset> assets) {
+    PageResources forPage(SitePage page) {
+      return routes.getOrDefault(page.path(), common);
+    }
+  }
+
+  /// Hash and encode each distinct stylesheet once, even for many pages with the same template.
+  private static SiteResources resources(
+      List<SitePage> pages,
+      StyleSheet styles,
+      Theme theme,
+      List<FontFace> fonts,
+      OutputMode.External output,
+      Collection<PageScript> scripts) {
+    var faces = FontRules.css(fonts);
+    if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
+      var common = PageResources.external(faces + styles.render(theme), output, scripts);
+      return new SiteResources(common, Map.of(), common.assets());
+    }
+    var split = styles.split(theme, pages.stream().map(p -> p.prepared().styles()).toList());
+    var common = PageResources.external(faces + split.shared(), output, scripts);
+    var assets = new ArrayList<>(common.assets());
+    var routes = new LinkedHashMap<String, PageResources>();
+    var variants = new LinkedHashMap<String, PageResources>();
+    for (var i = 0; i < pages.size(); i++) {
+      var suffix = split.routes().get(i);
+      if (!suffix.isEmpty()) {
+        var route =
+            variants.computeIfAbsent(
+                suffix,
+                text -> {
+                  var file = PageResources.stylesheet(output, text);
+                  assets.add(file);
+                  return common.withStylesheet(file);
+                });
+        routes.put(pages.get(i).path(), route);
+      }
+    }
+    return new SiteResources(common, routes, assets);
   }
 
   private sealed interface Preparation permits Prepared, Failed {}
@@ -203,10 +246,7 @@ public final class SiteCompiler {
     var preparations =
         parallelMap(
             site.routes(),
-            route ->
-                route == traced
-                    ? java.util.Objects.requireNonNull(selected)
-                    : prepare.apply(route));
+            route -> route == traced ? Objects.requireNonNull(selected) : prepare.apply(route));
     var pages = new ArrayList<SitePage>(preparations.size());
     var diagnostics = new ArrayList<Diagnostic>();
     for (var preparation : preparations) {

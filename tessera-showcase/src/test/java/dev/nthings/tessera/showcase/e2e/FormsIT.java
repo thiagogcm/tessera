@@ -6,6 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.components.Field;
+import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.page.PageDocument;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +20,31 @@ import org.junit.jupiter.api.DisplayName;
 class FormsIT {
 
   private static final String EMAIL_ERROR = "Enter a valid email address, e.g. ada@example.com.";
+
+  @BrowserTest
+  @DisplayName("a rejected name leaves the neighboring email untouched until it is edited")
+  void errorsStayWithTheirField(Session session) {
+    var signup =
+        Elements.main(
+            Elements.h1("Sign up"),
+            Field.of("Username", Forms.input("name", InputType.TEXT))
+                .validation(true, "This name is already taken."),
+            Field.of("Email", Forms.input("email", InputType.EMAIL)).error(EMAIL_ERROR));
+    var page = Compiler.forPage().compile(PageDocument.of("Sign up", signup));
+    session.page().setContent(page.html());
+
+    assertThat(session.text("This name is already taken.")).isVisible();
+    assertThat(session.text(EMAIL_ERROR)).isHidden();
+
+    var email = session.field("Email");
+    email.fill("wrong");
+    email.press("Tab");
+    assertThat(session.text(EMAIL_ERROR)).isVisible();
+    email.fill("ada@example.com");
+    email.press("Tab");
+    assertThat(session.text(EMAIL_ERROR)).isHidden();
+    assertThat(session.text("This name is already taken.")).isVisible();
+  }
 
   @BrowserTest
   @DisplayName("a field explains an invalid value only after it is edited, and clears once fixed")

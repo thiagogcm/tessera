@@ -124,7 +124,7 @@
                                 <argument>-Dtessera.sources=${tessera.sources}</argument>
                                 <argument>-cp</argument>
                                 <classpath />
-                                <argument>dev.nthings.tessera.inspect.WebImageSources</argument>
+                                <argument>dev.nthings.tessera.inspect.SourceOverlay</argument>
                                 <argument>${web.build}/tessera-image.args</argument>
                                 <argument>${project.build.outputDirectory}</argument>
                             </arguments>

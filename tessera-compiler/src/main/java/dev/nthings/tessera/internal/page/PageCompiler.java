@@ -10,11 +10,6 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.inspect.PageTree;
-import dev.nthings.tessera.inspect.PageTree.Node;
-import dev.nthings.tessera.inspect.PageTree.Raw;
-import dev.nthings.tessera.inspect.PageTree.Tag;
-import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.ViewValidation;
@@ -81,14 +76,16 @@ public final class PageCompiler {
       ScopeBlock documentStyles,
       OutputMode outputMode,
       boolean sources,
-      WarningPolicy warnings) {
+      WarningPolicy warnings,
+      @Nullable SizeMeter sizes) {
     var page =
         prepare(
             document,
             null,
             document.seo().canonicalUrl(),
             new BundlePublication(outputMode, sources),
-            warnings);
+            warnings,
+            sizes != null);
     var diagnostics = new ArrayList<>(page.warnings());
     page.styles()
         .registerDocument(
@@ -96,30 +93,28 @@ public final class PageCompiler {
     var css = page.styles().render(theme);
     checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
+    DiagnosticSink report =
+        (location, rule, message, fix) ->
+            diagnostics.add(Diagnostic.error(rule, message, fix, page.locate(location), null));
     PageResources resources;
     switch (outputMode) {
       case OutputMode.External external -> {
-        resources = PageResources.external(css, external, page.scripts());
+        resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
         assets =
             Stream.concat(resources.assets().stream(), page.bundleAssets().stream())
                 .distinct()
                 .toList();
       }
       case OutputMode.Inline() ->
-          resources =
-              PageResources.inline(
-                  css,
-                  page.scripts(),
-                  (location, rule, message, fix) ->
-                      diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
+          resources = PageResources.inline(css, page.scripts(), page.workers(), report);
     }
     WarningPolicy.requireNoErrors(diagnostics);
+    var html = HtmlWriter.emit(page, resources, null, List.of(), null);
+    if (sizes != null) {
+      sizes.add(page, html);
+    }
     return new CompiledPage(
-        HtmlWriter.emit(page, resources, null, List.of(), null),
-        css,
-        assets,
-        page.responseHeaders(outputMode, resources),
-        diagnostics);
+        html, css, assets, page.responseHeaders(outputMode, resources), diagnostics);
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with
@@ -130,8 +125,10 @@ public final class PageCompiler {
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
       BundlePublication bundles,
-      WarningPolicy warnings) {
-    var pass = new DocumentPass(document, address, canonicalUrl, bundles);
+      WarningPolicy warnings,
+      boolean measure) {
+    var sizes = measure ? new SizeMeter.PageSizes(address) : null;
+    var pass = new DocumentPass(document, address, canonicalUrl, bundles, sizes);
     var layout = pass.layout();
     var body = layout.bodyNodes();
     var head = layout.headNodes();
@@ -156,9 +153,11 @@ public final class PageCompiler {
         state.transitions(),
         layout.headings(),
         pass.scripts(),
+        pass.workers(),
         pass.bundleAssets(),
         pass.bootstrap(),
-        diagnostics);
+        diagnostics,
+        sizes);
   }
 
   /// `location` within `document`, naming its route when it has an `address`, and its title.
@@ -182,44 +181,6 @@ public final class PageCompiler {
         locate(diagnostic.location(), document, address),
         first == null ? null : locate(first, document, address),
         diagnostic.severity());
-  }
-
-  public static PageTree tree(PageDocument document, WarningPolicy warnings) {
-    var page =
-        prepare(
-            document,
-            null,
-            document.seo().canonicalUrl(),
-            new BundlePublication(OutputMode.inline(), true),
-            warnings);
-    return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()), page.warnings());
-  }
-
-  private static List<Node> convert(List<LinkedNode<String>> nodes) {
-    var converted = new ArrayList<Node>(nodes.size());
-    convert(nodes, converted);
-    return converted;
-  }
-
-  /// Converts `nodes` into `converted`, emitting each group's children in its place.
-  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
-    for (var node : nodes) {
-      switch (node) {
-        case LinkedNode.Group<String> group -> convert(group.children(), converted);
-        case LinkedNode.Text(var content) -> converted.add(new Text(content));
-        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
-        case LinkedNode.Tag<String> tag -> {
-          var location = tag.location();
-          converted.add(
-              new Tag(
-                  tag.tag().tagName(),
-                  location.components(),
-                  location.source(),
-                  tag.attributes(),
-                  convert(tag.children())));
-        }
-      }
-    }
   }
 
   private static void validateMounts(

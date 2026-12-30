@@ -8,6 +8,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.DocumentContent;
@@ -16,6 +17,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
@@ -29,7 +31,6 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -133,6 +134,7 @@ public final class PublishedWeb implements SiteProject {
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
+            SiteRoute.of("/workers", sampler(demo)),
             page(
                 "/activation",
                 "Activation",
@@ -167,6 +169,32 @@ public final class PublishedWeb implements SiteProject {
                 Asset.text("/greeting.txt", "hello from tessera"),
                 Asset.of("/bytes.bin", everyByte()),
                 new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence())));
+  }
+
+  /// The same worker and UI as the hosted calculator, packaged in a standalone file.
+  public static CompiledPage embeddedSampler(Path build, boolean sources) {
+    return Compiler.forPage().withSources(sources).compile(sampler(image(build, "tessera-demo")));
+  }
+
+  private static PageDocument sampler(WasmBundle demo) {
+    var latency = ScriptModule.fromResource("latency", PublishedWeb.class, "latency.js");
+    DocumentComponent calculator =
+        context -> {
+          context.contributeWorker(latency);
+          return mount("workers", demo, p("Loading the sampler."));
+        };
+    var shell =
+        Elements.main(
+                h1("Response times"),
+                p("Estimate a 95% bootstrap interval for the mean. "
+                        + "Separate times with spaces and use whole milliseconds from 0 to 255.")
+                    .textColor(Tokens.TEXT_MUTED)
+                    .mb(CssLength.px(16)))
+            .maxInlineSize(CssLength.rem(44))
+            .mx(CssLength.auto())
+            .px(CssLength.px(18))
+            .py(CssLength.rem(2));
+    return PageDocument.of("Response times", DocumentElement.of(shell).child(calculator));
   }
 
   /// Compiles one inline page that holds both entries built in `build`, and a page script that

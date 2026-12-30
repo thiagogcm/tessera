@@ -1,6 +1,7 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.GsonBuilder;
+import dev.nthings.tessera.cli.reply.Reply;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

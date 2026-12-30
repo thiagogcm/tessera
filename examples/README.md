@@ -6,6 +6,7 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | --------------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
 | Publish the two-page guide with a theme and search             | [Guide](static/example/Guide.java)       | `tessera examples check guide`    |
 | Link two pages and optionally self-host font subsets                | [Site](static/example/Site.java)         | `tessera examples check site`     |
+| Compare standalone HTML with external scripts and styles       | [Sizes](static/example/Sizes.java)       | `tessera examples check sizes`    |
 | Label a select and report a server validation error             | [Form](static/example/Form.java)         | `tessera examples check form`     |
 | Add a collapsed outline that links to two sections              | [Outline](static/example/Outline.java)   | `tessera examples check outline`  |
 | Style a sticky rail by heading level and current link           | [Rail](static/example/Rail.java)         | `tessera examples check rail`     |
@@ -13,6 +14,8 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Open a drawer with a native button command                      | [Menu](static/example/Menu.java)         | `tessera examples check menu`     |
 | Add a search category and description to a route                | [Metadata](static/example/Metadata.java) | `tessera examples check metadata` |
 | Read an authoring error and compile the fix                     | [Diagnose](static/example/Diagnose.java) | `tessera examples check diagnose` |
+| Publish a dedicated worker with a shared helper                 | [Workers](static/example/Workers.java)   | `tessera examples check workers`  |
+| Send bytes to that worker from a live Java application         | [WorkerClient](live/example/WorkerClient.java) | `tessera examples check workerclient` |
 | Trace a selected tab from Java to its computed browser style    | [Inspect](static/example/Inspect.java)   | `tessera examples check inspect --output inspect-example.html`  |
 | Select a style recipe by container size                        | [Responsive](static/example/Responsive.java) | `tessera examples check responsive` |
 | Style the selected tab through a typed part                     | [Tabs](static/example/Tabs.java)         | `tessera examples check tabs`     |
@@ -28,10 +31,13 @@ Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check
 | Sort a live report with pointer or keyboard                    | [Sorting](live/example/Sorting.java)     | `tessera examples check sorting`   |
 | Bind native filter menus and count available alternatives      | [Filters](live/example/Filters.java)     | `tessera examples check filters`   |
 | Pause a live series, brush a range and inspect its heatmap     | [Monitor](live/example/Monitor.java)     | `tessera examples check monitor`   |
+| Follow reduced motion and system color preferences                | [Preferences](live/example/Preferences.java) | `tessera examples check preferences` |
+| Finish a CSS animation on completion or cancellation             | [Motion](live/example/Motion.java)           | `tessera examples check motion` |
 | Brush an SVG timeline and zoom with native range inputs         | [Brush](live/example/Brush.java)            | `tessera examples check brush`     |
 | Build a component with defaults and typed overrides             | [Metric](static/example/Metric.java)     | `tessera examples check metric`   |
 | Publish a typed styling part on your own scope                  | [Notice](static/example/Notice.java)     | `tessera examples check notice`   |
 | Update Java state on click and request a render                 | [Counter](live/example/Counter.java)     | `tessera examples check counter`  |
+| Remember a string across visits or in one tab                  | [Remember](live/example/Remember.java)   | `tessera examples check remember` |
 
 ## Find a task or signature
 
@@ -64,7 +70,7 @@ Run `tessera diagnose` to list diagnostic codes. Use `tessera diagnose image-dim
 | Java rejects a parent, part owner or event handler | `tessera examples show rejected` | Each rejected call, a valid replacement and a lookup command                               |
 | Tessera reports `empty-content-tabs`               | `tessera diagnose empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
 | A fetched search link ignores a result slot        | `tessera api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
-| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `compiler.explainTree` and the declaration history from `explainStyles` with the computed value    |
+| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `Inspector.tree` and the declaration history from `Inspector.styles` with the computed value |
 
 For the last check, open the generated `inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
 
@@ -81,6 +87,8 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 `tessera examples check static` runs all static examples against packaged jars without the browser backend. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled. Run `tessera examples show rejected` separately for a guide to [invalid calls](rejected/Rejected.java) and their replacements.
 
 `tessera examples check counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
+
+`tessera examples check workers` checks the same worker published externally and inline. Run `tessera examples check workerclient` to build its live Java client. Both clients send bytes and receive a text total. For a complete application, see [WorkerDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) and [worker messaging](../docs/browser-rendering.md#compute-in-a-dedicated-worker).
 
 `tessera examples check brush` checks the gesture example's portable geometry and live range bindings. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
 

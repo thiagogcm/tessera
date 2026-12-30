@@ -6,8 +6,8 @@ import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.TimeBrush;
-import dev.nthings.tessera.browser.TimeControls;
+import dev.nthings.tessera.browser.visualization.TimeBrush;
+import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.Interval;

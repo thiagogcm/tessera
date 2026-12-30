@@ -9,23 +9,24 @@ public record SourceLocation(
     String file,
     int line,
     int column,
-    @Nullable Origin origin,
+    @Nullable Provenance provenance,
     @Nullable ContentOrigin contentOrigin)
     implements Serializable {
 
   /// A call in a class file with a SourceFile and a line number. The type is its binary name.
-  public record Site(String type, String member, String file, int line) implements Serializable {}
+  public record CallSite(String type, String member, String file, int line)
+      implements Serializable {}
 
   /// The application call that produced the element and, when present, the shared library
   /// implementation, plot geometry and separate use of a prepared object. Each application site
   /// keeps its caller so two uses through the same helper remain distinguishable.
-  public record Origin(
-      @Nullable Site application,
-      @Nullable Site renderer,
-      @Nullable Site dimensions,
-      @Nullable Site placement,
-      @Nullable Site caller,
-      @Nullable Site placementCaller)
+  public record Provenance(
+      @Nullable CallSite application,
+      @Nullable CallSite renderer,
+      @Nullable CallSite dimensions,
+      @Nullable CallSite placement,
+      @Nullable CallSite caller,
+      @Nullable CallSite placementCaller)
       implements Serializable {}
 
   public static SourceLocation diagnostic(String file, int line, int column) {
@@ -33,70 +34,70 @@ public record SourceLocation(
   }
 
   public static SourceLocation tracked(
-      @Nullable Site application, @Nullable Site renderer, @Nullable Site caller) {
+      @Nullable CallSite application, @Nullable CallSite renderer, @Nullable CallSite caller) {
     var site = application != null ? application : java.util.Objects.requireNonNull(renderer);
     return new SourceLocation(
         site.file(),
         site.line(),
         0,
-        new Origin(application, renderer, null, null, caller, null),
+        new Provenance(application, renderer, null, null, caller, null),
         null);
   }
 
   /// Use the actual writer for CSS diagnostics, even inside a shared helper.
   public SourceLocation declaration() {
-    var writer = origin == null ? null : origin.renderer();
+    var writer = provenance == null ? null : provenance.renderer();
     if (writer == null) {
       return this;
     }
-    return new SourceLocation(writer.file(), writer.line(), 0, origin, contentOrigin);
+    return new SourceLocation(writer.file(), writer.line(), 0, provenance, contentOrigin);
   }
 
-  public SourceLocation withDimensions(Site dimensions) {
-    if (origin == null) {
+  public SourceLocation withDimensions(CallSite dimensions) {
+    if (provenance == null) {
       return this;
     }
     return new SourceLocation(
         file,
         line,
         column,
-        new Origin(
-            origin.application(),
-            origin.renderer(),
+        new Provenance(
+            provenance.application(),
+            provenance.renderer(),
             dimensions,
-            origin.placement(),
-            origin.caller(),
-            origin.placementCaller()),
+            provenance.placement(),
+            provenance.caller(),
+            provenance.placementCaller()),
         contentOrigin);
   }
 
   /// A component or wrapper supplies context only when no explicit placement was recorded.
   public SourceLocation inContext(@Nullable SourceLocation use) {
-    return origin != null && origin.placement() != null ? this : placedAt(use);
+    return provenance != null && provenance.placement() != null ? this : placedAt(use);
   }
 
   /// A new application copy keeps the original definition and replaces an intermediate use.
   public SourceLocation placedAt(@Nullable SourceLocation use) {
-    if (origin == null || use == null || use.origin == null) {
+    if (provenance == null || use == null || use.provenance == null) {
       return this;
     }
-    var placement = use.origin.application();
+    var placement = use.provenance.application();
     if (placement == null) {
       return this;
     }
-    var application = origin.application();
+    var application = provenance.application();
     var primary = application == null ? placement : application;
     return new SourceLocation(
         primary.file(),
         primary.line(),
         0,
-        new Origin(
-            origin.application(),
-            origin.renderer(),
-            origin.dimensions(),
+        new Provenance(
+            provenance.application(),
+            provenance.renderer(),
+            provenance.dimensions(),
             placement,
-            origin.caller(),
-            use.origin.caller()),
+            provenance.caller(),
+            use.provenance.caller()),
         contentOrigin);
   }
 

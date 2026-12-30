@@ -11,8 +11,6 @@ import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.Placement;
 import java.util.function.Function;
-import java.util.regex.Pattern;
-import org.owasp.encoder.Encode;
 
 /// Document content lowered at the place that authored it, ready for a parent or the compiler.
 public record DocumentTree(Placement<DocumentContext, String> node) implements DocumentContent {
@@ -64,26 +62,9 @@ public record DocumentTree(Placement<DocumentContext, String> node) implements D
   /// The placements only the static compiler lowers.
   public sealed interface Special extends Placement.Extension<DocumentContext, String> {}
 
-  public record Raw(String html) implements Special {
-    private static final Pattern SCRIPT_CLOSE =
-        Pattern.compile("</script", Pattern.CASE_INSENSITIVE);
+  public record Raw(String html) implements Special {}
 
-    /// A `<script>` element of `type` with the trusted `source`, escaped by
-    /// [#escapeScript(String)].
-    public static Raw script(String type, String source) {
-      return new Raw(
-          "<script type=\""
-              + Encode.forHtmlAttribute(type)
-              + "\">"
-              + escapeScript(source)
-              + "</script>");
-    }
-
-    /// `source` with its literal `</script` escaped, so it cannot close its element.
-    public static String escapeScript(String source) {
-      return SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/script");
-    }
-  }
+  public record Script(String type, String source) implements Special {}
 
   public record Deferred(Placement<DocumentContext, String> child, int priority)
       implements Special {}

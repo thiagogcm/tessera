@@ -6,7 +6,6 @@ import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.browser.example.PublishedWeb;
 import java.util.ArrayList;
-import java.util.HashMap;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 
@@ -20,23 +19,14 @@ class EmbeddedPageIT {
     var compiled =
         PublishedWeb.embedded(session.fixture().build(), Boolean.getBoolean("tessera.sources"));
     Assertions.assertThat(compiled.assets()).isEmpty();
-    // A sandboxed document has an opaque origin, so nothing in it matches 'self'.
-    var headers = new HashMap<>(compiled.headers());
-    headers.computeIfPresent(
-        "Content-Security-Policy", (_, policy) -> policy + "; sandbox allow-scripts");
-    headers.put("Content-Type", "text/html; charset=utf-8");
     var page = session.page();
-    page.route(
-        session.url("/embedded"),
-        route ->
-            route.fulfill(new Route.FulfillOptions().setHeaders(headers).setBody(compiled.html())));
     var requests = new ArrayList<String>();
     page.onRequest(request -> {
       if (request.url().startsWith("http")) {
         requests.add(request.url());
       }
     });
-    session.open("/embedded");
+    session.openSandboxed(compiled);
 
     assertThat(session.text("Loaded from the page")).isVisible();
     // The two images finish independently. Mounting the form above the counter can move

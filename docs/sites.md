@@ -91,7 +91,7 @@ var compiler = Compiler.forSite()
     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE));
 var site = compiler.compile(definition);
 for (var url : site.stylesheets("/guide/")) {
-  System.out.println(url + " " + site.assets().get(url).content().length);
+  System.out.println(url + " " + site.assets().get(url).byteLength());
 }
 ```
 
@@ -144,6 +144,26 @@ erDiagram
 | `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
 
 `site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
+
+## Measure published bytes
+
+Use `compileWithSizes` to get a [size report](../examples/static/example/Sizes.java) and the output from the same compilation. Plain `compile` skips accounting.
+
+```java
+var publication = Compiler.forSite().compileWithSizes(site);
+SiteWriter.writeToDirectory(publication.output(), Path.of("target/site"));
+var sizes = publication.sizes();
+System.out.printf("%d HTML + %d external = %d bytes%n",
+    sizes.htmlBytes(), sizes.externalBytes(), sizes.totalBytes());
+sizes.files().stream().limit(5)
+    .forEach(file -> System.out.println(file.bytes() + "  " + file.path()));
+```
+
+`files()` lists every emitted path, largest first. A shared font counts once. Identical bytes at two paths count twice. The total includes lazy images, the search index and deployment files such as `_headers`, `_redirects` and `sitemap.xml` when present. The writer’s `.tessera-site` marker and files retained from earlier builds are outside the report.
+
+For a standalone document, use `Compiler.forPage().compileWithSizes(document)`. The HTML has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
+
+`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. These hints describe execution. Use the browser’s network panel to measure transfers with caching and HTTP compression.
 
 ## Register assets and images
 
@@ -210,7 +230,7 @@ composition and aspect ratio to preserve focal points.
 
 ### Generate image files during the build
 
-For a local static JPEG or PNG, `ImageVariants` produces the files, dimensions
+For a local static JPEG or PNG, `image.ImageVariants` produces the files, dimensions
 and width descriptors in one operation on the JVM. A named module using
 generation needs `requires java.desktop;`. It works in a headless build.
 The browser sees a normal responsive image. Try `tessera examples check images`.

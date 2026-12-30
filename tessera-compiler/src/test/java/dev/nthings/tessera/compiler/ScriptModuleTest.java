@@ -7,10 +7,13 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatNoException;
 import static dev.nthings.tessera.support.HtmlAssertions.tuple;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Vendored script modules")
@@ -108,23 +112,77 @@ class ScriptModuleTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "const name = './a.js'; import(name);",
-        "import './missing.js';",
-        "import '../../outside.js';",
-        "fetch(import.meta.url);",
-        "new Worker(new URL('./worker.js', import.meta.url));"
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '~',
+      value = {
+        "import(name) | 3 | literal",
+        "new URL(path(file), import.meta.url) | 3 | literal",
+        "import './missing.js' | 10 | /missing.js",
+        "import '../../outside.js' | 10 | inside",
+        "const u = import.meta.url | 13 | base",
+        "const u = import.meta?.url | 13 | base",
+        "import.meta['resolve']('./sum.js') | 3 | directly",
+        "import './sum.js/.' | 10 | /sum.js/",
+        "if (!window) import.meta.resolve('./sum.js') | 16 | directly"
       })
-  @DisplayName("a module that loads files inline output cannot resolve is reported")
-  void reportsUnembeddableModules(String source, @TempDir Path root) throws IOException {
-    Files.writeString(root.resolve("main.js"), source);
-    Files.writeString(root.resolve("worker.js"), "import './main.js';");
+  @DisplayName("inline errors identify unsupported expressions without evaluating branches")
+  void reportsUnembeddableModules(String expression, int column, String remedy, @TempDir Path root)
+      throws IOException {
+    Files.writeString(root.resolve("main.js"), "// import './ignored.js'\r\n  " + expression + ";");
+    Files.writeString(root.resolve("sum.js"), "export default 5;");
     var module = ScriptModule.directory("chart", root, "main.js");
-
-    assertThat(Diagnostics.rules(() -> inlineImports(module)))
-        .containsExactly("unembeddable-module");
+    var error = assertThrows(CompilationException.class, () -> inlineImports(module));
+    assertThat(error.diagnostics())
+        .singleElement()
+        .satisfies(issue -> {
+          assertThat(issue.rule()).isEqualTo("unembeddable-module");
+          assertThat(issue.location().source())
+              .isEqualTo(SourceLocation.diagnostic("chart/main.js", 2, column));
+          assertThat(issue.message()).contains(expression.substring(column - 3));
+          assertThat(issue.fix()).contains(remedy).doesNotContain("external");
+        });
     assertThatNoException().isThrownBy(() -> externalPage(chartImport(module)));
+  }
+
+  @Test
+  @DisplayName("a script named only by URL reports its own imports and missing files separately")
+  void diagnosesNestedUrl(@TempDir Path root) throws IOException {
+    Files.createDirectories(root.resolve("lib"));
+    Files.writeString(root.resolve("main.js"), "import './lib/a.js'; import './lib/b.js';");
+    var url = "export default new URL('../job.js', import.meta.url);";
+    Files.writeString(root.resolve("lib/a.js"), url);
+    Files.writeString(root.resolve("lib/b.js"), url);
+    Files.writeString(
+        root.resolve("job.js"),
+        "// standalone\rimport {sum} from './sum.js';\nfetch(new URL('./missing.wasm',import.meta.url));");
+    Files.writeString(root.resolve("sum.js"), "export const sum = (a, b) => a + b;");
+    var module = ScriptModule.directory("chart", root, "main.js");
+    var error = assertThrows(CompilationException.class, () -> inlineImports(module));
+    assertThat(error.diagnostics()).hasSize(2);
+    var standalone = error.diagnostics().getFirst();
+    assertThat(standalone.location().source())
+        .isEqualTo(SourceLocation.diagnostic("chart/job.js", 2, 19));
+    assertThat(standalone.message())
+        .contains("loaded by URL", "'./sum.js'", "main.js → lib/a.js → job.js → sum.js")
+        .doesNotContain("worker");
+    assertThat(standalone.fix()).contains("external").doesNotContain("literal");
+    var missing = error.diagnostics().getLast();
+    assertThat(missing.location().source())
+        .isEqualTo(SourceLocation.diagnostic("chart/job.js", 3, 15));
+    assertThat(missing.message()).contains("main.js → lib/a.js → job.js → missing.wasm");
+    assertThat(missing.fix()).contains("missing.wasm").doesNotContain("external");
+  }
+
+  @Test
+  @DisplayName("large computed imports have bounded excerpts")
+  void limitsComputedImport() {
+    var module = ScriptModule.of("chart", "import(select(" + "option,".repeat(2_000) + "last));");
+    var error = assertThrows(CompilationException.class, () -> inlineImports(module));
+    assertThat(error.getMessage())
+        .contains("import(select(")
+        .doesNotContain("last")
+        .hasSizeLessThan(600);
   }
 
   private static PageScript chartImport(ScriptModule module) {

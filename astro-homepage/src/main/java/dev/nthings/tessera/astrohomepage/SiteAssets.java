@@ -1,60 +1,90 @@
 package dev.nthings.tessera.astrohomepage;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.ImageVariants;
+import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.site.FontFace;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
 
-/// Fonts and static files published with the homepage.
+/// Collect the page's files and generate the responsive sources before document expansion.
 final class SiteAssets {
+  private static final Path CACHE = Path.of("target/image-cache");
+  private static final String THEME_SIZES =
+      "auto, (min-width: 80rem) 390px, (min-width: 64rem) 31vw, (min-width: 48rem) 46vw, 95vw";
+
   private final Path resources;
+  private final List<Asset> files = new ArrayList<>();
+  private final Map<String, ImageVariants> previews = new HashMap<>();
 
   SiteAssets(Path resources) {
     this.resources = resources;
-  }
-
-  List<FontFace> fonts() {
-    return List.of(
-        FontFace.of("Obviously", file("/fonts/Obviously.woff2", "fonts/Obviously.woff2"))
-            .withWeight(290, 475)
-            .withPreload(),
-        FontFace.of("Inter", file("/fonts/Inter.woff2", "fonts/Inter.woff2"))
-            .withWeight(200, 600)
-            .withPreload(),
-        FontFace.of("MDIO", file("/fonts/MDIO.woff2", "fonts/MDIO.woff2")));
-  }
-
-  List<Asset> files() {
-    var assets = new ArrayList<Asset>();
-    assets.add(Asset.file("/assets/astro-home.css", resources.resolve("assets/astro-home.css")));
-    try (Stream<Path> walk = Files.walk(resources.resolve("assets"))) {
-      walk.filter(Files::isRegularFile)
-          .filter(path -> {
-            var name = path.getFileName();
-            return name != null
-                && !name.toString().equals("favicon.svg")
-                && !name.toString().equals("astro-home.css");
-          })
-          .forEach(path -> {
-            var relative = resources.relativize(path).toString().replace('\\', '/');
-            assets.add(Asset.file("/" + relative, path));
-          });
+    try (var walk = Files.walk(resources.resolve("assets"))) {
+      walk.filter(Files::isRegularFile).sorted().forEach(this::add);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    return assets;
+  }
+
+  private void add(Path path) {
+    var name = resources.relativize(path).toString().replace('\\', '/');
+    if (name.equals("assets/favicon.svg")) {
+      return;
+    }
+    var source = Asset.file("/" + name, path);
+    ImageVariants variants;
+    if (name.startsWith("assets/themes/") && name.endsWith(".png")) {
+      variants = ImageVariants.cached(CACHE, source, THEME_SIZES, 400, 640, 864, 1296);
+    } else if (name.equals("assets/astro-cap.png")) {
+      variants = ImageVariants.cached(CACHE, source, "auto, 12rem", 192, 384, 452);
+    } else if (name.equals("assets/hero-background.png")) {
+      // This decorative, fixed-size layer is blurred by 12 CSS pixels even on a narrow screen.
+      variants = ImageVariants.cached(CACHE, source, "2353px", 1176);
+    } else {
+      files.add(source);
+      return;
+    }
+    previews.put(name, variants);
+    files.addAll(variants.assets());
+  }
+
+  Image preview(String file, String alt) {
+    // The catalog supplies Darkrise as WebP. Keep its original encoding.
+    if (file.equals("themes/darkrise.webp")) {
+      return Image.of("/assets/" + file, alt).dimensions(864, 548);
+    }
+    var variants = previews.get("assets/" + file);
+    if (variants == null) {
+      throw new IllegalArgumentException("Missing preview: " + file);
+    }
+    return variants.image(alt);
+  }
+
+  List<FontFace> fonts() {
+    var display = font("Obviously");
+    var text = font("Inter");
+    return List.of(
+        FontFace.of("Obviously", display).withWeight(290, 475).withPreload(display),
+        FontFace.of("Inter", text).withWeight(200, 600).withPreload(text),
+        FontFace.of("MDIO", font("MDIO")));
+  }
+
+  private Asset font(String name) {
+    var file = "fonts/" + name + ".woff2";
+    return Asset.file("/" + file, resources.resolve(file));
+  }
+
+  List<Asset> files() {
+    return List.copyOf(files);
   }
 
   Path resources() {
     return resources;
-  }
-
-  private Asset file(String published, String relative) {
-    return Asset.file(published, resources.resolve(relative));
   }
 }

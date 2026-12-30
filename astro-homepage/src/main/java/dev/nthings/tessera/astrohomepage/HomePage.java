@@ -89,7 +89,7 @@ final class HomePage implements DocumentComponent {
     return DocumentElement.of(
             section().attr("class", "hero").relative(),
             HeroImage.of(
-                ui.decorative("/assets/hero-background.png", 2353, 1969)
+                ui.preview("hero-background.png", "")
                     .element(el -> el.attr("class", "hero-bg"))),
             div()
                 .attr("class", "hero-copy")
@@ -328,11 +328,7 @@ final class HomePage implements DocumentComponent {
                                     div()
                                         .attr("class", "cap-card-inner")
                                         .children(
-                                            ui.img(
-                                                "/assets/astro-cap.png",
-                                                "Official Astro Cap Swag",
-                                                452,
-                                                452),
+                                            ui.preview("astro-cap.png", "Official Astro Cap Swag"),
                                             div()
                                                 .attr("class", "cap-meta")
                                                 .children(h2("Snapback Cap"), p("$25.00")),
@@ -544,47 +540,17 @@ final class HomePage implements DocumentComponent {
                 "trending",
                 "Trending",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "starlight-lp.png",
-                        "Starlight",
-                        "Astro",
-                        "/themes/details/starlight/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "astroship.png",
-                        "AstroShip",
-                        "Web3Templates",
-                        "/themes/details/astroship/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "upstart.png",
-                        "Upstart",
-                        "GetAstroThemes",
-                        "/themes/details/upstart-trendy-and-modern-theme-for-saas-startups/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "prima-persona.png",
-                        "Prima Persona",
-                        "Lexington Themes",
-                        "/themes/details/prima-persona/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "darkrise.webp",
-                        "Darkrise Astro",
-                        "Themefisher",
-                        "/themes/details/darkrise-astro/",
-                        "864",
-                        "548"
-                      }
+                    new Theme[] {
+                      new Theme("starlight-lp.png", "Starlight", "Astro",
+                          "/themes/details/starlight/"),
+                      new Theme("astroship.png", "AstroShip", "Web3Templates",
+                          "/themes/details/astroship/"),
+                      new Theme("upstart.png", "Upstart", "GetAstroThemes",
+                          "/themes/details/upstart-trendy-and-modern-theme-for-saas-startups/"),
+                      new Theme("prima-persona.png", "Prima Persona", "Lexington Themes",
+                          "/themes/details/prima-persona/"),
+                      new Theme("darkrise.webp", "Darkrise Astro", "Themefisher",
+                          "/themes/details/darkrise-astro/")
                     },
                     "more-themes.png",
                     "Browse more themes",
@@ -593,31 +559,13 @@ final class HomePage implements DocumentComponent {
                 "ecommerce",
                 "E-Commerce",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "astro-shopify.png",
-                        "Astro Shopify",
-                        "thomasKn",
-                        "/themes/details/astro-shopify/",
-                        "864",
-                        "1104"
-                      },
-                      {
-                        "quick-store.png",
-                        "Quick Store",
-                        "Lexington Themes",
-                        "/themes/details/quick-store/",
-                        "864",
-                        "1104"
-                      },
-                      {
-                        "SKNCRE.png",
-                        "SKNCRE",
-                        "Bryan Robinson",
-                        "/themes/details/skncre-a-hygraph-cosmetics-brand-e-commerce/",
-                        "864",
-                        "1104"
-                      }
+                    new Theme[] {
+                      new Theme("astro-shopify.png", "Astro Shopify", "thomasKn",
+                          "/themes/details/astro-shopify/"),
+                      new Theme("quick-store.png", "Quick Store", "Lexington Themes",
+                          "/themes/details/quick-store/"),
+                      new Theme("SKNCRE.png", "SKNCRE", "Bryan Robinson",
+                          "/themes/details/skncre-a-hygraph-cosmetics-brand-e-commerce/")
                     },
                     null,
                     null,
@@ -626,55 +574,19 @@ final class HomePage implements DocumentComponent {
                 "blogs",
                 "Blogs",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "astro-nano.png",
-                        "Astro Nano",
-                        "Mark Horn",
-                        "/themes/details/astronano/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "stablo.png",
-                        "Stablo",
-                        "Web3Templates",
-                        "/themes/details/stablo-blog-template/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "microblog.png",
-                        "Microblog",
-                        "Lexington Themes",
-                        "/themes/details/microblog/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "dante.png",
-                        "Dante",
-                        "Asta Bankauske",
-                        "/themes/details/dante/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "brutal.png",
-                        "Brutal",
-                        "ElianCodes",
-                        "/themes/details/brutal/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "openblog.png",
-                        "OpenBlog",
-                        "danielcgilibert",
-                        "/themes/details/openblog/",
-                        "864",
-                        "548"
-                      }
+                    new Theme[] {
+                      new Theme("astro-nano.png", "Astro Nano", "Mark Horn",
+                          "/themes/details/astronano/"),
+                      new Theme("stablo.png", "Stablo", "Web3Templates",
+                          "/themes/details/stablo-blog-template/"),
+                      new Theme("microblog.png", "Microblog", "Lexington Themes",
+                          "/themes/details/microblog/"),
+                      new Theme("dante.png", "Dante", "Asta Bankauske",
+                          "/themes/details/dante/"),
+                      new Theme("brutal.png", "Brutal", "ElianCodes",
+                          "/themes/details/brutal/"),
+                      new Theme("openblog.png", "OpenBlog", "danielcgilibert",
+                          "/themes/details/openblog/")
                     },
                     null,
                     null,
@@ -683,24 +595,13 @@ final class HomePage implements DocumentComponent {
                 "docs",
                 "Docs",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "starlight.png",
-                        "Starlight",
-                        "Astro",
-                        "/themes/details/starlight/",
-                        "864",
-                        "1104"
-                      },
-                      {
-                        "astro-design-system.png",
-                        "Astro Design System",
-                        "jordi",
-                        "/themes/details/astro-design-system-docs/",
-                        "864",
-                        "1104"
-                      },
-                      {"ion.png", "Ion", "Louis Escher", "/themes/details/ion/", "864", "1104"}
+                    new Theme[] {
+                      new Theme("starlight.png", "Starlight", "Astro",
+                          "/themes/details/starlight/"),
+                      new Theme("astro-design-system.png", "Astro Design System", "jordi",
+                          "/themes/details/astro-design-system-docs/"),
+                      new Theme("ion.png", "Ion", "Louis Escher",
+                          "/themes/details/ion/")
                     },
                     null,
                     null,
@@ -709,47 +610,17 @@ final class HomePage implements DocumentComponent {
                 "portfolios",
                 "Portfolios",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "astrofy.png",
-                        "Astrofy",
-                        "manuelernestog",
-                        "/themes/details/astrofy-personal-porfolio-website-template/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "swissfolio.png",
-                        "Swissfolio",
-                        "Lexington Themes",
-                        "/themes/details/swissfolio/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "gurido.png",
-                        "Gurido",
-                        "Lexington Themes",
-                        "/themes/details/gurido/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "share-your-links.png",
-                        "ShareYourLinks",
-                        "Angela Sofia Osorio",
-                        "/themes/details/shareyourlinks/",
-                        "864",
-                        "548"
-                      },
-                      {
-                        "esquelete-cv.png",
-                        "Esquelete CV",
-                        "Martín",
-                        "/themes/details/esquelete-cv/",
-                        "864",
-                        "548"
-                      }
+                    new Theme[] {
+                      new Theme("astrofy.png", "Astrofy", "manuelernestog",
+                          "/themes/details/astrofy-personal-porfolio-website-template/"),
+                      new Theme("swissfolio.png", "Swissfolio", "Lexington Themes",
+                          "/themes/details/swissfolio/"),
+                      new Theme("gurido.png", "Gurido", "Lexington Themes",
+                          "/themes/details/gurido/"),
+                      new Theme("share-your-links.png", "ShareYourLinks", "Angela Sofia Osorio",
+                          "/themes/details/shareyourlinks/"),
+                      new Theme("esquelete-cv.png", "Esquelete CV", "Martín",
+                          "/themes/details/esquelete-cv/")
                     },
                     "more-portfolio-themes.png",
                     "Browse more portfolio themes",
@@ -758,33 +629,17 @@ final class HomePage implements DocumentComponent {
                 "landing",
                 "Landing Pages",
                 themeGrid(
-                    new String[][] {
-                      {
-                        "sendit.png",
-                        "Sendit",
-                        "CloudCannon",
-                        "/themes/details/sendit/",
-                        "864",
-                        "548"
-                      },
-                      {"stone.png", "Stone", "m6v3l9", "/themes/details/stone/", "864", "548"},
-                      {
-                        "positivus.png",
-                        "Positivus",
-                        "Manul Thanura",
-                        "/themes/details/positivus/",
-                        "864",
-                        "548"
-                      },
-                      {"atom.png", "Atom", "Méschac Irung", "/themes/details/atom/", "864", "548"},
-                      {
-                        "astroplate.png",
-                        "Astroplate",
-                        "Zeon Studio",
-                        "/themes/details/astroplate/",
-                        "864",
-                        "548"
-                      }
+                    new Theme[] {
+                      new Theme("sendit.png", "Sendit", "CloudCannon",
+                          "/themes/details/sendit/"),
+                      new Theme("stone.png", "Stone", "m6v3l9",
+                          "/themes/details/stone/"),
+                      new Theme("positivus.png", "Positivus", "Manul Thanura",
+                          "/themes/details/positivus/"),
+                      new Theme("atom.png", "Atom", "Méschac Irung",
+                          "/themes/details/atom/"),
+                      new Theme("astroplate.png", "Astroplate", "Zeon Studio",
+                          "/themes/details/astroplate/")
                     },
                     "more-lp-themes.png",
                     "Browse more landing page themes",
@@ -827,8 +682,10 @@ final class HomePage implements DocumentComponent {
                 .child(label));
   }
 
+  private record Theme(String file, String title, String author, String href) {}
+
   private TagElement themeGrid(
-      String[][] themes,
+      Theme[] themes,
       @Nullable String moreFile,
       @Nullable String moreTitle,
       @Nullable String moreHref) {
@@ -837,16 +694,14 @@ final class HomePage implements DocumentComponent {
       var theme = themes[index];
       // The compact gallery keeps four previews plus the link to the full catalog.
       boolean compactOmission = moreFile != null && themes.length == 5 && index == 3;
-      var preview = ui.img(
-          "/assets/themes/" + theme[0], theme[1] + " theme by " + theme[2],
-          Integer.parseInt(theme[4]), Integer.parseInt(theme[5]));
+      var preview = ui.preview("themes/" + theme.file(), theme.title() + " theme by " + theme.author());
       grid.child(
-          themeCard("https://astro.build" + theme[3], preview,
+          themeCard("https://astro.build" + theme.href(), preview,
               span().attr("class", "btn-secondary").text("View Theme"))
               .onlyIf(compactOmission, link -> link.on(WIDTHS.only(Width.PHONE), s -> s.hidden())));
     }
     if (moreFile != null && moreTitle != null && moreHref != null) {
-      grid.child(themeCard(moreHref, ui.decorative("/assets/themes/" + moreFile, 1296, 822),
+      grid.child(themeCard(moreHref, ui.preview("themes/" + moreFile, ""),
           span().text(moreTitle)));
     }
     return grid;

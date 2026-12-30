@@ -19,6 +19,12 @@ tessera serve --reuse --port 8090
 
 Open `http://127.0.0.1:8090/`.
 
+## Responsive images
+
+The build derives PNG dimensions, candidate URLs and `srcset` from the images in `src/main/resources/assets`. Generated files are cached under `target/image-cache` outside the published directory. Theme cards use their actual layout width for lazy loading. The `sizes` fallback follows the one, two and three column grid. The original Darkrise WebP stays in its supplied format.
+
+Open a theme category at a 390 px viewport and inspect a preview’s `currentSrc`. A regular display can fetch the 400 px candidate. A higher density display can select a larger file. The decorative background keeps its CSS dimensions and blur while its preload and image reference the same smaller file.
+
 ## Keyboard inspection
 
 Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the main content. The second exercises the controls on the same page. Move to the last tab, return to React and move right to Vue. Compare the selected tab at both widths.

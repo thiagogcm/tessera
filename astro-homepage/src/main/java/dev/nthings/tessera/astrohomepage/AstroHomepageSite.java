@@ -14,7 +14,7 @@ public final class AstroHomepageSite implements SiteProject {
   public SiteDefinition definition() {
     var resources = Path.of("src/main/resources").toAbsolutePath();
     var assets = new SiteAssets(resources);
-    var ui = new Ui(assets.resources());
+    var ui = new Ui(assets);
     var chrome = new Chrome(ui);
     var page =
         PageDocument.of("Astro", new HomePage(ui, chrome))

@@ -24,14 +24,15 @@ final class Ui {
   private static final Pattern WIDTH = Pattern.compile("\\bwidth=\"([0-9.]+)");
   private static final Pattern HEIGHT = Pattern.compile("\\bheight=\"([0-9.]+)");
 
-  private final Path resources;
+  private final SiteAssets assets;
 
-  Ui(Path resources) {
-    this.resources = resources;
+  Ui(SiteAssets assets) {
+    this.assets = assets;
   }
 
-  Image img(String src, String alt, int width, int height) {
-    return Image.of(src, alt).dimensions(width, height);
+  Image preview(String file, String alt) {
+    var image = assets.preview(file, alt);
+    return alt.isEmpty() ? image.element(el -> el.ariaHidden(true)) : image;
   }
 
   Image decorative(String src, int width, int height) {
@@ -39,12 +40,12 @@ final class Ui {
   }
 
   Image svg(String published, String relative, String alt) {
-    var size = svgSize(resources.resolve(relative));
+    var size = svgSize(assets.resources().resolve(relative));
     return Image.of(published, alt).dimensions(size[0], size[1]);
   }
 
   Image svgDecorative(String published, String relative) {
-    var size = svgSize(resources.resolve(relative));
+    var size = svgSize(assets.resources().resolve(relative));
     return Image.of(published, "").dimensions(size[0], size[1]).element(el -> el.ariaHidden(true));
   }
 

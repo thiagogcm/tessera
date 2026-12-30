@@ -4,6 +4,7 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.content.Library;
+import dev.nthings.site.content.MarkdownSource;
 import dev.nthings.site.content.Post;
 import dev.nthings.site.content.Project;
 import dev.nthings.site.design.Look;
@@ -158,8 +159,7 @@ final class Pages {
     var symbols = new LinkedHashMap<Card, Symbols.Symbol>();
     var text =
         markdown(
-            project.slug() + "/" + doc.file(),
-            doc.body(),
+            doc.source(),
             project::href,
             code -> {
               var marks = project.examples().marks(doc.file(), code.line());
@@ -205,19 +205,17 @@ final class Pages {
   /// The Markdown of a page. `resolver` maps the destinations of its links, and `code` renders its
   /// code samples.
   private static DocumentContent markdown(
-      String name,
-      String text,
+      MarkdownSource source,
       UnaryOperator<String> resolver,
       Function<Fence, ? extends DocumentContent> code) {
     return new Article(
-        Markdown.of()
-            .withHeadingPermalinks()
-            .withSmartPunctuation()
-            .withUrlResolver(resolver)
-            .withCode(code)
-            .withFence("mermaid", fence -> Diagram.of(name, fence.code()))
-            .parse(name, text)
-            .body());
+        source.render(
+            Markdown.of()
+                .withHeadingPermalinks()
+                .withSmartPunctuation()
+                .withUrlResolver(resolver)
+                .withCode(code)
+                .withFence("mermaid", fence -> Diagram.of(source.file(), fence.code()))));
   }
 
   private static SearchMetadata search(
@@ -515,8 +513,7 @@ final class Pages {
             title,
             null,
             markdown(
-                "blog/" + post.slug(),
-                post.body(),
+                post.source(),
                 UnaryOperator.identity(),
                 code -> new Code(code.language(), code.code(), null)),
             null);

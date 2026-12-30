@@ -3,6 +3,7 @@ package dev.nthings.site;
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.rem;
 
+import dev.nthings.site.content.MarkdownSource;
 import dev.nthings.site.ui.Article;
 import dev.nthings.site.ui.Reading;
 import dev.nthings.site.ui.Shell;
@@ -15,7 +16,7 @@ import dev.nthings.tessera.site.SiteRoute;
 final class About {
   private About() {}
 
-  static SiteRoute route(Shell shell, String text) {
+  static SiteRoute route(Shell shell, MarkdownSource source) {
     var title =
         hgroup(
             h1("Thiago Moura").fontSize(rem(3)).fontStretch(122).fontWeight(740),
@@ -23,7 +24,7 @@ final class About {
                 .mt(rem(0.5))
                 .fontSize(rem(1.25))
                 .textColor(Tokens.TEXT_MUTED));
-    var body = new Article(Markdown.of().withHeadingPermalinks().parse("about", text).body());
+    var body = new Article(source.render(Markdown.of().withHeadingPermalinks()));
     var description =
         "Software engineer in Belo Horizonte, Brazil: platform engineering, product thinking and practical AI.";
     return SiteRoute.of(

@@ -30,9 +30,9 @@ public record Project(
   /// The commit the documentation was read from.
   public record Revision(String commit, LocalDate date) {}
 
-  /// One page of the documentation. `file` is its path in the docs directory without `.md`. A line
-  /// of `body` has the number that it has in that file.
-  public record Doc(String file, String title, String body) {}
+  /// One page of the documentation. `file` is its path in the docs directory without `.md`. The
+  /// source keeps its full path for diagnostics.
+  public record Doc(String file, String title, MarkdownSource source) {}
 
   public String path() {
     return "/projects/" + slug + "/";

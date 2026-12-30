@@ -4,6 +4,7 @@ import dev.nthings.site.examples.Example;
 import dev.nthings.site.examples.Examples;
 import dev.nthings.site.examples.Surface;
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.markdown.FrontMatter;
 import dev.nthings.tessera.markdown.Markdown;
@@ -31,7 +32,7 @@ import org.jspecify.annotations.Nullable;
 public record Library(
     List<Project> projects,
     List<Post> posts,
-    String about,
+    MarkdownSource about,
     List<Asset> assets,
     Project.Revision revision) {
 
@@ -48,12 +49,14 @@ public record Library(
   private static final Pattern TITLE = Pattern.compile("(?m)\\A#\\s+(.+?)\\s*#*\\s*$\\R*");
 
   /// Metadata and text of one Markdown file.
-  private record Source(String name, FrontMatter meta, String text, String body) {
-    static Source of(String name, String text) {
+  private record Source(
+      ContentOrigin origin, String name, FrontMatter meta, String text, String body) {
+    static Source of(ContentOrigin origin, String name, String text) {
       var found = FRONT_MATTER.matcher(text);
       return found.find()
-          ? new Source(name, FrontMatter.parse(found.group(1)), text, text.substring(found.end()))
-          : new Source(name, FrontMatter.NONE, text, text);
+          ? new Source(
+              origin, name, FrontMatter.parse(found.group(1)), text, text.substring(found.end()))
+          : new Source(origin, name, FrontMatter.NONE, text, text);
     }
 
     String required(String key) {
@@ -77,9 +80,12 @@ public record Library(
     /// This file as a page called `title`, with empty lines in place of its front matter and
     /// leading heading.
     Project.Doc page(String file, String title) {
-      var rest = TITLE.matcher(body).replaceFirst("");
+      return new Project.Doc(file, title, markdown(TITLE.matcher(body).replaceFirst("")));
+    }
+
+    MarkdownSource markdown(String rest) {
       var above = text.substring(0, text.length() - rest.length());
-      return new Project.Doc(file, title, above.replaceAll(".+", "") + rest);
+      return new MarkdownSource(origin, name, above.replaceAll(".+", "") + rest);
     }
   }
 
@@ -89,6 +95,7 @@ public record Library(
   /// Reads the site's own `content` directory and the projects its `sources.yaml` names. `cache`
   /// and `local` say where the project clones are, see [Sources].
   public static Library read(Path content, Path cache, @Nullable Path local) throws IOException {
+    var site = ContentOrigin.named("nthings.dev");
     var settings = FrontMatter.parse(Files.readString(content.resolve("sources.yaml")));
     var branch = settings.value("branch").orElseThrow();
     var sources = new Sources(cache, local);
@@ -103,7 +110,7 @@ public record Library(
     var posts = new ArrayList<>(parts.stream().flatMap(part -> part.posts().stream()).toList());
     try (var files = Files.list(content.resolve("projects"))) {
       for (var file : files.sorted().toList()) {
-        var source = Source.of(file.toString(), Files.readString(file));
+        var source = Source.of(site, file.toString(), Files.readString(file));
         projects.add(
             new Project(
                 stem(file.getFileName().toString()),
@@ -123,20 +130,24 @@ public record Library(
     try (var files = Files.list(content.resolve("blog"))) {
       for (var file : files.toList()) {
         var name = file.getFileName().toString();
-        posts.add(post(stem(name), Source.of(file.toString(), Files.readString(file))));
+        posts.add(post(stem(name), Source.of(site, file.toString(), Files.readString(file))));
       }
     }
     posts.sort(Comparator.comparing(Post::date).reversed());
     return new Library(
         List.copyOf(projects),
         List.copyOf(posts),
-        Files.readString(content.resolve("about.md")),
+        new MarkdownSource(
+            site,
+            content.resolve("about.md").toString(),
+            Files.readString(content.resolve("about.md"))),
         parts.stream().flatMap(part -> part.assets().stream()).toList(),
         Sources.revision(content, "HEAD"));
   }
 
   private static Part part(Sources.Tree tree, Path content) {
     var repository = tree.name();
+    var origin = ContentOrigin.named(tree.repository());
     var meta =
         tree.files().containsKey("nthings.meta.yaml")
             ? FrontMatter.parse(tree.text("nthings.meta.yaml"))
@@ -162,7 +173,7 @@ public record Library(
           || file.equals("project.md")) {
         continue;
       }
-      var source = Source.of(repository + "/" + file, tree.text(file));
+      var source = Source.of(origin, repository + "/docs/" + file, tree.text(file));
       if (file.startsWith("posts/")) {
         var name =
             source
@@ -186,7 +197,7 @@ public record Library(
                     : doc.file().equals("getting-started") ? -1 : order.size())
             .thenComparing(Project.Doc::title));
 
-    var page = Source.of(repository + "/project.md", tree.text("project.md"));
+    var page = Source.of(origin, repository + "/docs/project.md", tree.text("project.md"));
     var overview = page.page("project", page.required("title"));
     var guides = guides(tree);
     var files = Project.files(tree.repository(), tree.revision());
@@ -224,15 +235,16 @@ public record Library(
     }
     var examples = new ArrayList<Example>();
     pages.forEach(doc ->
-        Markdown.of()
-            .withCode(code -> {
-              if (code.info().equals("java") || code.info().equals(MISTAKES)) {
-                var compiles = !code.info().equals(MISTAKES);
-                examples.add(new Example(doc.file(), code.line(), code.code(), compiles));
-              }
-              return Documents.fragment();
-            })
-            .parse(doc.file(), doc.body()));
+        doc.source()
+            .render(
+                Markdown.of()
+                    .withCode(code -> {
+                      if (code.info().equals("java") || code.info().equals(MISTAKES)) {
+                        var compiles = !code.info().equals(MISTAKES);
+                        examples.add(new Example(doc.file(), code.line(), code.code(), compiles));
+                      }
+                      return Documents.fragment();
+                    })));
     try {
       return Examples.compile(
           tree.name() + "/docs",
@@ -273,7 +285,7 @@ public record Library(
         source.required("title"),
         source.required("description"),
         LocalDate.parse(source.required("pubDate")),
-        source.body());
+        source.markdown(source.body()));
   }
 
   /// A documentation title without the project's own name, as in `adf4j: Reference`.

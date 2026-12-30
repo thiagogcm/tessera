@@ -10,6 +10,7 @@ import dev.nthings.site.ui.Shell;
 import dev.nthings.site.ui.Symbols;
 import dev.nthings.site.ui.Trial;
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.document.GraalWebImage;
@@ -99,16 +100,18 @@ public final class Site implements SiteProject {
   public Compiler compiler() {
     ScopeBlock base = Look::document;
     return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
         .withTheme(Look.theme())
         .withDocumentStyles(base.andThen(Symbols::document).andThen(Reading::document));
   }
 
   private static List<FontFace> fonts() throws IOException {
+    var regular = font("archivo");
     return List.of(
-        FontFace.of(Look.SANS, font("archivo"))
+        FontFace.of(Look.SANS, regular)
             .withWeight(100, 900)
             .withStretch(62, 125)
-            .withPreload(),
+            .withPreload(regular),
         FontFace.of(Look.SANS, font("archivo-italic")).withWeight(100, 900).withItalic(),
         FontFace.of(Look.MONO, font("martian-mono")).withWeight(100, 800).withStretch(75, 112.5));
   }

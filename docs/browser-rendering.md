@@ -117,7 +117,7 @@ Pass a `WasmActivation` to `Documents.wasmMount` to decide when the application 
 | --- | --- |
 | `LOAD` (default) | As soon as the page has loaded |
 | `VISIBLE` | When the host comes near the viewport |
-| `PRESS` | When the reader first presses a button of the fallback |
+| `PRESS` | When the reader activates a `Documents.wasmStart` button |
 
 ```java
 Documents.wasmMount(
@@ -126,7 +126,7 @@ Documents.wasmMount(
     bundle,
     WasmActivation.PRESS,
     Elements.section(
-        Elements.button("Open the editor (6 MB)").attr("type", "button"),
+        Documents.wasmStart("Open the editor (6 MB)"),
         Elements.div()
             .blockSize(CssLength.px(4))
             .inlineSize(WasmBundle.PROGRESS)
@@ -136,7 +136,8 @@ Documents.wasmMount(
 - `WasmBundle.PROGRESS` is the downloaded share of the image, from `0%` to `100%`, as a CSS length inside the host. It is `0%` outside a download.
 - The host carries `data-tessera-loading` from the start of the download until the application runs or fails. Select it in a scope's styles, as in `:is([data-tessera-loading] *)`, to show the progress.
 - Hosts of one bundle start together, at the first activation among them.
-- The press that starts the application is not repeated to it. Say in the fallback what the button downloads.
+- Give each `PRESS` fallback at least one `Documents.wasmStart(label)`. Start buttons are disabled until the bootstrap can respond. Native disclosure buttons, links and editable fields keep their normal behavior. The launch gesture only starts Java.
+- A failed download or mount keeps the fallback and offers **Retry**. Retry starts only the failed hosts of that entry. A working sibling keeps its focus, listeners and state. An unsupported browser or a known invalid digest leaves the fallback available. Inspect the console for the resource URL and technical cause.
 
 ## Mount a view
 
@@ -223,7 +224,7 @@ slot and clear its override on cancellation too. If a render can replace the tar
 - To put live content inside a portable component, see [Place live content in portable components](#place-live-content-in-portable-components).
 - Pass a theme as the third argument, `BrowserRoot.mount(host, view, theme)`, to replace `Theme.defaults()`. The mount applies the static compiler's [theme contrast check](diagnostics.md#theme-contrast) and throws `IllegalArgumentException` for a failing theme; inside a `BrowserEntry` mount, the failure is reported as a failed mount and the host keeps its fallback content.
 - Portable content is accepted directly as a child of live builders; use `LiveContent.of(...)` where a `LiveContent` return value is required.
-- Multiple entries can share a page; each launcher executes once regardless of how many hosts it mounts.
+- Multiple entries can share a page. Each launcher executes once per attempt for all its participating hosts.
 - The first committed render replaces the host's static fallback. A rejected first render preserves the fallback, releases ownership and throws from `mount`. `BrowserEntry` reports it and continues mounting siblings. A rejected update leaves the last committed tree interactive. Calling `root.close()` disposes listeners, effects, styles, and DOM children so the host can be mounted again. A call made while the root renders, as from an effect or a cleanup, takes effect when that render turn ends.
 - The replacement keeps the reader's place when fallback and live content render the same IDs. The fallback is compiled in the root's ID scope, so generated and `ElementRef.scoped` IDs carry the host prefix in both: a live control keeps what the user typed, checked, or selected in the fallback control with the same ID, focus on a fallback element moves to the live element with the same ID, and a window scrolled into the host keeps the first visible fallback element with an ID at the same height. A control property bound with `bindValue`, `bindChecked`, or `bindSelectedValues` shows application state instead of what the user entered in the fallback. See [First-commit fallback handoff](browser-internals.md#first-commit-fallback-handoff).
 - Generated and `ElementRef.scoped` IDs are prefixed with the host ID. Claiming the host's own ID or an external DOM ID already in use rejects the candidate with `cross-root-id`.

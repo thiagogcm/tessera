@@ -19,7 +19,7 @@ public class Sizes {
     var bundle = GraalWebImage.read(Path.of(args[0]), Path.of(args[1]));
     return PageDocument.of(
         "Editor",
-        Documents.wasmMount("editor", args[2], bundle, WasmActivation.PRESS, Elements.button("Edit")));
+        Documents.wasmMount("editor", args[2], bundle, WasmActivation.PRESS, Documents.wasmStart("Edit")));
   }
 
   public static void main(String[] args) {

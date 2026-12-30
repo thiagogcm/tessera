@@ -9,8 +9,9 @@ import java.util.function.Function;
 /// Mounts the hosts a page declares for one compiled entry point.
 ///
 /// A host element declares the launcher of its entry with `data-tessera-entry` and the view to
-/// mount with `data-tessera-view` (its id by default). The bootstrap loads each entry once and
-/// passes that entry's hosts to `main` as `host=view` arguments, in document order.
+/// mount with `data-tessera-view` (its id by default). Each attempt loads the entry once and passes
+/// its hosts to `main` as `host=view` arguments in document order. A retry receives only the hosts
+/// whose first mount failed.
 public final class BrowserEntry {
   private BrowserEntry() {}
 

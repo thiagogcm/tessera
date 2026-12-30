@@ -218,6 +218,12 @@ A `Documents.wasmMount(...)` sits in `<head>`, inside another mount, or inside a
 
 Move each mount to an independent body container outside other mounts.
 
+## wasm-activation
+
+A `WasmActivation.PRESS` fallback has no start button
+
+Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`.
+
 ## script-module-conflict
 
 A page imports two different modules under one name or declares conflicting workers

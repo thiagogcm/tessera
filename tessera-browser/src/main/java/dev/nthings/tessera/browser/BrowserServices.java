@@ -171,6 +171,41 @@ public final class BrowserServices {
     Dom.removeStyleProperty(root.resolve(element), property.toCss());
   }
 
+  /// Holds the node now bound to `element` for one gesture. Other operations resolve a reference
+  /// when called, so after a keyed replacement they reach the new node or fail. A held element
+  /// always reaches the node that received the preview and the pointer. Empty when the committed
+  /// tree does not bind the reference.
+  public Optional<HeldElement> hold(ElementRef element) {
+    return Optional.ofNullable(root.findReference(element)).map(HeldElement::new);
+  }
+
+  /// A node held by a gesture, even after a render replaces it. Drop it when the gesture ends.
+  public static final class HeldElement {
+    private final JSObject node;
+
+    private HeldElement(JSObject node) {
+      this.node = node;
+    }
+
+    /// As [BrowserServices#previewNumber] on this node.
+    public void previewNumber(CustomProperty property, double number) {
+      if (!Double.isFinite(number)) {
+        throw new IllegalArgumentException("Preview number must be finite");
+      }
+      Dom.setStyleNumber(node, property.toCss(), number);
+    }
+
+    /// As [BrowserServices#clearPreview] on this node.
+    public void clearPreview(CustomProperty property) {
+      Dom.removeStyleProperty(node, property.toCss());
+    }
+
+    /// Releases capture early if this node still owns the pointer.
+    public void releasePointer(int pointerId) {
+      Dom.releasePointer(node, pointerId);
+    }
+  }
+
   /// Runs `task` once after the next committed render, when the committed tree contains the
   /// elements that render placed, for example to focus an element it created. Requests that render;
   /// does not invalidate the root again afterwards.

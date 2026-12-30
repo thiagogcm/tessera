@@ -1,8 +1,10 @@
-package dev.nthings.tessera.browser;
+package dev.nthings.tessera.browser.visualization;
 
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
+import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.visualization.TimeNavigation;

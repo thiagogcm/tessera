@@ -1,5 +1,15 @@
-package dev.nthings.tessera.browser;
+package dev.nthings.tessera.browser.visualization;
 
+import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.BrowserServices;
+import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.KeyboardEvent;
+import dev.nthings.tessera.browser.Live;
+import dev.nthings.tessera.browser.LiveContent;
+import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.PointerEvent;
+import dev.nthings.tessera.browser.SvgPoint;
+import dev.nthings.tessera.browser.WheelEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
@@ -23,7 +33,6 @@ import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.LongFunction;
-import org.graalvm.webimage.api.JSObject;
 import org.jspecify.annotations.Nullable;
 
 /// Horizontal range selection on a full-domain overview. Keep one instance per stable host and key
@@ -49,16 +58,16 @@ public final class TimeBrush {
       long start,
       TimeWindow domain,
       BrowserServices.PreviewFrame frame,
-      JSObject target,
-      @Nullable JSObject overlay) {
+      BrowserServices.HeldElement target,
+      BrowserServices.@Nullable HeldElement overlay) {
 
     void release() {
       frame.cancel();
       if (overlay != null) {
-        Dom.removeStyleProperty(overlay, START.toCss());
-        Dom.removeStyleProperty(overlay, WIDTH.toCss());
+        overlay.clearPreview(START);
+        overlay.clearPreview(WIDTH);
       }
-      Dom.releasePointer(target, id);
+      target.releasePointer(id);
     }
   }
 
@@ -206,8 +215,8 @@ public final class TimeBrush {
       return;
     }
     // Retire the exact nodes that received capture and styles, even after a keyed replacement.
-    var target = root.resolve(surface);
-    var overlay = svgWidth == 0 ? target : root.findReference(preview);
+    var target = services.hold(surface).orElseThrow();
+    var overlay = svgWidth == 0 ? target : services.hold(preview).orElse(null);
     int id = e.pointerId();
     services.focus(surface);
     services.capturePointer(surface, id);
@@ -242,8 +251,8 @@ public final class TimeBrush {
                   var domain = active.domain();
                   double start = domain.fraction(active.start());
                   double end = domain.fraction(time(domain, p));
-                  Dom.setStyleNumber(overlay, START.toCss(), Math.min(start, end));
-                  Dom.setStyleNumber(overlay, WIDTH.toCss(), Math.abs(end - start));
+                  overlay.previewNumber(START, Math.min(start, end));
+                  overlay.previewNumber(WIDTH, Math.abs(end - start));
                 }));
   }
 

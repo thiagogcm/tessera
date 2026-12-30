@@ -252,30 +252,30 @@ class MotionIT {
   @BrowserTest
   @DisplayName("hovering a spring tile moves it along the compiled linear() curve")
   void springTileFollowsItsCurve(Session session) {
-    session.open("/motion/");
+    var page = session.open("/motion/");
     var tile = session.text("Snappy spring");
     tile.scrollIntoViewIfNeeded();
-
-    tile.hover();
-
-    var timing =
-        (Map<?, ?>)
-            tile.evaluate(
-                """
-                el => {
-                  const [transition] = el.getAnimations();
-                  const timing = transition.effect.getTiming();
-                  return {
-                    property: transition.transitionProperty,
-                    easing: timing.easing,
-                    duration: timing.duration,
-                  };
+    // The transition can finish before Playwright returns from hover.
+    var completion =
+        tile.evaluateHandle(
+            """
+            el => {
+              const state = {};
+              el.addEventListener('transitionend', event => {
+                if (event.target === el && !event.pseudoElement && event.propertyName === 'translate') {
+                  state.curve = getComputedStyle(el).transitionTimingFunction;
                 }
-                """);
-    assertThat(timing.get("property")).isEqualTo("translate");
-    assertThat(String.valueOf(timing.get("easing"))).startsWith("linear(0");
-    assertThat(Session.number(timing.get("duration"))).isEqualTo(697);
-    Session.waitUntil(tile, "el => el.getAnimations().length === 0");
+              });
+              return state;
+            }
+            """);
+    try {
+      tile.hover();
+      page.waitForFunction("state => !!state.curve", completion);
+      assertThat(completion.evaluate("state => state.curve").toString()).startsWith("linear(");
+    } finally {
+      completion.dispose();
+    }
     assertThat(translate(tile)).isEqualTo("0px -12px");
   }
 

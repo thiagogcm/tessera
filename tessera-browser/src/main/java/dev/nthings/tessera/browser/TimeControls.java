@@ -16,7 +16,7 @@ import java.util.function.ToLongFunction;
 /// ```java
 /// var range = new TimeControls(root, view, this::clock);
 /// panel.child(range.preset(button("15 seconds"), 15))
-///     .child(range.pan(button("Earlier"), -5))
+///     .child(range.panBuckets(button("Earlier"), -5))
 ///     .child(range.endpoints("Start", "End"));
 /// ```
 public final class TimeControls {
@@ -78,15 +78,14 @@ public final class TimeControls {
             }));
   }
 
-  /// Move by a signed amount in source time units. Disable the button at a boundary or when the
-  /// shift rounds to zero on the reporting grid.
-  public LiveElement pan(TagElement button, long delta) {
+  /// Move by a signed number of reporting buckets. Disable the button at a boundary.
+  public LiveElement panBuckets(TagElement button, long buckets) {
     var view = navigation.viewport();
     var host = button.toTagElement().attr("type", "button");
-    if (view.pan(delta).equals(view)) {
+    if (view.panBuckets(buckets).equals(view)) {
       host.boolAttr("disabled");
     }
     return LiveElement.of(host)
-        .onClick(root.update(() -> navigation.navigate(navigation.viewport().pan(delta))));
+        .onClick(root.update(() -> navigation.navigate(navigation.viewport().panBuckets(buckets))));
   }
 }

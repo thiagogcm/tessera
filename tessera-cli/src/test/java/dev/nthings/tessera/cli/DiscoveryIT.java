@@ -140,7 +140,8 @@ class DiscoveryIT {
   @Test
   void memberSearchLeadsToCodeUsingThatOperation() throws Exception {
     assertThat(example("TimeSeries.align").get("java").getAsString()).contains(".align(");
-    assertThat(example("TimeControls.pan").get("java").getAsString()).contains(".pan(");
+    assertThat(example("TimeControls.panBuckets").get("java").getAsString())
+        .contains(".panBuckets(");
     var inspect = run(0, "api", "inspect keyboard focus");
     var command = inspect.getAsJsonArray("next").get(0).getAsJsonArray();
     var args = command.asList().stream().map(JsonElement::getAsString).toList();

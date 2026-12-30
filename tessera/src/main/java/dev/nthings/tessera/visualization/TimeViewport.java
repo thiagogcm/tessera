@@ -1,8 +1,8 @@
 package dev.nthings.tessera.visualization;
 
-/// A fixed overview and its visible detail. Navigation never changes the source data. Pan in source
-/// units, zoom around a position on the visible axis, brush in overview time. A step greater than
-/// one keeps the endpoints on the reporting grid, including across gaps.
+/// A fixed overview and its visible detail. Navigation never changes the source data. Pan by bucket
+/// count or elapsed time, zoom around a position on the visible axis, brush in overview time. A
+/// step greater than one keeps the endpoints on the reporting grid, including across gaps.
 public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
   public TimeViewport {
     if (window.start() < domain.start() || window.end() > domain.end()) {
@@ -38,11 +38,28 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     return bounded - remainder + (remainder >= step - remainder ? step : 0);
   }
 
-  /// Slide the window up to either boundary without shrinking it.
-  public TimeViewport pan(long delta) {
-    long shift = Math.clamp(delta, domain.start() - window.start(), domain.end() - window.end());
-    long start = snap(window.start() + shift);
-    return new TimeViewport(domain, new TimeWindow(start, start + window.duration()), step);
+  /// Slide by a whole number of reporting buckets without shrinking the range at either end.
+  public TimeViewport panBuckets(long buckets) {
+    long shift =
+        Math.clamp(
+                buckets,
+                (domain.start() - window.start()) / step,
+                (domain.end() - window.end()) / step)
+            * step;
+    return shift == 0
+        ? this
+        : new TimeViewport(
+            domain, new TimeWindow(window.start() + shift, window.end() + shift), step);
+  }
+
+  /// Slide by a signed duration in timestamp units. Round half steps away from zero so opposite
+  /// movements cancel away from the boundaries. Bound first so even Long.MIN_VALUE has a magnitude.
+  public TimeViewport panTime(long delta) {
+    long distance = Math.clamp(delta, -domain.duration(), domain.duration());
+    long magnitude = Math.abs(distance);
+    long remainder = magnitude % step;
+    long buckets = magnitude / step + (remainder >= step - remainder ? 1 : 0);
+    return panBuckets(distance < 0 ? -buckets : buckets);
   }
 
   /// Center a preset on a report time. Count both endpoints and any gaps on the grid. A preset

@@ -17,14 +17,14 @@ record Example(String example, String words, String guidance) {
           new Example(
               "Monitor",
               "monitor live dashboard presets preset buckets timecontrols streaming stream rolling series refresh pause resume polling cadence regular cursor crosshair keyboard accessible rows roving focus seek anchored tooltip gap gaps latency plot frame gridlines legend linked range chart charts request requests distribution distributions histogram histograms percentile percentiles p95 heatmap heatmaps",
-              "Use LiveSeries(step, source) for a rolling display. Give SeriesOverview the"
+              "Use LiveSeries(source) with snapshots from RollingSeries(capacity, step, combine). Give SeriesOverview the"
                   + " same view and a tap preset in buckets. Pass overview::dragging to live.watch"
-                  + " and bind live::toggle to pause or resume. Use 1000 for"
+                  + " and bind live::toggle to pause or resume. Use step 1000 for"
                   + " one-second reports timestamped in milliseconds. Share live.cursor() across plots."
                   + " TimeCursor.seek(time) sets the keyboard target in the series time units"
                   + " without moving focus or pinning. Use cursor.link for an anchored tooltip"
                   + " and cursor.rows for a table with a single tab stop."
-                  + " Pass view.visible() to TimeHeatmap for counts and a range histogram."),
+                  + " Pass view.visible() to SeriesPlot and TimeHeatmap to keep the same grid across gaps."),
           new Example(
               "Comparison",
               "comparison comparisons compare sparse periods period previous baseline delta changes align aligned series chart charts annotate annotations annotation event events anomaly",

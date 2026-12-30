@@ -286,11 +286,11 @@ public final class TimeBrush {
       return;
     }
     var view = navigation.viewport();
-    long step = Math.max(view.step(), view.window().duration() / 10);
+    long stride = Math.max(1, view.window().duration() / view.step() / 10);
     var next =
         switch (e.key()) {
-          case "ArrowLeft" -> view.pan(-step);
-          case "ArrowRight" -> view.pan(step);
+          case "ArrowLeft" -> view.panBuckets(-stride);
+          case "ArrowRight" -> view.panBuckets(stride);
           case "+", "=" -> view.zoom(2, .5);
           case "-" -> view.zoom(.5, .5);
           case "Home" -> view.reset();

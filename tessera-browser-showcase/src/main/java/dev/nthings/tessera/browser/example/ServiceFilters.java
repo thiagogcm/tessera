@@ -25,9 +25,9 @@ import dev.nthings.tessera.visualization.Bands.Band;
 import dev.nthings.tessera.visualization.CrossFilter;
 import dev.nthings.tessera.visualization.CrossFilter.Facet;
 import dev.nthings.tessera.visualization.Distribution.Bucket;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesReference;
 import dev.nthings.tessera.visualization.SeriesView;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -88,8 +88,8 @@ final class ServiceFilters {
   }
 
   private static final class Interval {
-    final TimeSeries<Report> source;
-    final TimeSeries<Report> reports;
+    final RegularSeries<Report> source;
+    final RegularSeries<Report> reports;
     private final Map<Report, Breakdown> parts = new IdentityHashMap<>();
     private @Nullable List<Checkout> selected;
     final long count;
@@ -98,11 +98,12 @@ final class ServiceFilters {
     final Map<String, Long> results = new HashMap<>();
     final Map<Band, Long> bands = new HashMap<>();
 
-    Interval(TimeSeries<Report> source, CrossFilter<Checkout> filter, @Nullable Interval previous) {
+    Interval(
+        RegularSeries<Report> source, CrossFilter<Checkout> filter, @Nullable Interval previous) {
       this.source = source;
       long size = 0;
       long matches = 0;
-      for (var sample : source.samples()) {
+      for (var sample : source.series().samples()) {
         var report = sample.value();
         var part = previous == null ? null : previous.parts.get(report);
         if (part == null) {
@@ -130,7 +131,7 @@ final class ServiceFilters {
     List<Checkout> matches() {
       if (selected == null) {
         selected =
-            reports.samples().reversed().stream()
+            reports.series().samples().reversed().stream()
                 .flatMap(s -> s.value().checkouts().stream())
                 .toList();
       }
@@ -153,7 +154,7 @@ final class ServiceFilters {
   }
 
   private Interval interval() {
-    var data = view.visible().series();
+    var data = view.visible();
     if (cached == null || cached.source != data) {
       cached = new Interval(data, filter, cached);
       page = 0;
@@ -161,7 +162,7 @@ final class ServiceFilters {
     return cached;
   }
 
-  TimeSeries<Report> visible() {
+  RegularSeries<Report> visible() {
     return interval().reports;
   }
 
@@ -199,7 +200,7 @@ final class ServiceFilters {
     expanded = false;
   }
 
-  static TagElement summary(TimeSeries<Report> series) {
+  static TagElement summary(RegularSeries<Report> series) {
     var range = new Interval(series, new CrossFilter<>(), null);
     var services = row().fontSize(px(14));
     for (String name : SERVICES) {

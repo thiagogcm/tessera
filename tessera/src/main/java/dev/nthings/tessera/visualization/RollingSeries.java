@@ -8,21 +8,26 @@ import java.util.TreeMap;
 import java.util.function.BinaryOperator;
 import org.jspecify.annotations.Nullable;
 
-/// Retains the last N ticks, including gaps. Supply a pure function to fold observations from the
-/// same tick into one immutable value. Capture a snapshot under the same lock as writes when
-/// sharing a series across threads. No timers or wall-clock units are implied.
+/// Retains the last N reporting buckets, including gaps. Supply a pure function to fold
+/// observations from the same tick into one immutable value. Capture a snapshot under the same lock
+/// as writes when sharing a series across threads. No timers or wall-clock units are implied.
 public final class RollingSeries<T> {
-  private final int capacity;
+  private final long horizon;
+  private final long step;
   private final BinaryOperator<T> combine;
   private final TreeMap<Long, Sample<T>> buckets = new TreeMap<>();
-  private @Nullable TimeSeries<T> snapshot;
+  private @Nullable RegularSeries<T> snapshot;
   private long latest = Long.MIN_VALUE;
 
-  public RollingSeries(int capacity, BinaryOperator<T> combine) {
-    if (capacity < 2) {
-      throw new IllegalArgumentException("Keep at least two ticks for a time axis");
+  /// Set the distance between adjacent reports once, in timestamp units. The first observation or
+  /// snapshot anchors the grid. Use aligned times for both writes and clock advances.
+  public RollingSeries(int capacity, long step, BinaryOperator<T> combine) {
+    if (capacity < 2 || step <= 0 || step > Long.MAX_VALUE / (capacity - 1L)) {
+      throw new IllegalArgumentException(
+          "Choose at least two buckets and a positive step that fits the horizon");
     }
-    this.capacity = capacity;
+    this.step = step;
+    horizon = (capacity - 1L) * step;
     this.combine = Objects.requireNonNull(combine);
   }
 
@@ -47,20 +52,25 @@ public final class RollingSeries<T> {
 
   /// Advance even during silence. A clock reading behind the newest observation cannot rewind the
   /// stream. The returned snapshot stays valid after subsequent writes and eviction.
-  public TimeSeries<T> snapshot(long now) {
+  public RegularSeries<T> snapshot(long now) {
     long first = advance(now);
     if (snapshot == null) {
-      snapshot = new TimeSeries<>(new TimeWindow(first, latest), List.copyOf(buckets.values()));
+      snapshot =
+          new TimeSeries<>(new TimeWindow(first, latest), List.copyOf(buckets.values()))
+              .regular(step);
     }
     return snapshot;
   }
 
   private long advance(long time) {
+    if (latest != Long.MIN_VALUE && Math.floorMod(time, step) != Math.floorMod(latest, step)) {
+      throw new IllegalArgumentException("Off-grid time " + time);
+    }
     long next = Math.max(latest, time);
-    if (next < Long.MIN_VALUE + (capacity - 1L)) {
+    if (next < Long.MIN_VALUE + horizon) {
       throw new IllegalArgumentException("The start of this history would precede Long.MIN_VALUE");
     }
-    long first = next - (capacity - 1L);
+    long first = next - horizon;
     if (next > latest) {
       latest = next;
       snapshot = null;

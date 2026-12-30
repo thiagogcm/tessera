@@ -324,7 +324,7 @@ public final class BrowserRoot implements AutoCloseable {
       var conflict = foreignId(snapshot.ids());
       if (conflict != null) {
         reject(
-            new Diagnostic(
+            Diagnostic.error(
                     "cross-root-id",
                     conflict,
                     "Give the element an id that is unique in the page, or bind a scoped"

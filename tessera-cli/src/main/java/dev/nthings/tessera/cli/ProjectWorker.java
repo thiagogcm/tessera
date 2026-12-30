@@ -4,7 +4,6 @@ import dev.nthings.tessera.cli.ProjectCommands.Declarations;
 import dev.nthings.tessera.cli.ProjectCommands.Publish;
 import dev.nthings.tessera.cli.ProjectCommands.Request;
 import dev.nthings.tessera.cli.ProjectCommands.Tree;
-import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -118,7 +117,7 @@ public final class ProjectWorker {
                 site.compiler().withSources(snapshot.preview()).compile(site.definition()));
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
-          var result = PageTree.of(page(site, tree.route()));
+          var result = site.compiler().explainTree(page(site, tree.route()));
           yield Reply.ok(result, result.toText());
         }
         case ProjectCommands.Measure measure -> {

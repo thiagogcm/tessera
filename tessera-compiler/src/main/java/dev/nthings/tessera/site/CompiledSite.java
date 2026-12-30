@@ -1,6 +1,7 @@
 package dev.nthings.tessera.site;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.CompiledPage;
 import java.util.Collections;
@@ -22,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 /// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 /// - `redirects`: the declared redirects, each source path mapped to its target.
+/// - `warnings`: the editorial diagnostics in route declaration order.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed
@@ -36,7 +38,8 @@ public record CompiledSite(
     SequencedMap<String, Asset> assets,
     Map<String, Map<String, String>> headers,
     SequencedMap<String, String> siteHeaders,
-    Map<String, String> redirects) {
+    Map<String, String> redirects,
+    List<Diagnostic> warnings) {
   public static final String SITEMAP_PATH = "/sitemap.xml";
   public static final String SEARCH_INDEX_PATH = "/search-index.json";
   public static final String HEADERS_PATH = "/_headers";
@@ -61,6 +64,7 @@ public record CompiledSite(
     headers = Collections.unmodifiableMap(routeHeaders);
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
+    warnings = List.copyOf(warnings);
   }
 
   private static <V> SequencedMap<String, V> copy(Map<String, V> map) {
@@ -91,6 +95,19 @@ public record CompiledSite(
     return value;
   }
 
+  /// Editorial diagnostics for one route in document order. Does not decode the route's styles.
+  public List<Diagnostic> warnings(String route) {
+    var path = PageAddress.of(route).routePath();
+    forRoute(pages, path);
+    return warningsFor(path);
+  }
+
+  private List<Diagnostic> warningsFor(String path) {
+    return warnings.isEmpty()
+        ? List.of()
+        : warnings.stream().filter(d -> path.equals(d.location().route())).toList();
+  }
+
   /// The HTML, combined CSS in link order and response headers for a single route. Shared assets
   /// belong to this site. Use `pages()` to read just the HTML.
   public CompiledPage page(String route) {
@@ -100,7 +117,8 @@ public record CompiledSite(
         forRoute(stylesheets, path).stream()
             .map(url -> Objects.requireNonNull(assets.get(url), url).textContent())
             .collect(Collectors.joining("\n"));
-    return new CompiledPage(html, css, List.of(), headers.getOrDefault(path, Map.of()));
+    return new CompiledPage(
+        html, css, List.of(), headers.getOrDefault(path, Map.of()), warningsFor(path));
   }
 
   /// The text of `sitemap.xml`, or null when the site has no base URL.

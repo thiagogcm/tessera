@@ -3,6 +3,7 @@ package dev.nthings.tessera.internal.site;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -11,6 +12,7 @@ import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
@@ -44,7 +46,8 @@ public final class SiteCompiler {
       OutputMode.External output,
       StyleSheet sharedStyles,
       @Nullable SiteRoute traced,
-      boolean sources) {
+      boolean sources,
+      WarningPolicy warnings) {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -74,14 +77,14 @@ public final class SiteCompiler {
     site.dynamicRoutes().forEach(path -> paths.host(path, "Dynamic route"));
     site.redirects().keySet().forEach(path -> paths.host(path, "Redirect"));
     SiteValidator.validateRedirectTargets(site, paths, diagnostics);
-    if (!diagnostics.isEmpty()) {
-      throw new CompilationException(diagnostics);
-    }
+    WarningPolicy.requireNoErrors(diagnostics);
 
-    var pages = preparePages(site, new BundlePublication(output, sources), traced);
+    var pages =
+        preparePages(site, new BundlePublication(output, sources), traced, warnings, diagnostics);
 
     // Merge route stylesheets in route order so output is deterministic.
-    sharedStyles.registerDocument(documentStyles, PageCompiler::requireContrast);
+    sharedStyles.registerDocument(
+        documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
     var documentImages = sharedStyles.imageUrls().keySet();
     var behaviors = new LinkedHashSet<PageScript>();
     for (var page : pages) {
@@ -113,9 +116,7 @@ public final class SiteCompiler {
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
     SiteValidator.validateStyleImages(site, documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);
-    if (!diagnostics.isEmpty()) {
-      throw new CompilationException(diagnostics);
-    }
+    WarningPolicy.requireNoErrors(diagnostics);
 
     var preloads = FontRules.preloads(site.fonts());
     var emitted =
@@ -167,7 +168,8 @@ public final class SiteCompiler {
             "text/plain; charset=utf-8",
             SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
                 .getBytes(StandardCharsets.UTF_8)));
-    return new CompiledSite(html, stylesheets, files, headers, site.headers(), site.redirects());
+    return new CompiledSite(
+        html, stylesheets, files, headers, site.headers(), site.redirects(), diagnostics);
   }
 
   private record SiteResources(
@@ -219,7 +221,11 @@ public final class SiteCompiler {
   private record Failed(List<Diagnostic> diagnostics) implements Preparation {}
 
   private static List<SitePage> preparePages(
-      SiteDefinition site, BundlePublication bundles, @Nullable SiteRoute traced) {
+      SiteDefinition site,
+      BundlePublication bundles,
+      @Nullable SiteRoute traced,
+      WarningPolicy warnings,
+      List<Diagnostic> diagnostics) {
     var baseUrl = site.baseUrl();
     Function<SiteRoute, Preparation> prepare =
         route -> {
@@ -235,7 +241,8 @@ public final class SiteCompiler {
                 new SitePage(
                     route,
                     address,
-                    PageCompiler.prepare(route.document(), address, canonicalUrl, bundles)));
+                    PageCompiler.prepare(
+                        route.document(), address, canonicalUrl, bundles, warnings)));
           } catch (CompilationException failure) {
             return new Failed(failure.diagnostics());
           }
@@ -248,16 +255,16 @@ public final class SiteCompiler {
             site.routes(),
             route -> route == traced ? Objects.requireNonNull(selected) : prepare.apply(route));
     var pages = new ArrayList<SitePage>(preparations.size());
-    var diagnostics = new ArrayList<Diagnostic>();
     for (var preparation : preparations) {
       switch (preparation) {
-        case Prepared(var page) -> pages.add(page);
+        case Prepared(var page) -> {
+          pages.add(page);
+          diagnostics.addAll(page.prepared().warnings());
+        }
         case Failed(var errors) -> diagnostics.addAll(errors);
       }
     }
-    if (!diagnostics.isEmpty()) {
-      throw new CompilationException(diagnostics);
-    }
+    WarningPolicy.requireNoErrors(diagnostics);
     return pages;
   }
 

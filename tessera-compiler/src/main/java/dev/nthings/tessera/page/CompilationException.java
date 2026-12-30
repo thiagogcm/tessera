@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /// Authoring errors found while compiling a page or site. Compilation collects every independent
-/// error before throwing, and no HTML is emitted. The message lists each [Diagnostic#format()].
+/// error and warning in the failing stage before throwing, and no HTML is emitted. The message
+/// lists each [Diagnostic#format()].
 public final class CompilationException extends RuntimeException {
 
   private static final long serialVersionUID = 1L;
@@ -16,16 +17,21 @@ public final class CompilationException extends RuntimeException {
     this.diagnostics = diagnostics.toArray(Diagnostic[]::new);
   }
 
-  /// The diagnostics in the order they were reported. Site compilation reports route and file path
-  /// conflicts on their own; otherwise page errors in route order; otherwise cross-route errors.
+  /// Includes warnings from completed stages. Site compilation stops at the first failing stage and
+  /// orders page diagnostics by route declaration.
   public List<Diagnostic> diagnostics() {
     return List.of(diagnostics);
   }
 
   private static String format(List<Diagnostic> diagnostics) {
+    long errors =
+        diagnostics.stream().filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
+    long warnings = diagnostics.size() - errors;
     return "Compilation failed with "
-        + diagnostics.size()
-        + (diagnostics.size() == 1 ? " error:\n" : " errors:\n")
+        + errors
+        + (errors == 1 ? " error" : " errors")
+        + (warnings == 0 ? "" : " and " + warnings + (warnings == 1 ? " warning" : " warnings"))
+        + ":\n"
         + diagnostics.stream().map(Diagnostic::format).collect(Collectors.joining("\n"));
   }
 }

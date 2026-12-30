@@ -4,6 +4,7 @@ import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.internal.diagnostic.ImageCapture;
@@ -82,7 +83,7 @@ public final class StyleSheet {
   }
 
   /// The declarations seen while inspecting this page, grouped in cascade layer order.
-  public StyleReport report(Theme theme) {
+  public StyleReport report(Theme theme, List<Diagnostic> warnings) {
     var blocks = new ArrayList<StyleReport.Block>();
     inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
     blocks.add(
@@ -91,7 +92,7 @@ public final class StyleSheet {
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
     }
-    return new StyleReport(LAYER_ORDER, blocks);
+    return new StyleReport(LAYER_ORDER, blocks, warnings);
   }
 
   /// The rules of an earlier stylesheet, reused instead of serializing again.

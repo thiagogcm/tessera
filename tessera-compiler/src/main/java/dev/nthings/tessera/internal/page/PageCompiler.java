@@ -10,6 +10,11 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.inspect.PageTree;
+import dev.nthings.tessera.inspect.PageTree.Node;
+import dev.nthings.tessera.inspect.PageTree.Raw;
+import dev.nthings.tessera.inspect.PageTree.Tag;
+import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.ViewValidation;
@@ -60,7 +65,7 @@ public final class PageCompiler {
     var toggleScript = dev.nthings.tessera.internal.authoring.BundledBehavior.COLOR_SCHEME.script();
     if (page.scripts().stream().anyMatch(script -> script.id().equals(toggleScript))) {
       diagnostics.add(
-          new Diagnostic(
+          Diagnostic.error(
               "color-scheme-toggle-locked",
               "ColorSchemeToggle or ColorSchemeSelect has no effect with a theme locked to "
                   + theme.colorScheme().toCss(),
@@ -75,16 +80,20 @@ public final class PageCompiler {
       Theme theme,
       ScopeBlock documentStyles,
       OutputMode outputMode,
-      boolean sources) {
+      boolean sources,
+      WarningPolicy warnings) {
     var page =
         prepare(
             document,
             null,
             document.seo().canonicalUrl(),
-            new BundlePublication(outputMode, sources));
-    page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
+            new BundlePublication(outputMode, sources),
+            warnings);
+    var diagnostics = new ArrayList<>(page.warnings());
+    page.styles()
+        .registerDocument(
+            documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
     var css = page.styles().render(theme);
-    var diagnostics = new ArrayList<Diagnostic>();
     checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
     PageResources resources;
@@ -102,16 +111,15 @@ public final class PageCompiler {
                   css,
                   page.scripts(),
                   (location, rule, message, fix) ->
-                      diagnostics.add(new Diagnostic(rule, message, fix, location, null)));
+                      diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
     }
-    if (!diagnostics.isEmpty()) {
-      throw new CompilationException(diagnostics);
-    }
+    WarningPolicy.requireNoErrors(diagnostics);
     return new CompiledPage(
         HtmlWriter.emit(page, resources, null, List.of(), null),
         css,
         assets,
-        page.responseHeaders(outputMode, resources));
+        page.responseHeaders(outputMode, resources),
+        diagnostics);
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with
@@ -121,22 +129,21 @@ public final class PageCompiler {
       PageDocument document,
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
-      BundlePublication bundles) {
+      BundlePublication bundles,
+      WarningPolicy warnings) {
     var pass = new DocumentPass(document, address, canonicalUrl, bundles);
     var layout = pass.layout();
     var body = layout.bodyNodes();
     var head = layout.headNodes();
     var state = pass.expansion.state();
-    var links = ViewValidation.checkDocument(body, head, state);
+    var links = ViewValidation.checkDocument(body, head, warnings.documentValidator(state));
     if (pass.bootstrap() != null) {
       validateMounts(body, state, false);
       validateMounts(head, state, true);
     }
-    var diagnostics = state.diagnostics();
-    if (!diagnostics.isEmpty()) {
-      throw new CompilationException(
-          diagnostics.stream().map(diagnostic -> locate(diagnostic, document, address)).toList());
-    }
+    var diagnostics =
+        state.diagnostics().stream().map(issue -> locate(issue, document, address)).toList();
+    WarningPolicy.requireNoErrors(diagnostics);
     return new PreparedPage(
         document,
         address,
@@ -150,7 +157,8 @@ public final class PageCompiler {
         layout.headings(),
         pass.scripts(),
         pass.bundleAssets(),
-        pass.bootstrap());
+        pass.bootstrap(),
+        diagnostics);
   }
 
   /// `location` within `document`, naming its route when it has an `address`, and its title.
@@ -172,7 +180,46 @@ public final class PageCompiler {
         diagnostic.message(),
         diagnostic.fix(),
         locate(diagnostic.location(), document, address),
-        first == null ? null : locate(first, document, address));
+        first == null ? null : locate(first, document, address),
+        diagnostic.severity());
+  }
+
+  public static PageTree tree(PageDocument document, WarningPolicy warnings) {
+    var page =
+        prepare(
+            document,
+            null,
+            document.seo().canonicalUrl(),
+            new BundlePublication(OutputMode.inline(), true),
+            warnings);
+    return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()), page.warnings());
+  }
+
+  private static List<Node> convert(List<LinkedNode<String>> nodes) {
+    var converted = new ArrayList<Node>(nodes.size());
+    convert(nodes, converted);
+    return converted;
+  }
+
+  /// Converts `nodes` into `converted`, emitting each group's children in its place.
+  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
+    for (var node : nodes) {
+      switch (node) {
+        case LinkedNode.Group<String> group -> convert(group.children(), converted);
+        case LinkedNode.Text(var content) -> converted.add(new Text(content));
+        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
+        case LinkedNode.Tag<String> tag -> {
+          var location = tag.location();
+          converted.add(
+              new Tag(
+                  tag.tag().tagName(),
+                  location.components(),
+                  location.source(),
+                  tag.attributes(),
+                  convert(tag.children())));
+        }
+      }
+    }
   }
 
   private static void validateMounts(

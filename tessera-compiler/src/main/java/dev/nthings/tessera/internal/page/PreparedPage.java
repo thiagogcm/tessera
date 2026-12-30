@@ -3,6 +3,7 @@ package dev.nthings.tessera.internal.page;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.css.TransitionKey;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
@@ -44,7 +45,8 @@ public record PreparedPage(
     List<PageHeading> headings,
     List<PageScript> scripts,
     List<Asset> bundleAssets,
-    @Nullable File bundleBootstrap) {
+    @Nullable File bundleBootstrap,
+    List<Diagnostic> warnings) {
 
   /// `location` of this page's expansion, with the page's route and title.
   public Location locate(Location location) {

@@ -183,12 +183,13 @@ class SourceTrackingTest {
           var first = highlighted.copy().text("Orders");
           var second = highlighted.copy().text("Revenue");
           var tree =
-              PageTree.of(
-                  PageDocument.of(
-                      "Cards",
-                      DocumentElement.of(main())
-                          .child(DocumentElement.of(first))
-                          .child(DocumentElement.of(second))));
+              Compiler.forPage()
+                  .explainTree(
+                      PageDocument.of(
+                          "Cards",
+                          DocumentElement.of(main())
+                              .child(DocumentElement.of(first))
+                              .child(DocumentElement.of(second))));
           var cards =
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
@@ -221,7 +222,9 @@ class SourceTrackingTest {
           var second = traffic.layout();
           int bottom = here() - 1;
           var chart = other.chart("Latency", grid, List.of(), List.of());
-          var tree = PageTree.of(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
+          var tree =
+              Compiler.forPage()
+                  .explainTree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
           var origins =
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
@@ -248,7 +251,8 @@ class SourceTrackingTest {
   void libraryComponentKeepsPlacement() {
     var tree =
         SourceTracking.run(
-            true, () -> PageTree.of(PageDocument.of("Edit", main(Button.of("Save")))));
+            true,
+            () -> Compiler.forPage().explainTree(PageDocument.of("Edit", main(Button.of("Save")))));
     var source =
         tree.body().stream()
             .flatMap(SourceTrackingTest::tags)
@@ -303,9 +307,10 @@ class SourceTrackingTest {
         SourceTracking.run(
             true,
             () ->
-                PageTree.of(
-                    PageDocument.of(
-                        "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
+                Compiler.forPage()
+                    .explainTree(
+                        PageDocument.of(
+                            "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
 
     var body = (PageTree.Tag) tree.body().getFirst();
     assertThat(body.tag()).isEqualTo("main");

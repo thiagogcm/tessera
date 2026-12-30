@@ -135,7 +135,7 @@ public final class OutputPaths {
     var other = existing.route();
     if (route != null && other != null && route.path().equals(other.path())) {
       diagnostics.add(
-          new Diagnostic(
+          Diagnostic.error(
               "duplicate-route",
               "Route path \"" + route.path() + "\" is declared more than once",
               "Give each route a distinct path, or remove the duplicate route.",
@@ -144,7 +144,7 @@ public final class OutputPaths {
       return;
     }
     diagnostics.add(
-        new Diagnostic(
+        Diagnostic.error(
             claim.host() || existing.host() ? "host-route-conflict" : "file-path-collision",
             claim.label() + " takes " + path + " from " + existing.label(),
             "Give each page, file, endpoint and redirect its own path.",
@@ -154,7 +154,7 @@ public final class OutputPaths {
 
   private void report(Claim claim, String message) {
     diagnostics.add(
-        new Diagnostic(
+        Diagnostic.error(
             "file-path-collision",
             message,
             "Move one of these outputs to another path.",

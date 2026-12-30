@@ -62,7 +62,7 @@ Run `tessera diagnose` to list diagnostic codes. Use `tessera diagnose image-dim
 | Java rejects a parent, part owner or event handler | `tessera examples show rejected` | Each rejected call, a valid replacement and a lookup command                               |
 | Tessera reports `empty-content-tabs`               | `tessera diagnose empty-content-tabs` | Build inside `SourceTracking.run` and print each diagnostic with `format()` for its rule, Java location and fix |
 | A fetched search link ignores a result slot        | `tessera api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
-| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `PageTree.of` and the declaration history from `explainStyles` with the computed value    |
+| A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `compiler.explainTree` and the declaration history from `explainStyles` with the computed value    |
 
 For the last check, open the generated `inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
 

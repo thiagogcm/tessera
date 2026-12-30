@@ -3,9 +3,14 @@ package dev.nthings.tessera.diagnostic;
 import java.io.Serializable;
 import org.jspecify.annotations.Nullable;
 
-/// One-based source position. A zero column means only a line is known. Parser diagnostics have no
-/// Java origin and are never exposed in the page.
-public record SourceLocation(String file, int line, int column, @Nullable Origin origin)
+/// One-based source position. A zero column means only a line is known. Imported content may carry
+/// a host-defined [ContentOrigin]. Its coordinates stay out of the published page.
+public record SourceLocation(
+    String file,
+    int line,
+    int column,
+    @Nullable Origin origin,
+    @Nullable ContentOrigin contentOrigin)
     implements Serializable {
 
   /// A call in a class file with a SourceFile and a line number. The type is its binary name.
@@ -24,14 +29,18 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
       implements Serializable {}
 
   public static SourceLocation diagnostic(String file, int line, int column) {
-    return new SourceLocation(file, line, column, null);
+    return new SourceLocation(file, line, column, null, null);
   }
 
   public static SourceLocation tracked(
       @Nullable Site application, @Nullable Site renderer, @Nullable Site caller) {
     var site = application != null ? application : java.util.Objects.requireNonNull(renderer);
     return new SourceLocation(
-        site.file(), site.line(), 0, new Origin(application, renderer, null, null, caller, null));
+        site.file(),
+        site.line(),
+        0,
+        new Origin(application, renderer, null, null, caller, null),
+        null);
   }
 
   /// Use the actual writer for CSS diagnostics, even inside a shared helper.
@@ -40,7 +49,7 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
     if (writer == null) {
       return this;
     }
-    return new SourceLocation(writer.file(), writer.line(), 0, origin);
+    return new SourceLocation(writer.file(), writer.line(), 0, origin, contentOrigin);
   }
 
   public SourceLocation withDimensions(Site dimensions) {
@@ -57,7 +66,8 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
             dimensions,
             origin.placement(),
             origin.caller(),
-            origin.placementCaller()));
+            origin.placementCaller()),
+        contentOrigin);
   }
 
   /// A component or wrapper supplies context only when no explicit placement was recorded.
@@ -86,7 +96,8 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
             origin.dimensions(),
             placement,
             origin.caller(),
-            use.origin.caller()));
+            use.origin.caller()),
+        contentOrigin);
   }
 
   @Override

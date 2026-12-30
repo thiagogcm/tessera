@@ -11,9 +11,10 @@ import java.util.function.Predicate;
 /// styles share a key but keep their separate authoring sites. Rules within a block follow CSS
 /// emission order. Replacement history applies only inside a single declaration set. The browser
 /// resolves competing selectors, conditions, inheritance and external styles.
-public record StyleReport(String layerOrder, List<Block> blocks) {
+public record StyleReport(String layerOrder, List<Block> blocks, List<Diagnostic> warnings) {
   public StyleReport {
     blocks = List.copyOf(blocks);
+    warnings = List.copyOf(warnings);
   }
 
   /// One registration. For elements, `key` is the utility class without a dot. For scopes it is the
@@ -27,7 +28,8 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
 
   /// All placements of this exact utility class, scope key or document key.
   public StyleReport forKey(String key) {
-    return new StyleReport(layerOrder, blocks.stream().filter(b -> b.key().equals(key)).toList());
+    return new StyleReport(
+        layerOrder, blocks.stream().filter(b -> b.key().equals(key)).toList(), warnings);
   }
 
   /// Keeps declarations that write or replaced the exact CSS property, including custom properties.
@@ -69,7 +71,7 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
         result.add(block);
       }
     }
-    return new StyleReport(layerOrder, result);
+    return new StyleReport(layerOrder, result, warnings);
   }
 
   /// Only declarations that replaced earlier writes, including repeated equal values.
@@ -96,7 +98,7 @@ public record StyleReport(String layerOrder, List<Block> blocks) {
         result.add(new Block(block.layer(), block.key(), block.owner(), rules));
       }
     }
-    return new StyleReport(layerOrder, result);
+    return new StyleReport(layerOrder, result, warnings);
   }
 
   /// Prints each registration with its authoring site, nested selectors and removed declarations.

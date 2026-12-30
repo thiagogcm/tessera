@@ -109,7 +109,7 @@ public final class TimeHeatmap implements SamplePlot<List<Bucket>> {
         } else {
           path.moveTo(left, top);
         }
-        path.lineTo(right, top).lineTo(right, bottom).lineTo(left, bottom).close();
+        path.horizontalTo(right).verticalTo(bottom).horizontalTo(left).close();
       }
     }
     var group = Elements.el(SvgTag.G);

@@ -6,6 +6,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.ImageCapture;
 import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.internal.live.ViewRenderer;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
@@ -90,6 +91,9 @@ public final class BrowserRoot implements AutoCloseable {
   private @Nullable JSObject frameRequest;
 
   private BrowserRoot(String hostId, JSObject hostElement, LiveComponent view, Theme theme) {
+    if (ImageCapture.enabled()) {
+      ImageCapture.publish(Dom::source);
+    }
     this.hostId = hostId;
     this.hostElement = hostElement;
     this.view = view;
@@ -320,7 +324,7 @@ public final class BrowserRoot implements AutoCloseable {
       var conflict = foreignId(snapshot.ids());
       if (conflict != null) {
         reject(
-            new Diagnostic(
+            Diagnostic.error(
                     "cross-root-id",
                     conflict,
                     "Give the element an id that is unique in the page, or bind a scoped"

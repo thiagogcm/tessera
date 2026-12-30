@@ -1,7 +1,15 @@
 package dev.nthings.tessera.cli;
 
 import com.google.gson.Gson;
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.NewClassTree;
 import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.Trees;
 import dev.nthings.tessera.cli.Catalog.Signature;
 import dev.nthings.tessera.cli.Catalog.Symbol;
 import java.io.IOException;
@@ -10,8 +18,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import javax.lang.model.element.Element;
@@ -134,37 +145,78 @@ public final class IndexBuilder {
         .toList();
   }
 
-  // One compact directory for discovery. Read full overloads only for a matching receiver.
-  private void write(Path output) throws IOException {
+  // Resolve actual uses, including fluent calls, static imports and method references.
+  // Keep exact overloads in the index so the CLI never needs to parse Java on lookup.
+  private final class Uses extends TreePathScanner<Void, Void> {
+    private final Trees trees = Trees.instance(javac);
+    private final Set<String> owners = new LinkedHashSet<>();
+    private final String name;
+
+    Uses(String name) {
+      this.name = name;
+    }
+
+    private void recordUse() {
+      var symbol = trees.getElement(getCurrentPath());
+      if (symbol == null) {
+        return;
+      }
+      var owner = symbol instanceof TypeElement ? symbol : symbol.getEnclosingElement();
+      if (owner instanceof TypeElement type
+          && types.containsKey(type.getQualifiedName().toString())) {
+        owners.add(type.getQualifiedName().toString());
+        if (symbol != owner) {
+          examplesByMember.computeIfAbsent(symbol, _ -> new LinkedHashSet<>()).add(name);
+        }
+      }
+    }
+
+    @Override
+    public Void visitImport(ImportTree tree, Void unused) {
+      return null;
+    }
+
+    @Override
+    public Void visitIdentifier(IdentifierTree tree, Void unused) {
+      recordUse();
+      return super.visitIdentifier(tree, unused);
+    }
+
+    @Override
+    public Void visitMemberSelect(MemberSelectTree tree, Void unused) {
+      recordUse();
+      return super.visitMemberSelect(tree, unused);
+    }
+
+    @Override
+    public Void visitMemberReference(MemberReferenceTree tree, Void unused) {
+      recordUse();
+      return super.visitMemberReference(tree, unused);
+    }
+
+    @Override
+    public Void visitNewClass(NewClassTree tree, Void unused) {
+      recordUse();
+      return super.visitNewClass(tree, unused);
+    }
+  }
+
+  private final Map<Element, Set<String>> examplesByMember = new HashMap<>();
+
+  private void write(
+      Path output, Iterable<? extends CompilationUnitTree> units, Map<Path, Example> sources)
+      throws IOException {
     var gson = new Gson();
     var directory = new ArrayList<Symbol>();
     var folder = Files.createDirectories(output.resolve("symbols"));
-    // Derive secondary links from the installed consumers at packaging time. Lookup stays
-    // offline and never has to read example source until the user asks for it.
     var examples = new ArrayList<Example.Summary>();
-    var imported = java.util.regex.Pattern.compile("(?m)^import ([\\w.]+);");
-    for (var task : Example.TASKS) {
-      var names = new java.util.LinkedHashSet<String>();
-      var imports = imported.matcher(Files.readString(output.resolve(task.path())));
-      while (imports.find()) {
-        var name = imports.group(1);
-        if (types.containsKey(name)) {
-          names.add(name);
-        }
-      }
-      // A type inferred from a fluent call may have no import. Use its short name only
-      // when the public API has exactly one matching owner.
-      String suffix = "." + task.type();
-      if (names.stream().noneMatch(name -> name.endsWith(suffix))) {
-        var candidates = types.keySet().stream().filter(name -> name.endsWith(suffix)).toList();
-        if (candidates.size() != 1) {
-          throw new IllegalStateException(
-              "Import the intended " + task.type() + " in " + task.path());
-        }
-        names.addFirst(candidates.getFirst());
-      }
+    for (var unit : units) {
+      var task = sources.get(Path.of(unit.getSourceFile().toUri()));
+      var uses = new Uses(task.name());
+      uses.scan(unit, null);
       examples.add(
-          new Example.Summary(task.name(), List.copyOf(names), task.guidance(), task.group()));
+          new Example.Summary(
+              task.name(), List.copyOf(uses.owners), task.guidance(), task.group()));
     }
     Files.writeString(output.resolve("examples.json"), gson.toJson(examples));
     for (var entry : types.entrySet()) {
@@ -181,7 +233,11 @@ public final class IndexBuilder {
               .toList();
       var signatures =
           members.stream()
-              .map(m -> new Signature(memberName(m), signature(owner, m)))
+              .map(m ->
+                  new Signature(
+                      memberName(m),
+                      signature(owner, m),
+                      List.copyOf(examplesByMember.getOrDefault(m, Set.of()))))
               .distinct()
               .sorted(Comparator.comparing(Signature::declaration))
               .toList();
@@ -197,7 +253,8 @@ public final class IndexBuilder {
     var output = Path.of(args[0]);
     var compiler = ToolProvider.getSystemJavaCompiler();
     var modules =
-        "dev.nthings.tessera.markdown,dev.nthings.tessera.browser,org.jspecify,com.google.errorprone.annotations";
+        "dev.nthings.tessera.markdown,dev.nthings.tessera.browser,org.jspecify,"
+            + "com.google.errorprone.annotations,java.desktop";
     var diagnostics = new DiagnosticCollector<JavaFileObject>();
     var options =
         List.of(
@@ -210,13 +267,26 @@ public final class IndexBuilder {
             "--add-modules",
             modules);
     try (var files = compiler.getStandardFileManager(null, null, null)) {
-      var task = (JavacTask) compiler.getTask(null, files, diagnostics, options, null, List.of());
-      new IndexBuilder(task).write(output);
+      var sources = new java.util.LinkedHashMap<Path, Example>();
+      Example.TASKS.forEach(
+          example -> sources.put(output.resolve(example.path()).toAbsolutePath(), example));
+      var task =
+          (JavacTask)
+              compiler.getTask(
+                  null,
+                  files,
+                  diagnostics,
+                  options,
+                  null,
+                  files.getJavaFileObjectsFromPaths(sources.keySet()));
+      var units = task.parse();
+      task.analyze();
       for (var diagnostic : diagnostics.getDiagnostics()) {
         if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
           throw new IllegalStateException(diagnostic.toString());
         }
       }
+      new IndexBuilder(task).write(output, units, sources);
     }
     Reference.writeTools(Path.of(args[2]));
     var build = new Catalog.Build(args[1], revision());

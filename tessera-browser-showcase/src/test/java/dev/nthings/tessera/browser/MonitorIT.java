@@ -364,6 +364,8 @@ class MonitorIT {
     page.clock().install();
     session.open("/monitor/");
     var plot = session.role(AriaRole.SLIDER, "Requests per second");
+    plot.press("End");
+    assertThat(session.button("Follow live")).isVisible();
     plot.press("Home");
     page.clock().runFor(3500);
     // Even if both missing seconds are at the beginning, the first report is within two ticks.
@@ -462,6 +464,94 @@ class MonitorIT {
     page.setViewportSize(390, 830);
     Assertions.assertThat(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
         .isEqualTo(true);
+  }
+
+  @BothEngines
+  void keyboardNavigationDescribesTheSelectionAndKeepsFocusAtBothLimits(Session session) {
+    session.open("/monitor/");
+    session.button("Pause").press("Enter");
+    session.button("Follow live").waitFor();
+    var overview = session.role(AriaRole.IMG, "Latency overview");
+    var start = session.field("Start");
+    var end = session.field("End");
+    overview.press("=");
+    assertThat(start).hasValue("15");
+    overview.press("ArrowRight");
+    assertThat(start).hasValue("18");
+    assertThat(overview).isFocused();
+    var selection =
+        "Selected "
+            + start.getAttribute("aria-valuetext")
+            + " to "
+            + end.getAttribute("aria-valuetext");
+    assertThat(overview).hasAccessibleDescription(Pattern.compile("^" + selection));
+    var status =
+        session
+            .page()
+            .getByRole(AriaRole.STATUS)
+            .filter(new Locator.FilterOptions().setHasText(selection));
+    assertThat(status).isVisible();
+    var earlier = session.button("Earlier");
+    for (int i = 0; i < 5; i++) {
+      earlier.press("Enter");
+    }
+    assertThat(start).hasValue("0");
+    assertThat(earlier).isDisabled();
+    assertThat(earlier).isFocused();
+    assertThat(earlier).hasCSS("opacity", "0.5");
+    earlier.press("Tab");
+    var later = session.button("Later");
+    assertThat(later).isFocused();
+    for (int i = 0; i < 6; i++) {
+      later.press("Enter");
+    }
+    assertThat(later).isDisabled();
+    assertThat(later).isFocused();
+    overview.press("Home");
+    assertThat(start).hasValue("0");
+    assertThat(overview)
+        .hasAccessibleDescription(
+            Pattern.compile(
+                "Selected "
+                    + start.getAttribute("aria-valuetext")
+                    + " to "
+                    + end.getAttribute("aria-valuetext")));
+    session.button("Follow live").press("Enter");
+    session.button("Pause").waitFor();
+    assertThat(
+            session
+                .page()
+                .getByRole(AriaRole.STATUS)
+                .filter(new Locator.FilterOptions().setHasText("Selected ")))
+        .hasCount(0);
+  }
+
+  @BothEngines
+  void tappingTheOverviewOpensAPresetThenRecentersTheEditedRange(Session session) {
+    var page = session.open("/monitor/");
+    session.button("Pause").click();
+    session.button("Follow live").waitFor();
+    var overview = session.role(AriaRole.IMG, "Latency overview");
+    var start = session.field("Start");
+    var latency = session.role(AriaRole.SLIDER, "Response time");
+    overview.scrollIntoViewIfNeeded();
+    var box = Objects.requireNonNull(overview.boundingBox());
+    page.mouse().click(box.x + 2, box.y + 10);
+    assertThat(latency).hasAttribute("aria-valuemax", "14");
+    assertThat(start).hasValue("0");
+    assertThat(session.button("Earlier")).isDisabled();
+    assertThat(session.button("15 s")).hasAttribute("aria-pressed", "true");
+    start.press("ArrowRight");
+    assertThat(latency).hasAttribute("aria-valuemax", "13");
+    assertThat(session.button("15 s")).hasAttribute("aria-pressed", "false");
+    overview.scrollIntoViewIfNeeded();
+    box = Objects.requireNonNull(overview.boundingBox());
+    page.mouse().click(box.x + box.width - 2, box.y + 10);
+    assertThat(start).hasValue("46");
+    assertThat(latency).hasAttribute("aria-valuemax", "13");
+    assertThat(session.button("Later")).isDisabled();
+    session.button("Earlier").evaluate("button => { button.click(); button.click(); }");
+    assertThat(start).hasValue("36");
   }
 
   @BothEngines
@@ -592,6 +682,9 @@ class MonitorIT {
     var rows = page.locator("details tbody tr");
     assertThat(rows).hasCount(58);
     var latest = rows.first().innerText().split("\\s+");
+    var history = session.role(AriaRole.REGION, "Sample history");
+    var offset = history.evaluate("el => { el.scrollTop = 180; return el.scrollTop }");
+    Assertions.assertThat(((Number) offset).intValue()).isPositive();
     var heat = session.role(AriaRole.SLIDER, "Requests by second and latency");
     heat.press("Home");
     var latency = session.role(AriaRole.SLIDER, "Response time");
@@ -605,6 +698,8 @@ class MonitorIT {
     var counts = session.role(AriaRole.GROUP, "Requests at " + latest[0]).locator("dd");
     assertThat(counts.last()).hasText(latest[6]);
     assertThat(counts.first()).hasText(latest[6 + counts.count() - 1]);
+    assertThat(heat).isFocused();
+    Assertions.assertThat(history.evaluate("el => el.scrollTop")).isEqualTo(offset);
     heat.press("Enter");
     assertThat(page.locator(".inspection")).containsText("Pinned   /   " + latest[0]);
   }
@@ -743,14 +838,34 @@ class MonitorIT {
 
   @BothEngines
   void pagingAndResumingPreserveTheChosenPopulationUntilCleared(Session session) {
+    var page = session.page();
+    page.clock().install();
     session.open("/monitor/");
     var service = session.role(AriaRole.COMBOBOX, "Service");
-    service.selectOption("Shipping rates");
+    var result = session.role(AriaRole.COMBOBOX, "Error category");
+    service.waitFor();
+    // Both native inputs arrive in the same frame, before either select is rebound.
+    session
+        .role(AriaRole.GROUP, "Checkout filters")
+        .locator("select")
+        .evaluateAll(
+            """
+            menus => {
+              for (const value of ["Shipping rates", "No error"]) {
+                const menu = menus.find(m => Array.from(m.options).some(o => o.value === value));
+                menu.value = value;
+                menu.dispatchEvent(new Event("input", {bubbles: true}));
+              }
+            }
+            """);
     session.button("Follow live").waitFor();
+    assertThat(service).hasValue("Shipping rates");
+    assertThat(result).hasValue("No error");
     session.button("View checkouts").click();
     var rows =
         session.role(AriaRole.TABLE, "Matching checkouts, newest second first").locator("tbody tr");
     assertThat(rows.first()).containsText("Shipping rates");
+    assertThat(rows.first()).containsText("No error");
     var first = rows.locator("th").allTextContents();
     session.button("Next").click();
     assertThat(rows.first().locator("th")).not().hasText(first.getFirst());
@@ -760,7 +875,15 @@ class MonitorIT {
     session.button("Follow live").click();
     session.button("Pause").waitFor();
     assertThat(rows).hasCount(0);
+    var count = service.locator("option:checked");
+    var before = count.innerText();
+    page.clock().runFor(3500);
     assertThat(service).hasValue("Shipping rates");
+    assertThat(result).hasValue("No error");
+    assertThat(count).not().hasText(before);
+    var shipping = count.innerText().split(" · ")[1];
+    assertThat(session.role(AriaRole.GROUP, "Checkout filters").locator("strong"))
+        .containsText(shipping + " of ");
     session.button("Clear filters").click();
     assertThat(service).hasValue("");
     assertThat(session.button("Clear filters")).isDisabled();
@@ -781,6 +904,8 @@ class MonitorIT {
     session.button("Compare spike").press("Enter");
     assertThat(session.field("Start")).hasAttribute("aria-valuetext", "00:33");
     assertThat(session.field("End")).hasAttribute("aria-valuetext", "00:43");
+    assertThat(session.field("Start").locator("..")).containsText("00:33");
+    assertThat(session.field("End").locator("..")).containsText("00:43");
     assertThat(comparison.locator("tbody tr").last().locator("td"))
         .hasText(new String[] {"+215", "+66", "+361"});
     var rollout = samples.filter(new Locator.FilterOptions().setHasText("Checkout rollout"));

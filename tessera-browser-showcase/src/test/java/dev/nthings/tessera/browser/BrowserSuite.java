@@ -72,7 +72,7 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     }
 
     private CompiledSite compile(String assetBase) {
-      return PublishedWeb.compile(build, assetBase);
+      return PublishedWeb.compile(build, assetBase, Boolean.getBoolean("tessera.sources"));
     }
 
     /// The showcase as [#server()] serves it, with its bundle files under `/assets/demo`.

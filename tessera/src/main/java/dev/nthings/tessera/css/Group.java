@@ -26,7 +26,7 @@ public record Group(String name) {
   }
 
   /// Matches while an enclosing element marked with this group is in `state`, such as
-  /// `:where(.g-row:hover:not(:where(:disabled))) &` for [State#HOVER].
+  /// `:where(.g-row:hover:not(:where(:disabled,[aria-disabled="true" i]))) &` for [State#HOVER].
   public Condition state(State state) {
     return new StateMatch(this, List.of(state));
   }

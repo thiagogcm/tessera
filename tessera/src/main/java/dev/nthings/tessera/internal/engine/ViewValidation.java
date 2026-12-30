@@ -14,6 +14,7 @@ import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,7 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -76,23 +76,26 @@ public final class ViewValidation {
   }
 
   private void check(List<? extends LinkedNode<?>> body, List<? extends LinkedNode<?>> head) {
-    // Labels, commands and fragments may point ahead, so every element is indexed first.
-    forEachTag(body, this::index);
-    forEachTag(head, this::index);
-    forEachTag(body, this::checkTag);
-    forEachTag(head, this::checkTag);
+    // Labels, commands and fragments can point ahead. Index the whole tree before checking
+    // links, retaining only the elements with attributes for the second pass.
+    var attributed = new ArrayList<Tag<?>>();
+    index(body, attributed);
+    index(head, attributed);
+    attributed.forEach(this::checkTag);
     AccessibilityRules.check(body, this, document);
   }
 
-  /// Runs `action` on each element of `nodes` in document order.
-  private static void forEachTag(List<? extends LinkedNode<?>> nodes, Consumer<Tag<?>> action) {
+  private void index(List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed) {
     for (var node : nodes) {
       switch (node) {
         case Text<?> _, LinkedNode.Special<?> _ -> {}
-        case LinkedNode.Group<?> group -> forEachTag(group.children(), action);
+        case LinkedNode.Group<?> group -> index(group.children(), attributed);
         case Tag<?> tag -> {
-          action.accept(tag);
-          forEachTag(tag.children(), action);
+          if (!tag.attributes().isEmpty()) {
+            index(tag);
+            attributed.add(tag);
+          }
+          index(tag.children(), attributed);
         }
       }
     }

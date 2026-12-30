@@ -84,16 +84,16 @@ public final class HtmlWriter {
       out.append("<link rel=\"icon\" type=\"")
           .append(Encode.forHtmlAttribute(icon.contentType()))
           .append("\" href=\"")
-          .append(Encode.forHtmlAttribute(icon.path().value()))
+          .append(Encode.forHtmlAttribute(icon.url()))
           .append("\">\n");
     }
     for (var font : preloads) {
       out.append(font).append('\n');
     }
-    var stylesheet = resources.stylesheet();
-    if (stylesheet == null) {
+    var inlineCss = resources.inlineCss();
+    if (inlineCss != null) {
       out.append("<style>\n");
-      out.append(escapeStyle(resources.css()));
+      out.append(escapeStyle(inlineCss));
       out.append("</style>\n");
       for (var behavior : behaviors) {
         openModule(behavior, out).append('>');
@@ -105,9 +105,11 @@ public final class HtmlWriter {
     } else {
       // Exactly the rule, since the bundle policy allows it by hash.
       out.append("<style>").append(StyleSheet.PAGE_TRANSITION).append("</style>\n");
-      out.append("<link rel=\"stylesheet\" href=\"");
-      out.append(Encode.forHtmlAttribute(stylesheet.path().value()));
-      out.append("\">\n");
+      for (var path : resources.stylesheets()) {
+        out.append("<link rel=\"stylesheet\" href=\"");
+        out.append(Encode.forHtmlAttribute(path));
+        out.append("\">\n");
+      }
       for (var behavior : behaviors) {
         openModule(behavior, out).append(" src=\"");
         out.append(Encode.forHtmlAttribute(resources.moduleHref(behavior)));
@@ -125,7 +127,7 @@ public final class HtmlWriter {
     for (var node : page.bodyNodes()) {
       writeNode(node, out);
     }
-    if (stylesheet == null) {
+    if (inlineCss != null) {
       // Last, so the browser shows the page before it parses megabytes of text.
       for (var resource : page.bundleAssets()) {
         if (bootstrap == null || !resource.path().equals(bootstrap.asset().path())) {
@@ -186,10 +188,6 @@ public final class HtmlWriter {
                 .append(Encode.forHtmlAttribute(value).replace("\r", "&#13;"))
                 .append('"');
           }
-        }
-        var source = tag.location().source();
-        if (source != null && source.emitInHtml()) {
-          out.append(" data-src=\"").append(Encode.forHtmlAttribute(source.toString())).append('"');
         }
         out.append('>');
 

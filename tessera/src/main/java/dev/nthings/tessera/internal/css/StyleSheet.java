@@ -4,11 +4,16 @@ import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.internal.diagnostic.ImageCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +62,7 @@ public final class StyleSheet {
   /// when it is null. Its `key` is short and identifies `text` (a class name for element rules, and
   /// a selector, property name or the rule itself for the others), so an embedder can compare
   /// renders by key and read [#css()] only for rules it does not hold.
-  public record Rule(String key, @Nullable String layer, String text) {
+  public record Rule(String key, @Nullable String layer, String text, boolean verbatim) {
 
     /// The rule wrapped in its cascade layer; built on each call.
     public String css() {
@@ -78,7 +83,7 @@ public final class StyleSheet {
   }
 
   /// The declarations seen while inspecting this page, grouped in cascade layer order.
-  public StyleReport report(Theme theme) {
+  public StyleReport report(Theme theme, List<Diagnostic> warnings) {
     var blocks = new ArrayList<StyleReport.Block>();
     inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
     blocks.add(
@@ -87,7 +92,7 @@ public final class StyleSheet {
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
     }
-    return new StyleReport(LAYER_ORDER, blocks);
+    return new StyleReport(LAYER_ORDER, blocks, warnings);
   }
 
   /// The rules of an earlier stylesheet, reused instead of serializing again.
@@ -114,13 +119,21 @@ public final class StyleSheet {
   /// sees it, unless the stylesheet it reuses built it. The keyframes the style uses are registered
   /// too, and `themes` receives each theme it sets, for the backend to check.
   public @Nullable String registerElement(
-      Declarations style, Location owner, Consumer<Theme> themes) {
+      Declarations style,
+      Location owner,
+      Consumer<Theme> themes,
+      @Nullable SourceAttributes sources) {
     var body = CssAccess.get().element(style, uses(themes));
     if (body == null) {
       return null;
     }
     var className = "u-" + body.hash();
-    observe(UTILITIES, className, owner, body);
+    if (sources != null && !body.rules().isEmpty()) {
+      sources.declarations(className, body.rules());
+    }
+    if (!ImageCapture.enabled()) {
+      observe(UTILITIES, className, owner, body);
+    }
     register(className, UTILITIES, () -> "." + className + "{" + body.css().get() + "}");
     return className;
   }
@@ -149,6 +162,7 @@ public final class StyleSheet {
     register(
         selector,
         COMPONENTS,
+        body.verbatim(),
         () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
     return new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
   }
@@ -224,11 +238,16 @@ public final class StyleSheet {
   /// Registers the rule `text` writes in `layer` under `key`, unless this stylesheet already holds
   /// that key, reusing the earlier stylesheet's rule when it has one.
   private void register(String key, @Nullable String layer, Supplier<String> text) {
+    register(key, layer, false, text);
+  }
+
+  private void register(
+      String key, @Nullable String layer, boolean verbatim, Supplier<String> text) {
     rules.computeIfAbsent(
         key,
         _ -> {
           var previous = reused.get(key);
-          return previous != null ? previous : new Rule(key, layer, text.get());
+          return previous != null ? previous : new Rule(key, layer, text.get(), verbatim);
         });
   }
 
@@ -270,6 +289,10 @@ public final class StyleSheet {
         .append(darkThemeRules(theme))
         .append("}\n")
         .append(rulesIn(null));
+    return appendLayers(css);
+  }
+
+  private String appendLayers(StringBuilder css) {
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       var registered = rulesIn(layer);
       if (!registered.isEmpty()) {
@@ -277,6 +300,47 @@ public final class StyleSheet {
       }
     }
     return css.toString();
+  }
+
+  /// Common CSS and one (possibly empty) suffix per route, in the input order.
+  public record Split(String shared, List<String> routes) {}
+
+  /// Split the merged sheet without parsing CSS. Base rules, property registrations, keyframes and
+  /// document transitions stay global. Every route gets verbatim blocks because they may declare
+  /// names used elsewhere. Within each layer only a common prefix can be factored out without
+  /// moving a later shared rule before a route's own rules.
+  public Split split(Theme theme, List<StyleSheet> pages) {
+    var shared = new StyleSheet();
+    var suffixes = new ArrayList<StyleSheet>(pages.size());
+    var owners = new HashMap<String, List<StyleSheet>>();
+    for (var page : pages) {
+      var suffix = new StyleSheet();
+      suffixes.add(suffix);
+      for (var rule : page.rules.values()) {
+        if (COMPONENTS.equals(rule.layer()) || UTILITIES.equals(rule.layer())) {
+          owners.computeIfAbsent(rule.key(), _ -> new ArrayList<>()).add(suffix);
+        }
+      }
+    }
+    // Walk in merged order once, visiting only the pages that use each rule.
+    var splitLayers = new HashSet<String>();
+    for (var rule : rules.values()) {
+      var targets = rule.verbatim() ? suffixes : owners.get(rule.key());
+      var layer = rule.layer();
+      if (targets == null
+          || layer == null
+          || (targets.size() == pages.size() && !splitLayers.contains(layer))) {
+        shared.rules.put(rule.key(), rule);
+      } else {
+        splitLayers.add(layer);
+        for (var target : targets) {
+          target.rules.put(rule.key(), rule);
+        }
+      }
+    }
+    return new Split(
+        shared.render(theme),
+        suffixes.stream().map(sheet -> sheet.appendLayers(new StringBuilder())).toList());
   }
 
   /// The text of the rules registered in `layer`, or outside every layer when it is null, in

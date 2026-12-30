@@ -38,7 +38,7 @@ final class Catalog {
     }
   }
 
-  record Signature(String member, String declaration) {}
+  record Signature(String member, String declaration, List<String> examples) {}
 
   static List<Symbol> types() {
     return List.of(read("symbols.json", Symbol[].class));

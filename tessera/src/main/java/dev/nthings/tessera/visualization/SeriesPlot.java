@@ -9,6 +9,8 @@ import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Transform;
+import dev.nthings.tessera.internal.diagnostic.SourceCapture;
+import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
@@ -20,9 +22,10 @@ import org.jspecify.annotations.Nullable;
 public record SeriesPlot<T>(
     TimeSeries<T> series, LinearScale scale, int width, int height, long maxGap)
     implements SamplePlot<T> {
-  /// By default a missing tick breaks the path.
-  public SeriesPlot(TimeSeries<T> series, LinearScale scale, int width, int height) {
-    this(series, scale, width, height, 1);
+  /// Connect adjacent reporting buckets. A missing report breaks the path. For irregular
+  /// observations supply a [TimeSeries] and an explicit maximum gap.
+  public SeriesPlot(RegularSeries<T> reports, LinearScale scale, int width, int height) {
+    this(reports.series(), scale, width, height, reports.step());
   }
 
   public SeriesPlot {
@@ -31,6 +34,9 @@ public record SeriesPlot<T>(
     }
     if (maxGap < 1) {
       throw new IllegalArgumentException("Expected a positive maximum gap");
+    }
+    if (SourceProvenance.current() instanceof SourceCapture.Tracking tracking) {
+      tracking.remember(this);
     }
   }
 
@@ -106,9 +112,9 @@ public record SeriesPlot<T>(
         value,
         false,
         (path, start, end) -> {
-          path.lineTo(x(series.samples().get(end).time()), base);
+          path.verticalTo(base);
           if (start != end) {
-            path.lineTo(x(series.samples().get(start).time()), base);
+            path.horizontalTo(x(series.samples().get(start).time()));
           }
         });
   }
@@ -119,7 +125,8 @@ public record SeriesPlot<T>(
         upper,
         false,
         (path, start, end) -> {
-          for (int i = end; i >= start; i--) {
+          path.verticalTo(y(lower.applyAsDouble(series.samples().get(end).value())));
+          for (int i = end - 1; i >= start; i--) {
             var sample = series.samples().get(i);
             path.lineTo(x(sample.time()), y(lower.applyAsDouble(sample.value())));
           }
@@ -137,22 +144,20 @@ public record SeriesPlot<T>(
       return Elements.el(SvgTag.PATH);
     }
     var first = samples.getFirst();
-    double previous = y(upper.applyAsDouble(first.value()));
-    var path = SvgPath.from(x(first.time()), previous);
+    double firstY = y(upper.applyAsDouble(first.value()));
+    var path = SvgPath.from(x(first.time()), firstY);
     int start = 0;
     for (int i = 0; i < samples.size(); i++) {
       var sample = samples.get(i);
       double x = x(sample.time());
-      double y = i == 0 ? previous : y(upper.applyAsDouble(sample.value()));
+      double y = i == 0 ? firstY : y(upper.applyAsDouble(sample.value()));
       if (i > 0 && i == start) {
         path.moveTo(x, y);
+      } else if (i > start && step) {
+        path.horizontalTo(x).verticalTo(y);
       } else if (i > start) {
-        if (step) {
-          path.lineTo(x, previous);
-        }
         path.lineTo(x, y);
       }
-      previous = y;
       if (i + 1 < samples.size() && samples.get(i + 1).time() - sample.time() <= maxGap) {
         continue;
       }

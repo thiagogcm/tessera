@@ -7,14 +7,10 @@ import dev.nthings.tessera.compiler.PublicationSizes.Embedded;
 import dev.nthings.tessera.compiler.PublicationSizes.File;
 import dev.nthings.tessera.compiler.PublicationSizes.Kind;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.document.WasmActivation;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -29,18 +25,9 @@ public final class SizeMeter {
   public static final class PageSizes {
     private final @Nullable String path;
     private final List<Embedded> embedded = new ArrayList<>();
-    private final Map<Entry, EnumSet<WasmActivation>> triggers = new LinkedHashMap<>();
-
-    private record Entry(String bootstrap, String launcher, String image) {}
 
     PageSizes(@Nullable PageAddress address) {
       path = address == null ? null : address.outputPath().value();
-    }
-
-    void mount(Asset bootstrap, Asset launcher, Asset image, WasmActivation activation) {
-      var entry =
-          new Entry(bootstrap.path().value(), launcher.path().value(), image.path().value());
-      triggers.computeIfAbsent(entry, _ -> EnumSet.noneOf(WasmActivation.class)).add(activation);
     }
 
     // Script and style escaping inserts only ASCII backslashes. A generated stylesheet
@@ -64,16 +51,7 @@ public final class SizeMeter {
     htmlBytes += bytes;
     files.add(new File(page.path, bytes, true));
     embedded.addAll(page.embedded);
-    page.triggers.forEach((entry, triggers) ->
-        bundles.add(
-            new Bundle(
-                page.path,
-                entry.bootstrap(),
-                entry.launcher(),
-                entry.image(),
-                triggers.contains(WasmActivation.LOAD)
-                    ? List.of(WasmActivation.LOAD)
-                    : List.copyOf(triggers))));
+    bundles.addAll(prepared.bundles());
   }
 
   public PublicationSizes report(Collection<Asset> assets) {

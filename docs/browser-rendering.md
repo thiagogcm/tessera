@@ -71,7 +71,7 @@ integer endpoints with the keyboard.
 Compile your GraalVM Web Image entry with `-H:-AutoRunVM`. On the JVM side, load the generated launcher and `.wasm` image with `GraalWebImage.read` (in `tessera-compiler`, with no dependency on `tessera-browser`) and declare a mount point using `Documents.wasmMount`:
 
 ```java
-var bundle = GraalWebImage.read(Path.of("editor.js"), Path.of("editor.js.wasm"));
+var bundle = GraalWebImage.read("editor", Path.of("editor.js"), Path.of("editor.js.wasm"));
 var page =
     Compiler.forPage()
         .withOutputMode(OutputMode.external("/assets/editor"))
@@ -696,4 +696,4 @@ timeline.include=example/{timeline,shared}/**
 
 Each include glob matches files relative to the application directory using Java path glob syntax. An optional `.exclude` glob removes files such as the publication entry. Include nested classes, shared helpers, resources and any native-image metadata. Only selected files enter the isolated application class path. Page-only styles and assets can stay outside the selection. Every runtime dependency participates in the fingerprint. Omit `.include` for an entry whose inputs cannot be isolated. It rebuilds on every invocation.
 
-Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.
+Read the result with `GraalWebImage.read(output.resolve("search.twi"))`. The archive stem names the entry. Use a consistent name across builds and a distinct name for each application. Each file holds one verified launcher and image, replaced together after successful compilation. Fresh builds compare the selected files, ordered dependencies, toolchain and source profile. A missing or damaged file rebuilds its entry. The builder prints its decision for each entry.

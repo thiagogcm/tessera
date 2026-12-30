@@ -6,6 +6,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.cli.reply.Packaged;
 import dev.nthings.tessera.cli.reply.Reply;
+import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.site.CompiledSite;
@@ -41,6 +42,7 @@ public final class PreviewSnapshot {
       Map<String, Map<String, String>> headers,
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
+      List<Bundle> bundles,
       List<Diagnostic> warnings,
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
@@ -80,6 +82,7 @@ public final class PreviewSnapshot {
             site.headers(),
             site.siteHeaders(),
             site.redirects(),
+            site.bundles(),
             site.warnings(),
             publication,
             paths);
@@ -133,6 +136,7 @@ public final class PreviewSnapshot {
               manifest.headers(),
               new LinkedHashMap<>(manifest.siteHeaders()),
               manifest.redirects(),
+              manifest.bundles(),
               manifest.warnings());
       StyleReport styles = null;
       var publication = manifest.publication();

@@ -113,6 +113,7 @@ public final class SiteCompiler {
     var workers = new LinkedHashSet<ScriptModule>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
+      page.prepared().dependencies().forEach(file -> paths.file(file, "Activation dependency"));
       behaviors.addAll(page.prepared().scripts());
       workers.addAll(page.prepared().workers());
     }
@@ -207,7 +208,14 @@ public final class SiteCompiler {
             SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
                 .getBytes(StandardCharsets.UTF_8)));
     return new CompiledSite(
-        html, stylesheets, files, headers, site.headers(), site.redirects(), diagnostics);
+        html,
+        stylesheets,
+        files,
+        headers,
+        site.headers(),
+        site.redirects(),
+        pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+        diagnostics);
   }
 
   private record SiteResources(

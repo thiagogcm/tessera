@@ -64,7 +64,9 @@ class SourceInspectionIT {
             "",
             "",
             List.of());
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
+    var reply =
+        BrowserInspection.inspect(
+            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
     var result = report(reply);
     var urls =
         JsonParser.parseString(reply.json())
@@ -121,7 +123,13 @@ class SourceInspectionIT {
             "",
             List.of());
     var boxes =
-        report(BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), ""))
+        report(
+                BrowserInspection.inspect(
+                    measure,
+                    "/",
+                    snapshot.site(),
+                    snapshot.styles(),
+                    BrowserInspection.Input.project("")))
             .getAsJsonArray("boxes");
     assertThat(boxes.asList())
         .hasSize(2)

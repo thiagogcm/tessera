@@ -105,6 +105,44 @@ class DiscoveryIT {
   }
 
   @Test
+  void replaysTheLastGoodPublicationAfterFailedEditsAndRemovalOfProjectClasses() throws Exception {
+    var target = handbookProject();
+    var prepared = run(0, "prepare", "--reuse");
+    var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    Files.writeString(directory.resolve("guide.txt"), "Changed\n/missing");
+    var failure = run(4, "prepare", "--reuse").getAsJsonObject("error");
+    assertThat(failure.get("message").getAsString()).contains(id, "/missing");
+    Files.delete(target.resolve("tessera-runtime.path"));
+    Files.delete(target.resolve("classes"));
+    var read = follow(prepared.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(read.getAsJsonObject("data").getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(read.getAsJsonObject("data").getAsJsonArray("viewports").toString())
+        .contains("Guide", "Install")
+        .doesNotContain("Changed");
+    var layout = follow(read.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(layout.getAsJsonObject("data").getAsJsonObject("snapshot")).isEqualTo(snapshot);
+    assertThat(layout.getAsJsonArray("diagnostics").toString()).contains("guide.txt");
+  }
+
+  @Test
+  void detectsADamagedReleaseAndOffersPreparationInTheSameMode() throws Exception {
+    var target = handbookProject();
+    var prepared = run(0, "prepare", "--release", "--reuse");
+    var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
+    var id = snapshot.get("id").getAsString();
+    try (var files = Files.walk(target)) {
+      var artifact = files.filter(file -> file.endsWith(id)).findFirst().orElseThrow();
+      Files.writeString(artifact, "Interrupted copy");
+    }
+    var error =
+        run(3, "inspect", "/", "--snapshot", id, "--accessibility").getAsJsonObject("error");
+    var recovery = error.getAsJsonArray("next").get(0).getAsJsonArray();
+    assertThat(recovery.asList().stream().map(JsonElement::getAsString))
+        .contains("prepare", "--release", directory.toString());
+  }
+
+  @Test
   void discoversSizeReportingAndComparesBothFormatsWithThePublishedFiles() throws Exception {
     assertThat(run(0, "build", "--help").get("data").getAsString()).contains("--sizes");
     var commands = run(0, "schema").getAsJsonObject("data").getAsJsonArray("commands");

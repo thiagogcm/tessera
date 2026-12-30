@@ -94,46 +94,59 @@ record ProjectRun(
   Reply invoke(Request request) throws InterruptedException {
     try {
       var browser = Catalog.libraries().resolveSibling("browser");
-      boolean inspect = request instanceof Request.Measure;
+      boolean inspect = request instanceof Request.Measure || request instanceof Request.Replay;
       if (inspect && !Files.isDirectory(browser)) {
         return Browsers.unavailable();
       }
       var work = Files.createTempDirectory("tessera-project-");
       try {
         var log = work.resolve("build.log");
-        var classes = module.resolve("target/classes");
+        String path;
         boolean sources = request.preview();
-        // A release can still be inspected, with live origins unavailable. Never select a
-        // development image for a release, even when it was built more recently.
-        if (reuse && sources && !Files.isRegularFile(module.resolve(classpathFile(true)))) {
-          sources = false;
-        }
-        var classpath = module.resolve(classpathFile(sources));
-        if (!reuse) {
-          Files.deleteIfExists(classpath);
-          var failure = ChildProcess.run(maven(sources), root, log, 1200);
-          if (!failure.isEmpty()) {
-            return Reply.fail(4, "project.build", failure, List.of());
+        if (request instanceof Request.Replay) {
+          // Only the packaged libraries can participate in replay, even during a project clean.
+          var examples = browser.resolveSibling("examples");
+          path =
+              String.join(
+                  File.pathSeparator,
+                  ChildProcess.jarsIn(Catalog.libraries()),
+                  ChildProcess.jarsIn(examples.resolve("common")),
+                  ChildProcess.jarsIn(examples.resolve("static")),
+                  ChildProcess.jarsIn(browser));
+        } else {
+          var classes = module.resolve("target/classes");
+          // A release can still be inspected, with live origins unavailable. Never select a
+          // development image for a release, even when it was built more recently.
+          if (reuse && sources && !Files.isRegularFile(module.resolve(classpathFile(true)))) {
+            sources = false;
           }
+          var classpath = module.resolve(classpathFile(sources));
+          if (!reuse) {
+            Files.deleteIfExists(classpath);
+            var failure = ChildProcess.run(maven(sources), root, log, 1200);
+            if (!failure.isEmpty()) {
+              return Reply.fail(4, "project.build", failure, List.of());
+            }
+          }
+          if (!Files.isDirectory(classes) || !Files.isRegularFile(classpath)) {
+            return Reply.fail(
+                4,
+                "project.unbuilt",
+                "Run the project command without --reuse to prepare its classes and dependencies.",
+                List.of(Reply.routes(root, target)));
+          }
+          var dependencies = Files.readString(classpath).strip();
+          // The worker shares its classpath with the project, so it brings no command library.
+          path =
+              Catalog.library(ProjectWorker.class)
+                  + File.pathSeparator
+                  + Catalog.library(Gson.class)
+                  + File.pathSeparator
+                  + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
+                  + classes
+                  + File.pathSeparator
+                  + dependencies;
         }
-        if (!Files.isDirectory(classes) || !Files.isRegularFile(classpath)) {
-          return Reply.fail(
-              4,
-              "project.unbuilt",
-              "Run the project command without --reuse to prepare its classes and dependencies.",
-              List.of(Reply.routes(root, target)));
-        }
-        var dependencies = Files.readString(classpath).strip();
-        // The worker shares its classpath with the project, so it brings no command library.
-        String path =
-            Catalog.library(ProjectWorker.class)
-                + File.pathSeparator
-                + Catalog.library(Gson.class)
-                + File.pathSeparator
-                + (inspect ? ChildProcess.jarsIn(browser) + File.pathSeparator : "")
-                + classes
-                + File.pathSeparator
-                + dependencies;
         var result = work.resolve("reply.json");
         var cmd =
             List.of(

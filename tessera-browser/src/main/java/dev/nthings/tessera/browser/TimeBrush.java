@@ -157,7 +157,8 @@ public final class TimeBrush {
   /// toward the cursor. Other wheel events and pinch gestures retain their browser defaults.
   public LiveElement bind(BrowserRoot root, TagElement host, TimeNavigation navigation) {
     var services = root.services();
-    var element = host.copy().id(surface).tabIndex(0).touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
+    var element =
+        host.toTagElement().id(surface).tabIndex(0).touchAction(TouchAction.PAN_Y_PINCH_ZOOM);
     if (svgWidth == 0) {
       element.attr("dir", "ltr").styles(PREVIEW);
     }

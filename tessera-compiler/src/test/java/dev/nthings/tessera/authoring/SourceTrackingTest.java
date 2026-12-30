@@ -174,6 +174,36 @@ class SourceTrackingTest {
   }
 
   @Test
+  void cardsCopiedFromTheSamePresetKeepTheirLastApplicationPlacement() {
+    SourceTracking.run(
+        true,
+        () -> {
+          var template = div();
+          var highlighted = template.copy().textColor(CssColor.currentColor());
+          var first = highlighted.copy().text("Orders");
+          var second = highlighted.copy().text("Revenue");
+          var tree =
+              PageTree.of(
+                  PageDocument.of(
+                      "Cards",
+                      DocumentElement.of(main())
+                          .child(DocumentElement.of(first))
+                          .child(DocumentElement.of(second))));
+          var cards =
+              tree.body().stream()
+                  .flatMap(SourceTrackingTest::tags)
+                  .filter(tag -> tag.tag().equals("div"))
+                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .toList();
+          assertThat(cards).hasSize(2);
+          assertThat(cards.getFirst().application()).isEqualTo(cards.getLast().application());
+          assertThat(cards.getFirst().placement().line())
+              .isLessThan(cards.getLast().placement().line());
+          return tree;
+        });
+  }
+
+  @Test
   void reusedChartsKeepTheirDefinitionAndEachPlacement() {
     SourceTracking.run(
         true,

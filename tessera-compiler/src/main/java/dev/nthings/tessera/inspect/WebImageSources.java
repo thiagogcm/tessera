@@ -18,9 +18,9 @@ import java.lang.classfile.CodeTransform;
 import java.lang.classfile.Interfaces;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.TypeKind;
+import java.lang.classfile.instruction.ExceptionCatch;
 import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.LineNumber;
-import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.net.URISyntaxException;
@@ -118,12 +118,7 @@ public final class WebImageSources {
             transform =
                 transform.andThen((builder, element) -> {
                   if (element instanceof MethodModel method && method.code().isPresent()) {
-                    var calls =
-                        new Calls(
-                            name.replace('/', '.'),
-                            method.methodName().stringValue(),
-                            file,
-                            renderer);
+                    var calls = new Calls(model, method.methodName().stringValue(), file, renderer);
                     builder.transformMethod(
                         method, java.lang.classfile.MethodTransform.transformingCode(calls));
                   } else {
@@ -174,8 +169,12 @@ public final class WebImageSources {
     private int line;
     private int parent;
 
-    Calls(String type, String member, String file, boolean renderer) {
-      this.type = type;
+    private final ClassModel owner;
+    private final ArrayList<ExceptionCatch> handlers = new ArrayList<>();
+
+    Calls(ClassModel owner, String member, String file, boolean renderer) {
+      this.owner = owner;
+      this.type = owner.thisClass().asInternalName().replace('/', '.');
       this.member = member;
       this.file = file;
       this.renderer = renderer;
@@ -192,9 +191,13 @@ public final class WebImageSources {
       if (element instanceof LineNumber number) {
         line = number.line();
       }
-      if (line > 0
+      // Run our cleanup before any user catch, including finally and resource cleanup.
+      if (element instanceof ExceptionCatch handler) {
+        handlers.add(handler);
+      } else if (line > 0
           && element instanceof InvokeInstruction invoke
-          && !invoke.owner().asInternalName().startsWith("java/")) {
+          && !invoke.owner().asInternalName().startsWith("java/")
+          && !initializesThis(invoke)) {
         int id = sites.computeIfAbsent(new Site(type, member, file, line), _ -> sites.size());
         code.aload(parent)
             .loadConstant(id)
@@ -215,14 +218,36 @@ public final class WebImageSources {
                     CD_String,
                     CD_int,
                     CD_boolean));
+        // Restore on both edges of the invocation. Rethrow inside the original protected
+        // region so the application sees the same exception with the original catch order.
+        var start = code.newBoundLabel();
         code.with(element);
+        var end = code.newBoundLabel();
+        var resume = code.newLabel();
+        code.goto_(resume);
+        var failed = code.newBoundLabel();
+        code.exceptionCatchAll(start, end, failed);
+        restore(code);
+        code.athrow();
+        code.labelBinding(resume);
         restore(code);
       } else {
-        if (element instanceof ReturnInstruction) {
-          restore(code);
-        }
         code.with(element);
       }
+    }
+
+    // The verifier forbids a handler spanning the transition from uninitialized this.
+    // Constructor delegation inherits the caller's site.
+    private boolean initializesThis(InvokeInstruction call) {
+      return member.equals("<init>")
+          && call.name().equalsString("<init>")
+          && (call.owner().equals(owner.thisClass())
+              || owner.superclass().filter(call.owner()::equals).isPresent());
+    }
+
+    @Override
+    public void atEnd(CodeBuilder code) {
+      handlers.forEach(code::with);
     }
 
     private void restore(CodeBuilder code) {

@@ -66,7 +66,7 @@ public final class TimeControls {
     }
     var view = navigation.viewport();
     boolean selected = view.window().duration() / view.step() == buckets - 1;
-    var host = button.copy().attr("type", "button").ariaPressed(selected);
+    var host = button.toTagElement().attr("type", "button").ariaPressed(selected);
     if (view.domain().duration() / view.step() < buckets - 1) {
       host.boolAttr("disabled");
     }
@@ -82,7 +82,7 @@ public final class TimeControls {
   /// shift rounds to zero on the reporting grid.
   public LiveElement pan(TagElement button, long delta) {
     var view = navigation.viewport();
-    var host = button.copy().attr("type", "button");
+    var host = button.toTagElement().attr("type", "button");
     if (view.pan(delta).equals(view)) {
       host.boolAttr("disabled");
     }

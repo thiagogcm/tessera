@@ -123,7 +123,7 @@ public final class TimeCursor {
       int index = order.size();
       var ref = ElementRef.anonymous();
       order.add(ref);
-      var host = button.copy().id(ref);
+      var host = button.toTagElement().id(ref);
       return new LiveComponent() {
         private @Nullable LiveTree cached;
         private boolean tabStop;

@@ -60,8 +60,14 @@ public record SourceLocation(String file, int line, int column, @Nullable Origin
             origin.placementCaller()));
   }
 
+  /// A component or wrapper supplies context only when no explicit placement was recorded.
+  public SourceLocation inContext(@Nullable SourceLocation use) {
+    return origin != null && origin.placement() != null ? this : placedAt(use);
+  }
+
+  /// A new application copy keeps the original definition and replaces an intermediate use.
   public SourceLocation placedAt(@Nullable SourceLocation use) {
-    if (origin == null || use == null || use.origin == null || origin.placement() != null) {
+    if (origin == null || use == null || use.origin == null) {
       return this;
     }
     var placement = use.origin.application();

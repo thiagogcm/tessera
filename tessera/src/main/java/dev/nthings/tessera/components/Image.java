@@ -88,7 +88,7 @@ public final class Image extends BuiltinComponent
   /// A copy of the configured `<img>` with its loading attributes.
   @Override
   public TagElement toTagElement() {
-    var element = img.copy();
+    var element = img.toTagElement();
     var attributes = AuthoringAccess.get().tag(element).attributes;
     attributes.putIfAbsent("loading", "lazy");
     attributes.putIfAbsent("decoding", "async");

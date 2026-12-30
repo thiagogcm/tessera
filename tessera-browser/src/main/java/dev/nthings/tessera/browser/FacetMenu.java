@@ -91,7 +91,7 @@ public final class FacetMenu<T, K> {
       Supplier<CrossFilter<T>> current,
       Consumer<CrossFilter<T>> change) {
     var filter = current.get();
-    var host = select.copy().child(option("", all));
+    var host = select.toTagElement().child(option("", all));
     String selected = "";
     for (var entry : choices.entrySet()) {
       var item = entry.getValue();

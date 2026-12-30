@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
@@ -8,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Option;
 
@@ -54,15 +57,23 @@ public final class Serve extends ProjectCommands {
       return Reply.usage(
           "Use --watch with a source directory outside the Maven build outputs, or --no-watch.");
     }
+    var warnings = new AtomicReference<List<Diagnostic>>(List.of());
+    Supplier<CompiledSite> snapshot =
+        () -> {
+          var compiled = build(site);
+          warnings.set(compiled.warnings());
+          return compiled;
+        };
     try (var server =
         !live
-            ? SitePreviewServer.start(build(site), port)
+            ? SitePreviewServer.start(snapshot.get(), port)
             : SitePreviewServer.watch(
                 port,
-                () -> build(site),
+                snapshot,
                 () ->
                     events.accept(
-                        Reply.ok(java.util.Map.of("event", "reloaded"), "Reloaded the preview")),
+                        Reply.ok(java.util.Map.of("event", "reloaded"), "Reloaded the preview")
+                            .withDiagnostics(warnings.get())),
                 error -> events.accept(failed(error)),
                 source)) {
       var started =
@@ -71,7 +82,9 @@ public final class Serve extends ProjectCommands {
               server.baseUrl(),
               server.port(),
               live ? List.of(source.toString()) : List.of());
-      events.accept(Reply.ok(started, "Serving " + started.url() + " (Ctrl+C to stop)"));
+      events.accept(
+          Reply.ok(started, "Serving " + started.url() + " (Ctrl+C to stop)")
+              .withDiagnostics(warnings.get()));
       new CountDownLatch(1).await();
       return Reply.text("Stopped");
     } catch (BuildFailure failure) {
@@ -84,11 +97,7 @@ public final class Serve extends ProjectCommands {
   private static Reply failed(Throwable failure) {
     String message = "Keeping the last good site. ";
     if (failure instanceof BuildFailure build) {
-      var problem = build.reply.error();
-      if (problem != null) {
-        return Reply.fail(
-            build.reply.exit(), problem.code(), message + problem.message(), problem.next());
-      }
+      return build.reply.explainFailure(message);
     }
     return Reply.fail(4, "preview.rebuild", message + failure, List.of());
   }

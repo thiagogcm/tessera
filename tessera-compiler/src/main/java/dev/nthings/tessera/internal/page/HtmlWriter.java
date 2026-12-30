@@ -175,7 +175,7 @@ public final class HtmlWriter {
     switch (node) {
       case LinkedNode.Group<String> group ->
           group.children().forEach(child -> writeNode(child, out));
-      case Text(var content) -> out.append(Encode.forHtmlContent(content));
+      case Text(var content) -> HtmlEscape.content(content, out);
       case LinkedNode.Special<String> raw -> out.append(raw.payload());
       case Tag<String> tag -> {
         out.append('<').append(tag.tag().tagName());
@@ -183,10 +183,9 @@ public final class HtmlWriter {
           var value = attr.getValue();
           out.append(' ').append(attr.getKey());
           if (!value.isEmpty()) {
-            // Character references survive HTML's line-ending normalization.
-            out.append("=\"")
-                .append(Encode.forHtmlAttribute(value).replace("\r", "&#13;"))
-                .append('"');
+            out.append("=\"");
+            HtmlEscape.attribute(value, out);
+            out.append('"');
           }
         }
         out.append('>');

@@ -94,7 +94,9 @@ final class Reference {
         "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
             + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
             + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name. "
-            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only.";
+            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only. "
+            + "Use resource (for example search.image or search.index) from data.resources or path for a local file. "
+            + "Network events give startedStep, completedStep, publishedBytes and encodedBodyBytes. Null means unavailable.";
     var guidance =
         "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
     return Reply.ok(
@@ -124,7 +126,7 @@ final class Reference {
                 "timeoutMs",
                 "Per wait, 1 to 30000. Default 10000.",
                 "requests",
-                "Exact local path, no query. Use 400–599 for failOnce and 100–599 for waitRequest."),
+                "Choose one resource ID on the route or an exact local path without a query. Use 400–599 for failOnce and 100–599 for waitRequest."),
             guidance
                 + "\n"
                 + new GsonBuilder().setPrettyPrinting().create().toJson(example)

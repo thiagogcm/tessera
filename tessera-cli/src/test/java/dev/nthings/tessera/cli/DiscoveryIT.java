@@ -15,7 +15,10 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
+import dev.nthings.tessera.document.WasmActivation;
+import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -418,6 +421,96 @@ class DiscoveryIT {
                 .getAsString())
         .isEqualTo("a");
     assertThat(result.toString()).doesNotContain("example.org", "Install");
+  }
+
+  public static final class Search implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      var launcher =
+          """
+          globalThis.GraalVM = {
+            Config: class {},
+            async run(args, config) {
+              await WebAssembly.instantiate(config.tesseraWasmBytes);
+              const index = await fetch("/private/words%20list.txt");
+              document.querySelector("output").textContent = await index.text();
+            }
+          };
+          """;
+      var bundle =
+          new WasmBundle(
+                  "search",
+                  launcher.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                  new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0})
+              .withDependency("index", Asset.text("/private/words list.txt", "ready"));
+      var host =
+          Documents.wasmMount(
+              "find", "search", bundle, WasmActivation.PRESS, Documents.wasmStart("Search"));
+      return SiteDefinition.of(
+          SiteRoute.of("/", PageDocument.of("Home", Elements.h1("Home"))),
+          SiteRoute.of(
+              "/search", PageDocument.of("Search", Documents.fragment(host, Elements.output()))));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void resolvesFailedAndRetriedResourcesWithinThePinnedRoute(String engine) throws Exception {
+    handbookProject();
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + Search.class.getName());
+    var id =
+        run(0, "build", "--reuse")
+            .getAsJsonObject("data")
+            .getAsJsonObject("snapshot")
+            .get("id")
+            .getAsString();
+    var plan =
+        Files.writeString(
+            directory.resolve("search.json"),
+            """
+            {"steps":[
+              {"action":"failOnce","resource":"search.image","status":503},
+              {"action":"activate","selector":"button"},
+              {"action":"waitRequest","resource":"search.image","status":503},
+              {"action":"activate","selector":"button:text-is('Retry')"},
+              {"action":"waitRequest","resource":"search.image","status":200},
+              {"action":"waitRequest","resource":"search.index","status":200},
+              {"action":"waitText","selector":"output","text":"ready"}]}
+            """);
+    var rejected = run(2, "journey", "/", "--snapshot", id, "--plan", plan.toString());
+    assertThat(rejected.getAsJsonObject("error").get("message").getAsString()).contains("step 1");
+    var report =
+        run(
+                0,
+                "journey",
+                "/search/",
+                "--snapshot",
+                id,
+                "--engine",
+                engine,
+                "--plan",
+                plan.toString(),
+                "--run")
+            .getAsJsonObject("data");
+    assertThat(report.toString()).doesNotContain("/private/", "/wasm/", "words", "ready");
+    var images =
+        report.getAsJsonArray("network").asList().stream()
+            .map(JsonElement::getAsJsonObject)
+            .filter(event ->
+                event.getAsJsonArray("resources").asList().stream()
+                    .anyMatch(name -> name.getAsString().equals("search.image")))
+            .toList();
+    assertThat(images)
+        .extracting(event -> event.get("status").getAsInt())
+        .containsExactly(503, 200);
+    var failure = images.getFirst();
+    assertThat(failure.get("simulated").getAsBoolean()).isTrue();
+    assertThat(failure.get("publishedBytes").getAsInt()).isEqualTo(8);
+    assertThat(failure.get("encodedBodyBytes").isJsonNull()).isTrue();
+    assertThat(failure.get("startedStep").getAsInt()).isBetween(2, 3);
+    assertThat(failure.get("completedStep").getAsInt())
+        .isBetween(failure.get("startedStep").getAsInt(), 3);
+    assertThat(images.getLast().get("encodedBodyBytes").getAsInt()).isEqualTo(8);
   }
 
   @Test

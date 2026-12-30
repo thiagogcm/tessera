@@ -64,8 +64,8 @@ public record JourneyPlan(
     WAIT_ENABLED("waitEnabled", "selector"),
     WAIT_TEXT("waitText", "selector", "text"),
     WAIT_STATE("waitState", "selector", "state", "value"),
-    WAIT_REQUEST("waitRequest", "path", "status"),
-    FAIL_ONCE("failOnce", "path", "status"),
+    WAIT_REQUEST("waitRequest", "resource|path", "status"),
+    FAIL_ONCE("failOnce", "resource|path", "status"),
     PREFERENCES("preferences"),
     REVEAL("reveal", "selector"),
     MEASURE("measure", "selector"),
@@ -220,7 +220,11 @@ public record JourneyPlan(
           if (step.size() != 1 + action.fields.size()) {
             throw new IllegalArgumentException("Wrong arguments");
           }
-          for (var name : action.fields) {
+          for (var field : action.fields) {
+            var name =
+                field.equals("resource|path")
+                    ? (step.has("resource") ? "resource" : "path")
+                    : field;
             if (name.equals("properties")) {
               properties = properties(step.get(name));
               continue;

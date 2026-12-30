@@ -5,9 +5,11 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.ClassNames;
+import dev.nthings.tessera.internal.authoring.SharedStyles;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -22,8 +24,22 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
 
   private final List<ComponentStyle.Block<B>> refinements = new ArrayList<>(0);
 
+  private final @Nullable ScopeBlock shared;
+
   /// Instance id set through [#scopeId(String)]; `null` lets the compiler assign `<scopeName>-<n>`.
   private @Nullable String id;
+
+  /// A component whose [#configureScope(ScopeStyle)] can read the instance.
+  BuiltinScope() {
+    this.shared = null;
+  }
+
+  /// A component whose placements all have the styles that `shared` writes. Pass a static method,
+  /// so that it cannot read the instance: a page runs it once for all placements without
+  /// refinements.
+  BuiltinScope(ScopeBlock shared) {
+    this.shared = shared;
+  }
 
   /// Names this instance in the enclosing id scope; ids bound inside it are prefixed with it, as in
   /// `<id>--name`. Without it, the compiler assigns `<scopeName>-<n>`, numbered per enclosing
@@ -53,7 +69,11 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   }
 
   /// Adds the component's scoped styles.
-  void configureScope(ScopeStyle scope) {}
+  void configureScope(ScopeStyle scope) {
+    if (shared != null) {
+      shared.configure(scope);
+    }
+  }
 
   /// Builds the component's host element; called for each placement.
   abstract TagElement expand(ViewContext context);
@@ -69,7 +89,7 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
   }
 
   private record Scoped(BuiltinScope<?> component, @Nullable Function<ViewContext, TagElement> host)
-      implements Scope {
+      implements Scope, SharedStyles {
 
     @Override
     public @Nullable String scopeId() {
@@ -79,6 +99,13 @@ abstract class BuiltinScope<B extends BuiltinScope<B>> implements IntoElement, F
     @Override
     public String scopeName() {
       return ClassNames.defaultScopeName(component.getClass());
+    }
+
+    @Override
+    public @Nullable Class<?> sharedStyles() {
+      return component.shared != null && component.refinements.isEmpty()
+          ? component.getClass()
+          : null;
     }
 
     @Override

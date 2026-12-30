@@ -9,7 +9,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /// The syntax highlighting of `components.CodeBlock`: a small regular-expression lexer per language
@@ -67,12 +69,56 @@ public final class Syntax {
   }
 
   /// One lexing rule: `pattern` at the current position is `kind`, or is lexed again by `inner`.
-  private record Rule(Pattern pattern, @Nullable Kind kind, @Nullable Grammar inner) {}
+  private record Rule(Pattern pattern, @Nullable Kind kind, @Nullable Grammar inner) {
+
+    /// Whether a match can start with `first`. A match of `first` alone that fails without looking
+    /// past it fails whatever follows. What precedes it is unknown here, so a pattern that requires
+    /// something there with a positive lookbehind can always match.
+    boolean canStartWith(char first) {
+      if (pattern.pattern().contains("(?<=")) {
+        return true;
+      }
+      var matcher = pattern.matcher(String.valueOf(first));
+      return matcher.lookingAt() || matcher.hitEnd();
+    }
+  }
+
+  /// The rules worth trying at a character, so that most positions skip most patterns.
+  private static final class Candidates {
+    private static final int ASCII = 128;
+
+    private final List<Rule> rules;
+
+    /// The answer for each ASCII character, found at its first use.
+    private final AtomicReferenceArray<int @Nullable []> known = new AtomicReferenceArray<>(ASCII);
+
+    Candidates(List<Rule> rules) {
+      this.rules = rules;
+    }
+
+    /// The indexes, in order, of the rules that can match where the source continues with `first`.
+    int[] at(char first) {
+      if (first >= ASCII) {
+        return IntStream.range(0, rules.size()).toArray();
+      }
+      var indexes = known.get(first);
+      if (indexes == null) {
+        indexes =
+            IntStream.range(0, rules.size())
+                .filter(i -> rules.get(i).canStartWith(first))
+                .toArray();
+        known.set(first, indexes);
+      }
+      return indexes;
+    }
+  }
 
   /// A language: rules tried in order at each position, then a name classified as a keyword,
   /// constant, type or function call.
   private static final class Grammar {
     private final List<Rule> rules = new ArrayList<>();
+    private final Candidates candidates = new Candidates(rules);
+
     private Pattern name = Pattern.compile("[A-Za-z_$][\\w$]*");
     private Set<String> keywords = Set.of();
     private Set<String> constants = Set.of();
@@ -130,7 +176,7 @@ public final class Syntax {
       var position = from;
       while (position < to) {
         var advanced = false;
-        for (var i = 0; i < matchers.size(); i++) {
+        for (var i : candidates.at(source.charAt(position))) {
           var matcher = matchers.get(i);
           matcher.region(position, to).useTransparentBounds(true).useAnchoringBounds(false);
           if (matcher.lookingAt() && matcher.end() > position) {

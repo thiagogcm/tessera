@@ -63,6 +63,11 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
     }
   }
 
+  /// The length of the file in bytes, without copying its content.
+  public int byteLength() {
+    return content.length;
+  }
+
   /// A copy of the file's bytes.
   @Override
   public byte[] content() {

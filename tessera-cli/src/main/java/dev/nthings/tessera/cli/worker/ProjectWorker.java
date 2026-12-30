@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Collectors;
@@ -109,8 +110,6 @@ public final class ProjectWorker {
 
     private record Route(String path, String title) {}
 
-    private record Published(String output, int pages, int assets) {}
-
     private static Reply inspect(SiteProject site, Request request, String target) {
       return switch (request) {
         case Request.ListRoutes routes -> routes(site);
@@ -138,24 +137,28 @@ public final class ProjectWorker {
 
     private static Reply publish(SiteProject site, Publish request) {
       var output = Path.of(request.output()).toAbsolutePath().normalize();
-      var compiled = site.compiler().withSources(request.sources()).compile(site.definition());
+      var compiler = site.compiler().withSources(request.sources());
+      var definition = site.definition();
+      var measured = request.sizes() ? compiler.compileWithSizes(definition) : null;
+      var compiled = measured == null ? compiler.compile(definition) : measured.output();
       try {
         SiteWriter.writeToDirectory(compiled, output);
       } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {
         return Reply.fail(4, "site.publish", failure.getMessage(), List.of())
             .withDiagnostics(compiled.warnings());
       }
-      var result =
-          new Published(output.toString(), compiled.pages().size(), compiled.assets().size());
-      return Reply.ok(
-              result,
-              "Published "
-                  + result.pages()
-                  + " pages and "
-                  + result.assets()
-                  + " assets to "
-                  + output)
-          .withDiagnostics(compiled.warnings());
+      int pages = compiled.pages().size();
+      int assets = compiled.assets().size();
+      var result = new LinkedHashMap<String, Object>();
+      result.put("output", output.toString());
+      result.put("pages", pages);
+      result.put("assets", assets);
+      var text = "Published " + pages + " pages and " + assets + " assets to " + output;
+      if (measured != null) {
+        result.put("sizes", measured.sizes());
+        text += "\n" + measured.sizes().toText();
+      }
+      return Reply.ok(result, text).withDiagnostics(compiled.warnings());
     }
 
     private static Reply routes(SiteProject site) {

@@ -37,7 +37,7 @@ public sealed interface Request {
       List<String> keys)
       implements Request {}
 
-  record Publish(String output, boolean sources) implements Request {}
+  record Publish(String output, boolean sources, boolean sizes) implements Request {}
 
   record Snapshot(String destination) implements Request {}
 }

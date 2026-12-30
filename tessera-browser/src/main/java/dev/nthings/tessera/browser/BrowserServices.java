@@ -1,7 +1,10 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.CustomProperty;
+import dev.nthings.tessera.css.Keyframes;
+import dev.nthings.tessera.css.Media;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -249,6 +252,46 @@ public final class BrowserServices {
     return Math.toIntExact(duration.toMillis());
   }
 
+  /// Starts the dedicated module worker declared as `name` on this page. Use it for computation
+  /// that must leave the UI responsive. [#thread(BlockingTask)] can wait but still computes on the
+  /// UI thread. The JavaScript module can use Wasm. Java closures stay on the page.
+  ///
+  /// Send immediately or later with the returned [BrowserWorker]. Each event requests a render.
+  /// [WorkerEvent.Failure] stops the worker before delivery. Removing the owner cancels it.
+  public BrowserWorker worker(String name, Consumer<WorkerEvent> receive) {
+    var worker = new BrowserWorker();
+    start(handle -> {
+      worker.bind(handle);
+      var cleanup =
+          Dom.worker(
+              name,
+              peer ->
+                  handle.run(() -> worker.ready((data, binary) -> Dom.post(peer, data, binary))),
+              (kind, value) ->
+                  handle.run(
+                      root.update(() -> {
+                        var event = workerEvent(text(kind), text(value));
+                        if (event instanceof WorkerEvent.Failure) {
+                          handle.cancel();
+                        }
+                        receive.accept(event);
+                      })));
+      return () -> {
+        worker.dispose();
+        Dom.release(cleanup);
+      };
+    });
+    return worker;
+  }
+
+  private static WorkerEvent workerEvent(String kind, String data) {
+    return switch (kind) {
+      case "text" -> new WorkerEvent.Text(data);
+      case "bytes" -> new WorkerEvent.Bytes(data.getBytes(StandardCharsets.ISO_8859_1));
+      default -> new WorkerEvent.Failure(WorkerEvent.Stage.valueOf(kind), data);
+    };
+  }
+
   // --- Requests -----------------------------------------------------------------------------
 
   /// Fetches `url` as text with `GET` and delivers one [FetchResult] while the request is active:
@@ -292,17 +335,29 @@ public final class BrowserServices {
 
   // --- Clipboard ----------------------------------------------------------------------------
 
-  /// Copies `text` to the clipboard. Call it from a user event handler, since the browser allows it
-  /// only within the user's activation. `copied` runs once the text is there; `failed` receives the
-  /// browser's reason. Both request a render.
+  /// Starts a clipboard write during the user event handler that calls it. While the owner is
+  /// active, one callback runs asynchronously and requests a render: `copied` on success or
+  /// `failed` with the reason. Disposal drops the callback but cannot undo the write.
   public void copyText(String text, Runnable copied, Consumer<String> failed) {
-    Dom.copyText(
-        text,
-        root.update(copied),
-        reason -> {
-          var message = text(reason);
-          root.update(() -> failed.accept(message)).run();
-        });
+    start(handle -> {
+      Dom.copyText(
+          text,
+          () -> handle.complete(root.update(copied)),
+          reason -> handle.complete(root.update(() -> failed.accept(text(reason)))));
+      return NO_CLEANUP;
+    });
+  }
+
+  // --- Storage ------------------------------------------------------------------------------
+
+  /// Synchronous string storage shared by the origin across browser sessions.
+  public BrowserStorage localStorage() {
+    return new BrowserStorage(root, "localStorage");
+  }
+
+  /// Synchronous string storage for this origin in the current tab's page session.
+  public BrowserStorage sessionStorage() {
+    return new BrowserStorage(root, "sessionStorage");
   }
 
   // --- Focus and selection ------------------------------------------------------------------
@@ -430,6 +485,46 @@ public final class BrowserServices {
       throw new IllegalArgumentException(media + " is not an <audio> or <video>");
     }
     return node;
+  }
+
+  /// Whether the same media query used by CSS currently matches the browser.
+  public boolean matchesMedia(Media media) {
+    return matchesMedia(media.query());
+  }
+
+  /// Evaluates a browser media query such as `(prefers-color-scheme: dark)` without an `@media`
+  /// prefix. This reports the system preference even if the application selected its own theme.
+  public boolean matchesMedia(String query) {
+    root.requireOpen();
+    return Dom.flag(Dom.matchMedia(query), "matches");
+  }
+
+  /// Read [#matchesMedia(Media)] first. Delivers the new match and requests a render on each change
+  /// until cancelled or disposed. There is no initial notification.
+  public Cancellable onMediaChange(Media media, Consumer<Boolean> changed) {
+    return onMediaChange(media.query(), changed);
+  }
+
+  /// As [#onMediaChange(Media, Consumer)] for a browser query such as `(prefers-contrast: more)`.
+  public Cancellable onMediaChange(String query, Consumer<Boolean> changed) {
+    return start(handle -> {
+      Consumer<JSObject> listener =
+          event -> handle.run(root.update(() -> changed.accept(Dom.flag(event, "matches"))));
+      return releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
+    });
+  }
+
+  /// Whether these CSS keyframes are running on the committed element itself, including the delay.
+  /// Read in [#afterRender] to skip waiting when the browser started no animation.
+  public boolean animating(ElementRef element, Keyframes frames) {
+    return Dom.running(root.resolve(element), "animationName", frames.name());
+  }
+
+  /// Whether this exact CSS property is transitioning on the committed element itself, including
+  /// the delay. Read in [#afterRender] to handle an unchanged value or zero duration. As with
+  /// [TransitionEvent#propertyName], use the longhand the browser reports.
+  public boolean transitioning(ElementRef element, Animatable property) {
+    return Dom.running(root.resolve(element), "transitionProperty", property.toCss());
   }
 
   /// Whether the URL fragment names this committed element, including after replacing fallback

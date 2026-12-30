@@ -81,6 +81,17 @@ tessera --json build --project "/work/Another site" --output target/public
 
 Both commands use [SiteWriter](sites.md) to stage the complete tree in a dedicated directory. A successful rebuild replaces earlier generated files and removes stale ones. Files in a directory the writer does not own are protected. Pick a new directory if publication is refused.
 
+### Find the largest files
+
+```sh
+tessera build --sizes
+tessera --json build --sizes
+```
+
+Add `--sizes` to see [published bytes](sites.md#measure-published-bytes) from the same build. The text report and JSON `data.sizes` give `htmlBytes`, `externalBytes` and `totalBytes`. The `files` list starts with the largest file and gives each emitted path, byte count and HTML flag. Shared files count once. Entries in `embedded` are already in the HTML total. The `bundles` list gives Web Image activation hints by page. Use a browser to measure network transfer.
+
+For a standalone page, compare inline and external output with `tessera examples show sizes`.
+
 ## Preview and recover from an edit
 
 ```sh

@@ -89,6 +89,18 @@ record Example(String example, String words, String guidance) {
               "Apply styles to Image directly. Use element for refs and attributes. For a widget"
                   + " with multiple parts, see tessera api tabs."),
           new Example(
+              "Preferences",
+              "preferences preference media @media matchmedia motion reduced forced colors scheme dark",
+              "Read matchesMedia on mount, then use onMediaChange for later changes."
+                  + " Use Media.MOTION_SAFE in Java and CSS. Keep the system color preference"
+                  + " separate from an explicit theme."),
+          new Example(
+              "Motion",
+              "motion animation animations animationend animationcancel transition transitions transitionend transitioncancel keyframes cancel cancellation",
+              "Match the element's own keyframes or transition property in end and cancel"
+                  + " handlers. Use afterRender to check whether motion started. Finish once"
+                  + " when it stops or reduced motion takes effect. See MotionDemo for reversals."),
+          new Example(
               "Responsive",
               "responsive breakpoints container recipe presets compose scopeblock style button",
               "Put the container on an ancestor. Pass recipe::forSize to responsive. Compose"
@@ -103,6 +115,17 @@ record Example(String example, String words, String guidance) {
               "breadcrumb breadcrumbs trail separator",
               "Use decorative content for the separator. The final link is the current page."),
           new Example(
+              "Workers",
+              "workers worker offload background computation dedicated javascript module wasm import scripts",
+              "Declare a ScriptModule with context.contributeWorker. In JavaScript await task.ready"
+                  + " before sending. For the Java client see tessera examples show workerclient."),
+          new Example(
+              "WorkerClient",
+              "workerclient worker browserworker workerevent messages messaging binary offload computation",
+              "Send text or bytes immediately with BrowserServices.worker in a Live.effect."
+                  + " Remove the effect to terminate the worker. Publish the sum module from"
+                  + " tessera examples show workers. See WorkerDemo for a live sampler."),
+          new Example(
               "Outline",
               "outline toc contents collapsible headings parent placement intoelement",
               "Wrap the nearest host with DocumentElement.of. Sections register their links during"
@@ -114,9 +137,15 @@ record Example(String example, String words, String guidance) {
                   + " placement."),
           new Example(
               "Counter",
-              "counter live callback click onclick interaction backend button.onclick",
-              "Wrap the button in LiveElement. Pass root.update(change) to onClick to render after"
-                  + " a change."),
+              "counter live callback click onclick interaction backend button.onclick render rendering invalidate update afterrender previewframe",
+              "Pass root.update(change) to onClick to render after a change."
+                  + " See WidthDemo in tessera-browser-showcase for timer, previewFrame and"
+                  + " afterRender examples."),
+          new Example(
+              "Remember",
+              "remember storage localstorage sessionstorage persist persistence save settings preferences quota",
+              "Use BrowserServices.localStorage() across visits or sessionStorage() in one tab."
+                  + " Match Present, Missing and Failure before choosing a fallback."),
           new Example(
               "Metadata",
               "search metadata category keywords fetched indexed authored",
@@ -143,6 +172,11 @@ record Example(String example, String words, String guidance) {
               "Use parts owned by ContentTabs in scopeStyles. Refine the selected tab with"
                   + " SELECTED_TAB."),
           new Example(
+              "Sizes",
+              "sizes size publication published bytes largest embedded inline external payload wasm activation",
+              "Use Compiler.compileWithSizes for a page or site. Files are listed largest first."
+                  + " Embedded bytes are already in the HTML. Measure network transfer separately."),
+          new Example(
               "Site",
               "site route routes link links pages navigation multipage self host fonts fontface unicode range subset preload",
               "Give each page a route. Compile the site together so the compiler checks local"
@@ -164,13 +198,15 @@ record Example(String example, String words, String guidance) {
   }
 
   String group() {
-    return List.of("Counter", "Brush", "Monitor", "Filters", "Sorting").contains(example)
-        ? "live"
-        : "static";
+    return Example.class.getResource("/" + path("live")) != null ? "live" : "static";
   }
 
   String path() {
-    return "examples/" + group() + "/example/" + example + ".java";
+    return path(group());
+  }
+
+  private String path(String group) {
+    return "examples/" + group + "/example/" + example + ".java";
   }
 
   record Summary(String name, List<String> types, String guidance, String group) {}
@@ -214,7 +250,8 @@ record Example(String example, String words, String guidance) {
 
   static Optional<Reply> search(String query) {
     var words = query.toLowerCase(Locale.ROOT).strip();
-    var tokens = Arrays.asList(words.split("[^a-z0-9.]+"));
+    // Match CSS at-rules explicitly. A literal @counter must not select the counter example.
+    var tokens = Arrays.asList(words.split("[^a-z0-9.@]+"));
     if (tokens.contains("inspect")) {
       if (tokens.contains("keyboard") || tokens.contains("focus")) {
         return Optional.of(Reference.inspect("--press", "Tab"));

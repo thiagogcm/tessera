@@ -73,6 +73,9 @@ public final class StyleSheet {
   /// The registered rules by key, in first-registration order.
   private final Map<String, Rule> rules = new LinkedHashMap<>();
 
+  /// The scopes of the components whose placements all have the same styles.
+  private final Map<Class<?>, RegisteredScope> shared = new HashMap<>();
+
   /// One entry per placement, even when the emitted rule already exists.
   private final List<StyleReport.Block> inspected = new ArrayList<>(0);
 
@@ -148,8 +151,19 @@ public final class StyleSheet {
   /// block, and stylesheets from different pages merge without conflicts. A scope without scoped
   /// styles keeps the bare (sanitized) name as its scope boundary. Throws IllegalArgumentException
   /// if `scopeName` is empty. `themes` receives each theme the styles set.
+  ///
+  /// `component` is the one whose placements all have this name and these styles, or null. Its
+  /// styles are configured once here, except while inspecting, when each placement is reported.
   public RegisteredScope registerScope(
-      String scopeName, Location owner, ScopeBlock configure, Consumer<Theme> themes) {
+      String scopeName,
+      @Nullable Class<?> component,
+      Location owner,
+      ScopeBlock configure,
+      Consumer<Theme> themes) {
+    var known = component == null ? null : shared.get(component);
+    if (known != null) {
+      return known;
+    }
     var safeType = Identifiers.sanitize(scopeName);
     var scope = CssAccess.get().scope(configure, uses(themes));
     var body = scope.body();
@@ -164,7 +178,11 @@ public final class StyleSheet {
         COMPONENTS,
         body.verbatim(),
         () -> "@scope (" + selector + ") to (:scope [data-scope] > *){" + body.css().get() + "}");
-    return new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
+    var registered = new RegisteredScope(scopeKey, scope.placesRoot(), scope.placesContent());
+    if (component != null && body.rules().isEmpty()) {
+      shared.put(component, registered);
+    }
+    return registered;
   }
 
   /// Compiler-facing: registers the rules of a whole document, which `configure` writes into a

@@ -8,11 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /// Partitions prose in document order at each resolved outline anchor.
 final class SearchText {
-  private static final Pattern SPACE = Pattern.compile("\\s+");
   private static final Set<String> SKIP =
       Set.of(
           "nav",
@@ -46,8 +44,23 @@ final class SearchText {
     return clean(Objects.requireNonNull(sections.get(heading.domId())));
   }
 
+  /// `text` with each run of ASCII whitespace as one space, and none at the ends.
   private static String clean(StringBuilder text) {
-    return SPACE.matcher(text).replaceAll(" ").strip();
+    var out = new StringBuilder(text.length());
+    var space = false;
+    for (var i = 0; i < text.length(); i++) {
+      var c = text.charAt(i);
+      if (c == ' ' || (c >= '\t' && c <= '\r')) {
+        space = true;
+        continue;
+      }
+      if (space) {
+        out.append(' ');
+        space = false;
+      }
+      out.append(c);
+    }
+    return out.toString().strip();
   }
 
   private void visit(List<LinkedNode<String>> nodes) {

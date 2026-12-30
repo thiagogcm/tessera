@@ -78,12 +78,43 @@ class BrowserServicesIT {
             """);
     session.open("/services/");
     var status = status(session);
-    session.button("Copy draft").click();
+    session.field("Draft").fill("Café draft");
+    // Observe the write before returning to the event loop.
+    Assertions.assertThat(
+            session
+                .button("Copy draft")
+                .evaluate("button => { button.click(); return copies.slice(); }"))
+        .isEqualTo(List.of("Café draft"));
     assertThat(status).hasText("copied");
-    Assertions.assertThat(session.page().evaluate("globalThis.copies"))
-        .isEqualTo(List.of("Hello services"));
     session.button("Copy draft").click();
     assertThat(status).hasText("not copied: denied");
+  }
+
+  @BothEngines
+  @DisplayName("unavailable clipboard, synchronous throws and arbitrary rejections reach the view")
+  void clipboardFailures(Session session) {
+    session.open("/services/");
+    copyFails(session, "value: undefined", "Clipboard unavailable");
+    copyFails(session, "get() { throw new DOMException('blocked', 'SecurityError'); }", "blocked");
+    copyFails(session, "value: {}", "Clipboard unavailable");
+    copyFails(session, "value: {writeText() { throw new Error('refused'); }}", "refused");
+    copyFails(session, "value: {writeText: () => Promise.reject(null)}", "Clipboard write failed");
+    copyFails(session, "value: {writeText: () => Promise.reject('busy')}", "busy");
+    copyFails(
+        session,
+        "value: {writeText: () => Promise.reject(Object.create(null))}",
+        "Clipboard write failed");
+  }
+
+  private static void copyFails(Session session, String descriptor, String reason) {
+    session
+        .page()
+        .evaluate(
+            "() => { Object.defineProperty(navigator, 'clipboard', {configurable: true, "
+                + descriptor
+                + "}); }");
+    session.button("Copy draft").click();
+    assertThat(status(session)).hasText("not copied: " + reason);
   }
 
   @BothEngines

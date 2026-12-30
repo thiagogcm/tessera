@@ -76,14 +76,16 @@ public final class PageCompiler {
       ScopeBlock documentStyles,
       OutputMode outputMode,
       boolean sources,
-      WarningPolicy warnings) {
+      WarningPolicy warnings,
+      @Nullable SizeMeter sizes) {
     var page =
         prepare(
             document,
             null,
             document.seo().canonicalUrl(),
             new BundlePublication(outputMode, sources),
-            warnings);
+            warnings,
+            sizes != null);
     var diagnostics = new ArrayList<>(page.warnings());
     page.styles()
         .registerDocument(
@@ -91,30 +93,28 @@ public final class PageCompiler {
     var css = page.styles().render(theme);
     checkColorSchemeToggle(theme, page, diagnostics);
     var assets = List.<Asset>of();
+    DiagnosticSink report =
+        (location, rule, message, fix) ->
+            diagnostics.add(Diagnostic.error(rule, message, fix, page.locate(location), null));
     PageResources resources;
     switch (outputMode) {
       case OutputMode.External external -> {
-        resources = PageResources.external(css, external, page.scripts());
+        resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
         assets =
             Stream.concat(resources.assets().stream(), page.bundleAssets().stream())
                 .distinct()
                 .toList();
       }
       case OutputMode.Inline() ->
-          resources =
-              PageResources.inline(
-                  css,
-                  page.scripts(),
-                  (location, rule, message, fix) ->
-                      diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
+          resources = PageResources.inline(css, page.scripts(), page.workers(), report);
     }
     WarningPolicy.requireNoErrors(diagnostics);
+    var html = HtmlWriter.emit(page, resources, null, List.of(), null);
+    if (sizes != null) {
+      sizes.add(page, html);
+    }
     return new CompiledPage(
-        HtmlWriter.emit(page, resources, null, List.of(), null),
-        css,
-        assets,
-        page.responseHeaders(outputMode, resources),
-        diagnostics);
+        html, css, assets, page.responseHeaders(outputMode, resources), diagnostics);
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with
@@ -125,8 +125,10 @@ public final class PageCompiler {
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
       BundlePublication bundles,
-      WarningPolicy warnings) {
-    var pass = new DocumentPass(document, address, canonicalUrl, bundles);
+      WarningPolicy warnings,
+      boolean measure) {
+    var sizes = measure ? new SizeMeter.PageSizes(address) : null;
+    var pass = new DocumentPass(document, address, canonicalUrl, bundles, sizes);
     var layout = pass.layout();
     var body = layout.bodyNodes();
     var head = layout.headNodes();
@@ -151,9 +153,11 @@ public final class PageCompiler {
         state.transitions(),
         layout.headings(),
         pass.scripts(),
+        pass.workers(),
         pass.bundleAssets(),
         pass.bootstrap(),
-        diagnostics);
+        diagnostics,
+        sizes);
   }
 
   /// `location` within `document`, naming its route when it has an `address`, and its title.

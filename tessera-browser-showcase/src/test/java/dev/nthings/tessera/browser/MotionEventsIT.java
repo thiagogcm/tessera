@@ -55,8 +55,7 @@ class MotionEventsIT {
   @BothEngines
   void replacingATransitionWaitsForItsSuccessor(Session session) {
     open(session, ReducedMotion.NO_PREFERENCE);
-    session.button("Send to review").click();
-    awaitMove(session);
+    startSlowMove(session);
     session.button("Return to draft").click();
     var log = session.role(AriaRole.LIST, "Motion log");
     assertThat(log)
@@ -94,8 +93,7 @@ class MotionEventsIT {
   @BothEngines
   void reducingMotionCancelsMovementAndKeepsPlainFeedback(Session session) {
     open(session, ReducedMotion.NO_PREFERENCE);
-    session.button("Send to review").click();
-    awaitMove(session);
+    startSlowMove(session);
     session
         .page()
         .emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
@@ -116,13 +114,30 @@ class MotionEventsIT {
     session.open("/events/");
   }
 
-  private static void awaitMove(Session session) {
-    session
-        .page()
-        .waitForFunction(
+  // Slow the first translation before the next Playwright round trip. Seek to the midpoint
+  // so a reverse move has distance to travel. A nonzero rate keeps it running in Firefox.
+  // Leave the independent opacity transition and any successor transitions alone.
+  private static void startSlowMove(Session session) {
+    var page = session.page();
+    page.locator("#events--card")
+        .evaluate(
             """
-            () => document.querySelector('#events--card').getAnimations()
-              .some(a => a.transitionProperty === 'translate' && a.currentTime > 450)
+            card => {
+              card.addEventListener('transitionrun', () => {
+                for (const move of card.getAnimations({subtree: true})) {
+                  if (move.transitionProperty === 'translate') {
+                    move.playbackRate = 0.02;
+                    move.currentTime = move.effect.getTiming().duration / 2;
+                  }
+                }
+              }, {once: true});
+            }
             """);
+    session.button("Send to review").click();
+    page.waitForFunction(
+        """
+        () => document.querySelector('#events--card').getAnimations()
+          .some(a => a.transitionProperty === 'translate' && a.playbackRate < 1)
+        """);
   }
 }

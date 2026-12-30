@@ -9,12 +9,20 @@
   "steps": [
     {"action": "select", "selector": "header select[aria-label='Select theme']", "value": "dark"},
     {"action": "waitVisible", "selector": ".site-header .theme-dark"},
+    {"action": "checkpoint", "selector": "header select[aria-label='Select theme']", "name": "saved", "properties": ["value"]},
     {"action": "reload"},
     {"action": "waitVisible", "selector": ".site-header .theme-dark"},
+    {"action": "compare", "name": "saved"},
     {"action": "select", "selector": "header select[aria-label='Select theme']", "value": "system"},
+    {"action": "waitVisible", "selector": ".site-title .logo-light"},
+    {"action": "focus", "selector": "header select[aria-label='Select theme']"},
+    {"action": "checkpoint", "selector": "header select[aria-label='Select theme']", "name": "theme", "properties": ["value", "focused"]},
     {"action": "preferences", "scheme": "light"},
     {"action": "measure", "selector": ".site-title .logo-light"},
     {"action": "preferences", "scheme": "dark"},
-    {"action": "measure", "selector": ".site-title .logo-dark"}
+    {"action": "measure", "selector": ".site-title .logo-dark"},
+    {"action": "waitAccessible", "selector": "header select[aria-label='Select theme']", "role": "combobox", "name": "Select theme"},
+    {"action": "compare", "name": "theme"},
+    {"action": "measure", "selector": "header select[aria-label='Select theme']"}
   ]
 }

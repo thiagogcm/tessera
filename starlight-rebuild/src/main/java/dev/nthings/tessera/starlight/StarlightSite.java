@@ -4,7 +4,6 @@ import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.p;
 
-import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.site.NavigationMetadata;
@@ -86,7 +85,7 @@ public final class StarlightSite implements SiteProject {
 
     return SiteDefinition.of(routes)
         .withAssets(StarlightAssets.all())
-        .withIcon(Asset.of(StarlightAssets.FAVICON, StarlightAssets.bytesOfFavicon()))
+        .withIcon(StarlightAssets.file("/assets/favicon.svg"))
         .withBaseUrl(URI.create("http://127.0.0.1:8088"));
   }
 

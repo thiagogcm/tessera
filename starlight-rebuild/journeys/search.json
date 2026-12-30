@@ -14,9 +14,11 @@
     {"action": "press", "key": "Control+k"},
     {"action": "waitVisible", "selector": "dialog:modal"},
     {"action": "press", "key": "ArrowDown"},
+    {"action": "waitState", "selector": "dialog:modal a:focus", "state": "inViewport", "value": "true"},
     {"action": "measure", "selector": "dialog:modal a:focus"},
     {"action": "press", "key": "Escape"},
     {"action": "waitState", "selector": ".site-title", "state": "focused", "value": "true"},
+    {"action": "waitState", "selector": ".site-title", "state": "inViewport", "value": "true"},
     {"action": "measure", "selector": ".site-title"}
   ]
 }

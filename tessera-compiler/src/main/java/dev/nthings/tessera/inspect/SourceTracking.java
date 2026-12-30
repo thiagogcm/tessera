@@ -4,6 +4,7 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.diagnostic.SourceLocation.Site;
 import dev.nthings.tessera.internal.diagnostic.SourceCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -35,34 +36,29 @@ public final class SourceTracking {
           "dev.nthings.tessera.page",
           "dev.nthings.tessera.site");
 
-  /// The packages authoring code calls into. Named one by one, since an application or a component
-  /// library may live in another package under `dev.nthings.tessera`.
-  private static final Set<String> LIBRARY_PACKAGES =
-      Set.of(
-          "dev.nthings.tessera.components",
-          "dev.nthings.tessera.core",
-          "dev.nthings.tessera.css",
-          "dev.nthings.tessera.document",
-          "dev.nthings.tessera.document.components",
-          "dev.nthings.tessera.foundation",
-          "dev.nthings.tessera.internal.authoring",
-          "dev.nthings.tessera.internal.components",
-          "dev.nthings.tessera.internal.css",
-          "dev.nthings.tessera.internal.diagnostic",
-          "dev.nthings.tessera.internal.document",
-          "dev.nthings.tessera.internal.foundation");
+  /// Whether a class is Tessera's own. An application or a component library may live in another
+  /// package under `dev.nthings.tessera`, so the class must also come from the archive that holds
+  /// the portable library or the compiler.
+  private static final ClassValue<Boolean> LIBRARY =
+      new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+          return type.getPackageName().startsWith("dev.nthings.tessera.")
+              && (sameArchive(type, SourceProvenance.class)
+                  || sameArchive(type, SourceTracking.class));
+        }
+      };
+
+  private static boolean sameArchive(Class<?> left, Class<?> right) {
+    var one = left.getProtectionDomain().getCodeSource();
+    var other = right.getProtectionDomain().getCodeSource();
+    return one != null && other != null && Objects.equals(one.getLocation(), other.getLocation());
+  }
 
   static boolean renderer(String pkg) {
     return pkg.equals("dev.nthings.tessera.visualization")
         || pkg.equals("dev.nthings.tessera.components")
         || pkg.equals("dev.nthings.tessera.document.components");
-  }
-
-  static boolean library(String pkg) {
-    return renderer(pkg)
-        || LIBRARY_PACKAGES.contains(pkg)
-        || pkg.equals("dev.nthings.tessera.browser")
-        || COMPILER_PACKAGES.contains(pkg);
   }
 
   private SourceTracking() {}
@@ -100,7 +96,7 @@ public final class SourceTracking {
       if (COMPILER_PACKAGES.contains(pkg)) {
         break;
       }
-      if (library(pkg)) {
+      if (LIBRARY.get(type)) {
         // A preset belongs to the library, not the caller that triggered initialization.
         if (frame.getMethodName().equals("<clinit>")) {
           break;

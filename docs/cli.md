@@ -112,7 +112,7 @@ tessera --json routes --project "/work/Another site"
 
 Each `inspect` invocation traces the selected route while compiling the site once. All requested widths use that same snapshot. For a live page with a matching static fallback, add `--ready 'svg[role=slider]'` or another selector unique to the ready view. The browser waits for it to be visible before matching the target. JSON includes the readiness selector and input state.
 
-To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/site/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
+To inspect another site, depend on the same version of `tessera-compiler` as the CLI. Add a public [SiteProject](../tessera-compiler/src/main/java/dev/nthings/tessera/compiler/SiteProject.java) implementation with a public no-argument constructor. Build fresh pages in `definition()` so the compiler can record the original source lines and overwritten declarations. Override `compiler()` if the site uses a custom theme or document styles. The [showcase](../tessera-showcase/src/main/java/dev/nthings/tessera/showcase/ShowcaseSite.java) uses this same entry point for publication.
 
 ```java
 package sample;
@@ -120,7 +120,7 @@ package sample;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 
 public final class Docs implements SiteProject {

@@ -1,4 +1,4 @@
-package dev.nthings.tessera.asset;
+package dev.nthings.tessera.image;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

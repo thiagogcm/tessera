@@ -98,7 +98,7 @@ class ImportedContentTest {
                         h1("Archive"), h3("Install"),
                         h1("Current"), existing,
                         h1("Orders"), existingComponent);
-            var imported = ARCHIVE.at("history.txt", 6, 1, () -> panel);
+            var imported = Elements.at(ARCHIVE.at("history.txt", 6, 1), () -> panel);
             var guide = PageDocument.of("Guide", imported);
             var failure =
                 assertThatExceptionOfType(CompilationException.class)

@@ -210,7 +210,7 @@ composition and aspect ratio to preserve focal points.
 
 ### Generate image files during the build
 
-For a local static JPEG or PNG, `ImageVariants` produces the files, dimensions
+For a local static JPEG or PNG, `image.ImageVariants` produces the files, dimensions
 and width descriptors in one operation on the JVM. A named module using
 generation needs `requires java.desktop;`. It works in a headless build.
 The browser sees a normal responsive image. Try `tessera examples check images`.

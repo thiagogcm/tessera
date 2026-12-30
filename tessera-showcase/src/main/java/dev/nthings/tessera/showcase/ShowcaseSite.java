@@ -2,6 +2,7 @@ package dev.nthings.tessera.showcase;
 
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.CssDuration;
 import dev.nthings.tessera.css.Easing;
@@ -10,7 +11,6 @@ import dev.nthings.tessera.css.ViewTransition;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 import java.net.URI;
 import java.util.ArrayList;

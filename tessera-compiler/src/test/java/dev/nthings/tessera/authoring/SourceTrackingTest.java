@@ -8,6 +8,7 @@ import static dev.nthings.tessera.document.Documents.rawHtml;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.catchThrowableOfType;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Component;
@@ -18,6 +19,7 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -29,9 +31,13 @@ import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeWindow;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +68,25 @@ class SourceTrackingTest {
       elementLine = here() + 1;
       return div().child(p().text(text));
     }
+  }
+
+  @Test
+  void aGeneratedImagePointsToTheLineThatPlacedIt() throws IOException {
+    var file = new ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", file);
+    var variants = ImageVariants.of(Asset.of("/dot.png", file.toByteArray()), "8px", 8);
+    var line = new int[1];
+    var tree =
+        SourceTracking.run(
+            true,
+            () -> {
+              line[0] = here() + 1;
+              var photo = variants.image("A dot");
+              return Compiler.forPage().explainTree(PageDocument.of("Photo", main(photo)));
+            });
+    var body = (PageTree.Tag) tree.body().getFirst();
+    var image = (PageTree.Tag) body.children().getFirst();
+    assertThat(image.source()).hasToString(sourceAt(line[0]));
   }
 
   @Test

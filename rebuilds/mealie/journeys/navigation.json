@@ -16,6 +16,8 @@
     {"action": "waitState", "selector": "button[aria-label='Navigation']", "state": "focused", "value": "true"},
     {"action": "focus", "selector": "header tessera-color-scheme button"},
     {"action": "press", "key": "Space"},
+    {"action": "waitState", "selector": "header tessera-color-scheme button", "state": "focused", "value": "true"},
+    {"action": "waitState", "selector": "header tessera-color-scheme button", "state": "inViewport", "value": "true"},
     {"action": "measure", "selector": "header tessera-color-scheme button"}
   ]
 }

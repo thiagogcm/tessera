@@ -19,6 +19,9 @@
     {"action": "measure", "selector": "#mobile-outline a[href=\"#contributing\"]"},
     {"action": "press", "key": "Enter"},
     {"action": "waitState", "selector": "#contributing", "state": "focused", "value": "true"},
-    {"action": "measure", "selector": "html:not(:has(#mobile-outline:popover-open)) #contributing"}
+    {"action": "waitState", "selector": "#mobile-outline", "state": "open", "value": "false"},
+    {"action": "waitState", "selector": "#contributing", "state": "inViewport", "value": "true"},
+    {"action": "waitState", "selector": "#contributing", "state": "focusVisible", "value": "true"},
+    {"action": "measure", "selector": "#contributing"}
   ]
 }

@@ -28,11 +28,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 /// Compiles the Mealie homepage and introduction page into a static directory.
 public final class MealieSite implements SiteProject {
   static final Path RESOURCES = Path.of("src/main/resources");
+  private static final Path FAVICON = RESOURCES.resolve("assets/img/favicon.png");
 
   @Override
   public SiteDefinition definition() {
@@ -67,7 +67,7 @@ public final class MealieSite implements SiteProject {
     return SiteDefinition.of(home, intro, notFound)
         .withAssets(assets())
         .withFonts(fonts())
-        .withIcon(Asset.file("/assets/img/favicon.png", RESOURCES.resolve("assets/img/favicon.png")));
+        .withIcon(asset(FAVICON));
   }
 
   @Override
@@ -115,28 +115,20 @@ public final class MealieSite implements SiteProject {
                     .backdropFilter(CssFilter.blur(CssLength.px(4))));
   }
 
-  private static List<Asset> assets() {
-    var assets = new ArrayList<Asset>();
-    addTree(assets, "assets");
-    assets.add(font("OFL.txt"));
-    return assets;
+  private static Asset asset(Path file) {
+    return Asset.file("/" + RESOURCES.relativize(file).toString().replace('\\', '/'), file);
   }
 
-  private static void addTree(List<Asset> assets, String relative) {
-    var root = RESOURCES.resolve(relative);
-    try (Stream<Path> walk = Files.walk(root)) {
-      walk.filter(Files::isRegularFile)
-          .forEach(
-              file -> {
-                var logical =
-                    "/" + RESOURCES.relativize(file).toString().replace('\\', '/');
-                if (!logical.equals("/assets/img/favicon.png")) {
-                  assets.add(Asset.file(logical, file));
-                }
-              });
+  private static List<Asset> assets() {
+    var assets = new ArrayList<Asset>();
+    try (var paths = Files.walk(RESOURCES.resolve("assets"))) {
+      paths.filter(Files::isRegularFile).filter(path -> !path.equals(FAVICON))
+          .sorted().map(MealieSite::asset).forEach(assets::add);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+    assets.add(font("OFL.txt"));
+    return assets;
   }
 
   private static List<FontFace> fonts() {
@@ -162,6 +154,6 @@ public final class MealieSite implements SiteProject {
   }
 
   private static Asset font(String file) {
-    return Asset.file("/fonts/" + file, RESOURCES.resolve("fonts").resolve(file));
+    return asset(RESOURCES.resolve("fonts").resolve(file));
   }
 }

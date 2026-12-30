@@ -68,8 +68,22 @@ final class Reference {
             "steps",
             List.of(
                 Map.of("action", "waitVisible", "selector", "h1"),
-                Map.of("action", "measure", "selector", "h1")));
+                Map.of("action", "measure", "selector", "h1"),
+                Map.of("action", "reveal", "selector", "h1"),
+                Map.of(
+                    "action",
+                    "waitState",
+                    "selector",
+                    "h1",
+                    "state",
+                    "inViewport",
+                    "value",
+                    "true")));
     var actions = dev.nthings.tessera.cli.worker.JourneyPlan.actions();
+    var observations =
+        "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
+            + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
+            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name.";
     var guidance =
         "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
     return Reply.ok(
@@ -82,6 +96,8 @@ final class Reference {
                 example,
                 "actions",
                 actions,
+                "observations",
+                observations,
                 "preferences",
                 Map.of(
                     "scheme",
@@ -100,7 +116,9 @@ final class Reference {
                 + "\n"
                 + new GsonBuilder().setPrettyPrinting().create().toJson(example)
                 + "\n"
-                + actions)
+                + actions
+                + "\n"
+                + observations)
         .then(Reply.command("prepare"));
   }
 

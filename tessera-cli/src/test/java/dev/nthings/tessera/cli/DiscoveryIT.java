@@ -11,6 +11,8 @@ import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -22,6 +24,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class DiscoveryIT {
   @TempDir Path directory;
@@ -78,6 +82,156 @@ class DiscoveryIT {
             packaged.resolve("static") + "/*"));
     Files.writeString(directory.resolve("guide.txt"), "Guide\nhttps://example.org/install");
     return target;
+  }
+
+  public static final class JourneyPage implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      DocumentComponent controls =
+          context -> {
+            context.contributeScript(
+                PageScript.of(
+                    "controls",
+                    """
+                    const main = document.querySelector("main");
+                    main.innerHTML = `
+                      <div style="height:45px;overflow:auto">
+                        <div style="height:100px"></div>
+                        <button id="inside" popovertarget="menu" aria-label="Private action">Open</button>
+                      </div>
+                      <div id="menu" popover>Private menu</div>
+                      <div style="height:500px"></div>
+                      <img alt="Private image" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
+                         width='40' height='20'/%3E">
+                      <a href="https://example.org/private" aria-current="Private state">Private text</a>
+                    `;
+                    """));
+            return Elements.main(Elements.h1("Loading"));
+          };
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Journey", controls)));
+    }
+  }
+
+  private String journeyPage() throws Exception {
+    handbookProject();
+    Files.writeString(
+        directory.resolve("tessera.properties"), "site=" + JourneyPage.class.getName());
+    return run(0, "prepare", "--reuse")
+        .getAsJsonObject("data")
+        .getAsJsonObject("snapshot")
+        .get("id")
+        .getAsString();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void distinguishesAncestorClipsFromTargetsBelowTheViewportAndRevealsOnlyOnRequest(String engine)
+      throws Exception {
+    var id = journeyPage();
+    var path =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"width":568,"height":260,"density":2,"steps":[
+              {"action":"measure","selector":"#inside"},
+              {"action":"measure","selector":"img"},
+              {"action":"reveal","selector":"#inside"},
+              {"action":"waitState","selector":"#inside","state":"inViewport","value":"true"},
+              {"action":"measure","selector":"#inside"},
+              {"action":"focus","selector":"#inside"},
+              {"action":"press","key":"Enter"},
+              {"action":"waitState","selector":"#menu","state":"open","value":"true"},
+              {"action":"press","key":"Escape"},
+              {"action":"waitState","selector":"#menu","state":"open","value":"false"},
+              {"action":"preferences","scheme":"dark"},
+              {"action":"waitAccessible","selector":"#inside","role":"button","name":"Private action"},
+              {"action":"waitState","selector":"#inside","state":"focused","value":"true"},
+              {"action":"reveal","selector":"img"},
+              {"action":"waitDecoded","selector":"img"},
+              {"action":"measure","selector":"a"},
+              {"action":"waitState","selector":"main > div:first-child","state":"scrolled","value":"true"}
+            ]}
+            """);
+    var shots = directory.resolve("screenshots");
+    var response =
+        run(
+            0,
+            "journey",
+            "/",
+            "--plan",
+            path.toString(),
+            "--snapshot",
+            id,
+            "--engine",
+            engine,
+            "--run",
+            "--screenshots",
+            shots.toString());
+    assertThat(response.toString()).doesNotContain("Private", "example.org", "data:image", "iVBOR");
+    var data = response.getAsJsonObject("data");
+    var steps = data.getAsJsonArray("steps");
+    var clipped = measurement(steps, 1);
+    assertThat(clipped.get("intersectsViewport").getAsBoolean()).isTrue();
+    assertThat(clipped.get("clipped").getAsBoolean()).isTrue();
+    assertThat(clipped.get("inViewport").getAsBoolean()).isFalse();
+    assertThat(containerY(clipped)).isZero();
+    var below = measurement(steps, 2);
+    assertThat(below.get("intersectsViewport").getAsBoolean()).isFalse();
+    assertThat(below.getAsJsonObject("bounds").get("height").getAsDouble()).isPositive();
+    assertThat(below.getAsJsonObject("scroll").getAsJsonObject("page").get("y").getAsDouble())
+        .isZero();
+    var shown = measurement(steps, 5);
+    assertThat(shown.get("inViewport").getAsBoolean()).isTrue();
+    assertThat(shown.get("clipped").getAsBoolean()).isFalse();
+    assertThat(containerY(shown)).isPositive();
+    assertThat(measurement(steps, 12).get("accessible").getAsBoolean()).isTrue();
+    assertThat(measurement(steps, 15).get("decoded").getAsBoolean()).isTrue();
+    var last = measurement(steps, 16);
+    assertThat(last.get("inViewport").getAsBoolean()).isTrue();
+    assertThat(last.getAsJsonObject("scroll").getAsJsonObject("page").get("y").getAsDouble())
+        .isPositive();
+    var capture = last.getAsJsonObject("capture");
+    assertThat(capture.get("engine").getAsString()).isEqualTo(engine);
+    assertThat(capture.get("engineVersion").getAsString()).isNotBlank();
+    assertThat(capture.get("publication").getAsString()).isEqualTo(id);
+    assertThat(capture.get("step").getAsInt()).isEqualTo(16);
+    assertThat(capture.get("width").getAsInt()).isEqualTo(568);
+    assertThat(capture.get("height").getAsInt()).isEqualTo(260);
+    assertThat(capture.get("density").getAsDouble()).isEqualTo(2);
+    assertThat(capture.getAsJsonObject("preferences").get("scheme").getAsString())
+        .isEqualTo("dark");
+    assertThat(shots.resolve(last.get("screenshot").getAsString())).isNotEmptyFile();
+  }
+
+  @Test
+  void rejectsAnAccessibleNameBelongingToADescendant() throws Exception {
+    var id = journeyPage();
+    var path =
+        Files.writeString(
+            directory.resolve("tour.json"),
+            """
+            {"timeoutMs":1000,"steps":[
+              {"action":"waitAccessible","selector":"main > div:first-child","role":"button","name":"Private action"}
+            ]}
+            """);
+    var response = run(4, "journey", "/", "--plan", path.toString(), "--snapshot", id, "--run");
+    assertThat(response.toString()).doesNotContain("Private", "example.org", "data:image");
+    assertThat(response.getAsJsonObject("error").get("message").getAsString())
+        .contains("waitAccessible");
+  }
+
+  private static JsonObject measurement(JsonArray steps, int step) {
+    return steps.get(step - 1).getAsJsonObject().getAsJsonObject("measurement");
+  }
+
+  private static double containerY(JsonObject measurement) {
+    return measurement
+        .getAsJsonObject("scroll")
+        .getAsJsonArray("containers")
+        .get(0)
+        .getAsJsonObject()
+        .get("y")
+        .getAsDouble();
   }
 
   @Test

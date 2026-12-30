@@ -33,7 +33,10 @@ public record JourneyPlan(
           "sort",
           "busy",
           "open",
-          "focused");
+          "focused",
+          "focusVisible",
+          "scrolled",
+          "inViewport");
 
   enum Action {
     FOCUS("focus", "selector"),
@@ -44,12 +47,15 @@ public record JourneyPlan(
     DRAG("drag", "selector", "to"),
     RELOAD("reload"),
     WAIT_VISIBLE("waitVisible", "selector"),
+    WAIT_ACCESSIBLE("waitAccessible", "selector", "role", "name"),
+    WAIT_DECODED("waitDecoded", "selector"),
     WAIT_ENABLED("waitEnabled", "selector"),
     WAIT_TEXT("waitText", "selector", "text"),
     WAIT_STATE("waitState", "selector", "state", "value"),
     WAIT_REQUEST("waitRequest", "path", "status"),
     FAIL_ONCE("failOnce", "path", "status"),
     PREFERENCES("preferences"),
+    REVEAL("reveal", "selector"),
     MEASURE("measure", "selector");
     final String id;
     final List<String> fields;
@@ -192,6 +198,9 @@ public record JourneyPlan(
             }
             if (name.equals("state") && !STATES.contains(value)) {
               throw new IllegalArgumentException("Unknown state");
+            }
+            if (name.equals("role") && !AccessibilityReport.ROLES.contains(value)) {
+              throw new IllegalArgumentException("Unknown role");
             }
             values.put(name, value);
           }

@@ -20,6 +20,7 @@ These commands work offline, including in a broken checkout. For a small offline
 
 Project commands execute Maven and application code. Choose the root containing `tessera.properties` with `--project` and select a named site with `--target` if needed. Add `--resolve` only when dependency downloads are intended. After a successful build, `--reuse` skips Maven and uses existing classes. Omit it after edits.
 
+- For repeated measurements run `tessera --json prepare` once. Use `data.snapshot.id` with `inspect --snapshot ID` and `serve --snapshot ID` on the same project and target. These skip Maven and project code. Inspection still runs page scripts. Follow `next` to preserve the ID. Run `prepare --release` for a publication without authoring evidence. After edits prepare again and read the resulting ID.
 - Read the top-level `diagnostics` array even after a successful build. Each issue has a `severity`, source location, `rule` and `fix`. Look up the rule with `tessera --json diagnose heading-level-skip`. A non-null `data.editorialRule` identifies a rule the host can configure for an explicit imported content origin.
 - List paths with `tessera routes`. Pass a returned path to `tessera explain /forms/` to find the generating Java code.
 - Inspect a page with `tessera --json inspect /forms/ --accessibility`. Scope the ARIA tree with a single `--selector`. Read `report.tree` for names, roles and states. Use test data because text and values can appear in results.

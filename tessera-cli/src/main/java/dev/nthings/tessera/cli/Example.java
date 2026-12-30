@@ -252,6 +252,9 @@ record Example(String example, String words, String guidance) {
     var words = query.toLowerCase(Locale.ROOT).strip();
     // Match CSS at-rules explicitly. A literal @counter must not select the counter example.
     var tokens = Arrays.asList(words.split("[^a-z0-9.@]+"));
+    if (tokens.contains("snapshot") && (tokens.contains("prepare") || tokens.contains("reuse"))) {
+      return Optional.of(Reference.prepare());
+    }
     if (tokens.contains("inspect")) {
       if (tokens.contains("keyboard") || tokens.contains("focus")) {
         return Optional.of(Reference.inspect("--press", "Tab"));

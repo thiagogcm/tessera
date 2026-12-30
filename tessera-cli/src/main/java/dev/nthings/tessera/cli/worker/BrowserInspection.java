@@ -24,10 +24,20 @@ import org.jspecify.annotations.Nullable;
 final class BrowserInspection {
   private BrowserInspection() {}
 
+  record Input(
+      String target,
+      Publications.@Nullable Snapshot snapshot,
+      @Nullable Map<String, String> paths) {
+    static Input project(String target) {
+      return new Input(target, null, null);
+    }
+  }
+
   private record Viewport(
       int width, List<FocusStep> steps, @Nullable Object report, @Nullable StyleReport authored) {}
 
   private record Result(
+      Publications.@Nullable Snapshot snapshot,
       String route,
       List<String> stylesheets,
       String engine,
@@ -39,11 +49,7 @@ final class BrowserInspection {
       List<Viewport> viewports) {}
 
   static Reply inspect(
-      Measure request,
-      String route,
-      CompiledSite site,
-      StyleReport authored,
-      String projectTarget) {
+      Measure request, String route, CompiledSite site, StyleReport authored, Input projectTarget) {
     var options =
         new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1"));
     try (var playwright = Playwright.create(options);
@@ -80,9 +86,13 @@ final class BrowserInspection {
       Browser browser,
       SitePreviewServer server,
       StyleReport authored,
-      String projectTarget) {
+      Input projectTarget) {
     var views = new ArrayList<Viewport>();
     var output = new StringBuilder();
+    var snapshot = projectTarget.snapshot();
+    if (snapshot != null) {
+      output.append(snapshot.describe()).append('\n');
+    }
     for (var url : stylesheets) {
       output.append("stylesheet ").append(url).append('\n');
     }
@@ -128,6 +138,7 @@ final class BrowserInspection {
     }
     var result =
         new Result(
+            snapshot,
             route,
             stylesheets,
             request.engine(),
@@ -137,7 +148,7 @@ final class BrowserInspection {
             request.ready(),
             request.from(),
             views);
-    var reply = Reply.ok(ProjectSources.describe(result), output.toString());
+    var reply = Reply.ok(ProjectSources.describe(result, projectTarget.paths()), output.toString());
     return followUp(reply, request, projectTarget, views);
   }
 
@@ -232,7 +243,7 @@ final class BrowserInspection {
           || !(current.equals(expected) || current.startsWith(expected + "#"));
     }
 
-    Reply problem(Measure request, String target, int width) {
+    Reply problem(Measure request, Input target, int width) {
       var url = destination == null ? page.url() : destination;
       boolean local = url.startsWith(origin + "/");
       var path = local ? url.substring(origin.length()) : url;
@@ -261,7 +272,7 @@ final class BrowserInspection {
   }
 
   private static Reply followUp(
-      Reply reply, Measure request, String projectTarget, List<Viewport> views) {
+      Reply reply, Measure request, Input projectTarget, List<Viewport> views) {
     var selector = request.selector();
     return switch (request.mode()) {
       case KEYBOARD ->
@@ -286,7 +297,7 @@ final class BrowserInspection {
   }
 
   // A positional path only identifies a box in the viewport where we observed it.
-  private static Reply sizes(Reply reply, Measure request, String target, List<Viewport> views) {
+  private static Reply sizes(Reply reply, Measure request, Input target, List<Viewport> views) {
     var layouts =
         views.stream()
             .map(v -> (LayoutReport) java.util.Objects.requireNonNull(v.report()))
@@ -314,13 +325,12 @@ final class BrowserInspection {
     return reply;
   }
 
-  private static List<String> next(
-      Measure request, String target, String selector, String... mode) {
+  private static List<String> next(Measure request, Input target, String selector, String... mode) {
     return next(request, target, request.widths(), selector, mode);
   }
 
   private static List<String> next(
-      Measure request, String target, List<Integer> widths, String selector, String... mode) {
+      Measure request, Input target, List<Integer> widths, String selector, String... mode) {
     var command =
         new ArrayList<>(
             Reply.command(
@@ -328,11 +338,16 @@ final class BrowserInspection {
                 request.route(),
                 "--project",
                 Path.of("").toAbsolutePath().toString(),
-                "--reuse",
                 "--engine",
                 request.engine()));
-    if (!target.isEmpty()) {
-      command.addAll(List.of("--target", target));
+    var snapshot = target.snapshot();
+    if (snapshot == null) {
+      command.add("--reuse");
+    } else {
+      command.addAll(List.of("--snapshot", snapshot.id()));
+    }
+    if (!target.target().isEmpty()) {
+      command.addAll(List.of("--target", target.target()));
     }
     for (int width : widths) {
       command.addAll(List.of("--width", Integer.toString(width)));

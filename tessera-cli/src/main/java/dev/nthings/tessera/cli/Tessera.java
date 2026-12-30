@@ -29,6 +29,7 @@ import org.aesh.util.completer.ShellCompletionGenerator.ShellType;
       Tessera.Examples.class,
       Tessera.Diagnose.class,
       ProjectCommands.Build.class,
+      Prepare.class,
       Tessera.Guide.class,
       Serve.class,
       Inspect.class,

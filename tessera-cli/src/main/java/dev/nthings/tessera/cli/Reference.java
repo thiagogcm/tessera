@@ -48,6 +48,15 @@ final class Reference {
       Map<Integer, String> exitCodes,
       List<List<String>> examples) {}
 
+  static Reply prepare() {
+    var entries = new ArrayList<Entry>();
+    collect(Prepare.class, List.of("tessera"), entries);
+    return Reply.ok(
+            entries.getFirst(),
+            "Prepare a trusted project once. Pass data.snapshot.id to inspect or serve with --snapshot.")
+        .then(Reply.command("prepare"));
+  }
+
   static Reply inspect(String... options) {
     var entries = new ArrayList<Entry>();
     collect(Inspect.class, List.of("tessera"), entries);
@@ -79,6 +88,7 @@ final class Reference {
                 "failed check"),
             List.of(
                 Reply.command("api", "live dashboard"),
+                Reply.command("api", "prepare snapshot"),
                 Reply.command("api", "Button.st*"),
                 Reply.command("examples", "show", "monitor"),
                 Reply.command("diagnose", "[image-dimensions]")));

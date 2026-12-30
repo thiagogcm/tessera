@@ -6,6 +6,7 @@ import java.util.List;
 public sealed interface Request {
   default boolean preview() {
     return this instanceof Snapshot
+        || this instanceof Prepare prepare && prepare.sources()
         || this instanceof Measure
         || this instanceof Publish publish && publish.sources();
   }
@@ -40,4 +41,8 @@ public sealed interface Request {
   record Publish(String output, boolean sources, boolean sizes) implements Request {}
 
   record Snapshot(String destination) implements Request {}
+
+  record Prepare(boolean sources) implements Request {}
+
+  record Replay(String id, Measure measure) implements Request {}
 }

@@ -183,6 +183,7 @@ final class Reference {
                 Reply.command("api", "journey"),
                 Reply.command("api", "Button.st*"),
                 Reply.command("examples", "show", "monitor"),
+                Reply.command("examples", "create", "checkout"),
                 Reply.command("diagnose", "[image-dimensions]")));
     return Reply.ok(schema, new GsonBuilder().setPrettyPrinting().create().toJson(schema));
   }

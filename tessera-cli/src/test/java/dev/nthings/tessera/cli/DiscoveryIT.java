@@ -84,6 +84,19 @@ class DiscoveryIT {
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
   }
 
+  @Test
+  void createsAnEditableInvestigationWithoutOverwritingTheDevelopersChanges() throws Exception {
+    var project = directory.resolve("Checkout chart");
+    run(0, "examples", "create", project.toString());
+    var source = project.resolve("src/main/java/example/Checkout.java");
+    var edit = Files.readString(source).replace("chart.line(", "chart.step(");
+    Files.writeString(source, edit);
+    var error = run(4, "examples", "create", project.toString()).getAsJsonObject("error");
+    assertThat(error.get("code").getAsString()).isEqualTo("examples.exists");
+    assertThat(Files.readString(source)).isEqualTo(edit);
+    assertThat(project.resolve("target")).doesNotExist();
+  }
+
   public static final class Handbook implements SiteProject {
     private static final ContentOrigin MANUAL = ContentOrigin.named("Imported manual");
 

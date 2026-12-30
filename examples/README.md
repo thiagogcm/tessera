@@ -1,5 +1,7 @@
 # Try one Tessera task
 
+Run `tessera examples create checkout` to edit the [latency investigation](investigation/README.md), compile a Web Image and trace a failed request back to a Java view.
+
 Use the [installed CLI](../docs/cli.md) with JDK 25. Use `tessera examples check live` or `tessera examples check static` for a whole group. Each example is a standalone Java program. Copy the imports and the code above its `main` method into your application.
 
 | Task                                                            | Source                                   | Check                         |

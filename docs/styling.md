@@ -618,6 +618,11 @@ Because state order is fixed regardless of call order, `ACTIVE` always beats `HO
 
 Use `on(State.anyOf(State.HOVER, State.FOCUS_VISIBLE), s -> s.underline())` for a shared pointer and keyboard treatment. Alternatives share one rule regardless of order or duplicates. Its rank follows the last supplied state in the table. Ties retain first-use order. Nest two `on` calls to require both states.
 
+`USER_INVALID` and `USER_VALID` follow the browser's `:user-invalid` and `:user-valid` states
+until an application supplies `aria-invalid`, for example through `Field.validation`.
+With explicit validity, `true` shows an error and `false` clears it. Browser success styling
+stays off so a syntactically valid value cannot contradict an application error.
+
 `SELECTED`, `PRESSED`, `EXPANDED` and `BUSY` match the corresponding ARIA attribute set to `true`. `CURRENT` matches a nonempty `aria-current` other than `false`. These rules follow existing semantics and never set an attribute. Use `CHECKED` for native checkboxes and `POPOVER_OPEN` for open popovers.
 
 Mark an element with a `Group` to style its descendants by its state. A group state adds no specificity, so a descendant's own states still override its group states:

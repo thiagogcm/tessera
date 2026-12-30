@@ -57,8 +57,14 @@ class WorkerMessagingIT {
     page.waitForCondition(() -> page.workers().isEmpty());
     assertThat(status).hasText("Ready");
     input.fill("3 700");
+    input.blur();
+    assertThat(input).hasAccessibleErrorMessage("Use whole milliseconds from 0 to 255.");
     assertThat(session.button("Estimate")).isDisabled();
+    var errorBorder = input.evaluate("el => getComputedStyle(el).borderTopColor").toString();
     input.fill("3 3");
+    input.blur();
+    assertThat(input).not().hasAttribute("aria-invalid", "true");
+    assertThat(input).not().hasCSS("border-top-color", errorBorder);
     session.button("Estimate").click();
     assertThat(session.text("95% interval 3–3 ms")).isVisible();
   }

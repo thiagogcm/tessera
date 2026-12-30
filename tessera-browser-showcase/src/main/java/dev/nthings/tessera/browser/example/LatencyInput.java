@@ -11,9 +11,11 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.visualization.Bands;
 import dev.nthings.tessera.visualization.Distribution;
 import java.util.StringJoiner;
+import org.jspecify.annotations.Nullable;
 
 /// Recompute the input histogram only on edits. Worker progress can render the same preview again.
-record LatencyInput(String text, byte[] sample, TagElement preview) {
+record LatencyInput(
+    String text, byte[] sample, @Nullable String error, @Nullable TagElement preview) {
   private static final Bands BANDS =
       Bands.splitAt(16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208, 224, 240);
 
@@ -37,11 +39,11 @@ record LatencyInput(String text, byte[] sample, TagElement preview) {
       times[i] = value;
       sample[i] = (byte) value;
     }
-    return new LatencyInput(text, sample, histogram(Distribution.of(times)));
+    return new LatencyInput(text, sample, null, histogram(Distribution.of(times)));
   }
 
   private static LatencyInput invalid(String text, String message) {
-    return new LatencyInput(text, new byte[0], div(message).role(Role.ALERT));
+    return new LatencyInput(text, new byte[0], message, null);
   }
 
   private static TagElement histogram(Distribution times) {

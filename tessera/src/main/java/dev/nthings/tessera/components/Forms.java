@@ -29,8 +29,8 @@ import dev.nthings.tessera.internal.components.Tints;
 /// Form control functions: styled inputs, a textarea and a switch, returned as plain elements you
 /// can refine further. The controls are bare: wrap one with [Field#of(String, TagElement)] to add a
 /// visible label, hint and error text. [#switchField(String, TagElement)] is a labelled switch row
-/// and needs no wrapper; [Select] is the customizable select. Validation styling follows the
-/// browser's `:user-invalid` and `:user-valid` states.
+/// and needs no wrapper; [Select] is the customizable select. Explicit validity from
+/// [Field#validation(boolean, String)] takes precedence over browser validation styling.
 public final class Forms {
 
   private Forms() {}

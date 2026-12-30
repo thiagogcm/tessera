@@ -166,6 +166,11 @@ record MealieChrome(boolean docsPage, DocumentContent body)
                             span().fontSize(CssLength.px(18)).fontWeight(700).text("Mealie")),
                     div().flexGrow(1),
                     ColorSchemeToggle.of()
+                        .actionLabel(next -> switch (next) {
+                          case SYSTEM -> "Use system theme";
+                          case LIGHT -> "Switch to light theme";
+                          case DARK -> "Switch to dark theme";
+                        })
                         .unstyled()
                         .scopeStyles(scope -> scope.part(ColorSchemeToggle.CONTROL, control -> control
                             .inlineFlex().itemsCenter().justifyCenter()

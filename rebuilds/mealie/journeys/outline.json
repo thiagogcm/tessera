@@ -1,0 +1,24 @@
+{
+  "width": 568,
+  "height": 260,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "focus", "selector": "button[aria-label='On this page']"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitVisible", "selector": "#mobile-outline"},
+    {"action": "press", "key": "Tab"},
+    {"action": "press", "key": "Tab"},
+    {"action": "press", "key": "Tab"},
+    {"action": "press", "key": "Tab"},
+    {"action": "press", "key": "Tab"},
+    {"action": "waitState", "selector": "#mobile-outline a[href=\"#contributing\"]", "state": "focused", "value": "true"},
+    {"action": "measure", "selector": "#mobile-outline a[href=\"#contributing\"]"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitState", "selector": "#contributing", "state": "focused", "value": "true"},
+    {"action": "measure", "selector": "html:not(:has(#mobile-outline:popover-open)) #contributing"}
+  ]
+}

@@ -36,13 +36,24 @@ done
 
 Keep the Unicode ranges in `MealieSite` in sync with the fonts’ character maps. The site shares one stylesheet across the homepage, introduction and 404 page. Markdown diagnostics identify the imported introduction and retain its original file and line.
 
-## Keyboard inspection
+## Browser journeys
 
-Install Chromium with `tessera browsers install chromium`. The first command checks that **Skip to content** is visible on focus and moves focus to the article. The second exercises the controls on the same page. On mobile, open the navigation drawer and move from Close to the Mealie link.
+Check the drawer and theme control on a phone. The landscape plan follows the last outline link at 568 × 260 and checks that focus leaves the closed popover for the heading.
+
+Install Chromium and Firefox with `tessera browsers install chromium` and `tessera browsers install firefox`. Review the plans in `journeys/` before running them. Omit `--run` to validate a plan without starting a browser.
 
 ```sh
-tessera --json inspect /documentation/getting-started/introduction/ --reuse --press Tab --press Enter --width 390 --width 1440 --selector main --layout
-tessera --json inspect /documentation/getting-started/introduction/ --reuse --from 'button[aria-label=Navigation]' --press Enter --press Tab --width 390 --selector 'dialog:modal' --accessibility
+id=$(tessera --json prepare | jq -er '.data.snapshot.id')
+for engine in chromium firefox; do
+  tessera --json journey /documentation/getting-started/introduction/ --snapshot "$id" --engine "$engine" --plan journeys/navigation.json --run
+  tessera --json journey /documentation/getting-started/introduction/ --snapshot "$id" --engine "$engine" --plan journeys/outline.json --run
+done
+```
+
+Use the same publication for a layout check at phone and desktop widths.
+
+```sh
+tessera --json inspect /documentation/getting-started/introduction/ --snapshot "$id" --press Tab --press Enter --width 390 --width 1440 --selector main --layout
 ```
 
 ## Check the published files

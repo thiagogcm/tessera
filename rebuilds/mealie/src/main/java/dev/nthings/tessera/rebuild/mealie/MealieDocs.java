@@ -40,7 +40,15 @@ final class MealieDocs {
     context.contributeScript(PageScript.of("mealie-outline", """
         const outline = document.getElementById('mobile-outline');
         outline?.addEventListener('click', event => {
-          if (event.target.closest('a[href^="#"]')) outline.hidePopover();
+          const link = event.target.closest('a[href^="#"]');
+          if (!link || event.defaultPrevented) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+          if (!heading) return;
+          outline.hidePopover();
+          // Let native fragment navigation scroll the article. Tab continues at the heading.
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
         });
         """));
     try {
@@ -85,7 +93,7 @@ final class MealieDocs {
               .on(PAGE.atLeast(CssLength.px(960)), s -> s.hidden())
               .bg(MealieUi.canvas()).rounded(Tokens.RADIUS_FULL).shadow(elevation)
               .child(jump))
-          .child(DocumentElement.of(div().id(outline).popover(PopoverMode.AUTO)
+          .child(DocumentElement.of(div().id(outline).tabIndex(-1).popover(PopoverMode.AUTO)
                   .insetInlineStart(CssLength.auto()).insetInlineEnd(CssLength.px(16))
                   .insetBlockStart(CssLength.auto()).insetBlockEnd(CssLength.px(80))
                   .maxInlineSize(CssLength.dvw(100).minus(CssLength.px(32)))

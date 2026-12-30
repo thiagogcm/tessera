@@ -1,0 +1,21 @@
+{
+  "width": 390,
+  "height": 844,
+  "density": 1,
+  "scheme": "light",
+  "motion": "reduce",
+  "forcedColors": "none",
+  "timeoutMs": 10000,
+  "steps": [
+    {"action": "focus", "selector": "button[aria-label='Navigation']"},
+    {"action": "press", "key": "Enter"},
+    {"action": "waitVisible", "selector": "dialog:modal"},
+    {"action": "press", "key": "Tab"},
+    {"action": "measure", "selector": "dialog:modal :focus"},
+    {"action": "press", "key": "Escape"},
+    {"action": "waitState", "selector": "button[aria-label='Navigation']", "state": "focused", "value": "true"},
+    {"action": "focus", "selector": "header tessera-color-scheme button"},
+    {"action": "press", "key": "Space"},
+    {"action": "measure", "selector": "header tessera-color-scheme button"}
+  ]
+}

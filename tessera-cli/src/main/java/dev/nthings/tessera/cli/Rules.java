@@ -1,5 +1,7 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.reply.Packaged;
+import dev.nthings.tessera.cli.reply.Reply;
 import dev.nthings.tessera.diagnostic.EditorialRule;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -37,7 +39,7 @@ final class Rules {
   record Advice(Rule rule, String link, @Nullable EditorialRule editorialRule) {}
 
   static Reply lookup(String input) {
-    var all = List.of(Catalog.read("rules.json", Rule[].class));
+    var all = List.of(Packaged.read("rules.json", Rule[].class));
     if (input.isEmpty()) {
       var guide = new StringBuilder("# Tessera diagnostic rules\n\n");
       guide.append(
@@ -49,7 +51,7 @@ final class Rules {
     String code = pasted.find() ? pasted.group(1) : input;
     for (var rule : all) {
       if (rule.code().equals(code)) {
-        var link = Catalog.BUILD.link("docs/rules.md#" + code);
+        var link = Packaged.BUILD.link("docs/rules.md#" + code);
         return Reply.ok(
                 new Advice(rule, link, rule.editorialRule()),
                 "["

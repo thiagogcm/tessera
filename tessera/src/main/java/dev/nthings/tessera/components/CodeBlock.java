@@ -76,6 +76,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
   private record Annotation(int end, TagElement element) {}
 
   private CodeBlock(String source, int[] lineEnds) {
+    super(CodeBlock::styles);
     this.source = source;
     this.lineEnds = lineEnds;
   }
@@ -204,8 +205,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     return this;
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
     scope
         .root(s ->
             s.my(Tokens.SPACE_5)

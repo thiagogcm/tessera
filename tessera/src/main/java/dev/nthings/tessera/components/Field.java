@@ -8,6 +8,7 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.ScopeStyle;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.internal.components.WidgetBridge.FieldParts;
@@ -44,6 +45,7 @@ public final class Field extends BuiltinScope<Field> {
   private @Nullable Boolean invalid;
 
   private Field(String label, TagElement control, @Nullable Select select) {
+    super(Field::styles);
     this.label = label;
     this.control = control;
     this.select = select;
@@ -125,8 +127,10 @@ public final class Field extends BuiltinScope<Field> {
         host, control, select == null ? null : select.scoped(_ -> control), message);
   }
 
-  @Override
-  void configureScope(ScopeStyle scope) {
+  private static void styles(ScopeStyle scope) {
+    // Match this field’s own control. Descendant matches can bleed across repeated scopes.
+    var invalid = ":scope:has(> " + State.selector(State.USER_INVALID) + ") ";
+    var valid = ":scope:has(> " + State.selector(State.USER_VALID) + ") ";
     scope
         .root(s -> s.flex().flexCol().gap(Tokens.SPACE_1))
         .select(LABEL.selector(), s -> s.typography(Typography.LABEL).textColor(Tokens.CONTROL_FG))
@@ -140,12 +144,8 @@ public final class Field extends BuiltinScope<Field> {
                     .textColor(Tokens.STATUS_DANGER_TEXT)
                     .itemsCenter()
                     .gap(Tokens.SPACE_1))
-        .select(":scope:has(:user-invalid, [aria-invalid=true]) .field-error", s -> s.flex())
-        .select(
-            ":scope:has(:user-invalid:not([aria-invalid]), [aria-invalid=true]) .field-label",
-            s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
-        .select(
-            ":scope:has(:user-valid:not([aria-invalid])) .field-label",
-            s -> s.textColor(Tokens.STATUS_SUCCESS_TEXT));
+        .select(invalid + ".field-error", s -> s.flex())
+        .select(invalid + ".field-label", s -> s.textColor(Tokens.STATUS_DANGER_TEXT))
+        .select(valid + ".field-label", s -> s.textColor(Tokens.STATUS_SUCCESS_TEXT));
   }
 }

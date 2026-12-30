@@ -40,7 +40,7 @@ result.warnings().forEach(issue -> System.err.println(issue.format()));
 A warning points to the heading at `reader.md:3:1`. First-party headings on the same page remain strict.
 A fresh origin with the same label, the same filename or a value in front matter cannot grant a warning.
 Keep the origin in host code and reuse it in both `SiteProject.compiler()` and `SiteProject.definition()`.
-A custom importer can mark each element as it builds it with `archive.at(file, line, column, () -> h3(title))`.
+A custom importer can mark each element as it builds it with `Elements.at(archive.at(file, line, column), () -> h3(title))`.
 An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
 Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
 
@@ -121,7 +121,7 @@ See [Set form defaults](components.md#set-form-defaults) and [Bind form values](
 
 ### Widgets, mounts, and sites
 
-See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
+See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`invalid-worker-module`](rules.md#invalid-worker-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
 
 ### Theme contrast
 
@@ -202,22 +202,22 @@ var page =
 
 Tracking adds authoring locations to diagnostics. Only `withSources(true)` includes the captured Java locations in compiled HTML. Application attributes such as `data-src` are preserved in either mode. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
-Read `PageTree.Tag.source().origin()` for the Java calls behind a tracked element. Each available site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
+Read `PageTree.Tag.source().provenance()` for the Java calls behind a tracked element. Each available call site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
 
-Inspect a page's linked structure without reading HTML using `compiler.explainTree(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
+Inspect a page's linked structure without reading HTML using `Inspector.of(compiler).tree(document)`, which returns the tags, IDs, attributes, component paths, CSS scopes, and source lines (`toText()` formats it). In a trusted showcase checkout, use the [installed CLI](cli.md#inspect-a-trusted-maven-site) to list the routes and inspect one of them.
 
 ```sh
 tessera routes --resolve
 tessera explain /overlays/
 ```
 
-`tessera inspect` enables source tracking automatically. `tessera serve` previews ordinary output. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+`tessera inspect` and `tessera serve` include source locations for local development. Stack walking adds per-element overhead. For publication, use `tessera build` without `--sources`.
 
 ### Trace live Web Images
 
 For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Load bundles on any thread. Compile with `withSources(true)` for local development. Ordinary compilation rejects traced bundles, including cached and embedded ones.
 
-For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.WebImageSources` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
+For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.SourceOverlay` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
 
 The JDK 25 Class-File API copies the instrumented classes to a private jar. The Web Image embeds the site index in the code that uses it. Each image registers sites lazily in the document, so two images can mount together. The normal attribute reconciliation updates references on retained nodes. No sidecar lookup or runtime stack walk is needed. Read a locator with `BrowserSource.from(locator.evaluate(BrowserSource.script()))`. A node without evidence has status `unknown`, even if a parent has a Java source.
 
@@ -234,7 +234,7 @@ The report groups declarations by layer and placement. Find the scope ending in 
 Drop `--overrides` to see all writes to that property. Use `--key` with a utility class (without the leading dot) or a `data-scope` value from DevTools to see where that CSS came from. The same key can have several placements. The filters compose and can also be used from Java.
 
 ```java
-var report = Compiler.forPage().explainStyles(() ->
+var report = Inspector.of(Compiler.forPage()).styles(() ->
     PageDocument.of("Spacing", Elements.main(
         Elements.p("Note").pt(CssLength.px(6)).py(CssLength.px(9)))));
 System.out.print(report.forProperty("padding-block-start").toText());

@@ -1,10 +1,10 @@
 package example;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.ImageVariants;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.document.components.HeroImage;
+import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;

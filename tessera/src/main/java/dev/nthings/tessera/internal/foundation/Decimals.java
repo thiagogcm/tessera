@@ -14,7 +14,9 @@ public final class Decimals {
     if (Double.compare(value, (int) value) == 0) {
       return Integer.toString((int) value);
     }
-    return exact(value);
+    var out = new StringBuilder(12);
+    append(out, value);
+    return out.toString();
   }
 
   /// Append SVG coordinates directly. A rounded product can hide which side of a half-way boundary

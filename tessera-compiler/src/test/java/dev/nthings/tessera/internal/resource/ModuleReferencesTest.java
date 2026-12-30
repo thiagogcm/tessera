@@ -35,11 +35,11 @@ class ModuleReferencesTest {
         argumentSet(
             "dynamic imports",
             "await import('./a.js'); import(`./b.js`, {}); import(name); import(`./${n}.js`)",
-            List.of("IMPORT ./a.js", "IMPORT ./b.js", "COMPUTED ", "COMPUTED ")),
+            List.of("DYNAMIC ./a.js", "DYNAMIC ./b.js", "COMPUTED ", "COMPUTED ")),
         argumentSet(
             "a file URL",
             "new URL('./a.bin', import.meta.url); new URL(name, import.meta.url)",
-            List.of("FILE ./a.bin", "COMPUTED ")),
+            List.of("FILE ./a.bin", "COMPUTED_URL ")),
         argumentSet("other uses of import.meta", "if (import.meta.env) f()", List.of()),
         argumentSet("a method named import", "loader.import('./a.js'); a?.import(b)", List.of()),
         argumentSet(
@@ -49,7 +49,7 @@ class ModuleReferencesTest {
         argumentSet(
             "a substitution inside a template",
             "`a${await import('./a.js')}b${`${import('./b.js')}`} import './c.js'`",
-            List.of("IMPORT ./a.js", "IMPORT ./b.js")),
+            List.of("DYNAMIC ./a.js", "DYNAMIC ./b.js")),
         argumentSet(
             "quotes in regular expressions",
             "x = /['\"`]/g; if (y) /[/']/.test(z); import './a.js'",

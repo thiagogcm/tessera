@@ -40,7 +40,6 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
-import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -141,7 +140,7 @@ final class MarkdownConverter {
                 spans.getFirst().getColumnIndex() + 1,
                 null,
                 options.origin);
-        children.add(SourceProvenance.with(() -> origin, () -> convert(child, at).intoElement()));
+        children.add(Elements.at(origin, () -> convert(child, at)));
       }
     }
     return children;

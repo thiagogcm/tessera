@@ -19,6 +19,7 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.ClassNames;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
+import dev.nthings.tessera.internal.authoring.SharedStyles;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -235,6 +236,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     var registered =
         styles.registerScope(
             name,
+            scope instanceof SharedStyles styled ? styled.sharedStyles() : null,
             child.location(),
             block ->
                 callback(

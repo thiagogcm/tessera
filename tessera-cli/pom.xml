@@ -32,7 +32,7 @@
                 <exclusion><groupId>org.junit.jupiter</groupId><artifactId>*</artifactId></exclusion>
             </exclusions>
         </dependency>
-        <!-- Consumer jars stay off the CLI classpath. The indexer uses all four modules. -->
+        <!-- The indexer uses all four modules. The launcher uses the packaged static libraries. The worker loads the project's Tessera libraries. -->
         <dependency>
             <groupId>dev.nthings</groupId>
             <artifactId>tessera-markdown</artifactId>

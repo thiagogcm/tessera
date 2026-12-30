@@ -28,6 +28,11 @@ public interface DocumentContext extends ViewContext {
   /// Adds `script` once per page. Reusing its ID with different source or imports is an error.
   void contributeScript(PageScript script);
 
+  /// Declares a dedicated module worker by its [ScriptModule#name()]. Only the entry's reachable
+  /// files are published. Worker modules use relative static imports, re-exports and literal asset
+  /// URLs. They run in their own global scope without the page's import map.
+  void contributeWorker(ScriptModule worker);
+
   /// Where the page is published. Every route of a compiled site has an address, absolute when the
   /// site has a base URL; a page compiled on its own with [dev.nthings.tessera.compiler.Compiler]
   /// has none. Use it to build absolute links, or call [PageAddress#isCurrent(String)] to mark the

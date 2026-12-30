@@ -9,7 +9,38 @@ import org.graalvm.webimage.api.JSObject;
 /// Accessors read the native event when called, so a handler pays only for the properties it uses;
 /// a property the event lacks, as when a script dispatches a plain `Event`, reads as its default.
 record NativeEvent(JSObject event, JSObject target, TagName tag)
-    implements BasicEvent, PointerEvent, WheelEvent, KeyboardEvent, ControlEvent {
+    implements BasicEvent,
+        PointerEvent,
+        WheelEvent,
+        KeyboardEvent,
+        ControlEvent,
+        AnimationEvent,
+        TransitionEvent {
+
+  @Override
+  public boolean directTarget() {
+    return Dom.same(Dom.object(event, "target"), target);
+  }
+
+  @Override
+  public String pseudoElement() {
+    return Dom.string(event, "pseudoElement");
+  }
+
+  @Override
+  public double elapsedSeconds() {
+    return Dom.number(event, "elapsedTime");
+  }
+
+  @Override
+  public String animationName() {
+    return Dom.string(event, "animationName");
+  }
+
+  @Override
+  public String propertyName() {
+    return Dom.string(event, "propertyName");
+  }
 
   @Override
   public String type() {

@@ -1,6 +1,6 @@
 package dev.nthings.tessera.inspect;
 
-import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.page.PageDocument;
@@ -11,7 +11,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /// Immutable snapshot of a page's element tree, for inspection, from
-/// [Compiler#explainTree(PageDocument)]. `head` and `body` hold the nodes emitted into `<head>` and
+/// [Inspector#tree(PageDocument)]. `head` and `body` hold the nodes emitted into `<head>` and
 /// `<body>`. Java call sites require [SourceTracking]. Parser locations are always available.
 public record PageTree(List<Node> head, List<Node> body, List<Diagnostic> warnings) {
 

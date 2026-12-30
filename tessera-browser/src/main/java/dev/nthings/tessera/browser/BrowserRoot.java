@@ -6,7 +6,7 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.diagnostic.ImageCapture;
+import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.internal.live.ViewRenderer;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
@@ -91,8 +91,8 @@ public final class BrowserRoot implements AutoCloseable {
   private @Nullable JSObject frameRequest;
 
   private BrowserRoot(String hostId, JSObject hostElement, LiveComponent view, Theme theme) {
-    if (ImageCapture.enabled()) {
-      ImageCapture.publish(Dom::source);
+    if (WebImageCapture.enabled()) {
+      WebImageCapture.publish(Dom::source);
     }
     this.hostId = hostId;
     this.hostElement = hostElement;
@@ -178,11 +178,15 @@ public final class BrowserRoot implements AutoCloseable {
     return phase == Phase.CLOSED;
   }
 
-  /// The committed element bound to `ref`, found within this root's host.
-  JSObject resolve(ElementRef ref) {
+  void requireOpen() {
     if (closed()) {
       throw new IllegalStateException("Browser root '" + hostId + "' is closed");
     }
+  }
+
+  /// The committed element bound to `ref`, found within this root's host.
+  JSObject resolve(ElementRef ref) {
+    requireOpen();
     var node = findReference(ref);
     if (node == null) {
       throw new IllegalStateException(

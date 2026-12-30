@@ -10,6 +10,7 @@ import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import java.time.Duration;
+import org.jspecify.annotations.Nullable;
 
 /// A panel with an auto-refresh timer, a slow report request and a cancellable preview, plus a
 /// toolbar root that reopens the panel after it closes. What the panel starts and stops is listed
@@ -17,9 +18,13 @@ import java.time.Duration;
 final class LifetimeDemo {
   private final ActivityLog activity;
   private final ElementRef settings = ElementRef.scoped("settings");
+  private final PanelSetting title =
+      new PanelSetting("Panel title", "tessera.panel.title", "Panel");
+  private final PanelSetting note = new PanelSetting("Tab note", "tessera.panel.note", "");
   private String host = "lifetime";
   private int ticks;
   private boolean refreshing;
+  private @Nullable BrowserServices activeRefresh;
   private int generation;
   private boolean preview;
 
@@ -29,8 +34,13 @@ final class LifetimeDemo {
 
   /// Mounts the panel; the toolbar also uses it to reopen the panel after it closes.
   BrowserRoot mount(String host) {
-    var mounted = BrowserRoot.mount(host, this::view);
+    var preferences = new PreferencePanel(activity);
+    var mounted = BrowserRoot.mount(host, context -> view(context, preferences));
+    preferences.followMotion(mounted);
     mounted.services().onDispose(() -> activity.record("panel closed"));
+    title.restore(mounted.services().localStorage());
+    note.restore(mounted.services().sessionStorage());
+    mounted.invalidate();
     this.host = host;
     return mounted;
   }
@@ -44,15 +54,17 @@ final class LifetimeDemo {
                 .children(Ui.button("Reopen panel", () -> mount(this.host))));
   }
 
-  private LiveContent view(LiveContext context) {
+  private LiveContent view(LiveContext context, PreferencePanel preferences) {
     var root = context.root();
     var current = generation;
     return LiveElement.of(
             Elements.section()
                 .ariaLabel("Panel")
                 .children(
-                    Elements.h2().text("Panel"),
+                    Elements.h2(title.value().isBlank() ? "Panel" : title.value()),
+                    Elements.p(note.value()),
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
+        .child(preferences.view(root))
         .children(
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
@@ -69,15 +81,37 @@ final class LifetimeDemo {
                     Elements.dialog()
                         .id(settings)
                         .ariaLabel("Panel settings")
-                        .child(Elements.p().text("Settings for this panel")))
-                .child(Ui.button("Close panel", root::close)),
+                        .child(Elements.h2("Panel settings")))
+                .children(
+                    title.editor(root, root.services().localStorage(), "Across visits"),
+                    note.editor(root, root.services().sessionStorage(), "Only in this tab"),
+                    Ui.button("Copy settings", () -> copySettings(root.services())),
+                    Ui.button("Done", () -> root.services().close(settings)),
+                    Ui.button("Close panel", root::close)),
             Ui.button("Close", root::close));
   }
 
   private void refresh(BrowserServices effect, int current) {
+    activeRefresh = effect;
     activity.record("auto-refresh " + current + " started");
     effect.interval(Duration.ofSeconds(1), () -> ticks++);
-    effect.onDispose(() -> activity.record("auto-refresh " + current + " stopped"));
+    effect.onDispose(() -> {
+      activeRefresh = null;
+      activity.record("auto-refresh " + current + " stopped");
+    });
+  }
+
+  /// A running timer owns feedback about its settings. Stopping it retires that feedback.
+  private void copySettings(BrowserServices panel) {
+    var timer = activeRefresh;
+    var owner = timer == null ? panel : timer;
+    owner.copyText(
+        "Auto-refresh: " + (timer == null ? "off" : "every second"),
+        () -> {
+          activity.record("settings copied");
+          owner.close(settings);
+        },
+        reason -> activity.record("copy failed: " + reason));
   }
 
   /// The preview request belongs to its effect: removing the effect aborts it.

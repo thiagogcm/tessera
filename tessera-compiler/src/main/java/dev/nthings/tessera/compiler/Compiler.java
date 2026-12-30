@@ -41,15 +41,17 @@ public final class Compiler {
   private final Theme theme;
   private final OutputMode outputMode;
   private final ScopeBlock documentStyles;
+  private final boolean sources;
 
   private static final Compiler FOR_PAGE =
-      new Compiler(Theme.defaults(), OutputMode.inline(), _ -> {});
+      new Compiler(Theme.defaults(), OutputMode.inline(), _ -> {}, false);
   private static final Compiler FOR_SITE =
-      new Compiler(Theme.defaults(), OutputMode.external("/assets"), _ -> {});
+      new Compiler(Theme.defaults(), OutputMode.external("/assets"), _ -> {}, false);
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles) {
+  private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles, boolean sources) {
     PageCompiler.requireContrast(theme);
+    this.sources = sources;
     this.theme = Objects.requireNonNull(theme);
     this.outputMode = Objects.requireNonNull(outputMode);
     this.documentStyles = Objects.requireNonNull(documentStyles);
@@ -70,13 +72,13 @@ public final class Compiler {
   /// if `theme` fails WCAG AA text contrast.
   @CheckReturnValue
   public Compiler withTheme(Theme theme) {
-    return new Compiler(theme, outputMode, documentStyles);
+    return new Compiler(theme, outputMode, documentStyles, sources);
   }
 
   /// Returns a compiler with `outputMode` and this compiler's theme.
   @CheckReturnValue
   public Compiler withOutputMode(OutputMode outputMode) {
-    return new Compiler(theme, outputMode, documentStyles);
+    return new Compiler(theme, outputMode, documentStyles, sources);
   }
 
   /// Returns a compiler that adds the rules of `styles` to every document, for what no component
@@ -94,14 +96,22 @@ public final class Compiler {
   /// ```
   @CheckReturnValue
   public Compiler withDocumentStyles(ScopeBlock styles) {
-    return new Compiler(theme, outputMode, styles);
+    return new Compiler(theme, outputMode, styles, sources);
+  }
+
+  /// Include captured Java locations and allow instrumented Web Images in local output. Defaults to
+  /// false, even for documents authored under [SourceTracking]. Use [SourceTracking#run] around
+  /// authoring and compilation to collect the locations.
+  @CheckReturnValue
+  public Compiler withSources(boolean include) {
+    return sources == include ? this : new Compiler(theme, outputMode, documentStyles, include);
   }
 
   /// Compiles `document` with this compiler's theme and output mode, throwing
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
   /// output has none) and apply the response headers to the page when serving it.
   public CompiledPage compile(PageDocument document) {
-    return PageCompiler.compile(document, theme, documentStyles, outputMode);
+    return PageCompiler.compile(document, theme, documentStyles, outputMode, sources);
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output
@@ -127,7 +137,7 @@ public final class Compiler {
                       .route(route)
                       .map(selected -> {
                         var styles = new StyleSheet();
-                        var site = compile(definition, styles, selected);
+                        var site = withSources(true).compile(definition, styles, selected);
                         return new SiteInspection(
                             site, selected.documentUri().toString(), styles.report(theme));
                       });
@@ -137,7 +147,7 @@ public final class Compiler {
   private CompiledSite compile(SiteDefinition site, StyleSheet styles, @Nullable SiteRoute traced) {
     return switch (outputMode) {
       case OutputMode.External external ->
-          SiteCompiler.compile(site, theme, documentStyles, external, styles, traced);
+          SiteCompiler.compile(site, theme, documentStyles, external, styles, traced, sources);
       case OutputMode.Inline() ->
           throw new IllegalStateException(
               "Inline output holds one standalone page: compile a site with"
@@ -162,7 +172,7 @@ public final class Compiler {
                           document,
                           null,
                           document.seo().canonicalUrl(),
-                          new BundlePublication(outputMode));
+                          new BundlePublication(outputMode, true));
                   page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
                   return page.styles().report(theme);
                 }));

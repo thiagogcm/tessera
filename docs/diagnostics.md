@@ -156,7 +156,7 @@ See [`markdown-front-matter`](rules.md#markdown-front-matter).
 
 `diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links and images use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.
 
-Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and never generate `data-src`.
+Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and stay out of HTML.
 
 ## Trace elements to Java source
 
@@ -166,10 +166,10 @@ Wrap authoring and compilation in `SourceTracking.run(enabled, work)` to record 
 var page =
     SourceTracking.run(
         true,
-        () -> Compiler.forPage().compile(PageDocument.of("Home", Elements.main(Elements.h1("Home")))));
+        () -> Compiler.forPage().withSources(true).compile(PageDocument.of("Home", Elements.main(Elements.h1("Home")))));
 ```
 
-When enabled, emitted HTML elements carry `data-src="Page.java:42"` attributes and diagnostics include the exact Java source line. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
+Tracking adds authoring locations to diagnostics. Only `withSources(true)` includes the captured Java locations in compiled HTML. Application attributes such as `data-src` are preserved in either mode. Elements constructed inside built-in components attribute themselves to the caller line that placed the component. Site compilation propagates tracking automatically to its virtual threads.
 
 Read `PageTree.Tag.source().origin()` for the Java calls behind a tracked element. Each available site gives a binary type, member, file and line. A chart keeps the call to `.chart()` as its application site, the shared SVG helper as its renderer and the construction of its plot as its dimensions. Each copy records its own placement. An enclosing application caller helps distinguish calls through the same helper. Declaration locations identify the writer, which may be in the renderer. Missing debug information and objects made outside the capture can leave individual sites unknown.
 
@@ -180,11 +180,11 @@ tessera routes --resolve
 tessera explain /overlays/
 ```
 
-`tessera serve` enables source tracking automatically. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
+`tessera inspect` enables source tracking automatically. `tessera serve` previews ordinary output. Stack walking adds per-element overhead, so keep tracking off in production, for example by passing a command-line flag as `enabled`.
 
 ### Trace live Web Images
 
-For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Import the development launcher inside source tracking or with the same system property enabled. A normal publication rejects a traced launcher even when it was left by a previous build.
+For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Load bundles on any thread. Compile with `withSources(true)` for local development. Ordinary compilation rejects traced bundles, including cached and embedded ones.
 
 For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.WebImageSources` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
 
@@ -249,7 +249,7 @@ System.out.println(result.nodes().getFirst().matches());
 System.out.print(result.toText(report)); // Use the StyleReport for this same page.
 ```
 
-The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, a short `source` and structured `origin` when tracked, its own `computed` value and `matches` in descending author cascade order. For size queries, `sizeContext` adds computed geometry on the parent and nearest grid or flex ancestor. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A direct utility match has a `writer` only when its selector, property and normalized value agree with that element’s captured declaration. Conditional, shorthand and scope matches can lack a writer. The separate authored list can contain other placements and inactive rules. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
+The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, a structured `origin` when tracked, its own `computed` value and `matches` in descending author cascade order. For size queries, `sizeContext` adds computed geometry on the parent and nearest grid or flex ancestor. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A direct utility match has a `writer` only when its selector, property and normalized value agree with that element’s captured declaration. Conditional, shorthand and scope matches can lack a writer. The separate authored list can contain other placements and inactive rules. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
 
 The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
 

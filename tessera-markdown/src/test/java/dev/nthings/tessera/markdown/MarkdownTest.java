@@ -79,7 +79,7 @@ class MarkdownTest {
               tracking,
               () -> render(MARKDOWN.parse("/private/guide.md", "[Guide](/guide)").body()));
       assertThat(dom.html()).doesNotContain("/private/guide.md");
-      assertThat(first(dom, "a").hasAttr("data-src")).isFalse();
+      assertThat(first(dom, "a").hasAttr("data-tessera-origin")).isFalse();
     }
   }
 

@@ -64,13 +64,6 @@ class SourceTrackingTest {
     }
   }
 
-  /// Every emitted source points into this test, never into the compiler or the library.
-  private static void assertSourcesPointHere(RenderedPage page) {
-    assertThat(page.elements("[data-src]"))
-        .isNotEmpty()
-        .allSatisfy(element -> assertThat(element.attr("data-src")).startsWith(THIS_FILE + ":"));
-  }
-
   @Test
   void bothEndsOfAConflictHavePageAndSourceContext() {
     var document =
@@ -153,20 +146,25 @@ class SourceTrackingTest {
             CompilationException.class,
             () -> Compiler.forPage().compile(PageDocument.of("Bad", main(button()))));
 
-    assertThat(page.elements("[data-src]")).isEmpty();
+    assertThat(page.html()).doesNotContain(THIS_FILE);
     assertThat(failure.diagnostics().getFirst().location().source()).isNull();
   }
 
   @Test
-  @DisplayName("an element records the line that built it and emits it as data-src")
-  void elementCarriesItsCallSite() {
-    var built = SourceTracking.run(true, () -> div().text("hello"));
-    var line = here() - 1;
-
-    var page = RenderedPage.renderMain(built);
-
-    assertThat(page.element("div")).hasAttribute("data-src", sourceAt(line));
-    assertSourcesPointHere(page);
+  void aCapturedDocumentKeepsApplicationDataAndOnlyExportsLocationsOnRequest() {
+    var page =
+        SourceTracking.run(
+            true,
+            () ->
+                PageDocument.of(
+                    "Gallery", main(div("Photo").attr("data-src", "/assets/orders.webp"))));
+    var compiler = Compiler.forPage();
+    var preview = RenderedPage.of(compiler.withSources(true).compile(page));
+    var release = RenderedPage.of(compiler.compile(page));
+    assertThat(preview.element("div")).hasAttribute("data-src", "/assets/orders.webp");
+    assertThat(preview.html()).contains(THIS_FILE);
+    assertThat(release.element("div")).hasAttribute("data-src", "/assets/orders.webp");
+    assertThat(release.html()).doesNotContain(THIS_FILE);
   }
 
   private static Stream<PageTree.Tag> tags(PageTree.Node node) {
@@ -217,23 +215,18 @@ class SourceTrackingTest {
   }
 
   @Test
-  @DisplayName("a user component's elements point into the component's own code")
-  void userComponentKeepsSource() {
-    var panel = new Panel("hi");
-    var page = SourceTracking.run(true, () -> RenderedPage.render(main().child(panel)));
-
-    assertThat(page.element("p")).hasAttribute("data-src", sourceAt(panel.elementLine));
-    assertSourcesPointHere(page);
-  }
-
-  @Test
-  @DisplayName("a library component's elements point at the line that placed the component")
   void libraryComponentKeepsPlacement() {
-    var page = SourceTracking.run(true, () -> RenderedPage.render(main().child(Button.of("Save"))));
-    var line = here() - 1;
-
-    assertThat(page.element("button")).hasAttribute("data-src", sourceAt(line));
-    assertSourcesPointHere(page);
+    var tree =
+        SourceTracking.run(
+            true, () -> PageTree.of(PageDocument.of("Edit", main(Button.of("Save")))));
+    var source =
+        tree.body().stream()
+            .flatMap(SourceTrackingTest::tags)
+            .filter(tag -> tag.tag().equals("button"))
+            .findFirst()
+            .orElseThrow()
+            .source();
+    assertThat(Objects.requireNonNull(source).file()).isEqualTo(THIS_FILE);
   }
 
   @Test
@@ -258,6 +251,7 @@ class SourceTrackingTest {
             true,
             () ->
                 Compiler.forSite()
+                    .withSources(true)
                     .compile(
                         SiteDefinition.of(
                             SiteRoute.of("/", PageDocument.of("Home", main(first))),
@@ -265,11 +259,9 @@ class SourceTrackingTest {
 
     var home = RenderedPage.of(compiled, "/");
     var other = RenderedPage.of(compiled, "/b");
-    assertThat(home.element("p")).hasAttribute("data-src", sourceAt(first.elementLine));
-    assertThat(other.element("p")).hasAttribute("data-src", sourceAt(second.elementLine));
-    assertThat(home.elements("head [data-src]")).isEmpty();
-    assertSourcesPointHere(home);
-    assertSourcesPointHere(other);
+    assertThat(home.element("p").outerHtml()).contains(sourceAt(first.elementLine));
+    assertThat(other.element("p").outerHtml()).contains(sourceAt(second.elementLine));
+    assertThat(home.element("head").outerHtml()).doesNotContain(THIS_FILE);
   }
 
   @Test

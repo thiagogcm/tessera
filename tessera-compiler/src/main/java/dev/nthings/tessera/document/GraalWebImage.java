@@ -1,7 +1,5 @@
 package dev.nthings.tessera.document;
 
-import dev.nthings.tessera.internal.diagnostic.SourceCapture;
-import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -48,14 +46,6 @@ public final class GraalWebImage {
   public static WasmBundle read(Path launcher, Path image) {
     try {
       var source = Files.readString(launcher);
-      // Check the actual launcher, even if a different build left it in target. A release
-      // publication that reuses an inspection build must not expose source information.
-      if (source.contains("dev.nthings.tessera.sources")
-          && SourceProvenance.current() == SourceCapture.NONE
-          && !Boolean.getBoolean("tessera.sources")) {
-        throw new IllegalArgumentException(
-            "This Web Image includes Java source locations. Rebuild without --reuse for publication or use --sources for development.");
-      }
       var position = source.indexOf(LOADER);
       if (position < 0
           || position != source.lastIndexOf(LOADER)

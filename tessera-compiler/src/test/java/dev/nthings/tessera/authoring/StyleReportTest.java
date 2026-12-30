@@ -167,7 +167,7 @@ class StyleReportTest {
             () -> Compiler.forPage().explainStyles(() -> PageDocument.of("Bad", main(button()))))
         .isInstanceOf(CompilationException.class)
         .hasMessageContaining("role-name-required");
-    assertThat(Compiler.forPage().compile(page).html()).doesNotContain("data-src");
+    assertThat(Compiler.forPage().compile(page).html()).doesNotContain("StyleReportTest.java");
   }
 
   @Test

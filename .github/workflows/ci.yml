@@ -110,7 +110,7 @@ jobs:
           read -r -t 240 ready <&"${SERVER[0]}"
           url=$(jq -er 'select(.data.event == "ready") | .data.url' <<<"$ready")
           curl -fsS "$url/navigation/" > "$RUNNER_TEMP/navigation.html"
-          grep -Eq 'data-src="[^"]+\.java:[0-9]+' "$RUNNER_TEMP/navigation.html"
+          grep -Eq 'NavigationPage\.java:[0-9]+' "$RUNNER_TEMP/navigation.html"
           grep -q '/_tessera/live.js' "$RUNNER_TEMP/navigation.html"
 
   wasm:
@@ -160,10 +160,15 @@ jobs:
       - name: Build the Images and Run Unit Tests, Browser E2E and Quality Gates
         run: ./mvnw -B -ntp -Pwasm -pl tessera-browser-showcase -am verify
 
-      - name: Check source tracking on live controls in both browsers
+      - name: Check source tracking without disturbing the release
         run: |
+          build=tessera-browser-showcase/target
+          cp -a "$build/published-web" "$RUNNER_TEMP/release"
+          sha256sum "$build"/tessera-*.js{,.wasm} > "$RUNNER_TEMP/images.sha256"
           ./mvnw -B -ntp -Pwasm -pl tessera-browser-showcase -am verify \
             -Dtessera.sources=true -Dit.test=ImageSourceIT -Dfailsafe.failIfNoSpecifiedTests=false
+          diff -qr "$RUNNER_TEMP/release" "$build/published-web"
+          sha256sum --check "$RUNNER_TEMP/images.sha256"
 
       - name: Upload Test Reports
         if: failure()

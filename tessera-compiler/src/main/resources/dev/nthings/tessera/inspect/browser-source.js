@@ -31,7 +31,7 @@
     if (tokens?.length !== 6) return null;
     const [application, renderer, dimensions, placement, caller, placementCaller] = tokens.map(site);
     const primary = application ?? placement ?? renderer;
-    if (!primary || node.getAttribute("data-src") !== primary.file + ":" + primary.line) return null;
+    if (!primary) return null;
     return {application, renderer, dimensions, placement, caller, placementCaller};
   }
 

@@ -47,6 +47,7 @@ public final class WebImageSources {
 
   public static void main(String[] args) throws IOException, URISyntaxException {
     var file = Path.of(args[0]).toAbsolutePath();
+    Files.createDirectories(Objects.requireNonNull(file.getParent()));
     var path = Objects.requireNonNull(System.getProperty("java.class.path"));
     if (Boolean.getBoolean("tessera.sources")) {
       var overlay = file.resolveSibling(file.getFileName() + ".jar");

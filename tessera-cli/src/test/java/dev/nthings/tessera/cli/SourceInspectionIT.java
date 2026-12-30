@@ -38,7 +38,7 @@ class SourceInspectionIT {
             .inspectSite(
                 () -> {
                   var latency = section().text("Response time").inlineSize(pct(100));
-                  var traffic = section().text("Traffic");
+                  var traffic = section().attr("data-src", "traffic.webp").text("Traffic");
                   traffic.inlineSize(pct(100));
                   var cards = main(latency, traffic).grid().inlineSize(px(300));
                   return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Monitor", cards)));
@@ -48,7 +48,7 @@ class SourceInspectionIT {
     var measure =
         new Measure(
             "/",
-            "section:last-child",
+            "section[data-src=\"traffic.webp\"]",
             Inspection.PROPERTY,
             "inline-size",
             List.of(390),
@@ -112,7 +112,6 @@ class SourceInspectionIT {
         .hasSize(2)
         .allSatisfy(item -> {
           var box = item.getAsJsonObject();
-          assertThat(box.get("source").isJsonNull()).isTrue();
           var origin = box.getAsJsonObject("origin");
           assertThat(origin.get("status").getAsString()).isEqualTo("unknown");
           var context = origin.getAsJsonObject("context");

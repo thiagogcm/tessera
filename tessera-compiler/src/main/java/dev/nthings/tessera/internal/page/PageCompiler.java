@@ -71,9 +71,17 @@ public final class PageCompiler {
   }
 
   public static CompiledPage compile(
-      PageDocument document, Theme theme, ScopeBlock documentStyles, OutputMode outputMode) {
+      PageDocument document,
+      Theme theme,
+      ScopeBlock documentStyles,
+      OutputMode outputMode,
+      boolean sources) {
     var page =
-        prepare(document, null, document.seo().canonicalUrl(), new BundlePublication(outputMode));
+        prepare(
+            document,
+            null,
+            document.seo().canonicalUrl(),
+            new BundlePublication(outputMode, sources));
     page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
     var css = page.styles().render(theme);
     var diagnostics = new ArrayList<Diagnostic>();

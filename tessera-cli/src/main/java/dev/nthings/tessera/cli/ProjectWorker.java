@@ -76,7 +76,8 @@ public final class ProjectWorker {
       try {
         var project =
             Class.forName(site).asSubclass(SiteProject.class).getConstructor().newInstance();
-        var track = !(request instanceof Publish publish) || publish.sources();
+        boolean track =
+            request.preview() || request instanceof Tree || request instanceof Declarations;
         return SourceTracking.run(track, () -> inspect(project, request, target));
       } catch (MissingRoute missing) {
         return Reply.fail(
@@ -113,7 +114,8 @@ public final class ProjectWorker {
         case ProjectCommands.ListRoutes routes -> routes(site);
         case ProjectCommands.Snapshot snapshot ->
             PreviewSnapshot.write(
-                Path.of(snapshot.destination()), site.compiler().compile(site.definition()));
+                Path.of(snapshot.destination()),
+                site.compiler().withSources(snapshot.preview()).compile(site.definition()));
         case Publish publish -> publish(site, publish);
         case Tree tree -> {
           var result = PageTree.of(page(site, tree.route()));
@@ -133,7 +135,7 @@ public final class ProjectWorker {
 
     private static Reply publish(SiteProject site, Publish request) {
       var output = Path.of(request.output()).toAbsolutePath().normalize();
-      var compiled = site.compiler().compile(site.definition());
+      var compiled = site.compiler().withSources(request.sources()).compile(site.definition());
       try {
         SiteWriter.writeToDirectory(compiled, output);
       } catch (IllegalArgumentException | java.io.UncheckedIOException failure) {

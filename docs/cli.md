@@ -71,7 +71,7 @@ Use `tessera examples show rejected` for a guide to common type errors. A JVM ch
 
 Run `tessera guide` to publish the bundled two-page [guide](getting-started.md) without Maven or a network connection. The output defaults to `target/guide` under the working directory.
 
-Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. Relative output paths resolve against that root, even when invoking the command from elsewhere.
+Run `tessera build` on a trusted project to compile its entire site with its own theme, assets and header rules. Add `--sources` to include Java source locations during development. The default output is `target/site` below the selected project root. With `--sources` it is `target/inspection/site`. Relative output paths resolve against that root, even when invoking the command from elsewhere.
 
 ```sh
 tessera guide --output "my guide"
@@ -229,7 +229,7 @@ tessera --json inspect /navigation/ --layout --selector '[role=tablist], [role=t
 Each `data.viewports[].report` gives the available `viewportWidth`, document `pageOverflowX` and
 `boxes` in document order. Positions are relative to the viewport in CSS pixels. Width and height
 include borders and transforms. `hasBox` distinguishes a missing layout box from a zero-sized one.
-Each box includes a short `source` location and a structured `origin` when available. The first
+Each box includes a structured `origin` when available. The first
 few boxes in a group can also provide unique selectors for a follow-up inspection.
 Element overflow is the excess of scroll size over client size on each axis. A scrollable table
 can have horizontal overflow while the page fits. This alone does not establish clipping or visibility.
@@ -278,7 +278,7 @@ Read `origin` on a layout box, a CSS node, an accessibility report or a keyboard
 
 Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. These commands reuse the prepared project. After editing Java, rerun the original command without `--reuse`.
 
-Fresh `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. Keep the resulting assets local. An ordinary `build` rebuilds release assets. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
+Fresh `serve`, `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. The showcase stores instrumented images and its development publication under `tessera-browser-showcase/target/inspection`. Use the same property to read the matching images from your site project. The CLI keeps separate runtime classpaths. A release reads only release assets. Keep development output local. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
 
 ## Agent use
 

@@ -19,7 +19,6 @@ public record BrowserStyleReport(
   /// The first node is the target. Subsequent nodes are ancestors in order of increasing distance.
   public record Node(
       String element,
-      @Nullable String source,
       BrowserSource origin,
       String computed,
       @Nullable SizeContext sizeContext,
@@ -75,10 +74,10 @@ public record BrowserStyleReport(
 
   private static Node node(Object value) {
     var map = fields(value);
+    var origin = BrowserSource.from(map.get("origin"));
     return new Node(
         string(map, "element"),
-        (String) map.get("source"),
-        BrowserSource.from(map.get("origin")),
+        origin,
         string(map, "computed"),
         size(map.get("sizeContext")),
         list(map, "matches").stream().map(BrowserStyleReport::match).toList());
@@ -143,8 +142,9 @@ public record BrowserStyleReport(
         continue;
       }
       out.append(i == 0 ? "Target " : "Ancestor +" + i + " ").append(node.element());
-      if (node.source() != null) {
-        out.append(" at ").append(node.source());
+      var location = node.origin().location();
+      if (location != null) {
+        out.append(" at ").append(location);
       }
       if (i > 0) {
         out.append(" (computed ").append(node.computed()).append(')');

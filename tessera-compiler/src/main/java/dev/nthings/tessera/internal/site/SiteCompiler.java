@@ -41,7 +41,8 @@ public final class SiteCompiler {
       ScopeBlock documentStyles,
       OutputMode.External output,
       StyleSheet sharedStyles,
-      @Nullable SiteRoute traced) {
+      @Nullable SiteRoute traced,
+      boolean sources) {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
@@ -75,7 +76,7 @@ public final class SiteCompiler {
       throw new CompilationException(diagnostics);
     }
 
-    var pages = preparePages(site, new BundlePublication(output), traced);
+    var pages = preparePages(site, new BundlePublication(output, sources), traced);
 
     // Merge route stylesheets in route order so output is deterministic.
     sharedStyles.registerDocument(documentStyles, PageCompiler::requireContrast);

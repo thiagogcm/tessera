@@ -44,7 +44,7 @@ final class DocumentPass {
   private final PageDocument document;
   final @Nullable PageAddress address;
   final @Nullable URI canonicalUrl;
-  private final BundlePublication bundles;
+  final BundlePublication bundles;
   final StyleSheet styles = new StyleSheet();
   final DocumentExpansion expansion = new DocumentExpansion(this, styles);
 

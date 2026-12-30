@@ -62,7 +62,12 @@ public final class TagElement
   /// still holds. The children are the same objects, as are the [ElementRef] handles: a ref is an
   /// identity, not configuration. The tooltip and live styles are copies.
   public TagElement copy() {
-    var copy = new TagElement(data.tag, data.source);
+    var source = data.source;
+    return copy(source == null ? null : source.placedAt(SourceProvenance.capture()));
+  }
+
+  private TagElement copy(@Nullable SourceLocation location) {
+    var copy = new TagElement(data.tag, location);
     copy.data.style.mergeFrom(data.style);
     copy.data.attributes.putAll(data.attributes);
     copy.data.idReferences.putAll(data.idReferences);
@@ -95,10 +100,11 @@ public final class TagElement
     return this;
   }
 
-  /// Captures this host just like [#copy()]. Ordinary [#intoElement()] placement keeps this tag.
+  /// Capture a host for binding without replacing an explicit application placement.
   @Override
   public TagElement toTagElement() {
-    return copy();
+    var source = data.source;
+    return copy(source == null ? null : source.inContext(SourceProvenance.capture()));
   }
 
   // --- Attributes -------------------------------------------------------------------------------
@@ -319,6 +325,11 @@ public final class TagElement
 
   public TagElement ariaChecked(AriaChecked checked) {
     return set("aria-checked", Identifiers.fromConstant(checked.name()));
+  }
+
+  /// Marks the row or column header by which a table is sorted. Set on the active header only.
+  public TagElement ariaSort(AriaSort sort) {
+    return set("aria-sort", Identifiers.fromConstant(sort.name()));
   }
 
   public TagElement ariaSelected(boolean selected) {

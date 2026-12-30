@@ -19,7 +19,7 @@ public final class SourceProvenance {
 
   /// Compiler-facing: the capture bound to this turn, or [SourceCapture#NONE].
   public static SourceCapture current() {
-    return CAPTURE.orElse(SourceCapture.NONE);
+    return ImageCapture.enabled() ? ImageCapture.capture() : CAPTURE.orElse(SourceCapture.NONE);
   }
 
   /// Compiler-facing: the call site for an element built now, or `null` when tracking is off.

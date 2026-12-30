@@ -46,10 +46,14 @@ public sealed interface LinkedNode<M>
       Defaults defaults)
       implements LinkedNode<M> {
     public Tag {
-      attributes = Collections.unmodifiableMap(attributes);
-      unresolvedAttributes = Collections.unmodifiableSet(unresolvedAttributes);
+      attributes = attributes.isEmpty() ? Map.of() : Collections.unmodifiableMap(attributes);
+      unresolvedAttributes =
+          unresolvedAttributes.isEmpty()
+              ? Set.of()
+              : Collections.unmodifiableSet(unresolvedAttributes);
       children = Collections.unmodifiableList(children);
-      liveProperties = Collections.unmodifiableMap(liveProperties);
+      liveProperties =
+          liveProperties.isEmpty() ? Map.of() : Collections.unmodifiableMap(liveProperties);
     }
 
     /// Copies this tag with lowered control markup.

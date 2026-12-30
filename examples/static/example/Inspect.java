@@ -28,13 +28,13 @@ public class Inspect {
   }
 
   public static void main(String[] args) throws IOException {
-    var tree = SourceTracking.run(true, () -> PageTree.of(page()));
+    var compiler = Compiler.forPage();
+    var tree = SourceTracking.run(true, () -> compiler.explainTree(page()));
     System.out.print(tree.toText());
     var root = (PageTree.Tag) tree.body().getFirst();
     assert root.tag().equals("main");
     assert root.source() != null;
 
-    var compiler = Compiler.forPage();
     var report = compiler.explainStyles(Inspect::page).forProperty("font-weight").toText();
     System.out.print(report);
     assert report.contains("Inspect.java") && report.contains("700");

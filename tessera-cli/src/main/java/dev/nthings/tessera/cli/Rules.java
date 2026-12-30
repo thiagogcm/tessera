@@ -1,7 +1,9 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.diagnostic.EditorialRule;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 final class Rules {
   private static final Pattern CODE = Pattern.compile("^\\[([a-z0-9-]+)]");
@@ -9,12 +11,30 @@ final class Rules {
   private Rules() {}
 
   record Rule(String code, String when, String fix) {
+    @Nullable EditorialRule editorialRule() {
+      for (var rule : EditorialRule.values()) {
+        if (rule.code().equals(code)) {
+          return rule;
+        }
+      }
+      return null;
+    }
+
+    String warningHelp() {
+      var rule = editorialRule();
+      return rule == null
+          ? ""
+          : "\n\nA project can use `compiler.withWarning(origin, EditorialRule."
+              + rule.name()
+              + ")` for an imported content origin. Other sources stay strict.";
+    }
+
     String markdown() {
-      return "## " + code + "\n\n" + when + "\n\n" + fix + "\n\n";
+      return "## " + code + "\n\n" + when + "\n\n" + fix + warningHelp() + "\n\n";
     }
   }
 
-  record Advice(Rule rule, String link) {}
+  record Advice(Rule rule, String link, @Nullable EditorialRule editorialRule) {}
 
   static Reply lookup(String input) {
     var all = List.of(Catalog.read("rules.json", Rule[].class));
@@ -31,8 +51,16 @@ final class Rules {
       if (rule.code().equals(code)) {
         var link = Catalog.BUILD.link("docs/rules.md#" + code);
         return Reply.ok(
-                new Advice(rule, link),
-                "[" + code + "] " + rule.when() + "\n" + rule.fix() + "\n" + link)
+                new Advice(rule, link, rule.editorialRule()),
+                "["
+                    + code
+                    + "] "
+                    + rule.when()
+                    + "\n"
+                    + rule.fix()
+                    + rule.warningHelp()
+                    + "\n"
+                    + link)
             .then(Reply.command("examples", "show", "diagnose"));
       }
     }

@@ -332,7 +332,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
       while (annotation != null && annotation.getKey() < end) {
         painter.paint(element, annotation.getKey());
         // The caller may still hold the element, and a block may expand more than once.
-        var annotated = annotation.getValue().element().copy();
+        var annotated = annotation.getValue().element().toTagElement();
         painter.paint(annotated, annotation.getValue().end());
         element.child(annotated);
         annotation = pending.hasNext() ? pending.next() : null;

@@ -1,6 +1,8 @@
 package dev.nthings.tessera.css;
 
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.diagnostic.StyleRule.Declaration;
+import dev.nthings.tessera.internal.diagnostic.ImageCapture;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,16 +21,43 @@ final class StyleHistory {
     return ScopedValue.where(ACTIVE, new StyleHistory()).call(work::get);
   }
 
+  private static final class Image {
+    static final StyleHistory HISTORY = new StyleHistory();
+  }
+
   static @Nullable StyleHistory current() {
+    if (ImageCapture.enabled()) {
+      return Image.HISTORY;
+    }
     return ACTIVE.isBound() ? ACTIVE.get() : null;
   }
 
+  private record Writes(Map<String, Declaration> values) {}
+
+  private Map<String, Declaration> history(Declarations owner) {
+    if (!ImageCapture.enabled()) {
+      return writes.computeIfAbsent(owner, _ -> new HashMap<>());
+    }
+    var local = ImageCapture.local(owner);
+    var stored = local.tesseraMetadata();
+    if (stored == null) {
+      stored = new Writes(new HashMap<>());
+      local.tesseraMetadata(stored);
+    }
+    return ((Writes) stored).values();
+  }
+
   Declaration read(Declarations owner, String name, String value) {
-    var known = writes.get(owner);
+    var known = ImageCapture.enabled() ? history(owner) : writes.get(owner);
     var write = known == null ? null : known.get(name);
     return write != null && write.value().equals(value)
         ? write
         : new Declaration(name, value, null, List.of());
+  }
+
+  private static @Nullable SourceLocation writer() {
+    var source = SourceProvenance.capture();
+    return source == null ? null : source.declaration();
   }
 
   /// A merge carries the original write and any history it had at its source. Never attribute a
@@ -42,21 +71,21 @@ final class StyleHistory {
       List<CssProperty> covered,
       Map<CssProperty, String> values) {
     var prior = new ArrayList<Declaration>();
-    if (previous != null) {
+    if (!ImageCapture.enabled() && previous != null) {
       prior.add(read(owner, name, previous));
     }
-    var history = writes.computeIfAbsent(owner, _ -> new HashMap<>());
+    var history = history(owner);
     for (var property : covered) {
       var old = values.get(property);
       if (old != null) {
-        prior.add(read(owner, property.cssName(), old));
+        if (!ImageCapture.enabled()) {
+          prior.add(read(owner, property.cssName(), old));
+        }
         history.remove(property.cssName());
       }
     }
     var incoming =
-        from == null
-            ? new Declaration(name, value, SourceProvenance.capture(), List.of())
-            : read(from, name, value);
+        from == null ? new Declaration(name, value, writer(), List.of()) : read(from, name, value);
     if (prior.isEmpty()) {
       history.put(name, incoming);
     } else {

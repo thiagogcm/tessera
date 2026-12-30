@@ -97,7 +97,7 @@ public final class Field extends BuiltinScope<Field> {
   }
 
   FieldParts parts() {
-    var control = this.control.copy();
+    var control = this.control.toTagElement();
     var host =
         div()
             .child(

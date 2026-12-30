@@ -1,5 +1,6 @@
 package dev.nthings.tessera.showcase;
 
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.CssDuration;
@@ -25,7 +26,9 @@ public final class ShowcaseSite implements SiteProject {
         ViewTransition.forKey(OverviewPage.DOCS_HERO)
             .timing(CssDuration.ms(420), Easing.easeInOut())
             .incoming(Animation.of(Keyframes.FADE_IN, CssDuration.ms(280), Easing.easeOut()));
-    return Compiler.forSite().withDocumentStyles(hero);
+    return Compiler.forSite()
+        .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
+        .withDocumentStyles(hero);
   }
 
   /// Builds every page anew, so [SourceTracking] records the lines that built its elements.

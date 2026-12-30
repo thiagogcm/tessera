@@ -7,11 +7,15 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
+import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
@@ -20,6 +24,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -41,15 +46,25 @@ public final class Compiler {
   private final Theme theme;
   private final OutputMode outputMode;
   private final ScopeBlock documentStyles;
+  private final boolean sources;
+  private final WarningPolicy warnings;
 
   private static final Compiler FOR_PAGE =
-      new Compiler(Theme.defaults(), OutputMode.inline(), _ -> {});
+      new Compiler(Theme.defaults(), OutputMode.inline(), _ -> {}, false, WarningPolicy.STRICT);
   private static final Compiler FOR_SITE =
-      new Compiler(Theme.defaults(), OutputMode.external("/assets"), _ -> {});
+      new Compiler(
+          Theme.defaults(), OutputMode.external("/assets"), _ -> {}, false, WarningPolicy.STRICT);
 
   /// Throws [CompilationException] if `theme` fails WCAG AA text contrast.
-  private Compiler(Theme theme, OutputMode outputMode, ScopeBlock documentStyles) {
+  private Compiler(
+      Theme theme,
+      OutputMode outputMode,
+      ScopeBlock documentStyles,
+      boolean sources,
+      WarningPolicy warnings) {
     PageCompiler.requireContrast(theme);
+    this.sources = sources;
+    this.warnings = warnings;
     this.theme = Objects.requireNonNull(theme);
     this.outputMode = Objects.requireNonNull(outputMode);
     this.documentStyles = Objects.requireNonNull(documentStyles);
@@ -70,13 +85,13 @@ public final class Compiler {
   /// if `theme` fails WCAG AA text contrast.
   @CheckReturnValue
   public Compiler withTheme(Theme theme) {
-    return new Compiler(theme, outputMode, documentStyles);
+    return new Compiler(theme, outputMode, documentStyles, sources, warnings);
   }
 
   /// Returns a compiler with `outputMode` and this compiler's theme.
   @CheckReturnValue
   public Compiler withOutputMode(OutputMode outputMode) {
-    return new Compiler(theme, outputMode, documentStyles);
+    return new Compiler(theme, outputMode, documentStyles, sources, warnings);
   }
 
   /// Returns a compiler that adds the rules of `styles` to every document, for what no component
@@ -94,14 +109,38 @@ public final class Compiler {
   /// ```
   @CheckReturnValue
   public Compiler withDocumentStyles(ScopeBlock styles) {
-    return new Compiler(theme, outputMode, styles);
+    return new Compiler(theme, outputMode, styles, sources, warnings);
+  }
+
+  /// Include captured Java locations and allow instrumented Web Images in local output. Defaults to
+  /// false, even for documents authored under [SourceTracking]. Use [SourceTracking#run] around
+  /// authoring and compilation to collect the locations.
+  @CheckReturnValue
+  public Compiler withSources(boolean include) {
+    return sources == include
+        ? this
+        : new Compiler(theme, outputMode, documentStyles, include, warnings);
+  }
+
+  /// Reports this editorial rule as a warning for content marked by the same origin handle. Calls
+  /// accumulate. Every other source and every other rule stays strict. Successful results expose
+  /// the warnings. On failure they remain in [CompilationException#diagnostics()].
+  @CheckReturnValue
+  public Compiler withWarning(ContentOrigin origin, EditorialRule rule) {
+    return new Compiler(theme, outputMode, documentStyles, sources, warnings.with(origin, rule));
+  }
+
+  /// Lays out and validates one document using this compiler's editorial policy. Use
+  /// [SourceTracking] to include Java call sites in the result.
+  public PageTree explainTree(PageDocument document) {
+    return PageCompiler.tree(document, warnings);
   }
 
   /// Compiles `document` with this compiler's theme and output mode, throwing
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
   /// output has none) and apply the response headers to the page when serving it.
   public CompiledPage compile(PageDocument document) {
-    return PageCompiler.compile(document, theme, documentStyles, outputMode);
+    return PageCompiler.compile(document, theme, documentStyles, outputMode, sources, warnings);
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output
@@ -127,9 +166,11 @@ public final class Compiler {
                       .route(route)
                       .map(selected -> {
                         var styles = new StyleSheet();
-                        var site = compile(definition, styles, selected);
+                        var site = withSources(true).compile(definition, styles, selected);
                         return new SiteInspection(
-                            site, selected.documentUri().toString(), styles.report(theme));
+                            site,
+                            selected.documentUri().toString(),
+                            styles.report(theme, site.warnings(selected.path().value())));
                       });
                 }));
   }
@@ -137,7 +178,8 @@ public final class Compiler {
   private CompiledSite compile(SiteDefinition site, StyleSheet styles, @Nullable SiteRoute traced) {
     return switch (outputMode) {
       case OutputMode.External external ->
-          SiteCompiler.compile(site, theme, documentStyles, external, styles, traced);
+          SiteCompiler.compile(
+              site, theme, documentStyles, external, styles, traced, sources, warnings);
       case OutputMode.Inline() ->
           throw new IllegalStateException(
               "Inline output holds one standalone page: compile a site with"
@@ -162,9 +204,15 @@ public final class Compiler {
                           document,
                           null,
                           document.seo().canonicalUrl(),
-                          new BundlePublication(outputMode));
-                  page.styles().registerDocument(documentStyles, PageCompiler::requireContrast);
-                  return page.styles().report(theme);
+                          new BundlePublication(outputMode, true),
+                          warnings);
+                  var diagnostics = new ArrayList<>(page.warnings());
+                  page.styles()
+                      .registerDocument(
+                          documentStyles,
+                          nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+                  WarningPolicy.requireNoErrors(diagnostics);
+                  return page.styles().report(theme, page.warnings());
                 }));
   }
 }

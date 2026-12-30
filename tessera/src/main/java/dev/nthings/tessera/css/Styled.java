@@ -13,7 +13,7 @@ import java.util.function.Function;
 /// - Layout: `flex`, `inlineFlex`, `grid`, `block`, `inlineBlock`, `hidden`,
 ///   `flexRow`/`flexCol`/`flexWrap`, `items*`, `justify*`, `flexGrow`/`flexShrink`/`flexBasis`,
 ///   `gridColumns`/`gridRows`/`gridColumn`/`gridRow`/`colSpan`/`rowSpan`/`gridAutoFit`/
-///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`.
+///   `subgridRows`/`gridAreas`, `gap`/`rowGap`/`colGap`, [#tableLayout(TableLayout)].
 /// - Position and size: `relative`, `absolute`, `fixed`, `sticky`, `inset*`, `zIndex`,
 ///   `inlineSize`/`blockSize` and their `min`/`max` forms, `aspectRatio`, [#objectFit(ObjectFit)],
 ///   [#objectPosition], [#overflow(Overflow)] (and `overflowX`/`overflowY`),
@@ -23,7 +23,8 @@ import java.util.function.Function;
 ///   `borderInlineStart`, `borderInlineEnd`), `borderColor`, `rounded`, `shadow`, `outline`,
 ///   `focusRing`, `opacity`, `accentColor`, [#appearance(Appearance)], [#resize(Resize)].
 /// - Text: `textColor`, `fontSize`, `fontFamily`, `fontWeight`, `lineHeight`, `typography`,
-///   `textAlign`, [#textWrap(TextWrap)], `whiteSpace`, `underline`, `strikethrough`, `highlight`.
+///   `writingMode`, `textIndent`, `wordSpacing`, `textAlign`, [#textWrap(TextWrap)], `whiteSpace`,
+///   `underline`, `strikethrough`, `highlight`.
 /// - Effects: [#transition(Transition)] (including [Spring] transitions), [#animation(Animation)],
 ///   `transform`, `translate`, `backdropFilter`, [#cursor(Cursor)].
 /// - Conditions: [#on(Condition, StyleBlock)] for states, group states, media features and
@@ -96,11 +97,11 @@ public interface Styled<SELF extends Styled<SELF>>
   }
 
   /// Runs `styles` on declarations that apply only while `condition` holds: a [State] such as
-  /// [State#HOVER] (a nested `&:hover:not(:where(:disabled))` rule), a state of an enclosing
-  /// [Group] such as `row.state(State.HOVER)`, a [Media] feature such as [Media#MOTION_SAFE], or a
-  /// query of a [Container]. Calling again with an equal condition extends the same rules, except
-  /// for a container query with another one written in between. `styles` may call `on` again to
-  /// nest conditions.
+  /// [State#HOVER] (a nested `&:hover:not(:where(:disabled,[aria-disabled="true" i]))` rule), a
+  /// state of an enclosing [Group] such as `row.state(State.HOVER)`, a [Media] feature such as
+  /// [Media#MOTION_SAFE], or a query of a [Container]. Calling again with an equal condition
+  /// extends the same rules, except for a container query with another one written in between.
+  /// `styles` may call `on` again to nest conditions.
   ///
   /// Conditional rules nest in the rule of the style they are written on, after its plain
   /// declarations, in a fixed order whatever the call order: container queries, states in [State]

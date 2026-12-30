@@ -21,6 +21,84 @@ import org.junit.jupiter.params.provider.ValueSource;
 class KeyboardIT {
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
+  void enteringALinkNeverCombinesTheDestinationWithTheInitialDeclaration(String engine) {
+    var snapshot =
+        Compiler.forSite()
+            .inspectSite(
+                () ->
+                    SiteDefinition.of(
+                        SiteRoute.of(
+                            "/",
+                            PageDocument.of(
+                                "Orders", main(a("/sales/", "Sales"), section().text("Orders")))),
+                        SiteRoute.of(
+                            "/sales/", PageDocument.of("Sales", main(section().text("Sales"))))),
+                "/")
+            .orElseThrow();
+    var request =
+        new Measure(
+            "/",
+            "section",
+            Inspection.PROPERTY,
+            "inline-size",
+            List.of(390),
+            engine,
+            "rest",
+            "",
+            "a",
+            List.of("Enter"));
+    var reply = BrowserInspection.inspect(request, "/", snapshot.site(), snapshot.styles(), "web");
+    assertThat(reply.error().code()).isEqualTo("keyboard.navigation");
+    assertThat(reply.error().next())
+        .singleElement()
+        .satisfies(command -> {
+          assertThat(command)
+              .containsSequence("inspect", "/sales/")
+              .containsSequence("--target", "web")
+              .doesNotContain("--press", "--from");
+        });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
+  void aFragmentLinkKeepsTheSameDocumentAndRecordsTheDestination(String engine) {
+    var snapshot =
+        Compiler.forSite()
+            .inspectSite(
+                () ->
+                    SiteDefinition.of(
+                        SiteRoute.of(
+                            "/",
+                            PageDocument.of(
+                                "Orders",
+                                main(
+                                    a("#details", "Details"),
+                                    button("Order details")
+                                        .id(
+                                            dev.nthings.tessera.core.ElementRef.page(
+                                                "details")))))),
+                "/")
+            .orElseThrow();
+    var request =
+        new Measure(
+            "/",
+            "button",
+            Inspection.ACCESSIBILITY,
+            "",
+            List.of(390),
+            engine,
+            "rest",
+            "",
+            "a",
+            List.of("Enter"));
+    var reply = BrowserInspection.inspect(request, "/", snapshot.site(), snapshot.styles(), "");
+    var step = viewport(reply).getAsJsonArray("steps").get(1).getAsJsonObject();
+    assertThat(step.get("url").getAsString()).isEqualTo("/#details");
+    assertThat(name(step)).isEqualTo("Order details");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"chromium", "firefox"})
   void followsNativeTabOrderIntoADialogAndBackToTheOpener(String engine) {
     var snapshot =
         Compiler.forSite()
@@ -51,7 +129,7 @@ class KeyboardIT {
             "",
             "",
             List.of("Tab", "Enter", "Escape", "Tab", "Shift+Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
+    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
     var steps = viewport(reply).getAsJsonArray("steps");
     assertThat(steps.get(0).getAsJsonObject().get("focus").isJsonNull()).isTrue();
     assertThat(name(steps.get(1).getAsJsonObject())).isEqualTo("View checkout");
@@ -69,13 +147,12 @@ class KeyboardIT {
     var snapshot =
         Compiler.forSite()
             .inspectSite(
-                () ->
-                    SiteDefinition.of(
-                        SiteRoute.of(
-                            "/",
-                            PageDocument.of(
-                                "Latency",
-                                main(details(summary("View samples"), button("Inspect 00:37")))))),
+                () -> {
+                  var open = summary("View samples");
+                  var sample = button("Inspect 00:37");
+                  var page = PageDocument.of("Latency", main(details(open, sample)));
+                  return SiteDefinition.of(SiteRoute.of("/", page));
+                },
                 "/")
             .orElseThrow();
     var measure =
@@ -90,7 +167,7 @@ class KeyboardIT {
             "",
             "summary",
             List.of("Enter", "Tab"));
-    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles());
+    var reply = BrowserInspection.inspect(measure, "/", snapshot.site(), snapshot.styles(), "");
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())
@@ -117,6 +194,13 @@ class KeyboardIT {
                   .getAsBoolean())
           .isTrue();
       assertThat(name(steps.get(2).getAsJsonObject())).isEqualTo("Inspect 00:37");
+      var buttonOrigin = result.getAsJsonObject("report").getAsJsonObject("origin");
+      assertThat(buttonOrigin.getAsJsonObject("application").get("file").getAsString())
+          .isEqualTo("KeyboardIT.java");
+      assertThat(steps.get(2).getAsJsonObject().getAsJsonObject("accessibility").get("origin"))
+          .isEqualTo(buttonOrigin);
+      assertThat(steps.get(0).getAsJsonObject().getAsJsonObject("accessibility").get("origin"))
+          .isNotEqualTo(buttonOrigin);
       assertThat(
               result
                   .getAsJsonObject("report")

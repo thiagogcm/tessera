@@ -29,6 +29,8 @@ var route = SiteRoute.of("/guide", document);
 
 `parse(Path)` reads UTF-8 and uses the supplied path in diagnostics. For synchronized content, `parse("otlp4j/public-api.md", text)` gives an in-memory source a stable name. `parse(text)` uses `<markdown>`. Source names stay out of the generated HTML. See [Markdown diagnostics](diagnostics.md#trace-markdown-diagnostics).
 
+For an imported collection, use `Markdown.of().withOrigin(archive)` to associate a host-defined source with the parsed elements. The compiler can then [warn on skipped heading levels in that collection](diagnostics.md#warn-on-imported-content) while requiring a complete outline elsewhere.
+
 ## Read front matter
 
 Front matter is YAML between `---` lines at the top of the file.

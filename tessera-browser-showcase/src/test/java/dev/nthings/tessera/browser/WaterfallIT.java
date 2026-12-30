@@ -64,7 +64,7 @@ class WaterfallIT {
     assertThat(page.locator("[role=status]")).containsText("Outside the visible window");
     session.button("Zoom to span").click();
     assertThat(session.text("Showing 60–142 ms")).isVisible();
-    session.field("Start (ms)").press("ArrowRight");
+    session.field("Start").press("ArrowRight");
     assertThat(session.text("Showing 61–142 ms")).isVisible();
     page.setViewportSize(400, 800);
     assertThat(session.text("Showing 61–142 ms")).isVisible();
@@ -80,7 +80,7 @@ class WaterfallIT {
     assertThat(session.text("Showing 40–120 ms")).isVisible();
     ruler.press("ArrowRight");
     assertThat(session.text("Showing 48–128 ms")).isVisible();
-    assertThat(session.field("Start (ms)")).hasAttribute("aria-valuetext", "48 ms");
+    assertThat(session.field("Start")).hasAttribute("aria-valuetext", "48 ms");
     ruler.press("Home");
     assertThat(session.text("Showing 0–160 ms")).isVisible();
     String wheel =

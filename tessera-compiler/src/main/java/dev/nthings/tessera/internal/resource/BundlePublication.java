@@ -43,10 +43,17 @@ public final class BundlePublication {
   private final File bootstrap;
   private final Map<WasmBundle, Entry> entries = new ConcurrentHashMap<>();
 
-  public BundlePublication(OutputMode output) {
+  private final boolean sources;
+
+  public boolean sources() {
+    return sources;
+  }
+
+  public BundlePublication(OutputMode output, boolean sources) {
+    this.sources = sources;
     base =
         switch (output) {
-          case OutputMode.External(var externalBase) -> externalBase;
+          case OutputMode.External external -> external.assetBase();
           // Names the embedded resource; nothing is published there.
           case OutputMode.Inline() -> "";
         };
@@ -78,6 +85,10 @@ public final class BundlePublication {
   }
 
   private Entry publish(WasmBundle bundle) {
+    if (!sources && bundle.includesSources()) {
+      throw new IllegalArgumentException(
+          "Cannot publish a Web Image containing Java source locations. Rebuild the release image or use withSources(true) for local development.");
+    }
     var launcher = file(bundle.launcher(), bundle.launcherIntegrity(), ".js");
     var image = file(bundle.image(), bundle.imageIntegrity(), ".wasm");
     var attributes = new LinkedHashMap<String, String>();

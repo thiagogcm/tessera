@@ -6,6 +6,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.diagnostic.ContentOrigin;
+import dev.nthings.tessera.diagnostic.EditorialRule;
+import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteProject;
+import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +36,65 @@ class DiscoveryIT {
     assertThat(fix.getAsJsonObject("rule").get("fix").getAsString())
         .contains(".dimensions(width, height)");
     assertThat(example("wrong part owner").get("name").getAsString()).isEqualTo("tabs");
+  }
+
+  public static final class Handbook implements SiteProject {
+    private static final ContentOrigin MANUAL = ContentOrigin.named("Imported manual");
+
+    @Override
+    public Compiler compiler() {
+      return Compiler.forSite().withWarning(MANUAL, EditorialRule.HEADING_LEVEL_SKIP);
+    }
+
+    @Override
+    public SiteDefinition definition() {
+      var input = Path.of("guide.txt");
+      try {
+        var lines = Files.readAllLines(input);
+        var content =
+            MANUAL.at(
+                input.toString(), 2, 1, () -> Elements.h3(Elements.a(lines.get(1), "Install")));
+        var page = PageDocument.of("Guide", Elements.main(Elements.h1(lines.getFirst()), content));
+        return SiteDefinition.of(SiteRoute.of("/", page));
+      } catch (IOException failure) {
+        throw new java.io.UncheckedIOException(failure);
+      }
+    }
+  }
+
+  @Test
+  void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
+    Files.writeString(directory.resolve("pom.xml"), "<project/>");
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + Handbook.class.getName());
+    var target = Files.createDirectories(directory.resolve("target"));
+    Files.createDirectories(target.resolve("classes"));
+    var packaged = Path.of("target/tessera/examples").toAbsolutePath();
+    Files.writeString(
+        target.resolve("tessera-runtime.path"),
+        String.join(
+            java.io.File.pathSeparator,
+            Path.of("target/test-classes").toAbsolutePath().toString(),
+            packaged.resolve("common") + "/*",
+            packaged.resolve("static") + "/*"));
+    var file = directory.resolve("guide.txt");
+    Files.writeString(file, "Guide\nhttps://example.org/install");
+    var reply = run(0, "build", "--reuse");
+    var warning = reply.getAsJsonArray("diagnostics").get(0).getAsJsonObject();
+    assertThat(warning.get("severity").getAsString()).isEqualTo("WARNING");
+    var source = warning.getAsJsonObject("location").getAsJsonObject("source");
+    assertThat(source.get("file").getAsString()).isEqualTo("guide.txt");
+    assertThat(source.get("line").getAsInt()).isEqualTo(2);
+    var advice = run(0, "diagnose", warning.get("rule").getAsString()).getAsJsonObject("data");
+    assertThat(advice.get("editorialRule").getAsString()).isEqualTo("HEADING_LEVEL_SKIP");
+
+    Files.writeString(file, "Updated guide\n/missing");
+    var rejected = run(4, "build", "--reuse");
+    assertThat(rejected.getAsJsonArray("diagnostics").asList())
+        .extracting(item -> item.getAsJsonObject().get("severity").getAsString())
+        .containsExactly("WARNING", "ERROR");
+    assertThat(Files.readString(target.resolve("site/index.html")))
+        .contains("https://example.org/install")
+        .doesNotContain("/missing", "guide.txt");
   }
 
   @Test
@@ -135,6 +202,19 @@ class DiscoveryIT {
     assertThat(plot.getAsJsonArray("items").get(0).getAsString())
         .contains("SeriesPlot(", "int width", "int height");
     assertThat(example("TimeHeatmap.pick").get("name").getAsString()).isEqualTo("monitor");
+  }
+
+  @Test
+  void memberSearchLeadsToCodeUsingThatOperation() throws Exception {
+    assertThat(example("TimeSeries.align").get("java").getAsString()).contains(".align(");
+    assertThat(example("TimeControls.panBuckets").get("java").getAsString())
+        .contains(".panBuckets(");
+    var inspect = run(0, "api", "inspect keyboard focus");
+    var command = inspect.getAsJsonArray("next").get(0).getAsJsonArray();
+    var args = command.asList().stream().map(JsonElement::getAsString).toList();
+    assertThat(args).containsSequence("--press", "Tab");
+    assertThat(invoke(3, args).getAsJsonObject("error").get("code").getAsString())
+        .isEqualTo("project.missing");
   }
 
   @Test

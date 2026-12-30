@@ -2,7 +2,6 @@ package example;
 
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.input;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
@@ -10,12 +9,10 @@ import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
-import dev.nthings.tessera.browser.TimeBrush;
+import dev.nthings.tessera.browser.SeriesOverview;
 import dev.nthings.tessera.browser.TimeCursor;
-import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.Distribution;
@@ -28,7 +25,6 @@ import dev.nthings.tessera.visualization.SeriesMetric;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.SeriesView;
 import dev.nthings.tessera.visualization.TimeHeatmap;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
 import java.util.Optional;
@@ -42,11 +38,10 @@ public class Monitor {
       new SeriesMetric<>(
           data -> data.percentile(95).orElseThrow(), n -> (int) n + " ms");
 
-  private final RollingSeries<Distribution> history = new RollingSeries<>(60, Distribution::merge);
+  private final RollingSeries<Distribution> history = new RollingSeries<>(60, 1, Distribution::merge);
   private final LiveSeries<Distribution> live;
   private final SeriesView<Distribution> view;
-  private final TimeBrush brush;
-  private SeriesChart<Distribution> overview;
+  private final SeriesOverview<Distribution> overview;
   private SeriesChart<Distribution> detail;
   private IntoElement distribution;
   private Optional<Sample<Distribution>> pinned = Optional.empty();
@@ -58,13 +53,11 @@ public class Monitor {
   }
 
   public Monitor(LongSupplier second) {
-    live = new LiveSeries<>(1, () -> history.snapshot(second.getAsLong()));
+    live = new LiveSeries<>(() -> history.snapshot(second.getAsLong()));
     view = live.view();
     cursor = live.cursor();
-    brush = TimeBrush.svg(WIDTH, (_, point) -> {
-      var current = view.viewport();
-      view.navigate(current.centered(current.domain().timeAt(point.x() / WIDTH), 14));
-    });
+    overview = new SeriesOverview<>(view, 15, GREEN, n -> n + " s",
+        data -> chart(data, "Select a range", 64));
   }
 
   // Send batches of observed requests to the UI thread. Missing reports stay gaps.
@@ -76,7 +69,7 @@ public class Monitor {
     return s.time() + " s · " + P95.reading(s.value());
   }
 
-  private static SeriesChart<Distribution> chart(TimeSeries<Distribution> data, String title, int height) {
+  private static SeriesChart<Distribution> chart(RegularSeries<Distribution> data, String title, int height) {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), WIDTH, height);
     return plot.chart(title, CssColor.srgb(0xd8e5eb),
         plot.window().ticks(2, t -> t + " s"),
@@ -108,20 +101,19 @@ public class Monitor {
 
   private LiveContent render(BrowserRoot root) {
     var data = view.visible().series();
-    var full = view.overview().series();
-    if (overview == null || overview.plot().series() != full) {
-      overview = chart(full, "Select a range", 64);
-    }
     if (detail == null || detail.plot().series() != data) {
-      detail = chart(data, "95th percentile per second", 140);
+      detail = chart(view.visible(), "95th percentile per second", 140);
       distribution = distribution(heatmap(view.visible()));
     }
     var chart = detail;
     var active = cursor.current(data);
+    var range = overview.controls(root);
     var panel = LiveElement.of(div())
-        .child(brush.overview(root, overview, view, GREEN))
-        .child(TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), view, n -> n + " s"))
-        .child(TimeSlider.END.bind(input(InputType.RANGE).ariaLabel("End"), view, n -> n + " s"))
+        .child(overview)
+        .child(range.endpoints("Start", "End"))
+        .child(range.preset(button("15 seconds"), 15))
+        .child(range.panBuckets(button("Earlier"), -5))
+        .child(range.panBuckets(button("Later"), 5))
         .child(chart.legend(active))
         .child(Live.compose(at -> chart.layout(active,
             cursor.link(root, at, data, this::pin)
@@ -151,7 +143,7 @@ public class Monitor {
           cursor.seek(latest.time());
           root.services().focus(surface);
         }))));
-    return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), brush::dragging));
+    return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), overview::dragging));
   }
 
   public BrowserRoot mount(String host) {

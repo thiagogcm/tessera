@@ -79,7 +79,7 @@ class MarkdownTest {
               tracking,
               () -> render(MARKDOWN.parse("/private/guide.md", "[Guide](/guide)").body()));
       assertThat(dom.html()).doesNotContain("/private/guide.md");
-      assertThat(first(dom, "a").hasAttr("data-src")).isFalse();
+      assertThat(first(dom, "a").hasAttr("data-tessera-origin")).isFalse();
     }
   }
 
@@ -427,10 +427,10 @@ class MarkdownTest {
 
       assertThat(dom.select("main a[role=doc-noteref]").eachText())
           .containsExactly("[1]", "[2]", "[1]");
-      assertThat(dom.select("[role=doc-footnote]")).hasSize(2);
-      assertThat(dom.select("[role=doc-footnote]").eachText())
+      assertThat(dom.select("[role=doc-footnote]")).isEmpty();
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li").eachText())
           .containsExactly("The note. ↩ ↩", "inline note ↩");
-      assertThat(dom.select("[role=doc-footnote] p")).isEmpty();
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li p")).isEmpty();
     }
 
     @Test
@@ -445,8 +445,8 @@ class MarkdownTest {
 
       var dom = render(markdown, "One[^a].\n\n[^a]: Press <kbd>K</kbd> [now](/x).\n\n    More.\n");
 
-      assertThat(dom.select("[role=doc-footnote] > p")).hasSize(2);
-      assertThat(first(dom, "[role=doc-footnote] kbd").text()).isEqualTo("K");
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li > p")).hasSize(2);
+      assertThat(first(dom, "section[role=doc-endnotes] > ol > li kbd").text()).isEqualTo("K");
       assertThat(urls).containsExactly("/x");
     }
 
@@ -455,8 +455,8 @@ class MarkdownTest {
     void linksNotesToEachOther() {
       var dom = render("> See[^a].\n>\n> [^a]: First[^b].\n\n[^b]: Second[^a].\n");
 
-      assertThat(dom.select("[role=doc-footnote]")).hasSize(2);
-      assertThat(dom.select("[role=doc-footnote] a[role=doc-noteref]").eachText())
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li")).hasSize(2);
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li a[role=doc-noteref]").eachText())
           .containsExactly("[2]", "[1]");
       for (var reference : dom.select("a[role=doc-noteref]")) {
         assertThat(dom.getElementById(reference.attr("href").substring(1))).isNotNull();
@@ -472,7 +472,7 @@ class MarkdownTest {
                   MARKDOWN.parse("One[^1].\n\n[^1]: First.").body(),
                   MARKDOWN.parse("Two[^1].\n\n[^1]: Second.").body()));
 
-      assertThat(dom.select("[role=doc-footnote]").eachText())
+      assertThat(dom.select("section[role=doc-endnotes] > ol > li").eachText())
           .containsExactly("First. ↩", "Second. ↩");
     }
 

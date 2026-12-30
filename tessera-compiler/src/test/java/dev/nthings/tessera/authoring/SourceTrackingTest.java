@@ -14,9 +14,9 @@ import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.ViewContext;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.SourceTracking;
@@ -25,7 +25,13 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.RenderedPage;
+import dev.nthings.tessera.visualization.LinearScale;
+import dev.nthings.tessera.visualization.SeriesPlot;
+import dev.nthings.tessera.visualization.TimeSeries;
+import dev.nthings.tessera.visualization.TimeWindow;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -39,8 +45,8 @@ class SourceTrackingTest {
     return new Throwable().getStackTrace()[1].getLineNumber();
   }
 
-  private static SourceLocation sourceAt(int line) {
-    return SourceLocation.tracked(THIS_FILE, line);
+  private static String sourceAt(int line) {
+    return THIS_FILE + ":" + line;
   }
 
   static final class Panel implements Component {
@@ -56,13 +62,6 @@ class SourceTrackingTest {
       elementLine = here() + 1;
       return div().child(p().text(text));
     }
-  }
-
-  /// Every emitted source points into this test, never into the compiler or the library.
-  private static void assertSourcesPointHere(RenderedPage page) {
-    assertThat(page.elements("[data-src]"))
-        .isNotEmpty()
-        .allSatisfy(element -> assertThat(element.attr("data-src")).startsWith(THIS_FILE + ":"));
   }
 
   @Test
@@ -147,40 +146,121 @@ class SourceTrackingTest {
             CompilationException.class,
             () -> Compiler.forPage().compile(PageDocument.of("Bad", main(button()))));
 
-    assertThat(page.elements("[data-src]")).isEmpty();
+    assertThat(page.html()).doesNotContain(THIS_FILE);
     assertThat(failure.diagnostics().getFirst().location().source()).isNull();
   }
 
   @Test
-  @DisplayName("an element records the line that built it and emits it as data-src")
-  void elementCarriesItsCallSite() {
-    var built = SourceTracking.run(true, () -> div().text("hello"));
-    var line = here() - 1;
+  void aCapturedDocumentKeepsApplicationDataAndOnlyExportsLocationsOnRequest() {
+    var page =
+        SourceTracking.run(
+            true,
+            () ->
+                PageDocument.of(
+                    "Gallery", main(div("Photo").attr("data-src", "/assets/orders.webp"))));
+    var compiler = Compiler.forPage();
+    var preview = RenderedPage.of(compiler.withSources(true).compile(page));
+    var release = RenderedPage.of(compiler.compile(page));
+    assertThat(preview.element("div")).hasAttribute("data-src", "/assets/orders.webp");
+    assertThat(preview.html()).contains(THIS_FILE);
+    assertThat(release.element("div")).hasAttribute("data-src", "/assets/orders.webp");
+    assertThat(release.html()).doesNotContain(THIS_FILE);
+  }
 
-    var page = RenderedPage.renderMain(built);
-
-    assertThat(page.element("div")).hasAttribute("data-src", sourceAt(line).toString());
-    assertSourcesPointHere(page);
+  private static Stream<PageTree.Tag> tags(PageTree.Node node) {
+    return node instanceof PageTree.Tag tag
+        ? Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SourceTrackingTest::tags))
+        : Stream.empty();
   }
 
   @Test
-  @DisplayName("a user component's elements point into the component's own code")
-  void userComponentKeepsSource() {
-    var panel = new Panel("hi");
-    var page = SourceTracking.run(true, () -> RenderedPage.render(main().child(panel)));
-
-    assertThat(page.element("p")).hasAttribute("data-src", sourceAt(panel.elementLine).toString());
-    assertSourcesPointHere(page);
+  void cardsCopiedFromTheSamePresetKeepTheirLastApplicationPlacement() {
+    SourceTracking.run(
+        true,
+        () -> {
+          var template = div();
+          var highlighted = template.copy().textColor(CssColor.currentColor());
+          var first = highlighted.copy().text("Orders");
+          var second = highlighted.copy().text("Revenue");
+          var tree =
+              Compiler.forPage()
+                  .explainTree(
+                      PageDocument.of(
+                          "Cards",
+                          DocumentElement.of(main())
+                              .child(DocumentElement.of(first))
+                              .child(DocumentElement.of(second))));
+          var cards =
+              tree.body().stream()
+                  .flatMap(SourceTrackingTest::tags)
+                  .filter(tag -> tag.tag().equals("div"))
+                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .toList();
+          assertThat(cards).hasSize(2);
+          assertThat(cards.getFirst().application()).isEqualTo(cards.getLast().application());
+          assertThat(cards.getFirst().placement().line())
+              .isLessThan(cards.getLast().placement().line());
+          return tree;
+        });
   }
 
   @Test
-  @DisplayName("a library component's elements point at the line that placed the component")
+  void reusedChartsKeepTheirDefinitionAndEachPlacement() {
+    SourceTracking.run(
+        true,
+        () -> {
+          var series = new TimeSeries<Integer>(new TimeWindow(0, 10), List.of()).regular(1);
+          var scale = new LinearScale(0, 10);
+          var plot = new SeriesPlot<>(series, scale, 300, 90);
+          int dimensions = here() - 1;
+          var other = new SeriesPlot<>(series, scale, 300, 90);
+          var grid = CssColor.currentColor();
+          var traffic = plot.chart("Traffic", grid, List.of(), List.of());
+          int definition = here() - 1;
+          var first = traffic.layout();
+          int top = here() - 1;
+          var second = traffic.layout();
+          int bottom = here() - 1;
+          var chart = other.chart("Latency", grid, List.of(), List.of());
+          var tree =
+              Compiler.forPage()
+                  .explainTree(PageDocument.of("Dashboard", main(first, chart.layout(), second)));
+          var origins =
+              tree.body().stream()
+                  .flatMap(SourceTrackingTest::tags)
+                  .filter(tag -> tag.tag().equals("svg"))
+                  .map(tag -> Objects.requireNonNull(Objects.requireNonNull(tag.source()).origin()))
+                  .toList();
+          assertThat(origins).hasSize(3);
+          var copies = List.of(origins.getFirst(), origins.getLast());
+          assertThat(copies)
+              .extracting(origin -> origin.placement().line())
+              .containsExactly(top, bottom);
+          assertThat(copies)
+              .allSatisfy(origin -> {
+                assertThat(origin.application().line()).isEqualTo(definition);
+                assertThat(origin.dimensions().line()).isEqualTo(dimensions);
+                assertThat(origin.renderer().file()).isEqualTo("PlotFrame.java");
+              });
+          assertThat(origins.get(1).dimensions()).isNotEqualTo(origins.getFirst().dimensions());
+          return tree;
+        });
+  }
+
+  @Test
   void libraryComponentKeepsPlacement() {
-    var page = SourceTracking.run(true, () -> RenderedPage.render(main().child(Button.of("Save"))));
-    var line = here() - 1;
-
-    assertThat(page.element("button")).hasAttribute("data-src", sourceAt(line).toString());
-    assertSourcesPointHere(page);
+    var tree =
+        SourceTracking.run(
+            true,
+            () -> Compiler.forPage().explainTree(PageDocument.of("Edit", main(Button.of("Save")))));
+    var source =
+        tree.body().stream()
+            .flatMap(SourceTrackingTest::tags)
+            .filter(tag -> tag.tag().equals("button"))
+            .findFirst()
+            .orElseThrow()
+            .source();
+    assertThat(Objects.requireNonNull(source).file()).isEqualTo(THIS_FILE);
   }
 
   @Test
@@ -192,7 +272,7 @@ class SourceTrackingTest {
     var failure =
         catchThrowableOfType(CompilationException.class, () -> Compiler.forPage().compile(page));
 
-    assertThat(failure.diagnostics().getFirst().location().source()).isEqualTo(sourceAt(line));
+    assertThat(failure.diagnostics().getFirst().location().source()).hasToString(sourceAt(line));
   }
 
   @Test
@@ -205,6 +285,7 @@ class SourceTrackingTest {
             true,
             () ->
                 Compiler.forSite()
+                    .withSources(true)
                     .compile(
                         SiteDefinition.of(
                             SiteRoute.of("/", PageDocument.of("Home", main(first))),
@@ -212,12 +293,9 @@ class SourceTrackingTest {
 
     var home = RenderedPage.of(compiled, "/");
     var other = RenderedPage.of(compiled, "/b");
-    assertThat(home.element("p")).hasAttribute("data-src", sourceAt(first.elementLine).toString());
-    assertThat(other.element("p"))
-        .hasAttribute("data-src", sourceAt(second.elementLine).toString());
-    assertThat(home.elements("head [data-src]")).isEmpty();
-    assertSourcesPointHere(home);
-    assertSourcesPointHere(other);
+    assertThat(home.element("p").outerHtml()).contains(sourceAt(first.elementLine));
+    assertThat(other.element("p").outerHtml()).contains(sourceAt(second.elementLine));
+    assertThat(home.element("head").outerHtml()).doesNotContain(THIS_FILE);
   }
 
   @Test
@@ -229,9 +307,10 @@ class SourceTrackingTest {
         SourceTracking.run(
             true,
             () ->
-                PageTree.of(
-                    PageDocument.of(
-                        "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
+                Compiler.forPage()
+                    .explainTree(
+                        PageDocument.of(
+                            "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
 
     var body = (PageTree.Tag) tree.body().getFirst();
     assertThat(body.tag()).isEqualTo("main");
@@ -243,7 +322,7 @@ class SourceTrackingTest {
             tag -> {
               assertThat(tag.tag()).isEqualTo("p");
               assertThat(tag.componentPath()).containsExactly("Panel");
-              assertThat(tag.source()).isEqualTo(sourceAt(panel.elementLine));
+              assertThat(tag.source()).hasToString(sourceAt(panel.elementLine));
               assertThat(tag.children()).containsExactly(new PageTree.Text("hi"));
             });
     assertThat(body.children().get(1)).isEqualTo(new PageTree.Raw(svg.length()));

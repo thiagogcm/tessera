@@ -83,7 +83,47 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
 
   /// A unitless line height from a number or number token.
   default SELF lineHeight(CssNumber multiple) {
-    return put(this, CssProperty.LINE_HEIGHT, multiple);
+    return lineHeightValue(multiple.toCss());
+  }
+
+  /// A length or percentage. Descendants inherit the computed length, even if their font size
+  /// changes. Use [#lineHeight(double)] for a multiple of each descendant's own font size.
+  default SELF lineHeight(CssLength height) {
+    return lineHeightValue(textLength(height));
+  }
+
+  private SELF lineHeightValue(String value) {
+    if (value.startsWith("-")) {
+      throw new IllegalArgumentException("Line height must be nonnegative: " + value);
+    }
+    return put(this, CssProperty.LINE_HEIGHT, value);
+  }
+
+  /// Indents the first line from the inline start edge. A negative indent outdents it.
+  default SELF textIndent(CssLength indent) {
+    return put(this, CssProperty.TEXT_INDENT, textLength(indent));
+  }
+
+  /// Additional space between words. A negative length tightens spacing.
+  default SELF wordSpacing(CssLength spacing) {
+    var value = textLength(spacing);
+    if (value.contains("%")) {
+      throw new IllegalArgumentException("Word spacing needs a length: " + value);
+    }
+    return put(this, CssProperty.WORD_SPACING, value);
+  }
+
+  private static String textLength(CssLength length) {
+    var value = length.toCss();
+    if (value.equals("auto") || value.contains("anchor(")) {
+      throw new IllegalArgumentException("Expected a text length: " + value);
+    }
+    return value;
+  }
+
+  /// Sets the writing mode. Logical sizes and spacing follow its inline and block axes.
+  default SELF writingMode(WritingMode mode) {
+    return put(this, CssProperty.WRITING_MODE, mode);
   }
 
   /// `text-align`.
@@ -138,9 +178,9 @@ interface TextStyled<SELF extends TextStyled<SELF>> extends StyleTarget<SELF> {
             .put(CssProperty.BORDER_RADIUS, Tokens.RADIUS_SM));
   }
 
-  /// A solid underline in the accent token, as `underline(UnderlineStyle.SOLID, <accent>)`.
+  /// A solid underline that follows the element's text color as it changes.
   default SELF underline() {
-    return underline(UnderlineStyle.SOLID, Tokens.ACCENT_PRIMARY);
+    return underline(UnderlineStyle.SOLID, CssColor.currentColor());
   }
 
   /// Underlines in `color` with `lineStyle`, `0.1em` thick, offset `0.18em` from the baseline, with

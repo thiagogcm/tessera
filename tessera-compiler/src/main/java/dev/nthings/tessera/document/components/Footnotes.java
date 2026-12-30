@@ -133,9 +133,11 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
 
     @Override
     public DocumentElement expand(DocumentContext context) {
-      return DocumentElement.of(Elements.aside().role(Role.DOC_ENDNOTES).ariaLabel(title))
+      var heading = ElementRef.scoped("heading");
+      return DocumentElement.of(Elements.section().role(Role.DOC_ENDNOTES).ariaLabelledBy(heading))
           .children(
               Elements.h2()
+                  .id(heading)
                   .fontSize(Tokens.FONT_SIZE_MD)
                   .textColor(Tokens.TEXT_PRIMARY)
                   .py(Tokens.SPACE_2)
@@ -156,10 +158,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     /// The backlinks are resolved after the note bodies, which may refer to other notes.
     private static DocumentContent note(Entry entry) {
       return DocumentElement.of(
-              Elements.li()
-                  .id(entry.note())
-                  .role(Role.DOC_FOOTNOTE)
-                  .scrollMarginBlockStart(CssLength.rem(7)))
+              Elements.li().id(entry.note()).scrollMarginBlockStart(CssLength.rem(7)))
           .child(entry.body())
           .child(Documents.late(_ -> backlinks(entry)));
     }

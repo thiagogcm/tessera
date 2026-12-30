@@ -173,7 +173,7 @@ public final class Button extends BuiltinComponent
   /// [TagHost]. Later setters do not change the returned element.
   @Override
   public TagElement toTagElement() {
-    var element = button.copy();
+    var element = button.toTagElement();
     if (iconContent != null) {
       element.child(
           span()

@@ -11,12 +11,11 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveSeries;
-import dev.nthings.tessera.browser.TimeBrush;
+import dev.nthings.tessera.browser.SeriesOverview;
+import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.browser.TimeCursor;
-import dev.nthings.tessera.browser.TimeSlider;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
@@ -29,9 +28,8 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.visualization.PlotFrame;
-import dev.nthings.tessera.visualization.SeriesChart;
+import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Aligned;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
 import java.time.Duration;
@@ -42,20 +40,12 @@ import org.jspecify.annotations.Nullable;
 
 /// A live minute, two synchronized plots and an inspector that survives the rolling horizon.
 final class ServiceDemo {
-  private final LiveSeries<Report> live = new LiveSeries<>(1, new ServiceFeed()::read);
+  private final LiveSeries<Report> live = new LiveSeries<>(new ServiceFeed()::read);
   private final SeriesView<Report> view = live.view();
   private final TimeCursor cursor = live.cursor();
   private final ServiceFilters filters = new ServiceFilters(view, cursor);
-  private final TimeBrush brush =
-      TimeBrush.svg(
-          WIDTH,
-          (_, point) -> {
-            var current = view.viewport();
-            long at = current.domain().timeAt(point.x() / WIDTH);
-            long duration =
-                current.window().equals(current.domain()) ? 14 : current.window().duration();
-            view.navigate(current.centered(at, duration));
-          });
+  private final SeriesOverview<Report> overview =
+      new SeriesOverview<>(view, 15, MINT, ServiceFeed::clock, ServiceChart::overview);
   private final ElementRef panel = ElementRef.scoped("charts");
   private final ElementRef latency = ElementRef.scoped("latency");
   private final ElementRef requests = ElementRef.scoped("requests");
@@ -63,7 +53,6 @@ final class ServiceDemo {
   private final ServiceInspector inspector = new ServiceInspector(view, filters, cursor);
   private final ServiceSamples samples = new ServiceSamples();
   private @Nullable ServiceChart prepared;
-  private @Nullable SeriesChart<Report> overview;
 
   static BrowserRoot mount(String host) {
     return BrowserRoot.mount(host, new ServiceDemo()::render);
@@ -73,14 +62,14 @@ final class ServiceDemo {
     var demo = new ServiceDemo();
     var data = demo.view.visible().series();
     var latest = data.latest();
-    var chart = new ServiceChart(data, Optional.empty());
+    var chart = new ServiceChart(demo.view.visible(), Optional.empty());
     var spike = data.slice(ServiceFeed.spike(0));
     var prior = demo.view.overview().previous(spike.window()).orElseThrow().source();
     var selected = ServicePeriod.of(spike);
     return demo.panel()
         .child(demo.title("Recorded minute"))
         .child(chart.totals)
-        .child(ServiceFilters.summary(data))
+        .child(ServiceFilters.summary(demo.view.visible()))
         .child(chart.timeline.key())
         .child(readout(latest.orElseThrow()))
         .child(
@@ -102,8 +91,8 @@ final class ServiceDemo {
                 .child(chart.samples(Optional.empty(), sample -> text(clock(sample.time())))));
   }
 
-  private ServiceChart chart(TimeSeries<Report> data) {
-    if (prepared == null || prepared.series() != data) {
+  private ServiceChart chart(RegularSeries<Report> data) {
+    if (prepared == null || prepared.series() != data.series()) {
       prepared = new ServiceChart(data, filters.previous());
     }
     return prepared;
@@ -111,6 +100,7 @@ final class ServiceDemo {
 
   private LiveContent render(LiveContext context) {
     var root = context.root();
+    var time = overview.controls(root);
     var data = filters.visible();
     var chart = chart(data);
     var active = cursor.current(chart.readings);
@@ -149,8 +139,8 @@ final class ServiceDemo {
                                   this::toggle));
                   return fragment(
                       header,
-                      navigation(action),
-                      range(root, at),
+                      navigation(time, at, action),
+                      range(time, at),
                       filters.controls(at, action),
                       chart.totals,
                       chart.comparison,
@@ -212,13 +202,13 @@ final class ServiceDemo {
                                       root,
                                       linkButton(text(checkout.id()))
                                           .ariaLabel("Open checkout " + checkout.id()),
-                                      data.at(checkout.second()).orElseThrow(),
+                                      data.series().at(checkout.second()).orElseThrow(),
                                       null,
                                       checkout.id()))),
                       at.place(samples.render(root, chart, view, cursor, inspector)),
                       at.place(inspector.dialog(root, panel)));
                 }));
-    return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), brush::dragging));
+    return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
   static TagElement linkButton(IntoElement content) {
@@ -235,34 +225,16 @@ final class ServiceDemo {
         .on(State.FOCUS_VISIBLE, s -> s.outline(Border.solid(px(2), INK)));
   }
 
-  private IntoElement range(BrowserRoot root, Placer<LiveContent> at) {
-    var data = view.overview().series();
-    if (overview == null || overview.plot().series() != data) {
-      overview = ServiceChart.overview(data);
-    }
+  private IntoElement range(TimeControls time, Placer<LiveContent> at) {
     return div(
-            div(at.place(brush.overview(root, overview, view, MINT)))
-                .fontSize(px(11))
-                .textColor(DIM),
-            row()
-                .child(endpoint(at, "Start", TimeSlider.START))
-                .child(endpoint(at, "End", TimeSlider.END)),
+            div(at.place(overview)).fontSize(px(11)).textColor(DIM),
+            div(at.place(time.endpoints("Start", "End"))).accentColor(MINT).fontSize(px(14)),
             small(
                     "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
                 .textColor(DIM))
         .grid()
         .gap(px(8))
         .minInlineSize(zero());
-  }
-
-  private TagElement endpoint(Placer<LiveContent> at, String name, TimeSlider end) {
-    var slider = end.bind(input(InputType.RANGE).accentColor(MINT), view, ServiceFeed::clock);
-    return dev.nthings.tessera.core.Elements.label(name)
-        .child(at.place(slider))
-        .flex()
-        .itemsCenter()
-        .gap(px(8))
-        .fontSize(px(14));
   }
 
   private IntoElement detail(
@@ -339,28 +311,28 @@ final class ServiceDemo {
                 .child(ServiceChart.label(clock(view.viewport().domain().end()))));
   }
 
-  private TagElement navigation(BiFunction<TagElement, Runnable, IntoElement> action) {
-    var viewport = view.viewport();
-    var window = viewport.window();
+  private TagElement navigation(
+      TimeControls time,
+      Placer<LiveContent> at,
+      BiFunction<TagElement, Runnable, IntoElement> action) {
     var zoom = row();
     for (int n : new int[] {60, 30, 15}) {
-      boolean selected = window.duration() == n - 1;
-      var button = control(n + " s", selected).ariaPressed(selected);
+      var button =
+          control(n + " s", false)
+              .on(State.PRESSED, s -> s.bg(MINT).textColor(BASE).border(Border.hairline(MINT)));
       zoom.child(
-          action.apply(
-              button,
-              () -> {
-                var current = view.viewport();
-                long center =
-                    filters
-                        .pinned()
-                        .map(Sample::time)
-                        .filter(current.domain()::contains)
-                        .orElse(current.window().timeAt(.5));
-                view.navigate(current.centered(center, n - 1L));
-              }));
+          at.place(
+              time.preset(
+                  button,
+                  n,
+                  current ->
+                      filters
+                          .pinned()
+                          .map(Sample::time)
+                          .filter(current.domain()::contains)
+                          .orElse(current.window().timeAt(.5)))));
     }
-    var spike = ServiceTimeline.comparableSpike(viewport.domain());
+    var spike = ServiceTimeline.comparableSpike(view.viewport().domain());
     zoom.child(
         action.apply(
             control(spike.isPresent() ? "Compare spike" : "Compare latest 15 s", false),
@@ -370,17 +342,15 @@ final class ServiceDemo {
                 var range = spike.orElseThrow();
                 view.navigate(current.brush(range.start(), range.end()));
               } else {
-                view.navigate(current.centered(current.domain().end(), 14));
+                view.navigate(current.centeredBuckets(current.domain().end(), 15));
               }
             }));
     var pan = row();
     for (int direction : new int[] {-1, 1}) {
-      var next = viewport.pan(direction * 5L);
-      var button = control(direction < 0 ? "Earlier" : "Later", false);
-      if (next.equals(viewport)) {
-        button.boolAttr("disabled").opacity(.5).cursor(Cursor.DEFAULT);
-      }
-      pan.child(action.apply(button, () -> view.navigate(view.viewport().pan(direction * 5L))));
+      var button =
+          control(direction < 0 ? "Earlier" : "Later", false)
+              .on(State.DISABLED, s -> s.opacity(.5).cursor(Cursor.DEFAULT));
+      pan.child(at.place(time.panBuckets(button, direction * 5L)));
     }
     return row().child(zoom).child(pan);
   }

@@ -308,6 +308,18 @@ A declared role that requires an accessible name, or a native link, `<button>`, 
 
 Provide visible text, `.ariaLabel(...)` or `.ariaLabelledBy(...)` as appropriate for the control.
 
+## endnotes-container
+
+An `aside`, `ol` or `ul` declares `doc-endnotes`
+
+Place `doc-endnotes` on a section around the list or use `Footnotes.of()`.
+
+## footnote-in-endnotes
+
+A `doc-endnotes` collection contains an explicit `doc-footnote`
+
+Remove `doc-footnote` and keep the list item semantics.
+
 ## role-required-children
 
 A role such as `tablist`, `list`, `listbox`, `menu`, or `tree` lacks required owned roles
@@ -343,6 +355,8 @@ Keep one main landmark and use sections for subdivisions.
 Heading levels jump by more than one in document order
 
 Choose the next heading level in document order and style its size separately.
+
+A project can use `compiler.withWarning(origin, EditorialRule.HEADING_LEVEL_SKIP)` for an imported content origin. Other sources stay strict.
 
 ## tabindex-positive
 

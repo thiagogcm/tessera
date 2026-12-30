@@ -10,7 +10,6 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.small;
 import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
-import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
@@ -19,11 +18,10 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.TimeBrush;
-import dev.nthings.tessera.browser.TimeSlider;
+import dev.nthings.tessera.browser.TimeControls;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -142,6 +140,7 @@ final class BuildDemo {
 
   private LiveContent controls(BrowserRoot root) {
     var pinned = run.row(selection.selected());
+    var range = new TimeControls(root, navigation, n -> n + " s");
     return LiveElement.of(div().grid().gap(px(10)))
         .child(
             LiveElement.of(div().flex().flexWrap().itemsCenter().gap(px(8)))
@@ -176,28 +175,12 @@ final class BuildDemo {
                               critical = !critical;
                             }))))
         .child(
-            LiveElement.of(div().flex().gap(px(12)))
-                .child(endpoint("Start", TimeSlider.START))
-                .child(endpoint("End", TimeSlider.END)))
+            LiveElement.of(div().textColor(MUTED).accentColor(MINT).fontSize(px(13)))
+                .child(range.endpoints("Start", "End")))
         .child(
             small(
                     "Drag across the full build or tap a bar. Use + and − to zoom, arrows to pan and Home to reset.")
                 .textColor(MUTED));
-  }
-
-  private LiveElement endpoint(String label, TimeSlider end) {
-    var field =
-        Elements.input(InputType.RANGE)
-            .accentColor(MINT)
-            .inlineSize(pct(100))
-            .minInlineSize(zero());
-    return LiveElement.of(
-            Elements.label(label)
-                .textColor(MUTED)
-                .minInlineSize(zero())
-                .flexGrow(1)
-                .fontSize(px(13)))
-        .child(end.bind(field, navigation, n -> n + " s"));
   }
 
   private static TagElement button(String label) {

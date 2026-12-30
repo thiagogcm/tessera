@@ -7,11 +7,11 @@ import static dev.nthings.tessera.css.CssLength.rem;
 import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.Station.Wire;
 import dev.nthings.tessera.browser.AnimationEvent;
 import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -146,15 +146,15 @@ record Circuit(
     return pulses.getOrDefault(wire, empty());
   }
 
-  static IntoElement pulse(Wiring wiring, int sequence, Runnable finish) {
-    return wiring.enhance(
-        div().attr("class", "signal"),
-        (_, host) -> {
+  static IntoElement pulse(Controls wiring, int sequence, Runnable finish) {
+    return wiring.bind(
+        () -> div(),
+        _ -> {
           Consumer<AnimationEvent> done =
               event -> {
                 if (event.matches(ACROSS) || event.matches(DOWN)) finish.run();
               };
-          return LiveElement.of(host)
+          return LiveElement.of(div().attr("class", "signal"))
               .on(Events.ANIMATIONEND, done)
               .on(Events.ANIMATIONCANCEL, done)
               .key("signal" + sequence);

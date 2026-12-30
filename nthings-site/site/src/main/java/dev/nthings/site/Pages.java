@@ -260,7 +260,9 @@ final class Pages {
   private SiteRoute bench(Project project, Bench bench) {
     var path = project.path() + DEMO;
     var title = project.slug().equals(ADF4J) ? "Document converter" : "Trace explorer";
-    var body = Documents.fragment(labHeader(path, title, bench.about(), project), bench.trial());
+    // The bench is excluded from search. Generate its sample and image only for publication.
+    var header = labHeader(path, title, bench.about(), project);
+    var body = findings == null ? header : Documents.fragment(header, bench.trial());
     return SiteRoute.of(path, shell.page(path, title, bench.about(), body))
         .withSearch(search(title, "Projects", "Try the library in the browser"));
   }

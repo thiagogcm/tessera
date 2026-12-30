@@ -6,10 +6,10 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Filter;
 import dev.nthings.site.lab.otlp.CheckoutHistory.Order;
 import dev.nthings.tessera.browser.*;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.SeriesOverview;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
@@ -109,12 +109,12 @@ final class CheckoutChart {
     inspect.accept(trace);
   }
 
-  IntoElement returnLink(Wiring wiring) {
+  IntoElement returnLink(Controls wiring) {
     if (pinned.isEmpty()) return fragment();
-    return wiring.enhance(
-        choice("Back to checkout history"),
-        (root, button) ->
-            LiveElement.of(button)
+    return wiring.bind(
+        () -> fragment(),
+        root ->
+            LiveElement.of(choice("Back to checkout history"))
                 .onClick(() -> {
                   var services = root.services();
                   var target =
@@ -128,7 +128,7 @@ final class CheckoutChart {
     return div().flex().flexWrap().itemsCenter().gap(rem(.5)).justifyBetween();
   }
 
-  IntoElement markup(Wiring wiring, String selected) {
+  IntoElement markup(Controls wiring, String selected, boolean live) {
     var data = view.visible().series();
     if (plots.source != data || !plots.filter.equals(filter)) {
       if (!plots.data.window().equals(data.window()) && !view.following()) cursor.clear();
@@ -137,7 +137,6 @@ final class CheckoutChart {
     }
     pinned = pinned.filter(p -> p.value().id().equals(selected));
     if (!view.following()) freeze();
-    boolean live = wiring != Wiring.INERT;
     var title = row().child(h3("Checkout history"));
     if (live) {
       var peak = plots.peak;
@@ -186,11 +185,7 @@ final class CheckoutChart {
             .block()
             .tabularNums()
             .mt(rem(.5)));
-    if (live) {
-      chart.child(wiring.enhance(div(), this::interactive));
-    } else {
-      chart.child(charts(null));
-    }
+    chart.child(wiring.bind(() -> charts(null), root -> interactive(root, div())));
     chart.child(
         small(
                 "UTC · Dashed rule at 1 s · Red ticks mark errors"
@@ -232,7 +227,7 @@ final class CheckoutChart {
             small(
                     "Use Up and Down to move between rows, Home and End to jump and Enter to open a trace.")
                 .textColor(Tokens.TEXT_MUTED));
-        chart.child(wiring.enhance(div(), this::sampleTable));
+        chart.child(wiring.bind(() -> fragment(), root -> sampleTable(root, div())));
       }
     } else {
       chart.child(details(summary("Checkout samples"), samples(null)));
@@ -327,7 +322,7 @@ final class CheckoutChart {
     return PlotFrame.panel(header, frame.fontSize(px(11)).tabularNums().mt(rem(.25)));
   }
 
-  private IntoElement filters(Wiring wiring) {
+  private IntoElement filters(Controls wiring) {
     var dependencies =
         select(option("", "All services"), option("stock", "Stock"), option("payment", "Payment"));
     var results =
@@ -345,21 +340,21 @@ final class CheckoutChart {
         .child(
             field(
                 "Slowest downstream service",
-                wiring.edit(
+                wiring.input(
                     dependencies.ariaLabel("Slowest downstream service"),
                     filter.service(),
                     value -> filter(new Filter(value, filter.outcome(), filter.band())))))
         .child(
             field(
                 "Outcome",
-                wiring.edit(
+                wiring.input(
                     results.ariaLabel("Outcome"),
                     filter.outcome(),
                     value -> filter(new Filter(filter.service(), value, filter.band())))))
         .child(
             field(
                 "Latency",
-                wiring.edit(
+                wiring.input(
                     bands.ariaLabel("Latency"),
                     filter.band().map(b -> Long.toString(b.first())).orElse(""),
                     value ->
@@ -381,7 +376,7 @@ final class CheckoutChart {
         .minInlineSize(zero());
   }
 
-  private IntoElement matches(Wiring wiring, Sample<Aligned<CheckoutHistory>> sample) {
+  private IntoElement matches(Controls wiring, Sample<Aligned<CheckoutHistory>> sample) {
     var orders = new ArrayList<Sample<Order>>();
     var options = select().id(picker).ariaLabel("Matching checkout");
     var pair = sample.value();
@@ -403,7 +398,7 @@ final class CheckoutChart {
         .child(
             field(
                 "Matching checkout",
-                wiring.edit(
+                wiring.input(
                     options,
                     order.id(),
                     value -> {

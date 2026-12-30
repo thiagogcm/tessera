@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -363,8 +362,7 @@ class SiteTest {
         Objects.requireNonNull(result.selectFirst("li:has(h3 a[href='/projects/otlp4j/'])"));
     assertThat(overview.select("mark").eachText()).containsExactly("sampled", "traces");
     assertThat(overview.select(".why li")).hasSize(2);
-    assertThat(bench.select("button:not([disabled])").eachText())
-        .containsExactly("sampled traces", "Run Lucene here");
+    assertThat(bench.select("button:not([disabled])")).isEmpty();
     assertThat(page("/projects/website")).contains("href=\"/search/\"");
   }
 
@@ -387,19 +385,18 @@ class SiteTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"adf4j", "otlp4j"})
-  @DisplayName("a bench waits for a press, and only the button that starts it works before that")
-  void benchWaits(String project) {
-    var demo = page("/projects/" + project + "/demo");
-    var host = demo.substring(demo.indexOf("data-tessera-bundle"), demo.indexOf("</main>"));
-    var working =
-        Pattern.compile("<button(?![^>]*\\sdisabled)[^>]*>")
-            .matcher(host)
-            .results()
-            .map(found -> host.substring(found.end(), host.indexOf("</button>", found.end())))
-            .toList();
-
-    assertThat(host).contains("data-tessera-activation=\"press\"");
+  @DisplayName("a published lab offers a readable sample without requiring JavaScript")
+  void recordedSample(String project) {
+    var demo = Jsoup.parse(page("/projects/" + project + "/demo"));
+    var bench = Objects.requireNonNull(demo.selectFirst(".experiment"));
+    assertThat(bench.select("button:not([disabled])")).isEmpty();
+    if (project.equals("otlp4j")) {
+      assertThat(bench.select(".waterfall li").eachText())
+          .anyMatch(row -> row.contains("authorize card"));
+    } else {
+      assertThat(bench.select(".sheet").text()).isNotBlank();
+      assertThat(bench.select(".forms pre").text()).isNotBlank();
+    }
     assertThat(page("/projects/" + project)).contains("href=\"/projects/" + project + "/demo/\"");
-    assertThat(working).singleElement().asString().contains("Run " + project + " here");
   }
 }

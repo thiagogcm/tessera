@@ -9,17 +9,19 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
-import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.search.Answer.Finding;
 import dev.nthings.site.lab.search.Answer.Hit;
 import dev.nthings.site.lab.search.Answer.Piece;
 import dev.nthings.site.lab.search.Answer.Reason;
 import dev.nthings.site.lab.search.Answer.Stem;
 import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.FetchResult;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.SharedView;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.ElementRef;
@@ -30,6 +32,7 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
+import dev.nthings.tessera.document.Documents;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -59,8 +62,8 @@ public final class SearchBench {
   private record Result(Entry entry, float score, Finding finding) {}
 
   private @Nullable SearchIndex index;
-  private @Nullable LiveContext context;
-  private @Nullable Cancellable pending;
+  private BrowserServices.@Nullable Latest loading;
+  private BrowserServices.@Nullable Latest scoring;
   private String problem = "";
   private double opening;
   private double answering;
@@ -80,62 +83,65 @@ public final class SearchBench {
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
   public static IntoElement still(SearchIndex index, IntoElement start) {
-    return new SearchBench(index).layout(Wiring.INERT, start);
+    return new SearchBench(index).panel(start).fallback();
+  }
+
+  private SharedView panel(@Nullable IntoElement start) {
+    return controls -> layout(controls, start == null ? BenchFrame.status(status()) : start);
   }
 
   LiveContent view(LiveContext live) {
-    var root = live.root();
-    if (context == null) {
-      root.services().afterRender(() -> root.services().scrollIntoView(BenchFrame.STATE));
-      load(root.services());
-    }
-    context = live;
-    return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status())));
+    return Live.fragment(
+        panel(null).live(),
+        Live.effect(
+            "search",
+            services -> {
+              loading = services.latest();
+              scoring = services.latest();
+              services.onDispose(() -> {
+                loading = null;
+                scoring = null;
+              });
+              if (services.focused(BenchFrame.STATE) || services.focused(QUERY)) {
+                services.focus(QUERY);
+                services.selectAll(QUERY);
+              }
+              load();
+            }));
   }
 
-  // --- State --------------------------------------------------------------------------------
-
-  private void load(BrowserServices host) {
+  private void load() {
+    var pending = loading;
+    if (pending == null) return;
     problem = "";
-    host.fetchBytes(
-        INDEX,
-        result -> {
-          if (result instanceof FetchResult.Ok(var file)) {
-            var start = System.nanoTime();
-            index = SearchIndex.read(file);
-            opening = (System.nanoTime() - start) / 1e6;
-            ask(query);
-            // Whoever started the bench wants to type next.
-            if (host.focused(BenchFrame.STATE) || host.focused(QUERY)) {
-              host.focus(QUERY);
-              host.selectAll(QUERY);
-            }
-          } else {
-            problem = "The search index could not be loaded.";
-          }
-        });
+    pending.replace(host ->
+        host.fetchBytes(
+            INDEX,
+            result -> {
+              if (result instanceof FetchResult.Ok(var file)) {
+                var start = System.nanoTime();
+                try {
+                  index = SearchIndex.read(file);
+                } catch (RuntimeException invalid) {
+                  problem = "The search index could not be opened.";
+                  return;
+                }
+                opening = (System.nanoTime() - start) / 1e6;
+                ask(query);
+              } else {
+                problem = "The search index could not be loaded.";
+              }
+            }));
   }
 
-  /// Keep the controlled input current. Only score and explain the latest edit in a frame.
   private void edit(String text) {
     query = text;
-    if (context != null && index != null && pending == null) {
-      pending =
-          context
-              .root()
-              .services()
-              .frame(() -> {
-                pending = null;
-                ask(query);
-              });
-    }
+    var work = scoring;
+    if (work != null && index != null) work.replace(host -> host.frame(() -> ask(query)));
   }
 
   private void ask(String text) {
-    if (pending != null) {
-      pending.cancel();
-      pending = null;
-    }
+    if (scoring != null) scoring.cancel();
     query = text;
     if (index == null) {
       return;
@@ -174,20 +180,21 @@ public final class SearchBench {
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(Wiring wiring, IntoElement state) {
+  private IntoElement layout(Controls wiring, IntoElement state) {
     // Pressing the published field brings the bench to life too, and the real one takes its focus.
     var field =
-        wiring == Wiring.INERT
-            ? choice(query).ariaLabel("Search this site: " + query).id(QUERY)
-            : wiring.edit(
-                input(InputType.SEARCH)
-                    .attr("maxlength", "100")
-                    .attr("autocomplete", "off")
-                    .attr("spellcheck", "false")
-                    .ariaLabel("Search this site")
-                    .id(QUERY),
-                query,
-                this::edit);
+        wiring.bind(
+            () -> Documents.wasmStart(query).ariaLabel("Search this site: " + query).id(QUERY),
+            _ ->
+                LiveElement.of(
+                        input(InputType.SEARCH)
+                            .attr("maxlength", "100")
+                            .attr("autocomplete", "off")
+                            .attr("spellcheck", "false")
+                            .ariaLabel("Search this site")
+                            .id(QUERY))
+                    .bindValue(query)
+                    .onValueChange(this::edit));
     var bar =
         div(div(p("Search this site"), field).attr("class", "field"), state).attr("class", "bar");
     var samples = div(span("Try")).attr("class", "samples");
@@ -197,16 +204,17 @@ public final class SearchBench {
               choice(sample).onlyIf(sample.equals(query), c -> c.ariaCurrent(AriaCurrent.TRUE)),
               () -> ask(sample)));
     }
-    var live = context;
-    if (!problem.isEmpty() && live != null) {
+    if (!problem.isEmpty()) {
       samples.child(
-          wiring.button(
-              choice("Retry search"),
-              () -> {
-                var host = live.root().services();
-                load(host);
-                host.afterRender(() -> host.focus(QUERY));
-              }));
+          wiring.bind(
+              () -> empty(),
+              root ->
+                  LiveElement.of(choice("Retry search"))
+                      .onClick(
+                          root.update(() -> {
+                            root.services().focus(QUERY);
+                            load();
+                          }))));
     }
     var chosen = chosen().size();
     return new Bench(
@@ -331,7 +339,7 @@ public final class SearchBench {
   }
 
   /// A button for each kind among the results, unless there is only one.
-  private IntoElement kinds(Wiring wiring) {
+  private IntoElement kinds(Controls wiring) {
     var kinds = answer.hits().stream().map(hit -> hit.entry().kind()).distinct().sorted().toList();
     if (kinds.size() < 2) {
       return empty();
@@ -345,7 +353,7 @@ public final class SearchBench {
     return buttons;
   }
 
-  private IntoElement kind(Wiring wiring, Entry.@Nullable Kind kind, String label, long hits) {
+  private IntoElement kind(Controls wiring, Entry.@Nullable Kind kind, String label, long hits) {
     return wiring.button(
         choice(label + " " + hits).ariaPressed(this.kind == kind), () -> choose(kind));
   }

@@ -4,7 +4,9 @@ import static dev.nthings.tessera.core.Elements.*;
 
 import dev.nthings.adf4j.ast.*;
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
+import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.ElementRef;
@@ -35,10 +37,10 @@ final class AdfSheet {
   static final Anchor FORMS = Anchor.named("adf-forms");
 
   private final String selected;
-  private final Wiring wiring;
+  private final Controls wiring;
   private final Consumer<String> select;
 
-  AdfSheet(String selected, Wiring wiring, Consumer<String> select) {
+  AdfSheet(String selected, Controls wiring, Consumer<String> select) {
     this.selected = selected;
     this.wiring = wiring;
     this.select = select;
@@ -63,7 +65,16 @@ final class AdfSheet {
     if (pointer.equals(selected)) {
       tag.id(SELECTED).attr("data-selected", "");
     }
-    return wiring.press(tag, () -> select.accept(pointer));
+    return wiring.bind(
+        () -> tag,
+        root ->
+            LiveElement.of(tag)
+                .on(
+                    Events.CLICK,
+                    event -> {
+                      event.stopPropagation();
+                      root.update(() -> select.accept(pointer)).run();
+                    }));
   }
 
   private IntoElement block(AdfNode node, String at) {

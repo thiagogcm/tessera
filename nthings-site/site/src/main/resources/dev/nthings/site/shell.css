@@ -1,5 +1,4 @@
 /* The surfaces are shared by the lab, guides and project index. */
-:root:not([data-color-scheme]) { color-scheme: dark; }
 :root {
   --page-edge: clamp(1.125rem, 5.7vw, 5rem);
   --page-width: 74rem;
@@ -24,7 +23,7 @@ body > .sheet {
     radial-gradient(ellipse 36rem 35rem at 0 53rem, light-dark(#4ed7c419, #0c68651e), transparent),
     radial-gradient(ellipse 52rem 43rem at 93% 50rem, light-dark(#7259cd1f, #36257a2b), transparent);
 }
-.glass, .mast nav, .mast .tools button, .mast .appearance {
+.glass, .mast nav, .mast .tools button {
   background: var(--glass);
   border: 1px solid var(--rim);
   box-shadow: var(--soft-shadow);
@@ -118,15 +117,11 @@ body > .sheet {
   justify-content: center;
 }
 .mast .tools button[command] { min-width: 9.5rem; }
-.mast .tools .appearance {
+.mast .tools tessera-color-scheme button {
   width: 2.625rem;
   padding: 0;
 }
 .mast .tools svg { width: 1.15rem; height: 1.15rem; }
-:root[data-color-scheme=light] .appearance svg:first-child,
-:root:not([data-color-scheme=light]) .appearance svg:last-child {
-  display: none;
-}
 .mast .tools kbd {
   background: none;
   color: inherit;
@@ -156,6 +151,33 @@ body > .sheet {
 .credits a:hover { color: var(--accent-text); }
 .credits div div { gap: 1.5rem; justify-self: end; }
 .revision { font-size: .82rem; font-variant-numeric: tabular-nums; }
+/* Recovery belongs beside the launch control, even above a long recorded trace. */
+.experiment :has(> [data-tessera-load-error]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.experiment [data-tessera-load-error] {
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-block: 0 1rem;
+  padding: .875rem 1rem;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.experiment [data-tessera-load-error] button {
+  border-radius: 2rem;
+  border: 1px solid currentColor;
+  color: inherit;
+  background: transparent;
+  padding: .5rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
 /* Keep the controls and the diagram in one work area, even after Java takes over. */
 .experiment :is(.parts .part, .history select, .chip, .box, .waterfall) {
   border-radius: var(--radius-md);

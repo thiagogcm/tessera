@@ -5,10 +5,9 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.Rates.Operation;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTable;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.*;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.*;
@@ -28,7 +27,7 @@ final class OperationReport {
   private List<Operation> snapshot = List.of();
   private @Nullable DataTable table;
 
-  IntoElement show(List<Operation> operations, Wiring wiring) {
+  IntoElement show(List<Operation> operations, Controls wiring) {
     if (operations.isEmpty()) {
       return p("Waiting for the first span metrics.");
     }
@@ -38,18 +37,15 @@ final class OperationReport {
       table = report(operations, order);
     }
     var report = table;
-    if (wiring == Wiring.INERT) return report;
-    return wiring.enhance(
-        div(),
-        (_, host) ->
-            LiveElement.of(host)
-                .child(
-                    LiveTable.of(
-                        report,
-                        next -> {
-                          order = next;
-                          table = null;
-                        })));
+    return wiring.bind(
+        () -> report,
+        _ ->
+            LiveTable.of(
+                report,
+                next -> {
+                  order = next;
+                  table = null;
+                }));
   }
 
   private static DataTable report(List<Operation> operations, TableOrder order) {

@@ -18,12 +18,14 @@ import dev.nthings.adf4j.result.Diagnostic;
 import dev.nthings.adf4j.result.ParseResult;
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.BenchFrame;
-import dev.nthings.site.lab.Wiring;
+import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.FetchResult;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.browser.SharedView;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
@@ -66,13 +68,12 @@ public final class AdfBench {
   private String notice = "";
   private static final ElementRef PROBLEMS = ElementRef.scoped("adf-problems");
   private static final String FORMAT = "nthings.adf.format";
-  private @Nullable Cancellable request;
-  private @Nullable Cancellable reset;
-  private int selection;
+  private BrowserServices.@Nullable Latest request;
+  private BrowserServices.@Nullable Latest feedback;
   private String copied = "";
   private String copyError = "";
   private String form = "Markdown";
-  private @Nullable LiveContext context;
+  private @Nullable BrowserServices owner;
 
   AdfBench() {
     read(Samples.json(Samples.INCIDENT));
@@ -81,22 +82,36 @@ public final class AdfBench {
   /// The bench as plain markup, for the page as published. `start`, the control that brings it to
   /// life, sits where the running bench shows its status.
   public static IntoElement still(IntoElement start) {
-    return new AdfBench().layout(Wiring.INERT, start);
+    return new AdfBench().panel(start).fallback();
+  }
+
+  private SharedView panel(@Nullable IntoElement start) {
+    return controls ->
+        layout(controls, start == null ? BenchFrame.status(status()) : start, start == null);
   }
 
   LiveContent view(LiveContext live) {
     var root = live.root();
-    if (context == null) {
-      // Only remember the format. The document and its URL stay in memory.
-      if (root.services().localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
-          && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
-        form = saved;
-      }
-      // On a phone the drawer opens over the document, so the bench moves up to make room for both.
-      root.services().afterRender(() -> root.services().scrollIntoView(BenchFrame.STATE));
-    }
-    context = live;
-    return Wiring.live(root, wiring -> layout(wiring, BenchFrame.status(status())));
+    return Live.fragment(
+        panel(null).live(),
+        Live.effect(
+            "editor",
+            services -> {
+              owner = services;
+              request = services.latest();
+              feedback = services.latest();
+              services.onDispose(() -> {
+                owner = null;
+                request = null;
+                feedback = null;
+              });
+              if (services.localStorage().read(FORMAT) instanceof BrowserStorage.Present(var saved)
+                  && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
+                form = saved;
+                root.invalidate();
+              }
+              if (services.focused(BenchFrame.STATE)) services.scrollIntoView(BenchFrame.STATE);
+            }));
   }
 
   // --- State --------------------------------------------------------------------------------
@@ -128,15 +143,14 @@ public final class AdfBench {
   /// Moves the selection by `step` in document order, through every node that can be pressed.
   private void step(int step) {
     var document = parsed.document();
-    var live = context;
-    if (document == null || live == null) {
+    var host = owner;
+    if (document == null || host == null) {
       return;
     }
     var pointers = new ArrayList<String>();
     collect(document, "", pointers);
     var at = pointers.indexOf(selected);
     select(pointers.get(Math.clamp((long) at + step, 0, pointers.size() - 1)));
-    var host = live.root().services();
     host.afterRender(() -> host.scrollIntoView(AdfSheet.SELECTED));
   }
 
@@ -154,36 +168,29 @@ public final class AdfBench {
   private void cancelOpen() {
     if (request != null) {
       request.cancel();
-      request = null;
     }
     notice = "";
   }
 
   private void open() {
-    var live = context;
-    if (live == null || address.isBlank()) {
+    var pending = request;
+    if (pending == null || address.isBlank()) {
       return;
     }
-    cancelOpen();
     notice = "Loading the page\u2026";
-    request =
-        live.root()
-            .services()
-            .fetchText(
-                ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
-                result -> {
-                  request = null;
-                  switch (result) {
-                    case FetchResult.Ok(var body) -> show(body);
-                    case FetchResult.HttpError(_, var body) ->
-                        notice =
-                            Objects.requireNonNullElse(
-                                JsonText.of(body).string("/error"), UNEXPECTED);
-                    case FetchResult.NetworkError _ ->
-                        notice =
-                            "The page could not be reached. Check the connection and try again.";
-                  }
-                });
+    pending.replace(load ->
+        load.fetchText(
+            ENDPOINT + URLEncoder.encode(address.strip(), StandardCharsets.UTF_8),
+            result -> {
+              switch (result) {
+                case FetchResult.Ok(var body) -> show(body);
+                case FetchResult.HttpError(_, var body) ->
+                    notice =
+                        Objects.requireNonNullElse(JsonText.of(body).string("/error"), UNEXPECTED);
+                case FetchResult.NetworkError _ ->
+                    notice = "The page could not be reached. Check the connection and try again.";
+              }
+            }));
   }
 
   private void show(String body) {
@@ -201,43 +208,30 @@ public final class AdfBench {
   }
 
   private void clearCopy() {
-    selection++;
+    if (feedback != null) feedback.cancel();
     copied = "";
     copyError = "";
-    if (reset != null) {
-      reset.cancel();
-      reset = null;
-    }
   }
 
   private void copy(String title, String text) {
-    if (context == null) return;
-    clearCopy();
-    var target = selection;
-    var owner = context.root().services();
-    owner.copyText(
-        text,
-        () -> {
-          if (target != selection) return;
-          copied = title;
-          reset =
-              owner.timeout(
-                  Duration.ofSeconds(2),
-                  () -> {
-                    copied = "";
-                    reset = null;
-                  });
-        },
-        reason -> {
-          if (target == selection) copyError = title;
-        });
+    var pending = feedback;
+    if (pending == null) return;
+    copied = "";
+    copyError = "";
+    pending.replace(action ->
+        action.copyText(
+            text,
+            () -> {
+              copied = title;
+              action.timeout(Duration.ofSeconds(2), () -> copied = "");
+            },
+            _ -> copyError = title));
   }
 
   // --- Markup -------------------------------------------------------------------------------
 
-  private IntoElement layout(Wiring wiring, IntoElement state) {
+  private IntoElement layout(Controls wiring, IntoElement state, boolean live) {
     var document = parsed.document();
-    var live = wiring != Wiring.INERT;
     var bar =
         div(
                 div(
@@ -269,10 +263,10 @@ public final class AdfBench {
                     div().attr("class", "wire " + part).ariaHidden(true).key(part + selected)));
   }
 
-  private IntoElement sheet(@Nullable AdfDocument document, Wiring wiring) {
+  private IntoElement sheet(@Nullable AdfDocument document, Controls wiring) {
     if (editing) {
       var editor =
-          wiring.edit(
+          wiring.input(
               textarea()
                   .ariaLabel("ADF JSON")
                   .attr("spellcheck", "false")
@@ -297,7 +291,7 @@ public final class AdfBench {
     return list;
   }
 
-  private IntoElement forms(@Nullable AdfDocument document, Wiring wiring) {
+  private IntoElement forms(@Nullable AdfDocument document, Controls wiring) {
     if (document == null) {
       return p("This is not an ADF document yet. The problems are listed below the JSON.");
     }
@@ -318,17 +312,17 @@ public final class AdfBench {
         form("ADF JSON", "json", json(node), wiring));
   }
 
-  private IntoElement tab(String title, Wiring wiring) {
+  private IntoElement tab(String title, Controls wiring) {
     return wiring.button(
         choice(title).ariaPressed(form.equals(title)),
         () -> {
           clearCopy();
           form = title;
-          if (context != null) context.root().services().localStorage().write(FORMAT, title);
+          if (owner != null) owner.localStorage().write(FORMAT, title);
         });
   }
 
-  private IntoElement form(String title, String language, String code, Wiring wiring) {
+  private IntoElement form(String title, String language, String code, Controls wiring) {
     var block =
         CodeBlock.of(code)
             .language(language)
@@ -355,7 +349,7 @@ public final class AdfBench {
   }
 
   /// The nodes from the document down to the selected one, each of which can be selected.
-  private TagElement path(AdfDocument document, Wiring wiring) {
+  private TagElement path(AdfDocument document, Controls wiring) {
     var steps = new ArrayList<IntoElement>();
     steps.add(step("doc", "", wiring));
     // A pointer is a run of `/content/<index>`.
@@ -373,7 +367,7 @@ public final class AdfBench {
     return ol().ariaLabel("Path to the selected node").children(steps);
   }
 
-  private TagElement step(String type, String pointer, Wiring wiring) {
+  private TagElement step(String type, String pointer, Controls wiring) {
     var control = choice(type);
     if (pointer.equals(selected)) {
       control.ariaCurrent(AriaCurrent.TRUE);
@@ -381,11 +375,11 @@ public final class AdfBench {
     return li(wiring.button(control, () -> select(pointer)));
   }
 
-  private IntoElement opener(Wiring wiring) {
+  private IntoElement opener(Controls wiring) {
     return div(
             div(
                 label("Public Confluence page").attr("for", "bench-address"),
-                wiring.edit(
+                wiring.input(
                     input(InputType.URL)
                         .id(ElementRef.page("bench-address"))
                         .attr("placeholder", "https://example.atlassian.net/wiki/spaces/\u2026"),

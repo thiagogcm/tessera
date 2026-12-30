@@ -10,7 +10,7 @@ import dev.nthings.otlp4j.model.AttributeValue;
 import dev.nthings.otlp4j.model.Attributes;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
@@ -31,15 +31,16 @@ record TraceView(
     Journey journey,
     TracePlot plot,
     boolean bytes,
-    Wiring wiring,
+    Controls wiring,
     Consumer<Boolean> showBytes,
-    boolean expired) {
+    boolean expired,
+    boolean live) {
 
   IntoElement markup() {
     var item = plot.selected();
     var selected = item.value().span();
     var heading = div(h3(journey.root().name()), p(story())).attr("class", "story");
-    if (wiring == Wiring.INERT) {
+    if (!live) {
       heading.child(
           p("Recorded checkout. Start Java to inspect a new run, including this page load."));
     }
@@ -75,7 +76,7 @@ record TraceView(
         small(count + " of " + journey.sent().spanCount() + " spans delivered")
             .role(Role.STATUS)
             .tabularNums(),
-        plot.chart(wiring, pending),
+        plot.chart(wiring, pending, live),
         div(
                 details,
                 div(

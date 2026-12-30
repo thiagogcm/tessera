@@ -128,7 +128,7 @@ public record Trial(
                       .attr("class", "idle"),
                   span("Downloading Java\u2026").attr("class", "busy"))
               .role(Role.STATUS),
-          button("Run " + library + " here").id(BenchFrame.STATE).attr("type", "button"),
+          Documents.wasmStart("Run " + library + " here").id(BenchFrame.STATE),
           div().attr("class", "line").ariaHidden(true));
     }
   }

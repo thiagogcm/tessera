@@ -8,9 +8,9 @@ import static dev.nthings.tessera.css.CssLength.*;
 import dev.nthings.otlp4j.model.Span;
 import dev.nthings.otlp4j.model.TracesData;
 import dev.nthings.site.design.Look;
-import dev.nthings.site.lab.Wiring;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
 import dev.nthings.tessera.browser.*;
+import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.*;
@@ -67,14 +67,13 @@ final class TracePlot {
     return selection.selected();
   }
 
-  IntoElement chart(Wiring wiring, Set<String> pending) {
-    var live = wiring != Wiring.INERT;
+  IntoElement chart(Controls wiring, Set<String> pending, boolean live) {
     var active = selection.highlighted();
     var panel = div().attr("class", "plot").mt(rem(1));
     if (live) {
       panel.child(calls(wiring, active));
     }
-    panel.child(overview(wiring, active).key(Journey.id(index.sent)));
+    panel.child(overview(wiring, active, live).key(Journey.id(index.sent)));
     if (live) {
       panel.child(controls(wiring));
     }
@@ -104,19 +103,16 @@ final class TracePlot {
     return panel;
   }
 
-  private IntoElement linked(Wiring wiring, TagElement button, Interval<Row> row) {
-    if (wiring == Wiring.INERT) {
-      return button.boolAttr("disabled");
-    }
-    return wiring.enhance(
-        button,
-        (root, tag) ->
-            LiveElement.of(tag)
+  private IntoElement linked(Controls wiring, TagElement button, Interval<Row> row) {
+    return wiring.bind(
+        () -> button.boolAttr("disabled"),
+        root ->
+            LiveElement.of(button)
                 .highlight(root, selection, row)
                 .onClick(root.update(() -> selection.select(row))));
   }
 
-  private IntoElement calls(Wiring wiring, Interval<Row> active) {
+  private IntoElement calls(Controls wiring, Interval<Row> active) {
     var calls =
         div()
             .role(Role.GROUP)
@@ -153,8 +149,7 @@ final class TracePlot {
     return calls;
   }
 
-  private IntoElement overview(Wiring wiring, Interval<Row> active) {
-    var live = wiring != Wiring.INERT;
+  private IntoElement overview(Controls wiring, Interval<Row> active, boolean live) {
     var svg =
         plot.svg("Full trace overview")
             .block()
@@ -194,7 +189,7 @@ final class TracePlot {
       }
       svg.child(mark);
     }
-    var surface = wiring.enhance(svg, (root, tag) -> brush.bind(root, tag, range));
+    var surface = wiring.bind(() -> svg, root -> brush.bind(root, svg, range));
     var frame = div(surface).relative().border(Border.hairline(Look.PACKAGE_EDGE));
     if (live) {
       frame.child(brush.overlay().bg(Look.SIGNAL).opacity(.65));
@@ -202,17 +197,17 @@ final class TracePlot {
     return div(axis, frame).mt(rem(.75));
   }
 
-  private IntoElement controls(Wiring wiring) {
+  private IntoElement controls(Controls wiring) {
     var zoom = choice("Zoom to span");
     var item = selected();
     if (item.duration() == 0) {
       zoom.boolAttr("disabled");
     }
     return div(
-            wiring.enhance(
-                div().fontSize(rem(.875)).accentColor(Look.TRACE),
-                (root, host) ->
-                    LiveElement.of(host)
+            wiring.bind(
+                () -> fragment(),
+                root ->
+                    LiveElement.of(div().fontSize(rem(.875)).accentColor(Look.TRACE))
                         .child(
                             new TimeControls(root, range, TracePlot::at)
                                 .endpoints("Start of visible range", "End of visible range"))),
@@ -242,7 +237,7 @@ final class TracePlot {
   }
 
   private IntoElement bar(
-      Wiring wiring, Interval<Row> item, Interval<Row> active, boolean pending) {
+      Controls wiring, Interval<Row> item, Interval<Row> active, boolean pending) {
     var row = item.value();
     var span = row.span();
     var failed = span.status().code() == Span.Status.Code.ERROR;

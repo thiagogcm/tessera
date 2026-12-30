@@ -5,6 +5,8 @@ import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.css.CssLength.rem;
 
 import dev.nthings.site.design.Look;
+import dev.nthings.tessera.components.ColorSchemeToggle;
+import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.DocumentContent;
@@ -16,7 +18,6 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.page.SeoMetadata;
@@ -119,9 +120,6 @@ public final class Shell {
 
   public static final String LINKEDIN = "https://linkedin.com/in/thiago-moura-77a30030";
   public static final String GITHUB = "https://github.com/thiagogcm";
-  private static final PageScript APPEARANCE =
-      PageScript.fromResource("appearance", Shell.class, "/dev/nthings/site/scripts/appearance.js")
-          .withBlockingRender();
 
   /// Pair a linked title with its destination, including when navigating back to a list.
   public static TransitionKey heading(String path) {
@@ -143,7 +141,6 @@ public final class Shell {
   private record Bar(String path, SearchPalette search) implements DocumentComponent {
     @Override
     public DocumentContent expand(DocumentContext context) {
-      context.contributeScript(APPEARANCE);
       var links = nav().ariaLabel("Main");
       var lab = path.endsWith("/demo/") || path.equals("/search/");
       for (var entry : NAV) {
@@ -158,11 +155,13 @@ public final class Shell {
         links.child(link);
       }
       var theme =
-          button(Glyph.SUN.icon(), Glyph.MOON.icon())
-              .attr("type", "button")
-              .attr("class", "appearance")
-              .ariaLabel("Switch to light mode")
-              .boolAttr("hidden");
+          ColorSchemeToggle.of()
+              .choices(Choice.DARK, Choice.LIGHT)
+              .choiceContent(current -> (current == Choice.DARK ? Glyph.SUN : Glyph.MOON).icon())
+              .actionLabel(
+                  next -> next == Choice.LIGHT ? "Switch to light mode" : "Switch to dark mode")
+              .animated()
+              .unstyled();
       return header(
               div(
                   a(

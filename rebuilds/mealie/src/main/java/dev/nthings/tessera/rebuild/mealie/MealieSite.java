@@ -77,7 +77,8 @@ public final class MealieSite implements SiteProject {
         .withDocumentStyles(
             document ->
                 document
-                    .root(s -> s.scrollPaddingBlockStart(CssLength.px(120)))
+                    .root(s -> s.scrollPaddingBlockStart(
+                        CssLength.fluid(CssLength.px(56), CssLength.dvh(20), CssLength.px(120))))
                     .select("body", s -> s.bg(MealieUi.canvas()))
                     .select("a", s -> s.textColor(Tokens.ACCENT_TEXT))
                     .styles(MealieSite::introduction)

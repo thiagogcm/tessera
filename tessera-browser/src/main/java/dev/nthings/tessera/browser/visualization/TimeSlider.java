@@ -1,5 +1,6 @@
-package dev.nthings.tessera.browser;
+package dev.nthings.tessera.browser.visualization;
 
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.visualization.TimeNavigation;
 import java.util.function.LongFunction;

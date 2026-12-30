@@ -4,7 +4,7 @@ Build the experimental `tessera-browser` module from source with the opt-in `was
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types (`BrowserEntry`, `BrowserRoot`, `Live`, `LiveContent`, `LiveElement`, `LiveComponent`, `LiveScope`, `Events`, `EventType`, `EventOption`, `BrowserEvent`, `PointerEvent`, `MouseEvent`, `WheelEvent`, `KeyboardEvent`, `ControlEvent`, `BasicEvent`, `FetchResult`, `Effect`, `BrowserServices`, `BlockingTask`, and live widget adapters) from `dev.nthings.tessera.browser`. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Preview and inspect the Web Image showcase
 
@@ -59,7 +59,7 @@ Start with `tessera api waterfall` for a portable build-task example. In the
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
 [WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
 reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
-[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/TimeBrush.java)
+[TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/visualization/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
 integer endpoints with the keyboard.
@@ -191,6 +191,10 @@ paints each frame. Read the dedicated CSS variable with `CssNumber.property(curs
 it a stylesheet default. On release or cancellation call `preview.cancel()` and
 `services.clearPreview(plot, cursor)`. Commit application state once with `root.update`.
 Preview tasks share the frame queue and owner lifetime without requesting a render.
+
+If a render can replace the element during the gesture, call `services.hold(plot)` when the
+gesture starts. The held element still clears its preview and releases the pointer on the node
+that received them.
 
 State that `services.frame(task)` advances renders within the same animation frame: every frame task of the root runs in one batch, and the render they request commits before the browser paints.
 

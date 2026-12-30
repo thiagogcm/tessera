@@ -50,6 +50,7 @@ The reactor defines four library artifacts and JPMS modules, plus two showcase p
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
+| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeSlider`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
 | `dev.nthings.tessera.browser` | `internal.graal` | Unexported substitutions that make JDK threads, locks, and checksums work in a Web Image |
 | `tessera-showcase`, `tessera-browser-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
 

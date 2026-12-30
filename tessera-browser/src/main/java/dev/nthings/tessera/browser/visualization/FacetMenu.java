@@ -1,7 +1,8 @@
-package dev.nthings.tessera.browser;
+package dev.nthings.tessera.browser.visualization;
 
 import static dev.nthings.tessera.core.Elements.option;
 
+import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.visualization.CrossFilter;
 import dev.nthings.tessera.visualization.CrossFilter.Facet;

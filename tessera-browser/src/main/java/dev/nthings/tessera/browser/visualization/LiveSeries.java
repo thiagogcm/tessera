@@ -1,5 +1,7 @@
-package dev.nthings.tessera.browser;
+package dev.nthings.tessera.browser.visualization;
 
+import dev.nthings.tessera.browser.Live;
+import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesView;

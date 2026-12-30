@@ -67,8 +67,8 @@ final class RasterImage {
       BufferedImage source = null;
       for (int width : widths) {
         int height = height(width, sourceWidth, sourceHeight);
-        var encoded = cache == null ? null : cache.read(width);
-        if (encoded == null) {
+        var encoded = cache == null ? ImageCache.MISS : cache.read(width);
+        if (encoded.length == 0) {
           if (source == null) {
             source = reader.read(0);
           }

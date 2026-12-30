@@ -69,6 +69,15 @@ final class Reference {
             List.of(
                 Map.of("action", "waitVisible", "selector", "h1"),
                 Map.of("action", "measure", "selector", "h1"),
+                Map.of(
+                    "action",
+                    "checkpoint",
+                    "name",
+                    "heading",
+                    "selector",
+                    "h1",
+                    "properties",
+                    List.of("focused")),
                 Map.of("action", "reveal", "selector", "h1"),
                 Map.of(
                     "action",
@@ -78,12 +87,14 @@ final class Reference {
                     "state",
                     "inViewport",
                     "value",
-                    "true")));
+                    "true"),
+                Map.of("action", "compare", "name", "heading")));
     var actions = dev.nthings.tessera.cli.worker.JourneyPlan.actions();
     var observations =
         "measure reads bounds, viewport intersection, clipping and scroll offsets without scrolling. "
             + "Use reveal to scroll and waitState inViewport=true to require positive area after clipping. "
-            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name.";
+            + "waitDecoded awaits image decoding. waitAccessible checks the exact computed role and name. "
+            + "checkpoint saves named properties locally. compare reuses the selector and reports equality only.";
     var guidance =
         "Save example as journey.json. Validate with tessera journey / --snapshot ID --plan journey.json. Review and pass --run to execute.";
     return Reply.ok(
@@ -108,6 +119,8 @@ final class Reference {
                     List.of("active", "none")),
                 "states",
                 dev.nthings.tessera.cli.worker.JourneyPlan.STATES,
+                "checkpointProperties",
+                dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES,
                 "timeoutMs",
                 "Per wait, 1 to 30000. Default 10000.",
                 "requests",
@@ -118,7 +131,9 @@ final class Reference {
                 + "\n"
                 + actions
                 + "\n"
-                + observations)
+                + observations
+                + "\nCheckpoint properties "
+                + dev.nthings.tessera.cli.worker.JourneyPlan.PROPERTIES)
         .then(Reply.command("prepare"));
   }
 

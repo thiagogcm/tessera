@@ -20,7 +20,6 @@ import dev.nthings.tessera.site.SiteDefinition;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +33,7 @@ public final class Site implements SiteProject {
   public SiteDefinition definition() {
     var local = System.getenv("NTHINGS_SOURCES");
     var images = Path.of("lab/target");
+    if (Boolean.getBoolean("tessera.sources")) images = images.resolve("inspection");
     try {
       var library =
           Library.read(
@@ -48,10 +48,9 @@ public final class Site implements SiteProject {
   }
 
   /// A browser image that `./mvnw -pl lab -Pwasm package` leaves in `directory`.
-  private static Trial.Lab lab(Path directory, String name) throws IOException {
-    var image = directory.resolve(name + ".js.wasm");
-    var bundle = GraalWebImage.read(directory.resolve(name + ".js"), image);
-    return new Trial.Lab(bundle, Files.size(image) + bundle.launcher().length);
+  private static Trial.Lab lab(Path directory, String name) {
+    var bundle = GraalWebImage.read(directory.resolve(name + ".twi"));
+    return new Trial.Lab(bundle, (long) bundle.image().length + bundle.launcher().length);
   }
 
   /// Compile a first pass to feed search and related sections with the text of all pages.

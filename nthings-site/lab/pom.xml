@@ -15,6 +15,10 @@
     <dependencies>
         <dependency>
             <groupId>dev.nthings</groupId>
+            <artifactId>tessera-compiler</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.nthings</groupId>
             <artifactId>tessera-browser</artifactId>
         </dependency>
         <dependency>
@@ -65,7 +69,18 @@
         </dependency>
     </dependencies>
 
+    <properties>
+        <lab.images>${project.build.directory}</lab.images>
+    </properties>
+
     <profiles>
+        <profile>
+            <id>inspection-images</id>
+            <activation><property><name>tessera.sources</name><value>true</value></property></activation>
+            <properties>
+                <lab.images>${project.build.directory}/inspection</lab.images>
+            </properties>
+        </profile>
         <!-- Needs Oracle GraalVM 25.6 on JAVA_HOME and Binaryen on PATH. -->
         <profile>
             <id>wasm</id>
@@ -74,60 +89,21 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <!-- Each bench is an image of its own, so a page downloads one library. -->
-                        <configuration>
-                            <workingDirectory>${project.build.directory}</workingDirectory>
-                            <executable>${java.home}/bin/native-image</executable>
-                            <arguments>
-                                <argument>--tool:svm-wasm</argument>
-                                <argument>-H:+UnlockExperimentalVMOptions</argument>
-                                <argument>-H:-AutoRunVM</argument>
-                                <argument>-cp</argument>
-                                <classpath />
-                            </arguments>
-                        </configuration>
                         <executions>
                             <execution>
-                                <id>adf</id>
+                                <id>web-images</id>
                                 <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
+                                <goals><goal>exec</goal></goals>
                                 <configuration>
-                                    <arguments combine.children="append">
-                                        <argument>-o</argument>
-                                        <argument>${project.build.directory}/adf</argument>
-                                        <argument>dev.nthings.site.lab.adf.AdfLab</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>otlp</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <arguments combine.children="append">
-                                        <argument>-o</argument>
-                                        <argument>${project.build.directory}/otlp</argument>
-                                        <argument>dev.nthings.site.lab.otlp.OtlpLab</argument>
-                                    </arguments>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>lucene</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>exec</goal>
-                                </goals>
-                                <configuration>
-                                    <arguments combine.children="append">
-                                        <!-- Lucene picks its number formats and vectors when it starts, by asking who called. -->
-                                        <argument>--initialize-at-build-time=org.apache.lucene</argument>
-                                        <argument>-o</argument>
-                                        <argument>${project.build.directory}/lucene</argument>
-                                        <argument>dev.nthings.site.lab.search.SearchLab</argument>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <arguments>
+                                        <argument>-Dtessera.sources=${tessera.sources}</argument>
+                                        <argument>-cp</argument>
+                                        <classpath />
+                                        <argument>dev.nthings.tessera.inspect.WebImageBuild</argument>
+                                        <argument>${project.basedir}/web-images.properties</argument>
+                                        <argument>${project.build.outputDirectory}</argument>
+                                        <argument>${lab.images}</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

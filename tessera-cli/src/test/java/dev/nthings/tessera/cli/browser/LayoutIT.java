@@ -24,7 +24,7 @@ class LayoutIT {
   void positionalProbesStayAtTheirOwnWidthWhenCardsReorder(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   DocumentComponent report =
                       context -> {
@@ -86,7 +86,7 @@ class LayoutIT {
   void wideTimelineScrollsInsideItsPanelOnPhones(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var timeline =
                       section(div("Recorded minute").inlineSize(px(720)))
@@ -140,7 +140,7 @@ class LayoutIT {
   void detectsAMisalignedLeftEdgeWithoutTreatingCollapsedContentAsABlockAtZero(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var panels =
                       main(

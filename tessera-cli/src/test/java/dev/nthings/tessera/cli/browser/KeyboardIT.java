@@ -26,7 +26,7 @@ class KeyboardIT {
   void enteringALinkNeverCombinesTheDestinationWithTheInitialDeclaration(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(
@@ -72,7 +72,7 @@ class KeyboardIT {
   void aFragmentLinkKeepsTheSameDocumentAndRecordsTheDestination(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () ->
                     SiteDefinition.of(
                         SiteRoute.of(
@@ -112,7 +112,7 @@ class KeyboardIT {
   void followsNativeTabOrderIntoADialogAndBackToTheOpener(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var details = Modal.of("Checkout details").scopeId("order").closeLabel("Done");
                   var view =
@@ -158,7 +158,7 @@ class KeyboardIT {
   void readsTheRevealedReportAfterTheDisclosureOpens(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var open = summary("View samples");
                   var sample = button("Inspect 00:37");

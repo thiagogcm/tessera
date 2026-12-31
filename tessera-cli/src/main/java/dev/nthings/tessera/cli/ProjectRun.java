@@ -164,7 +164,7 @@ record ProjectRun(
         var log = work.resolve("build.log");
         var images = Files.createFile(work.resolve("images.log"));
         String path;
-        boolean sources = request.preview();
+        boolean sources = request.sources();
         if (request.replay()) {
           // Only the packaged libraries can participate in replay, even during a project clean.
           var examples = browser.resolveSibling("examples");

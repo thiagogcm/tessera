@@ -2,9 +2,9 @@ package dev.nthings.tessera.cli;
 
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
-import dev.nthings.tessera.cli.publication.PreviewSnapshot;
 import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.cli.publication.Publications.Snapshot;
+import dev.nthings.tessera.cli.publication.SiteArchive;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
@@ -144,11 +144,11 @@ public final class Serve extends ProjectCommands {
     try {
       var path = Files.createTempFile("tessera-preview-", ".bin");
       try {
-        var reply = site.invoke(new Request.Snapshot(path.toString()));
+        var reply = site.invoke(new Request.Preview(path.toString()));
         if (reply.exit() != 0) {
           throw new BuildFailure(reply);
         }
-        return PreviewSnapshot.read(path);
+        return SiteArchive.read(path);
       } finally {
         Files.deleteIfExists(path);
       }

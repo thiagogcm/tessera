@@ -4,6 +4,7 @@ import java.util.List;
 
 /// One question for the worker process. The JSON form of the record is the wire format.
 public sealed interface Request {
+  /// Whether the answer comes from a saved publication, without the project.
   default boolean replay() {
     return this instanceof Replay || this instanceof Journey;
   }
@@ -12,10 +13,9 @@ public sealed interface Request {
       String route, String id, String engine, String plan, boolean run, String screenshots)
       implements Request {}
 
-  default boolean preview() {
-    return this instanceof Snapshot
-        || this instanceof Measure
-        || this instanceof Publish publish && publish.sources();
+  /// Whether the worker compiles with Java source locations.
+  default boolean sources() {
+    return this instanceof Preview || this instanceof Measure;
   }
 
   record ListRoutes() implements Request {}
@@ -48,7 +48,8 @@ public sealed interface Request {
   /// An empty output requests a snapshot only.
   record Publish(String output, boolean sources, boolean sizes) implements Request {}
 
-  record Snapshot(String destination) implements Request {}
+  /// Compiles the site into a temporary archive for the preview server.
+  record Preview(String destination) implements Request {}
 
   record Replay(String id, Measure measure) implements Request {}
 }

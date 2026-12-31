@@ -40,7 +40,7 @@ class SourceInspectionIT {
         Inspector.of(
                 Compiler.forSite()
                     .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE)))
-            .site(
+            .route(
                 () -> {
                   var latency = section().text("Response time").inlineSize(pct(100));
                   var traffic = section().attr("data-src", "traffic.webp").text("Traffic");
@@ -99,7 +99,7 @@ class SourceInspectionIT {
   void anEmbeddedWidgetCanOnlyUseItsHostAsContext(String engine) {
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var view =
                       DocumentElement.of(main())

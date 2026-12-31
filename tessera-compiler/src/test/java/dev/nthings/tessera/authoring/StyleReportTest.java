@@ -35,7 +35,7 @@ class StyleReportTest {
     var editions = java.util.List.of("Morning", "Evening").iterator();
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var edition = editions.next();
                   var headline =

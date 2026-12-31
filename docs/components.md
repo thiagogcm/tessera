@@ -152,8 +152,6 @@ Each callback runs after the built-in rules, in registration order. Matching sel
 
 Use `scope.part` with a part published by that component. This also works inside `scope.on` for media and container queries. Passing a code line to a tab set is a compile error. For markup that has no published part, `scope.select` accepts a trusted selector string.
 
-To migrate, replace `.select(CodeBlock.LINE, ...)` with `.part(CodeBlock.LINE, ...)` and use `ComponentStyle.Block<CodeBlock>` for reusable callbacks. Custom scopes can expose typed parts too.
-
 `Breadcrumbs` publishes `LIST`, `ITEM`, `LINK`, `CURRENT` and `SEPARATOR`. Use decorative content for a replacement separator so it stays out of each link's accessible name. The last link keeps `aria-current="page"`.
 
 ```java

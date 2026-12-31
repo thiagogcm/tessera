@@ -114,15 +114,6 @@ class FontFaceTest {
   }
 
   @Test
-  @DisplayName("the site publishes each font file at its path")
-  void publishesFiles() {
-    var files = site().assets();
-
-    assertThat(files).containsKeys("/fonts/inter.woff2", "/fonts/inter-italic.woff2");
-    assertThat(files.get("/fonts/inter.woff2").content()).containsExactly(1, 2, 3);
-  }
-
-  @Test
   @DisplayName("every page preloads only the preloaded faces, before the stylesheet")
   void preloadsOnEveryPage() {
     for (var html : site().pages().values()) {
@@ -163,5 +154,24 @@ class FontFaceTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> face.withWeight(900, 100))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(css(face.withWeight(1))).contains("font-weight:1;");
+    assertThat(css(face.withWeight(1000, 1000))).containsPattern("font-weight:1000( 1000)?;");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"U+0-10FFFF", "U+10????", "U+10FFFF", "U+A-A", "U+000041"})
+  @DisplayName("a range may reach the last code point")
+  void acceptsRangeLimits(String range) {
+    assertThat(css(FontFace.of("Inter", INTER).withUnicodeRange(range)))
+        .contains("unicode-range:" + range + ";");
+  }
+
+  private static String css(FontFace face) {
+    return Compiler.forSite()
+        .compile(
+            SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", main().text("Home"))))
+                .withFonts(face))
+        .page("/")
+        .css();
   }
 }

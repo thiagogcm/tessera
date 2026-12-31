@@ -250,10 +250,6 @@ public final class TableGrid {
     return groups;
   }
 
-  List<Anchor> cells() {
-    return cells;
-  }
-
   /// The cells that start in the first row, which holds the column headers of a flat grid.
   List<Anchor> firstRow() {
     return groups.getFirst().rows().getFirst().cells();

@@ -30,13 +30,14 @@ class TableGridTest {
         TableGrid.of(
             body(row(data("merged"), LEFT, LEFT), row(UP, BOTH, BOTH), row(UP, BOTH, BOTH)));
 
-    assertThat(grid.cells())
+    var rows = grid.groups().getFirst().rows();
+    assertThat(rows.getFirst().cells())
         .singleElement()
         .satisfies(cell -> {
           assertThat(cell.rowSpan()).isEqualTo(3);
           assertThat(cell.columnSpan()).isEqualTo(3);
         });
-    assertThat(grid.groups().getFirst().rows().get(1).cells()).isEmpty();
+    assertThat(rows.subList(1, 3)).allSatisfy(row -> assertThat(row.cells()).isEmpty());
   }
 
   @ParameterizedTest
@@ -54,7 +55,8 @@ class TableGridTest {
             body(row(columnHeader("North")), row(data("12"))),
             body(row(columnHeader("South")), row(data("15"))));
 
-    assertThat(grid.headers(grid.cells().getLast()))
+    var south = grid.groups().getLast().rows().getLast().cells().getLast();
+    assertThat(grid.headers(south))
         .extracting(header -> header.cell().label())
         .containsExactly("South");
   }

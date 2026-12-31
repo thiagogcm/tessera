@@ -240,7 +240,7 @@ Follow the reported path from the entry. Supply missing files inside the module 
 
 A declared module worker has an unresolved dependency or an unsupported import
 
-Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. A worker has no page import map.
+Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. For a loader generated for Node and browsers, write an entry that imports only its browser files. A worker has no page import map.
 
 ## page-script-conflict
 

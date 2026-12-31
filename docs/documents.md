@@ -264,4 +264,29 @@ An external build publishes a hashed tree under `<assetBase>/workers/` containin
 
 Inline output stores the reachable graph in the document, once per path in each worker. A small `data:` module creates object URLs inside the worker, so the page can run from an offline file. A worker started this way has an opaque origin. Use packaged data or explicitly permitted URLs. It cannot assume the page's origin or cookies. The object URLs remain valid for later reads and are released when you terminate the worker. The page's security policy stays the same.
 
+#### Start a module generated for several hosts
+
+Some toolchains generate one loader for browsers, Node and Deno. It holds an `import("node:fs")` that no browser runs, but the compiler does not guess which branches are unreachable, so such an entry reports `invalid-worker-module`. Leave the generated files as they are and write a small entry next to them that does what the browser branch does.
+
+For example, Kotlin 2.5.0 writes `calc.mjs`, `calc.import-object.mjs`, `calc.js-builtins.mjs` and `calc.wasm` for a module with an exported function `sum`. This `entry.mjs` replaces `calc.mjs`:
+
+```js
+import { importObject } from "./calc.import-object.mjs";
+
+const { instance } = await WebAssembly.instantiateStreaming(
+  fetch(new URL("./calc.wasm", import.meta.url)),
+  importObject,
+  { builtins: ["js-string"], importedStringConstants: "'" },
+);
+instance.exports._start();
+self.onmessage = (event) => postMessage(String(instance.exports.sum(...event.data)));
+```
+
+```java
+context.contributeWorker(
+    ScriptModule.directory("calc", Path.of("build/worker"), "entry.mjs"));
+```
+
+Only the files that the entry reaches are published, so `calc.mjs` stays private. The same entry works in external and inline output. The names, the options and `_start` belong to the toolchain: read its loader again when you update it.
+
 Run `tessera examples check workers` for the [complete Java example](../examples/static/example/Workers.java) with a two-file worker.

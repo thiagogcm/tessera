@@ -435,7 +435,7 @@ Put `--json` before the command. For finite commands, read a single UTF-8 JSON d
 | 3 | Missing or ambiguous lookup target |
 | 4 | A requested check or project operation failed |
 
-The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
+The ZIP includes `skills/tessera/SKILL.md` and `skills/tessera/references/tessera.md`. Copy the entire `skills/tessera` directory to your agent’s skills directory to install both. For a text-only workflow, `tessera skill` prints the standalone instructions without writing any files. Schema version 2 lists default values, valid choices, conflicting flags and effects. Run `tessera --json schema` to read it. The reference, schema and completions all use the same Aesh declarations.
 
 Compilation results include a top-level `diagnostics` array in JSON. Each issue has a `severity` (`WARNING` or `ERROR`), `rule`, `message`, `fix`, `location` and optional `firstOccurrence`.
 A warning-only build publishes the site and exits with 0. A rejected build exits with 4, includes both severities and leaves the last published site intact. The preview's ready and reload events also carry compilation diagnostics.

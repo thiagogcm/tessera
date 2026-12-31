@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.Browsers.Engine;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import java.nio.file.Path;
@@ -35,8 +36,11 @@ public final class Journey extends Action {
   @Option(name = "snapshot", required = true, description = "Publication ID returned by prepare")
   private String snapshot = "";
 
-  @Option(name = "engine", defaultValue = "chromium", description = "chromium or firefox")
-  private String engine = "chromium";
+  @Option(
+      name = "engine",
+      defaultValue = "chromium",
+      description = "Browser to use, defaults to chromium")
+  private Engine engine = Engine.CHROMIUM;
 
   @Option(
       name = "plan",
@@ -57,9 +61,6 @@ public final class Journey extends Action {
 
   @Override
   Reply run(CommandInvocation invocation) throws InterruptedException {
-    if (!Browsers.ENGINES.contains(engine)) {
-      return Reply.usage("Choose chromium or firefox.");
-    }
     if (!run && !screenshots.isEmpty()) {
       return Reply.usage("Screenshots require --run.");
     }
@@ -67,7 +68,7 @@ public final class Journey extends Action {
         new Request.Journey(
             route,
             snapshot,
-            engine,
+            engine.id(),
             Path.of(plan).toAbsolutePath().normalize().toString(),
             run,
             screenshots.isEmpty()

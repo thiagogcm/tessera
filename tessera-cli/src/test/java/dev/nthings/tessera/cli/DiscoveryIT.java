@@ -1123,6 +1123,17 @@ class DiscoveryIT {
   }
 
   @Test
+  void namesTheChoicesOfAnOptionInItsErrorSchemaAndCompletion() throws Exception {
+    var error =
+        run(2, "inspect", "/", "--accessibility", "--engine", "opera").getAsJsonObject("error");
+    assertThat(error.get("message").getAsString()).contains("opera", "chromium", "firefox");
+    var shell = run(2, "completion", "cmd").getAsJsonObject("error");
+    assertThat(shell.get("message").getAsString()).contains("cmd", "bash", "pwsh");
+    assertThat(run(0, "schema").toString()).contains("\"choices\":[\"rest\",\"hover\",\"focus\"]");
+    assertThat(execute(0, List.of("tessera", "completion", "bash"))).contains("chromium firefox");
+  }
+
+  @Test
   void printsTheSchemaWithoutHtmlEscapes() throws Exception {
     assertThat(execute(0, List.of("tessera", "schema")))
         .contains("the module's src/main")

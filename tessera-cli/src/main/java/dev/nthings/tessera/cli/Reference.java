@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import org.aesh.command.CommandDefinition;
@@ -40,6 +42,7 @@ final class Reference {
       String type,
       boolean required,
       String description,
+      List<String> choices,
       List<String> excludes,
       List<String> defaults) {}
 
@@ -188,6 +191,7 @@ final class Reference {
                   kind,
                   argument.required(),
                   argument.description(),
+                  choices(field.getType()),
                   List.of(),
                   List.of()));
         } else if (list != null) {
@@ -199,6 +203,7 @@ final class Reference {
                   list.required(),
                   list.description(),
                   List.of(),
+                  List.of(),
                   List.of(list.defaultValue())));
         } else if (option != null && option.visibility() != OptionVisibility.HIDDEN) {
           inputs.add(
@@ -208,7 +213,8 @@ final class Reference {
                   kind,
                   option.required(),
                   option.description(),
-                  java.util.Arrays.stream(option.exclusiveWith()).map(n -> "--" + n).toList(),
+                  choices(field.getType()),
+                  Arrays.stream(option.exclusiveWith()).map(n -> "--" + n).toList(),
                   List.of(option.defaultValue())));
         }
       }
@@ -217,6 +223,14 @@ final class Reference {
     for (Class<?> child : definition.groupCommands()) {
       collect(child, path, entries);
     }
+  }
+
+  // Aesh accepts the constants of an enum in lower case.
+  private static List<String> choices(Class<?> type) {
+    var constants = type.getEnumConstants();
+    return constants == null
+        ? List.of()
+        : Arrays.stream(constants).map(c -> ((Enum<?>) c).name().toLowerCase(Locale.ROOT)).toList();
   }
 
   // A parser error can precede command construction. Offer a retry that keeps each option naming a

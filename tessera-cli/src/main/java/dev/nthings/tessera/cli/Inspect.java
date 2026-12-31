@@ -1,11 +1,13 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.Browsers.Engine;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.cli.protocol.Request.Replay;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.Option;
@@ -72,16 +74,28 @@ public final class Inspect extends ProjectCommands {
       description = "Viewport width in pixels, repeat for comparison. Defaults to 1440")
   private List<Integer> widths = new ArrayList<>();
 
-  @Option(name = "engine", defaultValue = "chromium", description = "chromium (default) or firefox")
-  private String engine = "chromium";
+  @Option(
+      name = "engine",
+      defaultValue = "chromium",
+      description = "Browser to use, defaults to chromium")
+  private Engine engine = Engine.CHROMIUM;
 
   @Option(
       name = "ready",
       description = "Wait for this CSS selector to be visible before measuring a live page")
   private String ready = "";
 
-  @Option(name = "state", defaultValue = "rest", description = "rest (default), hover or focus")
-  private String state = "rest";
+  private enum State {
+    REST,
+    HOVER,
+    FOCUS
+  }
+
+  @Option(
+      name = "state",
+      defaultValue = "rest",
+      description = "Input state of the target, defaults to rest")
+  private State state = State.REST;
 
   @Override
   Reply execute(ProjectRun site) throws InterruptedException {
@@ -101,7 +115,7 @@ public final class Inspect extends ProjectCommands {
       }
     } else if (!keys.isEmpty()) {
       mode = Inspection.KEYBOARD;
-      if (!selector.isBlank() || !"rest".equals(state)) {
+      if (!selector.isBlank() || state != State.REST) {
         return Reply.usage(
             "Use --from to set initial focus. For a final --selector or --state add --accessibility, --layout or --property.");
       }
@@ -109,9 +123,6 @@ public final class Inspect extends ProjectCommands {
       return Reply.usage("Choose --press, --accessibility, --layout or --property.");
     }
     String target = accessibility && selector.isBlank() ? "body" : selector;
-    if (!Browsers.ENGINES.contains(engine) || !List.of("rest", "hover", "focus").contains(state)) {
-      return Reply.usage("Choose chromium or firefox and one of rest, hover or focus.");
-    }
     if (widths.stream().anyMatch(w -> w <= 0)) {
       return Reply.usage("Specify a positive number of pixels for each --width.");
     }
@@ -122,8 +133,8 @@ public final class Inspect extends ProjectCommands {
             mode,
             property,
             List.copyOf(widths),
-            engine,
-            state,
+            engine.id(),
+            state.name().toLowerCase(Locale.ROOT),
             ready,
             from,
             List.copyOf(keys));

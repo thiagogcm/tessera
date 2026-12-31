@@ -6,18 +6,28 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.invocation.CommandInvocation;
 import org.aesh.command.option.Argument;
 import org.aesh.command.option.Option;
+import org.jspecify.annotations.Nullable;
 
 @CommandDefinition(
     name = "browsers",
     description = "Manage the optional Playwright browsers",
     groupCommands = Browsers.Install.class)
 public final class Browsers extends Action {
-  static final List<String> ENGINES = List.of("chromium", "firefox");
+  enum Engine {
+    CHROMIUM,
+    FIREFOX;
+
+    String id() {
+      return name().toLowerCase(Locale.ROOT);
+    }
+  }
 
   static boolean installed() {
     return Files.isDirectory(Installation.folder("browser"));
@@ -34,8 +44,8 @@ public final class Browsers extends Action {
   @CommandDefinition(name = "install", description = "Download the matching browsers explicitly")
   @Reference.Effects({"download-browser", "install-os-packages-with-flag"})
   public static final class Install extends Action {
-    @Argument(description = "chromium or firefox. Defaults to both")
-    private String engine = "";
+    @Argument(description = "Browser to install. Defaults to both")
+    private @Nullable Engine engine;
 
     @Option(
         name = "with-deps",
@@ -45,9 +55,6 @@ public final class Browsers extends Action {
 
     @Override
     Reply run(CommandInvocation invocation) throws InterruptedException {
-      if (!engine.isEmpty() && !ENGINES.contains(engine)) {
-        return Reply.usage("Choose chromium or firefox.");
-      }
       if (!installed()) {
         return unavailable();
       }
@@ -64,7 +71,11 @@ public final class Browsers extends Action {
       if (deps) {
         args.add("--with-deps");
       }
-      var engines = engine.isEmpty() ? ENGINES : List.of(engine);
+      var engines =
+          Arrays.stream(Engine.values())
+              .filter(choice -> engine == null || choice == engine)
+              .map(Engine::id)
+              .toList();
       args.addAll(engines);
       try (var work = Scratch.create("tessera-browsers-")) {
         var failure = work.run(args, work.folder(), 900);

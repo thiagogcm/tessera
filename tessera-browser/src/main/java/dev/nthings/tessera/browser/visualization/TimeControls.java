@@ -9,6 +9,7 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.visualization.TimeNavigation;
 import dev.nthings.tessera.visualization.TimeViewport;
+import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.function.ToLongFunction;
 
@@ -34,25 +35,82 @@ public final class TimeControls {
 
   /// Two wrapping, labelled sliders. The visible readings and accessible values use the same
   /// formatter. Set the font, text and accent colors on the parent. For custom layouts, bind
-  /// [TimeSlider] to individual inputs.
+  /// individual inputs with [#start] and [#end].
   public LiveElement endpoints(String start, String end) {
     var window = navigation.viewport().window();
     return LiveElement.of(div().flex().flexWrap().gap(rem(.75)).minInlineSize(zero()))
-        .child(endpoint(TimeSlider.START, start, window.start()))
-        .child(endpoint(TimeSlider.END, end, window.end()));
+        .child(endpoint(start, window.start(), this::start))
+        .child(endpoint(end, window.end(), this::end));
   }
 
-  private LiveElement endpoint(TimeSlider end, String name, long time) {
-    var reading = format.apply(time);
+  private LiveElement endpoint(String name, long time, Function<TagElement, LiveElement> bind) {
     var field = input(InputType.RANGE).ariaLabel(name).flexGrow(1).minInlineSize(zero());
     return LiveElement.of(
-            label(span(name), span(reading).ariaHidden(true).tabularNums())
+            label(span(name), span(format.apply(time)).ariaHidden(true).tabularNums())
                 .flex()
                 .itemsCenter()
                 .flexGrow(1)
                 .gap(rem(.5))
                 .minInlineSize(zero()))
-        .child(end.bind(field, navigation, _ -> reading));
+        .child(bind.apply(field));
+  }
+
+  /// Bind a labelled `input(InputType.RANGE)` to the first visible time. Each increment moves one
+  /// grid position and at least one interval stays visible.
+  public LiveElement start(TagElement input) {
+    var view = navigation.viewport();
+    var window = view.window();
+    return slider(
+        input,
+        view,
+        window.start(),
+        view.domain().start(),
+        window.end() - view.step(),
+        TimeViewport::withStart);
+  }
+
+  /// Bind a labelled `input(InputType.RANGE)` to the last visible time.
+  public LiveElement end(TagElement input) {
+    var view = navigation.viewport();
+    var window = view.window();
+    return slider(
+        input,
+        view,
+        window.end(),
+        window.start() + view.step(),
+        view.domain().end(),
+        TimeViewport::withEnd);
+  }
+
+  @FunctionalInterface
+  private interface Edit {
+    TimeViewport apply(TimeViewport current, long time);
+  }
+
+  // The browser edits grid positions relative to the first allowed time, keeping large epoch
+  // timestamps out of doubles.
+  private LiveElement slider(
+      TagElement input, TimeViewport view, long time, long min, long max, Edit edit) {
+    long step = view.step();
+    long steps = (max - min) / step;
+    var range =
+        input
+            .toTagElement()
+            .attr("dir", "ltr")
+            .attr("min", "0")
+            .attr("max", Long.toString(steps))
+            .attr("step", "1")
+            .ariaValueText(format.apply(time));
+    return LiveElement.of(range)
+        .bindValue(Long.toString((time - min) / step))
+        .onValueChange(text -> {
+          // The other handle may have moved since this position was rendered.
+          var latest = navigation.viewport();
+          if (latest.sameGrid(view)) {
+            long position = Math.clamp(Math.round(Double.parseDouble(text)), 0, steps);
+            navigation.navigate(edit.apply(latest, min + step * position));
+          }
+        });
   }
 
   /// Button for a span in reporting buckets, centered on the current range.
@@ -93,11 +151,7 @@ public final class TimeControls {
     return LiveElement.of(host)
         .onClick(
             root.update(() -> {
-              var current = navigation.viewport();
-              var next = current.panBuckets(buckets);
-              if (!current.equals(next)) {
-                navigation.navigate(next);
-              }
+              navigation.navigate(navigation.viewport().panBuckets(buckets));
             }));
   }
 }

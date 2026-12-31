@@ -52,7 +52,7 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
-| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeSlider`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
+| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
 | `dev.nthings.tessera.browser` | `internal.graal` | Unexported substitutions that make JDK threads, locks, and checksums work in a Web Image |
 | `tessera-cli` | `cli` | Commands, the offline index of the public API, and the process that builds a project |
 | `tessera-cli` | `cli.worker` | The process that loads the project or a saved publication and answers one `Request`, on the project's own classpath |

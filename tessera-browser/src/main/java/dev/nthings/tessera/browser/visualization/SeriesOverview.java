@@ -1,13 +1,23 @@
 package dev.nthings.tessera.browser.visualization;
 
 import dev.nthings.tessera.browser.BrowserRoot;
+import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
+import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
+import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Cursor;
+import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.visualization.RegularSeries;
 import dev.nthings.tessera.visualization.SeriesChart;
 import dev.nthings.tessera.visualization.SeriesView;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +43,8 @@ public final class SeriesOverview<T> implements LiveComponent {
 
   /// Prepare the chart once per displayed overview snapshot. Use the supplied series and a stable
   /// SVG width in user units. CSS can resize the plot freely. The preset counts both endpoints,
-  /// including missing reports. Use the same time labels for the selection and [#controls].
+  /// including missing reports. Use the same time labels for the selection and [#controls]. For
+  /// custom layers bind a [TimeBrush] to your own chart.
   public SeriesOverview(
       SeriesView<T> view,
       long tapBuckets,
@@ -64,22 +75,74 @@ public final class SeriesOverview<T> implements LiveComponent {
   public LiveContent expand(LiveContext context) {
     var series = view.overview();
     if (chart == null || prepared != series) {
-      chart = prepare.apply(series);
+      var next = prepare.apply(series);
+      var plot = next.plot();
+      if (!plot.window().equals(series.window())
+          || (chart != null && plot.width() != chart.plot().width())) {
+        throw new IllegalArgumentException("Use the full time domain and a stable SVG width");
+      }
+      chart = next;
       prepared = series;
     }
     if (brush == null) {
-      int width = chart.plot().width();
-      brush = TimeBrush.svg(width, (_, point) -> center(point.x() / width));
+      brush = TimeBrush.svg(chart.plot().width(), (_, point) -> center(point.x()));
     }
-    return brush.overview(context.root(), chart, view, accent, format);
+    return overview(context.root(), chart, brush);
   }
 
-  private void center(double fraction) {
+  private void center(double x) {
     var current = view.viewport();
-    long time = current.domain().timeAt(fraction);
+    long time = Objects.requireNonNull(chart).plot().timeAt(x);
     view.navigate(
         current.window().equals(current.domain())
             ? current.centeredBuckets(time, tapBuckets)
             : current.centered(time));
+  }
+
+  /// The full series with the current interval outlined and a translucent drag preview.
+  private LiveContent overview(BrowserRoot root, SeriesChart<T> chart, TimeBrush brush) {
+    var window = view.viewport().window();
+    var selection =
+        chart
+            .plot()
+            .range(window)
+            .orElseThrow()
+            .fill(accent)
+            .attr("fill-opacity", ".18")
+            .stroke(accent)
+            .strokeWidth(CssLength.px(2))
+            .nonScalingStroke();
+    var range = ElementRef.anonymous();
+    var summary = "Selected " + format.apply(window.start()) + " to " + format.apply(window.end());
+    // Keep the polite region mounted before the first key press. A moving live window updates
+    // only the ordinary text, so every refresh need not interrupt a reader.
+    var label =
+        Elements.div(
+                Elements.span(view.following() ? summary : ""),
+                Elements.span(view.following() ? "" : summary).role(Role.STATUS))
+            .id(range)
+            .tabularNums();
+    return Live.compose(at ->
+        Elements.div(
+            label,
+            chart.layout(
+                Optional.empty(),
+                svg -> {
+                  var keys = ElementRef.anonymous();
+                  svg.ariaDescribedBy(range, keys)
+                      .cursor(Cursor.GRAB)
+                      .on(
+                          State.FOCUS_VISIBLE,
+                          s -> s.outline(Border.solid(CssLength.px(2), accent)))
+                      .child(selection);
+                  return Elements.div(
+                          Elements.span(
+                                  "Use arrows to pan, plus and minus to zoom, Home to reset and Escape to cancel a drag.")
+                              .id(keys)
+                              .visuallyHidden(),
+                          at.place(brush.bind(root, svg, view)),
+                          brush.overlay().bg(accent).opacity(.3))
+                      .relative();
+                })));
   }
 }

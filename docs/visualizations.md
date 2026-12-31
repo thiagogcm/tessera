@@ -155,10 +155,10 @@ private final TimeBrush brush = TimeBrush.svg(plot, (_, row) ->
 // During rendering, place both children inside a positioned wrapper.
 var overview = brush.bind(root, svg, navigation);
 var preview = brush.overlay().bg(accent);
-var start = TimeSlider.START.bind(input(InputType.RANGE).ariaLabel("Start"), navigation, n -> n + " s");
+var range = new TimeControls(root, navigation, n -> n + " s").endpoints("Start", "End");
 ```
 
-The [brush example](../examples/live/example/Brush.java) shows the complete mount. When migrating an existing brush, remove the render-time viewport and setter from both bindings. Pass a labelled `TagElement` directly and place the returned `LiveElement` using `Live.compose` when a portable layout needs it.
+The [brush example](../examples/live/example/Brush.java) shows the complete mount. Pass a labelled `TagElement` directly and place the returned `LiveElement` using `Live.compose` when a portable layout needs it.
 
 Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. The SVG band is optional. To show it, place `brush.overlay()` beside the bound SVG in a positioned container. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
 
@@ -168,13 +168,13 @@ The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two 
 | --- | --- |
 | Drag either way | Select a range in the full domain |
 | Tap an SVG bar | Select the hit row or handle the local point |
-| Left or Right | Pan by one tenth of the visible duration, at least one unit |
+| Left or Right | Pan by one tenth of the visible duration, at least one bucket |
 | + or − | Zoom around the center |
 | Alt + wheel | Zoom around the cursor, clamped to the visible range. Small movements add up |
 | Home | Restore the full domain |
 | Native range input | Adjust one endpoint, with its formatted value announced through `aria-valuetext` |
 
-Bind `TimeSlider.START` and `TimeSlider.END` to labelled range inputs. They use relative offsets and clamp edits to leave at least one unit visible. The input value itself is a browser number. For exact edits over domains wider than double precision, provide a separate integer editor.
+For a custom layout, bind your own labelled range inputs with `start(input)` and `end(input)` of `TimeControls`. They use relative offsets and clamp edits to leave at least one interval visible. The input value itself is a browser number. For exact edits over domains wider than double precision, provide a separate integer editor.
 
 ## Coordinate views
 
@@ -302,8 +302,7 @@ committed changes while paused. Background ticks and drag previews stay quiet. P
 retain keyboard focus at a boundary and expose `aria-disabled` until movement is possible.
 
 The two native sliders display the formatted time alongside a stable label. Each uses that
-same time for `aria-valuetext`. Set the text and accent colors on a parent. You can still
-bind an individual `TimeSlider` for a custom layout.
+same time for `aria-valuetext`. Set the text and accent colors on a parent.
 
 Presets and `panBuckets` both count reporting buckets. Five one-second buckets move the
 selection five seconds on either clock. Style `State.PRESSED` on preset buttons and `State.DISABLED`
@@ -415,8 +414,8 @@ in an observed empty cell. Each column is centered on its time tick and clipped 
 to align with a line chart. The vertical bands have equal height regardless of the range of
 values they cover. Use a small palette to batch cells by color and render
 `heat.series().samples()` as a table for exact readings. Cache the prepared surface with the
-visible slice. Both series charts and heatmaps implement `SamplePlot`. Rebuild applications
-that use `TimeCursor.link` to pick up its broader parameter type. Existing calls still compile.
+visible slice. Both series charts and heatmaps implement `SamplePlot`, so a
+`TimeCursor` can link them.
 The [monitor consumer](../examples/live/example/Monitor.java) shows this pattern.
 
 ### Choose the clock and the aggregation
@@ -464,7 +463,7 @@ For pushed snapshots, use [SeriesView](../tessera/src/main/java/dev/nthings/tess
 - Share one `SeriesView` across plots and use its `visible()` slice for each axis. Call `view.navigate(view.viewport().zoom(2, .5))` to freeze and zoom. `update` continues to accept new history while paused. `follow` switches to the latest full snapshot.
 - Use `view.viewport().centered(t)` to move the visible range to an event, or `centeredBuckets(t, 15)` to also set its length. The window slides inside the domain without losing positions at the edges.
 - `SeriesPlot.line`, `step`, `area` and `band` use separate SVG subpaths for each continuous run. Supply the lower and upper bounds for a band, for instance a precomputed confidence interval. Use `nonScalingStroke()` on custom guides. A round cap makes an isolated point visible on a line. Pass the regular snapshot directly to keep the reporting interval across `map`, `filter` and `slice`. A missing report breaks the path. For an irregular `TimeSeries` in milliseconds, specify the gap explicitly. For example, `new SeriesPlot<>(data, scale, 800, 180, 1000)` connects neighbors up to one second apart. The limit affects drawing and leaves lookup and pinning exact.
-- Link both plots with one `TimeCursor` with distinct stable element references. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position. Tab carries it between plots, arrow keys resume there and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
+- Link both plots with one `new TimeCursor(view)` with distinct stable element references. For fixed data, create the view with `data.regular(step).view()`. Draw the crosshair from `cursor.preview(data)`. Pointer picking on a line snaps to an observed time. A heatmap only accepts a reported column. The preview resolves that exact timestamp in each linked series. For a readout that should default to the most recent sample, use `cursor.current(data)`. Leaving a chart restores the keyboard position. Tab carries it between plots, arrow keys resume there and Escape clears both sources. The binding exposes keyboard controls and formatted slider values. Supply a readable table for the complete data.
 - Use `services.element(ref).pollVisible` in a keyed effect on a stable panel. Return `view.update(snapshot)` to request a render only when the displayed snapshot changes. The timer polls immediately when the panel enters the viewport of a visible page. It stops offscreen, when the page is hidden and on disposal. Read elapsed time from the source clock on return. Omit the effect while paused and refresh on resume. Keep collecting observations independently of this display timer.
 
 ### Link a table and an anchored reading

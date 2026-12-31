@@ -87,4 +87,15 @@ class GeneratedBoxTest {
         .isThrownBy(
             () -> div().after(s -> s.on(Media.FORCED_COLORS, m -> m.after(h -> h.hidden()))));
   }
+
+  @Test
+  void rejectsThemesThatFollowTheReaderInsideGeneratedBoxes() {
+    var themed = new Declarations().theme(Theme.defaults());
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> div().before(s -> s.theme(Theme.defaults())));
+    assertThatIllegalArgumentException().isThrownBy(() -> div().before(s -> s.mergeFrom(themed)));
+
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    assertThat(renderMain(div().before(s -> s.theme(dark))).css()).contains("color-scheme:dark");
+  }
 }

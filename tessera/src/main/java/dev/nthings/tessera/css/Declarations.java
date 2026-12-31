@@ -200,7 +200,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   private void mergeConditionalFrom(Declarations other) {
     other.nested.forEach(rule -> nested(rule.condition()).mergeFrom(rule.style()));
     keyframes.addAll(other.keyframes);
-    themes.addAll(other.themes);
+    other.themes.forEach(this::use);
   }
 
   /// The refinement holding the styles for `condition`, created on first use. Container queries can
@@ -213,7 +213,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if ((condition instanceof Generated
             || condition instanceof State
             || condition instanceof StateMatch)
-        && enclosing.stream().anyMatch(Generated.class::isInstance)) {
+        && inGeneratedBox()) {
       throw new IllegalArgumentException(
           "Apply states to the host before selecting a single pseudo-element");
     }
@@ -229,6 +229,10 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     nested.add(new Nested(condition, style));
     nested.sort(Comparator.comparingInt(rule -> rank(rule.condition())));
     return style;
+  }
+
+  private boolean inGeneratedBox() {
+    return enclosing.stream().anyMatch(Generated.class::isInstance);
   }
 
   /// The container rule written last, or an empty list without one. Only generated boxes precede
@@ -283,6 +287,12 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   }
 
   void use(Theme theme) {
+    // The rules for a chosen scheme select the styled element, which a pseudo-element is not.
+    if (theme.colorScheme() == ColorScheme.LIGHT_DARK && inGeneratedBox()) {
+      throw new IllegalArgumentException(
+          "A generated box cannot follow the reader's color scheme. Set the theme on its host, or"
+              + " lock the theme to one ColorScheme");
+    }
     themes.add(theme);
   }
 

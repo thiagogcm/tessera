@@ -3,7 +3,6 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
 import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.hr;
 import static dev.nthings.tessera.core.Elements.span;
 
 import com.google.errorprone.annotations.CheckReturnValue;
@@ -11,6 +10,7 @@ import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.core.Command;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.TagElement;
@@ -193,13 +193,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
 
   /// Adds a horizontal rule between items.
   public Dropdown separator() {
-    items.add(() ->
-        hr().onlyIf(
-                styled(),
-                line ->
-                    line.border(Border.none())
-                        .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
-                        .my(Tokens.SPACE_1)));
+    items.add(Elements::hr);
     return this;
   }
 
@@ -226,16 +220,22 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
     scope
         .root(s -> s.inlineFlex())
         .select(
-            ":scope > [popover]",
+            PANEL.selector(),
             s ->
                 s.styles(Overlays.PANEL)
                     .mt(Tokens.SPACE_1_5)
                     .minInlineSize(CssLength.rem(14))
                     .p(Tokens.SPACE_1_5)
                     .rounded(Tokens.RADIUS_XL))
-        .select(":scope > [popover]:popover-open", s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
+        .select(OPEN_PANEL.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
         .select(
-            ":scope .dropdown-item",
+            PANEL.selector() + " > hr",
+            s ->
+                s.border(Border.none())
+                    .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                    .my(Tokens.SPACE_1))
+        .select(
+            ITEM.selector(),
             s ->
                 s.flex()
                     .itemsCenter()
@@ -254,11 +254,11 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
                     .textDecorationNone()
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
         .select(
-            ":scope .dropdown-hint",
+            HINT.selector(),
             s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_XS).ms(CssLength.auto()));
     Overlays.motion(
         scope,
-        ":scope > [popover]",
+        PANEL.selector(),
         ":popover-open",
         "",
         s -> s.opacity(0).translate(Translation.y(CssLength.rem(-0.25))));
@@ -284,7 +284,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
       AuthoringAccess.get().tag(root).behavior = BundledBehavior.MENU;
     }
     var trigger =
-        (triggerSlot == null ? Button.of(label) : Button.of(label, triggerSlot.render(label)))
+        Button.of(label, triggerSlot)
             .onlyIf(!styled(), Button::unstyled)
             .tone(Tone.NEUTRAL)
             .variant(Variant.OUTLINE)

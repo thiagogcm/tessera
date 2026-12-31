@@ -85,7 +85,7 @@ public final class NavTabs extends CustomizableScope<NavTabs> {
         .part(
             LIST,
             s -> s.listStyleNone().flex().flexWrap().itemsCenter().gap(Tokens.SPACE_1).relative());
-    TabUnderline.apply(scope, ":scope ul::before", ACTIVE)
+    TabUnderline.apply(scope, LIST.selector() + "::before", ACTIVE)
         .part(
             LINK,
             s ->

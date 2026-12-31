@@ -8,6 +8,7 @@ import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
+import dev.nthings.tessera.css.Transform;
 import dev.nthings.tessera.css.Transition;
 
 /// The look and motion shared by the panels that open over the page: dialogs, drawers, the search
@@ -32,6 +33,17 @@ final class Overlays {
   /// Keeps the scope's own `<dialog>` hidden while closed, whatever display its root sets.
   static <C> void hideClosed(ComponentStyle<C> scope) {
     scope.select(":scope:not([open])", s -> s.hidden());
+  }
+
+  /// The theme of a dialog in the middle of the page, at most `maxInlineSize` wide, that grows into
+  /// view.
+  static void centered(ScopeStyle scope, CssLength maxInlineSize) {
+    scope.root(s ->
+        s.styles(PANEL)
+            .maxInlineSize(maxInlineSize)
+            .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
+            .rounded(Tokens.RADIUS_XL));
+    dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
   }
 
   /// Dims and blurs the page behind the scope's own `<dialog>`, and animates the dialog in from

@@ -139,9 +139,7 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
 
   /// The button that closes the dialog; its id is `<instance id>--close`.
   Button closeButton() {
-    return (closeSlot == null
-            ? Button.of(closeLabel)
-            : Button.of(closeLabel, closeSlot.render(closeLabel)))
+    return Button.of(closeLabel, closeSlot)
         .onlyIf(!styled(), Button::unstyled)
         .id(ElementRef.scoped("close"))
         .command(dialog, BuiltinCommand.CLOSE);

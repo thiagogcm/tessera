@@ -10,7 +10,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.css.Transform;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,14 +71,10 @@ public final class Modal extends DialogView<Modal> {
 
   @Override
   void configureTheme(ComponentStyle<Modal> scope) {
-    scope.root(s ->
-        s.styles(Overlays.PANEL)
-            .maxInlineSize(CssLength.rem(32))
-            .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
-            .p(Tokens.SPACE_6)
-            .rounded(Tokens.RADIUS_XL));
+    Overlays.centered(scope, CssLength.rem(32));
     titles(scope, ":scope > div > .dialog-titles");
     scope
+        .root(s -> s.p(Tokens.SPACE_6))
         .select(":scope > div", s -> s.flex().flexCol().gap(Tokens.SPACE_5))
         .select(BODY.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_3))
         .select(
@@ -88,7 +83,6 @@ public final class Modal extends DialogView<Modal> {
         .select(
             FOOTER.selector(),
             s -> s.flex().itemsCenter().justifyEnd().gap(Tokens.SPACE_3).pt(Tokens.SPACE_2));
-    Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
   }
 
   @Override

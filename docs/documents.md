@@ -38,7 +38,7 @@ Run `tessera examples check capture` to see [two wrappers made from one host](..
 ### Placement order and trust boundaries
 
 - **Deferred content**: `Documents.deferred(content, priority)` expands in its lexical identity scope and emits at the end of `<body>`. Lower priority numbers come first (default `0`), and equal priorities keep placement order. Use it for modals, drawers, and search palettes that should sit outside constrained ancestors.
-- **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings.
+- **Late callbacks**: `Documents.late(context -> ...)` resolves first in, first out after body expansion completes, before document-end sections and head contributions. Use it when content depends on data collected from the rest of the body, such as headings. Inside a document-end section, a late callback runs after the other sections are expanded.
 - **Raw HTML and inline scripts**: `Documents.rawHtml(...)` bypasses escaping and compiler validation of IDs, links, and accessibility. Pass only trusted, pre-sanitized HTML; use `text(...)` for user-controlled input. `Documents.script(type, source)` escapes `</script` sequences in `source` but does not validate script code.
 - **Document sections**: A portable `Section` accepts only portable children. Wrap it with `DocumentSection.of(section, ...)` when its body includes footnotes or other document content.
 

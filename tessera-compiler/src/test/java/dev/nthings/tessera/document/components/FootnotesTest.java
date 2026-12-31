@@ -8,6 +8,8 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
+import dev.nthings.tessera.core.StateKey;
+import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
@@ -93,6 +95,29 @@ class FootnotesTest {
             .containsExactly(reference);
       }
     }
+  }
+
+  @Test
+  @DisplayName("notes and references of a later document-end section reach the appended list")
+  void listsReferencesFromLaterEndSections() {
+    var shared = Footnote.of("Shared note");
+    DocumentComponent related =
+        context -> {
+          context.atDocumentEnd(
+              StateKey.of("related", Object.class, Object::new),
+              _ ->
+                  DocumentElement.of(p())
+                      .child(shared.reference())
+                      .child(Footnote.of("Late note").reference()));
+          return Elements.empty();
+        };
+
+    var page = renderDocumentMain(DocumentElement.of(p()).child(shared.reference()), related);
+
+    assertThat(references(page)).extracting(Element::text).containsExactly("[1]", "[1]", "[2]");
+    assertThat(page.elements("[role=doc-endnotes] li"))
+        .extracting(note -> note.select("a[role=doc-backlink]").size())
+        .containsExactly(2, 1);
   }
 
   @Test

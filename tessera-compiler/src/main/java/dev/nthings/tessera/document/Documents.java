@@ -63,7 +63,8 @@ public final class Documents {
   /// Creates content resolved after the rest of the page body is expanded, in the context where it
   /// appears. Use it to read what other elements register, such as [DocumentContext#headings()].
   /// Late content resolves first in, first out, before document-end sections and head
-  /// contributions.
+  /// contributions. Inside a document-end section it resolves after the other sections are
+  /// expanded.
   public static DocumentContent late(Function<DocumentContext, ? extends DocumentContent> content) {
     return place(new DocumentTree.Late(content));
   }

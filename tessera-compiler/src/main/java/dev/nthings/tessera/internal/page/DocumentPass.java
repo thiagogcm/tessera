@@ -104,8 +104,12 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     var headNodes = new ArrayList<ViewNode<DocumentPayload>>();
     // Sections and head content may register further sections and head content in either direction.
     while (!endSections.isEmpty() || !heads.isEmpty()) {
+      // The late content of one section, such as endnotes, reads what every other section adds.
       while (!endSections.isEmpty()) {
-        defer(expandSection(endSections.remove()), Integer.MAX_VALUE);
+        while (!endSections.isEmpty()) {
+          defer(expandSection(endSections.remove()), Integer.MAX_VALUE);
+        }
+        resolveLate();
       }
       while (!heads.isEmpty()) {
         var head = heads.remove();
@@ -138,12 +142,10 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     return resolved;
   }
 
-  /// Expands an end-of-page section in its registering component context, then its late elements.
+  /// Expands an end-of-page section in its registering component context.
   private ViewNode<DocumentPayload> expandSection(
       Contribution<Function<DocumentContext, ? extends DocumentContent>> section) {
-    var node = expand("Document end", section.content(), root.withPlacement(section.placedBy()));
-    resolveLate();
-    return node;
+    return expand("Document end", section.content(), root.withPlacement(section.placedBy()));
   }
 
   private void resolveLate() {

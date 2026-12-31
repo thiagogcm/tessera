@@ -10,6 +10,7 @@ import dev.nthings.tessera.components.StepList;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentElement;
@@ -46,7 +47,6 @@ final class DocsPage {
             .dimensions(480, 320)
             .element(img -> img.transitionKey(OverviewPage.DOCS_HERO))
             .inlineSize(CssLength.pct(100))
-            .blockSize(CssLength.auto())
             .rounded(CssLength.rem(0.75))
             .border(Border.hairline(Tokens.BORDER_SUBTLE));
     var wide =
@@ -61,17 +61,19 @@ final class DocsPage {
         TableOfContents.of("On this page")
             .scopeStyles(s -> s.part(TableOfContents.CURRENT, link -> link.underline()));
     return DocumentElement.of(
-        div().flex().flexCol().gap(CssLength.rem(2)),
+        div().styles(Layout.stack(CssLength.rem(2))),
         hero,
         DocLayout.of().children(sections).tableOfContents(outline));
   }
 
   private static Demo heroImage() {
-    return Demo.of("hero-image", "Hero image")
-        .summary(
-            "The banner above is the page's Largest Contentful Paint candidate: it gets "
-                + "fetchpriority=\"high\", a matching preload per viewport range, and it morphs from "
-                + "the Docs card on the overview page through a cross-document view transition.")
+    return Demo.of(
+            "hero-image",
+            "Hero image",
+            "The banner above is the page's Largest Contentful Paint candidate: it gets"
+                + " fetchpriority=\"high\", a matching preload per viewport range, and it morphs"
+                + " from the Docs card on the overview page through a cross-document view"
+                + " transition.")
         .features("fetchpriority", "<link rel=preload>", "view-transition-name", "@view-transition")
         .example(
             p().textWrap(TextWrap.PRETTY)
@@ -86,11 +88,12 @@ final class DocsPage {
   }
 
   private static Demo tableOfContents() {
-    return Demo.of("table-of-contents", "Scroll-spy table of contents")
-        .summary(
-            "The 'On this page' rail lists every heading collected into the page outline. It is resolved "
-                + "after layout, so it may appear anywhere, and it highlights the section in view "
-                + "with :target-current.")
+    return Demo.of(
+            "table-of-contents",
+            "Scroll-spy table of contents",
+            "The 'On this page' rail lists every heading collected into the page outline. It is"
+                + " resolved after layout, so it may appear anywhere, and it highlights the section"
+                + " in view with :target-current.")
         .features("scroll-target-group: auto", ":target-current", "position: sticky", "<details>")
         .example(
             p().textWrap(TextWrap.PRETTY)
@@ -104,16 +107,17 @@ final class DocsPage {
   }
 
   private static Demo footnotes() {
-    return Demo.of("footnotes", "Footnotes")
-        .summary(
-            "Notes are numbered by their first reference and previewed on hover. Repeated references "
-                + "share one endnote with separate backlinks. The list is placed where the page asks for it — "
-                + "or appended automatically.")
+    return Demo.of(
+            "footnotes",
+            "Footnotes",
+            "Notes are numbered by their first reference and previewed on hover. Repeated"
+                + " references share one endnote with separate backlinks. The list is placed where"
+                + " the page asks for it — or appended automatically.")
         .features("popover=\"hint\"", "role=\"doc-noteref\"", "role=\"doc-endnotes\"", ":target")
         .example(footnoteExample())
         .code(
             "var engine = Footnote.of(\"latest Chromium and Firefox.\").id(\"engine\");",
-            "DocumentElement.of(p().text(\"Tessera targets the latest Chromium and Firefox\"))",
+            "DocumentElement.of(p(\"Tessera targets the latest Chromium and Firefox\"))",
             "    .child(engine.reference()).text(\". Examples follow it too\")",
             "    .child(engine.reference());",
             "Footnotes.of().title(\"Notes\"); // optional: placement of the list");
@@ -136,8 +140,8 @@ final class DocsPage {
   }
 
   private static Demo steps() {
-    return Demo.of("steps", "Steps")
-        .summary("Numbered procedures whose markers deepen in tone as they progress.")
+    return Demo.of(
+            "steps", "Steps", "Numbered procedures whose markers deepen in tone as they progress.")
         .features("sibling-index()", "sibling-count()", "counter()")
         .example(
             StepList.of(

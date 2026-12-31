@@ -32,30 +32,26 @@ final class FormsPage {
   }
 
   private static Demo fields() {
-    return Demo.of("fields", "Fields & validation")
-        .summary(
+    return Demo.of(
+            "fields",
+            "Fields & validation",
             "Fields wire label, hint and error through compiler-resolved ids (for, "
                 + "aria-describedby, aria-errormessage). Errors appear only after the user edits "
                 + "the field, and a tooltip anchors to the input.")
         .features(":user-invalid", ":user-valid", "aria-errormessage", "popover=\"hint\"")
         .example(
             Grid.autoFit(
-                    CssLength.rem(16),
-                    Field.of(
-                            "Full name",
-                            Forms.input("fullName", InputType.TEXT)
-                                .boolAttr("required")
-                                .tooltip(tip ->
-                                    Demo.surface(tip.p(CssLength.rem(0.5)), CssLength.rem(0.375))
-                                        .text("First and last name")))
-                        .hint("As it appears on official documents.")
-                        .error("Full name is required."),
-                    Field.of(
-                            "Work email",
-                            Forms.input("email", InputType.EMAIL).boolAttr("required"))
-                        .hint("We send build notifications here.")
-                        .error("Enter a valid email address, e.g. ada@example.com."))
-                .gap(CssLength.rem(1)))
+                CssLength.rem(16),
+                Field.of(
+                        "Full name",
+                        Forms.input("fullName", InputType.TEXT)
+                            .boolAttr("required")
+                            .tooltip(Demo.tooltip("First and last name")))
+                    .hint("As it appears on official documents.")
+                    .error("Full name is required."),
+                Field.of("Work email", Forms.input("email", InputType.EMAIL).boolAttr("required"))
+                    .hint("We send build notifications here.")
+                    .error("Enter a valid email address, e.g. ada@example.com.")))
         .code(
             "Field.of(\"Full name\", Forms.input(\"fullName\", InputType.TEXT)",
             "        .boolAttr(\"required\")",
@@ -65,8 +61,9 @@ final class FormsPage {
   }
 
   private static Demo textarea() {
-    return Demo.of("textarea", "Auto-growing textarea")
-        .summary(
+    return Demo.of(
+            "textarea",
+            "Auto-growing textarea",
             "The textarea grows with its content from a two-line minimum; no script resizes it.")
         .features("field-sizing: content", "lh unit")
         .example(Field.of("Release notes", Forms.textarea("notes", 2)))
@@ -74,20 +71,23 @@ final class FormsPage {
   }
 
   private static Demo switches() {
-    return Demo.of("switches", "Switch")
-        .summary(
+    return Demo.of(
+            "switches",
+            "Switch",
             "A checkbox with role=\"switch\", drawn as a track and sliding thumb with "
                 + "appearance: none and a :checked state.")
         .features("role=\"switch\"", "appearance: none", ":checked")
         .example(Forms.switchField("Weekly digest", Forms.switchInput("notify_digest")))
         .code(
             "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\"));",
-            "Forms.switchField(\"Weekly digest\", Forms.switchInput(\"notify_digest\").initialChecked(true));");
+            "Forms.switchField(\"Weekly digest\","
+                + " Forms.switchInput(\"notify_digest\").initialChecked(true));");
   }
 
   private static Demo select() {
-    return Demo.of("select", "Customizable select")
-        .summary(
+    return Demo.of(
+            "select",
+            "Customizable select",
             "A real <select> opted into appearance: base-select: the button shows the chosen "
                 + "option via <selectedcontent>, and the picker is styled like any popover.")
         .features("appearance: base-select", "::picker(select)", "<selectedcontent>")
@@ -108,8 +108,9 @@ final class FormsPage {
   }
 
   private static Demo actions() {
-    return Demo.of("actions", "Actions")
-        .summary(
+    return Demo.of(
+            "actions",
+            "Actions",
             "Native buttons whose tone, surface, and size stay separate from disabled and busy.")
         .features("type=\"button\"", "disabled", "aria-busy", ":focus-visible")
         .example(
@@ -117,12 +118,12 @@ final class FormsPage {
             Button.of("Delete").tone(Tone.DANGER).disabled(),
             Button.of("Publishing").busy(),
             Button.of("Edit").size(Size.SM),
-            Button.icon("Refresh", span().text("↻")))
+            Button.icon("Refresh", span("↻")))
         .code(
             "Button.of(\"Save\");",
             "Button.of(\"Delete\").tone(Tone.DANGER).disabled();",
             "Button.of(\"Publishing\").busy();",
             "Button.of(\"Edit\").size(Size.SM);",
-            "Button.icon(\"Refresh\", span().text(\"↻\"));");
+            "Button.icon(\"Refresh\", span(\"↻\"));");
   }
 }

@@ -196,7 +196,7 @@ The site compiles the Java examples of a documentation and stops when one does n
 
 The examples compile against the code of the same commit as the documentation, not against the installed version. The class path only adds what that code depends on, and what its build generates.
 
-An example can be a file, statements, members of a class, one expression or `requires` lines of a module, and it can use what the examples before it on the page import and declare. What it takes for granted besides that, such as a running `gateway`, is declared or imported in `site/content/examples/<project>.java`. The class there can extend one from the tests of the project: the examples of adf4j use the context in which adf4j tests them. A project without that file keeps its examples uncompiled.
+An example can be a file, statements, members of a class, one expression or `requires` lines of a module, and it can use what the examples before it on the page import and declare. What it takes for granted besides that, such as a running `gateway`, is declared or imported in `site/content/examples/<project>.java`. The class there can extend one from the tests of the project. A project without that file keeps its examples uncompiled.
 
 An example that starts with ```` ```java does-not-compile ```` shows mistakes. Each of its statements has to be rejected, and the page shows what the compiler says about it.
 

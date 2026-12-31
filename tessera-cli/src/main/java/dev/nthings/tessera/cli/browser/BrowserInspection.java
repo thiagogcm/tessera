@@ -7,8 +7,8 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.options.ReducedMotion;
-import dev.nthings.tessera.cli.protocol.Project;
 import com.microsoft.playwright.options.WaitForSelectorState;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
@@ -333,8 +333,7 @@ public final class BrowserInspection {
 
   /// An inspection of `route` in the same engine and publication.
   private List<String> command(String route, List<Integer> widths, String... options) {
-    var command =
-        new ArrayList<>(List.of("inspect", route, "--engine", request.engine()));
+    var command = new ArrayList<>(List.of("inspect", route, "--engine", request.engine()));
     var snapshot = input.snapshot();
     if (snapshot != null) {
       command.addAll(List.of("--snapshot", snapshot.id()));

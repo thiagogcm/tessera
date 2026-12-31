@@ -29,6 +29,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
@@ -134,6 +137,33 @@ class DiscoveryIT {
     assertThat(error.get("message").getAsString())
         .contains("First step", "The cause")
         .hasSizeLessThan(8000);
+  }
+
+  @Test
+  void rebuildsAnEditMadeWhileAnotherCommandHoldsTheProject() throws Exception {
+    var source = sources();
+    var server = start(List.of("tessera", "--json", "serve", "--port", "0"), Map.of());
+    try (var events = server.inputReader()) {
+      var ready = event(events);
+      assertThat(ready.getAsJsonObject("data").get("event").getAsString()).isEqualTo("ready");
+      CompletableFuture<JsonObject> next;
+      try (var channel =
+              FileChannel.open(
+                  directory.resolve("target/tessera-project.lock"), StandardOpenOption.WRITE);
+          var lease = channel.lock()) {
+        assertThat(lease.isValid()).isTrue();
+        Files.writeString(source, Files.readString(source).replace("Billing", "Checkout"));
+        next = CompletableFuture.supplyAsync(() -> event(events));
+        // The edit takes effect after a short quiet period. Nothing may be reported meanwhile.
+        assertThat(next.completeOnTimeout(new JsonObject(), 3, TimeUnit.SECONDS).get().size())
+            .as("event while the project is busy")
+            .isZero();
+      }
+      var url = ready.getAsJsonObject("data").get("url").getAsString();
+      await(() -> URI.create(url).toURL().openStream(), "Checkout");
+    } finally {
+      server.destroy();
+    }
   }
 
   @Test

@@ -147,7 +147,8 @@ record ProjectRun(
   private Reply exclusive(Request.Live request) throws IOException, InterruptedException {
     var lock = Files.createDirectories(root().resolve("target")).resolve("tessera-project.lock");
     try (var channel = FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-        var lease = channel.tryLock()) {
+        // Nobody retries the build of a live preview, so it waits for its turn.
+        var lease = request instanceof Request.Preview ? channel.lock() : channel.tryLock()) {
       if (lease == null) {
         return Reply.fail(
             4,

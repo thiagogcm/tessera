@@ -23,7 +23,7 @@ final class OverlaysPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/overlays",
+        "/overlays/",
         "Overlays",
         "Overlays & top layer",
         "Dialogs, drawers, popovers and tooltips rendered in the browser's top layer, opened by "
@@ -144,7 +144,7 @@ final class OverlaysPage {
                     text("). Every page and demo on this site is indexed.")))
         .code(
             "var search = SearchPalette.of().placeholder(\"Search…\").triggerLabel(\"Search\")",
-            "    .item(\"Pages\", \"/forms\", \"Forms\");",
-            "header.children(search.triggerButton(), Documents.deferred(search, 30));");
+            "    .item(\"Pages\", \"/forms/\", \"Forms\");",
+            "DocumentElement.of(header(search.triggerButton()), Documents.deferred(search, 30));");
   }
 }

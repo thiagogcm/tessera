@@ -1,6 +1,8 @@
 package dev.nthings.tessera.showcase;
 
 import static dev.nthings.tessera.core.Elements.div;
+import static dev.nthings.tessera.core.Elements.li;
+import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Formatting;
@@ -89,12 +91,12 @@ final class Demo implements DocumentComponent {
             .surface(surface)
             .description(summary)
             .child(
-                div()
-                    .ariaLabel("Platform features")
+                ul().ariaLabel("Platform features")
+                    .listStyleNone()
                     .flex()
                     .flexWrap()
                     .gap(CssLength.rem(0.375))
-                    .children(features.stream().map(Formatting::inlineCode)));
+                    .children(features.stream().map(name -> li(Formatting.inlineCode(name)))));
     var stage =
         DocumentElement.of(
                 div()

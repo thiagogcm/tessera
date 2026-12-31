@@ -68,7 +68,7 @@ final class LayoutPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/layout",
+        "/layout/",
         "Layout",
         "Layout & content",
         "Responsive grids and cards that adapt to their container, editorial prose, semantic lists, "
@@ -448,7 +448,7 @@ final class LayoutPage {
                     Card.of("Stretched link")
                         .description("Whole card is a link")
                         .bodyText("Click anywhere on this card to open the Data page.")
-                        .stretchedLink("/data")
+                        .stretchedLink("/data/")
                         .actions(Button.of("Save for later")),
                     Card.of("Release notes")
                         .description("Card with actions")
@@ -481,7 +481,7 @@ final class LayoutPage {
                 .bodyText(
                     "This card switches to media-beside-content once its container is wide enough."))
         .code(
-            "Card.of(\"Stretched link\").stretchedLink(\"/data\").actions(Button.of(\"Save\"));",
+            "Card.of(\"Stretched link\").stretchedLink(\"/data/\").actions(Button.of(\"Save\"));",
             "Card.of(\"Team plan\").radio(\"plan\", \"team\").checked();",
             "Card.of(\"Media card\").media(Image.of(src, alt).dimensions(600, 240));");
   }
@@ -573,12 +573,12 @@ final class LayoutPage {
                 Badge.of("Beta").tone(Tone.WARNING).pill(),
                 Badge.of("Critical").tone(Tone.DANGER).variant(Variant.SOLID).pill(),
                 Badge.of("v0.1.0").tone(Tone.INFO).pill(),
-                Badge.of("Interactive link →").tone(Tone.ACCENT).pill().href("/docs")))
+                Badge.of("Interactive link →").tone(Tone.ACCENT).pill().href("/docs/")))
         .code(
             "Badge.of(\"Accent\").tone(Tone.ACCENT);",
             "Badge.of(\"Live\").tone(Tone.SUCCESS).pill().dot();",
             "Badge.of(\"Beta\").tone(Tone.WARNING).variant(Variant.OUTLINE).pill();",
-            "Badge.of(\"Link\").tone(Tone.ACCENT).pill().href(\"/docs\");");
+            "Badge.of(\"Link\").tone(Tone.ACCENT).pill().href(\"/docs/\");");
   }
 
   private static TagElement badgeRow(IntoElement... badges) {

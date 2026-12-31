@@ -24,7 +24,7 @@ import java.util.List;
 /// Documentation primitives: hero image, scroll-spy table of contents, footnotes, and steps.
 final class DocsPage {
 
-  static final String PATH = "/docs";
+  static final String PATH = "/docs/";
 
   private DocsPage() {}
 

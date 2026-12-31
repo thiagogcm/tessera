@@ -47,7 +47,7 @@ final class MotionPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/motion",
+        "/motion/",
         "Motion",
         "Motion, scroll & responsive",
         "Animations driven by scroll position instead of timers, layouts that respond to their"
@@ -313,7 +313,7 @@ final class MotionPage {
             .children(
                 span().fontWeight(700).text("Responsive to its container"),
                 span().textColor(Tokens.TEXT_MUTED).text("Stacked when narrow, a row when wide."),
-                a("/layout")
+                a("/layout/")
                     .textColor(Tokens.TEXT_MUTED)
                     .on(RESIZABLE.atLeast(CssLength.rem(28)), s -> s.textColor(Tokens.TEXT_PRIMARY))
                     .on(State.HOVER, s -> s.textColor(Tokens.ACCENT_TEXT))

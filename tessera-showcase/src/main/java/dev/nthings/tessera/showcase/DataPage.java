@@ -37,7 +37,7 @@ final class DataPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/data",
+        "/data/",
         "Data & code",
         "Data & code",
         "Tables that turn into labelled cards in narrow containers, compact reference tables, and "

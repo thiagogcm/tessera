@@ -29,7 +29,7 @@ final class NavigationPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/navigation",
+        "/navigation/",
         "Navigation",
         "Navigation & disclosure",
         "Wayfinding and progressive disclosure built on native elements: links, radio groups, "
@@ -55,15 +55,15 @@ final class NavigationPage {
             Breadcrumbs.of(
                     List.of(
                         new Link("/", "Tessera"),
-                        new Link("/navigation", "Navigation"),
-                        new Link("/navigation#breadcrumbs", "Breadcrumbs")))
+                        new Link("/navigation/", "Navigation"),
+                        new Link("/navigation/#breadcrumbs", "Breadcrumbs")))
                 .label("Breadcrumb example")
                 .scopeStyles(scope ->
                     scope
                         .part(Breadcrumbs.SEPARATOR, s -> s.content(CssContent.decorative("›")))
                         .part(Breadcrumbs.CURRENT, s -> s.fontWeight(700))))
         .code(
-            "Breadcrumbs.of(List.of(new Link(\"/\", \"Home\"), new Link(\"/docs\", \"Docs\")))",
+            "Breadcrumbs.of(List.of(new Link(\"/\", \"Home\"), new Link(\"/docs/\", \"Docs\")))",
             "    .scopeStyles(scope -> scope",
             "        .part(Breadcrumbs.SEPARATOR, s -> s.content(CssContent.decorative(\"›\")))",
             "        .part(Breadcrumbs.CURRENT, s -> s.fontWeight(700)));");
@@ -79,13 +79,13 @@ final class NavigationPage {
             NavTabs.of(
                     "Section navigation",
                     List.of(
-                        new Link("/layout", "Layout"),
-                        new Link("/navigation", "Navigation"),
-                        new Link("/overlays", "Overlays")))
-                .active("/navigation"))
+                        new Link("/layout/", "Layout"),
+                        new Link("/navigation/", "Navigation"),
+                        new Link("/overlays/", "Overlays")))
+                .active("/navigation/"))
         .code(
             "NavTabs.of(\"Section navigation\",",
-            "        List.of(new Link(\"/layout\", \"Layout\"), new Link(\"/navigation\", \"Navigation\")))",
+            "        List.of(new Link(\"/layout/\", \"Layout\"), new Link(\"/navigation/\", \"Navigation\")))",
             "    .active(activePath);");
   }
 
@@ -228,13 +228,13 @@ final class NavigationPage {
         .example(
             Dropdown.of("Jump to")
                 .scopeId("demo-menu")
-                .item(Dropdown.Item.link("/forms", "Forms").withShortcut("G F"))
-                .item(Dropdown.Item.link("/data", "Data & code").withShortcut("G D"))
+                .item(Dropdown.Item.link("/forms/", "Forms").withShortcut("G F"))
+                .item(Dropdown.Item.link("/data/", "Data & code").withShortcut("G D"))
                 .separator()
                 .item(Dropdown.Item.link("/", "Overview")))
         .code(
             "Dropdown.of(\"Jump to\")",
-            "    .item(Dropdown.Item.link(\"/forms\", \"Forms\").withShortcut(\"G F\"))",
+            "    .item(Dropdown.Item.link(\"/forms/\", \"Forms\").withShortcut(\"G F\"))",
             "    .separator()",
             "    .item(Dropdown.Item.command(",
             "        \"open\", drawer.dialogRef(), BuiltinCommand.SHOW_MODAL, \"Inspect\"));");
@@ -246,13 +246,13 @@ final class NavigationPage {
         .features("<nav aria-label>", "rel-style links")
         .example(
             DocPager.of()
-                .previous(new Link("/layout", "Layout"))
-                .next(new Link("/overlays", "Overlays"))
+                .previous(new Link("/layout/", "Layout"))
+                .next(new Link("/overlays/", "Overlays"))
                 .label("Pager example"))
         .code(
             "DocPager.of()",
-            "    .previous(new Link(\"/layout\", \"Layout\"))",
-            "    .next(new Link(\"/overlays\", \"Overlays\"));");
+            "    .previous(new Link(\"/layout/\", \"Layout\"))",
+            "    .next(new Link(\"/overlays/\", \"Overlays\"));");
   }
 
   private static Demo overflow() {

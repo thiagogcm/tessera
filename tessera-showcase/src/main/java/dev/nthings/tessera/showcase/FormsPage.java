@@ -19,7 +19,7 @@ final class FormsPage {
 
   static Page page() {
     return Page.ofDemos(
-        "/forms",
+        "/forms/",
         "Forms",
         "Forms",
         "Accessible fields that validate only after interaction, controls that size to their "

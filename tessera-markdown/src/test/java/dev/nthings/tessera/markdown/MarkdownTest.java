@@ -5,6 +5,7 @@ import static dev.nthings.tessera.core.Elements.p;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.DocumentContent;
@@ -17,6 +18,7 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -238,6 +240,23 @@ class MarkdownTest {
       assertThat(first(dom, ".outline").text())
           .isEqualTo("1:Hello world|2:Setup mvn|2:Hello world");
     }
+
+    @Test
+    @DisplayName("get an id of their own when a title looks like a numbered repeat")
+    void keepsIdsDistinct() {
+      var dom = render("# A\n\n# A\n\n# A-1\n\n# A\n");
+
+      assertThat(dom.select("h1").eachAttr("id")).containsExactly("a", "a-1", "a-1-1", "a-2");
+    }
+
+    @Test
+    @DisplayName("leave an inline note out of the id and the outline")
+    void omitsInlineNotes() {
+      var dom = render("# Title^[A long note.]\n\n[Up](#title)\n");
+
+      assertThat(first(dom, "h1").id()).isEqualTo("title");
+      assertThat(first(dom, "h1").text()).isEqualTo("Title[1]");
+    }
   }
 
   @Nested
@@ -261,13 +280,26 @@ class MarkdownTest {
     @Test
     @DisplayName("passes link and image URLs through the resolver")
     void resolvesUrls() {
-      var markdown = Markdown.of().withUrlResolver(url -> url.replaceFirst("\\.md(#|$)", "/$1"));
+      var source = URI.create("/docs/guide.md");
+      var markdown =
+          Markdown.of()
+              .withUrlResolver(url -> {
+                var target = source.resolve(url);
+                return target.isAbsolute()
+                    ? url
+                    : target.toString().replaceFirst("\\.md(?=#|$)", "/");
+              });
 
-      var dom = render(markdown, "[Guide](guide.md#install \"Install\") ![Logo](logo.svg)");
+      var dom =
+          render(
+              markdown,
+              "[Setup](setup.md#install \"Install\") [Top](../index.md) [Code](https://a.dev/b.md)"
+                  + " ![Logo](logo.svg)");
 
-      assertThat(first(dom, "a").attr("href")).isEqualTo("guide/#install");
+      assertThat(dom.select("a").eachAttr("href"))
+          .containsExactly("/docs/setup/#install", "/index/", "https://a.dev/b.md");
       assertThat(first(dom, "a").attr("title")).isEqualTo("Install");
-      assertThat(first(dom, "img").attr("src")).isEqualTo("logo.svg");
+      assertThat(first(dom, "img").attr("src")).isEqualTo("/docs/logo.svg");
     }
 
     @Test
@@ -281,6 +313,32 @@ class MarkdownTest {
       assertThat(images.get(0).attr("alt")).isEqualTo("Chart");
       assertThat(images.get(1).hasAttr("width")).isFalse();
       assertThat(images.get(1).attr("title")).isEqualTo("Sea");
+    }
+
+    @Test
+    @DisplayName("keeps one image dimension on its own")
+    void keepsOneDimension() {
+      var image = first(render("![Chart](chart.png){Width=640}"), "img");
+
+      assertThat(image.attr("width")).isEqualTo("640");
+      assertThat(image.hasAttr("height")).isFalse();
+    }
+
+    @Test
+    @DisplayName("reports images without a source or with a size that is not in pixels")
+    void rejectsUnusableImages() {
+      var body = MARKDOWN.parse("page.md", "![Logo]()\n\n![Chart](a.png){width=50%}").body();
+
+      var failure =
+          assertThatExceptionOfType(CompilationException.class)
+              .isThrownBy(() -> render(body))
+              .actual();
+
+      assertThat(failure.diagnostics())
+          .extracting(d -> d.rule(), d -> d.location().source())
+          .containsExactly(
+              tuple("markdown-image", SourceLocation.diagnostic("page.md", 1, 1)),
+              tuple("markdown-image", SourceLocation.diagnostic("page.md", 3, 1)));
     }
   }
 
@@ -311,6 +369,17 @@ class MarkdownTest {
       assertThat(boxes.get(1).hasAttr("checked")).isTrue();
       assertThat(boxes.eachAttr("aria-label")).containsExactly("Not done", "Done");
       assertThat(boxes.get(0).hasAttr("disabled")).isTrue();
+    }
+
+    @Test
+    @DisplayName("starts the first line of a task with its checkbox, in tight and loose lists")
+    void placesTaskCheckboxes() {
+      var tight = render("- [x] done\n");
+      assertThat(first(tight, "li").html()).endsWith("> done");
+
+      var loose = render("- [ ] todo\n\n  More.\n");
+      assertThat(first(loose, "li > p:first-child").html()).startsWith("<input").endsWith("> todo");
+      assertThat(loose.select("li > input")).isEmpty();
     }
 
     @Test

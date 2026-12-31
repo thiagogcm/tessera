@@ -404,3 +404,8 @@ A Markdown document has invalid YAML front matter, or front matter without a clo
 
 Correct the YAML at the file, line and column in the parse diagnostic.
 
+## markdown-image
+
+A Markdown image has no source, or a size that is not a whole number of pixels
+
+Write the source and size as in `![Chart](/chart.png){width=640 height=480}`.

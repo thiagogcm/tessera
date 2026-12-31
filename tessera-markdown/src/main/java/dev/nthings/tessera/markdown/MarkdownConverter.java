@@ -25,6 +25,7 @@ import static dev.nthings.tessera.core.Elements.ul;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
+import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
@@ -40,11 +41,14 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.commonmark.ext.footnotes.FootnoteDefinition;
 import org.commonmark.ext.footnotes.FootnoteReference;
 import org.commonmark.ext.footnotes.InlineFootnote;
@@ -81,15 +85,17 @@ import org.commonmark.node.SoftLineBreak;
 import org.commonmark.node.StrongEmphasis;
 import org.commonmark.node.Text;
 import org.commonmark.node.ThematicBreak;
-import org.jspecify.annotations.Nullable;
 
 /// Converts one parsed Markdown document to a portable layout. Raw HTML, footnote references and
 /// fence renderers' output are document content, placed in it with [Documents#compose].
 final class MarkdownConverter {
 
+  private static final Pattern PIXELS = Pattern.compile("[1-9]\\d{0,8}");
+
   private final Markdown.Settings options;
   private final String name;
   private final IdGenerator headingIds = IdGenerator.builder().defaultId("section").build();
+  private final Set<String> usedHeadingIds = new HashSet<>();
   private final DefinitionMap<Footnote> footnotes = new DefinitionMap<>(Footnote.class);
 
   MarkdownConverter(Markdown.Settings options, String name) {
@@ -141,13 +147,11 @@ final class MarkdownConverter {
   private IntoElement convert(Node node, Placer<DocumentContent> at) {
     return switch (node) {
       case org.commonmark.node.Heading heading -> heading(heading, at);
-      case Paragraph paragraph ->
-          (isBare(paragraph) ? fragment() : p()).children(children(paragraph, at));
+      case Paragraph paragraph -> paragraph(paragraph, at);
       case BlockQuote quote -> blockquote().children(children(quote, at));
       case BulletList list -> ul().children(children(list, at));
       case OrderedList list -> orderedList(list).children(children(list, at));
       case ListItem item -> li().children(children(item, at));
-      case TaskListItemMarker marker -> taskMarker(marker);
       case FencedCodeBlock fenced -> at.place(fence(fenced));
       case IndentedCodeBlock indented ->
           at.place(
@@ -175,7 +179,8 @@ final class MarkdownConverter {
       case HtmlInline html -> at.place(Documents.rawHtml(html.getLiteral()));
       case FootnoteReference reference -> at.place(footnote(reference.getLabel()));
       case InlineFootnote note -> at.place(Footnote.of(content(note)).reference());
-      // Front matter, link and footnote definitions, and an alert's title are read elsewhere.
+      // Front matter, link and footnote definitions, task markers, and an alert's title are read
+      // elsewhere.
       default -> Elements.empty();
     };
   }
@@ -187,6 +192,15 @@ final class MarkdownConverter {
     return _ -> Objects.requireNonNull(notes.get(label)).reference();
   }
 
+  /// The checkbox of a task list item starts the item's first line, inside its paragraph.
+  private IntoElement paragraph(Paragraph paragraph, Placer<DocumentContent> at) {
+    var host = isBare(paragraph) ? fragment() : p();
+    if (paragraph.getPrevious() instanceof TaskListItemMarker marker) {
+      host.children(taskMarker(marker), text(" "));
+    }
+    return host.children(children(paragraph, at));
+  }
+
   /// The paragraphs of tight list items and of one-paragraph footnotes have no `<p>`.
   private static boolean isBare(Paragraph paragraph) {
     var parent = paragraph.getParent();
@@ -196,12 +210,22 @@ final class MarkdownConverter {
   }
 
   private IntoElement heading(org.commonmark.node.Heading heading, Placer<DocumentContent> at) {
-    var ref = ElementRef.page(headingIds.generateId(plainText(heading, Text::getLiteral)));
+    var ref = ElementRef.page(headingId(plainText(heading, Text::getLiteral)));
     return Heading.of(heading.getLevel(), plainText(heading, this::smart), new IntoElement[0])
         .children(children(heading, at))
         .id(ref)
         .outline(ref)
         .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
+  }
+
+  /// The generator numbers repeats of one title, so `A`, `A`, `A-1` gives `a-1` twice.
+  private String headingId(String title) {
+    while (true) {
+      var id = headingIds.generateId(title);
+      if (usedHeadingIds.add(id)) {
+        return id;
+      }
+    }
   }
 
   private static TagElement orderedList(OrderedList list) {
@@ -248,33 +272,38 @@ final class MarkdownConverter {
         .ifPresent(link.getTitle(), TagElement::title);
   }
 
-  private Image image(org.commonmark.node.Image node) {
-    var image =
-        Image.of(options.urlResolver.apply(node.getDestination()), plainText(node, this::smart));
-    // The extension appends the attributes to the image they follow.
-    var attributes =
-        node.getLastChild() instanceof ImageAttributes last
-            ? last.getAttributes()
-            : Map.<String, String>of();
-    var width = parsePositive(attributes.get("width"));
-    var height = parsePositive(attributes.get("height"));
-    if (width > 0 && height > 0) {
-      image.dimensions(width, height);
-    } else {
-      image.unknownDimensions();
+  private IntoElement image(org.commonmark.node.Image node) {
+    var source = options.urlResolver.apply(node.getDestination());
+    if (source.isBlank()) {
+      return imageProblem("Image has no source", "Write its path or URL, as in `![Logo](/logo.svg)`.");
     }
-    return image.element(img -> img.ifPresent(node.getTitle(), TagElement::title));
+    var size = new HashMap<String, String>();
+    // The extension appends the attributes to the image they follow, with names in any case.
+    if (node.getLastChild() instanceof ImageAttributes last) {
+      last.getAttributes().forEach((name, value) -> size.put(name.toLowerCase(Locale.ROOT), value));
+    }
+    for (var value : size.values()) {
+      if (!PIXELS.matcher(value).matches()) {
+        return imageProblem(
+            "Image size `" + value + "` is not a whole number of pixels",
+            "Write the size as in `{width=640 height=480}`, or leave it out.");
+      }
+    }
+    var image =
+        Image.of(source, plainText(node, this::smart))
+            .element(img -> img.ifPresent(node.getTitle(), TagElement::title));
+    if (size.get("width") instanceof String width && size.get("height") instanceof String height) {
+      return image.dimensions(Integer.parseInt(width), Integer.parseInt(height));
+    }
+    return image.unknownDimensions().element(img -> size.forEach(img::attr));
   }
 
-  private static int parsePositive(@Nullable String value) {
-    if (value == null) {
-      return 0;
-    }
-    try {
-      return Math.max(0, Integer.parseInt(value.strip()));
-    } catch (NumberFormatException e) {
-      return 0;
-    }
+  /// Reports the problem with the page's other errors, at the image's position.
+  private static Component imageProblem(String message, String fix) {
+    return context -> {
+      context.report("markdown-image", message, fix);
+      return Elements.empty();
+    };
   }
 
   private static TagElement taskMarker(TaskListItemMarker marker) {
@@ -288,7 +317,7 @@ final class MarkdownConverter {
     return options.smartPunctuation ? SmartPunctuation.apply(text) : text.getLiteral();
   }
 
-  /// The text of `node` without markup, reading each text run with `run`.
+  /// The text of `node` without markup or inline notes, reading each text run with `run`.
   private static String plainText(Node node, Function<Text, String> run) {
     var text = new StringBuilder();
     appendText(node, run, text);
@@ -301,6 +330,7 @@ final class MarkdownConverter {
         case Text literal -> text.append(run.apply(literal));
         case Code code -> text.append(code.getLiteral());
         case SoftLineBreak _, HardLineBreak _ -> text.append(' ');
+        case InlineFootnote _ -> {}
         default -> appendText(child, run, text);
       }
     }

@@ -525,7 +525,7 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
 - Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, so a page with a bundle must satisfy both its own `Content-Security-Policy` and one from `withHeaders`. The preview server does the same.
 
 Add a not-found route to replace the host's generic error page:
 

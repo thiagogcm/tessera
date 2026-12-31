@@ -100,8 +100,8 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                         : names.get(m.from()) + " \u2192 " + names.get(m.to()),
                     m.text()));
         case Step.Note note -> exchanges.add(new Exchange("", note.text()));
-        case Step.Loop loop -> exchanges.add(new Exchange("", "Repeat: " + loop.text()));
-        case Step.LoopEnd _ -> {}
+        case Step.Block block -> exchanges.add(new Exchange("", block.caption()));
+        case Step.BlockEnd _ -> {}
       }
     }
     return exchanges;
@@ -116,8 +116,8 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
                   case Step.Message m ->
                       names.get(m.from()) + " to " + names.get(m.to()) + ": " + m.text();
                   case Step.Note note -> "Note: " + note.text();
-                  case Step.Loop loop -> "Repeat " + loop.text();
-                  case Step.LoopEnd _ -> "End of the loop";
+                  case Step.Block block -> block.caption();
+                  case Step.BlockEnd _ -> "End of the block";
                 })
             .collect(Collectors.joining("; "))
         + ".";
@@ -383,13 +383,13 @@ public record Diagram(String description, List<Drawing> drawings, List<Exchange>
               line(middle, y + 20, "middle", note.text()).attr("class", "on-note"));
           y += 30;
         }
-        case Step.Loop loop -> {
+        case Step.Block block -> {
           y += 22;
           frames.push(y);
-          wires.child(line(12, y + 20, "start", "Repeat: " + loop.text()).attr("class", "caption"));
+          wires.child(line(12, y + 20, "start", block.caption()).attr("class", "caption"));
           y += 22;
         }
-        case Step.LoopEnd _ -> {
+        case Step.BlockEnd _ -> {
           y += 16;
           var top = frames.pop();
           wires.child(Svg.rect(1, top, width - 2, y - top).attr("class", "group"));

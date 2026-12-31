@@ -214,10 +214,27 @@ final class Mermaid {
     /// A remark across participants `first` to `last`.
     record Note(int first, int last, String text) implements Step {}
 
-    /// The start of steps that repeat, up to the matching [LoopEnd].
-    record Loop(String text) implements Step {}
+    /// The start of steps that depend on `text`, up to the matching [BlockEnd].
+    record Block(BlockKind kind, String text) implements Step {
+      /// What the drawing says above the steps, such as `Repeat: Until settled`.
+      String caption() {
+        return kind.label + ": " + text;
+      }
+    }
 
-    record LoopEnd() implements Step {}
+    record BlockEnd() implements Step {}
+  }
+
+  /// How the text of a block applies to its steps.
+  enum BlockKind {
+    LOOP("Repeat"),
+    OPTIONAL("If");
+
+    private final String label;
+
+    BlockKind(String label) {
+      this.label = label;
+    }
   }
 
   record Sequence(List<String> participants, List<Step> steps) {}
@@ -248,9 +265,11 @@ final class Mermaid {
                 note.group(2) == null ? first : index(ids, names, note.group(2)),
                 text(note.group(3))));
       } else if (line.startsWith("loop ")) {
-        steps.add(new Step.Loop(line.substring(5)));
+        steps.add(new Step.Block(BlockKind.LOOP, line.substring(5)));
+      } else if (line.startsWith("opt ")) {
+        steps.add(new Step.Block(BlockKind.OPTIONAL, line.substring(4)));
       } else if (line.equals("end")) {
-        steps.add(new Step.LoopEnd());
+        steps.add(new Step.BlockEnd());
       } else {
         throw unknown(line);
       }

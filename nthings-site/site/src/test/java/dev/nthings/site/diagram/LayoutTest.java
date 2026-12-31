@@ -66,7 +66,7 @@ class LayoutTest {
   }
 
   @Test
-  @DisplayName("a sequence keeps the order of its messages, notes and loops")
+  @DisplayName("a sequence keeps the order of its messages and blocks")
   void readsSequences() {
     var sequence =
         Mermaid.sequence(
@@ -78,14 +78,20 @@ class LayoutTest {
                 loop Until settled
                     Q-->>S: Retry
                 end
+                opt Sender closes
+                    S->>Q: Flush
+                end
             """);
 
     assertThat(sequence.participants()).containsExactly("Sender", "Queue");
     assertThat(sequence.steps())
         .containsExactly(
             new Mermaid.Step.Message(0, 1, "Export", false),
-            new Mermaid.Step.Loop("Until settled"),
+            new Mermaid.Step.Block(Mermaid.BlockKind.LOOP, "Until settled"),
             new Mermaid.Step.Message(1, 0, "Retry", true),
-            new Mermaid.Step.LoopEnd());
+            new Mermaid.Step.BlockEnd(),
+            new Mermaid.Step.Block(Mermaid.BlockKind.OPTIONAL, "Sender closes"),
+            new Mermaid.Step.Message(0, 1, "Flush", false),
+            new Mermaid.Step.BlockEnd());
   }
 }

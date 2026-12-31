@@ -83,6 +83,14 @@ The parent [pom.xml](../pom.xml) enforces uniform checks across modules:
 
 Read existing tests before changing test fixtures or adding coverage. Focus tests on observable output and browser behavior rather than private internal structures.
 
+A test earns its place when a plausible bug would make it fail:
+
+- Drive the public API with input an author, reader or host could produce, including broken files and odd text.
+- Assert the published HTML, CSS, headers, diagnostics or browser behavior. Do not add production members that only tests use.
+- Leave package structure, dependencies and build settings to the compiler, Checkstyle and review.
+- Extend an existing scenario before adding a second one that fails for the same reason.
+- Compare rules with many combinations, such as table headers, against a simple reference model over random input with a fixed seed.
+
 ## Browser verification
 
 ### Static showcase (`tessera-showcase`)
@@ -95,11 +103,11 @@ Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engin
 | --- | --- |
 | `SiteSmokeIT` | Every route loads cleanly without overflow at 390px, 1440px, and 320px with WCAG text spacing |
 | `AccessibilityIT` | axe-core WCAG A/AA audits in light mode, dark mode, open overlays, and forced colors |
-| `NavigationIT` | Navigation, table of contents, pager, sticky header, footnotes, fragments, history, and view transitions |
-| `ColorSchemeIT` | Color scheme toggle cycling, persistence across pages, and resolved `light-dark()` colors |
+| `NavigationIT` | Navigation, table of contents, pager, sticky header, footnotes, fragments, and view transitions |
+| `ColorSchemeIT` | Color scheme toggle cycling, persistence across pages, unusable saved choices, and resolved `light-dark()` colors |
 | `SearchIT` | Query filtering, keyboard navigation, `Ctrl+K` and `/` shortcuts, and independent search palettes |
 | `OverlaysIT` | Modals, drawers, popovers, Pages menu, inspector, and tooltips |
-| `DisclosureIT` | Tabs, accordions, and carousels, including RTL writing direction |
+| `DisclosureIT` | Tabs, accordions, and carousels with native or external controls, including RTL writing direction |
 | `FormsIT` | Validation, switches, selects, growing textareas, and choice cards |
 | `DataIT` | Scrolling and stacked card tables, code blocks, and `content-visibility` lists |
 | `LayoutIT` | Grids, cards, prose, density scaling, and container queries |

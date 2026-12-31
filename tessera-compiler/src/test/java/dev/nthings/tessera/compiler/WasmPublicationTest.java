@@ -64,6 +64,18 @@ class WasmPublicationTest {
         .isThrownBy(() -> new WasmBundle("reader", new byte[0], new byte[] {1}));
   }
 
+  @Test
+  @DisplayName("the inspected tree names the bundle files that the compiler publishes")
+  void inspectsPublishedMount() {
+    var bundle = bundle().withDependency("index", Asset.text("/index.json", "{}"));
+    var document = PageDocument.of("Reader", wasmMount("reader", "reader", bundle, p("Fallback")));
+    var compiler = Compiler.forPage().withOutputMode(OutputMode.external("/assets"));
+
+    var host = RenderedPage.of(compiler.compile(document)).elementById("reader");
+    assertThat(Inspector.of(compiler).tree(document).body().toString())
+        .contains(host.attr("data-tessera-image"));
+  }
+
   /// The URL and integrity `host` declares for its launcher and its image.
   private static Map<String, String> declared(Element host) {
     var declared = new LinkedHashMap<String, String>();

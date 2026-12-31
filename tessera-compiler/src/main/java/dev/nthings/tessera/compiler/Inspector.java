@@ -1,6 +1,5 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.PageTree;
@@ -47,7 +46,7 @@ public final class Inspector {
   /// Lays out and validates one document. Wrap the authoring and this call in [SourceTracking#run]
   /// to include Java call sites in the result.
   public PageTree tree(PageDocument document) {
-    var page = prepare(document, OutputMode.inline());
+    var page = prepare(document);
     return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()), page.warnings());
   }
 
@@ -58,7 +57,7 @@ public final class Inspector {
   public StyleReport styles(Supplier<PageDocument> build) {
     return traced(() -> {
       var settings = compiler.settings;
-      var page = prepare(build.get(), settings.output());
+      var page = prepare(build.get());
       var diagnostics = new ArrayList<>(page.warnings());
       page.styles()
           .registerDocument(
@@ -119,12 +118,12 @@ public final class Inspector {
     return SourceTracking.run(true, () -> CssAccess.get().inspect(work));
   }
 
-  private PreparedPage prepare(PageDocument document, OutputMode mode) {
+  private PreparedPage prepare(PageDocument document) {
     return PageCompiler.prepare(
         document,
         null,
         document.seo().canonicalUrl(),
-        new BundlePublication(mode, true),
+        new BundlePublication(compiler.settings.output(), true),
         compiler.settings.warnings(),
         false);
   }

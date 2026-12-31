@@ -6,7 +6,7 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.authoring.SchemePolicy;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ViewValidation;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.OutputPaths;
@@ -17,7 +17,6 @@ import dev.nthings.tessera.page.PageDocument;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /// The page phases: [#prepare] lays out and validates, [HtmlWriter#emit] writes HTML. [#compile]
@@ -25,9 +24,8 @@ import org.jspecify.annotations.Nullable;
 public final class PageCompiler {
   private PageCompiler() {}
 
-  /// Compiles one page, measuring its published bytes if `measure`.
-  public static PageCompilation compile(
-      PageDocument document, CompilationSettings settings, boolean measure) {
+  /// Compiles one standalone page.
+  public static CompiledPage compile(PageDocument document, CompilationSettings settings) {
     var page = prepare(document, settings);
     var diagnostics = new ArrayList<>(page.warnings());
     settings.addDocumentStyles(page.styles(), diagnostics);
@@ -50,14 +48,15 @@ public final class PageCompiler {
           resources = PageResources.inline(css, page.scripts(), page.workers(), report);
     }
     WarningPolicy.requireNoErrors(diagnostics);
-    var written = HtmlWriter.emit(page, resources, SiteHead.NONE, measure);
-    var output = new CompiledPage(written.html(), css, assets, written.headers(), diagnostics);
-    if (!measure) {
-      return new PageCompilation(output, Optional.empty());
-    }
-    var sizes = new SizeMeter();
-    sizes.add(page, written);
-    return new PageCompilation(output, Optional.of(sizes.report(assets)));
+    var written = HtmlWriter.emit(page, resources, SiteHead.NONE);
+    return new CompiledPage(
+        written.html(),
+        css,
+        assets,
+        written.headers(),
+        page.bundles(),
+        written.embedded(),
+        diagnostics);
   }
 
   /// Lays out and validates a standalone page as the overload for a page with an address does.

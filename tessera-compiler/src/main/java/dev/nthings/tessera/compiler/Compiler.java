@@ -2,7 +2,6 @@ package dev.nthings.tessera.compiler;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
@@ -12,12 +11,10 @@ import dev.nthings.tessera.diagnostic.EditorialRule;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.PageCompiler;
-import dev.nthings.tessera.internal.site.Evidence;
 import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 
@@ -26,7 +23,7 @@ import dev.nthings.tessera.site.SiteDefinition;
 /// `/assets`), refine with [#withTheme(Theme)] and [#withOutputMode(OutputMode)], and compile pages
 /// or sites.
 ///
-/// A compiler accepts only a theme that passes [ThemeContrast#check(Theme)]: creating one with any
+/// A compiler accepts only a theme that passes [Theme#contrastFailures()]: creating one with any
 /// other theme, as [#withTheme(Theme)] does, throws [CompilationException] with the theme's
 /// `theme-contrast` diagnostics, before any page is compiled.
 ///
@@ -107,30 +104,13 @@ public final class Compiler {
   /// [CompilationException] on authoring errors. Publish every returned asset at its path (inline
   /// output has none) and apply the response headers to the page when serving it.
   public CompiledPage compile(PageDocument document) {
-    return PageCompiler.compile(document, settings, false).page();
+    return PageCompiler.compile(document, settings);
   }
 
   /// Compiles every route of `site` into one [CompiledSite] using this compiler's theme and output
   /// mode, throwing [CompilationException] on authoring errors. The pages of a site share their
   /// files, so the output mode must be external; throws IllegalStateException for inline output.
   public CompiledSite compile(SiteDefinition site) {
-    return SiteCompiler.compile(site, settings, Evidence.NONE).site();
-  }
-
-  /// The compiled page or site alongside the size report for that exact output.
-  public record Measured<T>(T output, PublicationSizes sizes) {}
-
-  /// Compiles a standalone page once and reports its published bytes, including the contributions
-  /// of any scripts, styles and Wasm images embedded in the HTML.
-  public Measured<CompiledPage> compileWithSizes(PageDocument document) {
-    var result = PageCompiler.compile(document, settings, true);
-    return new Measured<>(result.page(), result.sizes().orElseThrow());
-  }
-
-  /// Compiles the site once and reports the size of every published file, including shared assets
-  /// and deployment metadata.
-  public Measured<CompiledSite> compileWithSizes(SiteDefinition site) {
-    var result = SiteCompiler.compile(site, settings, new Evidence(_ -> false, true));
-    return new Measured<>(result.site(), result.sizes().orElseThrow());
+    return SiteCompiler.compile(site, settings, _ -> false).site();
   }
 }

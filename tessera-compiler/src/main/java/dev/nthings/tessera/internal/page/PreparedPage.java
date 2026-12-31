@@ -11,7 +11,7 @@ import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.page.PublicationSizes.Bundle;
+import dev.nthings.tessera.page.PublishedBundle;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +49,13 @@ public record PreparedPage(
     List<Diagnostic> warnings) {
 
   /// The published bundles of this page and when each one starts.
-  public List<Bundle> bundles() {
-    return mounts.manifest(address == null ? null : address.outputPath().value());
+  public List<PublishedBundle> bundles() {
+    return mounts.manifest(file());
+  }
+
+  /// The output path of this page, or null for a standalone page.
+  public @Nullable String file() {
+    return address == null ? null : address.outputPath().value();
   }
 
   /// `location` of this page's expansion, with the page's route and title.

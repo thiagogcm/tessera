@@ -3,6 +3,7 @@ package dev.nthings.tessera.internal.engine;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.internal.authoring.InitialControl;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode.Defaults;
 import dev.nthings.tessera.internal.engine.LinkedNode.Group;
 import dev.nthings.tessera.internal.engine.LinkedNode.Special;

@@ -17,6 +17,7 @@ import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.internal.live.ViewRenderer;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
+import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;

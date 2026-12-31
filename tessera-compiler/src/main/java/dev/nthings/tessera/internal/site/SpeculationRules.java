@@ -6,16 +6,46 @@ import dev.nthings.tessera.internal.resource.Json;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.site.SiteDefinition;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/// The `speculationrules` of a site.
-final class SpeculationRules {
-  private SpeculationRules() {}
+/// The `speculationrules` of a site. A page holds them inline, unless it mounts a bundle: its
+/// content security policy then allows no inline rules, so a header names them in a file.
+///
+/// - `json`: the rules, or null for none.
+/// - `file`: the rules as a file, or null when no page needs one.
+record SpeculationRules(@Nullable String json, @Nullable Asset file) {
 
-  /// The rules of `site` as JSON, or null for none.
-  static @Nullable String of(SiteDefinition site) {
+  static SpeculationRules of(SiteDefinition site, List<SitePage> pages, String assetBase) {
+    var json = json(site);
+    var bundled = pages.stream().anyMatch(SpeculationRules::mountsBundle);
+    return new SpeculationRules(json, json != null && bundled ? asset(json, assetBase) : null);
+  }
+
+  private static boolean mountsBundle(SitePage page) {
+    return page.prepared().mounts().script() != null;
+  }
+
+  /// The rules `page` holds in its HTML, or null for none.
+  @Nullable String inline(SitePage page) {
+    return mountsBundle(page) ? null : json;
+  }
+
+  /// The headers of a written page, which name the file when the page has a policy.
+  Map<String, String> headers(Map<String, String> policy) {
+    if (file == null || policy.isEmpty()) {
+      return policy;
+    }
+    var headers = new LinkedHashMap<>(policy);
+    headers.put("Speculation-Rules", '"' + file.path().value() + '"');
+    return headers;
+  }
+
+  private static @Nullable String json(SiteDefinition site) {
     var action =
         switch (site.linkSpeculation()) {
           case NONE -> null;
@@ -41,8 +71,7 @@ final class SpeculationRules {
     return "{\"" + action + "\":[{\"where\":" + where + ",\"eagerness\":\"moderate\"}]}";
   }
 
-  /// `rules` as a file for a `Speculation-Rules` header to name.
-  static Asset asset(String rules, String assetBase) {
+  private static Asset asset(String rules, String assetBase) {
     return new Asset(
         OutputPath.of(PageResources.hashedPath(assetBase, "speculation", rules, ".json")),
         "application/speculationrules+json",

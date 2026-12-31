@@ -5,6 +5,7 @@ import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.live.EffectPlacement;
+import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -27,7 +28,10 @@ public final class Live {
   public static LiveContent effect(String key, Effect effect) {
     var node =
         new Placement.Keyed<LiveContext, LiveBehavior>(
-            key, new EffectPlacement<>(new LiveBehavior.Reaction(effect)));
+            key,
+            new EffectPlacement<>(
+                new LiveBehavior.Reaction(
+                    lifetime -> effect.start(new BrowserServices(lifetime)))));
     return new LiveTree(node);
   }
 

@@ -16,6 +16,14 @@ public final class SourceProvenance {
 
   private SourceProvenance() {}
 
+  /// Whether the library package `pkg` draws content on behalf of an application, so its call sites
+  /// name the renderer of an element.
+  public static boolean renderer(String pkg) {
+    return pkg.equals("dev.nthings.tessera.visualization")
+        || pkg.equals("dev.nthings.tessera.components")
+        || pkg.equals("dev.nthings.tessera.document.components");
+  }
+
   /// Compiler-facing: runs `work` with `capture` bound as the current source capture.
   public static <T> T with(SourceCapture capture, Supplier<T> work) {
     return ScopedValue.where(CAPTURE, capture).call(work::get);

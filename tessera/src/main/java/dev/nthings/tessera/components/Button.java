@@ -24,7 +24,7 @@ import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import org.jspecify.annotations.Nullable;
 
 /// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, IntoElement...)]

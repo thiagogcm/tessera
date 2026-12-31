@@ -89,7 +89,7 @@ Read existing tests before changing test fixtures or adding coverage. Focus test
 
 `PublishedSite` compiles the showcase once per JVM through `Compiler`, writes it via `SiteWriter`, and serves the directory over HTTP. Focused edge-case fixtures (such as right-to-left layouts or multiple search palettes) are served under `/fixtures/<name>/`.
 
-Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engine for an engine-specific feature (such as `::scroll-button()`). Each test receives a fresh `Session` (1440x900 viewport) whose `open(path)` helper waits for custom elements to define and fails automatically on any uncaught page error, `console.error`, failed request, or same-origin HTTP error.
+Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engine for an engine-specific feature (such as `::scroll-button()`). Each test receives a fresh `Session` (1440x900 viewport) whose `open(path)` helper checks that custom elements are defined. The test fails automatically on any uncaught page error, `console.error`, failed request, or same-origin HTTP error.
 
 | Test class | Covered visitor behavior |
 | --- | --- |
@@ -104,6 +104,10 @@ Each `@BrowserTest` runs in both Chromium and Firefox unless pinned to one engin
 | `DataIT` | Scrolling and stacked card tables, code blocks, and `content-visibility` lists |
 | `LayoutIT` | Grids, cards, prose, density scaling, and container queries |
 | `MotionIT` | Reduced motion, scroll progress, viewport reveal animations, and spring transitions |
+| `WidgetIT` | Keyboard path through tabs, dialogs, and search in default, refined, and unstyled form |
+| `PlotIT` | Chart gaps, linked panel alignment, and timeline labels on narrow screens |
+| `WorkerIT` | Published and inline module workers, including an offline page |
+| `BrowserStyleReportIT` | Cascade ranking and token tracing in the browser style report |
 
 Inspect static test failures here:
 

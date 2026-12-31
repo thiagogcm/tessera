@@ -2,64 +2,98 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
-import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.SiteHead;
-import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.site.CompiledSite;
-import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
 
-/// Site compilation behind `Compiler.compile(SiteDefinition)`: path checks, concurrent page
-/// preparation, cross-route validation, stylesheet merge, concurrent painting and artifacts.
+/// Site compilation behind `Compiler.compile(SiteDefinition)`. One instance compiles one site in
+/// phases: claim the known paths, prepare the pages concurrently, resolve what they share, validate
+/// across routes, write the pages concurrently, then add the generated files. Each phase reports
+/// into the same diagnostics, and an error ends the compilation before the next output.
 public final class SiteCompiler {
-  private SiteCompiler() {}
+  private final SiteDefinition site;
+  private final CompilationSettings settings;
+  private final OutputMode.External output;
+  private final List<Diagnostic> diagnostics = new ArrayList<>();
+  private final OutputPaths paths = new OutputPaths(diagnostics);
 
-  /// Compiles `site` and records the requested `evidence`. The pages of a site share their files,
-  /// so the output must be external; throws IllegalStateException for inline output.
+  private SiteCompiler(
+      SiteDefinition site, CompilationSettings settings, OutputMode.External output) {
+    this.site = site;
+    this.settings = settings;
+    this.output = output;
+  }
+
+  /// Compiles `site` and reports the style declarations of the `traced` routes, whose pages are
+  /// laid out on the calling thread, which holds the declaration history. The pages of a site share
+  /// their files, so the output must be external; throws IllegalStateException for inline output.
   public static SiteCompilation compile(
-      SiteDefinition site, CompilationSettings settings, Evidence evidence) {
+      SiteDefinition site, CompilationSettings settings, Predicate<SiteRoute> traced) {
     if (!(settings.output() instanceof OutputMode.External output)) {
       throw new IllegalStateException(
           "Inline output holds one standalone page: compile a site with"
               + " OutputMode.external(assetBase)");
     }
-    var theme = settings.theme();
-    // Every path but the generated resources is known up front: reject conflicts before rendering.
-    var diagnostics = new ArrayList<Diagnostic>();
-    var paths = new OutputPaths(diagnostics);
+    return new SiteCompiler(site, settings, output).compile(traced);
+  }
+
+  private SiteCompilation compile(Predicate<SiteRoute> traced) {
+    claimPaths();
+    var pages = preparePages(traced);
+
+    var styles = new StyleSheet();
+    settings.addDocumentStyles(styles, diagnostics);
+    var reports = styleReports(pages, traced, styles);
+    var documentImages = new LinkedHashSet<>(styles.imageUrls().keySet());
+    documentImages.addAll(StyleSheet.imageUrls(settings.theme()));
+    // In route order, so the output is deterministic.
+    pages.forEach(page -> styles.mergeFrom(page.prepared().styles()));
+
+    var resources = resources(pages, styles);
+    var speculation = SpeculationRules.of(site, pages, output.assetBase());
+    var hashedFiles = claimGenerated(pages, resources, speculation);
+    SiteValidator.validateLinks(site, pages, paths, diagnostics);
+    SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
+    SiteValidator.validateViewTransitions(pages, diagnostics);
+    WarningPolicy.requireNoErrors(diagnostics);
+
+    return new SiteCompilation(write(pages, resources, speculation, hashedFiles), reports);
+  }
+
+  /// Claims every path but those of the generated resources, which only the pages decide, so
+  /// conflicts are rejected before rendering.
+  private void claimPaths() {
     site.routes().forEach(route -> paths.page(route.address(), route.document().title()));
-    for (var asset : site.assets()) {
-      paths.file(asset, "File");
-    }
+    site.assets().forEach(asset -> paths.file(asset, "File"));
     for (var font : site.fonts()) {
       font.files().forEach(file -> paths.file(file, "Font file"));
     }
@@ -67,7 +101,6 @@ public final class SiteCompiler {
     if (icon != null) {
       paths.file(icon, "Icon");
     }
-    var baseUrl = site.baseUrl();
     if (!site.redirects().isEmpty()) {
       var rules = new StringBuilder();
       site.redirects()
@@ -77,115 +110,90 @@ public final class SiteCompiler {
     paths.reserve(CompiledSite.MARKER_PATH, "Publication marker");
     paths.reserve(CompiledSite.SEARCH_INDEX_PATH, "Generated file");
     paths.reserve(CompiledSite.HEADERS_PATH, "Generated file");
-    if (baseUrl != null) {
+    if (site.baseUrl() != null) {
       paths.reserve(CompiledSite.SITEMAP_PATH, "Generated file");
     }
     site.dynamicRoutes().forEach(path -> paths.host(path, "Dynamic route"));
     site.redirects().keySet().forEach(path -> paths.host(path, "Redirect"));
     SiteValidator.validateRedirectTargets(site, paths, diagnostics);
     WarningPolicy.requireNoErrors(diagnostics);
+  }
 
-    var pages =
-        preparePages(
-            site,
-            new BundlePublication(output, settings.sources()),
-            settings,
-            evidence,
-            diagnostics);
-
-    // Merge route stylesheets in route order so output is deterministic.
-    var sharedStyles = new StyleSheet();
-    settings.addDocumentStyles(sharedStyles, diagnostics);
+  /// The style declarations of each traced page over the `document` styles, by route path.
+  private Map<String, StyleReport> styleReports(
+      List<SitePage> pages, Predicate<SiteRoute> traced, StyleSheet document) {
     var reports = new LinkedHashMap<String, StyleReport>();
     for (var page : pages) {
-      if (evidence.traced().test(page.route())) {
+      if (traced.test(page.route())) {
         var local = new StyleSheet();
-        local.mergeFrom(sharedStyles);
+        local.mergeFrom(document);
         local.mergeFrom(page.prepared().styles());
-        reports.put(page.path(), local.report(theme, page.prepared().warnings()));
+        reports.put(page.path(), local.report(settings.theme(), page.prepared().warnings()));
       }
     }
-    var documentImages = new LinkedHashSet<>(sharedStyles.imageUrls().keySet());
-    documentImages.addAll(StyleSheet.imageUrls(theme));
-    var behaviors = new LinkedHashSet<PageScript>();
-    var workers = new LinkedHashSet<ScriptModule>();
-    for (var page : pages) {
-      sharedStyles.mergeFrom(page.prepared().styles());
-      page.prepared()
-          .mounts()
-          .dependencies()
-          .forEach(file -> paths.file(file, "Activation dependency"));
-      behaviors.addAll(page.prepared().scripts());
-      workers.addAll(page.prepared().workers());
-    }
-    var resources =
-        resources(
-            pages,
-            sharedStyles,
-            theme,
-            site.fonts(),
-            output,
-            behaviors,
-            workers,
-            (location, rule, message, fix) ->
-                diagnostics.add(Diagnostic.error(rule, message, fix, location, null)));
-    // A page with a bundle has a policy that allows no inline rules, so a header names them.
-    var speculationRules = SpeculationRules.of(site);
-    var externalRules =
-        speculationRules != null
-                && pages.stream().anyMatch(page -> page.prepared().mounts().script() != null)
-            ? SpeculationRules.asset(speculationRules, output.assetBase())
-            : null;
-    // Content-hashed resources the pages link, each published once.
+    return reports;
+  }
+
+  /// Claims the content-hashed files the pages link, each published once, and returns their paths.
+  private Set<String> claimGenerated(
+      List<SitePage> pages, SiteResources resources, SpeculationRules speculation) {
     var linked = new ArrayList<>(resources.assets());
     pages.forEach(page -> linked.addAll(page.prepared().mounts().generated()));
-    if (externalRules != null) {
-      linked.add(externalRules);
+    if (speculation.file() != null) {
+      linked.add(speculation.file());
     }
     var hashedFiles = new LinkedHashSet<String>();
     for (var asset : linked) {
       paths.file(asset, "Generated file");
       hashedFiles.add(asset.path().value());
     }
-    SiteValidator.validateLinks(site, pages, paths, diagnostics);
-    SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
-    SiteValidator.validateViewTransitions(pages, diagnostics);
-    WarningPolicy.requireNoErrors(diagnostics);
+    return hashedFiles;
+  }
 
+  /// Writes the pages, then the files that describe them.
+  private CompiledSite write(
+      List<SitePage> pages,
+      SiteResources resources,
+      SpeculationRules speculation,
+      Set<String> hashedFiles) {
     var preloads = FontRules.preloads(site.fonts());
-    var emitted =
+    var written =
         parallelMap(
             pages,
             page ->
                 HtmlWriter.emit(
                     page.prepared(),
                     resources.forPage(page),
-                    new SiteHead(
-                        icon,
-                        preloads,
-                        page.prepared().mounts().script() == null ? speculationRules : null),
-                    evidence.sizes()));
-    var sizes = evidence.sizes() ? new SizeMeter() : null;
+                    new SiteHead(site.icon(), preloads, speculation.inline(page))));
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
-      html.put(page.path(), emitted.get(i).html());
-      if (sizes != null) {
-        sizes.add(page.prepared(), emitted.get(i));
-      }
+      html.put(page.path(), written.get(i).html());
       stylesheets.put(page.path(), resources.forPage(page).stylesheets());
-      var own = emitted.get(i).headers();
+      var own = speculation.headers(written.get(i).headers());
       if (!own.isEmpty()) {
-        if (externalRules != null) {
-          own = new LinkedHashMap<>(own);
-          own.put("Speculation-Rules", '"' + externalRules.path().value() + '"');
-        }
         headers.put(page.path(), own);
       }
     }
-    if (baseUrl != null) {
+    addMetadata(pages, headers, hashedFiles);
+    return new CompiledSite(
+        html,
+        stylesheets,
+        paths.files(),
+        headers,
+        site.headers(),
+        site.redirects(),
+        pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+        written.stream().flatMap(page -> page.embedded().stream()).toList(),
+        diagnostics);
+  }
+
+  /// Fills the reserved sitemap, search index and header rules.
+  private void addMetadata(
+      List<SitePage> pages, Map<String, Map<String, String>> headers, Set<String> hashedFiles) {
+    if (site.baseUrl() != null) {
       paths.fill(Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
     }
     var searchEntries =
@@ -201,20 +209,6 @@ public final class SiteCompiler {
             CompiledSite.HEADERS_PATH,
             SiteArtifacts.generateHeadersFile(
                 site.headers(), hashedFiles, paths.claimed(), headers)));
-    var compiled =
-        new CompiledSite(
-            html,
-            stylesheets,
-            paths.files(),
-            headers,
-            site.headers(),
-            site.redirects(),
-            pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
-            diagnostics);
-    return new SiteCompilation(
-        compiled,
-        reports,
-        sizes == null ? Optional.empty() : Optional.of(sizes.report(compiled.assets().values())));
   }
 
   private record SiteResources(
@@ -224,17 +218,22 @@ public final class SiteCompiler {
     }
   }
 
-  /// Hash and encode each distinct stylesheet once, even for many pages with the same template.
-  private static SiteResources resources(
-      List<SitePage> pages,
-      StyleSheet styles,
-      Theme theme,
-      List<FontFace> fonts,
-      OutputMode.External output,
-      Collection<PageScript> scripts,
-      Collection<ScriptModule> workers,
-      DiagnosticSink report) {
-    var faces = FontRules.css(fonts);
+  /// The files the pages share, and claims those their applications load on activation. Hashes and
+  /// encodes each distinct stylesheet once, even for many pages with the same template.
+  private SiteResources resources(List<SitePage> pages, StyleSheet styles) {
+    var scripts = new LinkedHashSet<PageScript>();
+    var workers = new LinkedHashSet<ScriptModule>();
+    for (var page : pages) {
+      var prepared = page.prepared();
+      prepared.mounts().dependencies().forEach(file -> paths.file(file, "Activation dependency"));
+      scripts.addAll(prepared.scripts());
+      workers.addAll(prepared.workers());
+    }
+    DiagnosticSink report =
+        (location, rule, message, fix) ->
+            diagnostics.add(Diagnostic.error(rule, message, fix, location, null));
+    var theme = settings.theme();
+    var faces = FontRules.css(site.fonts());
     if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
       var common =
           PageResources.external(faces + styles.render(theme), output, scripts, workers, report);
@@ -265,12 +264,8 @@ public final class SiteCompiler {
   /// The page with its warnings, or no page with the errors that prevent it.
   private record Preparation(@Nullable SitePage page, List<Diagnostic> diagnostics) {}
 
-  private static List<SitePage> preparePages(
-      SiteDefinition site,
-      BundlePublication bundles,
-      CompilationSettings settings,
-      Evidence evidence,
-      List<Diagnostic> diagnostics) {
+  private List<SitePage> preparePages(Predicate<SiteRoute> tracedRoutes) {
+    var bundles = new BundlePublication(output, settings.sources());
     var baseUrl = site.baseUrl();
     Function<SiteRoute, Preparation> prepare =
         route -> {
@@ -293,7 +288,7 @@ public final class SiteCompiler {
     // Untraced routes retain the concurrent path and never share mutable history.
     var traced = new HashMap<SiteRoute, Preparation>();
     for (var route : site.routes()) {
-      if (evidence.traced().test(route)) {
+      if (tracedRoutes.test(route)) {
         traced.put(route, prepare.apply(route));
       }
     }

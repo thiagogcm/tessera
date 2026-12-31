@@ -60,7 +60,7 @@ Image, picture and [content frame](styling.md#place-every-child) checks run duri
 
 ## Coordinate a site
 
-`SiteCompiler` gates compilation into four ordered stages. Application exceptions propagate directly; authoring errors halt at the end of the failing stage and throw `CompilationException`:
+`SiteCompiler` runs one compilation per instance and gates it into four ordered stages. Application exceptions propagate directly; authoring errors halt at the end of the failing stage and throw `CompilationException`:
 
 ```mermaid
 stateDiagram-v2
@@ -84,16 +84,18 @@ stateDiagram-v2
     Compiled --> [*]
 ```
 
-- **Theme contrast**: `CompilationSettings`, the configuration that a `Compiler` holds, rejects a theme with contrast diagnostics, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. `components.ThemeContrast` owns the checked pairs: it lists them, with the `internal.components.Tints` recipes the components paint with, and the `css` package measures them. Expansion runs the same check on a theme that an element or scope sets. See [Theme contrast](diagnostics.md#theme-contrast).
+- **Theme contrast**: `CompilationSettings`, the configuration that a `Compiler` holds, rejects a theme with contrast diagnostics, so neither `PageCompiler` nor `SiteCompiler` receives a failing theme. `Theme.contrastFailures()` measures the pairs that `internal.css.ContrastPairs` lists, which include the `Tints` recipes the components paint with. Expansion runs the same check on a theme that an element or scope sets. See [Theme contrast](diagnostics.md#theme-contrast).
 - **Concurrency and determinism**: Route preparation and page emission run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), preserving route declaration order for diagnostics, CSS merging, search entries, sitemap entries, and returned `pages()`.
 - **Cross-route validation**: `SiteValidator` resolves local URLs against each route's `documentUri()`, decodes percent-encoding, ignores queries, follows declared redirects, looks each path up in the path registry (which holds the `index.html` aliases), validates fragments against target page IDs, and verifies that every `TransitionKey` spans at least two routes.
 - **Path registry**: `OutputPaths` claims every URL a compilation publishes or serves: route paths with their document URLs and output files, registered and generated files, endpoints and redirect sources. A second claim on a path, or a written file where another written file needs a directory, is reported as it is claimed. Declared paths are claimed before any page renders; the content-hashed resources pages link are claimed after preparation, and identical ones are published once.
 
 ## Emit resources
 
-`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. It returns a `PageHtml`: the text, its sizes when measured, and its deployment headers. The writer records every inline script and style it writes, so the policy of a page with a bundle allows exactly those by hash. `PageResources` hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map. `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and builds the policy from the recorded texts.
+`HtmlWriter` handles context-sensitive OWASP encoding and the HTML envelope. It returns a `PageHtml`: the text, the `EmbeddedResource`s inside it, and its deployment headers. The writer records every inline script and style it writes, so the policy of a page with a bundle allows exactly those by hash. `PageResources` hashes and encodes the final stylesheet once and each distinct `PageScript` once per compilation, and publishes the vendored `ScriptModule`s those scripts import under `<assetBase>/modules/` with a per-page import map. `BundlePublication` resolves each `WasmBundle` into content-hashed files under `<assetBase>/wasm/`, publishes the shared `wasm-bootstrap.js`, and builds the policy from the recorded texts.
 
 Inline output publishes none of these files. `EmbeddedModule` turns each file of a vendored module into a `data:` URL. Such a URL cannot be the base of a relative path, so `EmbeddedModule` gives each file a name in the import map and rewrites the references that `ModuleReferences` finds by reading the module's tokens. `HtmlWriter` writes each launcher and image at the end of `<body>` as gzip in base64, in a `<script type="application/gzip">` element that the browser does not run. The bootstrap finds the element by the file's URL, decompresses it into a `blob:` URL, and then loads it as it would load the published file, with the same integrity check.
+
+`CompiledPage` and `CompiledSite` keep the `PublishedBundle` of each mounted application and the embedded resources, so `sizes()` can report a publication after the fact. No pass measures anything.
 
 `SiteArtifacts` generates `search-index.json` (from routes, keywords, outlined headings and linked body text), optional `sitemap.xml` (when `baseUrl` is configured), and `_headers` (site headers, immutable caching for the content-hashed files the compilation generated, and per-route deployment headers).
 

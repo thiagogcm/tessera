@@ -1,16 +1,19 @@
 package dev.nthings.tessera.page;
 
-import dev.nthings.tessera.document.WasmActivation;
-import java.util.Collections;
-import java.util.LinkedHashMap;
+import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.internal.foundation.Utf8;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
-/// Bytes published by a single compilation. [#files()] lists every output largest first, with ties
-/// ordered by path. [#totalBytes()] is the sum of the UTF-8 HTML and all external files, including
-/// deployment metadata. A shared path counts once. Two paths with identical content count twice.
+/// The bytes one compiled page or site publishes, from [CompiledPage#sizes()] or
+/// [CompiledSite#sizes()][dev.nthings.tessera.site.CompiledSite#sizes()]. [#files()] lists every
+/// output largest first, with ties ordered by path. [#totalBytes()] is the sum of the UTF-8 HTML
+/// and all external files, including deployment metadata. A shared path counts once. Two paths with
+/// identical content count twice.
 ///
 /// [#embedded()] explains bytes already in the HTML, largest first. [#bundles()] describes when
 /// browser applications can start. Measure actual network transfer in a browser.
@@ -19,12 +22,35 @@ public record PublicationSizes(
     long externalBytes,
     long totalBytes,
     List<File> files,
-    List<Embedded> embedded,
-    List<Bundle> bundles) {
+    List<EmbeddedResource> embedded,
+    List<PublishedBundle> bundles) {
   public PublicationSizes {
     files = List.copyOf(files);
     embedded = List.copyOf(embedded);
     bundles = List.copyOf(bundles);
+  }
+
+  /// The report of `files`, whose HTML already holds the `embedded` payloads.
+  public static PublicationSizes of(
+      Collection<File> files,
+      Collection<EmbeddedResource> embedded,
+      Collection<PublishedBundle> bundles) {
+    var html = files.stream().filter(File::html).mapToLong(File::bytes).sum();
+    var total = files.stream().mapToLong(File::bytes).sum();
+    return new PublicationSizes(
+        html,
+        total - html,
+        total,
+        files.stream()
+            .sorted(
+                Comparator.comparingLong(File::bytes)
+                    .reversed()
+                    .thenComparing(file -> Objects.requireNonNullElse(file.path(), "")))
+            .toList(),
+        embedded.stream()
+            .sorted(Comparator.comparingLong(EmbeddedResource::bytes).reversed())
+            .toList(),
+        List.copyOf(bundles));
   }
 
   /// The totals, files, embedded payloads and activation hints in plain text.
@@ -87,35 +113,16 @@ public record PublicationSizes(
 
   /// One emitted file. The path is root-relative, or null for a standalone HTML document whose
   /// destination the caller chooses.
-  public record File(@Nullable String path, long bytes, boolean html) {}
+  public record File(@Nullable String path, long bytes, boolean html) {
 
-  public enum Kind {
-    STYLE,
-    SCRIPT,
-    WASM
-  }
+    /// The document `html`, written to `path`.
+    public static File page(@Nullable String path, String html) {
+      return new File(path, Utf8.length(html), true);
+    }
 
-  /// A payload inside `page` (null for a standalone document). `bytes` measures the body after HTML
-  /// escaping or gzip and Base64 encoding, excluding the surrounding tags. `sourceBytes` measures
-  /// the original resource or generated text before that encoding. An import map includes its
-  /// module URLs. Trusted raw HTML remains opaque.
-  public record Embedded(
-      @Nullable String page, Kind kind, String name, long bytes, long sourceBytes) {}
-
-  /// One entry on one page (null for a standalone document). Resource IDs map to output paths. The
-  /// shared `bootstrap` runs on page load. `entry.launcher` and `entry.image` start together at the
-  /// first trigger across all hosts. The application fetches its own named dependencies.
-  /// `activationBytes` excludes the bootstrap and is zero for embedded output, whose resource paths
-  /// identify payloads inside the HTML. Shared paths can occur in several entries.
-  public record Bundle(
-      @Nullable String page,
-      String entry,
-      Map<String, String> resources,
-      long activationBytes,
-      List<WasmActivation> triggers) {
-    public Bundle {
-      resources = Collections.unmodifiableMap(new LinkedHashMap<>(resources));
-      triggers = List.copyOf(triggers);
+    /// The published file `asset`.
+    public static File asset(Asset asset) {
+      return new File(asset.path().value(), asset.byteLength(), false);
     }
   }
 }

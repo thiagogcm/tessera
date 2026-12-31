@@ -9,7 +9,6 @@ import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.page.PublicationSizes;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.ByteArrayInputStream;
@@ -71,23 +70,14 @@ public final class Publications {
       Map<String, String> paths,
       @Nullable StyleReport styles) {}
 
-  private record Compiled(
-      CompiledSite site, Map<String, StyleReport> reports, @Nullable PublicationSizes sizes) {
-    static Compiled compile(SiteProject project, Request.Publish request) {
-      if (request.sources()) {
-        var inspector = Inspector.of(project.compiler());
-        var measured = request.sizes() ? inspector.siteWithSizes(project::definition) : null;
-        var output = measured == null ? inspector.site(project::definition) : measured.output();
-        return new Compiled(
-            output.site(), output.styles(), measured == null ? null : measured.sizes());
+  private record Compiled(CompiledSite site, Map<String, StyleReport> reports) {
+    static Compiled compile(SiteProject project, boolean sources) {
+      if (sources) {
+        var inspection = Inspector.of(project.compiler()).site(project::definition);
+        return new Compiled(inspection.site(), inspection.styles());
       }
-      var compiler = project.compiler().withSources(false);
-      var definition = project.definition();
-      if (request.sizes()) {
-        var measured = compiler.compileWithSizes(definition);
-        return new Compiled(measured.output(), Map.of(), measured.sizes());
-      }
-      return new Compiled(compiler.compile(definition), Map.of(), null);
+      return new Compiled(
+          project.compiler().withSources(false).compile(project.definition()), Map.of());
     }
   }
 
@@ -110,7 +100,7 @@ public final class Publications {
     var root = project.root();
     var directory = directory(project);
     var sources = request.sources();
-    var compiled = Compiled.compile(definition, request);
+    var compiled = Compiled.compile(definition, sources);
     var site = compiled.site();
     var output = request.output().isEmpty() ? null : root.resolve(request.output()).normalize();
     try {
@@ -156,7 +146,7 @@ public final class Publications {
         } finally {
           Files.deleteIfExists(current);
         }
-        return result(project, new Snapshot(id, build), compiled, output);
+        return result(project, new Snapshot(id, build), compiled, output, request.sizes());
       } finally {
         Files.deleteIfExists(temporary);
       }
@@ -166,7 +156,11 @@ public final class Publications {
   }
 
   private static Reply result(
-      Project project, Snapshot snapshot, Compiled compiled, @Nullable Path output) {
+      Project project,
+      Snapshot snapshot,
+      Compiled compiled,
+      @Nullable Path output,
+      boolean measured) {
     var site = compiled.site();
     var routes =
         site.pages().keySet().stream()
@@ -185,8 +179,8 @@ public final class Publications {
       data.put("pages", pages);
       data.put("assets", assets);
       text = "Published " + pages + " pages and " + assets + " assets to " + output + "\n" + text;
-      var sizes = compiled.sizes();
-      if (sizes != null) {
+      if (measured) {
+        var sizes = site.sizes();
         data.put("sizes", sizes);
         text += "\n" + sizes.toText();
       }

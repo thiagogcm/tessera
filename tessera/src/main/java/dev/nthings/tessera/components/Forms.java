@@ -24,7 +24,7 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.css.Typography;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 
 /// Form control functions: styled inputs, a textarea and a switch, returned as plain elements you
 /// can refine further. The controls are bare: wrap one with [Field#of(String, TagElement)] to add a

@@ -1,13 +1,13 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Field;

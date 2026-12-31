@@ -95,8 +95,8 @@ final class ServiceChart {
             .layer(timeline.marks(duration))
             .layer(band)
             .layer(duration.band(MEDIAN, P95).fill(band.ref()))
-            .line(MEDIAN.as("p50", BLUE), path -> path.strokeDashes(px(5), px(3)))
-            .line(P95.as("p95", MINT), path -> animate(path, 2.7));
+            .line(MEDIAN.trace("p50", BLUE), path -> path.strokeDashes(px(5), px(3)))
+            .line(P95.trace("p95", MINT), path -> animate(path, 2.7));
     // A filtered interval can contain just one matching second between two zeroes. Give each
     // isolated point a round cap wide enough to remain visible behind the vertical pin.
     var isolated =
@@ -123,7 +123,7 @@ final class ServiceChart {
             .layer(timeline.marks(volume))
             .layer(area)
             .layer(volume.area(RATE, 0).fill(area.ref()))
-            .line(RATE.as("Traffic", GOLD), path -> animate(path, 2.3));
+            .line(RATE.trace("Traffic", GOLD), path -> animate(path, 2.3));
     distribution = new ServiceDistribution(reports, timeline);
     peak =
         populated.series().samples().stream().max(Comparator.comparingLong(s -> s.value().p95()));
@@ -131,8 +131,8 @@ final class ServiceChart {
     totals = selected.totals();
     if (previous.isPresent()) {
       var prior = previous.orElseThrow();
-      latency.line(P95.as("Previous p95", VIOLET).against(prior.filter(Report::hasMatches)));
-      traffic.line(RATE.as("Previous", VIOLET).against(prior));
+      latency.line(P95.trace("Previous p95", VIOLET).against(prior.filter(Report::hasMatches)));
+      traffic.line(RATE.trace("Previous", VIOLET).against(prior));
       comparison =
           selected
               .compare(ServicePeriod.of(prior.source()))
@@ -221,7 +221,7 @@ final class ServiceChart {
             "Latency overview", GRID, data.window().ticks(2, ServiceFeed::clock), List.of())
         .layer(new ServiceTimeline(data.window()).marks(plot))
         .layer(plot.area(P95, 0).fill(MINT).opacity(.12))
-        .line(P95.as("p95", MINT));
+        .line(P95.trace("p95", MINT));
   }
 
   TimeSeries<Report> series() {

@@ -30,43 +30,66 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | --- | --- | --- |
 | `dev.nthings.tessera` (`tessera`) | `foundation` | Public fluent composition traits and `@KotlinReceiver` marker |
 | `dev.nthings.tessera` | `diagnostic` | Public `Diagnostic`, `Location`, and `SourceLocation`, shared by every package that reports authoring problems |
-| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, `ScopeStyle`, and `TransitionKey`; serialization stays package-private |
+| `dev.nthings.tessera` | `css` | Public typed CSS values, tokens, declarations, `ScopeStyle`, `TransitionKey`, and `Theme`, which reports its own contrast failures; serialization stays package-private |
 | `dev.nthings.tessera` | `visualization` | Public data and geometry for plots: series, intervals, scales, selections and the SVG they draw; needs no browser |
 | `dev.nthings.tessera` | `core` | Public portable elements, `Component`, `Scope`, `ViewContext`, `ElementRef`, `OutlineHeading`, and the `DocumentContent` type that portable content extends |
-| `dev.nthings.tessera` | `components` | Public portable widgets, and `ThemeContrast`, the contrast check of the color pairs they draw |
-| `dev.nthings.tessera` | `internal.authoring`, `internal.diagnostic`, `internal.foundation` | Closed builder data and source capture shared by the compiler and browser. Only the compiler also uses the internal hashing and identifier helpers. Markdown imports content through the public `Elements.at` API |
-| `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.engine` | Shared `StyleSheet`, structured SVG icons, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.browser` |
+| `dev.nthings.tessera` | `components` | Public portable widgets |
+| `dev.nthings.tessera` | `internal.authoring`, `internal.diagnostic`, `internal.foundation` | Closed builder data, source capture, and the `DiagnosticSink` every check reports to, shared by the compiler and browser. Only the compiler also uses the internal hashing and identifier helpers. Markdown imports content through the public `Elements.at` API |
+| `dev.nthings.tessera` | `internal.css`, `internal.components`, `internal.engine` | Shared `StyleSheet`, the `Tints` that components paint with and the `ContrastPairs` measured for them, structured SVG icons, widget bridges, `Placement`, `ViewExpansion`, `ReferenceLinker`, `LinkedNode`, and `ViewValidation`; qualified-exported to `dev.nthings.tessera.compiler` and `dev.nthings.tessera.browser` |
 | `dev.nthings.tessera` | `internal.live` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.browser` |
 | `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset`, `OutputPath`, and `OutputMode`: published files, their paths, and whether a page links or holds them |
 | `dev.nthings.tessera.compiler` | `image` | Public `ImageVariants`: resolution variants of a local image and the component that shows them; the only package that uses `java.desktop` |
 | `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
-| `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, its results `CompiledPage` and `CompilationException`, and `PublicationSizes`, the bytes a page or site publishes |
+| `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, its results `CompiledPage` and `CompilationException`, and what a result published: `PublicationSizes`, `PublishedBundle`, and `EmbeddedResource` |
 | `dev.nthings.tessera.compiler` | `site` | Public `SiteDefinition`, `SiteRoute`, route-derived `SiteNavigation`, `FontFace`, `LinkSpeculation`, and the result `CompiledSite` |
 | `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, the entry point that compiles pages and sites, `Inspector`, which explains what a compiler does with a page, and `SiteProject`, which pairs a site with its compiler for tools |
 | `dev.nthings.tessera.compiler` | `publish` | Public `SiteWriter` and `SitePreviewServer`: a compiled site on disk or over HTTP |
-| `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserSource`, `BrowserStyleReport`, and `SourceOverlay`: where elements and styles come from, on the JVM, in the browser, and in a Web Image |
-| `dev.nthings.tessera.compiler` | `webimage` | Public `WebImageBuild`, which builds GraalVM Web Images, and `GraalWebImage`, which reads them as a `WasmBundle` |
+| `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserSource`, and `BrowserStyleReport`: where elements and styles come from, on the JVM and in the browser |
+| `dev.nthings.tessera.compiler` | `webimage` | Public `WebImageBuild`, which builds GraalVM Web Images, `SourceOverlay`, which makes their classes report the Java source of each element, and `GraalWebImage`, which reads them as a `WasmBundle` |
 | `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`CompilationSettings`, `PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
 | `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads and the registry of published paths (`PageResources`, `BundlePublication`, `OutputPaths`) |
 | `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `SiteArtifacts`) |
 | `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
-| `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
-| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
+| `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, `BrowserElement`, live adapters), a thin layer over the runtime packages |
+| `dev.nthings.tessera.browser` | `browser.event` | Public `Events` keys, `EventOption`, and the event interfaces that handlers receive; needs no DOM |
+| `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `LinkedMarks`, `FacetMenu`), built only on the public API of `browser` |
+| `dev.nthings.tessera.browser` | `internal.mount` | Unexported runtime of a root: `MountedRoot` renders and commits, `Lifetime` owns browser work, `DomReconciler` and `FormControl` patch the DOM, and `WidgetController` is the contract of a stateful widget |
+| `dev.nthings.tessera.browser` | `internal.widget` | Unexported controllers of the built-in dialogs, tabs, and search palette |
+| `dev.nthings.tessera.browser` | `internal.dom` | Unexported JavaScript bridge (`Dom`, `WidgetDom`, `NativeEvent`), the only code that touches the DOM |
 | `dev.nthings.tessera.browser` | `internal.graal` | Unexported substitutions that make JDK threads, locks, and checksums work in a Web Image |
-| `tessera-cli` | `cli` | Commands, the offline index of the public API, and the process that builds a project |
+| `tessera-cli` | `cli` | The commands, the reference generated from them, and `Packager`, which writes the packaged files at build time |
+| `tessera-cli` | `cli.catalog` | Offline answers from the packaged files: the index of the public API, the diagnostic rules, and the bundled examples |
+| `tessera-cli` | `cli.process` | Child processes: `ProjectRun` builds a trusted project and asks its worker one `Request` |
 | `tessera-cli` | `cli.worker` | The process that loads the project or a saved publication and answers one `Request`, on the project's own classpath |
 | `tessera-cli` | `cli.browser` | Inspections and journeys of a compiled site in a real browser |
 | `tessera-cli` | `cli.publication` | Saved publications, with the project inputs and Java sources they came from |
-| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and `Project`, the `Exchange` that carries them between both processes, and the packaged files |
+| `tessera-cli` | `cli.protocol` | `Request`, `Reply` and `Project`, the `Exchange` that carries them between both processes, the `JourneyLanguage` of a plan, and the packaged files |
 | `tessera-showcase`, `tessera-browser-showcase` | Showcase projects | Public-API examples and HTTP-served Playwright integration suites |
+
+Inside `tessera`, the engine knows `core` and `css` but no built-in component, so a widget needs no case in the engine. What a component only declares, such as its `Tints` or its `BundledBehavior`, sits below `components`, where the engine and the backends can read it:
+
+```mermaid
+flowchart TD
+    accTitle: Package dependencies inside tessera
+    accDescr: Visualization uses components. Components use core, internal.components and internal.css. Internal.live uses internal.engine. The engine uses core, internal.authoring and internal.css. Core uses css. Css uses diagnostic and foundation.
+    visualization --> components
+    components --> core
+    components --> icss["internal.css"]
+    live["internal.live"] --> engine["internal.engine"]
+    engine --> core
+    engine --> icss
+    core --> css
+    icss --> css
+    css --> base["diagnostic, foundation"]
+```
 
 Inside `tessera-compiler`, every dependency points down. Definitions and results never know what compiles, writes, or inspects them:
 
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera-compiler
-    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. Internal.site and publish use site, which uses page, as internal.resource does. Page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
+    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. Internal.site and publish use site, which uses page, as internal.resource does. Page uses document and asset. Of this module, the webimage, inspect and image packages use only document and asset.
     compiler --> inspect
     compiler --> isite["internal.site"]
     isite --> ipage["internal.page"]
@@ -76,9 +99,23 @@ flowchart TD
     iresource --> page
     site --> page
     page --> document["document, asset"]
-    webimage --> inspect
+    webimage --> document
     inspect --> document
     image --> document
+```
+
+Inside `tessera-browser`, the public package adapts the runtime and the runtime never calls back into it. An application callback reaches the runtime as a function or as `LiveBehavior` data:
+
+```mermaid
+flowchart TD
+    accTitle: Package dependencies inside tessera-browser
+    accDescr: The browser.visualization package uses browser. Browser uses internal.widget and internal.mount. Internal.widget uses internal.mount, which uses internal.dom. Internal.dom uses browser.event.
+    plots["browser.visualization"] --> browser
+    browser --> widget["internal.widget"]
+    browser --> mount["internal.mount"]
+    widget --> mount
+    mount --> dom["internal.dom"]
+    dom --> event["browser.event"]
 ```
 
 On the module path, portable component libraries require only `dev.nthings.tessera` (which has no `jdk.httpserver` or Web Image dependency), static applications require `dev.nthings.tessera.compiler`, and browser applications require `dev.nthings.tessera.browser`. Classpath execution (including GraalVM Web Image builds) does not enforce JPMS qualified exports.
@@ -134,7 +171,7 @@ classDiagram
     LiveElement ..> IntoElement : wraps or accepts
 ```
 
-- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, and `WidgetBridge`. Public builders stay free of inspection escape hatches.
+- **Closed portable tree**: `Element` is sealed. Concrete builders (`TagElement`, `FragmentElement`) write into package-internal storage. Each package that keeps such data (`core`, `css`, `components`, `document`) opens it to the library through one accessor, implemented beside the data and registered at class load: `AuthoringAccess`, `CssAccess`, `WidgetBridge`, and `DocumentAccess`. These four pairs are the only packages that depend on each other in both directions. Public builders stay free of inspection escape hatches.
 - **Parameterized backend payloads**: Document lowering (`DocumentPass`) and live lowering (`ViewRenderer`) both extend `ViewExpansion<C, M>`, which expands every `Placement<C, M>`. `C` is the context the callbacks of the family receive, and `M` is backend-owned data. Each backend lowers only the placements that extend `Placement.Extension`. Document leaves carry trusted HTML or a script, and Wasm mount hosts their activation (`DocumentPayload`); live hosts carry event/control/widget bindings and live leaves carry effects.
 - **Composition across families**: `Live.compose` and `Documents.compose` place content of their family in a portable layout. The layout holds only an opaque `PortableNode.Place`, and `internal.authoring.Composition` keeps the content each place stands for. `ViewExpansion` resolves a place while it expands that composition, so portable components never see a backend type.
 - **Explicit scope hosts**: Every scope family returns its single authored host (`TagElement`, `DocumentElement`, or `LiveElement`). `ScopeDefinition` shares `scopeName()`, `scopeId()`, and `configureScope(ScopeStyle)`. Expansion stamps `data-scope` and `data-scope-id` directly onto the returned host without inserting wrapper elements or overwriting inner scopes.
@@ -144,7 +181,7 @@ classDiagram
 
 Portable built-in widgets extend package-private `BuiltinComponent` (no new identity scope; records class name in diagnostics) or `BuiltinScope<B>` (adapts a private `Scope` for stable scope naming, CSS scoping, and instance ID). `Modal` and `Drawer` share `DialogView`; `DocumentElement.of(...)` and `LiveElement.of(...)` each call `TagHost.toTagElement()` once. Implementations return a fresh tag. For a stored tag, use `tag.copy()` to isolate host edits while preserving child objects and reference handles.
 
-Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `browser`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module, while `tessera-browser` adapters read the widget's parts through `internal.components.WidgetBridge` and attach Java controllers to the same markup.
+Widgets that number, collect, or preload across a page (`Footnote`, `Footnotes`, `TableOfContents`, `DocLayout`, `HeroImage`, `DocumentSection`) live in `tessera-compiler`'s `document.components`. Portable widgets never import `document` or `browser`. Interactive portable widgets (`ContentTabs`, `SearchPalette`, `Dropdown` command menus, `ColorSchemeToggle`) declare an `internal.authoring.BundledBehavior`: static lowering attaches its bundled ES module, while `tessera-browser` adapters read the widget's parts through `internal.components.WidgetBridge` and attach the Java controllers of `internal.widget` to the same markup.
 
 A `Heading` attaches `OutlineHeading` metadata to its element. `DocumentPass` collects it and resolves each target's fragment ID after linking, for both `TableOfContents` and `search-index.json`.
 
@@ -175,4 +212,4 @@ Both static documents and mounted browser roots emit from the same `StyleSheet` 
 ## Backend ownership boundaries
 
 - **Static compiler (`tessera-compiler`)**: `PageCompiler` and `SiteCompiler` separate preparation (`PreparedPage`) from emission (`HtmlWriter`), keeping compilation pure and side-effect-free. `SiteWriter` and `SitePreviewServer` handle disk and HTTP publication. See [Compiler internals](compiler.md).
-- **Browser runtime (`tessera-browser`)**: `BrowserRoot` owns the view callback, committed tree, reference map, ID set, scheduling, root `BrowserServices`, and stylesheet (`StyleSink`). `DomReconciler` manages native DOM patching, listeners, control properties, widget controllers, and effects; `Dom` encapsulates GraalVM Web Image interop. See [Browser runtime internals](browser-internals.md).
+- **Browser runtime (`tessera-browser`)**: `BrowserRoot` is the public handle of a `MountedRoot`, which owns the view callback, committed tree, reference map, ID set, scheduling, and stylesheet (`StyleSink`). `BrowserServices` starts work that a `Lifetime` owns. `DomReconciler` manages native DOM patching, listeners, control properties, widget controllers, and effects; `Dom` encapsulates GraalVM Web Image interop. See [Browser runtime internals](browser-internals.md).

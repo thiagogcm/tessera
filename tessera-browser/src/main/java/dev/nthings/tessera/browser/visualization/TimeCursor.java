@@ -2,14 +2,14 @@ package dev.nthings.tessera.browser.visualization;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Events;
-import dev.nthings.tessera.browser.KeyboardEvent;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTree;
+import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.IntoElement;

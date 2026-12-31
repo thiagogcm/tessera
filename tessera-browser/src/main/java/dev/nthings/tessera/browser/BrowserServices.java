@@ -2,12 +2,14 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.mount.Failures;
+import dev.nthings.tessera.internal.mount.Lifetime;
+import dev.nthings.tessera.internal.mount.MountedRoot;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.graalvm.webimage.api.JSObject;
@@ -29,55 +31,24 @@ import org.jspecify.annotations.Nullable;
 /// Disposing the owner, by closing the root or removing the effect, runs its [#onDispose(Runnable)]
 /// cleanups, cancels its pending callbacks and aborts its requests.
 public final class BrowserServices {
-  private final BrowserRoot root;
+  private final Lifetime lifetime;
+  private final MountedRoot root;
 
-  /// The cleanups in registration order; each adds its failures to the list it receives.
-  private final List<Consumer<List<RuntimeException>>> cleanups = new ArrayList<>();
-
-  /// The pending callbacks and requests.
-  private final Set<Task> active = new LinkedHashSet<>();
-
-  private boolean disposed;
-
-  BrowserServices(BrowserRoot root) {
-    this.root = root;
+  BrowserServices(Lifetime lifetime) {
+    this.lifetime = lifetime;
+    this.root = lifetime.root();
   }
 
   /// The operations on the element bound to `element`. The handle keeps no node: each operation
   /// resolves the reference again, so it can be created before the element is committed.
   public BrowserElement element(ElementRef element) {
-    return new BrowserElement(this, root, element);
+    return new BrowserElement(lifetime, element);
   }
 
   /// Registers `cleanup` to run once when the owner is disposed, newest first. After disposal it
   /// runs immediately instead.
   public void onDispose(Runnable cleanup) {
-    root.requireOutsideExpansion();
-    if (disposed) {
-      cleanup.run();
-    } else {
-      cleanups.add(failures -> Failures.attempt(failures, cleanup));
-    }
-  }
-
-  /// Starts `work` with these services. A failed start is collected in `failures` and disposes
-  /// them.
-  void begin(Effect work, List<RuntimeException> failures) {
-    try {
-      work.start(this);
-    } catch (RuntimeException failure) {
-      failures.add(failure);
-      dispose(failures);
-    }
-  }
-
-  /// Runs every cleanup, even when an earlier one fails, then cancels the pending work. Disposing
-  /// again does nothing.
-  void dispose(List<RuntimeException> failures) {
-    disposed = true;
-    cleanups.reversed().forEach(cleanup -> cleanup.accept(failures));
-    cleanups.clear();
-    List.copyOf(active).forEach(task -> Failures.attempt(failures, task::cancel));
+    lifetime.onDispose(cleanup);
   }
 
   /// One replaceable group of operations. Create it once after mount or in a committed effect, then
@@ -86,15 +57,13 @@ public final class BrowserServices {
   public Latest latest() {
     root.requireOutsideExpansion();
     var latest = new Latest();
-    if (!disposed) {
-      cleanups.add(failures -> latest.switchTo(null, failures));
-    }
+    lifetime.adopt(failures -> latest.switchTo(null, failures));
     return latest;
   }
 
   /// Owns only the most recent group of requests, timers, subscriptions and result callbacks.
   public final class Latest implements Cancellable {
-    private @Nullable BrowserServices current;
+    private @Nullable Lifetime current;
 
     private Latest() {}
 
@@ -102,17 +71,17 @@ public final class BrowserServices {
     /// every operation in the group, including follow-up timers. A disposed owner starts nothing.
     public void replace(Effect work) {
       root.requireOutsideExpansion();
-      if (ended()) {
+      if (lifetime.ended()) {
         return;
       }
-      var next = new BrowserServices(root);
+      var next = new Lifetime(root);
       retireFor(next);
       // A cleanup may itself replace this group or close the owner.
       if (current != next || root.closed()) {
         return;
       }
       var failures = new ArrayList<RuntimeException>();
-      next.begin(work, failures);
+      next.begin(owner -> work.start(new BrowserServices(owner)), failures);
       Failures.reportAll("Replacement failed to start", root.hostId(), failures);
     }
 
@@ -124,14 +93,14 @@ public final class BrowserServices {
       retireFor(null);
     }
 
-    private void retireFor(@Nullable BrowserServices next) {
+    private void retireFor(@Nullable Lifetime next) {
       var failures = new ArrayList<RuntimeException>();
       switchTo(next, failures);
       Failures.reportAll("Replacement cleanup failed", root.hostId(), failures);
     }
 
     /// Disposes the current work, leaving the report of its failures to the caller.
-    private void switchTo(@Nullable BrowserServices next, List<RuntimeException> failures) {
+    private void switchTo(@Nullable Lifetime next, List<RuntimeException> failures) {
       var old = current;
       current = next;
       if (old != null) {
@@ -145,13 +114,14 @@ public final class BrowserServices {
   /// Runs `task` once after `delay`.
   public Cancellable timeout(Duration delay, Runnable task) {
     var millis = millis(delay);
-    return start(handle -> releasing(Dom.timeout(millis, () -> handle.completeUpdate(task))));
+    return start(
+        handle -> Lifetime.releasing(Dom.timeout(millis, () -> handle.completeUpdate(task))));
   }
 
   /// Runs `task` every `period` until cancelled or disposed.
   public Cancellable interval(Duration period, Runnable task) {
     var millis = millis(period);
-    return start(handle -> releasing(Dom.interval(millis, () -> handle.update(task))));
+    return start(handle -> Lifetime.releasing(Dom.interval(millis, () -> handle.update(task))));
   }
 
   /// Runs `task` once before the browser's next paint. Every frame task of the root runs in one
@@ -171,13 +141,13 @@ public final class BrowserServices {
   /// native event.
   public final class PreviewFrame implements Cancellable {
     private @Nullable Cancellable pending;
-    private Runnable paint = NO_CLEANUP;
+    private Runnable paint = Lifetime.NO_CLEANUP;
 
     private PreviewFrame() {}
 
     /// Replaces any pending paint. A submission during paint runs on the next frame.
     public void submit(Runnable latest) {
-      if (ended()) {
+      if (lifetime.ended()) {
         return;
       }
       root.requireOutsideExpansion();
@@ -202,7 +172,7 @@ public final class BrowserServices {
 
     private void reset() {
       pending = null;
-      paint = NO_CLEANUP;
+      paint = Lifetime.NO_CLEANUP;
     }
 
     /// Discards the pending paint. This slot can be reused.
@@ -262,7 +232,7 @@ public final class BrowserServices {
   public BrowserWorker worker(String name, Consumer<WorkerEvent> receive) {
     var worker = new BrowserWorker();
     start(handle -> {
-      worker.bind(handle);
+      worker.bind(handle::cancel);
       var cleanup =
           Dom.worker(
               name,
@@ -313,7 +283,7 @@ public final class BrowserServices {
     return start(handle -> {
       Consumer<FetchResult<T>> deliver =
           result -> handle.completeUpdate(() -> onResult.accept(result));
-      return releasing(
+      return Lifetime.releasing(
           Dom.fetch(
               url,
               binary,
@@ -344,7 +314,7 @@ public final class BrowserServices {
           text,
           () -> handle.completeUpdate(copied),
           reason -> handle.completeUpdate(() -> failed.accept(text(reason))));
-      return NO_CLEANUP;
+      return Lifetime.NO_CLEANUP;
     });
   }
 
@@ -383,7 +353,7 @@ public final class BrowserServices {
     return start(handle -> {
       Consumer<JSObject> listener =
           event -> handle.update(() -> changed.accept(Dom.flag(event, "matches")));
-      return releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
+      return Lifetime.releasing(Dom.listen(Dom.matchMedia(query), "change", listener));
     });
   }
 
@@ -391,78 +361,11 @@ public final class BrowserServices {
   /// separately on mount with [BrowserElement#fragmentTarget]. History API writes do not emit
   /// hashchange.
   public Cancellable onFragmentChange(Runnable changed) {
-    return start(
-        handle -> releasing(Dom.listen(Dom.window(), "hashchange", _ -> handle.update(changed))));
+    return start(handle ->
+        Lifetime.releasing(Dom.listen(Dom.window(), "hashchange", _ -> handle.update(changed))));
   }
 
-  // --- Ownership ----------------------------------------------------------------------------
-
-  /// Whether the owner is gone, so it starts nothing more.
-  private boolean ended() {
-    return disposed || root.closed();
-  }
-
-  /// Starts work only while the owner is active; `work` begins the native operation and returns its
-  /// cancellation.
-  Cancellable start(Function<Task, Runnable> work) {
-    root.requireOutsideExpansion();
-    var task = new Task();
-    if (!ended()) {
-      task.cleanup = work.apply(task);
-      active.add(task);
-    }
-    return task;
-  }
-
-  static Runnable releasing(JSObject cleanup) {
-    return () -> Dom.release(cleanup);
-  }
-
-  static final Runnable NO_CLEANUP = () -> {};
-
-  /// One scheduled callback or request, pending while this host holds it.
-  final class Task implements Cancellable {
-    // Dropped once the task ends, so a retained handle does not keep the native work alive.
-    private Runnable cleanup = NO_CLEANUP;
-
-    /// Runs a repeating callback and renders what it changed.
-    void update(Runnable callback) {
-      run(root.update(callback));
-    }
-
-    /// Runs the final callback of one-shot work and renders what it changed.
-    void completeUpdate(Runnable callback) {
-      complete(root.update(callback));
-    }
-
-    /// Runs a repeating callback that requests its own renders.
-    void run(Runnable callback) {
-      if (active.contains(this)) {
-        root.run("Scheduled task", callback);
-      }
-    }
-
-    /// Runs the final callback of one-shot work that requests its own renders.
-    void complete(Runnable callback) {
-      if (end()) {
-        root.run("Scheduled task", callback);
-      }
-    }
-
-    /// Marks the work as done.
-    ///
-    /// @return whether it was still pending
-    boolean end() {
-      cleanup = NO_CLEANUP;
-      return active.remove(this);
-    }
-
-    @Override
-    public void cancel() {
-      var ending = cleanup;
-      if (end()) {
-        ending.run();
-      }
-    }
+  private Cancellable start(Function<Lifetime.Task, Runnable> work) {
+    return lifetime.start(work)::cancel;
   }
 }

@@ -146,6 +146,7 @@ class SitePreviewServerTest {
             new LinkedHashMap<>(Map.of("Content-Security-Policy", "img-src 'self'")),
             Map.of(),
             List.of(),
+            List.of(),
             List.of());
     try (var preview = SitePreviewServer.start(policies, 0)) {
       var request = HttpRequest.newBuilder(URI.create(preview.baseUrl() + "/guide/")).build();

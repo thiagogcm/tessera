@@ -82,10 +82,10 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 
 `tessera examples check static` runs all static examples against packaged jars without the browser backend. The runner compiles and executes each set on the classpath and again as a named module, with assertions enabled. Run `tessera examples show rejected` separately for a guide to [invalid calls](rejected/Rejected.java) and their replacements.
 
-`tessera examples check counter` selects the browser backend. It builds the live tree on the JVM and checks that construction leaves the counter untouched. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
+`tessera examples check counter` selects the browser backend. It builds the disabled fallback button on the JVM. Call `mount` from a [Web Image](../docs/browser-rendering.md) to use it in a browser. The JVM check does not dispatch DOM events.
 
 `tessera examples check workers` checks the same worker published externally and inline. Run `tessera examples check workerclient` to build its live Java client. Both clients send bytes and receive a text total. For a complete application, see [WorkerDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WorkerDemo.java) and [worker messaging](../docs/browser-rendering.md#compute-in-a-dedicated-worker).
 
-`tessera examples check brush` checks the gesture example's portable geometry and live range bindings. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
+`tessera examples check brush` checks that picking a task in the gesture example's plot zooms the range to that task. See [Linked visualizations](../docs/visualizations.md) for the full build and checkout examples and their two-engine tests.
 
 For a complete two-page site, see [Getting started](../docs/getting-started.md).

@@ -3,13 +3,13 @@ package dev.nthings.tessera.cli.browser;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage;
+import dev.nthings.tessera.cli.protocol.JourneyLanguage.Action;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,95 +24,8 @@ public record JourneyPlan(
     Preferences preferences,
     int timeoutMs,
     List<Step> steps) {
-  public static final List<String> STATES =
-      List.of(
-          "expanded",
-          "pressed",
-          "checked",
-          "selected",
-          "disabled",
-          "current",
-          "sort",
-          "busy",
-          "open",
-          "focused",
-          "focusVisible",
-          "scrolled",
-          "inViewport");
-
-  public static final List<String> PROPERTIES =
-      List.of(
-          "value",
-          "selection",
-          "focused",
-          "selected",
-          "checked",
-          "current",
-          "scroll",
-          "pageScroll");
-
-  /// The choices of each display preference a plan can set.
-  public static final Map<String, List<String>> PREFERENCES = choices();
-
-  private static Map<String, List<String>> choices() {
-    var choices = new LinkedHashMap<String, List<String>>();
-    choices.put("scheme", List.of("light", "dark"));
-    choices.put("motion", List.of("reduce", "no-preference"));
-    choices.put("forcedColors", List.of("none", "active"));
-    return Collections.unmodifiableMap(choices);
-  }
-
   private static final List<String> SETTINGS =
       List.of("width", "height", "density", "timeoutMs", "steps");
-
-  enum Action {
-    FOCUS("focus", "selector"),
-    PRESS("press", "key"),
-    ACTIVATE("activate", "selector"),
-    FILL("fill", "selector", "value"),
-    SELECT("select", "selector", "value"),
-    DRAG("drag", "selector", "to"),
-    RELOAD("reload"),
-    WAIT_VISIBLE("waitVisible", "selector"),
-    WAIT_ACCESSIBLE("waitAccessible", "selector", "role", "name"),
-    WAIT_DECODED("waitDecoded", "selector"),
-    WAIT_ENABLED("waitEnabled", "selector"),
-    WAIT_TEXT("waitText", "selector", "text"),
-    WAIT_STATE("waitState", "selector", "state", "value"),
-    WAIT_REQUEST("waitRequest", "resource|path", "status"),
-    FAIL_ONCE("failOnce", "resource|path", "status"),
-    PREFERENCES("preferences"),
-    REVEAL("reveal", "selector"),
-    MEASURE("measure", "selector"),
-    CHECKPOINT("checkpoint", "name", "selector", "properties"),
-    COMPARE("compare", "name");
-    final String id;
-    final List<String> fields;
-
-    Action(String id, String... fields) {
-      this.id = id;
-      this.fields = List.of(fields);
-    }
-
-    static Action parse(String id) {
-      return Arrays.stream(values())
-          .filter(a -> a.id.equals(id))
-          .findFirst()
-          .orElseThrow(() -> new Invalid("Unknown action"));
-    }
-  }
-
-  public static Map<String, List<String>> actions() {
-    var result = new LinkedHashMap<String, List<String>>();
-    for (var action : Action.values()) {
-      result.put(
-          action.id,
-          action == Action.PREFERENCES
-              ? PREFERENCES.keySet().stream().map(name -> name + "?").toList()
-              : action.fields);
-    }
-    return result;
-  }
 
   record Step(
       Action action,
@@ -151,7 +64,7 @@ public record JourneyPlan(
       return fallback;
     }
     var value = string(object.get(field));
-    if (!PREFERENCES.get(field).contains(value)) {
+    if (!JourneyLanguage.PREFERENCES.get(field).contains(value)) {
       throw new Invalid("Invalid " + field);
     }
     return value;
@@ -181,13 +94,13 @@ public record JourneyPlan(
 
   private static List<String> properties(JsonElement input) {
     var names = input.getAsJsonArray();
-    if (names.isEmpty() || names.size() > PROPERTIES.size()) {
+    if (names.isEmpty() || names.size() > JourneyLanguage.PROPERTIES.size()) {
       throw new Invalid("Choose checkpoint properties");
     }
     var result = new ArrayList<String>();
     for (var item : names) {
       var name = string(item);
-      if (!PROPERTIES.contains(name) || result.contains(name)) {
+      if (!JourneyLanguage.PROPERTIES.contains(name) || result.contains(name)) {
         throw new Invalid("Unknown or duplicate property");
       }
       result.add(name);
@@ -200,7 +113,8 @@ public record JourneyPlan(
     try {
       var object = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
       if (!object.keySet().stream()
-          .allMatch(key -> SETTINGS.contains(key) || PREFERENCES.containsKey(key))) {
+          .allMatch(
+              key -> SETTINGS.contains(key) || JourneyLanguage.PREFERENCES.containsKey(key))) {
         throw new Invalid("Unknown plan field");
       }
       var width = number(object, "width", 1440, 1, 8192);
@@ -224,21 +138,24 @@ public record JourneyPlan(
       for (var raw : input) {
         index++;
         var step = raw.getAsJsonObject();
-        var action = Action.parse(string(step.get("action")));
+        var action =
+            Action.named(string(step.get("action")))
+                .orElseThrow(() -> new Invalid("Unknown action"));
         var values = new LinkedHashMap<String, String>();
         List<String> properties = List.of();
         if (action == Action.PREFERENCES) {
           if (step.size() == 1
               || !step.keySet().stream()
-                  .allMatch(key -> key.equals("action") || PREFERENCES.containsKey(key))) {
+                  .allMatch(key ->
+                      key.equals("action") || JourneyLanguage.PREFERENCES.containsKey(key))) {
             throw new Invalid("Unknown preference");
           }
           current = current.apply(step);
         } else {
-          if (step.size() != 1 + action.fields.size()) {
+          if (step.size() != 1 + action.fields().size()) {
             throw new Invalid("Wrong arguments");
           }
-          for (var field : action.fields) {
+          for (var field : action.fields()) {
             var name =
                 field.equals("resource|path")
                     ? (step.has("resource") ? "resource" : "path")
@@ -261,7 +178,7 @@ public record JourneyPlan(
             if (name.equals("path")) {
               validatePath(value);
             }
-            if (name.equals("state") && !STATES.contains(value)) {
+            if (name.equals("state") && !JourneyLanguage.STATES.contains(value)) {
               throw new Invalid("Unknown state");
             }
             if (name.equals("role") && !AccessibilityReport.ROLES.contains(value)) {

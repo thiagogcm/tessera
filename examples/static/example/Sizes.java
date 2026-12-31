@@ -25,12 +25,11 @@ public class Sizes {
   public static void main(String[] args) {
     var document = page(args);
     var compiler = Compiler.forPage();
-    var inline = compiler.compileWithSizes(document);
-    var external =
-        compiler.withOutputMode(OutputMode.external("/assets")).compileWithSizes(document);
+    var inline = compiler.compile(document);
+    var external = compiler.withOutputMode(OutputMode.external("/assets")).compile(document);
     System.out.println("Inline output\n" + inline.sizes().toText());
     System.out.println("External output\n" + external.sizes().toText());
-    assert inline.output().assets().isEmpty();
+    assert inline.assets().isEmpty();
     assert external.sizes().externalBytes() > 0;
   }
 }

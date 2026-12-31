@@ -1,5 +1,11 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.catalog.Catalog;
+import dev.nthings.tessera.cli.catalog.Example;
+import dev.nthings.tessera.cli.catalog.ExampleCheck;
+import dev.nthings.tessera.cli.catalog.Investigation;
+import dev.nthings.tessera.cli.catalog.Lookup;
+import dev.nthings.tessera.cli.catalog.Rules;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.util.EnumSet;
@@ -196,7 +202,7 @@ public final class Tessera extends Action {
 
     @Override
     Reply run(CommandInvocation invocation) {
-      return Lookup.find(query.strip(), offset);
+      return Reference.task(query).orElseGet(() -> Lookup.find(query.strip(), offset));
     }
   }
 

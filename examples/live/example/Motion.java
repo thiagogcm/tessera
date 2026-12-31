@@ -1,11 +1,11 @@
 package example;
 
-import dev.nthings.tessera.browser.AnimationEvent;
+import dev.nthings.tessera.browser.event.AnimationEvent;
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Events;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.TransitionEvent;
+import dev.nthings.tessera.browser.event.TransitionEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Animatable;

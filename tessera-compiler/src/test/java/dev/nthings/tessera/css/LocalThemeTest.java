@@ -8,7 +8,6 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.Button;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
@@ -74,7 +73,7 @@ class LocalThemeTest {
   @Test
   void reportsLowContrastOnceWhereTheThemeIsSet() {
     var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
-    var expected = ThemeContrast.check(invalid);
+    var expected = invalid.contrastFailures();
     var content = main().children(section().theme(invalid), div().theme(invalid));
 
     assertThat(Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))
@@ -91,7 +90,7 @@ class LocalThemeTest {
     var content = main().child(Button.of("Save").theme(invalid));
     assertThat(Diagnostics.of(() -> Compiler.forPage().compile(PageDocument.of("Page", content))))
         .isNotEmpty()
-        .hasSameSizeAs(ThemeContrast.check(invalid))
+        .hasSameSizeAs(invalid.contrastFailures())
         .allSatisfy(failure -> {
           assertThat(failure.rule()).isEqualTo("theme-contrast");
           assertThat(failure.tag()).isEqualTo("button");

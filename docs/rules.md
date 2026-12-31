@@ -306,11 +306,13 @@ Give the corresponding element on another route the same name and transition cla
 
 A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme
 
-Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`.
+Adjust the reported token in the failing scheme and recheck with `theme.contrastFailures()`.
 
 ## color-scheme-choices
 
-All color scheme controls on a page must declare the same ordered choices. The first choice sets the default before the first paint.
+The page's color scheme controls disagree on the available choices or the default
+
+Use the same choices in the same order on every color scheme control.
 
 ## color-scheme-toggle-locked
 

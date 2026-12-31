@@ -75,7 +75,7 @@ public class Monitor {
     var plot = new SeriesPlot<>(data, new LinearScale(0, 1000), WIDTH, height);
     return plot.chart(title, CssColor.srgb(0xd8e5eb),
         plot.window().ticks(2, t -> t + " s"),
-        plot.scale().ticks(2, n -> (int) n + " ms")).line(P95.as("p95", GREEN));
+        plot.scale().ticks(2, n -> (int) n + " ms")).line(P95.trace("p95", GREEN));
   }
 
   private static TimeHeatmap heatmap(RegularSeries<Distribution> data) {

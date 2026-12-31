@@ -7,7 +7,8 @@ import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
-import dev.nthings.tessera.page.PublicationSizes.Bundle;
+import dev.nthings.tessera.page.EmbeddedResource;
+import dev.nthings.tessera.page.PublishedBundle;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -43,7 +44,8 @@ public final class SiteArchive {
       Map<String, Map<String, String>> headers,
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
-      List<Bundle> bundles,
+      List<PublishedBundle> bundles,
+      List<EmbeddedResource> embedded,
       List<Diagnostic> warnings,
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
@@ -83,6 +85,7 @@ public final class SiteArchive {
             site.siteHeaders(),
             site.redirects(),
             site.bundles(),
+            site.embedded(),
             site.warnings(),
             publication,
             paths);
@@ -140,6 +143,7 @@ public final class SiteArchive {
               new LinkedHashMap<>(manifest.siteHeaders()),
               manifest.redirects(),
               manifest.bundles(),
+              manifest.embedded(),
               manifest.warnings());
       StyleReport styles = null;
       var publication = manifest.publication();

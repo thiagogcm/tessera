@@ -1,6 +1,5 @@
 package dev.nthings.tessera.internal.engine;
 
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
@@ -473,7 +472,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// Reports the contrast failures of each theme set at `location`, once per theme.
   private Consumer<Theme> themesAt(Location location) {
     return theme -> {
-      var failures = ThemeContrast.check(theme);
+      var failures = theme.contrastFailures();
       if (!failures.isEmpty() && failingThemes.add(theme)) {
         failures.forEach(
             failure -> state.report(location, failure.rule(), failure.message(), failure.fix()));

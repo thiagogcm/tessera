@@ -67,14 +67,14 @@ The same report at `/tables/static/` works without a browser root.
 
 ## Structure a logical grid
 
-`TableGrid.of(...)` organizes rows into `head(...)`, `body(...)`, and `foot(...)` row groups. Include at most one `head` and one `foot` group, and use a separate `body` group for each logical section of data.
+`TableGrid.of(...)` organizes rows into `head(...)`, `body(...)`, and `foot(...)` row groups, in that order. Include at most one `head` and one `foot` group, and use a separate `body` group for each logical section of data.
 
 ```mermaid
 erDiagram
     accTitle: TableGrid logical structure
-    accDescr: A TableGrid contains optional head and foot groups and one or more body groups, each composed of uniform-width rows of cells or merge continuations.
+    accDescr: A TableGrid contains optional head and foot groups and any number of body groups, each composed of uniform-width rows of cells or merge continuations.
     TABLE_GRID ||--o| HEAD_GROUP : "at most one"
-    TABLE_GRID ||--|{ BODY_GROUP : "one or more"
+    TABLE_GRID ||--o{ BODY_GROUP : "any number"
     TABLE_GRID ||--o| FOOT_GROUP : "at most one"
     HEAD_GROUP ||--|{ ROW : contains
     BODY_GROUP ||--|{ ROW : contains
@@ -127,7 +127,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 | `cornerHeader(...)` | Marks the intersection of row and column headers without associating it with data cells |
 | `data(...)` | Standard table data cell |
 
-Cells accept plain text or any portable `IntoElement`, including links, code spans, or nested tables. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
+Data cells, column headers, and row headers accept plain text or any portable `IntoElement`, including links, code spans, or nested tables. Section and corner headers accept plain text only. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
 
 Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 
@@ -168,6 +168,6 @@ Card mode (`stackBelow`) applies only to flat grids and throws `IllegalArgumentE
 
 1. Exactly one `head` row containing only column headers.
 2. No merged or spanned cells.
-3. `body` groups containing only data cells or row headers.
+3. No `foot` group, and `body` groups containing only data cells or row headers.
 
 In card mode, visible cell labels are hidden from assistive technology because the emitted `headers` attributes already name each cell. Stacking resets numeric alignment and sticky row headers so every card reads cleanly from inline start to end.

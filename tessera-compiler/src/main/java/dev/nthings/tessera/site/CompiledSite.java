@@ -4,7 +4,10 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.CompiledPage;
-import dev.nthings.tessera.page.PublicationSizes.Bundle;
+import dev.nthings.tessera.page.EmbeddedResource;
+import dev.nthings.tessera.page.PublicationSizes;
+import dev.nthings.tessera.page.PublishedBundle;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 /// - `siteHeaders`: the [SiteDefinition#headers()] every response gets.
 /// - `redirects`: the declared redirects, each source path mapped to its target.
 /// - `bundles`: Web Image resources and triggers in page and mount order.
+/// - `embedded`: the payloads that the pages hold in their HTML, in page order.
 /// - `warnings`: the editorial diagnostics in route declaration order.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
@@ -41,7 +45,8 @@ public record CompiledSite(
     Map<String, Map<String, String>> headers,
     SequencedMap<String, String> siteHeaders,
     Map<String, String> redirects,
-    List<Bundle> bundles,
+    List<PublishedBundle> bundles,
+    List<EmbeddedResource> embedded,
     List<Diagnostic> warnings) {
   public static final String SITEMAP_PATH = "/sitemap.xml";
   public static final String SEARCH_INDEX_PATH = "/search-index.json";
@@ -72,6 +77,7 @@ public record CompiledSite(
     siteHeaders = copy(siteHeaders);
     redirects = copy(redirects);
     bundles = List.copyOf(bundles);
+    embedded = List.copyOf(embedded);
     warnings = List.copyOf(warnings);
   }
 
@@ -125,8 +131,27 @@ public record CompiledSite(
         forRoute(stylesheets, path).stream()
             .map(url -> Objects.requireNonNull(assets.get(url), url).textContent())
             .collect(Collectors.joining("\n"));
+    var file = outputPath(path);
     return new CompiledPage(
-        html, css, List.of(), headers.getOrDefault(path, Map.of()), warningsFor(path));
+        html,
+        css,
+        List.of(),
+        headers.getOrDefault(path, Map.of()),
+        bundles.stream().filter(bundle -> file.equals(bundle.page())).toList(),
+        embedded.stream().filter(payload -> file.equals(payload.page())).toList(),
+        warningsFor(path));
+  }
+
+  /// The bytes of every published file, including shared assets and deployment metadata.
+  public PublicationSizes sizes() {
+    var files = new ArrayList<PublicationSizes.File>();
+    pages.forEach((route, html) -> files.add(PublicationSizes.File.page(outputPath(route), html)));
+    assets.values().forEach(asset -> files.add(PublicationSizes.File.asset(asset)));
+    return PublicationSizes.of(files, embedded, bundles);
+  }
+
+  private static String outputPath(String route) {
+    return PageAddress.of(route).outputPath().value();
   }
 
   /// The text of `sitemap.xml`, or null when the site has no base URL.

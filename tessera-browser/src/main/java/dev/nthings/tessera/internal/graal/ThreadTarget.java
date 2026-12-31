@@ -50,13 +50,19 @@ final class ThreadTarget {
 
   @Substitute
   public void join(long millis) throws InterruptedException {
-    Fiber.join((Thread) (Object) this, Fiber.limit(millis));
+    if (millis < 0) {
+      throw new IllegalArgumentException("timeout value is negative");
+    }
+    Fiber.join(
+        (Thread) (Object) this,
+        millis == 0 ? Long.MAX_VALUE : TimeUnit.MILLISECONDS.toNanos(millis));
   }
 
   @Substitute
   public boolean join(Duration duration) throws InterruptedException {
-    return Fiber.join(
-        (Thread) (Object) this,
-        Math.min(TimeUnit.NANOSECONDS.convert(duration), Long.MAX_VALUE / 2));
+    if (fiber == null) {
+      throw new IllegalThreadStateException("Thread not started");
+    }
+    return Fiber.join((Thread) (Object) this, TimeUnit.NANOSECONDS.convert(duration));
   }
 }

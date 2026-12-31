@@ -14,7 +14,6 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.DesignToken;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.Typography;
@@ -120,7 +119,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<Callout> scope) {
     scope
         .root(s ->
             s.flex()
@@ -133,16 +132,16 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                 .bg(FILL)
                 .border(Border.none())
                 .borderInlineStart(Border.solid(CssLength.px(4), TONE)))
-        .select(
-            HEADER.selector(),
+        .part(
+            HEADER,
             s ->
                 s.flex()
                     .itemsCenter()
                     .gap(Tokens.SPACE_2)
                     .typography(Typography.LABEL)
                     .textColor(Tokens.CONTROL_FG))
-        .select(
-            ICON.selector(),
+        .part(
+            ICON,
             s ->
                 s.inlineFlex()
                     .itemsCenter()
@@ -150,8 +149,8 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
                     .inlineSize(CssLength.rem(1.25))
                     .blockSize(CssLength.rem(1.25))
                     .textColor(TONE))
-        .select(
-            CONTENT.selector(),
+        .part(
+            CONTENT,
             s -> s.fontSize(Tokens.FONT_SIZE_MD).lineHeight(1.6).textColor(Tokens.CONTROL_FG))
         .select(":scope > .callout-content > :first-child", s -> s.mt(CssLength.px(0)))
         .select(":scope > .callout-content > :last-child", s -> s.mb(CssLength.px(0)));
@@ -164,9 +163,7 @@ public final class Callout extends BuiltinScope<Callout> implements ParentElemen
         div()
             .attr("class", "callout-header")
             .children(
-                span()
-                    .attr("class", "callout-icon")
-                    .child(Icon.stroked(16, 16, 1.75, kind.shapes)),
+                span().attr("class", "callout-icon").child(Icon.stroked(16, 16, 1.75, kind.shapes)),
                 span().attr("class", "callout-title").text(displayTitle));
 
     var content = div().attr("class", "callout-content").children(children);

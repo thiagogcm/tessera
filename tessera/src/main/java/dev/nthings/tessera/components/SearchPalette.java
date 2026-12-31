@@ -23,7 +23,6 @@ import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -449,7 +448,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<SearchPalette> scope) {
     Overlays.hideClosed(scope);
     scope
         .select(":scope .palette-group:not(:has(.palette-item:not([hidden])))", s -> s.hidden())
@@ -457,7 +456,7 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<SearchPalette> scope) {
     Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
     scope
         .root(s ->

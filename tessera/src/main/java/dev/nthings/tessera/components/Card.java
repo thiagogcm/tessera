@@ -14,7 +14,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.GridPlacement;
 import dev.nthings.tessera.css.GridTrack;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
@@ -154,7 +153,7 @@ public final class Card extends BuiltinScope<Card> {
   private static final Container CONTAINER =
       Container.named("tessera-card", Container.Type.INLINE_SIZE);
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<Card> scope) {
     scope
         .root(s ->
             s.container(CONTAINER)
@@ -263,7 +262,8 @@ public final class Card extends BuiltinScope<Card> {
       root.child(header.attr("class", "card-header"));
     }
 
-    // Region 3: body. The wrapper takes one grid row, and keeps an image, input or footer in the body
+    // Region 3: body. The wrapper takes one grid row, and keeps an image, input or footer in the
+    // body
     // from matching the selectors of the other regions.
     if (!body.isEmpty()) {
       root.child(Elements.div().flex().flexCol().gap(Tokens.SPACE_2).children(body));

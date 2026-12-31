@@ -17,7 +17,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
@@ -113,7 +112,7 @@ public final class Accordion extends CustomizableScope<Accordion> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<Accordion> scope) {
     scope
         .root(s ->
             s.flex()
@@ -125,8 +124,8 @@ public final class Accordion extends CustomizableScope<Accordion> {
         .select(
             ":scope > details + details",
             s -> s.borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE)))
-        .select(
-            SUMMARY.selector(),
+        .part(
+            SUMMARY,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -146,7 +145,7 @@ public final class Accordion extends CustomizableScope<Accordion> {
         .select(
             BODY.selector() + " > .accordion-text",
             s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))
-        .select(BODY.selector(), s -> s.px(Tokens.SPACE_5).pt(Tokens.SPACE_1).pb(Tokens.SPACE_4))
+        .part(BODY, s -> s.px(Tokens.SPACE_5).pt(Tokens.SPACE_1).pb(Tokens.SPACE_4))
         .on(
             Media.MOTION_SAFE,
             m ->

@@ -6,7 +6,6 @@ import static dev.nthings.tessera.core.Elements.header;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.StyleBlock;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
@@ -69,7 +68,7 @@ public final class Drawer extends DialogView<Drawer> {
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<Drawer> scope) {
     super.configureBehavior(scope);
     var start = side == Side.INLINE_START;
     scope.root(s ->
@@ -81,7 +80,7 @@ public final class Drawer extends DialogView<Drawer> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<Drawer> scope) {
     var start = side == Side.INLINE_START;
     scope.root(s ->
         s.styles(Overlays.PANEL)

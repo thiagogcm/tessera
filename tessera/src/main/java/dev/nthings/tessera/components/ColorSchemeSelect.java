@@ -7,7 +7,6 @@ import static dev.nthings.tessera.core.Elements.select;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import java.util.List;
@@ -64,7 +63,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   /// Hides the select until its script runs when a saved scheme was restored, because it would show
   /// the system option. It keeps its space, and stays visible on a page without scripts.
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<ColorSchemeSelect> scope) {
     scope.select(
         ":root[data-color-scheme] :scope:not(:defined) > select",
         s -> s.css("visibility", "hidden"));

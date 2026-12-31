@@ -21,7 +21,6 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.PositionArea;
 import dev.nthings.tessera.css.PositionTry;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
@@ -206,9 +205,9 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
-    scope.select(
-        PANEL.selector(),
+  void configureBehavior(ComponentStyle<Dropdown> scope) {
+    scope.part(
+        PANEL,
         s ->
             s.positionArea(area)
                 .inset(CssLength.auto())
@@ -219,7 +218,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<Dropdown> scope) {
     scope
         .root(s -> s.inlineFlex())
         .select(

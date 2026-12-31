@@ -10,7 +10,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Anchor;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -80,15 +79,15 @@ public final class NavTabs extends CustomizableScope<NavTabs> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<NavTabs> scope) {
     scope
         .root(s -> s.inlineFlex().maxInlineSize(CssLength.pct(100)))
-        .select(
-            LIST.selector(),
+        .part(
+            LIST,
             s -> s.listStyleNone().flex().flexWrap().itemsCenter().gap(Tokens.SPACE_1).relative());
     TabUnderline.apply(scope, ":scope ul::before", ACTIVE)
-        .select(
-            LINK.selector(),
+        .part(
+            LINK,
             s ->
                 s.block()
                     .px(Tokens.SPACE_2_5)
@@ -102,9 +101,7 @@ public final class NavTabs extends CustomizableScope<NavTabs> {
                     .on(
                         State.HOVER,
                         h -> h.textColor(Tokens.TEXT_PRIMARY).bg(Tokens.SURFACE_SUBTLE)))
-        .select(
-            CURRENT.selector(),
-            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600));
+        .part(CURRENT, s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600));
   }
 
   @Override

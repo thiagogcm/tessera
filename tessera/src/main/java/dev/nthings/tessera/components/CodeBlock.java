@@ -15,7 +15,6 @@ import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.css.UnderlineStyle;
@@ -205,7 +204,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<CodeBlock> scope) {
     scope
         .root(s ->
             s.my(Tokens.SPACE_5)
@@ -213,8 +212,8 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .bg(Tokens.SURFACE_CARD)
                 .overflow(Overflow.CLIP))
-        .select(
-            HEADER.selector(),
+        .part(
+            HEADER,
             s ->
                 s.flex()
                     .flexWrap()
@@ -232,11 +231,9 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
             s -> s.fontWeight(600).textColor(Tokens.TEXT_PRIMARY).me(CssLength.auto()))
         // Before the rule of the toolbar part, so that a refinement of the part wins.
         .select(":scope > .code-toolbar", s -> s.p(Tokens.SPACE_2))
-        .select(
-            TOOLBAR.selector(),
-            s -> s.flex().flexWrap().itemsCenter().justifyEnd().gap(Tokens.SPACE_2))
-        .select(
-            PRE.selector(),
+        .part(TOOLBAR, s -> s.flex().flexWrap().itemsCenter().justifyEnd().gap(Tokens.SPACE_2))
+        .part(
+            PRE,
             s ->
                 s.py(Tokens.SPACE_3)
                     .fontFamily(Tokens.FONT_MONO)
@@ -246,8 +243,8 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
                     .counterReset(LINE_COUNTER))
         .select(":scope .code-lines", s -> s.block())
         .select(":scope .code-line:empty", s -> s.minBlockSize(CssLength.lh(1)))
-        .select(
-            LINE.selector(),
+        .part(
+            LINE,
             s ->
                 s.block()
                     .counterIncrement(LINE_COUNTER)
@@ -275,7 +272,7 @@ public final class CodeBlock extends BuiltinScope<CodeBlock> {
         .select(
             ":scope .code-line > [role=\"tooltip\"]",
             s -> s.fontFamily(Tokens.FONT_BODY).whiteSpace(WhiteSpace.NORMAL))
-        .select(HIGHLIGHTED_LINE.selector(), s -> s.bg(Tints.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
+        .part(HIGHLIGHTED_LINE, s -> s.bg(Tints.CODE_HIGHLIGHT.fill(Tone.ACCENT)))
         .select(
             ":scope .code-line.is-add",
             s ->

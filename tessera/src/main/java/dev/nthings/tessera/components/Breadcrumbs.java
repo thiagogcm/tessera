@@ -9,7 +9,6 @@ import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssContent;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
@@ -78,8 +77,8 @@ public final class Breadcrumbs extends BuiltinScope<Breadcrumbs> {
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
-    ComponentStyle.of(Breadcrumbs.class, scope)
+  private static void styles(ComponentStyle<Breadcrumbs> scope) {
+    scope
         .part(
             LIST,
             s ->

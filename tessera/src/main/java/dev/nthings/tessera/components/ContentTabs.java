@@ -15,7 +15,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.WhiteSpace;
@@ -160,7 +159,7 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<ContentTabs> scope) {
     scope
         .root(s ->
             s.flex()
@@ -169,8 +168,8 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                 .bg(Tokens.SURFACE_CARD)
                 .border(Border.hairline(Tokens.BORDER_SUBTLE))
                 .overflow(Overflow.CLIP))
-        .select(
-            TAB_LIST.selector(),
+        .part(
+            TAB_LIST,
             s ->
                 s.flex()
                     .flexWrap()
@@ -181,8 +180,8 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                     .relative()
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .bg(Tokens.SURFACE_SUBTLE))
-        .select(
-            TAB.selector(),
+        .part(
+            TAB,
             s ->
                 s.inlineFlex()
                     .itemsCenter()
@@ -198,16 +197,14 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
                     .cursor(Cursor.POINTER)
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_CARD).textColor(Tokens.TEXT_PRIMARY))
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
-        .select(ICON.selector(), s -> s.inlineFlex().itemsCenter().justifyCenter())
-        .select(
-            SELECTED_TAB.selector(),
-            s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600))
-        .select(PANEL.selector(), s -> s.p(Tokens.SPACE_5));
+        .part(ICON, s -> s.inlineFlex().itemsCenter().justifyCenter())
+        .part(SELECTED_TAB, s -> s.anchorName(ACTIVE).textColor(Tokens.ACCENT_TEXT).fontWeight(600))
+        .part(PANEL, s -> s.p(Tokens.SPACE_5));
     TabUnderline.apply(scope, UNDERLINE.selector(), ACTIVE);
   }
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<ContentTabs> scope) {
     // A panel layout such as display:grid must not expose an inactive panel after upgrade.
     scope
         .select(":scope:not(:defined) > .tab-bar", s -> s.hidden())

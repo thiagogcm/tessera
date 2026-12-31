@@ -9,7 +9,6 @@ import dev.nthings.tessera.css.CssContent;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.CssNumber;
 import dev.nthings.tessera.css.CustomProperty;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.internal.components.Tints;
@@ -48,7 +47,7 @@ public final class StepList extends BuiltinScope<StepList> {
     return this;
   }
 
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<StepList> scope) {
     scope
         .root(s -> s.listStyleNone().flex().flexCol().gap(Tokens.SPACE_3).counterReset(STEP))
         .select(

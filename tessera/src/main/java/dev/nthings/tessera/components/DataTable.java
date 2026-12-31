@@ -14,7 +14,6 @@ import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Overflow;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TableLayout;
 import dev.nthings.tessera.css.TextAlign;
 import dev.nthings.tessera.css.Tokens;
@@ -152,7 +151,7 @@ public final class DataTable extends BuiltinScope<DataTable> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<DataTable> scope) {
     scope
         .root(s ->
             s.overflow(Overflow.AUTO)

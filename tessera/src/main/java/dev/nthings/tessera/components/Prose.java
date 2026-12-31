@@ -9,7 +9,6 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,7 +55,7 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<Prose> scope) {
     scope
         .root(s ->
             s.flex()
@@ -94,7 +93,7 @@ public final class Prose extends BuiltinScope<Prose> implements ParentElement<Pr
   }
 
   private static void heading(
-      ScopeStyle scope,
+      ComponentStyle<Prose> scope,
       int level,
       CssLength size,
       int weight,

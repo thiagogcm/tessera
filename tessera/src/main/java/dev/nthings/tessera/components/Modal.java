@@ -8,7 +8,6 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TextWrap;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Transform;
@@ -73,7 +72,7 @@ public final class Modal extends DialogView<Modal> {
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {
+  void configureTheme(ComponentStyle<Modal> scope) {
     scope.root(s ->
         s.styles(Overlays.PANEL)
             .maxInlineSize(CssLength.rem(32))

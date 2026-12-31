@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.div;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
@@ -159,10 +158,10 @@ public final class ColorSchemeToggle extends CustomizableScope<ColorSchemeToggle
   }
 
   @Override
-  void configureTheme(ScopeStyle scope) {}
+  void configureTheme(ComponentStyle<ColorSchemeToggle> scope) {}
 
   @Override
-  void configureBehavior(ScopeStyle scope) {
+  void configureBehavior(ComponentStyle<ColorSchemeToggle> scope) {
     scope
         .select(":scope .scheme-icon", s -> s.hidden())
         .select(

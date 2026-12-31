@@ -24,7 +24,6 @@ import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.Overscroll;
-import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.ScrollAxis;
 import dev.nthings.tessera.css.ScrollMarkerGroup;
 import dev.nthings.tessera.css.Shadow;
@@ -151,7 +150,7 @@ public final class Carousel extends BuiltinScope<Carousel> {
   }
 
   @Override
-  void configureScope(ScopeStyle scope) {
+  void configureScope(ComponentStyle<Carousel> scope) {
     scope
         .root(s ->
             s.flex()

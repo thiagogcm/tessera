@@ -174,7 +174,7 @@ record Example(String example, String words, String guidance) {
           new Example(
               "Sizes",
               "sizes size publication published bytes largest embedded inline external payload wasm activation",
-              "Use Compiler.compileWithSizes for a page or site. Files are listed largest first."
+              "Read sizes() of a compiled page or site. Files are listed largest first."
                   + " Embedded bytes are already in the HTML. Measure network transfer separately."),
           new Example(
               "Site",

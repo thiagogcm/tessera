@@ -8,7 +8,7 @@ import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.document.Integrity;
 import dev.nthings.tessera.internal.document.MountAttributes;
-import dev.nthings.tessera.page.PublicationSizes.Bundle;
+import dev.nthings.tessera.page.PublishedBundle;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collections;
@@ -128,12 +128,12 @@ public final class BundlePublication {
     }
 
     /// The bundles mounted on the published file `page`, or on a standalone page when it is null.
-    public List<Bundle> manifest(@Nullable String page) {
+    public List<PublishedBundle> manifest(@Nullable String page) {
       return mounted.values().stream()
           .map(entry -> {
             var activation = java.util.Objects.requireNonNull(triggers.get(pair(entry)));
             var bundle = entry.bundle();
-            return new Bundle(
+            return new PublishedBundle(
                 page,
                 bundle.entry(),
                 entry.resources(),

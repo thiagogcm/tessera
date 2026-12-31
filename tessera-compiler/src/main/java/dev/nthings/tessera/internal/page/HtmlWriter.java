@@ -6,10 +6,11 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
+import dev.nthings.tessera.internal.foundation.Utf8;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
-import dev.nthings.tessera.page.PublicationSizes.Kind;
+import dev.nthings.tessera.page.EmbeddedResource;
+import dev.nthings.tessera.page.EmbeddedResource.Kind;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,7 +21,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
-import org.jspecify.annotations.Nullable;
 
 /// Writes one linked document as HTML. It records each inline script and style it writes, so the
 /// page's policy allows exactly those.
@@ -37,23 +37,21 @@ public final class HtmlWriter {
   private final PreparedPage page;
   private final PageResources resources;
   private final SiteHead site;
-  private final @Nullable PageSizes sizes;
+  private final List<EmbeddedResource> embedded = new ArrayList<>();
 
-  private HtmlWriter(PreparedPage page, PageResources resources, SiteHead site, boolean measure) {
+  private HtmlWriter(PreparedPage page, PageResources resources, SiteHead site) {
     this.page = page;
     this.resources = resources;
     this.site = site;
-    sizes = measure ? new PageSizes(page.address()) : null;
   }
 
   /// Writes the document envelope and linked nodes of `page` with `resources`: its own for a
   /// standalone page, or the shared ones of a site. Under external output the page links their
   /// assets. Under inline output it holds them and the resources of its Wasm bundles.
-  public static PageHtml emit(
-      PreparedPage page, PageResources resources, SiteHead site, boolean measure) {
-    var writer = new HtmlWriter(page, resources, site, measure);
+  public static PageHtml emit(PreparedPage page, PageResources resources, SiteHead site) {
+    var writer = new HtmlWriter(page, resources, site);
     writer.writeDocument();
-    return new PageHtml(writer.out.toString(), writer.headers(), writer.sizes);
+    return new PageHtml(writer.out.toString(), writer.headers(), writer.embedded);
   }
 
   /// The deployment headers of the written page. Under external output, a page with a bundle gets
@@ -268,33 +266,43 @@ public final class HtmlWriter {
         || name.equals("speculationrules");
   }
 
-  /// Writes `source`, known as `name` in the sizes, and the end tag. Returns the body as written.
+  /// Writes `source`, an embedded resource called `name`, and the end tag. Returns the body as
+  /// written.
   private String writeScriptBody(String name, String source) {
     var body = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/$1");
-    if (sizes != null) {
-      sizes.text(Kind.SCRIPT, name, source, body.length());
-    }
+    embedded(Kind.SCRIPT, name, source, body.length());
     out.append(body).append("</script>");
     return body;
   }
 
-  /// Writes `css`, known as `name` in the sizes, after `lead`. Only a literal end tag would close
-  /// the style element.
+  /// Writes `css`, an embedded resource called `name`, after `lead`. Only a literal end tag would
+  /// close the style element.
   private void writeStyleBody(String name, String css, String lead) {
     var body = lead + STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1");
-    if (sizes != null) {
-      sizes.text(Kind.STYLE, name, css, body.length());
-    }
+    embedded(Kind.STYLE, name, css, body.length());
     out.append(body);
     inlineStyles.add(body);
+  }
+
+  /// Records `source`, written as `written` characters. Script and style escaping inserts only
+  /// ASCII backslashes and a generated stylesheet starts with a line feed, so each added character
+  /// is one UTF-8 byte.
+  private void embedded(Kind kind, String name, String source, int written) {
+    var bytes = Utf8.length(source);
+    embedded.add(
+        new EmbeddedResource(page.file(), kind, name, bytes + written - source.length(), bytes));
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
   private void writeEmbedded(Asset resource) {
     var encoded = Base64.getEncoder().encodeToString(gzip(resource.content()));
-    if (sizes != null) {
-      sizes.compressed(resource, encoded.length());
-    }
+    embedded.add(
+        new EmbeddedResource(
+            page.file(),
+            resource.contentType().equals("application/wasm") ? Kind.WASM : Kind.SCRIPT,
+            resource.path().value(),
+            encoded.length(),
+            resource.byteLength()));
     out.append('\n');
     open(
         "script",

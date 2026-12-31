@@ -13,18 +13,19 @@ import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.internal.page.WarningPolicy;
-import dev.nthings.tessera.internal.site.Evidence;
 import dev.nthings.tessera.internal.site.SiteCompilation;
 import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /// Explains what a [Compiler] does with a page: the elements it lays out, the style declarations
@@ -75,8 +76,7 @@ public final class Inspector {
       return definition
           .route(route)
           .map(selected -> {
-            var result =
-                compile(definition, new Evidence(candidate -> candidate == selected, false));
+            var result = compile(definition, candidate -> candidate == selected);
             return new RouteInspection(
                 result.site(),
                 Objects.requireNonNull(result.styles().get(selected.path().value())));
@@ -95,19 +95,12 @@ public final class Inspector {
   /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
   /// document declarations and its own placements, including previous writes.
   public SiteInspection site(Supplier<SiteDefinition> build) {
-    var result = traced(() -> compile(build.get(), new Evidence(_ -> true, false)));
+    var result = traced(() -> compile(build.get(), _ -> true));
     return new SiteInspection(result.site(), result.styles());
   }
 
-  /// Traces every route and measures the same output, including the authoring attributes.
-  public Compiler.Measured<SiteInspection> siteWithSizes(Supplier<SiteDefinition> build) {
-    var result = traced(() -> compile(build.get(), new Evidence(_ -> true, true)));
-    return new Compiler.Measured<>(
-        new SiteInspection(result.site(), result.styles()), result.sizes().orElseThrow());
-  }
-
-  private SiteCompilation compile(SiteDefinition site, Evidence evidence) {
-    return SiteCompiler.compile(site, compiler.settings.withSources(true), evidence);
+  private SiteCompilation compile(SiteDefinition site, Predicate<SiteRoute> traced) {
+    return SiteCompiler.compile(site, compiler.settings.withSources(true), traced);
   }
 
   private static <R> R traced(Supplier<R> work) {

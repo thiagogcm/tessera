@@ -36,9 +36,6 @@ import org.jspecify.annotations.Nullable;
 public final class LiveElement
     implements Content, ParentElement<LiveElement>, FluentBuilder<LiveElement> {
 
-  private static final EventListener.Key CLICK =
-      EventListener.of(Events.CLICK, _ -> {}, null).key();
-
   private final TagElement host;
   private final Map<EventListener.Key, EventListener> events = new LinkedHashMap<>();
   private ControlProperties controls = ControlProperties.UNCONTROLLED;
@@ -165,7 +162,7 @@ public final class LiveElement
   /// shows its state.
   private Content still() {
     var still = host.copy();
-    if (events.containsKey(CLICK)) {
+    if (events.keySet().stream().anyMatch(key -> key.type().equals(Events.CLICK.name()))) {
       still.onClick(() -> {});
     }
     var value = controls.value();

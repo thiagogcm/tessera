@@ -7,6 +7,7 @@ import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.WebImageCapture;
 import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.live.ViewException;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
@@ -62,6 +63,7 @@ public final class MountedRoot {
   private List<Runnable> afterRender = new ArrayList<>();
 
   private final StyleSink styles;
+  private final BasePath basePath;
   private final String hostId;
   private Phase phase = Phase.OPEN;
 
@@ -99,7 +101,8 @@ public final class MountedRoot {
     this.hostId = hostId;
     this.hostElement = host;
     this.render = render;
-    this.styles = new StyleSink(theme);
+    this.basePath = new BasePath(Dom.basePath(BasePath.ATTRIBUTE));
+    this.styles = new StyleSink(theme, basePath);
     this.renderer = new DomReconciler(host, this);
     Dom.attribute(host, StyleSheet.ROOT_ATTRIBUTE, "");
     Dom.attribute(host, StyleSheet.THEME_ATTRIBUTE, StyleSheet.themeKey(theme));
@@ -139,6 +142,11 @@ public final class MountedRoot {
 
   public String hostId() {
     return hostId;
+  }
+
+  /// The path that every URL starting at the site root gains on its way to the browser.
+  public BasePath basePath() {
+    return basePath;
   }
 
   /// The element whose content this root owns.

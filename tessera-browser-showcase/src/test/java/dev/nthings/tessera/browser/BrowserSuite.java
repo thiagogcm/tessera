@@ -8,7 +8,9 @@ import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
+import java.net.URI;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +68,7 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     private final CompiledSite site;
     private final SitePreviewServer server;
     private @Nullable SitePreviewServer rootServer;
+    private @Nullable SitePreviewServer projectServer;
     private @Nullable CompiledPage embedded;
     private @Nullable CompiledPage embeddedSampler;
 
@@ -130,6 +133,17 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
       return started;
     }
 
+    /// The same site published under `/project`.
+    SitePreviewServer projectServer() {
+      var started = projectServer;
+      if (started == null) {
+        var baseUrl = URI.create("https://user.example/project");
+        started = SitePreviewServer.start(PublishedWeb.compile(build, baseUrl, sources), 0);
+        projectServer = started;
+      }
+      return started;
+    }
+
     Browser browser(String engine) {
       return browsers.computeIfAbsent(
           engine,
@@ -141,9 +155,10 @@ final class BrowserSuite implements TestTemplateInvocationContextProvider {
     public void close() {
       playwright.close();
       server.close();
-      var started = rootServer;
-      if (started != null) {
-        started.close();
+      for (var started : Arrays.asList(rootServer, projectServer)) {
+        if (started != null) {
+          started.close();
+        }
       }
     }
   }

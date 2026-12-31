@@ -7,6 +7,7 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
 import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 /// Cross-route contracts over prepared page metadata.
 final class SiteValidator {
@@ -80,8 +82,9 @@ final class SiteValidator {
   }
 
   /// Reports each local link that no page, file or endpoint answers, or whose fragment is missing
-  /// from the page it leads to. The host serves the not-found page at any unknown URL, so a link
-  /// relative to `/404.html` breaks at every other depth and is reported too.
+  /// from the page it leads to. A relative link can also climb out of a site with a base path. The
+  /// host serves the not-found page at any unknown URL, so a link relative to `/404.html` breaks at
+  /// every other depth and is reported too.
   static void validateLinks(
       SiteDefinition site, List<SitePage> pages, OutputPaths paths, List<Diagnostic> diagnostics) {
     var idsByPath = new HashMap<String, Set<String>>();
@@ -107,7 +110,7 @@ final class SiteValidator {
           continue;
         }
         var path = page.address().resolvePath(reference).orElse(null);
-        if (path != null && !paths.claimed().contains(path)) {
+        if (path == null ? isLocal(reference) : !paths.claimed().contains(path)) {
           diagnostics.add(
               Diagnostic.error(
                   "missing-route-or-asset",
@@ -116,8 +119,7 @@ final class SiteValidator {
                       + "\" references unregistered internal route or asset \""
                       + href
                       + "\"",
-                  "Register the destination route or asset, or correct the URL relative to this page's published URL."
-                      + Spelling.hint("path", path, paths.claimed()),
+                  linkFix(site, path, paths.claimed()),
                   page.prepared().locate(link.getValue()),
                   null));
           continue;
@@ -151,6 +153,20 @@ final class SiteValidator {
         }
       }
     }
+  }
+
+  private static String linkFix(SiteDefinition site, @Nullable String path, Set<String> claimed) {
+    if (path == null) {
+      return "The link climbs above the site root. Correct it, or write a full URL to leave the site.";
+    }
+    var basePath = BasePath.of(site.baseUrl());
+    if (!basePath.isEmpty() && (path + "/").startsWith(basePath.value() + "/")) {
+      return "Leave out "
+          + basePath.value()
+          + ", which the compiler adds to every link of the site.";
+    }
+    return "Register the destination route or asset, or correct the URL relative to this page's published URL."
+        + Spelling.hint("path", path, claimed);
   }
 
   /// Reports each root-relative image URL that nothing answers. `documentImages` are those of the
@@ -236,12 +252,13 @@ final class SiteValidator {
         .orElse(Location.ROOT);
   }
 
+  /// Whether `reference` names no origin.
+  private static boolean isLocal(URI reference) {
+    return !reference.isAbsolute() && reference.getRawAuthority() == null;
+  }
+
   private static boolean hasRelativePath(URI reference) {
     var path = reference.getRawPath();
-    return !reference.isAbsolute()
-        && reference.getRawAuthority() == null
-        && path != null
-        && !path.isEmpty()
-        && !path.startsWith("/");
+    return isLocal(reference) && path != null && !path.isEmpty() && !path.startsWith("/");
   }
 }

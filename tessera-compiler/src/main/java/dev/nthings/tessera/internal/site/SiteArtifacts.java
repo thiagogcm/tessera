@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.resource.Json;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -19,6 +20,15 @@ final class SiteArtifacts {
   private SiteArtifacts() {}
 
   static final String IMMUTABLE = "public, max-age=31536000, immutable";
+
+  /// The `_redirects` rules. A host matches a source against its own files, while the browser gets
+  /// the target, which is under `basePath`.
+  static String generateRedirectsFile(Map<String, String> redirects, BasePath basePath) {
+    var rules = new StringBuilder();
+    redirects.forEach(
+        (from, to) -> rules.append(from).append(' ').append(basePath.url(to)).append(" 301\n"));
+    return rules.toString();
+  }
 
   /// The `_headers` rules: `siteHeaders` for `/*`, a year-long immutable cache for each of
   /// `hashedFiles`, and each page's own `pageHeaders`, keyed by route path. A directory holding
@@ -85,15 +95,15 @@ final class SiteArtifacts {
     return sb.toString();
   }
 
-  /// The `search-index.json` object of one page.
-  static String searchEntry(SitePage page) {
+  /// The `search-index.json` object of one page, whose URL the search script opens as it is.
+  static String searchEntry(SitePage page, BasePath basePath) {
     var route = page.route();
     var search = route.search();
     var text = new SearchText(page.prepared());
     var entry = new StringJoiner(",\n    ", "  {\n    ", "\n  }");
     entry.add("\"path\": " + Json.string(page.path()));
     entry.add("\"title\": " + Json.string(search.title()));
-    entry.add("\"url\": " + Json.string(route.documentUri().toASCIIString()));
+    entry.add("\"url\": " + Json.string(basePath.url(route.documentUri().toASCIIString())));
     entry.add("\"text\": " + Json.string(text.introduction()));
     entry.add("\"keywords\": " + array(search.keywords(), Json::string));
     var category = search.category();

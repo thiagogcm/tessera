@@ -232,7 +232,7 @@
   {
     "code": "missing-route-or-asset",
     "when": "An internal link or root-relative style image has no registered destination",
-    "fix": "Check the resolved path against registered routes, assets and dynamic endpoints."
+    "fix": "Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL."
   },
   {
     "code": "missing-route-fragment",

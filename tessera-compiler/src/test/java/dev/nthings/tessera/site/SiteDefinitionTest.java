@@ -62,12 +62,12 @@ class SiteDefinitionTest {
   }
 
   @Test
-  @DisplayName("a site needs a route, and its base URL must be an absolute origin")
+  @DisplayName("a site needs a route, and its base URL must be absolute and without a query")
   void rejectsInvalidSettings() {
     var site = SiteDefinition.of(documentationRoutes());
 
     assertThatIllegalArgumentException().isThrownBy(() -> SiteDefinition.of());
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> site.withBaseUrl(URI.create("https://example.com/docs")));
+        .isThrownBy(() -> site.withBaseUrl(URI.create("https://example.com/docs?lang=en")));
   }
 }

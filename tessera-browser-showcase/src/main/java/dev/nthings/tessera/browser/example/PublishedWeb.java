@@ -34,6 +34,7 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.webimage.GraalWebImage;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -79,6 +80,13 @@ public final class PublishedWeb implements SiteProject {
   /// `assetBase`.
   public static CompiledSite compile(Path build, String assetBase, boolean sources) {
     return compiler(assetBase).withSources(sources).compile(definition(build));
+  }
+
+  /// Compiles the same site to be published at `baseUrl`, which can have a path.
+  public static CompiledSite compile(Path build, URI baseUrl, boolean sources) {
+    return compiler("/assets/demo")
+        .withSources(sources)
+        .compile(definition(build).withBaseUrl(baseUrl));
   }
 
   private static SiteDefinition definition(Path build) {

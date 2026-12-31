@@ -17,6 +17,7 @@ import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.EOFException;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -48,6 +49,7 @@ class SiteArchiveTest {
             SiteDefinition.of(
                     SiteRoute.of("/dashboard", PageDocument.of("Dashboard", body)),
                     SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))))
+                .withBaseUrl(URI.create("https://user.example/project"))
                 .withHeaders(new LinkedHashMap<>(Map.of("X-Frame-Options", "DENY")))
                 .withRedirect("/old", "/dashboard/")
                 .withAssets(
@@ -64,6 +66,7 @@ class SiteArchiveTest {
     var read = SiteArchive.read(file);
 
     assertThat(SITE.warnings()).isNotEmpty();
+    assertThat(read.basePath()).isEqualTo("/project");
     assertThat(read).usingRecursiveComparison().isEqualTo(SITE);
     assertThat(read.pages().sequencedKeySet())
         .containsExactlyElementsOf(SITE.pages().sequencedKeySet());

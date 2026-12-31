@@ -6,9 +6,11 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.internal.css.CssUrls;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
@@ -43,6 +45,7 @@ public final class SiteCompiler {
   private final SiteDefinition site;
   private final CompilationSettings settings;
   private final OutputMode.External output;
+  private final BasePath basePath;
   private final List<Diagnostic> diagnostics = new ArrayList<>();
   private final OutputPaths paths = new OutputPaths(diagnostics);
 
@@ -51,6 +54,7 @@ public final class SiteCompiler {
     this.site = site;
     this.settings = settings;
     this.output = output;
+    this.basePath = BasePath.of(site.baseUrl());
   }
 
   /// Compiles `site` and reports the style declarations of the `traced` routes, whose pages are
@@ -79,7 +83,7 @@ public final class SiteCompiler {
     pages.forEach(page -> styles.mergeFrom(page.prepared().styles()));
 
     var resources = resources(pages, styles);
-    var speculation = SpeculationRules.of(site, pages, output.assetBase());
+    var speculation = SpeculationRules.of(site, pages, output.assetBase(), basePath);
     var hashedFiles = claimGenerated(pages, resources, speculation);
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
     SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
@@ -102,10 +106,8 @@ public final class SiteCompiler {
       paths.file(icon, "Icon");
     }
     if (!site.redirects().isEmpty()) {
-      var rules = new StringBuilder();
-      site.redirects()
-          .forEach((from, to) -> rules.append(from).append(' ').append(to).append(" 301\n"));
-      paths.file(Asset.text(CompiledSite.REDIRECTS_PATH, rules.toString()), "Redirect rules");
+      var rules = SiteArtifacts.generateRedirectsFile(site.redirects(), basePath);
+      paths.file(Asset.text(CompiledSite.REDIRECTS_PATH, rules), "Redirect rules");
     }
     paths.reserve(CompiledSite.MARKER_PATH, "Publication marker");
     paths.reserve(CompiledSite.SEARCH_INDEX_PATH, "Generated file");
@@ -164,7 +166,7 @@ public final class SiteCompiler {
                 HtmlWriter.emit(
                     page.prepared(),
                     resources.forPage(page),
-                    new SiteHead(site.icon(), preloads, speculation.inline(page))));
+                    new SiteHead(basePath, site.icon(), preloads, speculation.inline(page))));
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
@@ -179,6 +181,7 @@ public final class SiteCompiler {
     }
     addMetadata(pages, headers, hashedFiles);
     return new CompiledSite(
+        basePath.value(),
         html,
         stylesheets,
         paths.files(),
@@ -199,7 +202,7 @@ public final class SiteCompiler {
     var searchEntries =
         parallelMap(
             pages.stream().filter(page -> page.route().search().included()).toList(),
-            SiteArtifacts::searchEntry);
+            page -> SiteArtifacts.searchEntry(page, basePath));
     paths.fill(
         Asset.text(
             CompiledSite.SEARCH_INDEX_PATH, "[\n" + String.join(",\n", searchEntries) + "\n]\n"));
@@ -233,19 +236,20 @@ public final class SiteCompiler {
         (location, rule, message, fix) ->
             diagnostics.add(Diagnostic.error(rule, message, fix, location, null));
     var theme = settings.theme();
-    var faces = FontRules.css(site.fonts());
+    var faces = FontRules.css(site.fonts(), basePath);
     if (output.stylesheets() == OutputMode.Stylesheets.SHARED) {
-      var common =
-          PageResources.external(faces + styles.render(theme), output, scripts, workers, report);
+      var css = faces + CssUrls.publish(styles.render(theme), basePath);
+      var common = PageResources.external(css, output, basePath, scripts, workers, report);
       return new SiteResources(common, Map.of(), common.assets());
     }
     var split = styles.split(theme, pages.stream().map(p -> p.prepared().styles()).toList());
-    var common = PageResources.external(faces + split.shared(), output, scripts, workers, report);
+    var shared = faces + CssUrls.publish(split.shared(), basePath);
+    var common = PageResources.external(shared, output, basePath, scripts, workers, report);
     var assets = new ArrayList<>(common.assets());
     var routes = new LinkedHashMap<String, PageResources>();
     var variants = new LinkedHashMap<String, PageResources>();
     for (var i = 0; i < pages.size(); i++) {
-      var suffix = split.routes().get(i);
+      var suffix = CssUrls.publish(split.routes().get(i), basePath);
       if (!suffix.isEmpty()) {
         var route =
             variants.computeIfAbsent(
@@ -265,7 +269,7 @@ public final class SiteCompiler {
   private record Preparation(@Nullable SitePage page, List<Diagnostic> diagnostics) {}
 
   private List<SitePage> preparePages(Predicate<SiteRoute> tracedRoutes) {
-    var bundles = new BundlePublication(output, settings.sources());
+    var bundles = new BundlePublication(output, basePath, settings.sources());
     var baseUrl = site.baseUrl();
     Function<SiteRoute, Preparation> prepare =
         route -> {

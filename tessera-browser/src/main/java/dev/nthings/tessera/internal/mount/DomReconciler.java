@@ -6,6 +6,7 @@ import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.internal.dom.Dom;
 import dev.nthings.tessera.internal.dom.NativeEvent;
 import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.engine.UrlAttributes;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -389,9 +390,9 @@ final class DomReconciler {
     controls.clear();
   }
 
-  /// Writes changed attributes, except those a typed default of the retained element supplied: they
-  /// are its reset baseline.
-  private static void attributes(
+  /// Writes changed attributes, with each URL under the base path. It leaves out those a typed
+  /// default of the retained element supplied: they are its reset baseline.
+  private void attributes(
       JSObject node,
       Map<String, String> previous,
       Map<String, String> next,
@@ -401,7 +402,8 @@ final class DomReconciler {
         previous,
         next,
         Dom::removeAttribute,
-        Dom::attribute,
+        (element, name, value) ->
+            Dom.attribute(element, name, UrlAttributes.publish(name, value, root.basePath())),
         name ->
             !(defaults.value() && "value".equals(name))
                 && !(defaults.checked() && "checked".equals(name))

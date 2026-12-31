@@ -125,6 +125,8 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 `Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `Lifetime`, which its `BrowserServices` starts work in. Disposing a `Lifetime` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `Lifetime` runs it immediately.
 
+A site can be [published under a path](sites.md#publish-under-a-path). The compiler writes it to `data-base-path` on `<html>`, and each `MountedRoot` reads it once. `DomReconciler` adds it to URL attributes, `StyleSink` to typed CSS images, and `BrowserServices` to the requests, so views keep URLs from the site root in every snapshot.
+
 `BrowserRoot.services()` uses the `Lifetime` of the root, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
 
 Operations on `BrowserElement`, the handle that `BrowserServices.element` returns, resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.

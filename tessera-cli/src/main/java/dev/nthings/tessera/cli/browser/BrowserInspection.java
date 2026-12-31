@@ -122,7 +122,7 @@ public final class BrowserInspection {
             .setReducedMotion(ReducedMotion.REDUCE);
     try (var page = browser.browser().newPage(options)) {
       page.setDefaultTimeout(10000);
-      var address = browser.origin() + route.toASCIIString();
+      var address = browser.siteUrl() + route.toASCIIString();
       var response = page.navigate(address);
       if (response == null || !response.ok()) {
         throw new Refusal(4, "browser.navigation", "Could not load " + route);
@@ -257,7 +257,7 @@ public final class BrowserInspection {
 
   private Refusal departure(LocalBrowser browser, String url, int width) {
     var path = browser.path(url);
-    var shown = path == null ? url : url.substring(browser.origin().length());
+    var shown = path == null ? url : url.substring(browser.siteUrl().length());
     return new Refusal(
         Reply.fail(
             3,

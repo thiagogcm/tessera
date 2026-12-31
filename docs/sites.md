@@ -54,11 +54,30 @@ Create a `SiteDefinition` with `SiteDefinition.of(routes)`. Each `with...` call 
 - `withAssets(Asset...)`: Static files published alongside pages.
 - `withFonts(FontFace...)`: Self-hosted font faces (see [Self-host fonts](#self-host-fonts)).
 - `withIcon(Asset)`: The image browsers show for the site in tabs and bookmarks. It is published like an asset, and every page links it. One SVG serves every size.
-- `withBaseUrl(URI.create("https://example.com"))`: Takes a site origin (no path). Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both.
+- `withBaseUrl(URI.create("https://example.com"))`: The URL the site is published at. Generates `sitemap.xml` and gives each page a `<link rel="canonical">` to its absolute URL, such as `https://example.com/guide/`. Omit it to skip both. The URL can have a path, for a site that [shares its origin](#publish-under-a-path).
 - `withHeaders(SequencedMap<String, String>)`: Response headers for every page and file; defaults to `SiteDefinition.DEFAULT_HEADERS`.
 - `withLinkSpeculation(LinkSpeculation)`: Defaults to `PRERENDER`. Pages with a browser-bundle deployment policy publish rules via a `Speculation-Rules` response header; other pages embed them in `<head>`. The rules leave out [dynamic routes](#combine-static-pages-with-a-backend) and redirects that lead to them.
 
 Pass individual assets, font faces and search keywords directly, or pass a list when the values come from data. Each call replaces that setting. For example, `site.withFonts()` clears all font faces on the returned copy. Dynamic routes accept individual paths or a collection.
+
+### Publish under a path
+
+A GitHub Pages project site shares the origin of its owner and lives under a path. Put that path in the base URL and keep writing every route, asset, link and redirect from the root of your site:
+
+```java
+var site =
+    SiteDefinition.of(
+            SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.a("/guide/", "Guide")))),
+            SiteRoute.of("/guide", PageDocument.of("Guide", Elements.main(Elements.h1("Guide")))))
+        .withBaseUrl(URI.create("https://user.github.io/project"));
+```
+
+The compiler publishes the link as `/project/guide/`. It adds the path to URLs in attributes, typed CSS images, fonts, script modules, workers, browser bundles, search results, speculation rules and redirect targets. To move the site to its own domain, change the base URL. Path segments use letters, digits and `_~.-`. A link that already includes the path reports `missing-route-or-asset`.
+
+- Raw HTML, CSS text passed to `stylesheet(...)`, script sources and the contents of assets are published as written. Use relative URLs there. A script can also read `document.documentElement.dataset.basePath`, which is absent without a path.
+- [Live views](browser-rendering.md) write links and call `fetchText("/greeting.txt", ...)` from the site root too.
+- Files are written without the path. Upload the contents of `target/site` as the project's site. GitHub Pages reads neither `_headers` nor `_redirects`.
+- The preview answers under the same path, such as `http://localhost:8080/project/`, so a URL that misses it fails there as it does on the host.
 
 Configure themes and output modes on the immutable [`Compiler`](#choose-an-output-mode) value (`Compiler.forSite().withTheme(theme).withOutputMode(mode)`).
 
@@ -401,7 +420,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
 - Explicit `index.html` links are accepted for directory routes.
-- With `withBaseUrl`, absolute and protocol-relative URLs matching the site's scheme, host and effective port get the same checks as local URLs. Other origins are skipped. Without a base URL the compiler skips URLs with an authority.
+- With `withBaseUrl`, absolute and protocol-relative URLs matching the site's scheme, host, effective port and path get the same checks as local URLs. Others are skipped. A relative link that climbs out of the site's path is reported. Without a base URL the compiler skips URLs with an authority.
 
 | Source route | Authored link | Validated destination |
 | --- | --- | --- |
@@ -456,6 +475,7 @@ DocumentComponent layout =
 | `routePath()` | `/guide` |
 | `documentUri()` | `/guide/` |
 | `absoluteUrl()` | `https://example.com/guide/` (empty without a base URL) |
+| `absoluteUrl(URI.create("/og.png"))` | `https://example.com/og.png`, under the path of the base URL if it has one |
 | `isCurrent(href)` | `true` for `/guide`, `/guide/`, `/guide/index.html`, `./`, `#install`, and same-origin absolute URLs of the page |
 
 `isCurrent` resolves the link against `documentUri()` exactly as [site link validation](#write-links-as-browser-urls) does, ignoring the query and fragment. A page compiled on its own with `Compiler.forPage()` has no address, so `context.address()` is empty.
@@ -544,7 +564,7 @@ Use one writer per directory. The writer stages the complete output beside the d
 
 - Enable directory indexes and redirect extensionless directory paths (such as `/guide`) to trailing slashes (`/guide/`). Cloudflare Pages and Netlify do this by default.
 - On a host that does not read `_headers`, apply `compiled.siteHeaders()` to every response and `compiled.headers()` to the routes that mount [browser bundles](browser-rendering.md#publish-a-browser-bundle).
-- Setting an external asset base relocates generated assets; it does not rewrite route paths or authored links for subdirectory hosting.
+- An external asset base relocates generated assets inside the site. For a site under a path, [set it in the base URL](#publish-under-a-path).
 
 To preview a compiled site in memory with accurate headers and redirects:
 

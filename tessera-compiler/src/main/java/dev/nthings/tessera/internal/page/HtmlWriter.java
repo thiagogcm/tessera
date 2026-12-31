@@ -6,6 +6,8 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
+import dev.nthings.tessera.internal.engine.UrlAttributes;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.foundation.Utf8;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
@@ -85,6 +87,9 @@ public final class HtmlWriter {
       if (!first.equals("system")) {
         root.addAll(List.of("data-color-scheme", first));
       }
+    }
+    if (!site.basePath().isEmpty()) {
+      root.addAll(List.of(BasePath.ATTRIBUTE, site.basePath().value()));
     }
     open("html", root);
     out.append("\n<head>\n<meta charset=\"utf-8\">\n");
@@ -244,11 +249,12 @@ public final class HtmlWriter {
     out.append('>');
   }
 
+  /// Every attribute of the page passes here, so each URL gets the base path once.
   private void writeAttribute(String name, String value) {
     out.append(' ').append(name);
     if (!value.isEmpty()) {
       out.append("=\"");
-      HtmlEscape.attribute(value, out);
+      HtmlEscape.attribute(UrlAttributes.publish(name, value, site.basePath()), out);
       out.append('"');
     }
   }

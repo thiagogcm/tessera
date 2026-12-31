@@ -192,7 +192,7 @@ public final class BrowserJourney {
       steps.add(new Observation(index, step.action().id(), step.preferences(), Map.of(), Map.of()));
     }
     problem = "The starting document did not load.";
-    var response = page.navigate(local.origin() + route);
+    var response = page.navigate(local.siteUrl() + route);
     if (response == null || !response.ok()) {
       return failure();
     }

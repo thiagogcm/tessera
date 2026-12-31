@@ -282,7 +282,7 @@ Start internal paths with `/` so they work at any depth.
 
 An internal link or root-relative style image has no registered destination
 
-Check the resolved path against registered routes, assets and dynamic endpoints.
+Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL.
 
 ## missing-route-fragment
 

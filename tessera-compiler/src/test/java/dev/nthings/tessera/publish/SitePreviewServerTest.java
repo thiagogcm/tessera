@@ -159,6 +159,7 @@ class SitePreviewServerTest {
   void combinesHeaders() throws Exception {
     var policies =
         new CompiledSite(
+            "",
             site.pages(),
             site.stylesheets(),
             site.assets(),
@@ -175,6 +176,42 @@ class SitePreviewServerTest {
       assertThat(response.headers().allValues("Content-Security-Policy"))
           .containsExactlyInAnyOrder("img-src 'self'", "script-src 'self'");
     }
+  }
+
+  @Test
+  @DisplayName("a site with a base path is served under it alone, as on its host")
+  void servesUnderTheBasePath() throws Exception {
+    var project =
+        Compiler.forSite()
+            .compile(
+                docsSite()
+                    .withBaseUrl(URI.create("https://user.example/project"))
+                    .withRedirect("/old", "/guide/"));
+    try (var preview = SitePreviewServer.start(project, 0)) {
+      var origin = "http://localhost:" + preview.port();
+      assertThat(preview.baseUrl()).isEqualTo(origin + "/project");
+
+      var home = fetch(origin + "/project/");
+      assertThat(home.statusCode()).isEqualTo(200);
+      assertThat(home.body()).isEqualTo(project.pages().get("/"));
+      assertThat(fetch(origin + "/project/assets/logo.png").statusCode()).isEqualTo(200);
+      assertThat(location(fetch(origin + "/project"))).isEqualTo("308 /project/");
+      assertThat(location(fetch(origin + "/project/guide?a=1")))
+          .isEqualTo("308 /project/guide/?a=1");
+      assertThat(location(fetch(origin + "/project/old"))).isEqualTo("301 /project/guide/");
+      for (var outside : List.of("/", "/guide/", "/projects/", "/assets/logo.png")) {
+        assertThat(fetch(origin + outside).statusCode()).as(outside).isEqualTo(404);
+      }
+    }
+  }
+
+  private static HttpResponse<String> fetch(String url) throws IOException, InterruptedException {
+    return client.send(
+        HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private static String location(HttpResponse<?> response) {
+    return response.statusCode() + " " + response.headers().firstValue("Location").orElseThrow();
   }
 
   @Test

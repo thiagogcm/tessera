@@ -39,6 +39,7 @@ public final class SiteArchive {
   private SiteArchive() {}
 
   private record Manifest(
+      String basePath,
       Map<String, List<String>> stylesheets,
       List<Resource> assets,
       Map<String, Map<String, String>> headers,
@@ -79,6 +80,7 @@ public final class SiteArchive {
             .toList();
     var manifest =
         new Manifest(
+            site.basePath(),
             site.stylesheets(),
             resources,
             site.headers(),
@@ -136,6 +138,7 @@ public final class SiteArchive {
       }
       var site =
           new CompiledSite(
+              manifest.basePath(),
               pages,
               new LinkedHashMap<>(manifest.stylesheets()),
               assets,

@@ -1,8 +1,10 @@
 package dev.nthings.tessera.internal.mount;
 
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.internal.css.CssUrls;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.dom.Dom;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -24,16 +26,23 @@ final class StyleSink {
   /// The inserted render rules by [StyleSheet.Rule#key()]; `null` for a rule the browser dropped.
   private final Map<String, @Nullable JSObject> inserted = new HashMap<>();
 
-  StyleSink(Theme theme) {
-    Dom.insertRule(sheet, StyleSheet.LAYER_ORDER);
-    StyleSheet.embeddedBaseRules(theme).forEach(rule -> Dom.insertRule(sheet, rule));
+  private final BasePath basePath;
+
+  StyleSink(Theme theme, BasePath basePath) {
+    this.basePath = basePath;
+    insert(StyleSheet.LAYER_ORDER);
+    StyleSheet.embeddedBaseRules(theme).forEach(this::insert);
+  }
+
+  private @Nullable JSObject insert(String css) {
+    return Dom.insertRule(sheet, CssUrls.publish(css, basePath));
   }
 
   /// Inserts the rules of a candidate that the sheet lacks.
   void add(List<StyleSheet.Rule> rules) {
     for (var rule : rules) {
       if (!inserted.containsKey(rule.key())) {
-        inserted.put(rule.key(), Dom.insertRule(sheet, rule.css()));
+        inserted.put(rule.key(), insert(rule.css()));
       }
     }
   }

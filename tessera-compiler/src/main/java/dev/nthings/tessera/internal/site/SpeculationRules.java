@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.resource.Json;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.site.SiteDefinition;
@@ -18,12 +19,14 @@ import org.jspecify.annotations.Nullable;
 ///
 /// - `json`: the rules, or null for none.
 /// - `file`: the rules as a file, or null when no page needs one.
-record SpeculationRules(@Nullable String json, @Nullable Asset file) {
+record SpeculationRules(@Nullable String json, @Nullable Asset file, BasePath basePath) {
 
-  static SpeculationRules of(SiteDefinition site, List<SitePage> pages, String assetBase) {
-    var json = json(site);
+  static SpeculationRules of(
+      SiteDefinition site, List<SitePage> pages, String assetBase, BasePath basePath) {
+    var json = json(site, basePath);
     var bundled = pages.stream().anyMatch(SpeculationRules::mountsBundle);
-    return new SpeculationRules(json, json != null && bundled ? asset(json, assetBase) : null);
+    return new SpeculationRules(
+        json, json != null && bundled ? asset(json, assetBase) : null, basePath);
   }
 
   private static boolean mountsBundle(SitePage page) {
@@ -41,11 +44,11 @@ record SpeculationRules(@Nullable String json, @Nullable Asset file) {
       return policy;
     }
     var headers = new LinkedHashMap<>(policy);
-    headers.put("Speculation-Rules", '"' + file.path().value() + '"');
+    headers.put("Speculation-Rules", '"' + basePath.url(file.path().value()) + '"');
     return headers;
   }
 
-  private static @Nullable String json(SiteDefinition site) {
+  private static @Nullable String json(SiteDefinition site, BasePath basePath) {
     var action =
         switch (site.linkSpeculation()) {
           case NONE -> null;
@@ -55,7 +58,7 @@ record SpeculationRules(@Nullable String json, @Nullable Asset file) {
     if (action == null) {
       return null;
     }
-    var where = "{\"href_matches\":\"/*\"}";
+    var where = "{\"href_matches\":" + Json.string(basePath.url("/*")) + "}";
     var excluded = new LinkedHashSet<>(site.dynamicRoutes());
     site.redirects()
         .forEach((from, to) -> {
@@ -65,7 +68,8 @@ record SpeculationRules(@Nullable String json, @Nullable Asset file) {
         });
     if (!excluded.isEmpty()) {
       // Host paths have no URL pattern syntax, and a pattern without a query matches every query.
-      var paths = excluded.stream().map(Json::string).collect(Collectors.joining(","));
+      var paths =
+          excluded.stream().map(basePath::url).map(Json::string).collect(Collectors.joining(","));
       where = "{\"and\":[" + where + ",{\"not\":{\"href_matches\":[" + paths + "]}}]}";
     }
     return "{\"" + action + "\":[{\"where\":" + where + ",\"eagerness\":\"moderate\"}]}";

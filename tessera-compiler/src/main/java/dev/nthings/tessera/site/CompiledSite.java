@@ -19,9 +19,11 @@ import org.jspecify.annotations.Nullable;
 
 /// Immutable output of [Compiler][dev.nthings.tessera.compiler.Compiler#compile(SiteDefinition)].
 ///
+/// - `basePath`: the path the site is published under, such as `/project`, or `""` at the root of
+///   its origin. The other components name routes and files from the site root, without it.
 /// - `pages`: each route path mapped to its HTML document, in route declaration order.
-/// - `stylesheets`: the generated CSS URLs for each route in link order. Look them up in `assets`.
-/// - `assets`: each published URL path mapped to its file: registered assets, stylesheets and page
+/// - `stylesheets`: the generated CSS files of each route in link order. Look them up in `assets`.
+/// - `assets`: each published path mapped to its file: registered assets, stylesheets and page
 ///   scripts, published browser bundles, `search-index.json`, and `sitemap.xml` when the site has a
 ///   base URL.
 /// - `headers`: deployment response headers keyed by route. Apply them to each HTML response.
@@ -39,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 /// [SitePreviewServer][dev.nthings.tessera.publish.SitePreviewServer] publish pages and assets
 /// together.
 public record CompiledSite(
+    String basePath,
     SequencedMap<String, String> pages,
     SequencedMap<String, List<String>> stylesheets,
     SequencedMap<String, Asset> assets,

@@ -44,15 +44,16 @@ record LocalBrowser(Playwright playwright, Browser browser, SitePreviewServer se
     }
   }
 
-  String origin() {
+  /// The local URL that a path from the site root follows.
+  String siteUrl() {
     return server.baseUrl();
   }
 
-  /// The encoded path of a URL on this site, or null for a URL elsewhere. Browsers send characters
-  /// that [URI] rejects, such as `|`, so the URL is not parsed.
+  /// The encoded path from the site root of a URL on this site, or null for a URL elsewhere.
+  /// Browsers send characters that [URI] rejects, such as `|`, so the URL is not parsed.
   @Nullable String path(String url) {
-    return url.startsWith(origin() + "/")
-        ? url.substring(origin().length()).split("[?#]", 2)[0]
+    return url.startsWith(siteUrl() + "/")
+        ? url.substring(siteUrl().length()).split("[?#]", 2)[0]
         : null;
   }
 

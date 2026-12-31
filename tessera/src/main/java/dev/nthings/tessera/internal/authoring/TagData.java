@@ -30,7 +30,8 @@ public final class TagData {
           "action",
           "formaction",
           "poster",
-          "data");
+          "data",
+          "data-search-index");
 
   public final TagName tag;
   public @Nullable SourceLocation source;

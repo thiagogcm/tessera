@@ -267,7 +267,8 @@ public final class BrowserServices {
   /// Fetches `url` as text with `GET` and delivers one [FetchResult] while the request is active:
   /// [FetchResult.Ok] on a 2xx status, [FetchResult.HttpError] on a non-2xx HTTP response, or
   /// [FetchResult.NetworkError] when no response was received. Cancelling the request or disposing
-  /// its owner aborts it without invoking `onResult`.
+  /// its owner aborts it without invoking `onResult`. Like a link, a `url` that starts with `/`
+  /// starts at the site root, also when the site is published in a directory of its origin.
   public Cancellable fetchText(String url, Consumer<FetchResult<String>> onResult) {
     return fetch(url, false, body -> body, onResult);
   }
@@ -285,7 +286,7 @@ public final class BrowserServices {
           result -> handle.completeUpdate(() -> onResult.accept(result));
       return Lifetime.releasing(
           Dom.fetch(
-              url,
+              root.basePath().url(url),
               binary,
               body -> deliver.accept(new FetchResult.Ok<>(read.apply(text(body)))),
               (status, message) -> {

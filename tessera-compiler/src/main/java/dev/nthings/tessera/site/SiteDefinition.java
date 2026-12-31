@@ -29,8 +29,9 @@ import org.jspecify.annotations.Nullable;
 /// - `routes`: the pages in declaration order, which sets the order of diagnostics, `sitemap.xml`
 ///   entries and `search-index.json` entries. Two routes with one path are reported as
 ///   `duplicate-route` when the site is compiled.
-/// - `baseUrl`: the site origin without a trailing `/`, or `null`; it enables `sitemap.xml` and the
-///   default canonical URL of each page
+/// - `baseUrl`: the URL the site is published at without a trailing `/`, or `null`; it enables
+///   `sitemap.xml` and the default canonical URL of each page, and its path starts every URL the
+///   site emits
 /// - `assets`: files published beside the pages. A file that shares its path with a route or
 ///   another file is reported as `file-path-collision` when the site is compiled.
 /// - `fonts`: the self-hosted font faces, whose files are published beside the assets
@@ -135,11 +136,19 @@ public final class SiteDefinition {
     return new SiteDefinition(new Settings(List.copyOf(routes)));
   }
 
-  /// Returns a copy with `baseUrl`, which is prepended to each page's published URL in
-  /// `sitemap.xml` and in each page's `<link rel="canonical">`, such as
-  /// `URI.create("https://example.com")`. A trailing `/` is removed. Throws
-  /// IllegalArgumentException unless the value is an absolute `http` or `https` URI with a host and
-  /// no user info, path, query, or fragment.
+  /// Returns a copy published at `baseUrl`, such as `URI.create("https://example.com")`. It gives
+  /// the site a `sitemap.xml` and each page a `<link rel="canonical">`. A trailing `/` is removed.
+  ///
+  /// A URL with a path, such as `https://user.github.io/project`, publishes the site in that
+  /// directory of its origin. Routes, assets and links keep starting at the site root, as in
+  /// `/guide/`, and the compiler adds `/project` to each one it emits: in elements, typed styles,
+  /// fonts, scripts, redirects and the search index. Raw HTML, authored CSS text and the source of
+  /// your scripts stay as written; a script can read the path from the `data-base-path` attribute
+  /// of `<html>`.
+  ///
+  /// Throws IllegalArgumentException unless the value is an absolute `http` or `https` URI with a
+  /// host and no user info, query, or fragment, whose path segments hold only letters, digits and
+  /// `_~.-`.
   @CheckReturnValue
   public SiteDefinition withBaseUrl(URI baseUrl) {
     return with(settings -> settings.baseUrl = normalizeBaseUrl(baseUrl));

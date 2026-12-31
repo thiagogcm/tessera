@@ -6,6 +6,7 @@ import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +31,12 @@ public final class PageResources {
 
   /// The scripts of a compilation, which all its stylesheets share.
   private static final class Scripts {
+    private final BasePath basePath;
+
+    private Scripts(BasePath basePath) {
+      this.basePath = basePath;
+    }
+
     /// The published module of each page script.
     private final Map<PageScript, Asset> modules = new LinkedHashMap<>();
 
@@ -54,7 +61,7 @@ public final class PageResources {
             new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content());
         vendored.add(published);
         if (file.path().value().equals(module.entry())) {
-          entry = published.url();
+          entry = basePath.url(published.url());
         }
       }
       return entry;
@@ -73,15 +80,17 @@ public final class PageResources {
   }
 
   /// The published resources for `css` and every module in `behaviors`, in order; a repeated
-  /// behavior is encoded once.
+  /// behavior is encoded once. The JSON from which scripts load modules and workers names their
+  /// URLs under `basePath`; the paths of files that elements link stay as they are published.
   public static PageResources external(
       String css,
       OutputMode.External output,
+      BasePath basePath,
       Collection<PageScript> behaviors,
       Collection<ScriptModule> workers,
       DiagnosticSink reporter) {
     var base = output.assetBase();
-    var scripts = new Scripts();
+    var scripts = new Scripts(basePath);
     for (var module : imported(behaviors)) {
       var url = scripts.publish(base + "/modules", module, module.files());
       scripts.specifiers.put(module, Map.of(module.name(), url));
@@ -89,7 +98,7 @@ public final class PageResources {
     if (!workers.isEmpty()) {
       var path = hashedPath(base + "/scripts", "workers", WorkerGraph.RUNTIME, ".js");
       scripts.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
-      scripts.workerRuntime = path;
+      scripts.workerRuntime = basePath.url(path);
       for (var worker : workers) {
         var files = new WorkerGraph(worker, reporter).files();
         var url = scripts.publish(base + "/workers", worker, files);
@@ -108,7 +117,7 @@ public final class PageResources {
       Collection<PageScript> behaviors,
       Collection<ScriptModule> workers,
       DiagnosticSink reporter) {
-    var scripts = new Scripts();
+    var scripts = new Scripts(BasePath.NONE);
     if (!workers.isEmpty()) {
       scripts.workerRuntime =
           EmbeddedModule.dataUrl(

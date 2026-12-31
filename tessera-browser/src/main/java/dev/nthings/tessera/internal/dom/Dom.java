@@ -74,6 +74,13 @@ public final class Dom {
       value = "return document.createTextNode(text);")
   public static native JSObject text(String text);
 
+  /// The path the site of this page is published under, or `""`. The compiler writes the attribute.
+  @JS.Coerce
+  @JS(
+      args = {"attribute"},
+      value = "return document.documentElement.getAttribute(attribute) ?? '';")
+  public static native String basePath(String attribute);
+
   @JS("return document.createComment('');")
   public static native JSObject marker();
 

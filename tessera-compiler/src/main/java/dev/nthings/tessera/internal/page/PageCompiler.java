@@ -8,6 +8,7 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.authoring.SchemePolicy;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.ViewValidation;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
@@ -37,7 +38,9 @@ public final class PageCompiler {
     PageResources resources;
     switch (settings.output()) {
       case OutputMode.External external -> {
-        resources = PageResources.external(css, external, page.scripts(), page.workers(), report);
+        resources =
+            PageResources.external(
+                css, external, BasePath.NONE, page.scripts(), page.workers(), report);
         var paths = new OutputPaths(diagnostics);
         resources.assets().forEach(asset -> paths.file(asset, "Generated file"));
         page.mounts().generated().forEach(asset -> paths.file(asset, "Generated file"));
@@ -66,7 +69,7 @@ public final class PageCompiler {
         null,
         document.seo().canonicalUrl(),
         settings,
-        new BundlePublication(settings.output(), settings.sources()));
+        new BundlePublication(settings.output(), BasePath.NONE, settings.sources()));
   }
 
   /// Lays out and validates `document`, published at `address` (null for a standalone page) with

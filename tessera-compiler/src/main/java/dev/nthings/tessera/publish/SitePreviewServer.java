@@ -26,9 +26,10 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// Local preview server for a [CompiledSite], built on the JDK's `HttpServer` with virtual threads.
-/// It listens on `127.0.0.1` only. Responses carry `Cache-Control: no-store`. A route requested
-/// without its trailing slash gets a 308 redirect to its directory URL, keeping the query string,
-/// and `index.html` aliases are accepted. Every response carries the site's
+/// It listens on `127.0.0.1` only and serves the site under its [CompiledSite#basePath()], as its
+/// host does, so nothing answers outside that path. Responses carry `Cache-Control: no-store`. A
+/// route requested without its trailing slash gets a 308 redirect to its directory URL, keeping the
+/// query string, and `index.html` aliases are accepted. Every response carries the site's
 /// [CompiledSite#siteHeaders()], and each page also its route's [CompiledSite#headers()]. A name in
 /// both is sent twice, as Cloudflare Pages does for `_headers`, so two policies both apply. Other
 /// paths return 404 with the site's [SiteRoute#notFound(PageDocument)] page when it has one.
@@ -65,11 +66,14 @@ public final class SitePreviewServer implements AutoCloseable {
   }
 
   private final HttpServer server;
+  private final AtomicReference<Snapshot> snapshot;
   private final @Nullable WatchService watcher;
   private volatile boolean closed;
 
-  private SitePreviewServer(HttpServer server, @Nullable WatchService watcher) {
+  private SitePreviewServer(
+      HttpServer server, AtomicReference<Snapshot> snapshot, @Nullable WatchService watcher) {
     this.server = server;
+    this.snapshot = snapshot;
     this.watcher = watcher;
   }
 
@@ -77,7 +81,7 @@ public final class SitePreviewServer implements AutoCloseable {
   /// Throws UncheckedIOException if the port cannot be bound.
   public static SitePreviewServer start(CompiledSite site, int port) {
     var snapshot = new AtomicReference<>(new Snapshot(site, 0));
-    return new SitePreviewServer(listen(port, snapshot, false), null);
+    return new SitePreviewServer(listen(port, snapshot, false), snapshot, null);
   }
 
   /// Builds the site with `build` and serves it on `port`, then calls `build` again whenever a file
@@ -123,11 +127,11 @@ public final class SitePreviewServer implements AutoCloseable {
           register(watcher, source);
         }
         var snapshot = new AtomicReference<>(new Snapshot(build.get(), 1));
-        var server = new SitePreviewServer(listen(port, snapshot, true), watcher);
+        var server = new SitePreviewServer(listen(port, snapshot, true), snapshot, watcher);
         Thread.ofPlatform()
             .daemon()
             .name("tessera-preview-watch")
-            .start(() -> server.rebuildOnChange(watcher, build, snapshot, reloaded, failed));
+            .start(() -> server.rebuildOnChange(watcher, build, reloaded, failed));
         return server;
       } catch (IOException | RuntimeException | Error failure) {
         watcher.close();
@@ -165,7 +169,6 @@ public final class SitePreviewServer implements AutoCloseable {
   private void rebuildOnChange(
       WatchService watcher,
       Supplier<CompiledSite> build,
-      AtomicReference<Snapshot> snapshot,
       Runnable reloaded,
       Consumer<Throwable> failed) {
     try {
@@ -214,9 +217,10 @@ public final class SitePreviewServer implements AutoCloseable {
     return server.getAddress().getPort();
   }
 
-  /// The origin to open in a browser, `http://localhost:<port>`.
+  /// The URL of the site without a trailing `/`: `http://localhost:<port>`, then its
+  /// [CompiledSite#basePath()]. Append a path from the site root, such as `/guide/`.
   public String baseUrl() {
-    return "http://localhost:" + port();
+    return "http://localhost:" + port() + snapshot.get().site().basePath();
   }
 
   /// Stops the server immediately, without waiting for in-flight requests, and stops watching. A
@@ -256,10 +260,25 @@ public final class SitePreviewServer implements AutoCloseable {
       return;
     }
 
+    var basePath = site.basePath();
+    if (requestPath.equals(basePath)) {
+      sendRedirect(exchange, 308, basePath + "/");
+      return;
+    }
+    if (!requestPath.startsWith(basePath + "/")) {
+      sendResponse(
+          exchange,
+          404,
+          "text/plain; charset=utf-8",
+          "404 Not Found: " + requestPath + "\nThis site is published under " + basePath + "/");
+      return;
+    }
+    requestPath = requestPath.substring(basePath.length());
+
     site.siteHeaders().forEach(exchange.getResponseHeaders()::add);
     var redirect = site.redirects().get(requestPath);
     if (redirect != null) {
-      sendRedirect(exchange, 301, redirect);
+      sendRedirect(exchange, 301, basePath + redirect);
       return;
     }
     var file = site.assets().get(requestPath);
@@ -271,7 +290,7 @@ public final class SitePreviewServer implements AutoCloseable {
     if (route != null) {
       var url = PageAddress.of(route).documentUri();
       if (requestPath.equals(route) && !requestPath.equals(url.getPath())) {
-        sendRedirect(exchange, 308, url.toASCIIString());
+        sendRedirect(exchange, 308, basePath + url.toASCIIString());
       } else {
         sendPage(exchange, snapshot, live, 200, route);
       }

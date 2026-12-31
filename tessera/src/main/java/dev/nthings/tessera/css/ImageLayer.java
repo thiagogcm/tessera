@@ -40,7 +40,12 @@ public final class ImageLayer implements CssValue {
   }
 
   /// Centered at natural size without tiling. Gradients fill the positioning area.
+  /// Throws IllegalArgumentException for a stack from [CssImage#of(CssImage, CssImage...)], whose
+  /// images each need their own layer.
   public static ImageLayer of(CssImage image) {
+    if (SchemePair.light(image) instanceof ImageStack) {
+      throw new IllegalArgumentException("Give each image of a stack its own layer");
+    }
     return new ImageLayer(image, "center", "auto", Repeat.NO_REPEAT, null);
   }
 

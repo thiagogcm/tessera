@@ -1,19 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.css.CssLength.rem;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Badge;
-import dev.nthings.tessera.components.Button;
-import dev.nthings.tessera.components.Size;
-import dev.nthings.tessera.components.StyleRecipe;
-import dev.nthings.tessera.components.Variant;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.Breakpoints;
-import dev.nthings.tessera.css.Container;
-import dev.nthings.tessera.css.ScopeBlock;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Responsive {
   public static void main(String[] args) {

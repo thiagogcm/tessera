@@ -1,21 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.Inspector;
-import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.PageScript;
-import dev.nthings.tessera.inspect.BrowserStyleReport;
-import dev.nthings.tessera.inspect.PageTree;
-import dev.nthings.tessera.inspect.SourceTracking;
-import dev.nthings.tessera.page.PageDocument;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Inspect {
   private static PageDocument page() {
@@ -61,7 +49,7 @@ public class Inspect {
                   show();
                   """
                       .formatted(BrowserStyleReport.script())));
-          return Elements.fragment(document.body(), Elements.output());
+          return fragment(document.body(), output());
         };
     var html = compiler.compile(PageDocument.of(document.title(), preview)).html();
     var file = Path.of("target", "inspect-example.html");

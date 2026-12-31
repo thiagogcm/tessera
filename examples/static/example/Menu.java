@@ -1,13 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.document.Documents.deferred;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Drawer;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.document.Documents.deferred;
 
 public class Menu {
   public static void main(String[] args) {

@@ -105,6 +105,15 @@ public final class Markdown {
     return new Markdown(new Settings());
   }
 
+  /// Content written as Markdown inside Java code, such as `md("Redux **works** with any UI")`. A
+  /// paragraph becomes a `<p>`, so place the result in a parent that accepts one, such as
+  /// `div(...)`. Diagnostics name it by its first words.
+  public static Content md(String source) {
+    var start = source.strip().lines().findFirst().orElse("");
+    var words = start.length() > 40 ? start.substring(0, 40) + "..." : start;
+    return of().parse("md(\"" + words + "\")", source).body();
+  }
+
   /// Returns a copy that renders fenced code blocks of `language`, such as `mermaid`, with
   /// `renderer` instead of a [dev.nthings.tessera.components.CodeBlock]. The language is matched
   /// against the first word of the info string, ignoring case. A later renderer for the same

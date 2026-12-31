@@ -1,5 +1,8 @@
 package example;
 
+import module java.base;
+import module dev.nthings.tessera.compiler;
+
 import static dev.nthings.tessera.components.TableGrid.body;
 import static dev.nthings.tessera.components.TableGrid.columnHeader;
 import static dev.nthings.tessera.components.TableGrid.data;
@@ -7,16 +10,7 @@ import static dev.nthings.tessera.components.TableGrid.head;
 import static dev.nthings.tessera.components.TableGrid.row;
 import static dev.nthings.tessera.components.TableGrid.rowHeader;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.DataTable;
-import dev.nthings.tessera.components.TableGrid;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.ArrayList;
-import java.util.List;
 
 public class Samples {
   public static void main(String[] args) {

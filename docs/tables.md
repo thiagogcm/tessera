@@ -14,14 +14,14 @@ record Reading(String name, int millis) {}
 var readings = List.of(new Reading("Catalog", 9), new Reading("Checkout", 100));
 var name = TableColumn.of("Service", Reading::name).rowHeader();
 var latency = TableColumn.of("Latency", Reading::millis)
-    .width(CssLength.rem(10)).align(TableGrid.Align.NUMERIC)
+    .width(rem(10)).align(TableGrid.Align.NUMERIC)
     .format(ms -> ms + " ms")
     .styles((ms, cell) -> cell.fontWeight(ms >= 100 ? 700 : 400))
     .sortable("latency", Integer::compare);
 var columns = TableColumns.of(Reading::name, name, latency);
 var report = columns.table("services", "Request latency", readings, latency.descending())
     .tableLayout(TableLayout.FIXED)
-    .stackBelow(CssLength.rem(30));
+    .stackBelow(rem(30));
 ```
 
 The first argument to `TableColumns.of` gives each row a stable, unique key.
@@ -37,7 +37,7 @@ routes and supply a link for each sortable heading.
 
 ```java
 var linked = report.sortHeaders((label, next) ->
-    Elements.a("/services/" + next.key() + "/"
+    a("/services/" + next.key() + "/"
         + (next.descending() ? "down/" : "up/")).child(label));
 ```
 
@@ -53,7 +53,7 @@ on each render and use `LiveTable` from `dev.nthings.tessera.browser`.
 ```java
 private LiveTable view() {
   var report = columns.table("services", "Request latency", readings, order)
-      .stackBelow(CssLength.rem(30));
+      .stackBelow(rem(30));
   return LiveTable.of(report, next -> order = next);
 }
 ```
@@ -85,14 +85,8 @@ erDiagram
 Every row has one slot per logical column. Use OTSL continuation tokens (`TableGrid.Merge`) to span cells cleanly:
 
 ```java
-import static dev.nthings.tessera.components.TableGrid.Merge.LEFT;
-import static dev.nthings.tessera.components.TableGrid.Merge.UP;
-import static dev.nthings.tessera.components.TableGrid.body;
-import static dev.nthings.tessera.components.TableGrid.columnHeader;
-import static dev.nthings.tessera.components.TableGrid.data;
-import static dev.nthings.tessera.components.TableGrid.head;
-import static dev.nthings.tessera.components.TableGrid.row;
-import static dev.nthings.tessera.components.TableGrid.rowHeader;
+import static dev.nthings.tessera.components.TableGrid.*;
+import static dev.nthings.tessera.components.TableGrid.Merge.*;
 
 var grid =
     TableGrid.of(
@@ -143,7 +137,7 @@ var total = data("24,000").withAlign(NUMERIC).withStyles(s -> s.fontWeight(700))
 var report = DataTable.of("Orders",
         TableGrid.of(head(row(columnHeader("Region"), columnHeader("Total"))),
             body(row(rowHeader("East"), total))))
-    .columnWidths(CssLength.auto(), CssLength.ch(14))
+    .columnWidths(auto(), ch(14))
     .tableLayout(TableLayout.FIXED);
 ```
 

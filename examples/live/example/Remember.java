@@ -1,11 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Remember {
   private static final String KEY = "example.signature";
@@ -32,15 +29,15 @@ public class Remember {
   }
 
   private TagElement view(Runnable save, Runnable forget) {
-    return Elements.div()
-        .child(Elements.textarea().ariaLabel("Signature")
+    return div()
+        .child(textarea().ariaLabel("Signature")
             .bindValue(signature, value -> {
               signature = value;
               status = "Unsaved";
             }))
-        .child(Elements.button("Save").onClick(save))
-        .child(Elements.button("Forget").onClick(forget))
-        .child(Elements.p(status).role(Role.STATUS));
+        .child(button("Save").onClick(save))
+        .child(button("Forget").onClick(forget))
+        .child(p(status).role(Role.STATUS));
   }
 
   // Call from a Web Image. Each mounted editor owns its in-memory draft.

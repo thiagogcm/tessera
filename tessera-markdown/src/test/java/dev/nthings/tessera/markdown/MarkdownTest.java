@@ -109,6 +109,16 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("Markdown inside Java is named by its first words, so its call can be found")
+    void namesMarkdownInsideJava() {
+      var body = Markdown.md("Read **all** of [the guide](/gone) before you start, please.");
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      assertThatExceptionOfType(CompilationException.class)
+          .isThrownBy(() -> Compiler.forSite().compile(site))
+          .withMessageContaining("(md(\"Read **all** of [the guide](/gone) befor...\"):1:17)");
+    }
+
+    @Test
     @DisplayName("are never published")
     void neverPublishesMarkdownOrigins() {
       for (var tracking : List.of(false, true)) {

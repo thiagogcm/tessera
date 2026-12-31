@@ -1,12 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.WorkerEvent;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.core.TagElement;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 // On the publishing side, contribute Workers.SUM to the page containing this Web Image.
 public class WorkerClient {
@@ -18,7 +14,7 @@ public class WorkerClient {
   }
 
   private TagElement view() {
-    var panel = Elements.section(Elements.p(status).role(Role.STATUS));
+    var panel = section(p(status).role(Role.STATUS));
     if (pending) {
       panel.child(Live.effect("total", this::start));
     }

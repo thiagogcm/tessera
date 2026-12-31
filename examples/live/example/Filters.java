@@ -1,16 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.label;
-import static dev.nthings.tessera.core.Elements.select;
-import static dev.nthings.tessera.core.Elements.strong;
+import module java.base;
+import module dev.nthings.tessera.browser;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.visualization.FacetMenu;
-import dev.nthings.tessera.core.AriaLive;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.visualization.CrossFilter;
-import java.util.List;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Filters {
   record Request(String service, boolean failed, int millis) {}

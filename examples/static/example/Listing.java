@@ -1,14 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.css.CssLength.px;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.components.CodeControls;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Listing {
   public static void main(String[] args) {

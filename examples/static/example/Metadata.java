@@ -1,14 +1,8 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.site.SearchMetadata;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteRoute;
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Metadata {
   public static void main(String[] args) {

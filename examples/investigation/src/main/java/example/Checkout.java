@@ -1,28 +1,14 @@
 package example;
 
+import module java.base;
+import module dev.nthings.tessera.browser;
+import module dev.nthings.tessera.compiler;
+
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssColor.srgb;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.browser.BrowserEntry;
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Effect;
-import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.core.Content;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.visualization.LinearScale;
-import dev.nthings.tessera.visualization.SeriesMetric;
-import dev.nthings.tessera.visualization.SeriesPlot;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 public final class Checkout {
   static final String DATA = "/readings.txt";

@@ -1,20 +1,10 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.css.CssLength.pct;
-import static dev.nthings.tessera.css.CssLength.px;
+import module java.base;
+import module dev.nthings.tessera.browser;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.visualization.TimeBrush;
-import dev.nthings.tessera.browser.visualization.TimeControls;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.IntervalPlot;
-import dev.nthings.tessera.visualization.IntervalSeries;
-import dev.nthings.tessera.visualization.TimeNavigation;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.List;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Brush {
   private final IntervalSeries<String> tasks = new IntervalSeries<>(List.of(
@@ -44,7 +34,7 @@ public class Brush {
             .child(brush.overlay().bg(CssColor.srgb(0xffc777, .6))))
         .child(new TimeControls(navigation, n -> n + " s").endpoints("Start", "End"));
     for (var task : tasks.rows()) {
-      panel.child(dev.nthings.tessera.core.Elements.button(task.value())
+      panel.child(button(task.value())
           .onClick(() -> zoom(task)));
     }
     return panel;

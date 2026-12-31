@@ -1,21 +1,13 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
-import static dev.nthings.tessera.css.CssColor.srgb;
-import static dev.nthings.tessera.css.CssLength.px;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.LinearScale;
-import dev.nthings.tessera.visualization.SeriesMetric;
-import dev.nthings.tessera.visualization.SeriesPlot;
-import dev.nthings.tessera.visualization.TimeSeries;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssColor.srgb;
+import static dev.nthings.tessera.css.CssLength.*;
+
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.List;
 
 public class Comparison {
   record Note(String label, String source) {}

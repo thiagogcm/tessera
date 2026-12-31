@@ -1,8 +1,6 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.components.Button;
-import dev.nthings.tessera.core.Content;
+import module dev.nthings.tessera.browser;
 
 public class Counter {
   private int count;

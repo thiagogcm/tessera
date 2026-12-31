@@ -341,7 +341,8 @@ class PageOutputTest {
           "Put <!-- before <script> in HTML",
           "<!--<SCRIPT src=x></SCRIPT>",
           "<!-- <!-- <script",
-          "a <!-- note --> b"
+          "<!-- note --> <!-- <script",
+          "<!--> <!-- <script"
         })
     @DisplayName("script data that quotes HTML keeps its value and the page after it")
     void scriptDataKeepsQuotedMarkup(String text) {
@@ -355,6 +356,28 @@ class PageOutputTest {
       assertThat(Json.parse(page.element("main > script").data()).list())
           .extracting(Json.Node::string)
           .containsExactly(text);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "a <!-- note --> b",
+          "<!-- --> <script>",
+          "<!--> <script>",
+          "<!-- <script> -->",
+          "<script> <!-- open"
+        })
+    @DisplayName("source that leaves its script element intact is published as written")
+    void harmlessMarkupIsUnchanged(String text) {
+      var source = "show(String.raw`" + text + "`);";
+      var page =
+          render(
+              DocumentElement.of(main())
+                  .child(Documents.script("module", source))
+                  .child(p().text("Body")));
+
+      assertThat(page.element("main > p")).hasText("Body");
+      assertThat(page.element("main > script").data()).isEqualTo(source);
     }
   }
 

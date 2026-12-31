@@ -58,9 +58,8 @@ public final class WebImageBuild {
     var home = Path.of(Objects.requireNonNull(System.getProperty("java.home")));
     var executable = home.resolve("bin/native-image");
     var tool = new Fingerprint();
+    // Names the exact revision of every GraalVM component, including the Web Image backend.
     tool.file(home.resolve("release"));
-    tool.file(executable);
-    tool.tree(home.resolve("lib/svm/builder"));
     var optimizer =
         Arrays.stream(
                 Objects.requireNonNull(System.getenv("PATH"))
@@ -196,7 +195,8 @@ public final class WebImageBuild {
     }
   }
 
-  // Archive timestamps are not build inputs. Preserve class path order and entry content.
+  // Archive timestamps are not build inputs. Preserve class path order. The archive already lists
+  // the size and checksum of each entry.
   private static String dependencies(List<Path> dependencies) throws IOException {
     var fingerprint = new Fingerprint();
     for (var path : dependencies) {
@@ -210,10 +210,7 @@ public final class WebImageBuild {
                   .filter(e -> !e.isDirectory())
                   .sorted(Comparator.comparing(java.util.zip.ZipEntry::getName))
                   .toList()) {
-            fingerprint.value(item.getName());
-            try (var content = Objects.requireNonNull(jar.getInputStream(item))) {
-              fingerprint.bytes(content);
-            }
+            fingerprint.value(item.getName() + " " + item.getSize() + " " + item.getCrc());
           }
         }
       }
@@ -237,16 +234,12 @@ public final class WebImageBuild {
       digest.update((byte) 0);
     }
 
-    void bytes(java.io.InputStream in) throws IOException {
-      var part = new Fingerprint();
-      in.transferTo(new DigestOutputStream(OutputStream.nullOutputStream(), part.digest));
-      value(part.finish());
-    }
-
     void file(Path path) throws IOException {
-      try (var in = Files.newInputStream(path)) {
-        bytes(in);
+      var part = new Fingerprint();
+      try (var out = new DigestOutputStream(OutputStream.nullOutputStream(), part.digest)) {
+        Files.copy(path, out);
       }
+      value(part.finish());
     }
 
     void tree(Path root) throws IOException {

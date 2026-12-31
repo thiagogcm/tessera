@@ -42,6 +42,19 @@ final class WidgetDom {
       value = "return getComputedStyle(node).direction === 'rtl';")
   static native boolean rtl(JSObject node);
 
+  /// The button that opens the popover `node` is in, such as the menu of a menu item, or `null`.
+  @JS.Coerce
+  @JS(
+      args = {"node"},
+      value =
+          """
+          const panel = node.closest('[popover]');
+          if (!panel) return null;
+          return Array.from(document.querySelectorAll('button[commandfor]'))
+              .find(button => button.commandForElement === panel) ?? null;
+          """)
+  static native @Nullable JSObject menuButton(JSObject node);
+
   @JS(
       args = {"node"},
       value = "node.click();")

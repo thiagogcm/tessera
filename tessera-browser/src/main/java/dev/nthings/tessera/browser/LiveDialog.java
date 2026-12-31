@@ -135,9 +135,9 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
       listen(node, "command", this::command);
       listen(node, "cancel", this::cancel);
       listen(node, "close", _ -> closed());
-      // A browser-owned dialog authored open starts open, like the portable `open` attribute.
+      // The portable `open` attribute shows a dialog without moving focus into it, unlike `show()`.
       if (binding.open() == null && binding.opened()) {
-        Dom.show(node);
+        Dom.attribute(node, "open", "");
       }
     }
 
@@ -168,18 +168,38 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
       }
     }
 
+    /// Opens in the binding's mode, and leaves the open state of a bound dialog to the application.
     private void command(JSObject event) {
-      if (Dom.flag(event, "defaultPrevented")
-          || !Dom.string(event, "command").equals("show-modal")
-          || Dom.flag(node, "open")) {
+      if (Dom.flag(event, "defaultPrevented")) {
         return;
       }
-      Dom.preventDefault(event);
-      opener = Dom.object(event, "source");
-      if (binding.open() == null) {
-        show();
-      } else {
-        root.update(binding.opening()).run();
+      var open = Dom.flag(node, "open");
+      switch (Dom.string(event, "command")) {
+        case "show-modal" -> {
+          if (!open) {
+            Dom.preventDefault(event);
+            opener = Dom.object(event, "source");
+            if (binding.open() == null) {
+              show();
+            } else {
+              root.update(binding.opening()).run();
+            }
+          }
+        }
+        case "close" -> {
+          if (open) {
+            requestDismissal(event);
+          }
+        }
+        default -> {}
+      }
+    }
+
+    /// Asks the application to dismiss a bound dialog instead of letting the browser close it.
+    private void requestDismissal(JSObject event) {
+      if (binding.open() != null) {
+        Dom.preventDefault(event);
+        root.update(binding.dismissal()).run();
       }
     }
 
@@ -192,11 +212,8 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
     }
 
     private void cancel(JSObject event) {
-      if (binding.open() != null
-          && Dom.flag(event, "cancelable")
-          && !Dom.flag(event, "defaultPrevented")) {
-        Dom.preventDefault(event);
-        root.update(binding.dismissal()).run();
+      if (Dom.flag(event, "cancelable") && !Dom.flag(event, "defaultPrevented")) {
+        requestDismissal(event);
       }
     }
 
@@ -212,8 +229,8 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
 
     /// Completes the browser's own focus return after the dialog closed. When focus is still in the
     /// dialog or on the document, because the dialog opened with nothing focused or its opener is
-    /// gone or disabled, focuses the opener if it can take focus, else the fallback. Focus that
-    /// moved elsewhere stays there.
+    /// gone, disabled or in a menu that closed, focuses the first of these that can take focus: the
+    /// opener, the button of its menu, the fallback. Focus that moved elsewhere stays there.
     private void returnFocus() {
       var target = opener;
       opener = null;
@@ -226,26 +243,33 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
         }
         return;
       }
-      if (target != null && !Dom.noFocus(target)) {
-        Dom.focus(target);
-        if (Dom.same(Dom.activeElement(), target)) {
-          return;
-        }
+      if (target != null
+          && !Dom.noFocus(target)
+          && (takesFocus(target) || takesFocus(WidgetDom.menuButton(target)))) {
+        return;
       }
       var fallback = binding.fallback();
-      var replacement = fallback == null ? null : root.findReference(fallback);
-      if (replacement != null) {
-        Dom.focus(replacement);
-      }
+      takesFocus(fallback == null ? null : root.findReference(fallback));
     }
 
-    /// A removed dialog gets no focus return from the browser.
+    /// Focuses `target`, if any, and returns whether it took the focus.
+    private static boolean takesFocus(@Nullable JSObject target) {
+      if (target == null) {
+        return false;
+      }
+      Dom.focus(target);
+      return Dom.same(Dom.activeElement(), target);
+    }
+
+    /// A removed dialog gets no focus return from the browser. One that never opened, because the
+    /// application declined the request, has none to give.
     @Override
     void dispose() {
-      if (Dom.flag(node, "open")) {
+      var open = Dom.flag(node, "open");
+      if (open) {
         Dom.closeDialog(node);
       }
-      if (opener != null) {
+      if (open || dismissed) {
         returnFocus();
       }
     }

@@ -45,6 +45,18 @@ class ThreadsIT {
     assertThat(session.button("Sleep")).hasCount(0);
   }
 
+  @BothEngines
+  @DisplayName("a second sleeper wakes the first, so that none is out of reach")
+  void sleepingAgainWakesTheFirstTask(Session session) {
+    session.open("/threads/");
+    session.button("Sleep").click();
+    session.assertList("Log", "asleep");
+    session.button("Sleep").click();
+    assertThat(log(session)).hasCount(3);
+    session.button("Wake").click();
+    assertThat(log(session)).hasCount(4);
+  }
+
   private static Locator log(Session session) {
     return session.role(AriaRole.LIST, "Log").getByRole(AriaRole.LISTITEM);
   }

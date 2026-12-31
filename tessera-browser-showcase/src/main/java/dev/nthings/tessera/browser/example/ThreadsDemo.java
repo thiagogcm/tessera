@@ -47,7 +47,13 @@ final class ThreadsDemo {
             Ui.button("Click", root.update(() -> clicks++)),
             Ui.button("Count down", () -> services.thread(() -> countDown(root))),
             Ui.button("Meet", () -> services.thread(this::meet)),
-            Ui.button("Sleep", () -> sleeper = services.thread(() -> sleep(root))),
+            Ui.button(
+                "Sleep",
+                () -> {
+                  // Wake can only reach the latest sleeper.
+                  sleeper.cancel();
+                  sleeper = services.thread(() -> sleep(root));
+                }),
             Ui.button("Wake", () -> sleeper.cancel()),
             Ui.button("Close threads root", root::close));
   }

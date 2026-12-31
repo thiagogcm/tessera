@@ -1,11 +1,10 @@
 package dev.nthings.tessera.rebuild.redux;
 
-import static dev.nthings.tessera.core.Elements.el;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.core.SvgTag;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.components.Icon;
-import dev.nthings.tessera.css.CssLength;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 final class FeatureIcons {
   private FeatureIcons() {}
@@ -67,17 +66,17 @@ final class FeatureIcons {
                 .attr(
                     "d",
                     "M12 8v6H1V3h6V2H0v13h13V8h-1zm1-8H8l2.2 2.2-4.1 4.1 1.4 1.4 4.1-4.1L14 6V0z")
-                .fill(dev.nthings.tessera.css.CssColor.currentColor()));
+                .fill(CssColor.currentColor()));
   }
 
   private static TagElement icon(int width, int height, TagElement... shapes) {
     var svg =
         Icon.svg(width, height)
             .dimensions(100, 100)
-            .inlineSize(CssLength.px(100))
-            .blockSize(CssLength.px(100));
+            .inlineSize(px(100))
+            .blockSize(px(100));
     for (var shape : shapes) {
-      svg.child(shape.fill(dev.nthings.tessera.css.Tokens.TEXT_PRIMARY));
+      svg.child(shape.fill(Tokens.TEXT_PRIMARY));
     }
     return svg;
   }

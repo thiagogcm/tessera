@@ -10,7 +10,7 @@ body text is not copied from the full docset.
 
 ## Build and preview
 
-Use JDK 25, Maven and `jq`. The project uses Maven to resolve Tessera Markdown. From the repository root, install the matching libraries and CLI.
+Use JDK 25, Maven and `jq`. The project is a Java module that requires `dev.nthings.tessera.markdown`, so one `import module` line gives a source file the whole Tessera API. Maven resolves it. From the repository root, install the matching libraries and CLI.
 
 ```sh
 ./mvnw -Pcli -pl tessera-cli -am clean install -DskipTests -DskipITs

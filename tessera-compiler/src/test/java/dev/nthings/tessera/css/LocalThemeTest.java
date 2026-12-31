@@ -50,6 +50,30 @@ class LocalThemeTest {
   }
 
   @Test
+  void theDocumentRootFollowsTheReadersChoiceToo() {
+    var ring = new DesignToken.Shadow("ring", CssShadow.none());
+    var theme =
+        Theme.defaults()
+            .with(
+                ring,
+                CssShadow.lightDark(
+                    CssShadow.none(), Shadow.ring(CssLength.px(1), CssColor.hex("#fff"))));
+    var css =
+        Compiler.forPage()
+            .withDocumentStyles(document -> document.root(s -> s.theme(theme)))
+            .compile(PageDocument.of("Page", main()))
+            .css();
+    assertThat(css)
+        .contains(
+            "&:where(html[data-color-scheme=light],html[data-color-scheme=light] *)"
+                + "{color-scheme:light}",
+            "&:where(html[data-color-scheme=dark],html[data-color-scheme=dark] *)"
+                + "{color-scheme:dark;--ring:",
+            "&:where(html:not([data-color-scheme=light]),html:not([data-color-scheme=light]) *)"
+                + "{--ring:");
+  }
+
+  @Test
   void reportsLowContrastOnceWhereTheThemeIsSet() {
     var invalid = Theme.defaults().with(Tokens.TEXT_PRIMARY, Tokens.SURFACE_CANVAS);
     var expected = ThemeContrast.check(invalid);

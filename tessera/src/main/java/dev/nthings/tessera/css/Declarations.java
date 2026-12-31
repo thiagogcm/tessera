@@ -26,6 +26,15 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// The number of [State] constants: states rank first, then group states, then [Media] features.
   private static final int STATE_COUNT = State.values().length;
 
+  private static final String LIGHT_CHOSEN = beneath("html[data-color-scheme=light]");
+  private static final String DARK_CHOSEN = beneath("html[data-color-scheme=dark]");
+  private static final String LIGHT_NOT_CHOSEN = beneath("html:not([data-color-scheme=light])");
+
+  /// Matches the styled element when it is `root` or lies beneath it, without adding specificity.
+  private static String beneath(String root) {
+    return "&:where(" + root + "," + root + " *)";
+  }
+
   /// Preserve shorthand-before-longhand order without allocating or scanning every CSS property for
   /// each mark or table cell. Most elements set only a handful.
   private final Map<CssProperty, String> declarations = new TreeMap<>();
@@ -448,11 +457,11 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       return;
     }
     if (dual) {
-      sink.open("&:where(html[data-color-scheme=light] *)");
+      sink.open(LIGHT_CHOSEN);
       sink.declaration("color-scheme", "light");
       sink.close();
     }
-    sink.open("&:where(html[data-color-scheme=dark] *)");
+    sink.open(DARK_CHOSEN);
     if (dual) {
       sink.declaration("color-scheme", "dark");
     }
@@ -462,7 +471,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     sink.close();
     if (dark != null && !dark.isEmpty()) {
       sink.open("@media (prefers-color-scheme:dark)");
-      sink.open("&:where(html:not([data-color-scheme=light]) *)");
+      sink.open(LIGHT_NOT_CHOSEN);
       dark.forEach(sink::declaration);
       sink.close();
       sink.close();

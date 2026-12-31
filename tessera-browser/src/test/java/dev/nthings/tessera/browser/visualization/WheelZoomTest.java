@@ -41,4 +41,13 @@ class WheelZoomTest {
     var other = DETAIL.panBuckets(5);
     assertThat(zoom.turn(other, .04, 32)).isEqualTo(other);
   }
+
+  @Test
+  void aMovedPointerZoomsFromWhatIsShown() {
+    var zoom = new WheelZoom();
+    var hour = new TimeViewport(new TimeWindow(0, 3600), new TimeWindow(0, 3600), 1);
+    var near = zoom.turn(hour, -1, 1800);
+    assertThat(near.window()).isEqualTo(new TimeWindow(900, 2700));
+    assertThat(zoom.turn(near, -.01, 2700).window()).isEqualTo(new TimeWindow(912, 2700));
+  }
 }

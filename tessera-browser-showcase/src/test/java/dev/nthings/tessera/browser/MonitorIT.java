@@ -320,8 +320,8 @@ class MonitorIT {
     var median = first.locator("td").nth(1).textContent();
     var p95 = first.locator("td").nth(2).textContent();
     plot.press("Home");
-    page.waitForFunction(
-        "() => +document.querySelector('svg[role=slider]').getAttribute('aria-valuenow') < 4");
+    // At most two seconds are missing at the beginning.
+    assertThat(plot).hasAttribute("aria-valuenow", Pattern.compile("^[0-3]$"));
     assertThat(session.text("p50 " + median + " ms")).isVisible();
     assertThat(session.text("p95 " + p95 + " ms")).isVisible();
     var aligned =
@@ -876,9 +876,16 @@ class MonitorIT {
     assertThat(service).hasValue("Shipping rates");
     assertThat(result).hasValue("No error");
     assertThat(count).not().hasText(before);
-    var shipping = count.innerText().split(" · ")[1];
-    assertThat(session.role(AriaRole.GROUP, "Checkout filters").locator("strong"))
-        .containsText(shipping + " of ");
+    // The feed is live again. Read both counts in one task, so they belong to the same render.
+    page.waitForFunction(
+        """
+        () => {
+          const filters = document.querySelector("[aria-label='Checkout filters']");
+          const option = filters.querySelector("option[value='Shipping rates']");
+          const total = filters.querySelector("strong").textContent;
+          return total.startsWith(option.textContent.split(" · ")[1] + " of ");
+        }
+        """);
     session.button("Clear filters").click();
     assertThat(service).hasValue("");
     assertThat(session.button("Clear filters")).isDisabled();

@@ -3,6 +3,7 @@ package dev.nthings.tessera.browser;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Clock;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
@@ -10,6 +11,7 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import dev.nthings.tessera.page.CompiledPage;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -114,6 +116,16 @@ final class Session {
                   .setResponse(response)
                   .setBody(response.text().replace(target, replacement)));
         });
+  }
+
+  /// Opens `path` and stops the page's clock once `mounted` appears. An installed clock keeps
+  /// running with real time, so a slow assertion would let extra timers fire. From here only
+  /// `page.clock().runFor` moves it, and a render needs that too.
+  void openWithStoppedClock(String path, Locator mounted) {
+    page.clock().install(new Clock.InstallOptions().setTime(0));
+    open(path);
+    assertThat(mounted).isVisible();
+    page.clock().pauseAt(Duration.ofMinutes(1).toMillis());
   }
 
   /// Holds every request that matches `pattern` until [#release].

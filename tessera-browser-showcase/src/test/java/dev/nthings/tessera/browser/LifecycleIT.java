@@ -18,12 +18,13 @@ class LifecycleIT {
   @DisplayName("an effect starts after commit, restarts when its key changes and stops on removal")
   void effectsFollowTheirPlacement(Session session) {
     var page = session.page();
-    page.clock().install();
-    session.open("/lifecycle/");
+    session.openWithStoppedClock("/lifecycle/", refreshed(session));
     session.button("Start auto-refresh").click();
+    page.clock().runFor(100);
     session.assertList("Activity", "auto-refresh 0 started");
     page.clock().runFor(3_000);
     assertThat(refreshed(session)).hasText("Refreshed 3 times");
+    page.clock().resume();
 
     session.button("Restart auto-refresh").click();
     session.assertList(

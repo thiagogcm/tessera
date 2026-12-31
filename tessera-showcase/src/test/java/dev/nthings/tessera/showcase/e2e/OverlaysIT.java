@@ -303,6 +303,22 @@ class OverlaysIT {
   }
 
   @BrowserTest
+  @DisplayName("a dialog opened by a caller's own menu item returns focus to the menu button")
+  void customMenuItemReturnsFocus(Session session) {
+    var page = session.open("/fixtures/dialogs/");
+    var trigger = session.button("Actions");
+    var dialog = session.dialog("Deploy");
+
+    trigger.click();
+    session.button("Review").click();
+    assertThat(dialog).isVisible();
+    page.keyboard().press("Escape");
+
+    assertThat(dialog).isHidden();
+    assertThat(trigger).isFocused();
+  }
+
+  @BrowserTest
   @DisplayName("Escape with a modifier, or already handled, leaves a tooltip shown")
   void tooltipIgnoresOtherEscapes(Session session) {
     session.open("/overlays/");

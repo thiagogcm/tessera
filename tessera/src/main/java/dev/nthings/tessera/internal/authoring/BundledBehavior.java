@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
 public enum BundledBehavior {
   /// Panel selection and keyboard focus for `components.ContentTabs`.
   TABS("tessera-tabs", Host.AUTONOMOUS, false),
-  /// Focus return for the command items of `components.Dropdown`: a dialog opened from the hidden
-  /// menu gives focus back to the menu's button.
+  /// Focus return for the items of `components.Dropdown`: a dialog opened from the hidden menu
+  /// gives focus back to the menu's button.
   MENU("tessera-menu", Host.AUTONOMOUS, false),
   /// Result filtering and selection for `components.SearchPalette`, whose host is a `<dialog>`.
   SEARCH("tessera-search", Host.BUILT_IN, false),

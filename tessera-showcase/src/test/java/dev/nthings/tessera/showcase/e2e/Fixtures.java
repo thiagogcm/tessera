@@ -22,6 +22,7 @@ import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Drawer;
+import dev.nthings.tessera.components.Dropdown;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Icon;
@@ -137,7 +138,8 @@ final class Fixtures {
         .compile(SiteDefinition.of(SiteRoute.of("/", PageDocument.of(title, body))));
   }
 
-  /// Dialogs whose root lays out its content, which must not show them while closed.
+  /// Dialogs whose root lays out its content, which must not show them while closed, and a menu
+  /// with a caller's own button for one of them.
   private static DocumentElement dialogsPage() {
     var modal = Modal.of("Deploy").unstyled().scopeStyles(s -> s.root(root -> root.grid()));
     var drawer = Drawer.of("Filters").scopeStyles(s -> s.root(root -> root.flex()));
@@ -148,7 +150,8 @@ final class Fixtures {
                 modal.triggerButton("Open modal"),
                 modal,
                 drawer.triggerButton("Open drawer"),
-                drawer));
+                drawer,
+                Dropdown.of("Actions").item(modal.triggerButton("Review"))));
   }
 
   private static DocumentElement compactPage() {

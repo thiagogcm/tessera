@@ -44,9 +44,9 @@ import org.jspecify.annotations.Nullable;
 ///     .item(Dropdown.Item.command("open", inspector, BuiltinCommand.SHOW_MODAL, "Inspect"));
 /// ```
 ///
-/// When a command item opens a modal dialog, closing the dialog returns focus to the menu's
-/// trigger: a static document then emits the menu as a `tessera-menu` element and loads its script
-/// once.
+/// When an item opens a modal dialog, closing the dialog returns focus to the menu's trigger: a
+/// static document emits a menu with command or custom items as a `tessera-menu` element and loads
+/// its script once.
 ///
 /// The trigger, panel and command item ids are prefixed with its [#scopeId(String)]. Without a
 /// scope id, the compiler numbers instances `dropdown-<n>`.
@@ -154,7 +154,10 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
 
   private final String label;
   private final List<Supplier<Element>> items = new ArrayList<>();
-  private boolean hasCommands;
+
+  /// Whether an item may open a dialog: a command item, or a custom one, which can hold any button.
+  private boolean opensDialogs;
+
   private ElementRef panel = ElementRef.scoped("panel");
   private PositionArea area = DEFAULT_AREA;
 
@@ -176,7 +179,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   /// Adds a link or command item built with [Item#link] or [Item#command].
   public Dropdown item(Item item) {
     items.add(() -> item.toElement(itemSlot));
-    hasCommands |= item.command;
+    opensDialogs |= item.command;
     return this;
   }
 
@@ -184,6 +187,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   public Dropdown item(IntoElement customItem) {
     var element = customItem.intoElement();
     items.add(() -> element);
+    opensDialogs = true;
     return this;
   }
 
@@ -275,7 +279,7 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   @Override
   TagElement expand(ViewContext context) {
     var root = div();
-    if (hasCommands) {
+    if (opensDialogs) {
       // The bundled behavior emits the host as `<tessera-menu>`.
       AuthoringAccess.get().tag(root).behavior = BundledBehavior.MENU;
     }

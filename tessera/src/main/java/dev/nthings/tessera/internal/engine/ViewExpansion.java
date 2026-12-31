@@ -29,6 +29,7 @@ import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
@@ -52,6 +53,10 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected final ViewState state = new ViewState();
   protected final ExpansionContext root;
   protected final StyleSheet styles;
+
+  /// The images whose styles stretch them to a fixed ratio, by identity.
+  private final Set<ViewNode.Tag<M>> stretchedImages =
+      Collections.newSetFromMap(new IdentityHashMap<>());
 
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
@@ -270,11 +275,6 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return group;
   }
 
-  /// The UTF-16 units of `key` as four hexadecimal digits each.
-  private static String encodeKey(String key) {
-    var hex = HexFormat.of();
-    var encoded = new StringBuilder(key.length() * 4);
-    for (var index = 0; index < key.length(); index++) {
   /// The start of the id scopes keyed under `owner`. An owner that sanitizing changes adds its
   /// hash, so page names that differ only in replaced characters keep their keyed content apart.
   private static String keyPrefix(@Nullable String owner) {
@@ -290,6 +290,11 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     return Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, text));
   }
 
+  /// The UTF-16 units of `key` as four hexadecimal digits each.
+  private static String encodeKey(String key) {
+    var hex = HexFormat.of();
+    var encoded = new StringBuilder(key.length() * 4);
+    for (var index = 0; index < key.length(); index++) {
       var unit = key.charAt(index);
       hex.toHexDigits(encoded, (byte) (unit >>> 8));
       hex.toHexDigits(encoded, (byte) unit);
@@ -455,8 +460,11 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     }
     if (tagName == HtmlTag.IMG) {
       ViewValidation.checkImage(node, style, element.unknownDimensions, state);
+      if (CssAccess.get().stretchesToRatio(style)) {
+        stretchedImages.add(node);
+      }
     } else if (tagName == HtmlTag.PICTURE) {
-      ViewValidation.checkPicture(location, element.children, state);
+      ViewValidation.checkPicture(node, stretchedImages, state);
     }
     expanded(node, element, context);
     return node;

@@ -103,6 +103,20 @@ class AuthoringDiagnosticsTest {
     render(content);
   }
 
+  @Test
+  @DisplayName("a picture is checked through fragments and keys")
+  void pictureRatioLooksThroughGroups() {
+    var picture =
+        Elements.picture()
+            .child(
+                fragment()
+                    .children(
+                        Elements.source().attr("srcset", "/wide.png"),
+                        Elements.img("/square.png", "Harbor").aspectRatio(1, 1).key("fallback")));
+
+    assertBothReport(main().child(picture), "picture-ratio", "picture");
+  }
+
   static Stream<Arguments> unnamedFields() {
     return Stream.of(
         argumentSet("text field", Elements.input(InputType.TEXT), "input"),

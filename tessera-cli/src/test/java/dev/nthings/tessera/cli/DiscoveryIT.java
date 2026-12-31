@@ -73,8 +73,7 @@ class DiscoveryIT {
         }
         """;
     Files.writeString(source, code);
-    var id =
-        run(0, "build").getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+    var id = snapshot(run(0, "build"));
     Files.writeString(source, code.replace("Billing", "Checkout"));
     run(0, "build");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
@@ -147,9 +146,9 @@ class DiscoveryIT {
     }
   }
 
-  private Path handbookProject() throws IOException {
+  private Path project(Class<? extends SiteProject> site) throws IOException {
     Files.writeString(directory.resolve("pom.xml"), "<project/>");
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Handbook.class.getName());
+    Files.writeString(directory.resolve("tessera.properties"), "site=" + site.getName());
     var target = Files.createDirectories(directory.resolve("target"));
     Files.createDirectories(target.resolve("classes"));
     var packaged = Path.of("target/tessera/examples").toAbsolutePath();
@@ -196,14 +195,8 @@ class DiscoveryIT {
   }
 
   private String journeyPage() throws Exception {
-    handbookProject();
-    Files.writeString(
-        directory.resolve("tessera.properties"), "site=" + JourneyPage.class.getName());
-    return run(0, "prepare", "--reuse")
-        .getAsJsonObject("data")
-        .getAsJsonObject("snapshot")
-        .get("id")
-        .getAsString();
+    project(JourneyPage.class);
+    return snapshot(run(0, "prepare", "--reuse"));
   }
 
   @ParameterizedTest
@@ -429,7 +422,7 @@ class DiscoveryIT {
     var reference = run(0, "api", "journey").getAsJsonObject("data");
     var plan = reference.getAsJsonObject("example");
     var path = directory.resolve("tour.json");
-    handbookProject();
+    project(Handbook.class);
     var snapshot = run(0, "prepare", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
     Files.delete(directory.resolve("guide.txt"));
@@ -506,14 +499,8 @@ class DiscoveryIT {
   @ParameterizedTest
   @ValueSource(strings = {"chromium", "firefox"})
   void resolvesFailedAndRetriedResourcesWithinThePinnedRoute(String engine) throws Exception {
-    handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Search.class.getName());
-    var id =
-        run(0, "build", "--reuse")
-            .getAsJsonObject("data")
-            .getAsJsonObject("snapshot")
-            .get("id")
-            .getAsString();
+    project(Search.class);
+    var id = snapshot(run(0, "build", "--reuse"));
     var plan =
         Files.writeString(
             directory.resolve("search.json"),
@@ -565,13 +552,8 @@ class DiscoveryIT {
 
   @Test
   void refusesAnOffSiteFailureBeforeRunningAnEarlierAction() throws Exception {
-    handbookProject();
-    var id =
-        run(0, "prepare", "--reuse")
-            .getAsJsonObject("data")
-            .getAsJsonObject("snapshot")
-            .get("id")
-            .getAsString();
+    project(Handbook.class);
+    var id = snapshot(run(0, "prepare", "--reuse"));
     var path =
         Files.writeString(
             directory.resolve("unsafe.json"),
@@ -587,7 +569,7 @@ class DiscoveryIT {
 
   @Test
   void buildReportsEditorialWarningsAndKeepsTheLastGoodOutputOnErrors() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var file = directory.resolve("guide.txt");
     var reply = run(0, "build", "--reuse");
     assertThat(reply.getAsJsonObject("data").has("sizes")).isFalse();
@@ -601,7 +583,7 @@ class DiscoveryIT {
 
     Files.writeString(file, "Updated guide\n/missing");
     var rejected = run(4, "build", "--reuse");
-    var id = reply.getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
+    var id = snapshot(reply);
     assertThat(rejected.getAsJsonObject("error").get("message").getAsString()).contains(id);
     assertThat(rejected.getAsJsonArray("diagnostics").asList())
         .extracting(item -> item.getAsJsonObject().get("severity").getAsString())
@@ -613,7 +595,7 @@ class DiscoveryIT {
 
   @Test
   void replaysTheLastGoodPublicationAfterFailedEditsAndRemovalOfProjectClasses() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var prepared = run(0, "prepare", "--reuse");
     var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
@@ -634,8 +616,7 @@ class DiscoveryIT {
 
   @Test
   void replaysEveryPublishedByteFromOneEditionAndSeparatesSourceInspection() throws Exception {
-    var target = handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Edition.class.getName());
+    var target = project(Edition.class);
     var suggestion =
         run(0, "api", "release snapshot").getAsJsonArray("next").get(0).getAsJsonArray();
     suggestion.add("--reuse");
@@ -714,8 +695,7 @@ class DiscoveryIT {
   @Test
   void isolatesRuntimeResourcesAndRejectsOverlappingWritersWithoutBlockingReplay()
       throws Exception {
-    var target = handbookProject();
-    Files.writeString(directory.resolve("tessera.properties"), "site=" + Bulletin.class.getName());
+    var target = project(Bulletin.class);
     var headline = Files.writeString(target.resolve("classes/headline.txt"), "Morning");
     var first = run(0, "build", "--reuse").getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = first.get("id").getAsString();
@@ -763,7 +743,7 @@ class DiscoveryIT {
 
   @Test
   void detectsADamagedReleaseAndOffersPreparationInTheSameMode() throws Exception {
-    var target = handbookProject();
+    var target = project(Handbook.class);
     var prepared = run(0, "prepare", "--release", "--reuse");
     var snapshot = prepared.getAsJsonObject("data").getAsJsonObject("snapshot");
     var id = snapshot.get("id").getAsString();
@@ -796,7 +776,7 @@ class DiscoveryIT {
           assertThat(flag.get("kind").getAsString()).isEqualTo("flag");
         });
 
-    var root = handbookProject().resolve("site");
+    var root = project(Handbook.class).resolve("site");
     var reply = run(0, "build", "--sizes", "--reuse");
     var data = reply.getAsJsonObject("data");
     var sizes = data.getAsJsonObject("sizes");
@@ -986,6 +966,10 @@ class DiscoveryIT {
     var result = invoke(3, retry.asList().stream().map(JsonElement::getAsString).toList());
     assertThat(result.getAsJsonObject("error").get("code").getAsString())
         .isEqualTo("project.missing");
+  }
+
+  private static String snapshot(JsonObject reply) {
+    return reply.getAsJsonObject("data").getAsJsonObject("snapshot").get("id").getAsString();
   }
 
   private JsonObject follow(JsonArray argv) throws Exception {

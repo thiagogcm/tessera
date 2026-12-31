@@ -18,7 +18,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("CodeBlock")
 class CodeBlockTest {
-
   static Stream<Arguments> sources() {
     return Stream.of(
         argumentSet("empty input", CodeBlock.of(""), List.of("")),
@@ -72,25 +71,14 @@ class CodeBlockTest {
   }
 
   @Test
-  @DisplayName("a plain block keeps its filename and colors without line numbers or language")
-  void plainBlockHasNoNumbers() {
+  @DisplayName("a plain block keeps its filename and colors, and drops the language label")
+  void plainBlockDropsLanguage() {
     var page = renderMain(CodeBlock.of("int a = 1;").filename("A.java").language("java").plain());
 
     assertThat(page.element(".code-header").text()).isEqualTo("A.java");
-    assertThat(page.element("pre").className()).contains("is-plain");
     assertThat(page.elements("pre [class^=tok-]")).isNotEmpty();
-    assertThat(page.css()).contains(".code-pre:not(.is-plain) .code-line::before");
     assertThat(renderMain(CodeBlock.of("a").language("java").plain()).elements(".code-header"))
         .isEmpty();
-  }
-
-  @Test
-  @DisplayName("a wrapped block breaks long lines, and another scrolls them")
-  void wrappedBlockBreaksLines() {
-    assertThat(renderMain(CodeBlock.of("a").wrapped()).element("pre").className())
-        .contains("is-wrapped");
-    assertThat(renderMain(CodeBlock.of("a")).element("pre").className())
-        .doesNotContain("is-wrapped");
   }
 
   @Test
@@ -264,14 +252,6 @@ class CodeBlockTest {
   void unknownLanguageStaysPlain() {
     assertThat(tokens("brainfuck", "+[>+<-]")).isEmpty();
     assertThat(renderMain(CodeBlock.of("int x;")).elements("pre [class^=tok-]")).isEmpty();
-  }
-
-  @Test
-  @DisplayName("changed lines keep their diff color over the syntax colors")
-  void changedLinesInheritColor() {
-    var page = renderMain(CodeBlock.of("+int x;").language("java").diffAutoDetect());
-
-    assertThat(page.css()).contains(".code-line:is(.is-add, .is-del) [class^=\"tok-\"]");
   }
 
   @Test

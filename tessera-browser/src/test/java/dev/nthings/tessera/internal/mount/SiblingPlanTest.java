@@ -2,6 +2,7 @@ package dev.nthings.tessera.internal.mount;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,9 +33,9 @@ class SiblingPlanTest {
       var message = "seed " + seed + ": " + previous + " -> " + next;
       // Give each old identity a queue. Reading the requested list consumes the next
       // available node for that identity, independently of the implementation's matches.
-      var available = new HashMap<String, java.util.ArrayDeque<Integer>>();
+      var available = new HashMap<String, ArrayDeque<Integer>>();
       for (int i = 0; i < previous.size(); i++) {
-        available.computeIfAbsent(previous.get(i), _ -> new java.util.ArrayDeque<>()).add(i);
+        available.computeIfAbsent(previous.get(i), _ -> new ArrayDeque<>()).add(i);
       }
       var wanted = new ArrayList<String>();
       var retained = new ArrayList<Integer>();

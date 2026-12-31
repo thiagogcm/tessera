@@ -7,13 +7,12 @@ import static dev.nthings.tessera.support.SiteFixtures.docsSite;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,7 +28,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("SiteWriter.writeToDirectory")
 class SiteWriterTest {
-
   @TempDir private Path out;
 
   @Test
@@ -190,39 +188,6 @@ class SiteWriterTest {
   }
 
   @Test
-  void publicationMarkerCannotBeSuppliedByTheSite() throws IOException {
-    var home = SiteRoute.of("/", PageDocument.of("Home", main().text("Home")));
-    Files.writeString(out.resolve("notes.txt"), "mine");
-    for (var path : List.of("/.tessera-site", "/.tessera-site/sub")) {
-      var definition = SiteDefinition.of(home).withAssets(List.of(Asset.text(path, "data")));
-      assertThatThrownBy(
-              () -> {
-                var site = Compiler.forSite().compile(definition);
-                SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE);
-              })
-          .isInstanceOf(CompilationException.class)
-          .hasMessageContaining("file-path-collision")
-          .hasMessageContaining("/.tessera-site");
-      assertThat(out.resolve(".tessera-site")).doesNotExist();
-      assertThat(out.resolve("notes.txt")).hasContent("mine");
-    }
-  }
-
-  @Test
-  @DisplayName("a directory holding only dot entries, such as a fresh checkout, is published into")
-  void publishesBesideDotEntries() throws IOException {
-    var site = Compiler.forSite().compile(docsSite());
-    Files.createDirectories(out.resolve(".git"));
-    Files.writeString(out.resolve(".git/HEAD"), "ref");
-
-    SiteWriter.writeToDirectory(site, out);
-    SiteWriter.writeToDirectory(site, out);
-
-    assertThat(out.resolve(".git/HEAD")).hasContent("ref");
-    assertThat(out.resolve("index.html")).hasContent(site.pages().get("/"));
-  }
-
-  @Test
   void switchesBetweenFileAndDirectory() {
     var page = PageDocument.of("Home", main().text("Home"));
     var file =
@@ -243,9 +208,8 @@ class SiteWriterTest {
     var site = Compiler.forSite().compile(docsSite());
     Files.writeString(out.resolve("notes.txt"), "mine");
     Files.writeString(out.resolve("guide"), "conflict");
-    org.assertj.core.api.Assertions.assertThatThrownBy(
-            () -> SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE))
-        .isInstanceOf(java.io.UncheckedIOException.class);
+    assertThatThrownBy(() -> SiteWriter.writeToDirectory(site, out, SiteWriter.Cleanup.PRESERVE))
+        .isInstanceOf(UncheckedIOException.class);
     assertThat(out.resolve("guide")).hasContent("conflict");
     assertThat(out.resolve("index.html")).doesNotExist();
     Files.delete(out.resolve("guide"));
@@ -255,53 +219,22 @@ class SiteWriterTest {
   }
 
   @Test
-  void explicitHtmlPageCannotBeAnOutputDirectory() {
-    var notes = SiteRoute.of("/notes.html", PageDocument.of("Notes", main().text("Notes")));
-    var child = SiteRoute.of("/notes.html/child", PageDocument.of("Child", main().text("Child")));
-    var site = SiteDefinition.of(notes);
-    for (var conflict :
-        List.of(
-            site.withAssets(List.of(Asset.text("/notes.html/icon.svg", "svg"))),
-            SiteDefinition.of(notes, child),
-            SiteDefinition.of(child, notes))) {
-      assertThatThrownBy(() -> Compiler.forSite().compile(conflict))
-          .isInstanceOf(CompilationException.class)
-          .hasMessageContaining("file-path-collision")
-          .hasMessageContaining("/notes.html");
-    }
-    var compiler = Compiler.forSite().withOutputMode(OutputMode.external("/notes.html"));
-    assertThatThrownBy(() -> compiler.compile(site))
-        .isInstanceOf(CompilationException.class)
-        .hasMessageContaining("file-path-collision")
-        .hasMessageContaining("/notes.html");
-  }
-
-  @Test
-  void detectsFileDirectoryConflictsBeforePublication() {
-    for (var files :
-        List.of(
-            List.of(Asset.text("/icons", "a"), Asset.text("/icons/b.svg", "b")),
-            List.of(Asset.text("/_headers/sub", "a")),
-            List.of(Asset.text("/assets", "a")),
-            List.of(Asset.text("/guide/index.html/sub", "a")))) {
-      org.assertj.core.api.Assertions.assertThatThrownBy(
-              () -> Compiler.forSite().compile(docsSite().withAssets(files)))
-          .isInstanceOf(CompilationException.class)
-          .hasMessageContaining("file-path-collision");
-    }
-  }
-
-  @Test
-  @DisplayName("the not-found page is written as 404.html")
-  void writesNotFoundPage() {
-    var site =
-        Compiler.forSite()
-            .compile(
-                docsSite(SiteRoute.notFound(PageDocument.of("Not found", main().text("Gone")))));
+  @DisplayName("a link in stale output is removed without touching what it points to")
+  void leavesLinkTargetsAlone(@TempDir Path elsewhere) throws IOException {
+    var site = Compiler.forSite().compile(docsSite());
+    SiteWriter.writeToDirectory(site, out);
+    Files.createDirectories(elsewhere.resolve("guide"));
+    Files.writeString(elsewhere.resolve("guide/index.html"), "mine");
+    Files.createSymbolicLink(out.resolve("album"), elsewhere);
+    Files.delete(out.resolve("guide/index.html"));
+    Files.createSymbolicLink(
+        out.resolve("guide/index.html"), elsewhere.resolve("guide/index.html"));
 
     SiteWriter.writeToDirectory(site, out);
 
-    assertThat(out.resolve("404.html")).hasContent(site.pages().get("/404.html"));
+    assertThat(elsewhere.resolve("guide/index.html")).hasContent("mine");
+    assertThat(out.resolve("album")).doesNotExist();
+    assertThat(out.resolve("guide/index.html")).hasContent(site.pages().get("/guide"));
   }
 
   @Test

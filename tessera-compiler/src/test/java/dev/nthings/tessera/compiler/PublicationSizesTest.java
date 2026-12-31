@@ -12,6 +12,7 @@ import static dev.nthings.tessera.document.WasmActivation.VISIBLE;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.asset.Asset;
@@ -212,7 +213,7 @@ class PublicationSizesTest {
           assertThat(bundle.activationBytes()).isEqualTo(script.length + image.length + 5);
           assertThat(bundle.triggers()).containsExactly(VISIBLE, PRESS);
         });
-    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+    assertThatIllegalArgumentException()
         .isThrownBy(() -> Compiler.forPage().compile(page))
         .withMessageContaining("external");
   }
@@ -228,7 +229,7 @@ class PublicationSizesTest {
                 "/", PageDocument.of("First", wasmMount("start", "view", first, p("One")))),
             SiteRoute.of(
                 "/next", PageDocument.of("Second", wasmMount("start", "view", second, p("Two")))));
-    org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+    assertThatIllegalArgumentException()
         .isThrownBy(() -> Compiler.forSite().compile(site))
         .withMessageContaining("play");
   }

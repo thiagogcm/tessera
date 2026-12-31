@@ -88,7 +88,7 @@ class SeriesPlotTest {
 
   @Test
   void axisLayoutIsIndependentOfTheDataAndSupportsCategoricalCoordinates() {
-    var categories = new BandScale<>(java.util.List.of("North", "South"));
+    var categories = new BandScale<>(List.of("North", "South"));
     var frame =
         new PlotFrame(
             200,

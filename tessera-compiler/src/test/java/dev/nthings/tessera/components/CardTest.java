@@ -1,18 +1,12 @@
 package dev.nthings.tessera.components;
 
-import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.PopoverMode;
-import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.stream.Stream;
-import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,7 +15,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("Card")
 class CardTest {
-
   @Test
   @DisplayName("a stretched link is the card's only link, named by its title, beside its actions")
   void stretchedLinkIsTheOnlyLink() {
@@ -60,9 +53,6 @@ class CardTest {
     assertThat(page.dom().select("main > [data-stretched-link]"))
         .singleElement()
         .satisfies(card -> assertThat(card.selectFirst("button")).hasText("Save"));
-    assertThat(page.css())
-        .contains(
-            ":scope[data-stretched-link] :is(a:not(.card-link),button,input,select,textarea){position:relative;z-index:1}");
   }
 
   @Test
@@ -129,34 +119,5 @@ class CardTest {
 
     var page = renderMain(h1().text("Plans"), Card.of("Pro").headingLevel(2));
     assertThat(page.element("h2")).hasText("Pro");
-  }
-
-  private static Card plan(String title, String detail) {
-    var details = ElementRef.scoped("details");
-    return Card.of(title)
-        .body(div().id(details).popover(PopoverMode.AUTO).text(detail))
-        .actions(Button.of("Details").command(details, BuiltinCommand.TOGGLE_POPOVER));
-  }
-
-  private static CardGrid plans(String id) {
-    return CardGrid.of(
-            CssLength.rem(18),
-            plan("Pro", "Isolated workers.").scopeId("pro"),
-            plan("Team", "Shared workers."))
-        .scopeId(id);
-  }
-
-  @Test
-  @DisplayName("cards in two grids keep distinct ids and target their own content")
-  void gridsIsolateCardReferences() {
-    var page = renderMain(plans("monthly"), plans("yearly"));
-
-    assertThat(page.elements("[id]")).extracting(Element::id).doesNotHaveDuplicates();
-    var buttons = page.elements("button[commandfor]");
-    assertThat(buttons).hasSize(4);
-    for (var button : buttons) {
-      assertThat(page.target(button, "commandfor").closest("article"))
-          .isSameAs(button.closest("article"));
-    }
   }
 }

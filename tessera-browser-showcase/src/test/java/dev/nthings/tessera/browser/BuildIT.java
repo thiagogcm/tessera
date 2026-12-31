@@ -77,9 +77,7 @@ class BuildIT {
     var ruler = page.locator("svg[aria-label='Build overview']");
     var inspector = page.locator("[role=status]");
     assertThat(inspector).containsText("Web Image");
-    page.emulateMedia(
-        new com.microsoft.playwright.Page.EmulateMediaOptions()
-            .setReducedMotion(ReducedMotion.REDUCE));
+    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
     page.locator(".dependencies a[href$=task-publish]").click();
     assertThat(inspector).containsText("Publish");
     ruler.scrollIntoViewIfNeeded();

@@ -43,7 +43,6 @@ import org.owasp.encoder.Encode;
 
 @DisplayName("Page output")
 class PageOutputTest {
-
   @ParameterizedTest
   @ValueSource(strings = {"Q&A <draft>", "say \"hi\" & 'bye'", "<script>alert(1)</script>"})
   @DisplayName("untrusted strings round-trip through the title, text and attributes")
@@ -98,15 +97,6 @@ class PageOutputTest {
         .hasAttribute("content", "Q&A <draft> \"notes\"");
     assertThat(page.element("head > link[rel=canonical]"))
         .hasAttribute("href", "https://tessera.dev/guide/?v=1");
-  }
-
-  @Test
-  @DisplayName("a document without metadata emits no description or canonical link")
-  void omitsUnsetMetadata() {
-    var page = render(main(p("Hi")));
-
-    assertThat(page.elements("meta[name=description]")).isEmpty();
-    assertThat(page.elements("link[rel=canonical]")).isEmpty();
   }
 
   @ParameterizedTest

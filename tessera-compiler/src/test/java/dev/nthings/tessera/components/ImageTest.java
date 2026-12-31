@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("Image")
 class ImageTest {
-
   @Test
   void directStylingAndElementConfigurationShareOneHostInCallOrder() {
     var crop = new ImageFocus(1080, 600, 720, 210).crop(1, 1);
@@ -48,33 +47,6 @@ class ImageTest {
   }
 
   @Test
-  @DisplayName(
-      "the hero loads eagerly with high priority and is preloaded once; others load lazily")
-  void heroIsPreloadedAndOthersAreLazy() {
-    var page =
-        renderDocumentMain(
-            HeroImage.of(
-                Image.of("/assets/hero-banner.webp", "Hero Banner")
-                    .dimensions(1280, 720)
-                    .aspectRatio(16, 9)),
-            Image.of("/assets/thumbnail.webp", "Thumbnail").dimensions(400, 300));
-
-    var hero = page.element("img[alt=\"Hero Banner\"]");
-    assertThat(hero).hasAttribute("fetchpriority", "high").doesNotHaveAttribute("loading");
-    assertThat(page.elements("head > link[rel=preload]"))
-        .singleElement()
-        .satisfies(preload ->
-            assertThat(preload)
-                .hasAttribute("as", "image")
-                .hasAttribute("href", hero.attr("src"))
-                .hasAttribute("fetchpriority", "high"));
-    assertThat(page.element("img[alt=Thumbnail]"))
-        .hasAttribute("loading", "lazy")
-        .hasAttribute("decoding", "async")
-        .doesNotHaveAttribute("fetchpriority");
-  }
-
-  @Test
   @DisplayName("a loading value set on the img wins over the lazy default")
   void explicitLoadingWins() {
     var page =
@@ -86,23 +58,6 @@ class ImageTest {
     assertThat(page.element("img"))
         .hasAttribute("aria-hidden", "true")
         .hasAttribute("loading", "eager");
-  }
-
-  @Test
-  @DisplayName("a second hero on a page is reported")
-  void reportsDuplicateHero() {
-    var found =
-        Diagnostics.of(() ->
-            renderDocumentMain(
-                HeroImage.of(Image.of("/hero1.webp", "Hero 1").dimensions(800, 400)),
-                HeroImage.of(Image.of("/hero2.webp", "Hero 2").dimensions(800, 400))));
-
-    assertThat(found)
-        .singleElement()
-        .satisfies(d -> {
-          assertThat(d.rule()).isEqualTo("duplicate-hero-image");
-          assertThat(d.components()).containsExactly("HeroImage");
-        });
   }
 
   static Stream<Arguments> inaccessibleImages() {

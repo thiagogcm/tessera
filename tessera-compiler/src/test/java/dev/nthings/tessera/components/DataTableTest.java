@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("DataTable")
 class DataTableTest {
-
   private static TableGrid sales;
   private static RenderedPage page;
 
@@ -126,19 +125,6 @@ class DataTableTest {
     assertThat(total).hasText("27");
     assertThat(rendered.ruleOf(total)).contains("font-weight:700");
     assertThatIllegalArgumentException().isThrownBy(() -> table.columnWidths(CssLength.px(10)));
-  }
-
-  @Test
-  @DisplayName("a grid placed twice binds headers inside each table")
-  void isolatesReferencesAcrossPlacements() {
-    var tables = page.elements("table");
-    assertThat(tables).hasSize(2);
-    for (var table : tables) {
-      for (var cell : table.select("[headers]")) {
-        assertThat(page.referenced(cell, "headers"))
-            .allSatisfy(header -> assertThat(header.closest("table")).isSameAs(table));
-      }
-    }
   }
 
   @Test

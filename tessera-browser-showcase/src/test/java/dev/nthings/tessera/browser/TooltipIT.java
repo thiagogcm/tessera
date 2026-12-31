@@ -54,6 +54,8 @@ class TooltipIT {
     trigger.evaluate("node => node.addEventListener('keydown', event => event.preventDefault())");
     trigger.focus();
     assertThat(tooltip).isVisible();
+    trigger.press("Control+Escape");
+    assertThat(tooltip).isVisible();
     trigger.press("Escape");
     assertThat(tooltip).isHidden();
   }

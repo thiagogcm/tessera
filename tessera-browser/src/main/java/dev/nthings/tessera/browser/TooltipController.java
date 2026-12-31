@@ -31,7 +31,7 @@ final class TooltipController extends WidgetController {
     listen(
         node,
         "pointerenter",
-        refreshing(event -> overTrigger = !Dom.string(event, "pointerType").equals("touch")));
+        refreshing(event -> overTrigger |= !Dom.string(event, "pointerType").equals("touch")));
     listen(node, "pointerleave", refreshing(_ -> overTrigger = false));
     listen(node, "focusin", refreshing(_ -> focused = true));
     listen(
@@ -99,7 +99,7 @@ final class TooltipController extends WidgetController {
   /// Escape hides the tooltip even when another handler used the same key press.
   private void dismiss(JSObject event) {
     if (Dom.string(event, "key").equals("Escape")
-        && !Dom.flag(event, "isComposing")
+        && !WidgetDom.reserved(event)
         && Dom.popoverOpen(popup)) {
       Dom.preventDefault(event);
       dismissed = true;

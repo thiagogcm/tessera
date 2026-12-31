@@ -60,17 +60,22 @@ final class WidgetDom {
       value = "node.click();")
   static native void click(JSObject node);
 
-  /// Whether a widget must leave a key or click `event` alone: it is handled already, belongs to an
-  /// input method composition, or has a modifier that gives it another meaning.
+  /// Whether a widget must leave a key or click `event` alone: it is handled already or
+  /// [#reserved].
+  static boolean skip(JSObject event) {
+    return Dom.flag(event, "defaultPrevented") || reserved(event);
+  }
+
+  /// Whether `event` belongs to an input method composition, or has a modifier that gives it another
+  /// meaning.
   @JS.Coerce
   @JS(
       args = {"event"},
       value =
           """
-          return event.defaultPrevented || event.isComposing === true
-              || event.altKey || event.ctrlKey || event.metaKey;
+          return event.isComposing === true || event.altKey || event.ctrlKey || event.metaKey;
           """)
-  static native boolean skip(JSObject event);
+  static native boolean reserved(JSObject event);
 
   @JS(
       args = {"node"},

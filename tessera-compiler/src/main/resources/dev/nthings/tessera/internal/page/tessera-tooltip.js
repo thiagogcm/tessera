@@ -49,10 +49,10 @@ class Tooltip {
     }
   }
 
+  // Escape hides the tooltip even when another handler used the same key press.
   #dismiss(event) {
     if (
-      event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-      event.altKey || event.ctrlKey || event.metaKey
+      event.key !== "Escape" || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
     ) return;
     event.preventDefault();
     this.#dismissed = true;

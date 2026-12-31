@@ -22,6 +22,7 @@ import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
@@ -30,6 +31,7 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
@@ -41,6 +43,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -51,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Wasm publication")
 class WasmPublicationTest {
@@ -249,6 +253,78 @@ class WasmPublicationTest {
     assertThat(mounted.elements("script[type=speculationrules]")).isEmpty();
     assertThat(RenderedPage.of(site, "/plain").elements("script[type=speculationrules]"))
         .hasSize(1);
+  }
+
+  private static CompiledSite siteWithPolicy(String name, String policy) {
+    var headers = new LinkedHashMap<String, String>();
+    headers.put(name, policy);
+    var mount = wasmMount("one", "a", bundle(), p("Fallback"));
+    return Compiler.forSite()
+        .compile(
+            SiteDefinition.of(
+                    SiteRoute.of("/plain", PageDocument.of("Plain", main().text("Plain"))),
+                    SiteRoute.of("/editor", PageDocument.of("Editor", mount)),
+                    SiteRoute.of("/viewer", PageDocument.of("Viewer", mount)))
+                .withHeaders(headers));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Content-Security-Policy", "content-security-policy"})
+  @DisplayName("the site's own policy is the only one a mount page gets")
+  void sitePolicyReplacesTheGeneratedOne(String name) {
+    var policy =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://analytics.example";
+    var site = siteWithPolicy(name, policy);
+
+    assertThat(site.headersFile()).startsWith("/*\n  " + name + ": " + policy + "\n");
+    assertThat(site.headersFile().toLowerCase(Locale.ROOT))
+        .containsOnlyOnce("content-security-policy");
+    // The page still holds no inline rules, so the header must keep naming their file.
+    assertThat(site.headers().get("/editor")).containsOnlyKeys("Speculation-Rules");
+    assertThat(site.warnings()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a policy that only reports leaves the generated one in place")
+  void reportOnlyPolicyKeepsTheGeneratedOne() {
+    var site = siteWithPolicy("Content-Security-Policy-Report-Only", "default-src 'none'");
+
+    assertThat(site.headers().get("/editor")).containsKey("Content-Security-Policy");
+    assertThat(site.warnings()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "default-src 'self'",
+        "default-src *; script-src 'self' 'unsafe-inline'",
+        "default-src 'wasm-unsafe-eval'; script-src 'self'",
+        "script-src 'self'; script-src 'wasm-unsafe-eval'",
+        "script-src 'wasm-unsafe-eval', default-src 'self'",
+        "script-src"
+      })
+  @DisplayName("a site policy that blocks WebAssembly is reported once as a warning")
+  void warnsAboutPoliciesThatBlockWasm(String policy) {
+    assertThat(siteWithPolicy("Content-Security-Policy", policy).warnings())
+        .singleElement()
+        .satisfies(warning -> {
+          assertThat(warning.rule()).isEqualTo("wasm-policy");
+          assertThat(warning.severity()).isEqualTo(Diagnostic.Severity.WARNING);
+          assertThat(warning.message()).contains("\"/editor\" and on 1 more");
+        });
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "img-src 'self'",
+        "default-src 'self' 'wasm-unsafe-eval'",
+        "Script-Src 'self' 'WASM-unsafe-eval'; default-src 'none'",
+        "script-src 'self' 'unsafe-eval'"
+      })
+  @DisplayName("a site policy that lets WebAssembly run gets no warning")
+  void acceptsPoliciesThatAllowWasm(String policy) {
+    assertThat(siteWithPolicy("Content-Security-Policy", policy).warnings()).isEmpty();
   }
 
   @Test

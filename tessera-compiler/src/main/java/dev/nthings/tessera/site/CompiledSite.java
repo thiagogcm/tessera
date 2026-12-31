@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 /// - `redirects`: the declared redirects, each source path mapped to its target.
 /// - `bundles`: Web Image resources and triggers in page and mount order.
 /// - `embedded`: the payloads that the pages hold in their HTML, in page order.
-/// - `warnings`: the editorial diagnostics in route declaration order.
+/// - `warnings`: the editorial diagnostics in route declaration order, then those of the site.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed

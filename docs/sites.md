@@ -129,7 +129,7 @@ If you set a `Content-Security-Policy` that restricts `style-src`, add this sour
 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY='
 ```
 
-Without it, the browser blocks the `<style>` and reports a policy violation. The page still works, and the copy of the rule in the stylesheet still animates navigation when the stylesheet arrives in time. Pages with a browser bundle allow the rule in their own policy.
+Without it, the browser blocks the `<style>` and reports a policy violation. The page still works, and the copy of the rule in the stylesheet still animates navigation when the stylesheet arrives in time. Pages with a browser bundle allow the rule in their own policy, unless [yours replaces it](#replace-the-policy-of-browser-bundle-pages).
 
 ### Hold everything in one document
 
@@ -544,7 +544,34 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
 - Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, so a page with a bundle must satisfy both its own `Content-Security-Policy` and one from `withHeaders`. The preview server does the same.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same.
+
+### Replace the policy of browser-bundle pages
+
+Each page with a [browser bundle](browser-rendering.md) gets a `Content-Security-Policy` that allows what the page needs. If `withHeaders` sets a `Content-Security-Policy`, yours applies to every page and the compiler writes none. This lets you allow another origin, such as an API:
+
+```java
+var headers = new LinkedHashMap<>(SiteDefinition.DEFAULT_HEADERS);
+headers.put(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval';"
+        + " style-src 'self' 'sha256-Gf7GwWFMdNGCTu6tqOt5jY3AwXItYXg3NVhcuQZ77QY=';"
+        + " connect-src 'self' https://api.example.com; object-src 'none'");
+var site = SiteDefinition.of(routes).withHeaders(headers);
+```
+
+Your policy must then allow what those pages load:
+
+| Source | Directive | Needed for |
+| --- | --- | --- |
+| `'wasm-unsafe-eval'` | `script-src` | Compiling the WebAssembly image. Without it, the build reports a [`wasm-policy`](rules.md#wasm-policy) warning. |
+| `'self'` | `script-src` and `connect-src` | Loading the launcher and the image |
+| `'self'` | `style-src` | The stylesheet, along with the hash of the [page transition rule](#allow-the-page-transition-rule) |
+| The SHA-256 hash of each inline script or style | `script-src` or `style-src` | The import map of [vendored modules](documents.md#import-a-vendored-module), `Documents.script(...)` and authored `<style>` elements |
+
+A directive you leave out falls back to `default-src`. The compiler checks only WebAssembly.
+
+### Replace the host's error page
 
 Add a not-found route to replace the host's generic error page:
 

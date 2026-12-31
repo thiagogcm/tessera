@@ -38,30 +38,45 @@ final class Signatures {
   }
 
   static String type(TypeMirror type) {
+    return type(type, Set.of());
+  }
+
+  /// `within` holds the captured wildcards whose bound this type is part of. The bound of `Self<?>`
+  /// names the wildcard again when the type is declared as `Self<T extends Self<T>>`.
+  private static String type(TypeMirror type, Set<Element> within) {
     var nullable =
         type.getAnnotationMirrors().stream().anyMatch(Signatures::isNullable) ? "@Nullable " : "";
     return nullable
         + switch (type) {
-          case DeclaredType declared -> name(declared.asElement()) + arguments(declared);
-          case ArrayType array -> type(array.getComponentType()) + "[]";
+          case DeclaredType declared -> name(declared.asElement()) + arguments(declared, within);
+          case ArrayType array -> type(array.getComponentType(), within) + "[]";
           case WildcardType wildcard when wildcard.getExtendsBound() != null ->
-              "? extends " + type(wildcard.getExtendsBound());
+              "? extends " + type(wildcard.getExtendsBound(), within);
           case WildcardType wildcard when wildcard.getSuperBound() != null ->
-              "? super " + type(wildcard.getSuperBound());
+              "? super " + type(wildcard.getSuperBound(), within);
           case WildcardType _ -> "?";
-          case TypeVariable variable when isCaptured(variable) -> type(variable.getUpperBound());
+          case TypeVariable variable when within.contains(variable.asElement()) -> "?";
+          case TypeVariable variable when isCaptured(variable) -> {
+            var outer = new HashSet<>(within);
+            outer.add(variable.asElement());
+            yield type(variable.getUpperBound(), outer);
+          }
           case TypeVariable variable -> variable.asElement().getSimpleName().toString();
           case IntersectionType all ->
-              all.getBounds().stream().map(Signatures::type).collect(Collectors.joining(" & "));
+              all.getBounds().stream()
+                  .map(bound -> type(bound, within))
+                  .collect(Collectors.joining(" & "));
           default -> type.getKind().name().toLowerCase(java.util.Locale.ROOT);
         };
   }
 
-  private static String arguments(DeclaredType type) {
+  private static String arguments(DeclaredType type, Set<Element> within) {
     var arguments = type.getTypeArguments();
     return arguments.isEmpty()
         ? ""
-        : arguments.stream().map(Signatures::type).collect(Collectors.joining(", ", "<", ">"));
+        : arguments.stream()
+            .map(argument -> type(argument, within))
+            .collect(Collectors.joining(", ", "<", ">"));
   }
 
   static boolean isCaptured(TypeVariable type) {

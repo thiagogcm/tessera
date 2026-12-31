@@ -183,6 +183,19 @@ class ExamplesTest {
   }
 
   @Test
+  @DisplayName("a wildcard whose bound names itself is a question mark")
+  void describesSelfTypes() {
+    var examples =
+        compile(
+            new Example("page", 1, "interface Order<T extends Order<T>> { T rush(); }"),
+            new Example("page", 5, "void ship(Order<?> order) {\n  order.rush().rush();\n}"));
+
+    assertThat(examples.marks("page", 5))
+        .extracting(mark -> mark.card().signature())
+        .endsWith("Order<?> rush()");
+  }
+
+  @Test
   @DisplayName("a record component and an undocumented method borrow their description")
   void borrowsDescriptions() {
     assertThat(text(card("new Cup(1, null).size()", "size"))).isEqualTo("how much it holds.");

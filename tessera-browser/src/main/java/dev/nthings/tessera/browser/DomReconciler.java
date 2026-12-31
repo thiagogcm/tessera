@@ -1,7 +1,6 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.internal.engine.ControlSemantics;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.ArrayList;
@@ -51,11 +50,7 @@ final class DomReconciler {
   private List<Mounted> widgets = List.of();
 
   /// Controls whose native state the active commit sets once every sibling is in place.
-  private final List<ControlUpdate> controlUpdates = new ArrayList<>();
-
-  /// `retained` is the native state to restore for the properties that bindings leave to the
-  /// browser, or `null` to apply only the bindings.
-  private record ControlUpdate(Mounted instance, @Nullable JSObject retained) {}
+  private final List<FormControl> controls = new ArrayList<>();
 
   private boolean mounted;
 
@@ -88,7 +83,7 @@ final class DomReconciler {
       finishControls();
       return;
     }
-    var staging = Dom.element("div");
+    var staging = Dom.element(HtmlTag.DIV);
     roots = reconcile(staging, List.of(), snapshot.roots(), null);
     var replaced = Dom.takeFallback(host);
     try {
@@ -173,7 +168,7 @@ final class DomReconciler {
     retiring.forEach(instance -> release(instance, failures));
     retiring.clear();
     starting.clear();
-    controlUpdates.clear();
+    controls.clear();
     widgets = List.of();
     fallback = null;
     if (mounted) {
@@ -199,7 +194,10 @@ final class DomReconciler {
       Failures.attempt(failures, widget::close);
     }
     instance.events.values().forEach(binding -> Dom.release(binding.cleanup));
-    instance.formListeners.forEach(Dom::release);
+    var control = instance.control;
+    if (control != null) {
+      control.release();
+    }
   }
 
   /// Plans the change from `previous` to `next` with [SiblingPlan], then moves only the retained
@@ -305,18 +303,21 @@ final class DomReconciler {
         yield new Mounted(view, node, node);
       }
       case LinkedNode.Tag<LiveBehavior> tag -> {
-        var node = Dom.element(tag.tag().namespace().uri(), tag.tag().tagName());
+        var node = Dom.element(tag.tag());
         var instance = new Mounted(view, node, node);
         attributes(node, Map.of(), tag.attributes(), LinkedNode.Defaults.NONE);
         liveProperties(node, Map.of(), tag.liveProperties());
-        formListeners(instance, tag);
+        var control = FormControl.of(node, tag, root);
+        instance.control = control;
         events(instance, LiveBehavior.bindings(tag).events());
         instance.children = reconcile(node, List.of(), tag.children(), null);
         Dom.insert(parent, node, before);
         if (LiveBehavior.widget(tag) != null) {
           widgets.add(instance);
         }
-        queueControl(instance, tag, fallbackState(node, tag));
+        if (control != null && control.placed(mounted ? null : host)) {
+          controls.add(control);
+        }
         yield instance;
       }
       case LinkedNode.Group<LiveBehavior> group -> {
@@ -360,10 +361,9 @@ final class DomReconciler {
     if (LiveBehavior.widget(tag) != null || instance.widget != null) {
       widgets.add(instance);
     }
-    if (isFormControl(tag)) {
-      // Read before the patch can change it.
-      queueControl(
-          instance, tag, keepsState(previous, tag, defaults) ? Dom.captureControl(node) : null);
+    var control = instance.control;
+    if (control != null && control.patch(tag, defaults)) {
+      controls.add(control);
     }
     if (!previous.attributes().isEmpty() || !tag.attributes().isEmpty()) {
       attributes(node, previous.attributes(), tag.attributes(), defaults);
@@ -378,125 +378,12 @@ final class DomReconciler {
     }
   }
 
-  /// Whether a retained control must get its native state back after the patch: a binding hands a
-  /// property back to the browser, or the options of a browser-owned select with a typed default
-  /// may change.
-  private static boolean keepsState(
-      LinkedNode.Tag<LiveBehavior> previous,
-      LinkedNode.Tag<LiveBehavior> tag,
-      LinkedNode.Defaults defaults) {
-    var old = LiveBehavior.bindings(previous).controls();
-    var next = LiveBehavior.bindings(tag).controls();
-    if (tag.tag() == HtmlTag.SELECT) {
-      return !next.isControlled() && (defaults.selection() || old.isControlled());
-    }
-    return (old.value() != null && next.value() == null)
-        || (old.checked() != null && next.checked() == null);
-  }
-
-  /// What the user changed on the fallback control that the created control `node` replaces, or
-  /// `null`. On the first commit, a fallback control with the same id stands in for the previous
-  /// instance, so the user's edits carry over as on a retained control.
-  private @Nullable JSObject fallbackState(JSObject node, LinkedNode.Tag<LiveBehavior> tag) {
-    var id = tag.attributes().get("id");
-    if (mounted || id == null || !isFormControl(tag)) {
-      return null;
-    }
-    var control = Dom.find(host, id);
-    return control == null ? null : Dom.captureFallbackControl(control, node);
-  }
-
-  private static boolean isFormControl(LinkedNode.Tag<LiveBehavior> tag) {
-    return tag.tag() == HtmlTag.INPUT
-        || tag.tag() == HtmlTag.TEXTAREA
-        || tag.tag() == HtmlTag.SELECT;
-  }
-
-  private void queueControl(
-      Mounted instance, LinkedNode.Tag<LiveBehavior> tag, @Nullable JSObject retained) {
-    if (retained != null || LiveBehavior.bindings(tag).controls().isControlled()) {
-      controlUpdates.add(new ControlUpdate(instance, retained));
-    }
-  }
-
-  /// Restores browser-owned state, then applies bindings, once connected siblings (including the
-  /// radios of a group) are in their final positions. A bound property shows application state, so
-  /// only the properties without a binding are restored.
+  /// Sets the declared controls once connected siblings, including the radios of a group, are in
+  /// their final positions.
   private void finishControls() {
-    for (var update : controlUpdates) {
-      var retained = update.retained();
-      if (retained != null) {
-        var tag = (LinkedNode.Tag<LiveBehavior>) update.instance().view;
-        var controls = LiveBehavior.bindings(tag).controls();
-        Dom.restoreControl(
-            update.instance().first,
-            retained,
-            controls.value() == null
-                && ControlSemantics.hasEditableValue(tag.tag(), tag.attributes()),
-            controls.checked() == null
-                && ControlSemantics.isCheckable(tag.tag(), tag.attributes()));
-      }
-    }
-    for (var update : controlUpdates) {
-      applyBindings(update.instance());
-    }
-    controlUpdates.clear();
-  }
-
-  /// Listens for what the user changes on a form control. After an edit, a control with a bound
-  /// property requests a render: the application may have accepted the edit, and a bound property
-  /// it left unchanged reverts the control. Text controls also track IME composition, so a bound
-  /// value waits for it to end. Browsers dispatch a composition's last `input` event while it is
-  /// still composing, so an application that waits for the end would never see the committed text:
-  /// one more `input` event follows the end.
-  private void formListeners(Mounted instance, LinkedNode.Tag<LiveBehavior> tag) {
-    if (!isFormControl(tag)) {
-      return;
-    }
-    var node = instance.first;
-    var listeners = new ArrayList<JSObject>(3);
-    listeners.add(
-        Dom.listen(
-            node,
-            "input",
-            _ -> {
-              if (bindings(instance).isControlled()) {
-                root.invalidate();
-              }
-            }));
-    if (tag.tag() != HtmlTag.SELECT) {
-      listeners.add(Dom.listen(node, "compositionstart", _ -> instance.composing = true));
-      listeners.add(
-          Dom.listen(
-              node,
-              "compositionend",
-              _ -> {
-                instance.composing = false;
-                Dom.dispatchInput(node);
-              }));
-    }
-    instance.formListeners = List.copyOf(listeners);
-  }
-
-  private static ControlProperties bindings(Mounted instance) {
-    return LiveBehavior.bindings((LinkedNode.Tag<LiveBehavior>) instance.view).controls();
-  }
-
-  private static void applyBindings(Mounted instance) {
-    var node = instance.first;
-    var controls = bindings(instance);
-    var value = controls.value();
-    if (value != null && !instance.composing) {
-      Dom.value(node, value);
-    }
-    var checked = controls.checked();
-    if (checked != null) {
-      Dom.checked(node, checked);
-    }
-    var selectedValues = controls.selectedValues();
-    if (selectedValues != null) {
-      Dom.selectValues(node, ControlCodec.values(selectedValues));
-    }
+    controls.forEach(FormControl::restore);
+    controls.forEach(FormControl::bind);
+    controls.clear();
   }
 
   /// Writes changed attributes, except those a typed default of the retained element supplied: they
@@ -574,7 +461,7 @@ final class DomReconciler {
       if (binding != null) {
         binding.handler = listener.handler();
       } else {
-        instance.events.put(key, new Binding(instance, listener, root));
+        instance.events.put(key, new Binding(instance.first, listener, root));
       }
     });
   }
@@ -593,8 +480,8 @@ final class DomReconciler {
     /// Allocated on first use: most nodes bind no listeners.
     private Map<EventListener.Key, Binding> events = Map.of();
 
-    private List<JSObject> formListeners = List.of();
-    private boolean composing;
+    /// Set for an input, textarea or select.
+    private @Nullable FormControl control;
 
     /// The services of a started effect.
     private @Nullable BrowserServices effect;
@@ -635,22 +522,20 @@ final class DomReconciler {
     private final Set<EventOption> options;
     private final JSObject cleanup;
 
-    private Binding(Mounted target, EventListener listener, BrowserRoot root) {
+    private Binding(JSObject target, EventListener listener, BrowserRoot root) {
       this.handler = listener.handler();
       this.options = listener.options();
       var type = listener.type();
-      var tag = ((LinkedNode.Tag<LiveBehavior>) target.view).tag();
       this.cleanup =
           Dom.listen(
-              target.first,
+              target,
               type,
               options.contains(EventOption.CAPTURE),
               options.contains(EventOption.PASSIVE),
               options.contains(EventOption.ONCE),
               event ->
                   root.run(
-                      "Java '" + type + "' handler",
-                      () -> handler.accept(new NativeEvent(event, target.first, tag))));
+                      "Java '" + type + "' handler", () -> handler.accept(new NativeEvent(event))));
     }
   }
 }

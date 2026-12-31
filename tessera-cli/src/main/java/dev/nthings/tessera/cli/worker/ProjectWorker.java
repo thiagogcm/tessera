@@ -30,9 +30,17 @@ import java.util.stream.Collectors;
 public final class ProjectWorker {
   private ProjectWorker() {}
 
-  public static void main(String... args) throws IOException, ClassNotFoundException {
-    var exchange = new Exchange(Path.of(args[0]));
-    exchange.answer(run(exchange.question(), exchange));
+  public static void main(String... args) {
+    int status = 1;
+    try {
+      var exchange = new Exchange(Path.of(args[0]));
+      exchange.answer(run(exchange.question(), exchange));
+      status = 0;
+    } catch (Throwable failure) {
+      failure.printStackTrace();
+    }
+    // A project may leave threads running, which would keep the JVM alive after the answer.
+    System.exit(status);
   }
 
   private static Reply run(Question question, Exchange exchange) throws IOException {

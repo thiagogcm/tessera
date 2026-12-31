@@ -24,12 +24,20 @@ import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,13 +58,12 @@ class DiscoveryIT {
     assertThat(example("wrong part owner").get("name").getAsString()).isEqualTo("tabs");
   }
 
-  @Test
-  void compilesAnEditedSourceTreeWithoutMavenAndRetainsTheLastSnapshotWhenItBreaks()
-      throws Exception {
+  /// A project that compiles without Maven, and its only source file.
+  private Path sources() throws IOException {
     Files.writeString(directory.resolve("tessera.properties"), "build=javac\nsite=example.Site");
-    var source =
-        Files.createDirectories(directory.resolve("src/main/java/example")).resolve("Site.java");
-    var code =
+    var folder = Files.createDirectories(directory.resolve("src/main/java/example"));
+    return Files.writeString(
+        folder.resolve("Site.java"),
         """
         package example;
         import dev.nthings.tessera.compiler.SiteProject;
@@ -71,8 +78,14 @@ class DiscoveryIT {
             return SiteDefinition.of(SiteRoute.of("/", page));
           }
         }
-        """;
-    Files.writeString(source, code);
+        """);
+  }
+
+  @Test
+  void compilesAnEditedSourceTreeWithoutMavenAndRetainsTheLastSnapshotWhenItBreaks()
+      throws Exception {
+    var source = sources();
+    var code = Files.readString(source);
     var id = snapshot(run(0, "build"));
     Files.writeString(source, code.replace("Billing", "Checkout"));
     run(0, "build");
@@ -83,6 +96,20 @@ class DiscoveryIT {
     assertThat(Publications.load(new Project(directory, ""), id, "").site().page("/").html())
         .contains("Billing");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
+  }
+
+  public static final class Background implements SiteProject {
+    @Override
+    public SiteDefinition definition() {
+      Thread.ofPlatform().start(() -> LockSupport.parkNanos(TimeUnit.MINUTES.toNanos(10)));
+      return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Home", Elements.h1("Home"))));
+    }
+  }
+
+  @Test
+  void answersWhenTheProjectLeavesAThreadRunning() throws Exception {
+    project(Background.class);
+    assertThat(run(0, "routes", "--reuse").get("data").toString()).contains("Home");
   }
 
   @Test
@@ -118,7 +145,7 @@ class DiscoveryIT {
         var page = PageDocument.of("Guide", Elements.main(Elements.h1(lines.getFirst()), content));
         return SiteDefinition.of(SiteRoute.of("/", page));
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       }
     }
   }
@@ -131,10 +158,10 @@ class DiscoveryIT {
         Files.writeString(
             Path.of("editions"),
             edition + "\n",
-            java.nio.file.StandardOpenOption.CREATE,
-            java.nio.file.StandardOpenOption.APPEND);
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND);
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       }
       return SiteDefinition.of(
               SiteRoute.of("/", PageDocument.of("Home", Elements.main(Elements.h1("Home")))),
@@ -483,7 +510,7 @@ class DiscoveryIT {
       var bundle =
           new WasmBundle(
                   "search",
-                  launcher.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                  launcher.getBytes(StandardCharsets.UTF_8),
                   new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0})
               .withDependency("index", Asset.text("/private/words list.txt", "ready"));
       var host =
@@ -678,13 +705,13 @@ class DiscoveryIT {
           }
         }
         try (var stream = Bulletin.class.getResourceAsStream("/headline.txt")) {
-          var headline = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+          var headline = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
           Files.writeString(Path.of("rendered"), headline);
           return SiteDefinition.of(
               SiteRoute.of("/", PageDocument.of("News", Elements.main(Elements.h1(headline)))));
         }
       } catch (IOException failure) {
-        throw new java.io.UncheckedIOException(failure);
+        throw new UncheckedIOException(failure);
       } catch (InterruptedException interrupted) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException(interrupted);
@@ -986,15 +1013,46 @@ class DiscoveryIT {
     return JsonParser.parseString(execute(exit, argv)).getAsJsonObject();
   }
 
-  private String execute(int exit, List<String> argv) throws IOException, InterruptedException {
+  private Process start(List<String> argv, Map<String, String> environment) throws IOException {
+    var builder = new ProcessBuilder(command(argv)).directory(directory.toFile());
+    builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+    builder.environment().putAll(environment);
+    return builder.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+  }
+
+  private static JsonObject event(BufferedReader events) {
+    try {
+      return JsonParser.parseString(events.readLine()).getAsJsonObject();
+    } catch (IOException failure) {
+      throw new UncheckedIOException(failure);
+    }
+  }
+
+  private static void await(Callable<InputStream> page, String text) throws Exception {
+    var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+    var body = "";
+    while (!body.contains(text) && System.nanoTime() < deadline) {
+      Thread.sleep(100);
+      try (var in = page.call()) {
+        body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      }
+    }
+    assertThat(body).contains(text);
+  }
+
+  private static List<String> command(List<String> argv) {
     assertThat(argv.getFirst()).isEqualTo("tessera");
     var command = new ArrayList<>(argv);
     var name = System.getProperty("os.name").startsWith("Windows") ? "tessera.cmd" : "tessera";
     command.set(0, Path.of("target/tessera/bin", name).toAbsolutePath().toString());
+    return command;
+  }
+
+  private String execute(int exit, List<String> argv) throws IOException, InterruptedException {
     var stdout = Files.createTempFile(directory, "stdout", ".log");
     var stderr = Files.createTempFile(directory, "stderr", ".log");
     var builder =
-        new ProcessBuilder(command)
+        new ProcessBuilder(command(argv))
             .directory(directory.toFile())
             .redirectOutput(stdout.toFile())
             .redirectError(stderr.toFile());

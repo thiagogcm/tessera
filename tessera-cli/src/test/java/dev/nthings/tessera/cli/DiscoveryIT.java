@@ -429,16 +429,15 @@ class DiscoveryIT {
     assertThat(last.get("inViewport").getAsBoolean()).isTrue();
     assertThat(last.getAsJsonObject("scroll").getAsJsonObject("page").get("y").getAsDouble())
         .isPositive();
-    var capture = last.getAsJsonObject("capture");
-    assertThat(capture.get("engine").getAsString()).isEqualTo(engine);
-    assertThat(capture.get("engineVersion").getAsString()).isNotBlank();
-    assertThat(capture.get("publication").getAsString()).isEqualTo(id);
-    assertThat(capture.get("step").getAsInt()).isEqualTo(16);
-    assertThat(capture.get("width").getAsInt()).isEqualTo(568);
-    assertThat(capture.get("height").getAsInt()).isEqualTo(260);
-    assertThat(capture.get("density").getAsDouble()).isEqualTo(2);
-    assertThat(capture.getAsJsonObject("preferences").get("scheme").getAsString())
-        .isEqualTo("dark");
+    assertThat(data.get("engine").getAsString()).isEqualTo(engine);
+    assertThat(data.get("engineVersion").getAsString()).isNotBlank();
+    assertThat(data.getAsJsonObject("snapshot").get("id").getAsString()).isEqualTo(id);
+    assertThat(data.get("width").getAsInt()).isEqualTo(568);
+    assertThat(data.get("height").getAsInt()).isEqualTo(260);
+    assertThat(data.get("density").getAsDouble()).isEqualTo(2);
+    var step = steps.get(15).getAsJsonObject();
+    assertThat(step.get("step").getAsInt()).isEqualTo(16);
+    assertThat(step.getAsJsonObject("preferences").get("scheme").getAsString()).isEqualTo("dark");
     assertThat(shots.resolve(last.get("screenshot").getAsString())).isNotEmptyFile();
   }
 

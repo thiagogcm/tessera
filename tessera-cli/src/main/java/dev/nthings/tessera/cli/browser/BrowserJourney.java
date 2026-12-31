@@ -37,16 +37,6 @@ public final class BrowserJourney {
   private record Observation(
       int step, String action, Preferences preferences, Object focus, Object measurement) {}
 
-  private record Capture(
-      int step,
-      String publication,
-      String engine,
-      String engineVersion,
-      int width,
-      int height,
-      double density,
-      Preferences preferences) {}
-
   private record Report(
       Publications.Snapshot snapshot,
       String engine,
@@ -314,94 +304,99 @@ public final class BrowserJourney {
     return locator;
   }
 
+  private Locator target(Page page, Step step) {
+    return unique(page, step.get("selector"));
+  }
+
   private Object perform(Page page, Step step) throws IOException {
-    switch (step.action()) {
-      case PRESS -> page.keyboard().press(step.get("key"));
+    return switch (step.action()) {
+      case FOCUS -> done(target(page, step)::focus);
+      case PRESS -> done(() -> page.keyboard().press(step.get("key")));
+      case ACTIVATE -> done(target(page, step)::click);
+      case FILL -> done(() -> target(page, step).fill(step.get("value")));
+      case SELECT -> done(() -> target(page, step).selectOption(step.get("value")));
+      case DRAG -> done(() -> target(page, step).dragTo(unique(page, step.get("to"))));
       case RELOAD -> {
         var response = page.reload();
         if (response == null || !response.ok()) {
           throw new IllegalStateException("Reload failed");
         }
+        yield Map.of();
       }
-      case FAIL_ONCE -> network.arm(step);
-      case PREFERENCES -> emulate(page, step.preferences());
-      case WAIT_REQUEST -> network.await(page, step);
-      default -> {
-        var target = unique(page, step.get("selector"));
-        switch (step.action()) {
-          case ACTIVATE -> target.click();
-          case FOCUS -> target.focus();
-          case FILL -> target.fill(step.get("value"));
-          case SELECT -> target.selectOption(step.get("value"));
-          case DRAG -> target.dragTo(unique(page, step.get("to")));
-          case WAIT_VISIBLE -> target.waitFor();
-          case WAIT_ENABLED ->
-              page.waitForCondition(() -> target.isVisible() && target.isEnabled());
-          case WAIT_TEXT ->
-              page.waitForCondition(() -> target.innerText().contains(step.get("text")));
-          case WAIT_STATE -> page.waitForCondition(() -> matches(target, step));
-          case WAIT_ACCESSIBLE -> {
-            AccessibilityReport.waitFor(target, step.get("role"), step.get("name"));
-            return Map.of("accessible", true);
-          }
-          case WAIT_DECODED -> {
-            problem = "The image did not decode. Check its source and reveal lazy images first.";
-            return target.evaluate(
-                """
-                (e, timeout) => new Promise((resolve, reject) => {
-                  if (!(e instanceof HTMLImageElement)) return reject();
-                  const timer = setTimeout(reject, timeout);
-                  e.decode().then(() => resolve({
-                    decoded: true, naturalWidth: e.naturalWidth, naturalHeight: e.naturalHeight
-                  }), reject).finally(() => clearTimeout(timer));
-                })
-                """,
-                plan.timeoutMs());
-          }
-          case REVEAL -> target.scrollIntoViewIfNeeded();
-          case CHECKPOINT -> {
-            problem =
-                "The checkpoint could not read all requested properties. Check the control type.";
-            var checkpoint = JourneyCheckpoint.read(index, target, step.properties());
-            checkpoints.put(step.get("name"), checkpoint);
-            return Map.of("properties", step.properties());
-          }
-          case COMPARE -> {
-            return checkpoints.get(step.get("name")).compare(target, step.properties());
-          }
-          case MEASURE -> {
-            target.waitFor();
-            var result = new LinkedHashMap<String, Object>();
-            result.put(
-                "capture",
-                new Capture(
-                    index,
-                    request.id(),
-                    request.engine(),
-                    engineVersion,
-                    plan.width(),
-                    plan.height(),
-                    plan.density(),
-                    step.preferences()));
-            result.put("control", target.evaluate(STATE));
-            LayoutReport.viewport(target, plan.timeoutMs())
-                .forEach((key, value) -> result.put(key.toString(), value));
-            result.put("origin", origin(target));
-            if (!request.screenshots().isEmpty()) {
-              String name = "step-" + index + ".png";
-              Files.write(
-                  Path.of(request.screenshots()).resolve(name),
-                  page.screenshot(),
-                  StandardOpenOption.CREATE_NEW);
-              result.put("screenshot", name);
-            }
-            return result;
-          }
-          default -> throw new IllegalStateException("Unsupported action");
-        }
+      case WAIT_VISIBLE -> done(target(page, step)::waitFor);
+      case WAIT_ACCESSIBLE -> {
+        AccessibilityReport.waitFor(target(page, step), step.get("role"), step.get("name"));
+        yield Map.of("accessible", true);
       }
-    }
+      case WAIT_DECODED -> decode(target(page, step));
+      case WAIT_ENABLED -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> target.isVisible() && target.isEnabled());
+        yield Map.of();
+      }
+      case WAIT_TEXT -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> target.innerText().contains(step.get("text")));
+        yield Map.of();
+      }
+      case WAIT_STATE -> {
+        var target = target(page, step);
+        page.waitForCondition(() -> matches(target, step));
+        yield Map.of();
+      }
+      case WAIT_REQUEST -> done(() -> network.await(page, step));
+      case FAIL_ONCE -> done(() -> network.arm(step));
+      case PREFERENCES -> done(() -> emulate(page, step.preferences()));
+      case REVEAL -> done(target(page, step)::scrollIntoViewIfNeeded);
+      case MEASURE -> measure(page, target(page, step));
+      case CHECKPOINT -> {
+        var target = target(page, step);
+        problem = "The checkpoint could not read all requested properties. Check the control type.";
+        checkpoints.put(step.get("name"), JourneyCheckpoint.read(index, target, step.properties()));
+        yield Map.of("properties", step.properties());
+      }
+      case COMPARE ->
+          checkpoints.get(step.get("name")).compare(target(page, step), step.properties());
+    };
+  }
+
+  /// Runs an action that has nothing to measure.
+  private static Object done(Runnable action) {
+    action.run();
     return Map.of();
+  }
+
+  private Object decode(Locator target) {
+    problem = "The image did not decode. Check its source and reveal lazy images first.";
+    return target.evaluate(
+        """
+        (e, timeout) => new Promise((resolve, reject) => {
+          if (!(e instanceof HTMLImageElement)) return reject();
+          const timer = setTimeout(reject, timeout);
+          e.decode().then(() => resolve({
+            decoded: true, naturalWidth: e.naturalWidth, naturalHeight: e.naturalHeight
+          }), reject).finally(() => clearTimeout(timer));
+        })
+        """,
+        plan.timeoutMs());
+  }
+
+  private Object measure(Page page, Locator target) throws IOException {
+    target.waitFor();
+    var result = new LinkedHashMap<String, Object>();
+    result.put("control", target.evaluate(STATE));
+    LayoutReport.viewport(target, plan.timeoutMs())
+        .forEach((key, value) -> result.put(key.toString(), value));
+    result.put("origin", origin(target));
+    if (!request.screenshots().isEmpty()) {
+      String name = "step-" + index + ".png";
+      Files.write(
+          Path.of(request.screenshots()).resolve(name),
+          page.screenshot(),
+          StandardOpenOption.CREATE_NEW);
+      result.put("screenshot", name);
+    }
+    return result;
   }
 
   private boolean matches(Locator target, Step step) {

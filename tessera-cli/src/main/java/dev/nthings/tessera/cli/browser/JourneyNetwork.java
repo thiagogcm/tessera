@@ -58,7 +58,6 @@ final class JourneyNetwork {
   }
 
   private final Map<String, String> paths = new LinkedHashMap<>();
-  private final Map<String, List<String>> names = new LinkedHashMap<>();
   private final Map<String, Asset> files;
   private final Map<com.microsoft.playwright.Request, Transfer> transfers = new LinkedHashMap<>();
   private final List<Match> failures = new ArrayList<>();
@@ -71,14 +70,17 @@ final class JourneyNetwork {
       if (address.outputPath().value().equals(bundle.page())) {
         bundle
             .resources()
-            .forEach((id, path) -> {
-              var url = Objects.requireNonNull(files.get(path)).url();
-              if (paths.putIfAbsent(id, url) == null) {
-                names.computeIfAbsent(url, _ -> new ArrayList<>()).add(id);
-              }
-            });
+            .forEach(
+                (id, path) -> paths.putIfAbsent(id, Objects.requireNonNull(files.get(path)).url()));
       }
     }
+  }
+
+  private List<String> resources(String path) {
+    return paths.entrySet().stream()
+        .filter(resource -> resource.getValue().equals(path))
+        .map(Map.Entry::getKey)
+        .toList();
   }
 
   List<String> resources() {
@@ -186,7 +188,7 @@ final class JourneyNetwork {
               transfer.started,
               transfer.completed,
               transfer.type,
-              names.getOrDefault(transfer.path, List.of()),
+              resources(transfer.path),
               asset == null ? null : asset.byteLength(),
               transfer.bytes(entry.getKey()),
               transfer.status,

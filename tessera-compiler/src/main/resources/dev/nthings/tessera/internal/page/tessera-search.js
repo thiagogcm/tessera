@@ -101,10 +101,12 @@ class TesseraSearch extends HTMLDialogElement {
         event.target.closest(".palette-item")
       ) this.requestClose();
     });
-    this.addEventListener("toggle", (event) => {
-      if (event.newState !== "open") return;
+    // The toggle event arrives after the dialog opens, when typing may already have requested the index.
+    this.addEventListener("beforetoggle", () => {
       this.#failed = false;
-      this.#filter();
+    });
+    this.addEventListener("toggle", (event) => {
+      if (event.newState === "open") this.#filter();
     });
   }
 

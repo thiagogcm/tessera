@@ -275,4 +275,31 @@ class SearchIT {
     dialog.getByRole(AriaRole.SEARCHBOX).fill("installation");
     assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(2);
   }
+
+  @BrowserTest
+  @DisplayName("typing as soon as search opens does not repeat a failed request")
+  void typingAtOnceRequestsTheIndexOnce(Session session) {
+    var page = session.open("/fixtures/indexed/");
+    var requests =
+        page.evaluate(
+            """
+            async () => {
+              let requests = 0;
+              window.fetch = async () => {
+                requests++;
+                throw new TypeError("offline");
+              };
+              const dialog = document.querySelector("dialog[data-search-index]");
+              const opened = new Promise(done => dialog.addEventListener("toggle", done));
+              dialog.showModal();
+              const query = dialog.querySelector("input");
+              query.value = "fallback";
+              query.dispatchEvent(new Event("input", {bubbles: true}));
+              await opened;
+              await new Promise(done => setTimeout(done));
+              return requests;
+            }
+            """);
+    assertThat(requests).isEqualTo(1);
+  }
 }

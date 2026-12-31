@@ -104,7 +104,7 @@ class DataIT {
     var code = codeBlock(page);
     code.scrollIntoViewIfNeeded();
 
-    var highlighted = lineBackground(page, code, "public IntoElement expand");
+    var highlighted = lineBackground(page, code, "public Content expand");
     var deleted = lineBackground(page, code, "-  return div()");
     var highlightedAndAdded = lineBackground(page, code, "+  var dialog");
     var added = lineBackground(page, code, "+  return dialog()");

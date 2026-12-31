@@ -1,9 +1,11 @@
 package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.section;
 import static dev.nthings.tessera.core.Elements.template;
 import static dev.nthings.tessera.core.Elements.textarea;
 import static dev.nthings.tessera.document.Documents.wasmMount;
@@ -15,21 +17,23 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
@@ -41,7 +45,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -51,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Wasm publication")
 class WasmPublicationTest {
@@ -133,7 +141,8 @@ class WasmPublicationTest {
     DocumentComponent page =
         context -> {
           context.contributeScript(script);
-          return DocumentElement.of(main().child(ColorSchemeToggle.of()))
+          return main()
+              .child(ColorSchemeToggle.of())
               .child(wasmMount("one", "a", bundle(), p("Fallback")));
         };
     var compiled =
@@ -157,7 +166,7 @@ class WasmPublicationTest {
         context -> {
           context.contributeHead(
               dev.nthings.tessera.core.Elements.el(HtmlTag.STYLE).text("p{color:red}"));
-          return DocumentElement.of(main())
+          return main()
               .children(
                   wasmMount("one", "a", bundle(), p("Fallback")),
                   Documents.script("module", "console.log('</script>');\r\n"),
@@ -197,7 +206,7 @@ class WasmPublicationTest {
   @DisplayName("an inline page holds each bundle resource once and links no file")
   void inlinePageHoldsItsBundles() throws Exception {
     var body =
-        DocumentElement.of(main())
+        main()
             .child(wasmMount("one", "a", bundle(), p("Home")))
             .child(wasmMount("two", "b", bundle(), p("More")));
     var compiled = Compiler.forPage().compile(PageDocument.of("Mount", body));
@@ -223,7 +232,7 @@ class WasmPublicationTest {
   @DisplayName("shared bundles publish once and the deployment policy applies only to mount pages")
   void deduplicatesAcrossPagesAndKeepsPolicyLocal() {
     var home =
-        DocumentElement.of(main())
+        main()
             .child(wasmMount("one", "a", bundle(), p().text("Home")))
             .child(wasmMount("two", "b", bundle(), p().text("More")));
     var site =
@@ -251,6 +260,78 @@ class WasmPublicationTest {
         .hasSize(1);
   }
 
+  private static CompiledSite siteWithPolicy(String name, String policy) {
+    var headers = new LinkedHashMap<String, String>();
+    headers.put(name, policy);
+    var mount = wasmMount("one", "a", bundle(), p("Fallback"));
+    return Compiler.forSite()
+        .compile(
+            SiteDefinition.of(
+                    SiteRoute.of("/plain", PageDocument.of("Plain", main().text("Plain"))),
+                    SiteRoute.of("/editor", PageDocument.of("Editor", mount)),
+                    SiteRoute.of("/viewer", PageDocument.of("Viewer", mount)))
+                .withHeaders(headers));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Content-Security-Policy", "content-security-policy"})
+  @DisplayName("the site's own policy is the only one a mount page gets")
+  void sitePolicyReplacesTheGeneratedOne(String name) {
+    var policy =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://analytics.example";
+    var site = siteWithPolicy(name, policy);
+
+    assertThat(site.headersFile()).startsWith("/*\n  " + name + ": " + policy + "\n");
+    assertThat(site.headersFile().toLowerCase(Locale.ROOT))
+        .containsOnlyOnce("content-security-policy");
+    // The page still holds no inline rules, so the header must keep naming their file.
+    assertThat(site.headers().get("/editor")).containsOnlyKeys("Speculation-Rules");
+    assertThat(site.warnings()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a policy that only reports leaves the generated one in place")
+  void reportOnlyPolicyKeepsTheGeneratedOne() {
+    var site = siteWithPolicy("Content-Security-Policy-Report-Only", "default-src 'none'");
+
+    assertThat(site.headers().get("/editor")).containsKey("Content-Security-Policy");
+    assertThat(site.warnings()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "default-src 'self'",
+        "default-src *; script-src 'self' 'unsafe-inline'",
+        "default-src 'wasm-unsafe-eval'; script-src 'self'",
+        "script-src 'self'; script-src 'wasm-unsafe-eval'",
+        "script-src 'wasm-unsafe-eval', default-src 'self'",
+        "script-src"
+      })
+  @DisplayName("a site policy that blocks WebAssembly is reported once as a warning")
+  void warnsAboutPoliciesThatBlockWasm(String policy) {
+    assertThat(siteWithPolicy("Content-Security-Policy", policy).warnings())
+        .singleElement()
+        .satisfies(warning -> {
+          assertThat(warning.rule()).isEqualTo("wasm-policy");
+          assertThat(warning.severity()).isEqualTo(Diagnostic.Severity.WARNING);
+          assertThat(warning.message()).contains("\"/editor\" and on 1 more");
+        });
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "img-src 'self'",
+        "default-src 'self' 'wasm-unsafe-eval'",
+        "Script-Src 'self' 'WASM-unsafe-eval'; default-src 'none'",
+        "script-src 'self' 'unsafe-eval'"
+      })
+  @DisplayName("a site policy that lets WebAssembly run gets no warning")
+  void acceptsPoliciesThatAllowWasm(String policy) {
+    assertThat(siteWithPolicy("Content-Security-Policy", policy).warnings()).isEmpty();
+  }
+
   @Test
   @DisplayName("fallback content takes the ids the live root renders in the same host")
   void fallbackIdsMatchTheLiveRoot() {
@@ -275,6 +356,37 @@ class WasmPublicationTest {
         .containsExactlyInAnyOrderElementsOf(Snapshots.render(content, "notes").ids());
   }
 
+  @Test
+  @DisplayName("a view shows its state without handlers, as a fallback and on a static page")
+  void showsTheInitialStateOfAView() {
+    Supplier<Content> view =
+        () ->
+            section(
+                Button.of("Save").onClick(() -> {}),
+                button("Close"),
+                Forms.input("name", InputType.TEXT).ariaLabel("Name").bindValue("Ada", _ -> {}),
+                Forms.input("news", InputType.CHECKBOX)
+                    .ariaLabel("News")
+                    .bindChecked(true, _ -> {}),
+                Documents.late(_ -> button("Clear").onClick(() -> {})));
+    var page =
+        RenderedPage.of(
+            Compiler.forPage()
+                .compile(
+                    PageDocument.of(
+                        "Profile",
+                        main(
+                            wasmMount("profile", "profile", bundle(), view.get()),
+                            div(Documents.still(view.get())).id(ElementRef.page("static"))))));
+
+    for (var id : List.of("profile", "static")) {
+      var shown = page.elementById(id);
+      assertThat(shown.select("button[disabled]").eachText()).containsExactly("Save", "Clear");
+      assertThat(shown.selectFirst("input[name=name]")).hasAttribute("value", "Ada");
+      assertThat(shown.selectFirst("input[name=news]").hasAttr("checked")).isTrue();
+    }
+  }
+
   static Stream<Arguments> misplacedMounts() {
     var bundle = bundle();
     var mount = wasmMount("host", "view", bundle, p().text("Fallback"));
@@ -283,13 +395,10 @@ class WasmPublicationTest {
             "a mount nested in another mount's fallback",
             wasmMount("outer", "view", bundle, wasmMount("inner", "view", bundle, p().text("x"))),
             "wasm-mount-placement"),
-        argumentSet(
-            "a mount inside a template",
-            DocumentElement.of(template()).child(mount),
-            "wasm-mount-placement"),
+        argumentSet("a mount inside a template", template().child(mount), "wasm-mount-placement"),
         argumentSet(
             "a mount inside a textarea",
-            DocumentElement.of(textarea().ariaLabel("Text")).child(mount),
+            textarea().ariaLabel("Text").child(mount),
             "wasm-mount-placement"),
         argumentSet(
             "a fallback action that cannot launch Java",
@@ -304,7 +413,7 @@ class WasmPublicationTest {
   @ParameterizedTest
   @MethodSource("misplacedMounts")
   @DisplayName("mount placement and fallback content are validated")
-  void validatesMountPlacementAndFallback(DocumentContent content, String rule) {
+  void validatesMountPlacementAndFallback(Content content, String rule) {
     assertThat(
             Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Mount", content))))
         .contains(rule);
@@ -321,7 +430,7 @@ class WasmPublicationTest {
                 .compile(
                     PageDocument.of(
                         "Mounts",
-                        DocumentElement.of(main())
+                        main()
                             .children(
                                 wasmMount("first", "view", bundle(), fallback),
                                 wasmMount(

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.site;
 
+import static dev.nthings.tessera.core.Elements.fragment;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
@@ -8,7 +9,6 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static dev.nthings.tessera.support.SiteFixtures.documentationRoutes;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.page.PageDocument;
 import java.util.List;
@@ -25,7 +25,7 @@ class SiteNavigationTest {
 
   /// The route a rendered link leads to.
   private String routeOf(Element link) {
-    return site.route(link.attr("href")).map(route -> route.path().value()).orElseThrow();
+    return site.route(link.attr("href")).map(SiteRoute::path).orElseThrow();
   }
 
   private Elements pagerLinks(String path) {
@@ -38,7 +38,7 @@ class SiteNavigationTest {
   void pagerLinksNeighbouringRoutes() {
     assertThat(pagerLinks("/guide"))
         .extracting(this::routeOf, this::side)
-        .containsExactly(tuple("/", "Previous"), tuple("/faq", "Next"));
+        .containsExactly(tuple("/", "Previous"), tuple("/faq/", "Next"));
     assertThat(pagerLinks("/guide"))
         .extracting(Element::text)
         .satisfiesExactly(
@@ -46,10 +46,10 @@ class SiteNavigationTest {
             next -> assertThat(next).contains("FAQ"));
     assertThat(pagerLinks("/"))
         .extracting(this::routeOf, this::side)
-        .containsExactly(tuple("/guide", "Next"));
+        .containsExactly(tuple("/guide/", "Next"));
     assertThat(pagerLinks("/faq/"))
         .extracting(this::routeOf, this::side)
-        .containsExactly(tuple("/guide", "Previous"));
+        .containsExactly(tuple("/guide/", "Previous"));
   }
 
   /// Which side of the pager a link is on, from its visible hint.
@@ -100,7 +100,7 @@ class SiteNavigationTest {
     var links =
         renderMain(SiteNavigation.searchPalette(site.routes(), "Pages")).elements("a[href]");
 
-    assertThat(links).extracting(this::routeOf).containsExactly("/", "/guide", "/faq");
+    assertThat(links).extracting(this::routeOf).containsExactly("/", "/guide/", "/faq/");
     assertThat(links.get(0).text()).contains("Tessera Home", "Static HTML/CSS compiler");
     assertThat(links.get(1).text()).contains("Getting Started");
     assertThat(links.get(2).text()).contains("FAQ");
@@ -109,19 +109,12 @@ class SiteNavigationTest {
   @Test
   @DisplayName("a shared layout builds pager and palette links that pass validation on every route")
   void navigationPassesSiteLinkValidation() {
-    DocumentComponent layout =
-        context ->
-            main()
-                .children(
-                    SiteNavigation.searchPalette(site.routes(), "Pages"),
-                    SiteNavigation.docPager(site.routes(), context.address().orElseThrow()));
     var withNavigation =
-        SiteDefinition.of(
-            site.routes().stream()
-                .map(route ->
-                    SiteRoute.of(
-                        route.path().value(), PageDocument.of(route.document().title(), layout)))
-                .toList());
+        site.withLayout((page, pages) ->
+            fragment(
+                SiteNavigation.searchPalette(pages, "Pages"),
+                page.document().body(),
+                SiteNavigation.docPager(pages, page.address())));
 
     var compiled = Compiler.forSite().compile(withNavigation);
     assertThat(Jsoup.parse(compiled.pages().get("/guide")).select("nav a"))

@@ -4,8 +4,8 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.footer;
 import static dev.nthings.tessera.core.Elements.p;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.TextWrap;
@@ -57,7 +57,7 @@ public final class Modal extends DialogView<Modal> {
   }
 
   /// Adds buttons or links to the footer, before the close button.
-  public Modal actions(IntoElement... actions) {
+  public Modal actions(Content... actions) {
     for (var action : actions) {
       this.actions.add(action.intoElement());
     }

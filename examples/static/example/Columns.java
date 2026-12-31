@@ -1,15 +1,10 @@
 package example;
 
-import static dev.nthings.tessera.components.TableGrid.Align.NUMERIC;
-import static dev.nthings.tessera.css.CssLength.rem;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.TableColumn;
-import dev.nthings.tessera.components.TableColumns;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.TableLayout;
-import dev.nthings.tessera.page.PageDocument;
-import java.util.List;
+import static dev.nthings.tessera.components.TableGrid.Align.NUMERIC;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Columns {
   record Reading(String name, int millis) {}

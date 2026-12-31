@@ -1,7 +1,7 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.CssLength;
@@ -61,7 +61,7 @@ public final class ScrollProgressBar extends BuiltinComponent
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     return Elements.div()
         .ariaHidden(true)
         .fixed()

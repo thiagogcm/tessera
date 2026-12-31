@@ -46,6 +46,7 @@ public final class SiteCompiler {
   private final CompilationSettings settings;
   private final OutputMode.External output;
   private final BasePath basePath;
+  private final AuthorPolicy policy;
   private final List<Diagnostic> diagnostics = new ArrayList<>();
   private final OutputPaths paths = new OutputPaths(diagnostics);
 
@@ -55,6 +56,7 @@ public final class SiteCompiler {
     this.settings = settings;
     this.output = output;
     this.basePath = BasePath.of(site.baseUrl());
+    this.policy = AuthorPolicy.of(site.headers());
   }
 
   /// Compiles `site` and reports the style declarations of the `traced` routes, whose pages are
@@ -88,6 +90,7 @@ public final class SiteCompiler {
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
     SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);
+    policy.validate(pages, diagnostics);
     WarningPolicy.requireNoErrors(diagnostics);
 
     return new SiteCompilation(write(pages, resources, speculation, hashedFiles), reports);
@@ -174,7 +177,7 @@ public final class SiteCompiler {
       var page = pages.get(i);
       html.put(page.path(), written.get(i).html());
       stylesheets.put(page.path(), resources.forPage(page).stylesheets());
-      var own = speculation.headers(written.get(i).headers());
+      var own = policy.replaceIn(speculation.headers(written.get(i).headers()));
       if (!own.isEmpty()) {
         headers.put(page.path(), own);
       }
@@ -189,6 +192,10 @@ public final class SiteCompiler {
         site.headers(),
         site.redirects(),
         pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+        pages.stream()
+            .map(SitePage::prepared)
+            .flatMap(page -> resources.common().workers(page.file(), page.workers()).stream())
+            .toList(),
         written.stream().flatMap(page -> page.embedded().stream()).toList(),
         diagnostics);
   }
@@ -277,7 +284,7 @@ public final class SiteCompiler {
           var canonicalUrl = route.document().seo().canonicalUrl();
           // The host serves the not-found page at any unknown URL, so only its document can
           // give it a canonical URL.
-          if (canonicalUrl == null && !route.path().value().equals(SiteRoute.NOT_FOUND_PATH)) {
+          if (canonicalUrl == null && !route.path().equals(SiteRoute.NOT_FOUND_PATH)) {
             canonicalUrl = address.absoluteUrl().orElse(null);
           }
           try {

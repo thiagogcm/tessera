@@ -9,6 +9,6 @@ import dev.nthings.tessera.site.SiteRoute;
 record SitePage(SiteRoute route, PageAddress address, PreparedPage prepared) {
   /// The normalized route path.
   String path() {
-    return route.path().value();
+    return route.address().routePath();
   }
 }

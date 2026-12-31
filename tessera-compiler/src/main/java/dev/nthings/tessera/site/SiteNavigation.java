@@ -13,8 +13,8 @@ public final class SiteNavigation {
   private SiteNavigation() {}
 
   /// `SearchPalette` over `routes`, such as [SiteDefinition#routes()], under `group`. Each route
-  /// links to its published URL ([SiteRoute#documentUri()]), with its description and path shown
-  /// beside it. Set an id or other options on the returned palette.
+  /// links to its published URL ([SiteRoute#path()]), with its description and path shown beside
+  /// it. Set an id or other options on the returned palette.
   public static SearchPalette searchPalette(List<SiteRoute> routes, String group) {
     var palette = SearchPalette.of();
     for (var route : routes) {
@@ -22,8 +22,9 @@ public final class SiteNavigation {
       if (!search.included()) {
         continue;
       }
-      var href = route.documentUri().toASCIIString();
-      var item = SearchPalette.Item.of(href, search.title()).withBadge(route.path().value());
+      var item =
+          SearchPalette.Item.of(route.path(), search.title())
+              .withBadge(route.address().routePath());
       var description = route.searchDescription();
       palette.item(
           Objects.requireNonNullElse(search.category(), group),
@@ -39,7 +40,7 @@ public final class SiteNavigation {
   public static DocPager docPager(List<SiteRoute> routes, PageAddress current) {
     var here =
         routes.stream()
-            .filter(route -> route.path().value().equals(current.routePath()))
+            .filter(route -> route.address().routePath().equals(current.routePath()))
             .findFirst()
             .orElseThrow(() ->
                 new IllegalArgumentException("No route registered at " + current.routePath()));
@@ -61,6 +62,6 @@ public final class SiteNavigation {
   }
 
   private static Link link(SiteRoute route) {
-    return new Link(route.documentUri().toASCIIString(), route.navigation().title());
+    return new Link(route.path(), route.navigation().label());
   }
 }

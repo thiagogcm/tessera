@@ -11,7 +11,7 @@ import dev.nthings.tessera.visualization.LinkedSelection;
 ///
 /// ```java
 /// var marks = new LinkedMarks<>(root, selection);
-/// chart.child(at.place(marks.bind(bar, key))).child(at.place(marks.bind(link, key)));
+/// chart.child(marks.bind(bar, key)).child(marks.bind(link, key));
 /// ```
 ///
 /// Clear the previews of the selection before a filter removes interactive marks.

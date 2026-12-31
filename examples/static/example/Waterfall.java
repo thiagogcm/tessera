@@ -1,22 +1,12 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.css.CssLength.px;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.visualization.Interval;
-import dev.nthings.tessera.visualization.IntervalSeries;
-import dev.nthings.tessera.visualization.LinearScale;
-import dev.nthings.tessera.visualization.SeriesMetric;
-import dev.nthings.tessera.visualization.SeriesPlot;
-import dev.nthings.tessera.visualization.TimeSeries;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import dev.nthings.tessera.visualization.PlotFrame;
-import java.util.List;
 
 public class Waterfall {
   public static void main(String[] args) {
@@ -27,7 +17,7 @@ public class Waterfall {
                 new Interval<>("unit", 4, 10, "Unit tests"),
                 new Interval<>("lint", 4, 7, "Lint")));
     var window = new TimeWindow(0, 10);
-    var body = dev.nthings.tessera.core.Elements.main(h1("Build"));
+    var body = Elements.main(h1("Build"));
     var ticks = window.ticks(2, seconds -> seconds + " s");
     body.child(PlotFrame.labels(ticks));
     for (var task : tasks.rows()) {

@@ -6,15 +6,13 @@ import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.css.CssLength.px;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateException;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.ImageFocus;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.HeroImage;
 import dev.nthings.tessera.support.Diagnostics;
 import java.util.stream.Stream;
@@ -35,10 +33,10 @@ class ImageTest {
             .rounded(px(2))
             .element(img -> img.id(ref).rounded(px(6)))
             .styles(crop);
-    var captured = DocumentElement.of(image);
+    var captured = image.toTagElement();
     image.rounded(px(12));
 
-    var actual = renderDocumentMain(captured);
+    var actual = renderMain(captured);
     assertThat(actual.element("img#coast")).hasAttribute("loading", "lazy");
     assertThat(actual.ruleOf(actual.element("img#coast")))
         .contains("border-radius:6px", "object-fit:cover");
@@ -78,7 +76,7 @@ class ImageTest {
   @ParameterizedTest
   @MethodSource("inaccessibleImages")
   @DisplayName("an image that would be misread or shift the layout is reported")
-  void reportsInaccessibleImage(IntoElement image, String rule) {
+  void reportsInaccessibleImage(Content image, String rule) {
     assertThat(Diagnostics.of(() -> renderMain(image)))
         .singleElement()
         .satisfies(d -> {
@@ -92,7 +90,7 @@ class ImageTest {
       "unknownDimensions opts an image out of image-dimensions, including through HeroImage")
   void unknownDimensionsAllowsUnmeasuredImages() {
     var page =
-        renderDocumentMain(
+        renderMain(
             HeroImage.of(Image.of("https://example.com/hero.jpg", "Hero").unknownDimensions()),
             Image.of("https://example.com/photo.jpg", "Photo").unknownDimensions(),
             img("https://example.com/inline.png", "Inline").unknownDimensions());

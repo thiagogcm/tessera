@@ -1,31 +1,18 @@
 package example;
 
+import module java.base;
+import module dev.nthings.tessera.browser;
+import module dev.nthings.tessera.compiler;
+
 import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssColor.srgb;
-import static dev.nthings.tessera.css.CssLength.rem;
+import static dev.nthings.tessera.css.CssLength.*;
 
-import dev.nthings.tessera.browser.BrowserEntry;
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Effect;
-import dev.nthings.tessera.browser.FetchResult;
-import dev.nthings.tessera.browser.SharedView;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.visualization.LinearScale;
-import dev.nthings.tessera.visualization.SeriesMetric;
-import dev.nthings.tessera.visualization.SeriesPlot;
-import dev.nthings.tessera.visualization.TimeSeries;
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
-public final class Checkout implements SharedView {
+public final class Checkout {
   static final String DATA = "/readings.txt";
-  static final ElementRef REFRESH = ElementRef.scoped("refresh");
+  private static final ElementRef REFRESH = ElementRef.scoped("refresh");
   private final Effect.Resource<BrowserServices.Latest> requests = Effect.resource(this::start);
   private List<Sample<Integer>> readings = parse("48 53 49 62 56 51 58");
   private String message = "Sample readings";
@@ -34,12 +21,12 @@ public final class Checkout implements SharedView {
   public static void main(String[] args) {
     BrowserEntry.start(args, Map.of("latency", host -> {
       var view = new Checkout();
-      return BrowserRoot.mount(host, view.live("readings", view.requests));
+      return BrowserRoot.mount(host,
+          _ -> fragment(view.render(), Live.effect("readings", view.requests)));
     }));
   }
 
-  @Override
-  public IntoElement render(Controls controls) {
+  Content render() {
     var series = new TimeSeries<>(new TimeWindow(0, 6), readings).regular(1);
     var plot = new SeriesPlot<>(series, new LinearScale(0, 160), 640, 200);
     var metric = new SeriesMetric<Integer>(ms -> ms, ms -> (int) ms + " ms");
@@ -56,8 +43,10 @@ public final class Checkout implements SharedView {
         p(message).role(Role.STATUS),
         chart.layout(),
         details(summary("All readings"), values),
-        controls.status(() -> controls.button(
-            button(retry ? "Retry" : "Refresh").id(REFRESH), () -> load(requests.get()))))
+        Live.when(
+            () -> Documents.wasmStart("Load latest readings").id(REFRESH),
+            _ -> button(retry ? "Retry" : "Refresh").id(REFRESH)
+                .onClick(() -> load(requests.get()))))
         .grid().gap(rem(1)).mt(rem(2));
   }
 

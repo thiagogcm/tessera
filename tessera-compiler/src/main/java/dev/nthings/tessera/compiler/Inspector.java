@@ -79,7 +79,7 @@ public final class Inspector {
             var result = compile(definition, candidate -> candidate == selected);
             return new RouteInspection(
                 result.site(),
-                Objects.requireNonNull(result.styles().get(selected.path().value())));
+                Objects.requireNonNull(result.styles().get(selected.address().routePath())));
           });
     });
   }

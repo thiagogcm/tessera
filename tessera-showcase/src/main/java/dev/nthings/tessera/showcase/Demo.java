@@ -7,7 +7,7 @@ import static dev.nthings.tessera.core.Elements.ul;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Formatting;
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementBlock;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -16,8 +16,6 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
-import dev.nthings.tessera.document.components.DocumentSection;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,7 +26,7 @@ final class Demo implements DocumentComponent {
   private final String title;
   private final String summary;
   private List<String> features = List.of();
-  private final List<DocumentContent> examples = new ArrayList<>();
+  private final List<Content> examples = new ArrayList<>();
   private String[] code = {};
   private Section.Surface surface = Section.Surface.CARD;
 
@@ -48,7 +46,7 @@ final class Demo implements DocumentComponent {
   }
 
   /// Adds examples, portable or document content such as deferred dialogs or footnotes.
-  Demo example(DocumentContent... content) {
+  Demo example(Content... content) {
     examples.addAll(List.of(content));
     return this;
   }
@@ -88,7 +86,7 @@ final class Demo implements DocumentComponent {
   }
 
   @Override
-  public DocumentContent expand(DocumentContext context) {
+  public Content expand(DocumentContext context) {
     var section =
         Section.of(id, title)
             .surface(surface)
@@ -99,15 +97,13 @@ final class Demo implements DocumentComponent {
                     .styles(Layout.cluster(CssLength.rem(0.375)))
                     .children(features.stream().map(name -> li(Formatting.inlineCode(name)))));
     var stage =
-        DocumentElement.of(
-                div()
-                    .styles(Layout.stack(CssLength.rem(1)))
-                    .p(CssLength.rem(1.25))
-                    .rounded(CssLength.rem(0.75))
-                    .bg(Tokens.SURFACE_CANVAS)
-                    .border(Border.hairline(Tokens.BORDER_SUBTLE)))
+        div()
+            .styles(Layout.stack(CssLength.rem(1)))
+            .p(CssLength.rem(1.25))
+            .rounded(CssLength.rem(0.75))
+            .bg(Tokens.SURFACE_CANVAS)
+            .border(Border.hairline(Tokens.BORDER_SUBTLE))
             .children(examples);
-    return DocumentSection.of(
-        section, stage, CodeBlock.ofLines(code).filename("Usage").language("java"));
+    return section.children(stage, CodeBlock.ofLines(code).filename("Usage").language("java"));
   }
 }

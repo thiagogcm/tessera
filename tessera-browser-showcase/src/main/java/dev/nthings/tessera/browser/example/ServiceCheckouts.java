@@ -55,9 +55,9 @@ final class ServiceCheckouts {
     paged = rows;
   }
 
-  TagElement render(Bindings bind) {
+  TagElement render() {
     var toggle = control(expanded ? "Hide checkouts" : "View checkouts").ariaExpanded(expanded);
-    var header = row().child(bind.button(toggle, this::toggle));
+    var header = row().child(toggle.onClick(this::toggle));
     var panel = div(header).grid().gap(px(8)).minInlineSize(zero());
     if (!expanded) {
       return panel;
@@ -73,16 +73,16 @@ final class ServiceCheckouts {
     var next = control("Next").ariaDisabled(end == rows.size());
     header.child(
         row()
-            .child(bind.button(previous, () -> turn(rows, -1)))
+            .child(previous.onClick(() -> turn(rows, -1)))
             .child(small((start + 1) + "–" + end + " of " + rows.size()).ariaLive(AriaLive.POLITE))
-            .child(bind.button(next, () -> turn(rows, 1))));
+            .child(next.onClick(() -> turn(rows, 1))));
     var reports = filters.visible().series();
     var body = tbody();
     for (var checkout : rows.subList(start, end)) {
       var report = reports.at(checkout.second()).orElseThrow();
       body.child(
           tr(
-                  th(inspector.checkout(bind, report, checkout))
+                  th(inspector.checkout(report, checkout))
                       .attr("scope", "row")
                       .textAlign(TextAlign.START)
                       .py(px(3)),

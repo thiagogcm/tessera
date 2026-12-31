@@ -10,8 +10,8 @@ import dev.nthings.tessera.browser.visualization.FacetMenu;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.AriaLive;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -210,13 +210,13 @@ final class ServiceFilters {
         .child(results);
   }
 
-  TagElement controls(Bindings bind) {
+  TagElement controls() {
     var range = interval();
     var menus =
         div(
-                menu(bind, "Service", SERVICES_MENU, range.services),
-                menu(bind, "Error category", RESULTS_MENU, range.results),
-                menu(bind, "Latency band", BANDS_MENU, range.bands))
+                menu("Service", SERVICES_MENU, range.services),
+                menu("Error category", RESULTS_MENU, range.results),
+                menu("Latency band", BANDS_MENU, range.bands))
             .grid()
             .gridColumns(TrackList.autoFit(px(242)))
             .gap(px(12));
@@ -232,7 +232,7 @@ final class ServiceFilters {
         strong(count)
             .ariaLive(view.following() ? AriaLive.OFF : AriaLive.POLITE)
             .textColor(range.count == 0 ? GOLD : INK);
-    return div(menus, row().child(status).child(bind.button(clear, this::clear)))
+    return div(menus, row().child(status).child(clear.onClick(this::clear)))
         .role(Role.GROUP)
         .ariaLabel("Checkout filters")
         .grid()
@@ -245,8 +245,7 @@ final class ServiceFilters {
     }
   }
 
-  private <K> TagElement menu(
-      Bindings bind, String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
+  private <K> TagElement menu(String title, FacetMenu<Checkout, K> menu, Map<K, Long> counts) {
     var field =
         select()
             .fontInherit()
@@ -258,7 +257,7 @@ final class ServiceFilters {
             .minInlineSize(zero())
             .inlineSize(pct(100));
     return Elements.label(title)
-        .child(bind.place(menu.bind(field, "All", counts, () -> filter, this::change)))
+        .child(menu.bind(field, "All", counts, () -> filter, this::change))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))
@@ -267,7 +266,7 @@ final class ServiceFilters {
   }
 
   /// A range count, as a toggle that filters every view by its band.
-  IntoElement band(Bindings bind, Bucket bucket, TagElement bar) {
+  Content band(Bucket bucket, TagElement bar) {
     var band = bucket.band();
     var name = ServiceDistribution.label(band);
     boolean selected = filter.selected(BAND, band);
@@ -302,10 +301,8 @@ final class ServiceFilters {
     if (selected) {
       toggle.underline();
     }
-    return bind.button(
-        toggle,
-        () ->
-            change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
+    return toggle.onClick(() ->
+        change(filter.selected(BAND, band) ? filter.without(BAND) : filter.where(BAND, band)));
   }
 
   void filterBand(Band band, long time) {

@@ -3,7 +3,9 @@ package dev.nthings.tessera.document.components;
 import static dev.nthings.tessera.core.Elements.aside;
 import static dev.nthings.tessera.core.Elements.div;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Element;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.Container;
 import dev.nthings.tessera.css.CssColor;
@@ -14,11 +16,9 @@ import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.LongForm;
-import dev.nthings.tessera.internal.document.DocumentTree;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
 /// body, is spaced as in [dev.nthings.tessera.components.Prose].
 ///
 /// The table of contents is collected from the document, so the layout is document content. Create
-/// one with [#of(DocumentContent...)] and add more sections as children; they keep their page-level
-/// ids, so links to them do not depend on the layout.
+/// one with [#of(Content...)] and add more sections as children; they keep their page-level ids, so
+/// links to them do not depend on the layout.
 ///
 /// Without a [#scopeId(String)], the compiler numbers instances `doc-layout-<n>`.
 public final class DocLayout extends BuiltinDocumentComponent implements FluentBuilder<DocLayout> {
@@ -44,13 +44,13 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   private static final String COLUMN = ":scope > .doc-grid > .doc-prose-col";
 
   private @Nullable String id;
-  private final List<DocumentTree> sections = new ArrayList<>();
+  private final List<Element> sections = new ArrayList<>();
   private TableOfContents outline = TableOfContents.of("On this page");
 
   private DocLayout() {}
 
   /// Creates a layout around `sections`.
-  public static DocLayout of(DocumentContent... sections) {
+  public static DocLayout of(Content... sections) {
     return new DocLayout().children(sections);
   }
 
@@ -66,24 +66,24 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   }
 
   /// Adds `section` after the existing sections.
-  public DocLayout child(DocumentContent section) {
-    sections.add(DocumentTree.of(section));
+  public DocLayout child(Content section) {
+    sections.add(section.intoElement());
     return this;
   }
 
   /// Adds each section in order.
-  public DocLayout children(DocumentContent... sections) {
+  public DocLayout children(Content... sections) {
     return children(List.of(sections));
   }
 
   /// Adds each section in iteration order.
-  public DocLayout children(Collection<? extends DocumentContent> sections) {
+  public DocLayout children(Collection<? extends Content> sections) {
     sections.forEach(this::child);
     return this;
   }
 
   /// Adds each section from `stream` in order. The stream is consumed.
-  public DocLayout children(Stream<? extends DocumentContent> stream) {
+  public DocLayout children(Stream<? extends Content> stream) {
     stream.sequential().forEachOrdered(this::child);
     return this;
   }
@@ -96,12 +96,12 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
+  Content expand(DocumentContext context) {
     return new LayoutScope(id, List.copyOf(sections), outline);
   }
 
   private record LayoutScope(
-      @Nullable String scopeId, List<DocumentTree> sections, TableOfContents outline)
+      @Nullable String scopeId, List<Element> sections, TableOfContents outline)
       implements DocumentScope {
 
     @Override
@@ -155,11 +155,10 @@ public final class DocLayout extends BuiltinDocumentComponent implements FluentB
     }
 
     @Override
-    public DocumentElement expand(DocumentContext context) {
-      var proseCol = DocumentElement.of(div().attr("class", "doc-prose-col")).children(sections);
-      var sidebar = DocumentElement.of(aside(), outline);
-      var grid = DocumentElement.of(div().attr("class", "doc-grid"), proseCol, sidebar);
-      return DocumentElement.of(div(), grid);
+    public TagElement expand(DocumentContext context) {
+      return div(
+          div(div().attr("class", "doc-prose-col").children(sections), aside(outline))
+              .attr("class", "doc-grid"));
     }
   }
 }

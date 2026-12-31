@@ -2,7 +2,6 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveField;
@@ -10,6 +9,7 @@ import dev.nthings.tessera.browser.event.ControlState;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
@@ -37,28 +37,27 @@ final class ControlledFormDemo {
     return BrowserRoot.mount(host, new ControlledFormDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
-    return LiveElement.of(
-            Elements.section()
-                .ariaLabel("Profile")
-                .children(
-                    Elements.h2().text("Profile"),
-                    Elements.p()
-                        .role(Role.STATUS)
-                        .ariaLabel("Preview")
-                        .text(
-                            "Text: "
-                                + text
-                                + "; notes: "
-                                + notes
-                                + "; checked: "
-                                + checked
-                                + "; choice: "
-                                + choice
-                                + "; choices: "
-                                + String.join(",", choices)),
-                    Elements.p().text("Autosaved " + autosaves + " times")))
+    return Elements.section()
+        .ariaLabel("Profile")
+        .children(
+            Elements.h2().text("Profile"),
+            Elements.p()
+                .role(Role.STATUS)
+                .ariaLabel("Preview")
+                .text(
+                    "Text: "
+                        + text
+                        + "; notes: "
+                        + notes
+                        + "; checked: "
+                        + checked
+                        + "; choice: "
+                        + choice
+                        + "; choices: "
+                        + String.join(",", choices)),
+            Elements.p().text("Autosaved " + autosaves + " times"))
         .children(
             Live.effect(
                 "autosave",
@@ -66,11 +65,11 @@ final class ControlledFormDemo {
             Ui.checkbox("Lock form", locked, value -> locked = value),
             Ui.checkbox(
                 "Let the browser own the fields", !controlled, value -> controlled = !value),
-            Ui.button("Clear form", root.update(this::clear)),
+            Ui.button("Clear form", this::clear),
             fields(root));
   }
 
-  private LiveContent fields(BrowserRoot root) {
+  private Content fields(BrowserRoot root) {
     var username =
         LiveField.of(
             Field.of("Username", Forms.input("username", InputType.TEXT))
@@ -86,7 +85,8 @@ final class ControlledFormDemo {
                         root.invalidate();
                       }
                     }));
-    return LiveElement.of(Elements.form().ariaLabel("Profile form"))
+    return Elements.form()
+        .ariaLabel("Profile form")
         .children(
             field(
                 root,
@@ -127,7 +127,7 @@ final class ControlledFormDemo {
   /// A labelled `control` whose edits `apply` accepts, and that `bind` binds to Java state unless
   /// the browser owns the fields. A locked form, or text still being composed, is ignored without a
   /// render.
-  private LiveContent field(
+  private Content field(
       BrowserRoot root,
       String label,
       TagElement control,

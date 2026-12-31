@@ -3,11 +3,11 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.Command;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementBlock;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
@@ -27,9 +27,9 @@ import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.css.Tints;
 import org.jspecify.annotations.Nullable;
 
-/// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, IntoElement...)]
-/// creates a text button, accent and solid by default; [#icon(String, IntoElement)] an icon-only
-/// one, neutral and ghost by default. Use a link for navigation.
+/// Native `<button>`, `type="button"` unless [#submit()] is called. [#of(String, Content...)]
+/// creates a text button, accent and solid by default; [#icon(String, Content)] an icon-only one,
+/// neutral and ghost by default. Use a link for navigation.
 ///
 /// A button opens no id scope of its own, so the refs it binds and targets resolve in the enclosing
 /// scope. Each setter returns the same button, for chaining.
@@ -56,7 +56,7 @@ public final class Button extends BuiltinComponent
   /// Creates a button named `label`. Without `content`, `label` is its visible text. With
   /// `content`, the button shows the content and `label` becomes its `aria-label`, which assistive
   /// technology announces instead of the content text, so keep it matching the visible words.
-  public static Button of(String label, IntoElement... content) {
+  public static Button of(String label, Content... content) {
     var button = showing(content);
     if (content.length == 0) {
       button.button.text(label);
@@ -72,7 +72,7 @@ public final class Button extends BuiltinComponent
   }
 
   /// Creates a button that shows `content` and takes its accessible name from the content's text.
-  static Button showing(IntoElement... content) {
+  static Button showing(Content... content) {
     var button = new Button(Tone.ACCENT, Variant.SOLID);
     button.button.children(content);
     return button;
@@ -80,7 +80,7 @@ public final class Button extends BuiltinComponent
 
   /// Creates a square button that shows only `icon`. The icon is decorative and hidden from
   /// assistive technology, so `label` is the button's only accessible name.
-  public static Button icon(String label, IntoElement icon) {
+  public static Button icon(String label, Content icon) {
     var button = new Button(Tone.NEUTRAL, Variant.GHOST);
     button.button.ariaLabel(label);
     button.iconContent = icon.intoElement();
@@ -143,6 +143,13 @@ public final class Button extends BuiltinComponent
     return this;
   }
 
+  /// Runs `action` when the button is pressed in a browser root, as [TagElement#onClick(Runnable)]
+  /// does.
+  public Button onClick(Runnable action) {
+    button.onClick(action);
+    return this;
+  }
+
   /// Binds `ref` to the `<button>` element, so other elements can reference it. The ref binds in
   /// the enclosing id scope, so `ElementRef.scoped("save")` inside an id scope with id `toolbar`
   /// emits `toolbar--save`. Binding several refs aliases them, as [TagElement#id(ElementRef)] does.
@@ -173,9 +180,8 @@ public final class Button extends BuiltinComponent
     return this;
   }
 
-  /// The `<button>` element this configuration renders, built now. Wrapping this button directly in
-  /// `DocumentElement.of(...)` or `LiveElement.of(...)` calls this method automatically through
-  /// [TagHost]. Later setters do not change the returned element.
+  /// The `<button>` element this configuration renders, built now. Later setters do not change the
+  /// returned element.
   @Override
   public TagElement toTagElement() {
     var element = button.toTagElement();
@@ -224,7 +230,7 @@ public final class Button extends BuiltinComponent
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     return toTagElement();
   }
 

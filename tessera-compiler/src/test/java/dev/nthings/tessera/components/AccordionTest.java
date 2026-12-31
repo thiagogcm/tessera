@@ -4,7 +4,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,7 @@ class AccordionTest {
   @ParameterizedTest
   @MethodSource("separateAccordions")
   @DisplayName("separate exclusive accordions never share a page-wide group")
-  void separateAccordionsUseDistinctGroups(IntoElement first, IntoElement second) {
+  void separateAccordionsUseDistinctGroups(Content first, Content second) {
     var page = renderMain(first, second);
 
     assertThat(page.elements("details"))

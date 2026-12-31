@@ -18,9 +18,8 @@ import dev.nthings.tessera.components.ScrollProgressBar;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.StickyHeader;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
@@ -33,7 +32,6 @@ import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.css.WhiteSpace;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import java.util.List;
 
@@ -48,45 +46,43 @@ record Shell(List<Page> pages, Page page) implements DocumentComponent {
               s -> s.px(CssLength.fluid(CssLength.rem(1), CssLength.cqi(3), CssLength.rem(2))));
 
   @Override
-  public DocumentContent expand(DocumentContext context) {
+  public Content expand(DocumentContext context) {
     var inspector = inspector();
     var search = search();
     var main =
-        DocumentElement.of(
-            Elements.main()
-                .styles(COLUMN)
-                .styles(Layout.stack(CssLength.rem(2.5)))
-                .py(CssLength.rem(2))
-                .child(heading()),
-            page.body(),
-            pager());
-    return DocumentElement.of(
-        div()
-            .overflowAnchorNone()
-            .children(
-                ScrollProgressBar.of(),
-                header(
-                    search.triggerButton(),
-                    quickActions(inspector),
-                    inspector.triggerButton("Inspector"),
-                    ColorSchemeToggle.of().animated())),
-        main,
-        footer()
+        Elements.main()
             .styles(COLUMN)
+            .styles(Layout.stack(CssLength.rem(2.5)))
             .py(CssLength.rem(2))
-            .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
-            .textColor(Tokens.TEXT_MUTED)
-            .fontSize(CssLength.rem(0.875))
-            .text(
-                "Compiled by Tessera on JDK 25 into static HTML and CSS for the latest Chromium"
-                    + " and Firefox. Behaviors ship automatically; controls use native HTML and"
-                    + " CSS."),
-        // The dialogs sit outside the header's content model; their triggers stay in it.
-        Documents.deferred(inspector, 20),
-        Documents.deferred(search, 30));
+            .child(heading())
+            .children(page.body(), pager());
+    return div()
+        .overflowAnchorNone()
+        .children(
+            ScrollProgressBar.of(),
+            header(
+                search.triggerButton(),
+                quickActions(inspector),
+                inspector.triggerButton("Inspector"),
+                ColorSchemeToggle.of().animated()))
+        .children(
+            main,
+            footer()
+                .styles(COLUMN)
+                .py(CssLength.rem(2))
+                .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
+                .textColor(Tokens.TEXT_MUTED)
+                .fontSize(CssLength.rem(0.875))
+                .text(
+                    "Compiled by Tessera on JDK 25 into static HTML and CSS for the latest Chromium"
+                        + " and Firefox. Behaviors ship automatically; controls use native HTML and"
+                        + " CSS."), // The dialogs sit outside the header's content model; their
+            // triggers stay in it.
+            Documents.deferred(inspector, 20),
+            Documents.deferred(search, 30));
   }
 
-  private StickyHeader header(IntoElement... actions) {
+  private StickyHeader header(Content... actions) {
     var brand =
         Elements.a("/")
             .textColor(Tokens.TEXT_PRIMARY)

@@ -4,7 +4,6 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveDialog;
 import dev.nthings.tessera.browser.LiveDialog.Mode;
@@ -13,6 +12,7 @@ import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.browser.event.KeyboardEvent;
 import dev.nthings.tessera.components.Drawer;
 import dev.nthings.tessera.components.Modal;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
@@ -43,7 +43,7 @@ final class DialogDemo {
     return BrowserRoot.mount(host, new DialogDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var editor =
         LiveDialog.of(Modal.of("Edit entry").body(p().text("Editing the entry")))
@@ -104,10 +104,10 @@ final class DialogDemo {
     }
     return page.child(sessionWarning)
         .child(
-            LiveElement.of(
-                    Elements.button().onlyIf(confirming || saving, el -> el.boolAttr("disabled")))
+            Elements.button()
+                .onlyIf(confirming || saving, el -> el.boolAttr("disabled"))
                 .text(saving ? "Saving" : "Save")
-                .onClick(root.update(() -> confirming = true)))
+                .onClick(() -> confirming = true))
         .child(confirmation)
         .child(Ui.button("Show filters", () -> root.services().element(filtersRef).show()))
         .child(filters)

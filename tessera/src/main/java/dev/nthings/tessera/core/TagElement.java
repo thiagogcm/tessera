@@ -15,6 +15,7 @@ import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.foundation.Decimals;
 import dev.nthings.tessera.internal.foundation.Identifiers;
 import java.util.List;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 /// HTML element node backed by a [TagName] and a [Declarations]. Authors usually create one through
@@ -36,11 +37,15 @@ import org.jspecify.annotations.Nullable;
 /// before or after them gives the element its id, and every ref names the same element. Two named
 /// refs asking for different ids report `conflicting-element-id`.
 ///
-/// An element is portable: it holds nothing that only one backend executes. Continuously changing
-/// styles ([#live(StyleBlock)]) compile to ordinary declarations in a document and to one stable
-/// rule in a browser root. A built-in widget's bundled behavior (such as tabs) is loaded by
-/// document output only. Event handlers and controlled form properties belong to the browser
-/// module's live elements, which wrap a portable element without changing it.
+/// An element renders the same in a page and in a browser root. Continuously changing styles
+/// ([#live(StyleBlock)]) compile to ordinary declarations in a document and to one stable rule in a
+/// browser root. A built-in widget's bundled behavior (such as tabs) is loaded by document output
+/// only.
+///
+/// [#onClick(Runnable)], [#bindValue(String, Consumer)] and [#bindChecked(boolean, Consumer)] make
+/// an element interactive in a browser root. The browser module's `LiveElement` handles any other
+/// event. A page reports an interactive element as `live-outside-root`, except in the fallback of a
+/// mount, which shows it before it works.
 public final class TagElement
     implements Element,
         TagHost,
@@ -87,6 +92,7 @@ public final class TagElement
     copy.data.unknownDimensions = data.unknownDimensions;
     copy.data.behavior = data.behavior;
     copy.data.initial = data.initial;
+    copy.data.interaction = data.interaction;
     return copy;
   }
 
@@ -149,6 +155,35 @@ public final class TagElement
   /// option starts selected. Leave the options' generic `selected` attributes unset.
   public TagElement initialSelectedValues(List<String> values) {
     data.initial = data.initial.withSelectedValues(values);
+    return this;
+  }
+
+  /// Runs `action` when the user clicks this element in a browser root, or activates a button with
+  /// the keyboard, and then renders the root again. The action runs within the click's user
+  /// activation, so it may open a dialog. Calling `onClick` again replaces the action.
+  ///
+  /// In the static fallback of a mount, a `<button>` with an action is disabled until the root
+  /// starts.
+  public TagElement onClick(Runnable action) {
+    data.interaction = data.interaction.withClick(action);
+    return this;
+  }
+
+  /// Binds an input, textarea or single select to application state in a browser root. The control
+  /// shows `value`. Each edit goes to `edit`, and the root renders again, so an edit that does not
+  /// change the bound state is reverted. While an input method composes text, `edit` waits for the
+  /// final text.
+  ///
+  /// In the static fallback of a mount, `value` is the initial value.
+  public TagElement bindValue(String value, Consumer<String> edit) {
+    data.interaction = data.interaction.withValue(value, edit);
+    return this;
+  }
+
+  /// Binds a checkbox or radio input to application state in a browser root, as [#bindValue(String,
+  /// Consumer)] does for text.
+  public TagElement bindChecked(boolean checked, Consumer<Boolean> edit) {
+    data.interaction = data.interaction.withChecked(checked, edit);
     return this;
   }
 
@@ -422,7 +457,7 @@ public final class TagElement
   /// Appends `child`. Throws IllegalStateException if this is a void element, which cannot have
   /// children.
   @Override
-  public TagElement child(IntoElement child) {
+  public TagElement child(Content child) {
     var node = child.intoElement();
     data.requireChildren();
     data.children.add(node);

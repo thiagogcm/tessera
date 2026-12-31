@@ -2,9 +2,8 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Cancellable;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import java.time.Duration;
@@ -35,16 +34,14 @@ final class ThreadsDemo {
     return BrowserRoot.mount(host, new ThreadsDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var services = root.services();
-    return LiveElement.of(
-            Elements.section()
-                .ariaLabel("Threads")
-                .children(
-                    Elements.p().role(Role.STATUS).text("Clicks: " + clicks), Ui.log("Log", log)))
+    return Elements.section()
+        .ariaLabel("Threads")
+        .children(Elements.p().role(Role.STATUS).text("Clicks: " + clicks), Ui.log("Log", log))
         .children(
-            Ui.button("Click", root.update(() -> clicks++)),
+            Ui.button("Click", () -> clicks++),
             Ui.button("Count down", () -> services.thread(() -> countDown(root))),
             Ui.button("Meet", () -> services.thread(this::meet)),
             Ui.button(

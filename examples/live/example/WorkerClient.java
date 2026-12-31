@@ -1,12 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.WorkerEvent;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Role;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 // On the publishing side, contribute Workers.SUM to the page containing this Web Image.
 public class WorkerClient {
@@ -17,8 +13,8 @@ public class WorkerClient {
     return BrowserRoot.mount(hostId, context -> view());
   }
 
-  private LiveElement view() {
-    var panel = LiveElement.of(Elements.section(Elements.p(status).role(Role.STATUS)));
+  private TagElement view() {
+    var panel = section(p(status).role(Role.STATUS));
     if (pending) {
       panel.child(Live.effect("total", this::start));
     }
@@ -44,6 +40,6 @@ public class WorkerClient {
 
   public static void main(String[] args) {
     // The JVM builds the view. The browser starts its effect after the first commit.
-    new WorkerClient().view().intoLiveTree();
+    new WorkerClient().view().intoElement();
   }
 }

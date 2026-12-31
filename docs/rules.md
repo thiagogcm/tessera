@@ -86,11 +86,17 @@ A built-in command targets an incompatible element
 
 Match the command to its required host, such as a dialog for a modal command.
 
-## foreign-placement
+## document-only-content
 
-A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition
+A browser root holds content that works only in a static page, such as raw HTML or a table of contents
 
-Return the placed content inside the same composition that called `place`.
+Place it in the page around the browser root, or build it from elements.
+
+## live-outside-root
+
+A page holds content that works only in a browser root, such as an element with a handler or an effect
+
+Mount the view that holds it with `Documents.wasmMount`, or show its initial state with `Documents.still`.
 
 ## image-alt
 
@@ -224,6 +230,12 @@ A `WasmActivation.PRESS` fallback has no start button
 
 Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`.
 
+## wasm-policy
+
+The `Content-Security-Policy` in `withHeaders` blocks WebAssembly on a site with a browser bundle
+
+Add `'wasm-unsafe-eval'` to `script-src`. This is a warning, so the site is still published.
+
 ## script-module-conflict
 
 A page imports two different modules under one name or declares conflicting workers
@@ -240,7 +252,7 @@ Follow the reported path from the entry. Supply missing files inside the module 
 
 A declared module worker has an unresolved dependency or an unsupported import
 
-Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. A worker has no page import map.
+Follow the chain to the importing file. Use static relative imports and literal asset URLs within the worker directory. Remove cycles and bundle bare dependencies. For a loader generated for Node and browsers, write an entry that imports only its browser files. A worker has no page import map.
 
 ## page-script-conflict
 

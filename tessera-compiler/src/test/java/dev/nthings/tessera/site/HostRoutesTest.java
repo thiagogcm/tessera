@@ -7,7 +7,7 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgume
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import java.net.URI;
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Host routes and redirects")
 class HostRoutesTest {
   /// A home page and a guide, with `link` on the home page.
-  private static SiteDefinition site(IntoElement link) {
+  private static SiteDefinition site(Content link) {
     return SiteDefinition.of(
             SiteRoute.of("/", PageDocument.of("Home", main().child(link))),
             SiteRoute.of("/guide", PageDocument.of("Guide", main().text("Guide"))))

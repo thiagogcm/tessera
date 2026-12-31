@@ -29,6 +29,13 @@ public final class Installation {
         .collect(Collectors.joining(File.pathSeparator));
   }
 
+  /// A module path with every JAR in the folders, for sources that use `import module`.
+  public static String modules(String... folders) {
+    return Arrays.stream(folders)
+        .map(name -> folder(name).toString())
+        .collect(Collectors.joining(File.pathSeparator));
+  }
+
   /// The packaged library that contains the type.
   public static Path library(Class<?> type) {
     try {

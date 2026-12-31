@@ -4,11 +4,11 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
+import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.css.CssLength;
@@ -26,11 +26,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("TableOfContents")
 class TableOfContentsTest {
-  private static DocumentContent outlined(int level, String title) {
+  private static Content outlined(int level, String title) {
     return outlined(new OutlineHeading(ElementRef.page("h" + level), title, level));
   }
 
-  private static DocumentContent outlined(OutlineHeading heading) {
+  private static Content outlined(OutlineHeading heading) {
     var ref = heading.target();
     return Heading.of(heading.level(), heading.title()).id(ref).outline(ref);
   }
@@ -60,8 +60,7 @@ class TableOfContentsTest {
                     new OutlineHeading(sub, "Details", 3)));
 
     var page =
-        renderDocumentMain(
-            div().id(intro).text("Intro body"), div().id(sub).text("Detail body"), toc);
+        renderMain(div().id(intro).text("Intro body"), div().id(sub).text("Detail body"), toc);
 
     assertThat(outline(page, page.element("nav[aria-label=On This Page]")))
         .containsExactly("2 Introduction -> Intro body", "3 Details -> Detail body");
@@ -70,7 +69,7 @@ class TableOfContentsTest {
   @Test
   @DisplayName("the list animates between no height and its own height")
   void animatesTheDisclosure() {
-    var page = renderDocumentMain(Section.of("intro", "Intro"), TableOfContents.of("Contents"));
+    var page = renderMain(Section.of("intro", "Intro"), TableOfContents.of("Contents"));
     var motion =
         CssBlocks.block(
             page.scopeBody(page.element("nav")), "@media (prefers-reduced-motion: no-preference){");
@@ -85,7 +84,7 @@ class TableOfContentsTest {
   void fixedAndAutomaticOutlinesCanShareATitleWithDistinctLandmarkNames() {
     var heading = new OutlineHeading(ElementRef.page("intro"), "Introduction", 2);
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("On this page").label("On this page, compact").initiallyCollapsed(),
             outlined(heading),
             TableOfContents.of("On this page")
@@ -107,7 +106,7 @@ class TableOfContentsTest {
             .headings(
                 List.of(new OutlineHeading(ElementRef.page("missing-section"), "Missing", 2)));
 
-    assertThat(Diagnostics.of(() -> renderDocumentMain(brokenToc)))
+    assertThat(Diagnostics.of(() -> renderMain(brokenToc)))
         .singleElement()
         .satisfies(found -> {
           assertThat(found.rule()).isEqualTo("unbound-reference");
@@ -120,7 +119,7 @@ class TableOfContentsTest {
   @DisplayName("without explicit headings, it lists the sections placed after it")
   void listsFollowingSections() {
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("On this page"),
             Section.of("intro", "Introduction").child(p().text("a")),
             Section.of("usage", "Usage").level(3).child(p().text("b")));
@@ -133,7 +132,7 @@ class TableOfContentsTest {
   @DisplayName("a compact outline starts closed and still links to later headings")
   void compactOutline() {
     var page =
-        renderDocumentMain(
+        renderMain(
             TableOfContents.of("Compact")
                 .initiallyCollapsed()
                 .scopeStyles(
@@ -161,7 +160,7 @@ class TableOfContentsTest {
                 TableOfContents.of("Table of Contents")
                     .scopeStyles(s -> s.part(TableOfContents.SUMMARY, row -> row.fontWeight(800))));
 
-    var page = renderDocumentMain(layout);
+    var page = renderMain(layout);
 
     assertThat(page.scopeBody(page.element("summary"))).contains("font-weight:800");
     assertThat(outline(page, page.element("nav[aria-label=Table of Contents]")))
@@ -182,12 +181,12 @@ class TableOfContentsTest {
     for (var level = 1; level <= 6; level++) {
       explicit.add(new OutlineHeading(ElementRef.page("h" + level), titles.get(level - 1), level));
     }
-    var content = new ArrayList<DocumentContent>();
+    var content = new ArrayList<Content>();
     content.add(TableOfContents.of("Auto Filtered").levels(2, 4));
     content.add(TableOfContents.of("Explicit Filtered").headings(explicit).levels(3, 5));
     explicit.forEach(heading -> content.add(outlined(heading)));
 
-    var page = renderDocumentMain(content.toArray(DocumentContent[]::new));
+    var page = renderMain(content.toArray(Content[]::new));
 
     assertThat(outline(page, page.element("nav[aria-label=Auto Filtered]")))
         .containsExactly(

@@ -16,6 +16,33 @@ Use the installed `tessera` command from a full JDK 25. Check `tessera --json ve
 
 These commands work offline, including in a broken checkout. For a small offline publication use `tessera guide` with a dedicated output directory.
 
+## Write short Java
+
+Copy the style of the examples. In a project with a `module-info.java`, or with `build=javac`, these imports cover a page:
+
+```java
+import module java.base;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+public final class Docs implements SiteProject {
+  public SiteDefinition definition() {
+    return SiteDefinition.of(
+            SiteRoute.of("/", "Home", main(h1("Home"), a("/guide/", "Guide"))),
+            SiteRoute.of("/guide", "Guide", main(h1("Guide")).p(rem(2))))
+        .withTitleSuffix(" | Docs");
+  }
+}
+```
+
+- Import `dev.nthings.tessera.browser` for live views, and `dev.nthings.tessera.markdown` for Markdown in a Maven project. Without `module-info.java` in a Maven project, import each Tessera type by name.
+- In a class with its own `main` method write `Elements.main(...)`. Import `Attributes`, `Condition` and `Field` by full name.
+- Pass elements, components, documents and live content to any parent. No adapter is needed.
+- Handle a click with `Button.of("Save").onClick(this::save)` or `button("Save").onClick(this::save)`. The view renders after it.
+- Put the header, menu and footer of a site in `SiteDefinition.withLayout`.
+
 ## Inspect a trusted project
 
 For an editable chart, run `tessera examples create checkout` in a directory where `checkout` does not exist. Review the generated sources and journey before building with Oracle GraalVM and Binaryen. The `build=javac` project compiles with the installed libraries. Omit Maven flags, including `--reuse` and `--resolve`.
@@ -24,7 +51,7 @@ Project builds execute application code and default to Maven. Choose the root co
 
 - For repeated measurements run `tessera --json prepare` once. Use `data.snapshot.id` with `inspect --snapshot ID` and `serve --snapshot ID` on the same project and target. These skip compilation and project code. Inspection still runs page scripts. Follow `next` to preserve the ID. Use the ID from `build` to verify the exact release. `prepare --release` runs a new compilation without writing a site directory. After edits prepare again and read the resulting ID.
 - For ordered interactions use `tessera --json api journey`. Validate a JSON plan with `tessera --json journey / --snapshot ID --plan FILE`. Review the actions before passing `--run`. Recovery validates without replaying side effects. Screenshots are opt-in and may contain private data.
-- In a journey, `measure` records geometry and clipping without scrolling. Use `reveal` explicitly and `waitState` with `inViewport` to check for a positive visible area. Use `waitDecoded` for images and `waitAccessible` for computed roles and names.
+- In a journey, `measure` records geometry and clipping without scrolling. Use `reveal` explicitly and `waitState` with `inViewport` to check for a positive visible area. Use `waitDecoded` for images and `waitAccessible` for computed roles and names. Use `viewport` to resize. Split a gesture into `pointerDown` with `"pointer":"mouse"` or `"touch"`, `pointerMove`, and `pointerUp` or `pointerCancel` to act in between. A touch needs Chromium.
 - Use `checkpoint` with a unique name, one selector and a `properties` array such as `["focused","value","selection"]`. Wait for the application to update, then `compare` by name. Check `measurement.equal` for changed properties. Compare each range endpoint with `value` and a scrolling panel with `scroll` separately.
 - Read the top-level `diagnostics` array even after a successful build. Each issue has a `severity`, source location, `rule` and `fix`. Look up the rule with `tessera --json diagnose heading-level-skip`. A non-null `data.editorialRule` identifies a rule the host can configure for an explicit imported content origin.
 - List paths with `tessera routes`. Pass a returned path to `tessera explain /forms/` to find the generating Java code.
@@ -35,7 +62,7 @@ Project builds execute application code and default to Maven. Choose the root co
 - Compare declarations with `tessera styles /navigation/ --property font-weight --overrides`. Inspect computed values with `tessera inspect /navigation/ --selector '[role=tab][aria-selected=true]' --property font-weight --width 390 --width 1440`. Inspection runs page scripts. Browser installation and OS package installation are separate, explicit operations.
 - Preview with `tessera --json serve --port 0`. Read the URL from the first event. A rebuild error keeps the previous successful site available. Stop the server when done.
 - Publish with `tessera build --output target/site`. Both build and guide replace earlier generated output in the chosen directory.
-- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Target a stable ID from `data.sizes.bundles[].resources` in journey `waitRequest` and `failOnce` with `"resource":"search.image"` in place of `path`. Validation lists route IDs. Compare `startedStep` and `completedStep`. A null `encodedBodyBytes` means unavailable.
+- Run `tessera --json build --sizes` to list published files by size in `data.sizes.files`. Embedded bytes already count toward HTML. Target a stable ID from `data.sizes.bundles[].resources` or `data.sizes.workers[].resources` in journey `waitRequest` and `failOnce` with `"resource":"search.image"` or `"resource":"sum:lib/add.wasm"` in place of `path`. Validation lists route IDs. Compare `startedStep` and `completedStep`. A null `encodedBodyBytes` means unavailable.
 
 ## Read the result
 

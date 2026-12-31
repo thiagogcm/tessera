@@ -9,6 +9,7 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.page.EmbeddedResource;
 import dev.nthings.tessera.page.PublishedBundle;
+import dev.nthings.tessera.page.PublishedWorker;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -46,6 +47,7 @@ public final class SiteArchive {
       Map<String, String> siteHeaders,
       Map<String, String> redirects,
       List<PublishedBundle> bundles,
+      List<PublishedWorker> workers,
       List<EmbeddedResource> embedded,
       List<Diagnostic> warnings,
       Publications.@Nullable Build publication,
@@ -87,6 +89,7 @@ public final class SiteArchive {
             site.siteHeaders(),
             site.redirects(),
             site.bundles(),
+            site.workers(),
             site.embedded(),
             site.warnings(),
             publication,
@@ -146,6 +149,7 @@ public final class SiteArchive {
               new LinkedHashMap<>(manifest.siteHeaders()),
               manifest.redirects(),
               manifest.bundles(),
+              manifest.workers(),
               manifest.embedded(),
               manifest.warnings());
       StyleReport styles = null;

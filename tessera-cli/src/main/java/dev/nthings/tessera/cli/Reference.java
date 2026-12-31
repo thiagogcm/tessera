@@ -66,6 +66,7 @@ final class Reference {
       Map<String, List<String>> preferences,
       List<String> states,
       List<String> checkpointProperties,
+      List<String> pointers,
       String timeoutMs,
       String requests) {}
 
@@ -122,13 +123,17 @@ final class Reference {
                 + " scrolling. Use reveal to scroll and waitState inViewport=true to require"
                 + " positive area after clipping. waitDecoded awaits image decoding. waitAccessible"
                 + " checks the exact computed role and name. checkpoint saves named properties"
-                + " locally. compare reuses the selector and reports equality only. Use resource"
-                + " (for example search.image or search.index) from data.resources or path for a"
-                + " local file. Network events give startedStep, completedStep, publishedBytes and"
+                + " locally. compare reuses the selector and reports equality only. pointerDown"
+                + " presses the visible middle of a target. pointerMove, pointerUp and"
+                + " pointerCancel continue that gesture, also after a viewport step. A touch needs"
+                + " Chromium, and only a touch can be cancelled. Use resource"
+                + " (for example search.image, or sum:lib/add.wasm for a file of the worker sum)"
+                + " from data.resources or path for a local file. Network events give startedStep, completedStep, publishedBytes and"
                 + " encodedBodyBytes. Null means unavailable.",
             JourneyLanguage.PREFERENCES,
             JourneyLanguage.STATES,
             JourneyLanguage.PROPERTIES,
+            JourneyLanguage.POINTERS,
             "Per wait, 1 to 30000. Default 10000.",
             "Choose one resource ID on the route or an exact local path without a query. Use 400 to"
                 + " 599 for failOnce and 100 to 599 for waitRequest.");

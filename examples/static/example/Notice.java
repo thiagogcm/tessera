@@ -1,19 +1,8 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.h2;
-import static dev.nthings.tessera.core.Elements.p;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ComponentPart;
-import dev.nthings.tessera.components.ComponentStyle;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
 
 public record Notice(String title, String message, ComponentStyle.Block<Notice> styles)
     implements Scope {

@@ -1,23 +1,10 @@
 package example;
 
-import dev.nthings.tessera.browser.event.AnimationEvent;
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.event.Events;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveElement;
-import dev.nthings.tessera.browser.event.TransitionEvent;
-import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.Animatable;
-import dev.nthings.tessera.css.Animation;
-import dev.nthings.tessera.css.CssDuration;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.Easing;
-import dev.nthings.tessera.css.Keyframes;
-import dev.nthings.tessera.css.Media;
-import dev.nthings.tessera.css.Transition;
-import dev.nthings.tessera.css.Translation;
-import java.util.function.Consumer;
+import module java.base;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Motion {
   private final ElementRef badge = ElementRef.scoped("badge");
@@ -45,10 +32,10 @@ public class Motion {
     root.invalidate();
   }
 
-  private LiveElement view(Runnable claim, Runnable settle) {
+  private TagElement view(Runnable claim, Runnable settle) {
     var slide = Transition.of(CssDuration.ms(500), Easing.easeOut(), Animatable.TRANSLATE);
-    var label = Elements.div("Rewards " + rewards).id(badge)
-        .translate(Translation.x(CssLength.rem(shifted ? 1 : 0)))
+    var label = div("Rewards " + rewards).id(badge)
+        .translate(Translation.x(rem(shifted ? 1 : 0)))
         .transition(slide.whenMotionSafe());
     if (playing) {
       label.animation(Animation.of(Keyframes.SCALE_IN, CssDuration.ms(350), Easing.easeOut()));
@@ -59,13 +46,13 @@ public class Motion {
     Consumer<TransitionEvent> transition = event -> {
       if (event.matches(Animatable.TRANSLATE)) settle.run();
     };
-    return LiveElement.of(Elements.section())
+    return section()
         .child(LiveElement.of(label)
             .on(Events.ANIMATIONEND, animation)
             .on(Events.ANIMATIONCANCEL, animation)
             .on(Events.TRANSITIONEND, transition)
             .on(Events.TRANSITIONCANCEL, transition))
-        .child(LiveElement.of(Elements.button("Claim")).onClick(claim));
+        .child(button("Claim").onClick(claim));
   }
 
   public BrowserRoot mount(String hostId) {
@@ -85,7 +72,7 @@ public class Motion {
   public static void main(String[] args) {
     var example = new Motion();
     example.playing = true;
-    example.view(() -> {}, () -> example.rewards++).intoLiveTree();
+    example.view(() -> {}, () -> example.rewards++).intoElement();
     assert example.rewards == 0;
   }
 }

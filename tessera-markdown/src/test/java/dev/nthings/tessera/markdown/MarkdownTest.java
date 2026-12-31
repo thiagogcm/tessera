@@ -8,9 +8,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.tuple;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.SourceLocation;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.page.CompilationException;
@@ -48,13 +48,13 @@ class MarkdownTest {
     return render(MARKDOWN, source);
   }
 
-  private static Document render(DocumentContent body) {
+  private static Document render(Content body) {
     var page = Compiler.forPage().compile(PageDocument.of("Test", inMain(body)));
     return Jsoup.parse(page.html());
   }
 
-  private static DocumentContent inMain(DocumentContent body) {
-    return DocumentElement.of(main()).child(body);
+  private static Content inMain(Content body) {
+    return main().child(body);
   }
 
   private static Element first(Document dom, String selector) {
@@ -106,6 +106,16 @@ class MarkdownTest {
             assertThat(d.rule()).isEqualTo("script-url");
             assertThat(d.location().source()).isEqualTo(SourceLocation.diagnostic("sync.md", 1, 4));
           });
+    }
+
+    @Test
+    @DisplayName("Markdown inside Java is named by its first words, so its call can be found")
+    void namesMarkdownInsideJava() {
+      var body = Markdown.md("Read **all** of [the guide](/gone) before you start, please.");
+      var site = SiteDefinition.of(SiteRoute.of("/", "Home", inMain(body)));
+      assertThatExceptionOfType(CompilationException.class)
+          .isThrownBy(() -> Compiler.forSite().compile(site))
+          .withMessageContaining("(md(\"Read **all** of [the guide](/gone) befor...\"):1:17)");
     }
 
     @Test
@@ -250,7 +260,7 @@ class MarkdownTest {
                       .collect(Collectors.joining("|")))
                   .attr("class", "outline"));
 
-      var dom = render(Documents.fragment(body, outline));
+      var dom = render(Elements.fragment(body, outline));
 
       assertThat(dom.select("main > h1, main > h2").eachAttr("id"))
           .containsExactly("hello-world", "setup-mvn", "hello-world-1");
@@ -520,7 +530,7 @@ class MarkdownTest {
           Markdown.of()
               .withCode(code -> {
                 lines.add(code.code() + " at " + code.line());
-                return Documents.fragment();
+                return Elements.fragment();
               });
 
       markdown.parse(
@@ -534,7 +544,7 @@ class MarkdownTest {
     @DisplayName("rejects a blank fence language")
     void rejectsBlankFenceLanguage() {
       assertThatIllegalArgumentException()
-          .isThrownBy(() -> Markdown.of().withFence(" ", fence -> Documents.fragment()));
+          .isThrownBy(() -> Markdown.of().withFence(" ", fence -> Elements.fragment()));
     }
   }
 
@@ -590,7 +600,7 @@ class MarkdownTest {
     void combinesBodies() {
       var dom =
           render(
-              Documents.fragment(
+              Elements.fragment(
                   MARKDOWN.parse("One[^1].\n\n[^1]: First.").body(),
                   MARKDOWN.parse("Two[^1].\n\n[^1]: Second.").body()));
 

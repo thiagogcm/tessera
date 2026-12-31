@@ -1,14 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
+import module dev.nthings.tessera.browser;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.components.Breadcrumbs;
-import dev.nthings.tessera.components.Button;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.components.ComponentPart;
-import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.document.components.TableOfContents;
+import static dev.nthings.tessera.core.Elements.*;
 
 class Rejected {
   // try Breadcrumbs.of(home, guide) with at least one link. See tessera api trail
@@ -16,14 +11,9 @@ class Rejected {
     Breadcrumbs.of();
   }
 
-  // try LiveElement.of(button).onClick(handler) for Java events. See tessera api Button.onClick
-  void liveActionOnPortableButton() {
-    Button.of("Save").onClick(() -> {});
-  }
-
-  // try DocumentElement.of(div(), outline) for document children. See tessera api outline
-  void wrongParent() {
-    div().child(TableOfContents.of("Contents"));
+  // try LiveElement.of(input).on(Events.KEYDOWN, handler) for events other than clicks. See tessera api LiveElement
+  void otherEventOnPortableElement() {
+    textarea().on(Events.KEYDOWN, event -> {});
   }
 
   // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See tessera api metric

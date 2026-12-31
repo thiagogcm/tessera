@@ -20,9 +20,7 @@ import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.components.DocLayout;
-import dev.nthings.tessera.document.components.DocumentSection;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.image.ImageVariants;
 import dev.nthings.tessera.inspect.PageTree;
@@ -214,12 +212,7 @@ class SourceTrackingTest {
           var second = highlighted.copy().text("Revenue");
           var tree =
               Inspector.of(Compiler.forPage())
-                  .tree(
-                      PageDocument.of(
-                          "Cards",
-                          DocumentElement.of(main())
-                              .child(DocumentElement.of(first))
-                              .child(DocumentElement.of(second))));
+                  .tree(PageDocument.of("Cards", main().child(first).child(second)));
           var cards =
               tree.body().stream()
                   .flatMap(SourceTrackingTest::tags)
@@ -306,16 +299,14 @@ class SourceTrackingTest {
           var layout = DocLayout.of(Section.of("in-layout", "Layout"));
           int inLayout = here() - 1;
           var nested = Section.of("in-section", "Section");
-          var section = DocumentSection.of(Section.of("notes", "Notes"), nested);
+          var section = Section.of("notes", "Notes").children(nested);
           int inSection = here() - 1;
           var note = Footnote.of(Section.of("in-note", "Note"));
           int inNote = here() - 1;
           var tree =
               Inspector.of(Compiler.forPage())
                   .tree(
-                      PageDocument.of(
-                          "Guide",
-                          DocumentElement.of(main()).children(layout, section, note.reference())));
+                      PageDocument.of("Guide", main().children(layout, section, note.reference())));
           assertThat(
                   tree.body().stream()
                       .flatMap(SourceTrackingTest::tags)
@@ -360,9 +351,7 @@ class SourceTrackingTest {
             true,
             () ->
                 Inspector.of(Compiler.forPage())
-                    .tree(
-                        PageDocument.of(
-                            "Tree", DocumentElement.of(main()).child(panel).child(rawHtml(svg)))));
+                    .tree(PageDocument.of("Tree", main().child(panel).child(rawHtml(svg)))));
 
     var body = (PageTree.Tag) tree.body().getFirst();
     assertThat(body.tag()).isEqualTo("main");

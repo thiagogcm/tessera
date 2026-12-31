@@ -100,8 +100,12 @@ class ThemeTest {
     var dualCss = compileCss(dual);
     assertThat(dualCss)
         .contains("--card-shadow:0px 0px 0px 1px #000000, 0px 4px 12px rgb(0 0 0 / 0.102)")
-        .contains(":root[data-color-scheme=dark]{--card-shadow:0px 0px 0px 1px #ffffff;")
-        .contains("@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){")
+        .contains(
+            "&:where(html[data-color-scheme=dark],html[data-color-scheme=dark] *)"
+                + "{--card-shadow:0px 0px 0px 1px #ffffff;")
+        .contains(
+            "@media (prefers-color-scheme:dark){&:where(html:not([data-color-scheme=light]),"
+                + "html:not([data-color-scheme=light]) *){--card-shadow:")
         .contains("--button-bg:linear-gradient(180deg, #ffffff 0%, #000000 100%)");
 
     var darkOnlyCss = compileCss(dual.withColorScheme(ColorScheme.DARK));

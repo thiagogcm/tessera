@@ -40,19 +40,16 @@ interface SvgStyled<SELF extends SvgStyled<SELF>> extends StyleTarget<SELF> {
 
   /// `stroke-dasharray`: a dash, a gap, and so on, repeated along the line.
   default SELF strokeDashes(CssLength dash, CssLength gap) {
-    return put(this, CssProperty.STROKE_DASHARRAY, dash.toCss() + " " + gap.toCss());
+    return put(this, CssProperty.STROKE_DASHARRAY, CssText.spaced(dash, gap));
   }
 
   /// Unitless `stroke-dasharray` for SVG shapes normalized with `pathLength="1"`. Both lengths must
   /// be finite and nonnegative.
   default SELF strokeDashes(double dash, double gap) {
-    if (!Double.isFinite(dash) || !Double.isFinite(gap) || dash < 0 || gap < 0) {
-      throw new IllegalArgumentException("Dash and gap must be finite and nonnegative");
-    }
     return put(
         this,
         CssProperty.STROKE_DASHARRAY,
-        CssNumber.of(dash).toCss() + " " + CssNumber.of(gap).toCss());
+        CssText.spaced(CssText.nonNegative("Dash", dash, ""), CssText.nonNegative("Gap", gap, "")));
   }
 
   /// `stroke-dashoffset`: where along the dash pattern the line starts. Animating it moves the

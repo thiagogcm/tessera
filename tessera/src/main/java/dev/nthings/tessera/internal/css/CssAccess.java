@@ -55,16 +55,15 @@ public abstract class CssAccess {
   /// The WCAG AA failures of `theme` over `pairs`, computed once for one theme and list.
   public abstract List<Diagnostic> contrast(Theme theme, List<ContrastPair> pairs);
 
-  /// The root custom properties, in the order in which the theme emits them.
-  public abstract StyleRule themeRule(Theme theme);
+  /// The rules [#themeTokens(Theme)] serializes, for inspection.
+  public abstract List<StyleRule> themeRules(Theme theme);
 
-  public abstract String tokens(Theme theme);
+  /// The custom properties of `theme` as the body of a rule, without its color scheme, which the
+  /// reset layer of a document sets.
+  public abstract String themeTokens(Theme theme);
 
   /// The complete nested theme body, shared with element styles and used as the mount key.
   public abstract String embeddedTheme(Theme theme);
-
-  /// Dark-scheme custom property overrides for non-color `lightDark(...)` tokens, or empty string.
-  public abstract String darkTokens(Theme theme);
 
   public abstract void writeLiveShape(
       Declarations live, Declarations into, Map<String, String> values, Consumer<String> register);

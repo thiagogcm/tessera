@@ -2,8 +2,10 @@ package dev.nthings.tessera.internal.css;
 
 import dev.nthings.tessera.css.ColorScheme;
 import dev.nthings.tessera.css.Declarations;
+import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -51,7 +53,7 @@ public final class StyleSheet {
   private static final String COMPONENTS = "components";
   private static final String UTILITIES = "utilities";
 
-  private static final String MOTION_SAFE = "@media (prefers-reduced-motion: no-preference){";
+  private static final String MOTION_SAFE = "@media " + Media.MOTION_SAFE.query() + "{";
 
   /// Compiler-facing: the rule that animates navigation between pages. [#render(Theme)] includes
   /// it. A page that links its stylesheet also holds this rule itself: Chromium can cancel the
@@ -90,8 +92,7 @@ public final class StyleSheet {
     var blocks = new ArrayList<StyleReport.Block>();
     inspected.stream().filter(block -> block.layer().equals(BASE)).forEach(blocks::add);
     blocks.add(
-        new StyleReport.Block(
-            "theme", ":root", Location.ROOT, List.of(CssAccess.get().themeRule(theme))));
+        new StyleReport.Block("theme", ":root", Location.ROOT, CssAccess.get().themeRules(theme)));
     for (var layer : List.of(COMPONENTS, UTILITIES)) {
       inspected.stream().filter(block -> block.layer().equals(layer)).forEach(blocks::add);
     }
@@ -302,10 +303,8 @@ public final class StyleSheet {
         .append(baseRules(null))
         .append(rulesIn(BASE))
         .append("}\n@layer theme{:root{")
-        .append(tokenDeclarations(theme))
-        .append("}")
-        .append(darkThemeRules(theme))
-        .append("}\n")
+        .append(CssAccess.get().themeTokens(theme))
+        .append("}}\n")
         .append(rulesIn(null));
     return appendLayers(css);
   }
@@ -427,15 +426,25 @@ public final class StyleSheet {
   /// `host` is null.
   private static String baseRules(@Nullable String host) {
     return (host == null ? "body" : host)
-        + "{font-family:var(--font-body);font-size:var(--font-size-md);"
-        + "background:var(--surface-canvas);color:var(--text-primary);"
-        + "line-height:var(--line-height-body)}"
+        + "{font-family:"
+        + Tokens.FONT_BODY.toCss()
+        + ";font-size:"
+        + Tokens.FONT_SIZE_MD.toCss()
+        + ";background:"
+        + Tokens.SURFACE_CANVAS.toCss()
+        + ";color:"
+        + Tokens.TEXT_PRIMARY.toCss()
+        + ";line-height:"
+        + Tokens.LINE_HEIGHT_BODY.toCss()
+        + "}"
         + within(host, "button,input,select,textarea")
         // Browsers reset the font of form controls. Size and weight stay with each component.
         + "{font-family:inherit;font-stretch:inherit;font-optical-sizing:inherit;"
         + "font-variation-settings:inherit;font-feature-settings:inherit}"
         + within(host, "code,kbd,samp,pre")
-        + "{font-family:var(--font-mono);font-size:1em}"
+        + "{font-family:"
+        + Tokens.FONT_MONO.toCss()
+        + ";font-size:1em}"
         + within(host, "dialog")
         + "{margin:auto;overscroll-behavior:contain}";
   }
@@ -456,25 +465,5 @@ public final class StyleSheet {
 
   private static String themeKey(String declarations) {
     return "t-" + Fnv1a64.toBase36Hash(Fnv1a64.updateChars(Fnv1a64.OFFSET_BASIS, declarations));
-  }
-
-  private static String tokenDeclarations(Theme theme) {
-    return CssAccess.get().tokens(theme);
-  }
-
-  private static String darkTokenDeclarations(Theme theme) {
-    return CssAccess.get().darkTokens(theme);
-  }
-
-  private static String darkThemeRules(Theme theme) {
-    var dark = darkTokenDeclarations(theme);
-    if (dark.isEmpty()) {
-      return "";
-    }
-    return ":root[data-color-scheme=dark]{"
-        + dark
-        + "}@media (prefers-color-scheme:dark){:root:not([data-color-scheme=light]){"
-        + dark
-        + "}}";
   }
 }

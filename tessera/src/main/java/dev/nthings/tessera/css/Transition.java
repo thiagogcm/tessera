@@ -7,7 +7,7 @@ import java.util.List;
 
 /// A transition: the properties it animates, with a duration, an easing, whether discrete values
 /// such as `display` transition too, and whether it runs only when the user has not asked for
-/// reduced motion. Applied with [Styled#transition(Transition)].
+/// reduced motion. Applied with [Styled#transition(Transition, Transition...)].
 ///
 /// A transition that moves an element should run only under [Media#MOTION_SAFE]: build it with
 /// [#whenMotionSafe()] (spring transitions are built that way), or write it inside

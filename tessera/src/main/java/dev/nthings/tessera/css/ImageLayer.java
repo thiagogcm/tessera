@@ -46,12 +46,12 @@ public final class ImageLayer implements CssValue {
 
   /// Offsets from the left and top. Percentages refer to the space left after sizing the image.
   public ImageLayer at(CssLength x, CssLength y) {
-    return new ImageLayer(image, x.toCss() + " " + y.toCss(), size, repeat, box);
+    return new ImageLayer(image, CssText.spaced(x, y).toCss(), size, repeat, box);
   }
 
   /// The size of one tile.
   public ImageLayer size(CssLength width, CssLength height) {
-    return sized(width.toCss() + " " + height.toCss());
+    return sized(CssText.spaced(width, height).toCss());
   }
 
   /// Fill the box, cropping any excess.

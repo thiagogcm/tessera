@@ -9,17 +9,13 @@ interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF
 
   /// Makes this scrolling box the source for [Animation#scrollProgress(Keyframes, ScrollTimeline)].
   default SELF scrollTimeline(ScrollTimeline name, TimelineAxis axis) {
-    return put(this, CssProperty.SCROLL_TIMELINE, name.toCss() + " " + axis.toCss());
+    return put(this, CssProperty.SCROLL_TIMELINE, CssText.spaced(name, axis));
   }
 
   /// Lets sibling sources and consumers share the named timelines under this ancestor. Give each
   /// name exactly one source in the scope.
   default SELF timelineScope(ScrollTimeline first, ScrollTimeline... others) {
-    var names = new java.util.StringJoiner(", ").add(first.toCss());
-    for (var other : others) {
-      names.add(other.toCss());
-    }
-    return put(this, CssProperty.TIMELINE_SCOPE, names.toString());
+    return put(this, CssProperty.TIMELINE_SCOPE, first, others);
   }
 
   /// `overflow-anchor: none`: content changes above the viewport no longer adjust the scroll
@@ -89,6 +85,6 @@ interface ScrollStyled<SELF extends ScrollStyled<SELF>> extends StyleTarget<SELF
 
   /// `scrollbar-color`: the colors of the scrollbar's thumb and track.
   default SELF scrollbarColor(CssColor thumb, CssColor track) {
-    return put(this, CssProperty.SCROLLBAR_COLOR, thumb.toCss() + " " + track.toCss());
+    return put(this, CssProperty.SCROLLBAR_COLOR, CssText.spaced(thumb, track));
   }
 }

@@ -65,6 +65,6 @@ public sealed interface Transform extends CssValue permits CssText {
   /// A chain of this transform followed by `next`, written in that order in the CSS list. CSS
   /// composes them right to left, so the last function acts first on the element.
   default Transform then(Transform next) {
-    return new CssText(toCss() + " " + next.toCss());
+    return CssText.spaced(this, next);
   }
 }

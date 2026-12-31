@@ -1,7 +1,5 @@
 package dev.nthings.tessera.css;
 
-import java.util.List;
-import org.owasp.encoder.Encode;
 
 /// A `content` value: text, a counter, or a string custom property, combined as needed. Set it with
 /// [Styled#content(CssContent)]. Build values with the static factories.
@@ -9,7 +7,7 @@ public sealed interface CssContent extends CssValue permits CssText {
 
   /// A quoted, CSS-escaped string, such as `"Slide "`.
   static CssContent text(String value) {
-    return new CssText("\"" + Encode.forCssString(value) + "\"");
+    return CssText.quoted(value);
   }
 
   /// `""`.
@@ -29,7 +27,7 @@ public sealed interface CssContent extends CssValue permits CssText {
 
   /// The parts joined with spaces.
   static CssContent sequence(CssContent... parts) {
-    return new CssText(CssText.joined(" ", List.of(parts)));
+    return CssText.spaced(parts);
   }
 
   /// `"glyph" / ""`: a glyph hidden from assistive technology.

@@ -54,11 +54,7 @@ final class CssCollection extends CssAccess {
     }
     return new Body(
         Fnv1a64.toBase36Hash(hash.value()),
-        () -> {
-          var text = new CssSink.Text();
-          styles.accept(text);
-          return text.toString();
-        },
+        () -> text(styles),
         inspection == null ? List.of() : inspection.snapshot(),
         hash.hasVerbatimRules());
   }
@@ -69,29 +65,32 @@ final class CssCollection extends CssAccess {
   }
 
   @Override
-  public StyleRule themeRule(Theme theme) {
-    return theme.rule();
+  public List<StyleRule> themeRules(Theme theme) {
+    var sink = new InspectionSink(new StyleHistory());
+    tokens(theme).writeBody(sink);
+    return sink.snapshot();
   }
 
   @Override
-  public String tokens(Theme theme) {
-    var css = new StringBuilder();
-    theme.declarations().forEach(declaration -> css.append(declaration).append(';'));
-    return css.toString();
+  public String themeTokens(Theme theme) {
+    return text(tokens(theme)::writeBody);
   }
 
   @Override
   public String embeddedTheme(Theme theme) {
-    var sink = new CssSink.Text();
-    new Declarations().theme(theme).writeBody(sink);
-    return sink.toString();
+    return text(new Declarations().theme(theme)::writeBody);
   }
 
-  @Override
-  public String darkTokens(Theme theme) {
-    var css = new StringBuilder();
-    theme.darkDeclarations().forEach(declaration -> css.append(declaration).append(';'));
-    return css.toString();
+  private static Declarations tokens(Theme theme) {
+    var style = new Declarations();
+    theme.emitTokens(style);
+    return style;
+  }
+
+  private static String text(Consumer<CssSink> styles) {
+    var sink = new CssSink.Text();
+    styles.accept(sink);
+    return sink.toString();
   }
 
   @Override

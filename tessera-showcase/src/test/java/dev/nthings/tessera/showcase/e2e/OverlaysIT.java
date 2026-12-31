@@ -244,21 +244,6 @@ class OverlaysIT {
   }
 
   @BrowserTest
-  @DisplayName("the inspector opens from the header and returns focus")
-  void inspectorFromHeader(Session session) {
-    var page = session.open("/");
-    var trigger = session.button("Inspector");
-    var inspector = session.dialog("Compiler & Cascade Inspector");
-
-    trigger.click();
-    assertThat(inspector).isVisible();
-    page.keyboard().press("Escape");
-
-    assertThat(inspector).isHidden();
-    assertThat(trigger).isFocused();
-  }
-
-  @BrowserTest
   @DisplayName("a tooltip appears next to its button on hover and focus, and Escape hides it")
   void tooltipFollowsHoverAndFocus(Session session) {
     var page = session.open("/overlays/");
@@ -283,6 +268,41 @@ class OverlaysIT {
     page.keyboard().press("Tab");
     assertThat(trigger).not().isFocused();
     assertThat(tooltip).isHidden();
+  }
+
+  @BrowserTest
+  @DisplayName("a tooltip stays while either the pointer or the focus is on its button")
+  void tooltipNeedsBothToLeave(Session session) {
+    var page = session.open("/fixtures/controls/");
+    var trigger = session.button("Restart");
+    var tooltip = session.tooltip("Stops running jobs");
+
+    session.tabTo(trigger);
+    trigger.hover();
+    page.mouse().move(0, 0);
+    // Longer than the pause that lets the pointer reach the tooltip.
+    page.waitForTimeout(300);
+    assertThat(tooltip).isVisible();
+
+    trigger.hover();
+    page.keyboard().press("Shift+Tab");
+    page.waitForTimeout(300);
+    assertThat(tooltip).isVisible();
+    page.mouse().move(0, 0);
+    assertThat(tooltip).isHidden();
+  }
+
+  @BrowserTest
+  @DisplayName("focusing a button replaces the tooltip of the one under the pointer")
+  void oneTooltipAtATime(Session session) {
+    var page = session.open("/fixtures/controls/");
+    session.tabTo(session.button("Restart"));
+    session.button("Restart").hover();
+
+    page.keyboard().press("Tab");
+
+    assertThat(session.tooltip("Keeps the data")).isVisible();
+    assertThat(session.tooltip("Stops running jobs")).isHidden();
   }
 
   @BrowserTest

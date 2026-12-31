@@ -115,6 +115,7 @@ final class Fixtures {
     sites.put("carousel", site("Carousel controls", carouselPage()));
     sites.put("compact", site("Compact controls", compactPage()));
     sites.put("rtl", site("Right to left", rtlPage()));
+    sites.put("controls", site("External controls", controlsPage()));
     sites.put("ids", site("Fragment links", idsPage()));
     sites.put("font-settings", site("Font settings", fontSettingsPage()));
     sites.put("motion", motion());
@@ -389,6 +390,33 @@ final class Fixtures {
                 carousel,
                 drawer.triggerButton("Open filters"),
                 drawer);
+    return DocumentElement.of(content);
+  }
+
+  /// Tabs selected by hand, two overlapping tooltips, and a carousel per direction with its own
+  /// buttons.
+  private static DocumentElement controlsPage() {
+    var content =
+        main()
+            .children(
+                h1("External controls"),
+                ContentTabs.of("Regions")
+                    .activation(ContentTabs.Activation.MANUAL)
+                    .tab("lisbon", "Lisbon", p("Lisbon is healthy."))
+                    .disabledTab("oslo", "Oslo", p("Oslo is not open yet."))
+                    .tab("quito", "Quito", p("Quito is degraded.")),
+                Button.of("Restart").tooltip(tip -> tip.text("Stops running jobs")),
+                Button.of("Archive").tooltip(tip -> tip.text("Keeps the data")));
+    for (var direction : List.of("ltr", "rtl")) {
+      var carousel = Carousel.of("Photos " + direction).scopeId("photos-" + direction);
+      for (var i = 1; i <= 5; i++) {
+        carousel.slide("Photo " + i, "Taken on day " + i + ".");
+      }
+      content.child(
+          section()
+              .attr("dir", direction)
+              .children(h2("Photos"), carousel.previousButton(), carousel.nextButton(), carousel));
+    }
     return DocumentElement.of(content);
   }
 

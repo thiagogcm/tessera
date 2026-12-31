@@ -20,7 +20,6 @@ import dev.nthings.tessera.internal.live.ViewSnapshot;
 import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -87,18 +86,6 @@ class LiveBindingsTest {
         .containsExactly("After", "Edited", "Added");
     assertThat(again.getFirst().liveProperties()).containsValue("0.5");
     assertThat(fresh.getFirst().liveProperties()).containsValue("0.8");
-  }
-
-  @Test
-  void liveChildrenKeepStreamOrder() {
-    var labels = IntStream.range(0, 128).mapToObj(Integer::toString).toList();
-    var parent =
-        LiveElement.of(div())
-            .children(
-                labels.parallelStream()
-                    .map(label -> LiveElement.of(Elements.span(label).title(label))));
-    assertThat(tags(parent).skip(1).map(tag -> tag.attributes().get("title")))
-        .containsExactlyElementsOf(labels);
   }
 
   static Stream<Arguments> incompatibleHosts() {

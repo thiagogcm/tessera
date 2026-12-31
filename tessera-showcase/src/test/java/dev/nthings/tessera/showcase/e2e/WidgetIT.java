@@ -8,12 +8,14 @@ import com.microsoft.playwright.options.AriaRole;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 
+@DisplayName("Widgets from the keyboard")
 class WidgetIT {
   static List<String> modes() {
     return Fixtures.WIDGET_MODES;
   }
 
   @BrowserTest(cases = "modes")
+  @DisplayName("one path through tabs, dialogs and search works in every style")
   void keyboardPath(Session session, String mode) {
     var page = session.width(Session.PHONE_WIDTH).open("/fixtures/widgets-" + mode + "/");
     var keys = page.keyboard();

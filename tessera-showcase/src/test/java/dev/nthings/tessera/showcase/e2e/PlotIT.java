@@ -15,9 +15,12 @@ import dev.nthings.tessera.visualization.RollingSeries;
 import dev.nthings.tessera.visualization.SeriesPlot;
 import dev.nthings.tessera.visualization.TimeWindow;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 
+@DisplayName("Plots")
 class PlotIT {
   @BrowserTest
+  @DisplayName("lines, steps, areas and bands leave the same gap where a report is missing")
   void linesStepsAreasAndBandsLeaveTheSameGap(Session session) {
     var reports = new RollingSeries<Integer>(5, 10, Math::max);
     reports.add(0, 1);
@@ -66,6 +69,7 @@ class PlotIT {
   }
 
   @BrowserTest
+  @DisplayName("stacked panels share their time edges however long the labels are")
   void linkedPanelsKeepTheSameTimeEdgesWithLargeLocalizedLabels(Session session) {
     var time = new TimeWindow(8, 14).ticks(6, h -> h + " heures UTC");
     var scale = new LinearScale(0, 20);
@@ -101,6 +105,7 @@ class PlotIT {
   }
 
   @BrowserTest
+  @DisplayName("labels and a marker at the end fit a narrow timeline in both directions")
   void longUnitLabelsAndEndMarkersFitANarrowTimeline(Session session) {
     var window = new TimeWindow(1000, 1100);
     var task = new Interval<>("done", 1100, 1100, "Done");

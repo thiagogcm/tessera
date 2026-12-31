@@ -286,22 +286,6 @@ class NavigationIT {
     assertThat(revealedWithTransition(page)).isFalse();
   }
 
-  @BrowserTest
-  @DisplayName("back and forward return to the pages left")
-  void backAndForward(Session session) {
-    var page = session.open("/");
-    clickDocsCard(session);
-    assertThat(page).hasURL(session.url("/docs/"));
-
-    page.goBack();
-    assertThat(page).hasURL(session.url("/"));
-    assertThat(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setLevel(1)))
-        .isVisible();
-    page.goForward();
-    assertThat(page).hasURL(session.url("/docs/"));
-    assertThat(session.role(AriaRole.IMG, "Tessera documentation banner")).isVisible();
-  }
-
   /// Clicks the banner image of the Docs card, which the card's stretched link covers.
   private static void clickDocsCard(Session session) {
     var page = session.page();

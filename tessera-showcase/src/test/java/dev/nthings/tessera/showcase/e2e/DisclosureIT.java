@@ -261,6 +261,60 @@ class DisclosureIT {
       }
       """;
 
+  @BrowserTest
+  @DisplayName("manual tabs move focus past a disabled tab and switch only on Enter")
+  void manualTabs(Session session) {
+    var page = session.open("/fixtures/controls/");
+    var lisbon = tab(session, "Lisbon");
+    var quito = tab(session, "Quito");
+    lisbon.focus();
+
+    page.keyboard().press("ArrowRight");
+    assertThat(quito).isFocused();
+    assertThat(session.text("Lisbon is healthy.")).isVisible();
+    // Leaving without choosing puts the tab stop back on the selected tab.
+    page.keyboard().press("Tab");
+    page.keyboard().press("Shift+Tab");
+    assertThat(lisbon).isFocused();
+
+    page.keyboard().press("End");
+    page.keyboard().press("Enter");
+    assertThat(session.text("Quito is degraded.")).isVisible();
+    assertThat(session.text("Lisbon is healthy.")).isHidden();
+    page.keyboard().press("ArrowRight");
+    assertThat(lisbon).isFocused();
+    tab(session, "Oslo").click(new Locator.ClickOptions().setForce(true));
+    assertThat(session.text("Quito is degraded.")).isVisible();
+  }
+
+  @BrowserTest(cases = "directions")
+  @DisplayName("buttons outside a carousel reach every slide and stop at both ends")
+  void externalButtonsReachEverySlide(Session session, String direction) {
+    session.reducedMotion().open("/fixtures/controls/");
+    var track = session.role(AriaRole.REGION, "Photos " + direction);
+    var frame = track.locator("..");
+    var previous = Session.role(frame, AriaRole.BUTTON, "Previous slide");
+    var next = Session.role(frame, AriaRole.BUTTON, "Next slide");
+    var last = Session.role(track, AriaRole.HEADING, "Photo 5");
+    session.width(Session.PHONE_WIDTH);
+    assertThat(previous).isDisabled();
+
+    for (var slide = 2; slide <= 5; slide++) {
+      next.click();
+      assertThat(Session.role(track, AriaRole.HEADING, "Photo " + slide)).isInViewport();
+    }
+    assertThat(next).isDisabled();
+    assertThat(last).isInViewport();
+
+    previous.click();
+    assertThat(next).isEnabled();
+    assertThat(last).not().isInViewport();
+  }
+
+  static List<String> directions() {
+    return List.of("ltr", "rtl");
+  }
+
   private static Locator tab(Session session, String name) {
     return session.role(AriaRole.TAB, name);
   }

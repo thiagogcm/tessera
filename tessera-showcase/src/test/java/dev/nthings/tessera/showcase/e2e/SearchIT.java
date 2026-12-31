@@ -172,6 +172,7 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName("the best match comes first, and equal matches keep the order of the index")
   void ranksBeforeLimitingAndKeepsIndexOrderOnTies(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
@@ -196,6 +197,8 @@ class SearchIT {
   }
 
   @BrowserTest
+  @DisplayName(
+      "an index that arrives late returns focus to the query when it replaces the focused link")
   void delayedResultsKeepKeyboardFocus(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
@@ -218,25 +221,45 @@ class SearchIT {
     assertThat(dialog.getByRole(AriaRole.LINK)).hasAccessibleName("Fallback");
   }
 
+  @BrowserTest
+  @DisplayName("the shortcut does nothing while a dialog covers the page")
+  void shortcutWaitsForTheOpenDialog(Session session) {
+    var page = session.open("/overlays/");
+    session.button("Open modal").click();
+    assertThat(session.dialog("Publish release?")).isVisible();
+
+    page.keyboard().press("Control+K");
+    assertThat(page.getByRole(AriaRole.DIALOG)).hasCount(1);
+    assertThat(session.dialog("Publish release?")).isVisible();
+
+    page.keyboard().press("Escape");
+    page.keyboard().press("Control+K");
+    assertThat(page.getByRole(AriaRole.SEARCHBOX)).isFocused();
+  }
+
   private static Locator result(Locator dialog, String title) {
     return dialog.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(title));
   }
 
   @BrowserTest
-  @DisplayName("an index that fails to load is requested once each time search opens")
+  @DisplayName(
+      "an index that fails to load is requested once each time search opens, until it loads")
   void failedIndexIsRequestedOncePerOpening(Session session) {
     var page = session.open("/fixtures/indexed/");
     page.evaluate(
         """
         () => {
+          const load = window.fetch;
+          const failures = [
+            () => { throw new TypeError("offline"); },
+            () => new Response("Not found", {status: 404}),
+            () => new Response("<!doctype html>"),
+          ];
           window.requests = 0;
-          window.fetch = async () => {
-            window.requests++;
-            return new Response("", { status: 404 });
-          };
+          window.fetch = async (...request) => (failures[window.requests++] ?? load)(...request);
         }
         """);
-    for (var opening = 1; opening <= 2; opening++) {
+    for (var opening = 1; opening <= 3; opening++) {
       var dialog = session.openSearch();
       var query = dialog.getByRole(AriaRole.SEARCHBOX);
       for (var text : List.of("f", "fa", "fallback")) {
@@ -248,5 +271,8 @@ class SearchIT {
       query.press("Escape");
       assertThat(dialog).isHidden();
     }
+    var dialog = session.openSearch();
+    dialog.getByRole(AriaRole.SEARCHBOX).fill("installation");
+    assertThat(dialog.getByRole(AriaRole.LINK)).hasCount(2);
   }
 }

@@ -6,9 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.microsoft.playwright.Locator;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 
+@DisplayName("Trace waterfall")
 class WaterfallIT {
   @BothEngines
+  @DisplayName("keys and range edits sent before a render build on each other")
   void navigationComposesBeforeTheNextRender(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();
@@ -46,6 +49,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("a brushed range applies on release and keeps the selected span described")
   void brushCommitsOnceAndKeepsPinnedContext(Session session) {
     var page = session.open("/waterfall/");
     session.button("Reset range").waitFor();
@@ -74,6 +78,8 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName(
+      "keys and Alt with the wheel zoom the trace, and Ctrl with the wheel is left to the browser")
   void navigatesTheOverviewWithoutStealingBrowserZoom(Session session) {
     var page = session.open("/waterfall/");
     var ruler = page.locator("[aria-label='Trace overview']");
@@ -100,6 +106,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("Escape discards the range being brushed")
   void escapeDiscardsThePreview(Session session) {
     var page = session.open("/waterfall/");
     var ruler = page.locator("[aria-label='Trace overview']");
@@ -119,6 +126,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("moving focus to another trace cancels the drag and keeps both ranges")
   void changingFocusCancelsADragWithoutMovingEitherWindow(Session session) {
     var page = session.open("/waterfall/compare/");
     var first = page.locator("#first");
@@ -152,6 +160,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("without the application, a span leads to its details")
   void staticLinksReachFullDetails(Session session) {
     var page = session.open("/waterfall/static/");
     var bank = page.locator("a").filter(new Locator.FilterOptions().setHasText("Authorize card"));
@@ -161,6 +170,7 @@ class WaterfallIT {
   }
 
   @BothEngines
+  @DisplayName("the selected span and its focus survive startup, reordering and going back")
   void selectionAndFocusSurviveStartupAndReorder(Session session) {
     var images = session.hold("**/*.wasm");
     var page = session.open("/waterfall/");

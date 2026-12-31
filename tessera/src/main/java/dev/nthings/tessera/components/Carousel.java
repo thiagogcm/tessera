@@ -3,6 +3,7 @@ package dev.nthings.tessera.components;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.h3;
 import static dev.nthings.tessera.core.Elements.p;
+import static dev.nthings.tessera.core.Elements.span;
 
 import dev.nthings.tessera.core.Command;
 import dev.nthings.tessera.core.Element;
@@ -37,6 +38,7 @@ import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /// Horizontal carousel of slides that snap into place as the user scrolls. Create one with
 /// [#of(String)]; the track is a focusable region named by that label. By default it needs no
@@ -54,6 +56,9 @@ public final class Carousel extends BuiltinScope<Carousel> {
   /// Custom invoker command scrolling the carousel track one slide forward.
   public static final Command NEXT = Command.custom("tessera-carousel", "next");
 
+  private static final String PREVIOUS_LABEL = "Previous slide";
+  private static final String NEXT_LABEL = "Next slide";
+
   private static final Counter ITEM_COUNTER = Counter.named("carousel-item");
 
   /// Each slide is a scroll-state container, so its card can react while it is snapped.
@@ -61,8 +66,9 @@ public final class Carousel extends BuiltinScope<Carousel> {
 
   private final String label;
   private final List<Element> slides = new ArrayList<>();
-  private ElementRef trackRef = ElementRef.scoped("track");
-  private boolean externalControls;
+
+  /// The ref bound to the track, or `null` while no external control needs one.
+  private @Nullable ElementRef track;
 
   private Carousel(String label) {
     this.label = label;
@@ -80,33 +86,34 @@ public final class Carousel extends BuiltinScope<Carousel> {
   /// Returns the ref bound to the scrollable track and enables external controls (suppressing
   /// overlaid `::scroll-button` controls and loading `tessera-carousel.js` once per page).
   public ElementRef trackRef() {
-    externalControls = true;
-    return trackRef;
+    if (track == null) {
+      track = ElementRef.scoped("track");
+    }
+    return track;
   }
 
   /// Binds the track to `trackRef` instead of a generated ref and enables external controls.
   public Carousel bindTrack(ElementRef trackRef) {
-    this.trackRef = trackRef;
-    this.externalControls = true;
+    track = trackRef;
     return this;
   }
 
   /// Returns a button wired via [#PREVIOUS] to scroll this carousel one slide backward.
   public Button previousButton() {
-    return Button.of("Previous slide", dev.nthings.tessera.core.Elements.span().text("←"))
-        .tone(Tone.NEUTRAL)
-        .variant(Variant.OUTLINE)
-        .size(Size.SM)
-        .command(trackRef(), PREVIOUS);
+    return control(PREVIOUS_LABEL, "←", PREVIOUS);
   }
 
   /// Returns a button wired via [#NEXT] to scroll this carousel one slide forward.
   public Button nextButton() {
-    return Button.of("Next slide", dev.nthings.tessera.core.Elements.span().text("→"))
+    return control(NEXT_LABEL, "→", NEXT);
+  }
+
+  private Button control(String label, String arrow, Command command) {
+    return Button.of(label, span(arrow))
         .tone(Tone.NEUTRAL)
         .variant(Variant.OUTLINE)
         .size(Size.SM)
-        .command(trackRef(), NEXT);
+        .command(trackRef(), command);
   }
 
   /// Adds a slide with an `h3` title and a muted summary. The heading level does not follow the
@@ -135,18 +142,18 @@ public final class Carousel extends BuiltinScope<Carousel> {
 
   @Override
   TagElement expand(ViewContext context) {
-    var track = div().role(Role.REGION).ariaLabel(label).tabIndex(0);
-    if (externalControls) {
-      track.id(trackRef).boolAttr("data-tessera-carousel");
-      AuthoringAccess.get().tag(track).behavior = BundledBehavior.CAROUSEL;
+    var root = div().role(Role.REGION).ariaLabel(label).tabIndex(0);
+    if (track != null) {
+      root.id(track).boolAttr("data-tessera-carousel");
+      AuthoringAccess.get().tag(root).behavior = BundledBehavior.CAROUSEL;
     }
     for (var slide : slides) {
-      track.child(
+      root.child(
           div()
               .attr("class", "carousel-item")
               .child(div().attr("class", "carousel-card").child(slide)));
     }
-    return track;
+    return root;
   }
 
   @Override
@@ -198,7 +205,7 @@ public final class Carousel extends BuiltinScope<Carousel> {
         .select(
             ":scope > .carousel-item::scroll-marker:target-current",
             s -> s.bg(Tokens.ACCENT_PRIMARY).inlineSize(CssLength.rem(1.5)));
-    if (!externalControls) {
+    if (track == null) {
       // Native prev/next (::scroll-button) overlaid on the track edges.
       scope
           .select(
@@ -226,13 +233,13 @@ public final class Carousel extends BuiltinScope<Carousel> {
           .select(
               ":scope::scroll-button(inline-start)",
               s ->
-                  s.content(CssContent.labelled("‹", "Previous slide"))
+                  s.content(CssContent.labelled("‹", PREVIOUS_LABEL))
                       .insetInlineStart(
                           CssLength.anchor(CssLength.AnchorSide.INSIDE).plus(CssLength.rem(0.5))))
           .select(
               ":scope::scroll-button(inline-end)",
               s ->
-                  s.content(CssContent.labelled("›", "Next slide"))
+                  s.content(CssContent.labelled("›", NEXT_LABEL))
                       .insetInlineEnd(
                           CssLength.anchor(CssLength.AnchorSide.INSIDE).plus(CssLength.rem(0.5))))
           .select(":scope::scroll-button(*):disabled", s -> s.opacity(0.35).cursor(Cursor.DEFAULT));

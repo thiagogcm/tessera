@@ -1,14 +1,11 @@
 package dev.nthings.tessera.components;
 
-import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.option;
 import static dev.nthings.tessera.core.Elements.select;
 
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import java.util.List;
 
 /// Native scheme picker for a static page. Shares the saved preference, first-paint restoration and
@@ -71,7 +68,6 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   @Override
   TagElement expand(ViewContext context) {
-    Choice.register(context, order);
     var picker = select().ariaLabel(label).attr("autocomplete", "off");
     for (var choice : order) {
       picker.child(
@@ -83,8 +79,6 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
                 case DARK -> dark;
               }));
     }
-    var root = div().onlyIf(animated, el -> el.attr("data-animated", "")).child(picker);
-    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
-    return root;
+    return Choice.host(context, order, animated).child(picker);
   }
 }

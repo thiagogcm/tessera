@@ -154,7 +154,7 @@ record Example(String example, String words, String guidance) {
           new Example(
               "Inspect",
               "inspect explain trace source tree computed cascade",
-              "Use PageTree for structure, Inspector.styles for Java writes and BrowserStyles for"
+              "Use PageTree for structure, Inspector.styles for Java writes and BrowserStyleReport for"
                   + " computed values. Use the Inspect example to compare them on a local page."),
           new Example(
               "Metric",

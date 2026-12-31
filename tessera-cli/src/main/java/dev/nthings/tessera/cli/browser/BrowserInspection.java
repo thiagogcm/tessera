@@ -14,7 +14,6 @@ import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
-import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.File;
@@ -205,7 +204,7 @@ public final class BrowserInspection {
       output.append(report.toText());
     } else {
       var report =
-          BrowserStyleReport.from(target.evaluate(BrowserStyles.script(), request.property()));
+          BrowserStyleReport.from(target.evaluate(BrowserStyleReport.script(), request.property()));
       views.add(new Viewport(width, steps, report, report.related(authored)));
       output.append(report.toText(authored));
     }

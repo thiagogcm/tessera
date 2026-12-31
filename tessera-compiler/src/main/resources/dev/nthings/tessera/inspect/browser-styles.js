@@ -4,20 +4,19 @@
     throw new Error("Expected a CSS longhand or custom property: " + property);
   }
 
-  const source = /* read Java source */;
+  const {origin, writer} = (/* Java source */)();
   const elements = [];
   for (let el = target; el; el = el.parentElement) elements.push(el);
   const sizing = ["width", "height", "inline-size", "block-size"].includes(property);
   let foundLayout = false;
   const nodes = elements.map((el, i) => {
-    const origin = source(el);
     const style = getComputedStyle(el);
     const layout = /^(inline-)?(flex|grid)$/.test(style.display);
     const context = sizing && i > 0 && (i === 1 || (layout && !foundLayout));
     if (i > 0 && layout) foundLayout = true;
     return {
       element: el.localName + (el.id ? "#" + el.id : ""),
-      origin,
+      origin: origin(el),
       computed: style.getPropertyValue(property).trim(),
       sizeContext: context ? {display: style.display, inlineSize: style.inlineSize,
         blockSize: style.blockSize, columns: style.gridTemplateColumns} : null,
@@ -103,7 +102,7 @@
           const [id, depth] = computed.getPropertyValue(marker).trim().split(/\s+/);
           if (depth !== String(i)) break;
           const candidate = candidates[id];
-          matches.push({...candidate.entry, writer: source(el, candidate.entry, name)});
+          matches.push({...candidate.entry, writer: writer(el, candidate.entry, name)});
           candidate.style.removeProperty(marker);
           removed.push(Number(id));
         }

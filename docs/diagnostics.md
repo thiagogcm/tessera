@@ -260,7 +260,7 @@ With Playwright Java, evaluate the compiler's inspection function on one element
 
 ```java
 var tab = page.locator("[role=tab][aria-selected=true]");
-var result = BrowserStyleReport.from(tab.evaluate(BrowserStyles.script(), "font-weight"));
+var result = BrowserStyleReport.from(tab.evaluate(BrowserStyleReport.script(), "font-weight"));
 System.out.println(result.nodes().getFirst().matches());
 System.out.print(result.toText(report)); // Use the StyleReport for this same page.
 ```

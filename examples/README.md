@@ -68,7 +68,7 @@ Run `tessera diagnose` to list diagnostic codes. Use `tessera diagnose image-dim
 | A fetched search link ignores a result slot        | `tessera api "fetched results"`  | Use `INDEXED_RESULT` for fetched links. Java slots run for authored items                                       |
 | A style loses in the browser                       | `tessera examples check inspect --output inspect-example.html`  | Compare the tree from `Inspector.tree` and the declaration history from `Inspector.styles` with the computed value |
 
-For the last check, open the generated `inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyles.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
+For the last check, open the generated `inspect-example.html` and switch tabs with the arrow keys. The output updates from `BrowserStyleReport.script()`. The browser console shows matching rules and ancestors. Keep the inspection module on disposable pages. To inspect your own document, replace `page()` and adjust the target selector and property in [Inspect.java](static/example/Inspect.java).
 
 ## Choose a parent and a backend
 

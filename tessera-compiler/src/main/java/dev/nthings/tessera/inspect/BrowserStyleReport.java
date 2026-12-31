@@ -2,6 +2,7 @@ package dev.nthings.tessera.inspect;
 
 import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.document.PageScript;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +49,21 @@ public record BrowserStyleReport(
   /// no definition was visible. Computed is read where the reference occurs.
   public record Token(String name, String computed, int depth, @Nullable Match declaration) {}
 
-  /// Reads the map returned by Playwright's `locator.evaluate(BrowserStyles.script(), property)`.
+  /// A JavaScript function for Playwright's `locator.evaluate(BrowserStyleReport.script(),
+  /// "color")`. Pass a CSS longhand name or custom property, then read the result with
+  /// [#from(Object)]. It is for a disposable page and never part of a published one. Each node's
+  /// matches are in descending author cascade order for that element. Ancestors are reported
+  /// independently of inheritance.
+  ///
+  /// This temporarily adds private custom properties to readable author rules. Use on a test page
+  /// with a light DOM. See the diagnostics guide for limitations.
+  public static String script() {
+    return PageScript.fromResource("browser-styles", BrowserStyleReport.class, "browser-styles.js")
+        .module()
+        .replace("/* Java source */", BrowserSource.reader());
+  }
+
+  /// Reads the result of [#script()].
   public static BrowserStyleReport from(Object result) {
     var map = fields(result);
     return new BrowserStyleReport(
@@ -109,7 +124,7 @@ public record BrowserStyleReport(
     if (value instanceof Map<?, ?> map) {
       return map;
     }
-    throw new IllegalArgumentException("Expected the result of BrowserStyles.script()");
+    throw new IllegalArgumentException("Expected the result of BrowserStyleReport.script()");
   }
 
   private static String string(Map<?, ?> map, String name) {

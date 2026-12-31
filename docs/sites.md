@@ -348,8 +348,9 @@ its width and a hash of the encoded bytes. Widths are positive, capped at
 the source width after EXIF orientation, deduplicated and sorted. Every
 result keeps the original aspect ratio to the nearest pixel. Generation
 applies orientation to the pixels, preserves PNG transparency and encodes
-JPEG at 90% quality. It drops source metadata and rejects animated PNG and
-multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
+JPEG at 90% quality. At the source width, an upright image keeps its original
+encoding and color profile when that is smaller. Generation drops all other
+source metadata and rejects animated PNG and multi-picture JPEG. The source is limited to 64 MiB and 40 million pixels.
 The combined outputs are limited to 80 million pixels per operation.
 
 To reuse work across builds, substitute

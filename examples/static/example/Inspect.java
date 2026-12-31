@@ -61,7 +61,7 @@ public class Inspect {
                   show();
                   """
                       .formatted(BrowserStyleReport.script())));
-          return Elements.fragment(document.bodyRoot(), Elements.output());
+          return Elements.fragment(document.body(), Elements.output());
         };
     var html = compiler.compile(PageDocument.of(document.title(), preview)).html();
     var file = Path.of("target", "inspect-example.html");

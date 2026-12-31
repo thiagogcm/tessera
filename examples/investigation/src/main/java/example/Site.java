@@ -7,7 +7,6 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.WasmActivation;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.webimage.GraalWebImage;
@@ -23,6 +22,6 @@ public final class Site implements SiteProject {
         .maxInlineSize(rem(46)).mx(auto()).px(rem(1)).py(rem(2));
     var content = shell.child(Documents.wasmMount(
         "checkout", "latency", entry, WasmActivation.PRESS, new Checkout().render()));
-    return SiteDefinition.of(SiteRoute.of("/", PageDocument.of("Checkout latency", content)));
+    return SiteDefinition.of(SiteRoute.of("/", "Checkout latency", content));
   }
 }

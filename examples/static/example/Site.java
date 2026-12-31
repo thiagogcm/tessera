@@ -9,7 +9,6 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -17,9 +16,10 @@ import java.nio.file.Path;
 
 public class Site {
   public static void main(String[] args) {
-    var home = PageDocument.of("Home", Elements.main(h1("Home"), a("/guide").text("Guide")));
-    var guide = PageDocument.of("Guide", Elements.main(h1("Guide"), a("/").text("Home")));
-    var routes = SiteDefinition.of(SiteRoute.of("/", home), SiteRoute.of("/guide", guide));
+    var routes =
+        SiteDefinition.of(
+            SiteRoute.of("/", "Home", Elements.main(h1("Home"), a("/guide", "Guide"))),
+            SiteRoute.of("/guide", "Guide", Elements.main(h1("Guide"), a("/", "Home"))));
 
     // Pass a local directory of subset files to self-host the body font.
     var compiler = Compiler.forSite();

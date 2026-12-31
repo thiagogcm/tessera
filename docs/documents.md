@@ -45,7 +45,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
 | `contributeWorker(module)` | Publishes a [`ScriptModule`](#dedicated-module-workers) as a dedicated worker; each name is declared once per page |
-| `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |
+| `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-component) in a compiled site, or empty for a standalone page |
 | `canonicalUrl()` | Returns the explicit canonical URL, otherwise the absolute published URL when there is one |
 | `headings()` | Returns a snapshot of collected outline headings (complete inside `Documents.late`) |
 

@@ -67,7 +67,6 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
@@ -78,13 +77,11 @@ public class BuildSite {
     var site =
         SiteDefinition.of(
             SiteRoute.of(
-                "/",
-                PageDocument.of("Home", Elements.main(h1("Home"), a("/guide/", "Read the guide")))),
+                "/", "Home", Elements.main(h1("Home"), a("/guide/", "Read the guide"))),
             SiteRoute.of(
                 "/guide",
-                PageDocument.of(
-                    "Guide",
-                    Elements.main(h1("Guide"), p("Upload the generated files to a static host.")))));
+                "Guide",
+                Elements.main(h1("Guide"), p("Upload the generated files to a static host."))));
 
     SiteWriter.writeToDirectory(Compiler.forSite().compile(site), Path.of("target/site"));
   }

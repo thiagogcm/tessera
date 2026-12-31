@@ -279,15 +279,13 @@ To inspect another site, depend on the same version of `tessera-compiler` as the
 package sample;
 
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.site.SiteRoute;
 
 public final class Docs implements SiteProject {
   public SiteDefinition definition() {
-    var home = PageDocument.of("Docs", Elements.main(Elements.h1("Docs")));
-    return SiteDefinition.of(SiteRoute.of("/", home));
+    return SiteDefinition.of(SiteRoute.of("/", "Docs", Elements.main(Elements.h1("Docs"))));
   }
 }
 ```

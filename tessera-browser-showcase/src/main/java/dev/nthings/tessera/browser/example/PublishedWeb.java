@@ -276,13 +276,11 @@ public final class PublishedWeb implements SiteProject {
   }
 
   private static SiteRoute page(String path, String title, Content... content) {
-    var document = Elements.main(h1(title)).children(content);
-    return SiteRoute.of(path, PageDocument.of(title, document));
+    return SiteRoute.of(path, title, Elements.main(h1(title)).children(content));
   }
 
   /// A page whose content brings its own heading.
   private static SiteRoute application(String path, String title, Content content) {
-    var document = Elements.main().child(content);
-    return SiteRoute.of(path, PageDocument.of(title, document));
+    return SiteRoute.of(path, title, Elements.main().child(content));
   }
 }

@@ -11,8 +11,8 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
+import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Scope;
@@ -28,9 +28,9 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.TableOfContents;
-import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.publish.SiteWriter;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteNavigation;
 import dev.nthings.tessera.site.SiteRoute;
 import java.nio.file.Path;
 import java.util.List;
@@ -55,51 +55,48 @@ public final class Guide implements SiteProject {
   public SiteDefinition definition() {
     return SiteDefinition.of(
             SiteRoute.of(
-                "/",
-                PageDocument.of(
+                    "/",
                     "My Tessera site",
-                    page(
-                        "My Tessera site",
+                    Elements.fragment(
                         Image.of("assets/logo.svg", "Site logo").dimensions(64, 64),
                         new MetricCard("builds", "Successful builds", "128"),
-                        a("guide/?source=home#installation", "Read the installation guide")))),
+                        a("guide/?source=home#installation", "Read the installation guide")))
+                .withLabel("Home"),
             SiteRoute.of(
                 "/guide",
-                PageDocument.of(
-                    "Guide",
-                    page(
-                        "Guide",
-                        TableOfContents.of("On this page"),
-                        Section.of("installation", "Installation")
-                            .child(p("Build with JDK 25 and Maven.")),
-                        Section.of("publishing", "Publishing")
-                            .child(p("Upload the generated directory to a static host."))))))
+                "Guide",
+                Elements.fragment(
+                    TableOfContents.of("On this page"),
+                    Section.of("installation", "Installation")
+                        .child(p("Build with JDK 25 and Maven.")),
+                    Section.of("publishing", "Publishing")
+                        .child(p("Upload the generated directory to a static host.")))))
+        .withLayout(Guide::layout)
         .withAssets(
-            List.of(
-                Asset.text(
-                    "/assets/logo.svg",
-                    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">"
-                        + "<rect width=\"64\" height=\"64\" rx=\"12\" fill=\"seagreen\"/></svg>")));
+            Asset.text(
+                "/assets/logo.svg",
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">"
+                    + "<rect width=\"64\" height=\"64\" rx=\"12\" fill=\"seagreen\"/></svg>"));
   }
 
-  private static Content page(String title, Content... body) {
+  /// The menu, the search and the heading around the body of every page.
+  private static Content layout(SiteRoute page, List<SiteRoute> pages) {
     var search =
-        SearchPalette.of()
+        SiteNavigation.searchPalette(pages, "Pages")
             .scopeId("guide-search")
-            .index("/search-index.json")
-            .item("Pages", "/", "Home")
-            .item("Guide", "/guide/#installation", "Installation")
-            .item("Guide", "/guide/#publishing", "Publishing");
-    return Elements.main()
-                .p(Tokens.SPACE_8)
-                .children(
-                    nav()
-                        .styles(Layout.cluster(Tokens.SPACE_4))
-                        .ariaLabel("Site navigation")
-                        .children(a("/", "Home"), a("/guide/", "Guide"), search.triggerButton()),
-                    h1(title))
-        .child(div().styles(Layout.stack(Tokens.SPACE_4)).children(body))
-        .child(Documents.deferred(search, 10));
+            .index("/search-index.json");
+    var menu = nav().styles(Layout.cluster(Tokens.SPACE_4)).ariaLabel("Site navigation");
+    for (var other : pages) {
+      menu.child(
+          a(other.path(), other.navigation().label())
+              .onlyIf(other == page, link -> link.ariaCurrent(AriaCurrent.PAGE)));
+    }
+    return Elements.main(
+            menu.child(search.triggerButton()),
+            h1(page.document().title()),
+            div(page.document().body()).styles(Layout.stack(Tokens.SPACE_4)),
+            Documents.deferred(search, 10))
+        .p(Tokens.SPACE_8);
   }
 
   /// Scoped component with a stable id, styled through shared tokens.

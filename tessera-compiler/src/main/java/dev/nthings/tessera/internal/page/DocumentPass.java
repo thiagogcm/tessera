@@ -105,7 +105,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   Layout layout() {
     var bodyNodes = new ArrayList<ViewNode<DocumentPayload>>();
-    bodyNodes.add(expand(document.bodyRoot().intoElement(), root));
+    bodyNodes.add(expand(document.body().intoElement(), root));
     resolveLate();
     var headNodes = new ArrayList<ViewNode<DocumentPayload>>();
     // Sections and head content may register further sections and head content in either direction.

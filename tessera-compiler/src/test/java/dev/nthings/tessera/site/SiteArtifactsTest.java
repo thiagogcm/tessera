@@ -174,13 +174,13 @@ class SiteArtifactsTest {
 
     assertThat(index)
         .extracting(
-            entry -> site.route(entry.get("path").string()).orElseThrow().path().value(),
+            entry -> site.route(entry.get("path").string()).orElseThrow().path(),
             entry -> entry.get("title").string(),
             entry -> entry.keys().contains("description"))
         .containsExactly(
             tuple("/", "Tessera Home", true),
-            tuple("/guide", "Getting Started", false),
-            tuple("/faq", "FAQ", false));
+            tuple("/guide/", "Getting Started", false),
+            tuple("/faq/", "FAQ", false));
     assertThat(index.getFirst().get("description").string()).isEqualTo("Static HTML/CSS compiler");
     assertThat(index.get(1).get("headings").list())
         .extracting(

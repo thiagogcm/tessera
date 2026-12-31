@@ -223,7 +223,11 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
     if (selected != null && !enabledKeys().contains(selected)) {
       reportSelection(context);
     }
-    return render(context, selected, false).host();
+    var root = render(context, selected, false).host();
+    // Static pages upgrade the host to `<tessera-tabs>`; raw browser placement keeps the readable
+    // `:not(:defined)` fallback. A live adapter owns the behavior of its own tabs.
+    AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
+    return root.onlyIf(manual(), el -> el.attr("data-activation", "manual"));
   }
 
   /// The live parts. A browser root owns the tab set over time, so it may have no tabs and a stale
@@ -235,6 +239,10 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
       reportSelection(context);
     }
     return render(context, controlled ? selection : selected, true);
+  }
+
+  private boolean manual() {
+    return activation == Activation.MANUAL;
   }
 
   private List<String> enabledKeys() {
@@ -249,26 +257,18 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
   }
 
   /// Lays out the tabs with `initial` selected, or the first enabled tab when it does not name one.
-  /// `live` is set for a live adapter. Keyed content is id-scoped by its key, so only a live root,
-  /// which needs tabs and panels to keep their DOM across edits, keys them: documents keep the
-  /// `<id>--tab-<key>` ids.
-  private TabsParts render(ViewContext context, @Nullable String initial, boolean live) {
+  /// Keyed content is id-scoped by its key, so only a live root, which needs tabs and panels to
+  /// keep their DOM across edits, asks for `keyed` ones: documents keep the `<id>--tab-<key>` ids.
+  private TabsParts render(ViewContext context, @Nullable String initial, boolean keyed) {
     var enabled = enabledKeys();
     var selection =
         enabled.contains(initial) ? initial : enabled.isEmpty() ? null : enabled.getFirst();
-    var manual = activation == Activation.MANUAL;
-    var root = div().onlyIf(manual, el -> el.attr("data-activation", "manual"));
-    if (!live) {
-      // Portable expansion emits `<tessera-tabs>` so static pages upgrade it and raw browser
-      // placement keeps the `:not(:defined)` readable fallback. Live adapters own the behavior.
-      AuthoringAccess.get().tag(root).behavior = BundledBehavior.TABS;
-    }
     var parts = new ArrayList<TabPart>(panels.size());
-    if (panels.isEmpty()) {
-      return new TabsParts(root, parts, selection, manual);
-    }
+    var root = div();
     var tabBar = div().attr("class", "tab-bar").role(Role.TABLIST).ariaLabel(label);
-    root.child(tabBar);
+    if (!panels.isEmpty()) {
+      root.child(tabBar);
+    }
     var seen = new HashMap<String, String>();
 
     for (var panel : panels) {
@@ -310,10 +310,10 @@ public final class ContentTabs extends CustomizableScope<ContentTabs> {
               .tabIndex(0)
               .onlyIf(!isSelected, el -> el.boolAttr("hidden"))
               .child(panel.content());
-      tabBar.child(live ? tab.key(panel.key()) : tab);
-      root.child(live ? contents.key(panel.key()) : contents);
+      tabBar.child(keyed ? tab.key(panel.key()) : tab);
+      root.child(keyed ? contents.key(panel.key()) : contents);
       parts.add(new TabPart(panel.key(), !panel.disabled(), tabRef, panelRef));
     }
-    return new TabsParts(root, parts, selection, manual);
+    return new TabsParts(root, parts, selection, manual());
   }
 }

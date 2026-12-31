@@ -479,7 +479,7 @@ See `tessera examples show site` for an application with an optional font direct
 
 ## Write links as browser URLs
 
-Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
+Site validation resolves local URLs in `href`, `src`, `poster`, `action`, `formaction`, `srcset` and `imagesrcset` against the source route's public `documentUri()`.
 
 - Query strings remain in output but are ignored during target lookup.
 - Percent-encoded paths and fragments are decoded for comparison (`+` in a fragment stays `+`).
@@ -504,7 +504,7 @@ var site = SiteDefinition.of(routes)
     .withRedirect("/old-guide", "/guide/");
 ```
 
-`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
+`withDynamicRoutes` replaces the set of endpoints served by your application. Use exact root-relative paths, including any trailing slash. Query strings and fragments do not participate in endpoint matching. These declarations allow links and form targets without creating pages, search results, sitemap entries or preview handlers. Browsers do not prefetch or prerender these endpoints, so hovering over a link such as `/logout` sends no request.
 
 Each `withRedirect` adds one permanent redirect. Endpoints and redirects use only letters, digits and `_~.-/`, since host rule files hold them verbatim. A path cannot be both an endpoint and a redirect, and a redirect cannot point at another redirect; both throw `IllegalArgumentException` when the site is defined. The destination must resolve directly to a page, asset or declared endpoint, or compilation reports `invalid-redirect` before any page renders. Links through redirects retain fragment validation for static pages. The preview server returns HTTP 301 and preserves the query. Deploy the generated `/_redirects` file on hosts that support it or apply `compiled.redirects()` in your backend.
 

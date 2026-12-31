@@ -16,12 +16,14 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
 
-/// Writes one linked document as HTML.
+/// Writes one linked document as HTML. It records each inline script and style it writes, so the
+/// page's policy allows exactly those.
 public final class HtmlWriter {
 
   // The replacement keeps the letter case, since the end tag may be part of a string.
@@ -183,7 +185,6 @@ public final class HtmlWriter {
   private void writeLinkedResources() {
     out.append("<style>");
     writeStyleBody("page transition", StyleSheet.PAGE_TRANSITION, "");
-    inlineStyles.add(StyleSheet.PAGE_TRANSITION);
     out.append("</style>\n");
     for (var path : resources.stylesheets()) {
       link("rel", "stylesheet", "href", path);
@@ -252,9 +253,19 @@ public final class HtmlWriter {
   private void writeScript(String type, String source) {
     open("script", List.of("type", type));
     var body = writeScriptBody(type, source);
-    if (type.equals("importmap")) {
+    if (isGoverned(type)) {
       inlineScripts.add(body);
     }
+  }
+
+  /// Whether a content security policy governs an inline script of `type`. Any other type marks a
+  /// data block, which the browser never runs.
+  private static boolean isGoverned(String type) {
+    var name = type.toLowerCase(Locale.ROOT);
+    return name.contains("script")
+        || name.equals("module")
+        || name.equals("importmap")
+        || name.equals("speculationrules");
   }
 
   /// Writes `source`, known as `name` in the sizes, and the end tag. Returns the body as written.
@@ -275,6 +286,7 @@ public final class HtmlWriter {
       sizes.text(Kind.STYLE, name, css, body.length());
     }
     out.append(body);
+    inlineStyles.add(body);
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.

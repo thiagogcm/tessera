@@ -19,9 +19,11 @@ import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
@@ -145,6 +147,33 @@ class WasmPublicationTest {
         .contains(
             "script-src 'self' " + hashSource(inline.getFirst().data()) + " 'wasm-unsafe-eval'")
         .contains("style-src 'self' " + hashSource(rendered.element("style").data()) + ";");
+  }
+
+  @Test
+  @DisplayName("a mount page's policy allows authored scripts and styles, but no data block")
+  void policyAllowsAuthoredInlineContent() throws NoSuchAlgorithmException {
+    DocumentComponent content =
+        context -> {
+          context.contributeHead(
+              dev.nthings.tessera.core.Elements.el(HtmlTag.STYLE).text("p{color:red}"));
+          return DocumentElement.of(main())
+              .children(
+                  wasmMount("one", "a", bundle(), p("Fallback")),
+                  Documents.script("module", "console.log('</script>');\r\n"),
+                  Documents.script("application/ld+json", "{}"));
+        };
+    var document = PageDocument.of("Mount", content);
+    var site = Compiler.forSite().compile(SiteDefinition.of(SiteRoute.of("/", document))).headers();
+    var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
+
+    assertThat(site.get("/").get("Content-Security-Policy"))
+        .isEqualTo(page.headers().get("Content-Security-Policy"))
+        // The browser hashes the text after it normalizes the line ends.
+        .contains(
+            "script-src 'self' "
+                + hashSource("console.log('<\\/script>');\n")
+                + " 'wasm-unsafe-eval'")
+        .contains(hashSource("p{color:red}"));
   }
 
   @Test

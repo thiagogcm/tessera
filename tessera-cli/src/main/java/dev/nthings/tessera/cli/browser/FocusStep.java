@@ -21,33 +21,40 @@ record FocusStep(
 
   static FocusStep read(Page page, @Nullable String key) {
     // Let handlers reconcile their children and any after-render focus request before sampling.
-    page.evaluate(
-        "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
-    String url =
-        (String) page.evaluate("() => location.pathname + location.search + location.hash");
-    var active = page.locator("css=:focus").last();
-    if (active.count() == 0) {
+    var url =
+        (String)
+            page.evaluate(
+                """
+                () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(
+                  () => done(location.pathname + location.search + location.hash))))
+                """);
+    var active = page.locator("css=:focus");
+    var control =
+        (String)
+            active.evaluateAll(
+                """
+                active => {
+                  const el = active.at(-1);
+                  return el ? JSON.stringify({
+                    element: el.localName + (el.id ? '#' + el.id : ''),
+                    focusVisible: el.matches(':focus-visible'),
+                    inModal: !!el.closest('dialog:modal'),
+                    valueText: el.getAttribute('aria-valuetext'),
+                    activeDescendant: el.getAttribute('aria-activedescendant'),
+                    expanded: el.matches('details > summary') ? el.parentElement.open : null
+                  }) : null;
+                }
+                """);
+    if (control == null) {
       return new FocusStep(key, url, null, null);
     }
-    var details =
-        active.evaluate(
-            """
-            el => JSON.stringify({
-              element: el.localName + (el.id ? '#' + el.id : ''),
-              focusVisible: el.matches(':focus-visible'),
-              inModal: !!el.closest('dialog:modal'),
-              valueText: el.getAttribute('aria-valuetext'),
-              activeDescendant: el.getAttribute('aria-activedescendant'),
-              expanded: el.matches('details > summary') ? el.parentElement.open : null
-            })
-            """);
     return new FocusStep(
         key,
         url,
-        Packaged.JSON.fromJson((String) details, Control.class),
+        Packaged.JSON.fromJson(control, Control.class),
         // A scrollable region can contain thousands of rows. Leave its full tree to
         // --accessibility.
-        AccessibilityReport.read(active, new Locator.AriaSnapshotJSONOptions().setDepth(1)));
+        AccessibilityReport.read(active.last(), new Locator.AriaSnapshotJSONOptions().setDepth(1)));
   }
 
   String toText() {

@@ -65,7 +65,7 @@ public final class Inspector {
   }
 
   /// Published output and authored declarations for one route in that exact build.
-  public record RouteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
+  public record RouteInspection(CompiledSite site, StyleReport styles) {}
 
   /// Builds and compiles the site once with declaration tracing enabled. An unknown route returns
   /// empty. Only the selected page and shared document styles contribute placements to the report.
@@ -79,7 +79,6 @@ public final class Inspector {
                 compile(definition, new Evidence(candidate -> candidate == selected, false));
             return new RouteInspection(
                 result.site(),
-                selected.documentUri().toString(),
                 Objects.requireNonNull(result.styles().get(selected.path().value())));
           });
     });

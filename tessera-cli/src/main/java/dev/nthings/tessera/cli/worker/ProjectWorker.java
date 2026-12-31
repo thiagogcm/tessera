@@ -124,8 +124,7 @@ public final class ProjectWorker {
 
     private static Reply replay(Project project, Request.Replay replay) {
       var request = replay.measure();
-      var address = PageAddress.of(request.route());
-      var path = address.routePath();
+      var path = PageAddress.of(request.route()).routePath();
       Publications.Publication publication;
       try {
         publication = Publications.load(project, replay.id(), path);
@@ -149,7 +148,6 @@ public final class ProjectWorker {
       var report = publication.styles();
       return BrowserInspection.inspect(
               request,
-              address.documentUri().toString(),
               site,
               report == null ? new StyleReport("", List.of(), List.of()) : report,
               new BrowserInspection.Input(project, snapshot, publication.paths()))
@@ -189,7 +187,6 @@ public final class ProjectWorker {
                   .orElseThrow(() -> new MissingRoute(measure.route()));
           yield BrowserInspection.inspect(
                   measure,
-                  snapshot.documentUri(),
                   snapshot.site(),
                   snapshot.styles(),
                   BrowserInspection.Input.project(project))

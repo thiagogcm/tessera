@@ -189,6 +189,10 @@ public final class SiteCompiler {
         site.headers(),
         site.redirects(),
         pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+        pages.stream()
+            .map(SitePage::prepared)
+            .flatMap(page -> resources.common().workers(page.file(), page.workers()).stream())
+            .toList(),
         written.stream().flatMap(page -> page.embedded().stream()).toList(),
         diagnostics);
   }

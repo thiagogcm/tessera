@@ -3,6 +3,7 @@ package dev.nthings.tessera.compiler;
 import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.core.Elements.p;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.nthings.tessera.asset.Asset;
@@ -13,6 +14,7 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.PublishedWorker;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
 import dev.nthings.tessera.support.Diagnostics;
@@ -24,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -99,6 +102,27 @@ class WorkerModuleTest {
     var imports = Json.parse(home.element("script[type=importmap]").data()).get("imports");
     assertThat(site.assets())
         .containsKeys(imports.get("tessera:workers").string(), imports.get("page-only").string());
+
+    var ids = List.of("sum:lib/a.wasm", "sum:add.js", "sum:lib/index.js", "sum:job.js");
+    assertThat(site.workers())
+        .extracting(PublishedWorker::page, PublishedWorker::name, w -> w.resources().keySet())
+        .containsExactly(
+            tuple("/index.html", "sum", Set.copyOf(ids)),
+            tuple("/other/index.html", "sum", Set.copyOf(ids)));
+    var published = site.workers().getFirst();
+    assertThat(published.resources())
+        .containsEntry("sum:job.js", entry)
+        .containsEntry("sum:lib/a.wasm", base + "/lib/a.wasm")
+        .doesNotContainEntry(
+            "sum:lib/a.wasm", site.workers().getLast().resources().get("sum:lib/a.wasm"));
+    assertThat(published.bytes())
+        .isEqualTo(
+            published.resources().values().stream()
+                .mapToLong(path -> site.assets().get(path).byteLength())
+                .sum());
+    assertThat(site.page("/plain/").workers()).isEmpty();
+    assertThat(site.sizes().toText())
+        .contains("/index.html  sum  " + published.bytes() + " bytes", "sum:job.js  " + entry);
   }
 
   private static String entry(RenderedPage page) {
@@ -133,6 +157,7 @@ class WorkerModuleTest {
     sources.add(Asset.text("/job.js", entry + "self.onmessage = () => postMessage('done');"));
     var compiled = Compiler.forPage().compile(page(ScriptModule.of("sum", "/job.js", sources)));
     assertThat(compiled.assets()).isEmpty();
+    assertThat(compiled.workers()).isEmpty();
     assertThat(compiled.html())
         .containsOnlyOnce(Base64.getEncoder().encodeToString(binary))
         .doesNotContain("not-for-publication")

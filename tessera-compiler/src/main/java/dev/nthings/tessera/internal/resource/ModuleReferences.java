@@ -128,10 +128,7 @@ final class ModuleReferences {
         return List.of(literal(Kind.DYNAMIC, specifier));
       }
       var close = closing(index + 1);
-      // A method declaration, `import(name) {`, is not a call.
-      return token(close + 1).is("{")
-          ? List.of()
-          : List.of(expression(Kind.COMPUTED, index, close));
+      return methodBody(close) ? List.of() : List.of(expression(Kind.COMPUTED, index, close));
     }
     if (!next.is(".")) {
       return next.type() == Type.STRING ? List.of(literal(Kind.IMPORT, next)) : source(index + 1);
@@ -197,6 +194,17 @@ final class ModuleReferences {
 
   private Reference expression(Kind kind, int first, int last) {
     return new Reference(kind, "", token(first).start(), token(last).end());
+  }
+
+  /// Whether a method body follows the `)` at `close`, so the name before the parentheses declares
+  /// a method. A line break in between ends a call, and a block follows it.
+  private boolean methodBody(int close) {
+    var body = token(close + 1);
+    return body.is("{")
+        && source
+            .substring(token(close).end(), body.start())
+            .chars()
+            .noneMatch(value -> lineBreak((char) value));
   }
 
   /// The specifier after the `from` that ends the import or export clause starting at `index`. An

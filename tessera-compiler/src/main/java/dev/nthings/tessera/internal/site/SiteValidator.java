@@ -6,6 +6,7 @@ import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.internal.resource.OutputPaths;
@@ -236,12 +237,14 @@ final class SiteValidator {
         .orElse(Location.ROOT);
   }
 
-  private static Stream<LinkedNode.Tag<String>> tags(LinkedNode<String> node) {
+  private static Stream<LinkedNode.Tag<DocumentPayload>> tags(LinkedNode<DocumentPayload> node) {
     return switch (node) {
-      case LinkedNode.Tag<String> tag ->
+      case LinkedNode.Tag<DocumentPayload> tag ->
           Stream.concat(Stream.of(tag), tag.children().stream().flatMap(SiteValidator::tags));
-      case LinkedNode.Group<String> group -> group.children().stream().flatMap(SiteValidator::tags);
-      case LinkedNode.Text<String> _, LinkedNode.Special<String> _ -> Stream.empty();
+      case LinkedNode.Group<DocumentPayload> group ->
+          group.children().stream().flatMap(SiteValidator::tags);
+      case LinkedNode.Text<DocumentPayload> _, LinkedNode.Special<DocumentPayload> _ ->
+          Stream.empty();
     };
   }
 

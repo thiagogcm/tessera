@@ -63,6 +63,7 @@ Implement `DocumentComponent` or `DocumentScope` when a reusable component needs
 | `contributeHead(content)` | Appends elements to `<head>` in registration order; use `StateKey` state to deduplicate |
 | `atDocumentEnd(owner, callback)` | Registers an end-of-body section; the first registration per owner wins |
 | `contributeScript(script)` | Registers a [`PageScript`](#contribute-a-page-script); each script ID emits once per page |
+| `contributeWorker(module)` | Publishes a [`ScriptModule`](#dedicated-module-workers) as a dedicated worker; each name is declared once per page |
 | `address()` | Returns the page's [`PageAddress`](sites.md#know-the-current-page-in-a-shared-layout) in a compiled site, or empty for a standalone page |
 | `canonicalUrl()` | Returns the explicit canonical URL, otherwise the absolute published URL when there is one |
 | `headings()` | Returns a snapshot of collected outline headings (complete inside `Documents.late`) |
@@ -85,7 +86,7 @@ Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
 - `Section.of(id, title)` binds a page-level ID on `<section>` and outlines that ID automatically for heading levels `2` through `4`. Use `Heading` directly for levels `1`, `5`, `6`, or rich heading phrasing.
 - Ordinary HTML headings, dialog titles, and the footnotes heading are not outlined. If two headings outline the same target, the first is kept.
 
-`TableOfContents.of(title)` uses a late callback to render the page's collected outline in document order, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
+`TableOfContents.of(title)` uses a late callback to render the page's collected outline in the order it was collected, so you can place it before the sections. Heading levels 3 through 6 indent progressively. Call `.levels(min, max)` (within `1` through `6`) to filter entries to a heading level range, use `TableOfContents.headings(list)` for a fixed list, or use `DocLayout.of(sections...)` to pair sections with a sticky table of contents.
 
 The title also names the navigation landmark by default. To keep the same visible title on two responsive outlines, give each landmark a distinct name with `TableOfContents.of("On this page").label("On this page, sidebar")` and `TableOfContents.of("On this page").label("On this page, compact")`. Keep the visible words in the accessible name.
 

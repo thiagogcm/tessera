@@ -4,23 +4,24 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
-import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
-import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
+import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.PublicationSizes.Kind;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.Nullable;
-import org.owasp.encoder.Encode;
 
-/// Encodes a linked document for the HTML output boundary.
+/// Writes one linked document as HTML.
 public final class HtmlWriter {
 
   // The replacement keeps the letter case, since the end tag may be part of a string.
@@ -28,189 +29,270 @@ public final class HtmlWriter {
       Pattern.compile("</(script)", Pattern.CASE_INSENSITIVE);
   private static final Pattern STYLE_CLOSE = Pattern.compile("</(style)", Pattern.CASE_INSENSITIVE);
 
-  private HtmlWriter() {}
+  private final StringBuilder out = new StringBuilder(4096);
+  private final List<String> inlineScripts = new ArrayList<>();
+  private final List<String> inlineStyles = new ArrayList<>();
+  private final PreparedPage page;
+  private final PageResources resources;
+  private final SiteHead site;
+  private final @Nullable PageSizes sizes;
 
-  /// Paints the document envelope and linked nodes of `page` with `resources`: its own for a
+  private HtmlWriter(PreparedPage page, PageResources resources, SiteHead site, boolean measure) {
+    this.page = page;
+    this.resources = resources;
+    this.site = site;
+    sizes = measure ? new PageSizes(page.address()) : null;
+  }
+
+  /// Writes the document envelope and linked nodes of `page` with `resources`: its own for a
   /// standalone page, or the shared ones of a site. Under external output the page links their
   /// assets. Under inline output it holds them and the resources of its Wasm bundles.
-  public static String emit(
-      PreparedPage page,
-      PageResources resources,
-      @Nullable Asset icon,
-      List<String> preloads,
-      @Nullable String speculationRules) {
-    var doc = page.document();
-    var sizes = page.sizes();
-    var behaviors = page.scripts();
-    var bootstrap = page.bundleBootstrap();
-    var out = new StringBuilder(4096);
-    out.append("<!doctype html>\n<html lang=\"");
-    out.append(Encode.forHtmlAttribute(doc.lang().toLanguageTag()));
-    if (!page.schemeOrder().isEmpty()) {
-      var order = page.schemeOrder();
-      var first = order.substring(0, order.indexOf(' '));
-      out.append("\" data-scheme-choices=\"").append(Encode.forHtmlAttribute(order));
+  public static PageHtml emit(
+      PreparedPage page, PageResources resources, SiteHead site, boolean measure) {
+    var writer = new HtmlWriter(page, resources, site, measure);
+    writer.writeDocument();
+    return new PageHtml(writer.out.toString(), writer.headers(), writer.sizes);
+  }
+
+  /// The deployment headers of the written page. Under external output, a page with a bundle gets
+  /// the bundle policy. Under inline output, a page that runs any code gets the policy it needs.
+  private Map<String, String> headers() {
+    var mounted = page.mounts().script() != null;
+    var inline = resources.inlineCss() != null;
+    if (!mounted && (!inline || page.scripts().isEmpty() && page.workers().isEmpty())) {
+      return Map.of();
+    }
+    return Map.of(
+        "Content-Security-Policy",
+        inline
+            ? BundlePublication.INLINE_CSP
+            : BundlePublication.policy(inlineScripts, inlineStyles));
+  }
+
+  private void writeDocument() {
+    var document = page.document();
+    out.append("<!doctype html>\n");
+    var root = new ArrayList<>(List.of("lang", document.lang().toLanguageTag()));
+    var schemes = page.schemeOrder();
+    if (!schemes.isEmpty()) {
+      root.addAll(List.of("data-scheme-choices", schemes));
+      var first = schemes.substring(0, schemes.indexOf(' '));
       if (!first.equals("system")) {
-        out.append("\" data-color-scheme=\"").append(Encode.forHtmlAttribute(first));
+        root.addAll(List.of("data-color-scheme", first));
       }
     }
-    out.append("\">\n<head>\n<meta charset=\"utf-8\">\n");
-    out.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+    open("html", root);
+    out.append("\n<head>\n<meta charset=\"utf-8\">\n");
+    meta("viewport", "width=device-width, initial-scale=1");
     // rem layouts follow the OS text size, not only the browser's.
-    out.append("<meta name=\"text-scale\" content=\"scale\">\n");
+    meta("text-scale", "scale");
     out.append("<title>");
-    out.append(Encode.forHtmlContent(doc.title()));
+    HtmlEscape.content(document.title(), out);
     out.append("</title>\n");
-    var description = doc.description();
+    var description = document.description();
     if (description != null) {
-      out.append("<meta name=\"description\" content=\"")
-          .append(Encode.forHtmlAttribute(description))
-          .append("\">\n");
+      meta("description", description);
     }
-    var seo = doc.seo();
+    var seo = document.seo();
     if (!seo.indexable() || !seo.followLinks()) {
-      out.append("<meta name=\"robots\" content=\"")
-          .append(seo.indexable() ? "index" : "noindex")
-          .append(seo.followLinks() ? ", follow" : ", nofollow")
-          .append("\">\n");
+      meta(
+          "robots",
+          (seo.indexable() ? "index" : "noindex")
+              + (seo.followLinks() ? ", follow" : ", nofollow"));
     }
     var canonicalUrl = page.canonicalUrl();
     if (canonicalUrl != null) {
-      out.append("<link rel=\"canonical\" href=\"")
-          .append(Encode.forHtmlAttribute(canonicalUrl.toASCIIString()))
-          .append("\">\n");
+      link("rel", "canonical", "href", canonicalUrl.toASCIIString());
     }
+    var speculationRules = site.speculationRules();
     if (speculationRules != null) {
-      writeScript("speculationrules", speculationRules, out, sizes);
+      writeScript("speculationrules", speculationRules);
+      out.append('\n');
     }
     // Before every module script, which it resolves the imports of.
-    var importMap = resources.importMap(behaviors, page.workers());
+    var importMap = resources.importMap(page.scripts(), page.workers());
     if (importMap != null) {
-      writeScript("importmap", importMap, out, sizes);
+      writeScript("importmap", importMap);
+      out.append('\n');
     }
     for (var head : page.headNodes()) {
-      writeNode(head, out, sizes);
+      writeNode(head);
       out.append('\n');
     }
 
+    var icon = site.icon();
     if (icon != null) {
-      out.append("<link rel=\"icon\" type=\"")
-          .append(Encode.forHtmlAttribute(icon.contentType()))
-          .append("\" href=\"")
-          .append(Encode.forHtmlAttribute(icon.url()))
-          .append("\">\n");
+      link("rel", "icon", "type", icon.contentType(), "href", icon.url());
     }
     for (var worker : page.workers()) {
-      out.append("<script type=\"application/json\" data-tessera-worker=\"")
-          .append(worker.name())
-          .append("\">")
-          .append(resources.workerData(worker))
-          .append("</script>\n");
+      open("script", List.of("type", "application/json", "data-tessera-worker", worker.name()));
+      out.append(resources.workerData(worker)).append("</script>\n");
     }
-    for (var font : preloads) {
-      out.append(font).append('\n');
+    for (var font : site.preloads()) {
+      link(
+          "rel",
+          "preload",
+          "href",
+          font.url(),
+          "as",
+          "font",
+          "type",
+          font.contentType(),
+          "crossorigin",
+          "");
     }
     var inlineCss = resources.inlineCss();
     if (inlineCss != null) {
-      out.append("<style>");
-      writeStyle(inlineCss, true, out, sizes);
-      out.append("</style>\n");
-      for (var behavior : behaviors) {
-        openModule(behavior, out).append('>');
-        out.append(scriptBody(behavior.module(), behavior.id(), sizes)).append("</script>\n");
-      }
-      if (bootstrap != null) {
-        var asset = bootstrap.asset();
-        out.append("<script type=\"module\">")
-            .append(scriptBody(asset.textContent(), asset.path().value(), sizes))
-            .append("</script>\n");
-      }
+      writeInlineResources(inlineCss);
     } else {
-      // Exactly the rule, since the bundle policy allows it by hash.
-      out.append("<style>").append(StyleSheet.PAGE_TRANSITION).append("</style>\n");
-      if (sizes != null) {
-        sizes.text(
-            Kind.STYLE,
-            "page transition",
-            StyleSheet.PAGE_TRANSITION,
-            StyleSheet.PAGE_TRANSITION.length());
-      }
-      for (var path : resources.stylesheets()) {
-        out.append("<link rel=\"stylesheet\" href=\"");
-        out.append(Encode.forHtmlAttribute(path));
-        out.append("\">\n");
-      }
-      for (var behavior : behaviors) {
-        openModule(behavior, out).append(" src=\"");
-        out.append(Encode.forHtmlAttribute(resources.moduleHref(behavior)));
-        out.append("\"></script>\n");
-      }
-      if (bootstrap != null) {
-        out.append("<script type=\"module\" src=\"")
-            .append(Encode.forHtmlAttribute(bootstrap.asset().path().value()))
-            .append("\" integrity=\"")
-            .append(Encode.forHtmlAttribute(bootstrap.integrity()))
-            .append("\" crossorigin=\"anonymous\"></script>\n");
-      }
+      writeLinkedResources();
     }
     out.append("</head>\n<body>\n");
-    for (var node : page.bodyNodes()) {
-      writeNode(node, out, sizes);
-    }
+    page.bodyNodes().forEach(this::writeNode);
     if (inlineCss != null) {
       // Last, so the browser shows the page before it parses megabytes of text.
-      for (var resource : page.bundleAssets()) {
+      var bootstrap = page.mounts().script();
+      for (var resource : page.mounts().generated()) {
         if (bootstrap == null || !resource.path().equals(bootstrap.asset().path())) {
-          writeEmbedded(resource, out, sizes);
+          writeEmbedded(resource);
         }
       }
     }
     out.append("\n</body>\n</html>\n");
-    return out.toString();
   }
 
-  /// Writes the start of `behavior`'s script tag, up to its `src`. A module runs after parsing by
-  /// default, so one that blocks rendering is also `async`, which runs it once it loads.
-  private static StringBuilder openModule(PageScript behavior, StringBuilder out) {
-    return out.append("<script type=\"module\"")
-        .append(behavior.blocksRendering() ? " async blocking=\"render\"" : "");
-  }
-
-  private static void writeScript(
-      String type, String source, StringBuilder out, @Nullable PageSizes sizes) {
-    // Append directly because an import map can contain an entire module graph.
-    out.append(scriptStart(type)).append(scriptBody(source, type, sizes)).append("</script>\n");
-  }
-
-  static String script(String type, String source, @Nullable PageSizes sizes) {
-    return scriptStart(type) + scriptBody(source, type, sizes) + "</script>";
-  }
-
-  private static String scriptStart(String type) {
-    return "<script type=\"" + Encode.forHtmlAttribute(type) + "\">";
-  }
-
-  private static String scriptBody(String source, String name, @Nullable PageSizes sizes) {
-    var encoded = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/$1");
-    if (sizes != null) {
-      sizes.text(Kind.SCRIPT, name, source, encoded.length());
+  private void writeInlineResources(String css) {
+    out.append("<style>");
+    writeStyleBody("stylesheet", css, "\n");
+    out.append("</style>\n");
+    for (var script : page.scripts()) {
+      open("script", moduleAttributes(script));
+      inlineScripts.add(writeScriptBody(script.id(), script.module()));
+      out.append('\n');
     }
-    return encoded;
+    var bootstrap = page.mounts().script();
+    if (bootstrap != null) {
+      var asset = bootstrap.asset();
+      open("script", List.of("type", "module"));
+      inlineScripts.add(writeScriptBody(asset.path().value(), asset.textContent()));
+      out.append('\n');
+    }
+  }
+
+  private void writeLinkedResources() {
+    out.append("<style>");
+    writeStyleBody("page transition", StyleSheet.PAGE_TRANSITION, "");
+    inlineStyles.add(StyleSheet.PAGE_TRANSITION);
+    out.append("</style>\n");
+    for (var path : resources.stylesheets()) {
+      link("rel", "stylesheet", "href", path);
+    }
+    for (var script : page.scripts()) {
+      var attributes = moduleAttributes(script);
+      attributes.addAll(List.of("src", resources.moduleHref(script)));
+      open("script", attributes);
+      out.append("</script>\n");
+    }
+    var bootstrap = page.mounts().script();
+    if (bootstrap != null) {
+      open(
+          "script",
+          List.of(
+              "type",
+              "module",
+              "src",
+              bootstrap.asset().path().value(),
+              "integrity",
+              bootstrap.integrity(),
+              "crossorigin",
+              "anonymous"));
+      out.append("</script>\n");
+    }
+  }
+
+  /// The attributes of `script`'s element. A module runs after parsing by default, so one that
+  /// blocks rendering is also `async`, which runs it once it loads.
+  private static List<String> moduleAttributes(PageScript script) {
+    var attributes = new ArrayList<>(List.of("type", "module"));
+    if (script.blocksRendering()) {
+      attributes.addAll(List.of("async", "", "blocking", "render"));
+    }
+    return attributes;
+  }
+
+  private void meta(String name, String content) {
+    open("meta", List.of("name", name, "content", content));
+    out.append('\n');
+  }
+
+  private void link(String... attributes) {
+    open("link", List.of(attributes));
+    out.append('\n');
+  }
+
+  /// Writes a start tag whose `attributes` list each name before its value.
+  private void open(String tag, List<String> attributes) {
+    out.append('<').append(tag);
+    for (var i = 0; i < attributes.size(); i += 2) {
+      writeAttribute(attributes.get(i), attributes.get(i + 1));
+    }
+    out.append('>');
+  }
+
+  private void writeAttribute(String name, String value) {
+    out.append(' ').append(name);
+    if (!value.isEmpty()) {
+      out.append("=\"");
+      HtmlEscape.attribute(value, out);
+      out.append('"');
+    }
+  }
+
+  private void writeScript(String type, String source) {
+    open("script", List.of("type", type));
+    var body = writeScriptBody(type, source);
+    if (type.equals("importmap")) {
+      inlineScripts.add(body);
+    }
+  }
+
+  /// Writes `source`, known as `name` in the sizes, and the end tag. Returns the body as written.
+  private String writeScriptBody(String name, String source) {
+    var body = SCRIPT_CLOSE.matcher(source).replaceAll("<\\\\/$1");
+    if (sizes != null) {
+      sizes.text(Kind.SCRIPT, name, source, body.length());
+    }
+    out.append(body).append("</script>");
+    return body;
+  }
+
+  /// Writes `css`, known as `name` in the sizes, after `lead`. Only a literal end tag would close
+  /// the style element.
+  private void writeStyleBody(String name, String css, String lead) {
+    var body = lead + STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1");
+    if (sizes != null) {
+      sizes.text(Kind.STYLE, name, css, body.length());
+    }
+    out.append(body);
   }
 
   /// Writes `resource` as a data block the bootstrap finds by its URL: gzip, then base64.
-  private static void writeEmbedded(Asset resource, StringBuilder out, @Nullable PageSizes sizes) {
+  private void writeEmbedded(Asset resource) {
     var encoded = Base64.getEncoder().encodeToString(gzip(resource.content()));
     if (sizes != null) {
       sizes.compressed(resource, encoded.length());
     }
-    out.append("\n<script type=\"application/gzip\" data-tessera-embedded=\"")
-        .append(Encode.forHtmlAttribute(resource.path().value()))
-        .append("\" data-tessera-type=\"")
-        .append(Encode.forHtmlAttribute(resource.contentType()))
-        .append("\">")
-        .append(encoded)
-        .append("</script>");
+    out.append('\n');
+    open(
+        "script",
+        List.of(
+            "type",
+            "application/gzip",
+            "data-tessera-embedded",
+            resource.path().value(),
+            "data-tessera-type",
+            resource.contentType()));
+    out.append(encoded).append("</script>");
   }
 
   private static byte[] gzip(byte[] content) {
@@ -223,71 +305,56 @@ public final class HtmlWriter {
     return compressed.toByteArray();
   }
 
-  private static void writeNode(
-      LinkedNode<String> node, StringBuilder out, @Nullable PageSizes sizes) {
+  private void writeNode(LinkedNode<DocumentPayload> node) {
     switch (node) {
-      case LinkedNode.Group<String> group ->
-          group.children().forEach(child -> writeNode(child, out, sizes));
-      case Text(var content) -> HtmlEscape.content(content, out);
-      case LinkedNode.Special<String> raw -> out.append(raw.payload());
-      case Tag<String> tag -> {
-        out.append('<').append(tag.tag().tagName());
-        for (var attr : tag.attributes().entrySet()) {
-          var value = attr.getValue();
-          out.append(' ').append(attr.getKey());
-          if (!value.isEmpty()) {
-            out.append("=\"");
-            HtmlEscape.attribute(value, out);
-            out.append('"');
-          }
+      case LinkedNode.Group<DocumentPayload> group -> group.children().forEach(this::writeNode);
+      case LinkedNode.Text(var content) -> HtmlEscape.content(content, out);
+      case LinkedNode.Special<DocumentPayload> leaf -> {
+        switch (leaf.payload()) {
+          case DocumentPayload.Html(var html) -> out.append(html);
+          case DocumentPayload.Script(var type, var source) -> writeScript(type, source);
+          case DocumentPayload.MountHost _ ->
+              throw new IllegalStateException("A mount host is an element");
         }
+      }
+      case LinkedNode.Tag<DocumentPayload> tag -> {
+        out.append('<').append(tag.tag().tagName());
+        tag.attributes().forEach(this::writeAttribute);
         out.append('>');
-
         if (!tag.tag().isVoid()) {
-          var content = out.length();
-          if (tag.tag() == HtmlTag.STYLE) {
-            // The closing sequence may span text nodes or fragments.
-            var css = new StringBuilder();
-            writeStyleText(tag.children(), css);
-            writeStyle(css.toString(), false, out, sizes);
-          } else {
-            for (var child : tag.children()) {
-              writeNode(child, out, sizes);
-            }
-          }
-          // HTML drops one line feed after a pre or textarea start tag.
-          if ((tag.defaults().text() || tag.tag() == HtmlTag.PRE)
-              && out.length() > content
-              && out.charAt(content) == '\n') {
-            out.insert(content, '\n');
-          }
+          writeContent(tag);
           out.append("</").append(tag.tag().tagName()).append('>');
         }
       }
     }
   }
 
-  /// Only a literal end tag would close a style element. Escape it even across text nodes.
-  private static void writeStyle(
-      String css, boolean sheet, StringBuilder out, @Nullable PageSizes sizes) {
-    int start = out.length();
-    if (sheet) {
-      out.append('\n');
+  private void writeContent(LinkedNode.Tag<DocumentPayload> tag) {
+    var start = out.length();
+    if (tag.tag() == HtmlTag.STYLE) {
+      // The closing sequence may span text nodes or fragments.
+      tag.children().forEach(this::writeStyleText);
+      var css = out.substring(start);
+      out.setLength(start);
+      writeStyleBody("style", css, "");
+      return;
     }
-    out.append(STYLE_CLOSE.matcher(css).replaceAll("<\\\\/$1"));
-    if (sizes != null) {
-      sizes.text(Kind.STYLE, sheet ? "stylesheet" : "style", css, out.length() - start);
+    tag.children().forEach(this::writeNode);
+    // HTML drops one line feed after a pre or textarea start tag.
+    if ((tag.defaults().text() || tag.tag() == HtmlTag.PRE)
+        && out.length() > start
+        && out.charAt(start) == '\n') {
+      out.insert(start, '\n');
     }
   }
 
-  /// Writes the text of a `<style>` element.
-  private static void writeStyleText(List<LinkedNode<String>> nodes, StringBuilder out) {
-    for (var node : nodes) {
-      switch (node) {
-        case Text(var content) -> out.append(content);
-        case LinkedNode.Group<String> group -> writeStyleText(group.children(), out);
-        default -> writeNode(node, out, null);
-      }
+  /// Writes a child of a `<style>` element, whose text is not HTML.
+  private void writeStyleText(LinkedNode<DocumentPayload> node) {
+    switch (node) {
+      case LinkedNode.Text(var content) -> out.append(content);
+      case LinkedNode.Group<DocumentPayload> group ->
+          group.children().forEach(this::writeStyleText);
+      default -> writeNode(node);
     }
   }
 }

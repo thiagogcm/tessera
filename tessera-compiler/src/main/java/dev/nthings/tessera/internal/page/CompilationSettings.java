@@ -4,7 +4,10 @@ import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.diagnostic.Diagnostic;
+import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.page.CompilationException;
+import java.util.List;
 import java.util.Objects;
 
 /// The configuration of one `Compiler`, shared by its page and site compilations.
@@ -28,6 +31,12 @@ public record CompilationSettings(
     if (!failures.isEmpty()) {
       throw new CompilationException(failures);
     }
+  }
+
+  /// Adds the document styles to `styles` and reports the contrast failures of their themes.
+  public void addDocumentStyles(StyleSheet styles, List<Diagnostic> diagnostics) {
+    styles.registerDocument(
+        documentStyles, nested -> diagnostics.addAll(ThemeContrast.check(nested)));
   }
 
   /// The default theme and no document styles, without sources or warnings.

@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.site;
 
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageHeading;
 import dev.nthings.tessera.internal.page.PreparedPage;
@@ -51,18 +52,18 @@ final class SearchText {
     return SPACES.matcher(text).replaceAll(" ").strip();
   }
 
-  private void visit(List<LinkedNode<String>> nodes) {
+  private void visit(List<LinkedNode<DocumentPayload>> nodes) {
     for (var node : nodes) {
       switch (node) {
-        case LinkedNode.Group<String> group -> visit(group.children());
+        case LinkedNode.Group<DocumentPayload> group -> visit(group.children());
         case LinkedNode.Text(var content) -> current.append(content);
-        case LinkedNode.Special<String> ignored -> {}
-        case LinkedNode.Tag<String> tag -> visit(tag);
+        case LinkedNode.Special<DocumentPayload> ignored -> {}
+        case LinkedNode.Tag<DocumentPayload> tag -> visit(tag);
       }
     }
   }
 
-  private void visit(LinkedNode.Tag<String> tag) {
+  private void visit(LinkedNode.Tag<DocumentPayload> tag) {
     var name = tag.tag().tagName();
     var attrs = tag.attributes();
     if (SKIP.contains(name)

@@ -6,6 +6,7 @@ import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.authoring.Composition;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.document.MountAttributes;
 import dev.nthings.tessera.internal.engine.Placement;
@@ -21,7 +22,7 @@ public final class Documents {
 
   private Documents() {}
 
-  private static DocumentContent place(Placement<DocumentContext, String> node) {
+  private static DocumentContent place(Placement<DocumentContext, DocumentPayload> node) {
     return new DocumentTree(node);
   }
 
@@ -30,7 +31,8 @@ public final class Documents {
   /// `missing-fragment`, site link validation or the accessibility rules, so never pass
   /// user-controlled text. Browser roots do not accept raw HTML.
   public static DocumentContent rawHtml(String trustedHtml) {
-    return place(new DocumentTree.Raw(trustedHtml));
+    return place(
+        new DocumentTree.Leaf(new DocumentPayload.Html(trustedHtml), !trustedHtml.isBlank()));
   }
 
   /// Creates a `<script>` element of `type`, such as `module` or `speculationrules`, whose body is
@@ -42,7 +44,7 @@ public final class Documents {
     if (type.isBlank()) {
       throw new IllegalArgumentException("A script type must not be blank");
     }
-    return place(new DocumentTree.Script(type, source));
+    return place(new DocumentTree.Leaf(new DocumentPayload.Script(type, source), true));
   }
 
   /// Moves `child` to the end of `<body>` at priority 0, for content that cannot sit in its
@@ -127,7 +129,7 @@ public final class Documents {
 
   /// Groups document `children` as siblings without wrapper markup, in iteration order.
   public static DocumentContent fragment(Collection<? extends DocumentContent> children) {
-    var nodes = new ArrayList<Placement<DocumentContext, String>>(children.size());
+    var nodes = new ArrayList<Placement<DocumentContext, DocumentPayload>>(children.size());
     for (var child : children) {
       nodes.add(DocumentTree.capture(child));
     }

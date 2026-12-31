@@ -147,6 +147,17 @@ class WasmPublicationTest {
         .contains("style-src 'self' " + hashSource(rendered.element("style").data()) + ";");
   }
 
+  @Test
+  @DisplayName("inspecting a page accepts what its compiler accepts")
+  void inspectsAPageWithADependency() {
+    var bundle = bundle().withDependency("index", Asset.text("/index.txt", "words"));
+    var document = PageDocument.of("Mount", wasmMount("one", "a", bundle, p("Fallback")));
+    var compiler = Compiler.forPage().withOutputMode(OutputMode.external("/assets"));
+
+    assertThat(compiler.compile(document).assets()).hasSize(5);
+    assertThat(Inspector.of(compiler).tree(document).body()).hasSize(1);
+  }
+
   private static String hashSource(String text) throws NoSuchAlgorithmException {
     var digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
     return "'sha256-" + Base64.getEncoder().encodeToString(digest) + "'";

@@ -1,22 +1,38 @@
 package dev.nthings.tessera.internal.page;
 
+import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.ElementRef;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.StateKey;
+import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.TagName;
+import dev.nthings.tessera.css.ColorScheme;
+import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
+import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
+import dev.nthings.tessera.document.WasmActivation;
+import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.css.StyleSheet;
+import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.document.MountAttributes;
+import dev.nthings.tessera.internal.engine.ExpansionContext;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.engine.ViewExpansion;
 import dev.nthings.tessera.internal.engine.ViewNode;
-import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
+import dev.nthings.tessera.internal.engine.ViewScope;
+import dev.nthings.tessera.internal.foundation.Identifiers;
 import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
@@ -30,25 +46,26 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// The document backend of the shared [ViewExpansion]: orders one page's expansion (body, late
-/// elements, end sections, head), links it, and collects what its content contributes to the page:
-/// outline headings, scripts, bundles, head content and end-of-body sections.
-final class DocumentPass {
+/// elements, end sections, head), lowers the placements only documents have, and collects what the
+/// content contributes to the page: outline headings, scripts, bundles, head content and
+/// end-of-body sections.
+final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload> {
+  private static final Map<BundledBehavior, PageScript> BUNDLED_SCRIPTS = new ConcurrentHashMap<>();
+
   private final PageDocument document;
   final @Nullable PageAddress address;
   final @Nullable URI canonicalUrl;
-  final BundlePublication bundles;
-  final @Nullable PageSizes sizes;
-  final StyleSheet styles = new StyleSheet();
-  final DocumentExpansion expansion = new DocumentExpansion(this, styles);
+  private final CompilationSettings settings;
+  final BundlePublication.Mounts mounts;
 
   private final ArrayDeque<Runnable> late = new ArrayDeque<>();
   private final List<Deferred> deferred = new ArrayList<>();
-  private final ArrayDeque<Contribution<Placement<DocumentContext, String>>> heads =
+  private final ArrayDeque<Contribution<Placement<DocumentContext, DocumentPayload>>> heads =
       new ArrayDeque<>();
   private final ArrayDeque<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
       endSections = new ArrayDeque<>();
@@ -58,63 +75,59 @@ final class DocumentPass {
   private final Map<String, Contribution<PageScript>> scripts = new LinkedHashMap<>();
   private final Map<String, ScriptModule> workers = new LinkedHashMap<>();
   private final Map<String, ScriptModule> modules = new HashMap<>();
-  final BundlePublication.Mounts mounts;
 
   DocumentPass(
       PageDocument document,
       @Nullable PageAddress address,
       @Nullable URI canonicalUrl,
-      BundlePublication bundles,
-      @Nullable PageSizes sizes) {
+      CompilationSettings settings,
+      BundlePublication bundles) {
+    super(new StyleSheet(), ViewScope.ROOT, ThemeContrast::check);
     this.document = document;
     this.address = address;
     this.canonicalUrl = canonicalUrl;
-    this.bundles = bundles;
-    mounts = bundles.new Mounts();
-    this.sizes = sizes;
+    this.settings = settings;
+    mounts = bundles.new Mounts(address == null ? null : address.outputPath().value());
   }
 
-  private record Deferred(int priority, ViewNode<String> node) {}
+  private record Deferred(int priority, ViewNode<DocumentPayload> node) {}
 
   /// Content placed at a page-level position, with the component context that placed it.
   private record Contribution<T>(T content, Location placedBy) {}
 
   /// `headings` are the collected headings whose targets are bound, with their DOM ids.
   record Layout(
-      List<LinkedNode<String>> bodyNodes,
-      List<LinkedNode<String>> headNodes,
+      List<LinkedNode<DocumentPayload>> bodyNodes,
+      List<LinkedNode<DocumentPayload>> headNodes,
       List<PageHeading> headings) {}
 
   Layout layout() {
     var social = document.seo().social();
-    var root =
+    var body =
         social == null ? document.bodyRoot() : Documents.fragment(social, document.bodyRoot());
-    var bodyNodes = new ArrayList<ViewNode<String>>();
-    bodyNodes.add(expansion.expandDocument(Location.ROOT, DocumentTree.capture(root)));
+    var bodyNodes = new ArrayList<ViewNode<DocumentPayload>>();
+    bodyNodes.add(expand(DocumentTree.capture(body), root));
     resolveLate();
-    var headNodes = new ArrayList<ViewNode<String>>();
+    var headNodes = new ArrayList<ViewNode<DocumentPayload>>();
     // Sections and head content may register further sections and head content in either direction.
     while (!endSections.isEmpty() || !heads.isEmpty()) {
-      for (Contribution<Function<DocumentContext, ? extends DocumentContent>> next;
-          (next = endSections.poll()) != null; ) {
-        var section = next;
-        defer(() -> expandSection(section), Integer.MAX_VALUE);
+      while (!endSections.isEmpty()) {
+        defer(expandSection(endSections.remove()), Integer.MAX_VALUE);
       }
-      for (Contribution<Placement<DocumentContext, String>> head; (head = heads.poll()) != null; ) {
-        headNodes.add(expansion.expandDocument(head.placedBy(), head.content()));
+      while (!heads.isEmpty()) {
+        var head = heads.remove();
+        headNodes.add(expand(head.content(), root.withPlacement(head.placedBy())));
         resolveLate();
       }
     }
 
     deferred.sort(Comparator.comparingInt(Deferred::priority));
     deferred.forEach(content -> bodyNodes.add(content.node()));
-    return new Layout(link(bodyNodes), link(headNodes), resolveHeadings());
-  }
-
-  /// Links each document forest in one sibling namespace, including deferred body content and
-  /// separately contributed head elements. Writers emit each group's children in its place.
-  private List<LinkedNode<String>> link(List<ViewNode<String>> nodes) {
-    return expansion.link(ViewNode.fragment(Location.ROOT, nodes));
+    // Each forest is one sibling namespace, with its deferred or separately contributed content.
+    return new Layout(
+        link(ViewNode.fragment(Location.ROOT, bodyNodes)),
+        link(ViewNode.fragment(Location.ROOT, headNodes)),
+        resolveHeadings());
   }
 
   /// Resolves each collected heading's target; an unbound target is reported.
@@ -123,9 +136,7 @@ final class DocumentPass {
     for (var placed : headings.values()) {
       var heading = placed.content();
       var domId =
-          expansion
-              .state()
-              .boundId(heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
+          state.boundId(heading.target(), "Heading \"" + heading.title() + "\"", placed.placedBy());
       if (domId != null) {
         resolved.add(new PageHeading(domId, heading.title(), heading.level()));
       }
@@ -134,38 +145,141 @@ final class DocumentPass {
   }
 
   /// Expands an end-of-page section in its registering component context, then its late elements.
-  private ViewNode<String> expandSection(
+  private ViewNode<DocumentPayload> expandSection(
       Contribution<Function<DocumentContext, ? extends DocumentContent>> section) {
-    var node = expansion.expandDocument(section.placedBy(), "Document end", section.content());
+    var node = expand("Document end", section.content(), root.withPlacement(section.placedBy()));
     resolveLate();
     return node;
   }
 
   private void resolveLate() {
-    for (Runnable next; (next = late.poll()) != null; ) {
-      next.run();
+    while (!late.isEmpty()) {
+      late.remove().run();
     }
   }
 
-  RuntimeException failureContext(Diagnostic diagnostic) {
-    return new CompilationException(List.of(PageCompiler.locate(diagnostic, document, address)));
+  private ViewNode<DocumentPayload> expand(
+      String phase,
+      Function<DocumentContext, ? extends DocumentContent> content,
+      ExpansionContext context) {
+    return expandWith(phase, document -> DocumentTree.capture(content.apply(document)), context);
   }
 
-  ViewNode<String> defer(Supplier<ViewNode<String>> content, int priority) {
-    // Expanded first, so deferred elements nested in it are queued before it.
-    var node = content.get();
+  @Override
+  protected @Nullable SourceAttributes sources(
+      Map<String, String> attributes, @Nullable SourceLocation source) {
+    return settings.sources() ? new SourceAttributes(attributes, source) : null;
+  }
+
+  @Override
+  protected DocumentContext context(ExpansionContext context) {
+    return new PageContext(context, this);
+  }
+
+  @Override
+  protected ViewNode<DocumentPayload> extension(
+      Placement.Extension<DocumentContext, DocumentPayload> content, ExpansionContext context) {
+    return switch ((DocumentTree.Special) content) {
+      case DocumentTree.Leaf(var payload, var readable) ->
+          new LinkedNode.Special<>(payload, readable);
+      case DocumentTree.Deferred(var child, var priority) ->
+          // Expanded first, so deferred elements nested in it are queued before it.
+          defer(
+              expand(child, context.withNamespace(TagName.Namespace.HTML).withFrame(null)),
+              priority);
+      case DocumentTree.Late(var section) -> {
+        var slot = new ViewNode.Slot<DocumentPayload>();
+        late.add(() -> slot.fill(expand("Late", section, context)));
+        yield slot;
+      }
+      case DocumentTree.Mount mount -> {
+        var host = Elements.div().id(ElementRef.page(mount.id()));
+        mounts.mount(mount.bundle(), mount.activation()).forEach(host::attr);
+        host.attr(MountAttributes.VIEW, mount.view());
+        styles.registerPercentage("--tessera-progress");
+        if (mount.activation() != WasmActivation.LOAD) {
+          host.attr(
+              MountAttributes.ACTIVATION, Identifiers.fromConstant(mount.activation().name()));
+        }
+        // The fallback takes the ids the live root will render, so its first commit can hand
+        // focus and the reading position over by id.
+        var fallbackScope = ViewScope.host(mount.id());
+        yield tag(
+            host,
+            child -> List.of(expand(mount.fallback(), child.withRootScope(fallbackScope))),
+            new DocumentPayload.MountHost(mount.activation()),
+            context);
+      }
+    };
+  }
+
+  private ViewNode<DocumentPayload> defer(ViewNode<DocumentPayload> node, int priority) {
     deferred.add(new Deferred(priority, node));
     return new ViewNode.Empty<>();
   }
 
-  ViewNode<String> late(Supplier<ViewNode<String>> content) {
-    var slot = new ViewNode.Slot<String>();
-    late.add(() -> slot.fill(content.get()));
-    return slot;
+  @Override
+  protected RuntimeException failureContext(Diagnostic diagnostic) {
+    return new CompilationException(List.of(PageCompiler.locate(diagnostic, document, address)));
   }
 
-  void registerHeading(OutlineHeading heading, Location placedBy) {
-    headings.putIfAbsent(heading.target(), new Contribution<>(heading, placedBy));
+  @Override
+  protected Map<String, String> liveDeclarations(Declarations live, Declarations into) {
+    into.mergeFrom(live);
+    return Map.of();
+  }
+
+  @Override
+  protected ViewNode.Tag<DocumentPayload> tag(
+      TagElement host,
+      Function<ExpansionContext, List<ViewNode<DocumentPayload>>> extra,
+      @Nullable DocumentPayload payload,
+      ExpansionContext context) {
+    var node = super.tag(host, extra, payload, context);
+    var element = AuthoringAccess.get().tag(host);
+    var heading = element.navigationHeading;
+    if (heading != null) {
+      headings.putIfAbsent(heading.target(), new Contribution<>(heading, node.location()));
+    }
+    var behavior = element.behavior;
+    if (behavior != null) {
+      contributeScript(bundledScript(behavior), context.location());
+      if (behavior == BundledBehavior.COLOR_SCHEME) {
+        checkSchemeChoice(node.location());
+      }
+    }
+    if (node.companion() != null) {
+      contributeScript(bundledScript(BundledBehavior.TOOLTIP), context.location());
+    }
+    return node;
+  }
+
+  /// The script of `behavior`, bundled beside this class under its name.
+  private static PageScript bundledScript(BundledBehavior behavior) {
+    return BUNDLED_SCRIPTS.computeIfAbsent(
+        behavior,
+        bundled -> {
+          var name = bundled.script();
+          var script = PageScript.fromResource(name, DocumentPass.class, name + ".js");
+          return bundled.blocksRendering() ? script.withBlockingRender() : script;
+        });
+  }
+
+  /// Reports a color scheme picker at `picker` when the theme leaves nothing to pick.
+  private void checkSchemeChoice(Location picker) {
+    var scheme = settings.theme().colorScheme();
+    if (scheme != ColorScheme.LIGHT_DARK) {
+      state.report(
+          picker,
+          "color-scheme-toggle-locked",
+          "ColorSchemeToggle or ColorSchemeSelect has no effect with a theme locked to "
+              + scheme.toCss(),
+          "Use ColorScheme.LIGHT_DARK on the theme, or remove the color scheme control.");
+    }
+  }
+
+  StyleSheet styles() {
+    return styles;
   }
 
   /// The headings expanded so far, at most one per target.
@@ -173,7 +287,7 @@ final class DocumentPass {
     return headings.values().stream().map(Contribution::content).toList();
   }
 
-  void contributeHead(Placement<DocumentContext, String> content, Location placedBy) {
+  void contributeHead(Placement<DocumentContext, DocumentPayload> content, Location placedBy) {
     heads.add(new Contribution<>(content, placedBy));
   }
 
@@ -190,13 +304,11 @@ final class DocumentPass {
   void contributeWorker(ScriptModule worker, Location placedBy) {
     var known = workers.putIfAbsent(worker.name(), worker);
     if (known != null && !known.equals(worker)) {
-      expansion
-          .state()
-          .report(
-              placedBy,
-              "script-module-conflict",
-              "Two dedicated workers on this page use the name " + worker.name(),
-              "Share a single definition or give each worker its own name.");
+      state.report(
+          placedBy,
+          "script-module-conflict",
+          "Two dedicated workers on this page use the name " + worker.name(),
+          "Share a single definition or give each worker its own name.");
     }
   }
 
@@ -209,40 +321,31 @@ final class DocumentPass {
     if (first != null) {
       if (!first.content().equals(script)) {
         var origin = first.placedBy().describe();
-        expansion
-            .state()
-            .report(
-                placedBy,
-                "page-script-conflict",
-                "Page script \""
-                    + script.id()
-                    + "\" differs from its first registration at "
-                    + (origin.isBlank() ? "the document root" : origin),
-                "Use identical source, imports and timing for this ID, or choose a different ID.");
+        state.report(
+            placedBy,
+            "page-script-conflict",
+            "Page script \""
+                + script.id()
+                + "\" differs from its first registration at "
+                + (origin.isBlank() ? "the document root" : origin),
+            "Use identical source, imports and timing for this ID, or choose a different ID.");
       }
       return;
     }
     for (var module : script.imports()) {
       var known = modules.putIfAbsent(module.name(), module);
       if (known != null && !known.equals(module)) {
-        expansion
-            .state()
-            .report(
-                placedBy,
-                "script-module-conflict",
-                "Page script \""
-                    + script.id()
-                    + "\" imports script module \""
-                    + module.name()
-                    + "\" with another source than an earlier import on the page",
-                "Import one source under each module name, or give the other module its own name.");
+        state.report(
+            placedBy,
+            "script-module-conflict",
+            "Page script \""
+                + script.id()
+                + "\" imports script module \""
+                + module.name()
+                + "\" with another source than an earlier import on the page",
+            "Import one source under each module name, or give the other module its own name.");
       }
     }
-  }
-
-  /// Contributes the mount's bundle and bootstrap, and returns its host attributes.
-  Map<String, String> contributeBundle(DocumentTree.Mount mount) {
-    return mounts.mount(mount.bundle(), mount.activation());
   }
 
   List<PageScript> scripts() {

@@ -2,7 +2,6 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
@@ -14,6 +13,7 @@ import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.page.CompilationSettings;
 import dev.nthings.tessera.internal.page.HtmlWriter;
 import dev.nthings.tessera.internal.page.PageCompiler;
+import dev.nthings.tessera.internal.page.SiteHead;
 import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
 import dev.nthings.tessera.internal.resource.BundlePublication;
@@ -89,14 +89,13 @@ public final class SiteCompiler {
         preparePages(
             site,
             new BundlePublication(output, settings.sources()),
-            settings.warnings(),
+            settings,
             evidence,
             diagnostics);
 
     // Merge route stylesheets in route order so output is deterministic.
     var sharedStyles = new StyleSheet();
-    sharedStyles.registerDocument(
-        settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+    settings.addDocumentStyles(sharedStyles, diagnostics);
     var reports = new LinkedHashMap<String, StyleReport>();
     for (var page : pages) {
       if (evidence.traced().test(page.route())) {
@@ -112,7 +111,10 @@ public final class SiteCompiler {
     var workers = new LinkedHashSet<ScriptModule>();
     for (var page : pages) {
       sharedStyles.mergeFrom(page.prepared().styles());
-      page.prepared().dependencies().forEach(file -> paths.file(file, "Activation dependency"));
+      page.prepared()
+          .mounts()
+          .dependencies()
+          .forEach(file -> paths.file(file, "Activation dependency"));
       behaviors.addAll(page.prepared().scripts());
       workers.addAll(page.prepared().workers());
     }
@@ -131,12 +133,12 @@ public final class SiteCompiler {
     var speculationRules = SpeculationRules.of(site);
     var externalRules =
         speculationRules != null
-                && pages.stream().anyMatch(page -> page.prepared().bundleBootstrap() != null)
+                && pages.stream().anyMatch(page -> page.prepared().mounts().script() != null)
             ? SpeculationRules.asset(speculationRules, output.assetBase())
             : null;
     // Content-hashed resources the pages link, each published once.
     var linked = new ArrayList<>(resources.assets());
-    pages.forEach(page -> linked.addAll(page.prepared().bundleAssets()));
+    pages.forEach(page -> linked.addAll(page.prepared().mounts().generated()));
     if (externalRules != null) {
       linked.add(externalRules);
     }
@@ -144,9 +146,6 @@ public final class SiteCompiler {
     for (var asset : linked) {
       paths.file(asset, "Generated file");
       hashedFiles.add(asset.path().value());
-    }
-    for (var page : pages) {
-      PageCompiler.checkColorSchemeToggle(theme, page.prepared(), diagnostics);
     }
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
     SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
@@ -161,22 +160,23 @@ public final class SiteCompiler {
                 HtmlWriter.emit(
                     page.prepared(),
                     resources.forPage(page),
-                    icon,
-                    preloads,
-                    page.prepared().bundleBootstrap() == null ? speculationRules : null));
+                    new SiteHead(
+                        icon,
+                        preloads,
+                        page.prepared().mounts().script() == null ? speculationRules : null),
+                    evidence.sizes()));
     var sizes = evidence.sizes() ? new SizeMeter() : null;
     var html = new LinkedHashMap<String, String>();
     var stylesheets = new LinkedHashMap<String, List<String>>();
     var headers = new LinkedHashMap<String, Map<String, String>>();
     for (var i = 0; i < pages.size(); i++) {
       var page = pages.get(i);
-      html.put(page.path(), emitted.get(i));
+      html.put(page.path(), emitted.get(i).html());
       if (sizes != null) {
         sizes.add(page.prepared(), emitted.get(i));
       }
-      var route = resources.forPage(page);
-      stylesheets.put(page.path(), route.stylesheets());
-      var own = page.prepared().responseHeaders(output, route);
+      stylesheets.put(page.path(), resources.forPage(page).stylesheets());
+      var own = emitted.get(i).headers();
       if (!own.isEmpty()) {
         if (externalRules != null) {
           own = new LinkedHashMap<>(own);
@@ -209,7 +209,7 @@ public final class SiteCompiler {
             headers,
             site.headers(),
             site.redirects(),
-            pages.stream().flatMap(page -> page.prepared().bundles().stream()).toList(),
+            pages.stream().flatMap(page -> page.prepared().mounts().manifest().stream()).toList(),
             diagnostics);
     return new SiteCompilation(
         compiled,
@@ -268,7 +268,7 @@ public final class SiteCompiler {
   private static List<SitePage> preparePages(
       SiteDefinition site,
       BundlePublication bundles,
-      WarningPolicy warnings,
+      CompilationSettings settings,
       Evidence evidence,
       List<Diagnostic> diagnostics) {
     var baseUrl = site.baseUrl();
@@ -283,8 +283,7 @@ public final class SiteCompiler {
           }
           try {
             var prepared =
-                PageCompiler.prepare(
-                    route.document(), address, canonicalUrl, bundles, warnings, evidence.sizes());
+                PageCompiler.prepare(route.document(), address, canonicalUrl, settings, bundles);
             return new Preparation(new SitePage(route, address, prepared), prepared.warnings());
           } catch (CompilationException failure) {
             return new Preparation(null, failure.diagnostics());

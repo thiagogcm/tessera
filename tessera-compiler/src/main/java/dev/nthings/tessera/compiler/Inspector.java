@@ -1,6 +1,5 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.PageTree.Node;
@@ -9,11 +8,11 @@ import dev.nthings.tessera.inspect.PageTree.Tag;
 import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
 import dev.nthings.tessera.internal.page.WarningPolicy;
-import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.site.Evidence;
 import dev.nthings.tessera.internal.site.SiteCompilation;
 import dev.nthings.tessera.internal.site.SiteCompiler;
@@ -59,9 +58,7 @@ public final class Inspector {
       var settings = compiler.settings;
       var page = prepare(build.get());
       var diagnostics = new ArrayList<>(page.warnings());
-      page.styles()
-          .registerDocument(
-              settings.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+      settings.addDocumentStyles(page.styles(), diagnostics);
       WarningPolicy.requireNoErrors(diagnostics);
       return page.styles().report(settings.theme(), page.warnings());
     });
@@ -119,29 +116,37 @@ public final class Inspector {
   }
 
   private PreparedPage prepare(PageDocument document) {
-    return PageCompiler.prepare(
-        document,
-        null,
-        document.seo().canonicalUrl(),
-        new BundlePublication(compiler.settings.output(), true),
-        compiler.settings.warnings(),
-        false);
+    return PageCompiler.prepare(document, compiler.settings.withSources(true));
   }
 
-  private static List<Node> convert(List<LinkedNode<String>> nodes) {
+  private static List<Node> convert(List<LinkedNode<DocumentPayload>> nodes) {
     var converted = new ArrayList<Node>(nodes.size());
     convert(nodes, converted);
     return converted;
   }
 
   /// Converts `nodes` into `converted`, emitting each group's children in its place.
-  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
+  private static void convert(List<LinkedNode<DocumentPayload>> nodes, List<Node> converted) {
     for (var node : nodes) {
       switch (node) {
-        case LinkedNode.Group<String> group -> convert(group.children(), converted);
+        case LinkedNode.Group<DocumentPayload> group -> convert(group.children(), converted);
         case LinkedNode.Text(var content) -> converted.add(new Text(content));
-        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
-        case LinkedNode.Tag<String> tag -> {
+        case LinkedNode.Special<DocumentPayload> raw -> {
+          switch (raw.payload()) {
+            case DocumentPayload.Html(var html) -> converted.add(new Raw(html.length()));
+            case DocumentPayload.Script(var type, var source) ->
+                converted.add(
+                    new Tag(
+                        "script",
+                        List.of(),
+                        null,
+                        Map.of("type", type),
+                        List.of(new Text(source))));
+            case DocumentPayload.MountHost _ ->
+                throw new IllegalStateException("A mount host is an element");
+          }
+        }
+        case LinkedNode.Tag<DocumentPayload> tag -> {
           var location = tag.location();
           converted.add(
               new Tag(

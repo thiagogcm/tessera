@@ -5,9 +5,8 @@ import dev.nthings.tessera.css.FontStack;
 import dev.nthings.tessera.site.FontFace;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.owasp.encoder.Encode;
 
-/// The CSS and HTML that load the fonts of a site.
+/// The CSS rules and early loads of the fonts of a site.
 final class FontRules {
   private FontRules() {}
 
@@ -43,19 +42,7 @@ final class FontRules {
     return "url(\"" + file.url() + "\")" + (format.isEmpty() ? "" : " format(\"" + format + "\")");
   }
 
-  static List<String> preloads(List<FontFace> fonts) {
-    return fonts.stream()
-        .flatMap(face -> face.preload().stream())
-        .map(FontRules::preloadLink)
-        .distinct()
-        .toList();
-  }
-
-  private static String preloadLink(Asset file) {
-    return "<link rel=\"preload\" href=\""
-        + Encode.forHtmlAttribute(file.url())
-        + "\" as=\"font\" type=\""
-        + Encode.forHtmlAttribute(file.contentType())
-        + "\" crossorigin>";
+  static List<Asset> preloads(List<FontFace> fonts) {
+    return fonts.stream().flatMap(face -> face.preload().stream()).distinct().toList();
   }
 }

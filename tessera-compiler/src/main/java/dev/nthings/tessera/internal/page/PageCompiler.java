@@ -58,6 +58,7 @@ public final class PageCompiler {
         assets,
         written.headers(),
         page.bundles(),
+        resources.workers(page.file(), page.workers()),
         written.embedded(),
         diagnostics);
   }

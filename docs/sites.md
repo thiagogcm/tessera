@@ -158,8 +158,8 @@ erDiagram
 
 | Result type | Accessors |
 | --- | --- |
-| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `embedded()`, `warnings()`, `sizes()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
+| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `sizes()` |
+| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `workers()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
 
 `site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
 
@@ -192,6 +192,8 @@ var label = "Start search (" + search.activationBytes() + " bytes)";
 ```
 
 `activationBytes()` sums the launcher, image and declared dependencies before HTTP compression. It excludes the shared bootstrap. The manifest reports zero external activation bytes for embedded output, which cannot publish separate dependencies. A shared index can appear under several entries. Use the file list for site totals and browser observations for actual requests.
+
+`sizes.workers()` lists the files behind each [dedicated worker](documents.md#dedicated-module-workers) of a page. A resource ID joins the name of the worker and the path of the file in its module, as in `sum:lib/add.wasm`. It stays the same when an edit changes the hashed output path. `bytes()` adds up the files, which `files()` already counts. Inline output lists no worker here, because `embedded()` holds it under its name.
 
 ## Register assets and images
 

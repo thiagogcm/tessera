@@ -9,6 +9,7 @@ import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.internal.foundation.Fnv1a64;
 import dev.nthings.tessera.internal.foundation.Identifiers;
+import dev.nthings.tessera.page.PublishedWorker;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,22 +50,29 @@ public final class PageResources {
     /// The JSON from which `workers.js` starts each worker.
     private final Map<ScriptModule, String> workerData = new LinkedHashMap<>();
 
+    /// The published files of each worker, by their path inside its module.
+    private final Map<ScriptModule, Map<OutputPath, Asset>> workerFiles = new LinkedHashMap<>();
+
     /// The URL of `workers.js`, or null without workers.
     private @Nullable String workerRuntime;
 
-    /// Publishes `files` under one content-hashed directory and returns the URL of `entry`.
-    private String publish(String base, ScriptModule module, List<Asset> files) {
+    /// Publishes `files` of `module` under one content-hashed directory, by their path inside it.
+    private Map<OutputPath, Asset> publish(String base, ScriptModule module, List<Asset> files) {
       var directory = directory(base, module.name(), files);
-      var entry = "";
+      var published = new LinkedHashMap<OutputPath, Asset>();
       for (var file : files) {
-        var published =
-            new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content());
-        vendored.add(published);
-        if (file.path().value().equals(module.entry())) {
-          entry = basePath.url(published.url());
-        }
+        published.put(
+            file.path(),
+            new Asset(OutputPath.of(directory + file.path()), file.contentType(), file.content()));
       }
-      return entry;
+      vendored.addAll(published.values());
+      return published;
+    }
+
+    /// The URL of the entry of `module` among its `published` files.
+    private String entry(ScriptModule module, Map<OutputPath, Asset> published) {
+      var entry = Objects.requireNonNull(published.get(OutputPath.of(module.entry())));
+      return basePath.url(entry.url());
     }
   }
 
@@ -92,17 +100,18 @@ public final class PageResources {
     var base = output.assetBase();
     var scripts = new Scripts(basePath);
     for (var module : imported(behaviors)) {
-      var url = scripts.publish(base + "/modules", module, module.files());
-      scripts.specifiers.put(module, Map.of(module.name(), url));
+      var files = scripts.publish(base + "/modules", module, module.files());
+      scripts.specifiers.put(module, Map.of(module.name(), scripts.entry(module, files)));
     }
     if (!workers.isEmpty()) {
       var path = hashedPath(base + "/scripts", "workers", WorkerGraph.RUNTIME, ".js");
       scripts.vendored.add(Asset.text(path, WorkerGraph.RUNTIME));
       scripts.workerRuntime = basePath.url(path);
       for (var worker : workers) {
-        var files = new WorkerGraph(worker, reporter).files();
-        var url = scripts.publish(base + "/workers", worker, files);
-        scripts.workerData.put(worker, Json.string(url));
+        var reachable = new WorkerGraph(worker, reporter).files();
+        var files = scripts.publish(base + "/workers", worker, reachable);
+        scripts.workerData.put(worker, Json.string(scripts.entry(worker, files)));
+        scripts.workerFiles.put(worker, files);
       }
     }
     for (var behavior : behaviors) {
@@ -164,6 +173,22 @@ public final class PageResources {
 
   public String workerData(ScriptModule worker) {
     return Objects.requireNonNull(scripts.workerData.get(worker), worker.name());
+  }
+
+  /// The published files of `workers`, which the output `page` declares. Inline output has none.
+  public List<PublishedWorker> workers(@Nullable String page, List<ScriptModule> workers) {
+    var published = new ArrayList<PublishedWorker>();
+    for (var worker : workers) {
+      var files = scripts.workerFiles.get(worker);
+      if (files != null) {
+        var paths = new LinkedHashMap<String, String>();
+        files.forEach((path, file) ->
+            paths.put(worker.name() + ":" + path.value().substring(1), file.path().value()));
+        var bytes = files.values().stream().mapToLong(Asset::byteLength).sum();
+        published.add(new PublishedWorker(page, worker.name(), paths, bytes));
+      }
+    }
+    return published;
   }
 
   /// External stylesheet URLs in cascade order. Inline output links none.

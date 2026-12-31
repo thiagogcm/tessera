@@ -85,7 +85,7 @@ public class Motion {
   public static void main(String[] args) {
     var example = new Motion();
     example.playing = true;
-    example.view(() -> {}, () -> example.rewards++).intoLiveTree();
+    example.view(() -> {}, () -> example.rewards++).intoElement();
     assert example.rewards == 0;
   }
 }

@@ -1,11 +1,13 @@
 package dev.nthings.tessera.internal.live;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagName;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
@@ -41,15 +43,17 @@ public final class ViewRenderer {
   /// Renders into a linked snapshot with embedded CSS. `previous` is the [ViewSnapshot#styles()] of
   /// the root's previous render, or an empty stylesheet, so rules that render already serialized
   /// are not serialized again. Generated and scoped DOM ids are prefixed with `scope`, so roots on
-  /// one page keep distinct ids. Authoring errors are reported together in a [ViewException].
+  /// one page keep distinct ids. `placements` recognizes the content of the live family and returns
+  /// null for document content. Authoring errors are reported together in a [ViewException].
   public static <C extends ViewContext, M> ViewSnapshot<M> render(
-      Function<C, Placement<C, M>> content,
+      Function<C, ? extends Content> content,
       String scope,
       StyleSheet previous,
       Function<ViewContext, C> liveContext,
+      Function<BackendContent, @Nullable Placement<C, M>> placements,
       HostValidator<M> validator) {
     var styles = new StyleSheet(previous);
-    var expansion = new LiveExpansion<>(styles, scope, liveContext, validator);
+    var expansion = new LiveExpansion<>(styles, scope, liveContext, placements, validator);
     var nodes = expansion.link(expansion.expandRoot(content));
     var state = expansion.state();
     ViewValidation.check(nodes, state);
@@ -62,19 +66,22 @@ public final class ViewRenderer {
 
   private static final class LiveExpansion<C extends ViewContext, M> extends ViewExpansion<C, M> {
     private final Function<ViewContext, C> liveContext;
+    private final Function<BackendContent, @Nullable Placement<C, M>> placements;
     private final HostValidator<M> validator;
 
     LiveExpansion(
         StyleSheet styles,
         String scope,
         Function<ViewContext, C> liveContext,
+        Function<BackendContent, @Nullable Placement<C, M>> placements,
         HostValidator<M> validator) {
       super(styles, ViewScope.host(scope));
       this.liveContext = liveContext;
+      this.placements = placements;
       this.validator = validator;
     }
 
-    ViewNode<M> expandRoot(Function<C, Placement<C, M>> content) {
+    ViewNode<M> expandRoot(Function<C, ? extends Content> content) {
       return expandWith("Expand", content, root);
     }
 
@@ -87,6 +94,20 @@ public final class ViewRenderer {
     @Override
     protected C context(ExpansionContext context) {
       return liveContext.apply(context);
+    }
+
+    @Override
+    protected ViewNode<M> backend(BackendContent content, ExpansionContext context) {
+      var placement = placements.apply(content);
+      if (placement != null) {
+        return lower(placement, context);
+      }
+      state.report(
+          context.location(),
+          "document-only-content",
+          content.describe() + " works only in a static page",
+          "Place it in the page around the browser root, or build it from portable elements.");
+      return new ViewNode.Empty<>();
     }
 
     @Override

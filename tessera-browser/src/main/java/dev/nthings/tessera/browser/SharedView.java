@@ -1,9 +1,9 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagHost;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -21,28 +21,27 @@ import java.util.function.Supplier;
 @FunctionalInterface
 public interface SharedView {
   /// Compose controls inside ordinary portable components. Use the controls only during this call.
-  IntoElement render(Controls controls);
+  Content render(Controls controls);
 
   /// Portable markup for a static page or a mount fallback. No handlers or live objects are
   /// created.
-  default IntoElement fallback() {
+  default Content fallback() {
     return fallback(Elements.empty());
   }
 
   /// Supplies the launcher or other static content for [Controls#status]. The application can
   /// assemble this part with document-only APIs without capturing them in its browser entry.
-  default IntoElement fallback(IntoElement starter) {
+  default Content fallback(Content starter) {
     return render(
         new Controls() {
           @Override
-          public IntoElement bind(
-              Supplier<? extends IntoElement> fallback,
-              Function<BrowserRoot, ? extends LiveContent> live) {
+          public Content bind(
+              Supplier<? extends Content> fallback, Function<BrowserRoot, ? extends Content> live) {
             return fallback.get();
           }
 
           @Override
-          public IntoElement status(Supplier<? extends IntoElement> active) {
+          public Content status(Supplier<? extends Content> active) {
             return starter;
           }
         });
@@ -52,7 +51,7 @@ public interface SharedView {
   default LiveComponent live() {
     return context -> {
       var root = context.root();
-      return Live.compose(at -> render((_, live) -> at.place(live.apply(root))));
+      return render((_, live) -> live.apply(root));
     };
   }
 
@@ -60,7 +59,7 @@ public interface SharedView {
   /// across renders, following [Live#effect]. Use one view instance per mount.
   default LiveComponent live(String key, Effect setup) {
     var view = live();
-    return _ -> Live.fragment(view, Live.effect(key, setup));
+    return _ -> Elements.fragment(view, Live.effect(key, setup));
   }
 
   /// Bindings for the current layout. Give corresponding controls the same scoped ID to hand focus
@@ -69,13 +68,12 @@ public interface SharedView {
   interface Controls {
     /// Select a different control or use native events, effects and specialized live components.
     /// The live callback receives a durable root for event handlers. It owns scheduling updates.
-    IntoElement bind(
-        Supplier<? extends IntoElement> fallback,
-        Function<BrowserRoot, ? extends LiveContent> live);
+    Content bind(
+        Supplier<? extends Content> fallback, Function<BrowserRoot, ? extends Content> live);
 
-    /// The starter passed to [SharedView#fallback(IntoElement)], or nothing for a plain fallback.
-    /// Only the browser builds the active status.
-    default IntoElement status(Supplier<? extends IntoElement> active) {
+    /// The starter passed to [SharedView#fallback(Content)], or nothing for a plain fallback. Only
+    /// the browser builds the active status.
+    default Content status(Supplier<? extends Content> active) {
       return active.get();
     }
 
@@ -87,7 +85,7 @@ public interface SharedView {
 
     /// A native button, disabled until mounted. The action runs synchronously and requests a
     /// render.
-    default IntoElement button(TagHost button, Runnable action) {
+    default Content button(TagHost button, Runnable action) {
       return bind(
           () -> button.toTagElement().boolAttr("disabled"),
           root -> LiveElement.of(button).onClick(root.update(action)));
@@ -97,7 +95,7 @@ public interface SharedView {
     /// value after mount. Application state takes precedence over edits made before activation. Use
     /// an ordinary unbound field when the browser should retain those edits. Text composition
     /// delivers its final value when the input method commits.
-    default IntoElement input(TagHost field, String value, Consumer<String> change) {
+    default Content input(TagHost field, String value, Consumer<String> change) {
       return bind(
           () -> field.toTagElement().initialValue(value),
           _ ->
@@ -126,12 +124,12 @@ public interface SharedView {
     }
 
     /// A button using the same gesture and update policy as [Controls#button].
-    public IntoElement button(TagHost button, Runnable action) {
+    public Content button(TagHost button, Runnable action) {
       return controls.button(() -> button.toTagElement().id(target), action);
     }
 
     /// A controlled input, textarea or select using [Controls#input] semantics.
-    public IntoElement input(TagHost field, String value, Consumer<String> change) {
+    public Content input(TagHost field, String value, Consumer<String> change) {
       return controls.input(() -> field.toTagElement().id(target), value, change);
     }
   }

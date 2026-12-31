@@ -4,8 +4,8 @@ import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.Media;
 import java.time.Duration;
@@ -60,7 +60,7 @@ final class PreferencePanel {
     }
   }
 
-  LiveContent view(BrowserRoot root) {
+  Content view(BrowserRoot root) {
     var showForced = forced;
     return LiveElement.of(
             Elements.section(
@@ -72,7 +72,7 @@ final class PreferencePanel {
             Ui.button("Next slide", root.update(() -> next(root.services()))),
             Ui.checkbox("Track forced colors", forced, value -> forced = value),
             frozen
-                ? Live.fragment()
+                ? Elements.fragment()
                 : Live.effect("palette-" + showForced, effect -> watch(effect, root, showForced)),
             Ui.button(
                 frozen ? "Resume reading" : "Freeze reading", root.update(() -> frozen = !frozen)));

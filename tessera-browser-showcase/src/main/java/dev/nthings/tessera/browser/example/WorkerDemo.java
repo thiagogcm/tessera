@@ -8,7 +8,6 @@ import static dev.nthings.tessera.css.CssLength.px;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveField;
 import dev.nthings.tessera.browser.WorkerEvent;
@@ -16,6 +15,7 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Variant;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
@@ -42,7 +42,7 @@ final class WorkerDemo {
     return BrowserRoot.mount(host, context -> sampler.view(context.root(), host));
   }
 
-  private LiveContent view(BrowserRoot root, String host) {
+  private Content view(BrowserRoot root, String host) {
     var current = run;
     var invalid = draft.error() != null;
     var field =
@@ -101,7 +101,7 @@ final class WorkerDemo {
         .child(result())
         .child(
             current == null
-                ? Live.fragment()
+                ? Elements.fragment()
                 : Live.effect("sample-" + current.number(), owner -> start(owner, current)))
         .child(footer);
   }

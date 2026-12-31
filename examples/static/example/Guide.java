@@ -13,7 +13,7 @@ import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.SearchPalette;
 import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -26,7 +26,6 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.TableOfContents;
 import dev.nthings.tessera.page.PageDocument;
@@ -83,7 +82,7 @@ public final class Guide implements SiteProject {
                         + "<rect width=\"64\" height=\"64\" rx=\"12\" fill=\"seagreen\"/></svg>")));
   }
 
-  private static DocumentContent page(String title, DocumentContent... body) {
+  private static Content page(String title, Content... body) {
     var search =
         SearchPalette.of()
             .scopeId("guide-search")
@@ -91,16 +90,15 @@ public final class Guide implements SiteProject {
             .item("Pages", "/", "Home")
             .item("Guide", "/guide/#installation", "Installation")
             .item("Guide", "/guide/#publishing", "Publishing");
-    return DocumentElement.of(
-            Elements.main()
+    return Elements.main()
                 .p(Tokens.SPACE_8)
                 .children(
                     nav()
                         .styles(Layout.cluster(Tokens.SPACE_4))
                         .ariaLabel("Site navigation")
                         .children(a("/", "Home"), a("/guide/", "Guide"), search.triggerButton()),
-                    h1(title)))
-        .child(DocumentElement.of(div().styles(Layout.stack(Tokens.SPACE_4)), body))
+                    h1(title))
+        .child(div().styles(Layout.stack(Tokens.SPACE_4)).children(body))
         .child(Documents.deferred(search, 10));
   }
 

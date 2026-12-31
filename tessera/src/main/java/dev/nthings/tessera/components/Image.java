@@ -1,9 +1,9 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementBlock;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.core.ViewContext;
@@ -96,7 +96,7 @@ public final class Image extends BuiltinComponent
   }
 
   @Override
-  IntoElement expand(ViewContext context) {
+  Content expand(ViewContext context) {
     return toTagElement();
   }
 }

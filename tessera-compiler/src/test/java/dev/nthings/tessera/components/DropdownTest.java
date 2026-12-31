@@ -2,7 +2,6 @@ package dev.nthings.tessera.components;
 
 import static dev.nthings.tessera.document.Documents.deferred;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
-import static dev.nthings.tessera.support.RenderedPage.renderDocumentMain;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.BuiltinCommand;
@@ -30,7 +29,7 @@ class DropdownTest {
             .item(
                 Dropdown.Item.command(
                     "open-deploy", modal.dialogRef(), BuiltinCommand.SHOW_MODAL, "Deploy Now"));
-    page = renderDocumentMain(dropdown, deferred(modal, 10));
+    page = renderMain(dropdown, deferred(modal, 10));
   }
 
   private static Element named(RenderedPage page, String selector, String name) {

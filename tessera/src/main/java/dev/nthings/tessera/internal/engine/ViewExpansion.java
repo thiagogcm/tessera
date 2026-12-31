@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.FragmentElement;
@@ -16,8 +17,8 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.ClassNames;
-import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SharedStyles;
 import dev.nthings.tessera.internal.authoring.TagData;
@@ -44,7 +45,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
-/// Shared expansion for one page or one live render. It expands portable authoring, establishes
+/// Shared expansion for one page or one live render. It expands authored content, establishes
 /// component and ID scopes, collects styles, and links the result. Each backend lowers its own
 /// placements using the same operations.
 public abstract class ViewExpansion<C extends ViewContext, M> {
@@ -59,9 +60,6 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
 
   /// The failing themes already reported.
   private final Set<Theme> failingThemes = new HashSet<>();
-
-  /// The content of every composition being expanded, by the identity of its place.
-  private final Map<Object, Placement<C, M>> places = new IdentityHashMap<>();
 
   protected ViewExpansion(StyleSheet styles, ViewScope scope) {
     this.styles = styles;
@@ -84,15 +82,12 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   /// Checks the `node` that `element` expanded to and collects what it contributes to the backend.
   protected abstract void expanded(ViewNode.Tag<M> node, TagData element, ExpansionContext context);
 
-  protected final ViewNode<M> expand(Placement<C, M> content, ExpansionContext context) {
+  /// Lowers content of either backend. Content of the other one is reported and left out.
+  protected abstract ViewNode<M> backend(BackendContent content, ExpansionContext context);
+
+  protected final ViewNode<M> lower(Placement<C, M> content, ExpansionContext context) {
     return switch (content) {
-      case Placement.Portable<C, M>(var element) -> expandPortable(element, context);
       case Placement.Host<C, M> host -> host(host, context);
-      case Placement.Composed<C, M>(var composition) -> compose(composition, context);
-      case Placement.Fragment<C, M>(var children) ->
-          ViewNode.fragment(context.location(), children(children, context, this::expand));
-      case Placement.Keyed<C, M>(var key, var child) ->
-          keyed(key, context, inner -> expand(child, inner));
       case Placement.OfComponent<C, M>(var type, var source, var expand) ->
           component(type, source, context, child -> expandWith("Expand", expand, child));
       case Placement.OfScope<C, M>(var scope, var source, var expand) ->
@@ -105,26 +100,23 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     };
   }
 
-  /// Runs an authoring callback of the family and expands what it returns.
+  /// Runs an authoring callback of the backend and expands what it returns.
   protected final ViewNode<M> expandWith(
-      String phase, Function<C, Placement<C, M>> content, ExpansionContext context) {
-    return expand(callback(context, phase, () -> content.apply(context(context))), context);
+      String phase, Function<C, ? extends Content> content, ExpansionContext context) {
+    return expand(
+        callback(context, phase, () -> content.apply(context(context)).intoElement()), context);
   }
 
   private ViewNode.Tag<M> host(Placement.Host<C, M> host, ExpansionContext context) {
-    return tag(
-        host.host(),
-        child -> children(host.children(), child, this::expand),
-        host.payload(),
-        context);
+    return tag(host.host(), _ -> List.of(), host.payload(), context);
   }
 
-  private ViewNode<M> expandPortable(Element node, ExpansionContext context) {
+  protected final ViewNode<M> expand(Element node, ExpansionContext context) {
     return switch (node) {
       case FragmentElement fragment ->
           ViewNode.fragment(
               context.location(),
-              children(AuthoringAccess.get().fragment(fragment), context, this::expandPortable));
+              children(AuthoringAccess.get().fragment(fragment), context, this::expand));
       case TagElement tag -> tag(tag, context);
       default ->
           switch (AuthoringAccess.get().portable(node)) {
@@ -133,9 +125,9 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
               ViewValidation.checkFrameText(text, context.frame(), state);
               yield new LinkedNode.Text<>(text);
             }
-            case PortableNode.Place(var identity) -> placed(identity, context);
+            case PortableNode.BackendPlacement(var content) -> backend(content, context);
             case PortableNode.Keyed(var key, var content) ->
-                keyed(key, context, child -> expandPortable(content, child));
+                keyed(key, context, child -> expand(content, child));
             case PortableNode.ScopePlacement(var scope, var source) ->
                 scope(
                     scope,
@@ -148,35 +140,11 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                     source,
                     context,
                     child ->
-                        expandPortable(
+                        expand(
                             callback(child, "Expand", () -> component.expand(child).intoElement()),
                             child));
           };
     };
-  }
-
-  private ViewNode<M> compose(Composition<Placement<C, M>> composition, ExpansionContext context) {
-    var placed = composition.placed();
-    places.putAll(placed);
-    try {
-      return expandPortable(composition.layout(), context);
-    } finally {
-      placed.keySet().forEach(places::remove);
-    }
-  }
-
-  private ViewNode<M> placed(Object identity, ExpansionContext context) {
-    var content = places.get(identity);
-    if (content == null) {
-      state.report(
-          context.location(),
-          "foreign-placement",
-          "Placed content is outside the composition that placed it",
-          "Call place(...) while the compose callback builds its layout, and return the place in"
-              + " that layout.");
-      return new ViewNode.Empty<>();
-    }
-    return expand(content, context);
   }
 
   /// Expands a component of the authoring class `type` with `body`, in the component's own context.
@@ -438,7 +406,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
                 !context.scopedColumns() && CssAccess.get().isContentFrame(element.style)
                     ? location
                     : null);
-    var children = children(element.children, childContext, this::expandPortable);
+    var children = children(element.children, childContext, this::expand);
     var additional = extra.apply(childContext);
     if (!additional.isEmpty()) {
       children.addAll(additional);

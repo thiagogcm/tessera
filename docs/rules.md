@@ -86,11 +86,17 @@ A built-in command targets an incompatible element
 
 Match the command to its required host, such as a dialog for a modal command.
 
-## foreign-placement
+## document-only-content
 
-A place made by `Live.compose` or `Documents.compose` is used outside the layout of that composition
+A browser root holds content that works only in a static page, such as raw HTML or a table of contents
 
-Return the placed content inside the same composition that called `place`.
+Place it in the page around the browser root, or build it from elements.
+
+## live-outside-root
+
+A page holds content that works only in a browser root, such as an element with a handler or an effect
+
+Return it from the view passed to `BrowserRoot.mount`.
 
 ## image-alt
 

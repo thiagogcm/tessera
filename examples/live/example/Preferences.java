@@ -39,7 +39,7 @@ public class Preferences {
 
   public static void main(String[] args) {
     var example = new Preferences();
-    example.view(() -> example.lockLight = true).intoLiveTree();
+    example.view(() -> example.lockLight = true).intoElement();
     assert !example.lockLight;
   }
 }

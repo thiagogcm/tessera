@@ -1,84 +1,73 @@
 package dev.nthings.tessera.internal.document;
 
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.IntoElement;
-import dev.nthings.tessera.document.DocumentComponent;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.Placement;
 import java.util.function.Function;
 
-/// Document content lowered at the place that authored it, ready for a parent or the compiler.
+/// Content that only the static compiler lowers, as the shared tree carries it.
 public record DocumentTree(Placement<DocumentContext, DocumentPayload> node)
-    implements DocumentContent {
+    implements BackendContent {
 
-  /// Lowers `content` at the moment it is placed, so source tracking records the placing call.
-  public static DocumentTree of(DocumentContent content) {
-    return switch (content) {
-      case DocumentTree tree -> tree;
-      case IntoElement portable ->
-          new DocumentTree(new Placement.Portable<>(portable.intoElement()));
-      case DocumentElement element -> new DocumentTree(DocumentAccess.host(element));
-      case DocumentComponent component -> component(component.getClass(), component::expand);
-      case DocumentScope scope ->
-          new DocumentTree(
-              new Placement.OfScope<>(
-                  scope,
-                  SourceProvenance.capture(),
-                  context -> DocumentAccess.host(scope.expand(context))));
-      default -> {
-        var builtin = DocumentAccess.builtin(content);
-        if (builtin == null) {
-          throw new IllegalArgumentException(
-              content.getClass().getName()
-                  + " is not placeable: implement DocumentComponent or DocumentScope");
-        }
-        yield builtin;
-      }
-    };
-  }
-
-  /// The placement `content` lowers to.
-  public static Placement<DocumentContext, DocumentPayload> capture(DocumentContent content) {
-    return of(content).node;
-  }
-
-  /// Places a component of class `type` whose body `expand` builds in the document context.
+  /// Places a component of class `type` whose body `expand` builds in the document context. Source
+  /// tracking records the call that places it.
   public static DocumentTree component(
-      Class<?> type, Function<DocumentContext, ? extends DocumentContent> expand) {
+      Class<?> type, Function<DocumentContext, ? extends Content> expand) {
+    return new DocumentTree(new Placement.OfComponent<>(type, SourceProvenance.capture(), expand));
+  }
+
+  public static DocumentTree scope(DocumentScope scope) {
     return new DocumentTree(
-        new Placement.OfComponent<>(
-            type, SourceProvenance.capture(), context -> capture(expand.apply(context))));
+        new Placement.OfScope<>(
+            scope,
+            SourceProvenance.capture(),
+            context -> new Placement.Host<>(scope.expand(context), null)));
   }
 
   @Override
-  public DocumentTree key(String key) {
-    return new DocumentTree(node.key(key));
+  public String describe() {
+    return node.describe();
   }
 
   /// The placements only the static compiler lowers.
   public sealed interface Special extends Placement.Extension<DocumentContext, DocumentPayload> {}
 
   /// Content with no element of its own. `readable` tells whether it supplies readable text.
-  public record Leaf(DocumentPayload payload, boolean readable) implements Special {}
+  public record Leaf(DocumentPayload payload, boolean readable) implements Special {
+    @Override
+    public String describe() {
+      return payload instanceof DocumentPayload.Script ? "A script element" : "Raw HTML";
+    }
+  }
 
-  public record Deferred(Placement<DocumentContext, DocumentPayload> child, int priority)
-      implements Special {}
+  public record Deferred(Element child, int priority) implements Special {
+    @Override
+    public String describe() {
+      return "Deferred content";
+    }
+  }
 
-  public record Late(Function<DocumentContext, ? extends DocumentContent> content)
-      implements Special {}
+  public record Late(Function<DocumentContext, ? extends Content> content) implements Special {
+    @Override
+    public String describe() {
+      return "Late content";
+    }
+  }
 
   /// A Wasm host with the page-wide DOM id `id`, whose fallback content shares the id scope the
   /// live root renders in.
   public record Mount(
-      String id,
-      String view,
-      WasmBundle bundle,
-      WasmActivation activation,
-      Placement<DocumentContext, DocumentPayload> fallback)
-      implements Special {}
+      String id, String view, WasmBundle bundle, WasmActivation activation, Element fallback)
+      implements Special {
+    @Override
+    public String describe() {
+      return "A Wasm mount";
+    }
+  }
 }

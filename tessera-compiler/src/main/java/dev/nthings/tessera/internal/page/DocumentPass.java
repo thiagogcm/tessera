@@ -1,6 +1,7 @@
 package dev.nthings.tessera.internal.page;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.OutlineHeading;
@@ -15,6 +16,7 @@ import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
+import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -61,10 +63,9 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   private final ArrayDeque<Runnable> late = new ArrayDeque<>();
   private final List<Deferred> deferred = new ArrayList<>();
-  private final ArrayDeque<Contribution<Placement<DocumentContext, DocumentPayload>>> heads =
+  private final ArrayDeque<Contribution<Element>> heads = new ArrayDeque<>();
+  private final ArrayDeque<Contribution<Function<DocumentContext, ? extends Content>>> endSections =
       new ArrayDeque<>();
-  private final ArrayDeque<Contribution<Function<DocumentContext, ? extends DocumentContent>>>
-      endSections = new ArrayDeque<>();
   // ElementRef keeps identity equality, so targets are told apart by handle.
   private final Map<ElementRef, Contribution<OutlineHeading>> headings = new LinkedHashMap<>();
   private final Set<StateKey<?>> endSectionOwners = new HashSet<>();
@@ -99,7 +100,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   Layout layout() {
     var bodyNodes = new ArrayList<ViewNode<DocumentPayload>>();
-    bodyNodes.add(expand(DocumentTree.capture(document.bodyRoot()), root));
+    bodyNodes.add(expand(document.bodyRoot().intoElement(), root));
     resolveLate();
     var headNodes = new ArrayList<ViewNode<DocumentPayload>>();
     // Sections and head content may register further sections and head content in either direction.
@@ -144,21 +145,14 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
 
   /// Expands an end-of-page section in its registering component context.
   private ViewNode<DocumentPayload> expandSection(
-      Contribution<Function<DocumentContext, ? extends DocumentContent>> section) {
-    return expand("Document end", section.content(), root.withPlacement(section.placedBy()));
+      Contribution<Function<DocumentContext, ? extends Content>> section) {
+    return expandWith("Document end", section.content(), root.withPlacement(section.placedBy()));
   }
 
   private void resolveLate() {
     while (!late.isEmpty()) {
       late.remove().run();
     }
-  }
-
-  private ViewNode<DocumentPayload> expand(
-      String phase,
-      Function<DocumentContext, ? extends DocumentContent> content,
-      ExpansionContext context) {
-    return expandWith(phase, document -> DocumentTree.capture(content.apply(document)), context);
   }
 
   @Override
@@ -173,6 +167,19 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
   }
 
   @Override
+  protected ViewNode<DocumentPayload> backend(BackendContent content, ExpansionContext context) {
+    if (content instanceof DocumentTree(var node)) {
+      return lower(node, context);
+    }
+    state.report(
+        context.location(),
+        "live-outside-root",
+        content.describe() + " runs only in a browser root",
+        "Place it in the view of a browser root, or use a native control here.");
+    return new ViewNode.Empty<>();
+  }
+
+  @Override
   protected ViewNode<DocumentPayload> extension(
       Placement.Extension<DocumentContext, DocumentPayload> content, ExpansionContext context) {
     return switch ((DocumentTree.Special) content) {
@@ -182,7 +189,7 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
           defer(expand(deferred.child(), context.atDocumentEnd()), deferred.priority());
       case DocumentTree.Late(var section) -> {
         var slot = new ViewNode.Slot<DocumentPayload>();
-        late.add(() -> slot.fill(expand("Late", section, context)));
+        late.add(() -> slot.fill(expandWith("Late", section, context)));
         yield slot;
       }
       case DocumentTree.Mount mount -> {
@@ -274,15 +281,13 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     return headings.values().stream().map(Contribution::content).toList();
   }
 
-  void contributeHead(Placement<DocumentContext, DocumentPayload> content, Location placedBy) {
+  void contributeHead(Element content, Location placedBy) {
     heads.add(new Contribution<>(content, placedBy));
   }
 
   /// Keeps the first section per `owner`.
   void atDocumentEnd(
-      StateKey<?> owner,
-      Function<DocumentContext, ? extends DocumentContent> section,
-      Location placedBy) {
+      StateKey<?> owner, Function<DocumentContext, ? extends Content> section, Location placedBy) {
     if (endSectionOwners.add(owner)) {
       endSections.add(new Contribution<>(section, placedBy));
     }

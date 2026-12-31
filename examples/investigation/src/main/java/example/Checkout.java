@@ -11,7 +11,7 @@ import dev.nthings.tessera.browser.Effect;
 import dev.nthings.tessera.browser.FetchResult;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.visualization.LinearScale;
 import dev.nthings.tessera.visualization.SeriesMetric;
@@ -39,7 +39,7 @@ public final class Checkout implements SharedView {
   }
 
   @Override
-  public IntoElement render(Controls controls) {
+  public Content render(Controls controls) {
     var series = new TimeSeries<>(new TimeWindow(0, 6), readings).regular(1);
     var plot = new SeriesPlot<>(series, new LinearScale(0, 160), 640, 200);
     var metric = new SeriesMetric<Integer>(ms -> ms, ms -> (int) ms + " ms");

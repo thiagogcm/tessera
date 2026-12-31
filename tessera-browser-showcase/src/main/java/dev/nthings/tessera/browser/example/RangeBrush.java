@@ -6,10 +6,10 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.CssNumber;
@@ -25,7 +25,7 @@ final class RangeBrush {
     this.navigation = navigation;
   }
 
-  LiveContent view(BrowserRoot root) {
+  Content view(BrowserRoot root) {
     var window = navigation.viewport().window();
     var range =
         Elements.div()

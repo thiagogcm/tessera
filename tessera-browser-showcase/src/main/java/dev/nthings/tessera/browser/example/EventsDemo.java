@@ -1,11 +1,11 @@
 package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.EventOption;
 import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -30,7 +30,7 @@ final class EventsDemo {
     return BrowserRoot.mount(host, new EventsDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var services = root.services();
     // While it is being offered again the button has no listener; once claimed, the spent

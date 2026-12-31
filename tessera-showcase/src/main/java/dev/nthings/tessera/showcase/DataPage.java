@@ -204,7 +204,7 @@ final class DataPage {
         .example(
             CodeControls.of(
                     CodeBlock.ofLines(
-                            "public IntoElement expand(ViewContext context) {",
+                            "public Content expand(ViewContext context) {",
                             "-  return div().attr(\"id\", \"dialog\");",
                             "+  var dialog = ElementRef.scoped(\"dialog\");",
                             "+  return dialog().id(dialog).closedBy(ClosedBy.ANY);",

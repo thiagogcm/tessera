@@ -2,11 +2,18 @@ package dev.nthings.tessera.core;
 
 import dev.nthings.tessera.internal.authoring.PortableNode;
 
-/// Portable content, placeable as a child of any portable builder: an [Element], a [Component], a
-/// [Scope], or a built-in component. Expand callbacks return it too, so a component can return
-/// another component directly. It is also [DocumentContent], and live builders accept it as well;
-/// portable builders never accept document or live content in return.
-public interface IntoElement extends DocumentContent {
+/// Anything that can be placed in a page or a browser root: an [Element], a [Component], a [Scope],
+/// a built-in component, or content that only one of the two can lower. Every builder accepts it,
+/// so a table of contents goes into a `Callout` and a button with a handler into a `Card` without
+/// an adapter.
+///
+/// The compiler module adds content for documents, such as raw HTML, footnotes and document
+/// components. The browser module adds content for browser roots, such as elements with handlers
+/// and effects. Placing content where it cannot run is reported at its position: document content
+/// in a browser root as `document-only-content`, and live content in a page as `live-outside-root`.
+///
+/// To write a builder of your own, implement [#intoElement()] by returning the content it builds.
+public interface Content {
 
   /// Lowers this value to an [Element]. Builders call it when the value is added to a parent.
   Element intoElement();
@@ -21,7 +28,6 @@ public interface IntoElement extends DocumentContent {
   /// Keys are compared exactly and only among the children of one parent: give each sibling a
   /// distinct key, or the page fails with `duplicate-key`. Calling `key` again replaces the key.
   /// Throws IllegalArgumentException if `key` is blank.
-  @Override
   default Element key(String key) {
     return new PortablePlacement(new PortableNode.Keyed(key, intoElement()));
   }

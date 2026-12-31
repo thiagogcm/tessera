@@ -1,17 +1,17 @@
 package dev.nthings.tessera.document.components;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.StateKey;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.css.Tone;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
@@ -31,7 +31,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
 
   /// One definition on the page, numbered by its first reference, with a marker for each
   /// occurrence.
-  record Entry(int number, ElementRef note, DocumentContent body, List<ElementRef> markers) {}
+  record Entry(int number, ElementRef note, Content body, List<ElementRef> markers) {}
 
   /// The page's definitions, in the order of their first references.
   private static final class Registry {
@@ -82,7 +82,7 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
   }
 
   @Override
-  DocumentContent expand(DocumentContext context) {
+  Content expand(DocumentContext context) {
     var registry = context.state(REGISTRY);
     registry.sectionPlaced = true;
     var heading = title;
@@ -132,9 +132,11 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
     }
 
     @Override
-    public DocumentElement expand(DocumentContext context) {
+    public TagElement expand(DocumentContext context) {
       var heading = ElementRef.scoped("heading");
-      return DocumentElement.of(Elements.section().role(Role.DOC_ENDNOTES).ariaLabelledBy(heading))
+      return Elements.section()
+          .role(Role.DOC_ENDNOTES)
+          .ariaLabelledBy(heading)
           .children(
               Elements.h2()
                   .id(heading)
@@ -142,28 +144,29 @@ public final class Footnotes extends BuiltinDocumentComponent implements FluentB
                   .textColor(Tokens.TEXT_PRIMARY)
                   .py(Tokens.SPACE_2)
                   .text(title),
-              DocumentElement.of(Elements.ol().tabularNums()).child(notes(0)));
+              Elements.ol().tabularNums().child(notes(0)));
     }
 
     /// The notes from index `from` on, then the notes that only their bodies refer to.
-    private DocumentContent notes(int from) {
+    private Content notes(int from) {
       var batch = entries.stream().skip(from).toList();
       return batch.isEmpty()
           ? Elements.empty()
-          : Documents.fragment(
-              Documents.fragment(batch.stream().map(EndnotesView::note)),
+          : Elements.fragment(
+              Elements.fragment(batch.stream().map(EndnotesView::note)),
               Documents.late(_ -> notes(from + batch.size())));
     }
 
     /// The backlinks are resolved after the note bodies, which may refer to other notes.
-    private static DocumentContent note(Entry entry) {
-      return DocumentElement.of(
-              Elements.li().id(entry.note()).scrollMarginBlockStart(CssLength.rem(7)))
+    private static Content note(Entry entry) {
+      return Elements.li()
+          .id(entry.note())
+          .scrollMarginBlockStart(CssLength.rem(7))
           .child(entry.body())
           .child(Documents.late(_ -> backlinks(entry)));
     }
 
-    private static DocumentContent backlinks(Entry entry) {
+    private static Content backlinks(Entry entry) {
       var links = Elements.fragment();
       var occurrence = 1;
       for (var marker : entry.markers()) {

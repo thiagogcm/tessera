@@ -23,12 +23,11 @@ import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.components.ImageSources;
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.OutlineHeading;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.Scope;
@@ -48,7 +47,6 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Transition;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.page.PageDocument;
@@ -146,7 +144,7 @@ class BackendParityTest {
   @ParameterizedTest
   @MethodSource("invalidContent")
   @DisplayName("both backends reject the same element and reference errors")
-  void bothBackendsRejectTheSameErrors(IntoElement content, List<String> rules) {
+  void bothBackendsRejectTheSameErrors(Content content, List<String> rules) {
     assertThat(Diagnostics.rules(() -> render(content))).containsExactlyInAnyOrderElementsOf(rules);
     assertThat(Diagnostics.rules(() -> page(content))).containsExactlyInAnyOrderElementsOf(rules);
   }
@@ -177,7 +175,7 @@ class BackendParityTest {
     var target = ElementRef.page("intro");
     var heading = Heading.of(2, "Intro").id(target).outline(target);
     var live = dom(render(main().child(heading)));
-    var page = page(DocumentElement.of(main()).child(heading).child(new OutlineEcho()));
+    var page = page(main().child(heading).child(new OutlineEcho()));
 
     for (var document : List.of(live, page)) {
       assertThat(document.select("h2").text()).isEqualTo("Intro");
@@ -280,7 +278,7 @@ class BackendParityTest {
   /// Renders the titles collected before this component expands.
   private static final class OutlineEcho implements DocumentComponent {
     @Override
-    public DocumentContent expand(DocumentContext context) {
+    public Content expand(DocumentContext context) {
       var titles = context.headings().stream().map(OutlineHeading::title).toList();
       return p().text(String.join(",", titles));
     }

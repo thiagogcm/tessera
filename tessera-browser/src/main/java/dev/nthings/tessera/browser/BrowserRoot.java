@@ -39,10 +39,11 @@ public final class BrowserRoot implements AutoCloseable {
   private ViewSnapshot<LiveBehavior> render(
       String hostId, LiveComponent view, StyleSheet committed) {
     return ViewRenderer.<LiveContext, LiveBehavior>render(
-        context -> LiveTree.capture(view.expand(context)),
+        view::expand,
         hostId,
         committed,
         base -> new RootContext(base, this),
+        LiveTree::placement,
         LiveBehavior::validate);
   }
 
@@ -54,8 +55,7 @@ public final class BrowserRoot implements AutoCloseable {
   }
 
   /// Mounts with the token values of `theme`. The view receives a [LiveContext] whose
-  /// [LiveContext#root()] is this root, and returns live content; wrap portable content with
-  /// [LiveContent#of].
+  /// [LiveContext#root()] is this root.
   ///
   /// The first render runs synchronously. A rejected first render releases the host, preserves its
   /// fallback and throws. A later rejection preserves the working root and its last commit.

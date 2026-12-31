@@ -1,7 +1,7 @@
 package dev.nthings.tessera.components;
 
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.foundation.FluentBuilder;
@@ -29,8 +29,7 @@ import org.jspecify.annotations.Nullable;
 public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>> {
   private final String label;
   private final Function<R, @Nullable V> extract;
-  private Function<? super V, ? extends IntoElement> render =
-      value -> Elements.text(value.toString());
+  private Function<? super V, ? extends Content> render = value -> Elements.text(value.toString());
   private @Nullable BiConsumer<V, Declarations> style;
   private TableGrid.Align align = TableGrid.Align.START;
   private @Nullable CssLength width;
@@ -83,7 +82,7 @@ public final class TableColumn<R, V> implements FluentBuilder<TableColumn<R, V>>
   }
 
   /// Displays portable content such as a link, badge or inline chart.
-  public TableColumn<R, V> render(Function<? super V, ? extends IntoElement> render) {
+  public TableColumn<R, V> render(Function<? super V, ? extends Content> render) {
     this.render = Objects.requireNonNull(render);
     return this;
   }

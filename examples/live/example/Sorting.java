@@ -36,6 +36,6 @@ public class Sorting {
   }
 
   public static void main(String[] args) {
-    new Sorting().view().intoLiveTree();
+    new Sorting().view().intoElement();
   }
 }

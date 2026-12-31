@@ -49,6 +49,6 @@ public class Filters {
   public static void main(String[] args) {
     var app = new Filters();
     app.filter = app.filter.where(app.outcomes.facet(), true);
-    app.view().intoLiveTree();
+    app.view().intoElement();
   }
 }

@@ -1,6 +1,7 @@
 package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.components.WidgetBridge;
 import dev.nthings.tessera.internal.widget.SearchController;
@@ -26,7 +27,7 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   }
 
   @Override
-  LiveContent expand(LiveContext context) {
+  Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(palette),
         _ -> {

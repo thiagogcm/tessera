@@ -18,13 +18,12 @@ import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.components.ColorSchemeToggle;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
@@ -137,7 +136,8 @@ class WasmPublicationTest {
     DocumentComponent page =
         context -> {
           context.contributeScript(script);
-          return DocumentElement.of(main().child(ColorSchemeToggle.of()))
+          return main()
+              .child(ColorSchemeToggle.of())
               .child(wasmMount("one", "a", bundle(), p("Fallback")));
         };
     var compiled =
@@ -161,7 +161,7 @@ class WasmPublicationTest {
         context -> {
           context.contributeHead(
               dev.nthings.tessera.core.Elements.el(HtmlTag.STYLE).text("p{color:red}"));
-          return DocumentElement.of(main())
+          return main()
               .children(
                   wasmMount("one", "a", bundle(), p("Fallback")),
                   Documents.script("module", "console.log('</script>');\r\n"),
@@ -201,7 +201,7 @@ class WasmPublicationTest {
   @DisplayName("an inline page holds each bundle resource once and links no file")
   void inlinePageHoldsItsBundles() throws Exception {
     var body =
-        DocumentElement.of(main())
+        main()
             .child(wasmMount("one", "a", bundle(), p("Home")))
             .child(wasmMount("two", "b", bundle(), p("More")));
     var compiled = Compiler.forPage().compile(PageDocument.of("Mount", body));
@@ -227,7 +227,7 @@ class WasmPublicationTest {
   @DisplayName("shared bundles publish once and the deployment policy applies only to mount pages")
   void deduplicatesAcrossPagesAndKeepsPolicyLocal() {
     var home =
-        DocumentElement.of(main())
+        main()
             .child(wasmMount("one", "a", bundle(), p().text("Home")))
             .child(wasmMount("two", "b", bundle(), p().text("More")));
     var site =
@@ -359,13 +359,10 @@ class WasmPublicationTest {
             "a mount nested in another mount's fallback",
             wasmMount("outer", "view", bundle, wasmMount("inner", "view", bundle, p().text("x"))),
             "wasm-mount-placement"),
-        argumentSet(
-            "a mount inside a template",
-            DocumentElement.of(template()).child(mount),
-            "wasm-mount-placement"),
+        argumentSet("a mount inside a template", template().child(mount), "wasm-mount-placement"),
         argumentSet(
             "a mount inside a textarea",
-            DocumentElement.of(textarea().ariaLabel("Text")).child(mount),
+            textarea().ariaLabel("Text").child(mount),
             "wasm-mount-placement"),
         argumentSet(
             "a fallback action that cannot launch Java",
@@ -380,7 +377,7 @@ class WasmPublicationTest {
   @ParameterizedTest
   @MethodSource("misplacedMounts")
   @DisplayName("mount placement and fallback content are validated")
-  void validatesMountPlacementAndFallback(DocumentContent content, String rule) {
+  void validatesMountPlacementAndFallback(Content content, String rule) {
     assertThat(
             Diagnostics.rules(() -> Compiler.forPage().compile(PageDocument.of("Mount", content))))
         .contains(rule);
@@ -397,7 +394,7 @@ class WasmPublicationTest {
                 .compile(
                     PageDocument.of(
                         "Mounts",
-                        DocumentElement.of(main())
+                        main()
                             .children(
                                 wasmMount("first", "view", bundle(), fallback),
                                 wasmMount(

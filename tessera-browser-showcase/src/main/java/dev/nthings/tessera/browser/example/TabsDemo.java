@@ -4,13 +4,13 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.LiveTabs;
 import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.ContentTabs.Activation;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.State;
@@ -36,7 +36,7 @@ public final class TabsDemo {
     return BrowserRoot.mount(host, new TabsDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var tabs = mailboxes(mailboxes);
     var settings =
@@ -78,7 +78,7 @@ public final class TabsDemo {
                 .child(LiveTabs.of(tabs).onSelectionRequest(key -> current = key)))
         .child(settings)
         .children(
-            LiveContent.of(Elements.p().role(Role.STATUS).text("Requested: " + requested)),
+            Elements.p().role(Role.STATUS).text("Requested: " + requested),
             Ui.checkbox("Allow switching", allowSwitching, value -> allowSwitching = value),
             Ui.button("Restore a removed section", root.update(() -> section = "privacy")),
             Ui.button("Reset settings", root.update(() -> section = "account")));

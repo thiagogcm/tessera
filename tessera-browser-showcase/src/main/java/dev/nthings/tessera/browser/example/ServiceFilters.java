@@ -10,8 +10,8 @@ import dev.nthings.tessera.browser.visualization.FacetMenu;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.AriaLive;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -258,7 +258,7 @@ final class ServiceFilters {
             .minInlineSize(zero())
             .inlineSize(pct(100));
     return Elements.label(title)
-        .child(bind.place(menu.bind(field, "All", counts, () -> filter, this::change)))
+        .child(menu.bind(field, "All", counts, () -> filter, this::change))
         .minInlineSize(zero())
         .grid()
         .gap(px(6))
@@ -267,7 +267,7 @@ final class ServiceFilters {
   }
 
   /// A range count, as a toggle that filters every view by its band.
-  IntoElement band(Bindings bind, Bucket bucket, TagElement bar) {
+  Content band(Bindings bind, Bucket bucket, TagElement bar) {
     var band = bucket.band();
     var name = ServiceDistribution.label(band);
     boolean selected = filter.selected(BAND, band);

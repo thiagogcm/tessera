@@ -9,11 +9,11 @@ import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 /// Use [Scope] for a reusable component that needs its own id namespace or scoped CSS, and
 /// `DocumentComponent` for content that needs document assembly.
 @FunctionalInterface
-public interface Component extends IntoElement {
+public interface Component extends Content {
 
   /// Builds the component's content. Expansion calls this for each place the component appears, so
   /// the result may be another component. Don't keep `context` after the call returns.
-  IntoElement expand(ViewContext context);
+  Content expand(ViewContext context);
 
   @Override
   default Element intoElement() {

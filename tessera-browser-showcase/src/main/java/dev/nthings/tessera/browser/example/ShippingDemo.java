@@ -2,11 +2,11 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Select;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
@@ -23,7 +23,7 @@ final class ShippingDemo {
     return BrowserRoot.mount(host, new ShippingDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var country = Select.of("country").initialValue("br");
     if (loaded) {
       country.option("ca", "Canada").option("br", "Brazil").option("pt", "Portugal");

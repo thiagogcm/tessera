@@ -75,9 +75,9 @@ public record Example(String example, String words, String guidance) {
                   + " on the block to start with wrapping enabled."),
           new Example(
               "Capture",
-              "host capture snapshot wrapping",
-              "Configure the host and bind refs before wrapping. A wrapper keeps the current child"
-                  + " list and shares the child objects."),
+              "host capture snapshot copy wrapping",
+              "Use copy() for a version that later edits to the host leave alone. A copy keeps the"
+                  + " current child list and shares the child objects."),
           new Example(
               "Images",
               "images image generate resize responsive srcset candidates variants picture resolutions raster photo jpeg png",
@@ -128,9 +128,8 @@ public record Example(String example, String words, String guidance) {
                   + " tessera examples show workers. See WorkerDemo for a live sampler."),
           new Example(
               "Outline",
-              "outline toc contents collapsible headings parent placement intoelement",
-              "Wrap the nearest host with DocumentElement.of. Sections register their links during"
-                  + " layout."),
+              "outline toc contents collapsible headings parent placement content",
+              "Place the outline in any element. Sections register their links during layout."),
           new Example(
               "Menu",
               "menu drawer modal dialog native command button.onclick",

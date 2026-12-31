@@ -7,8 +7,6 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
@@ -16,8 +14,8 @@ import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.SeriesOverview;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
@@ -56,7 +54,7 @@ final class ServiceDemo {
     return BrowserRoot.mount(host, new ServiceDemo()::render);
   }
 
-  static IntoElement fallback() {
+  static Content fallback() {
     var demo = new ServiceDemo();
     var data = demo.view.visible().series();
     var latest = data.latest();
@@ -96,7 +94,7 @@ final class ServiceDemo {
     return prepared;
   }
 
-  private LiveContent render(LiveContext context) {
+  private Content render(LiveContext context) {
     var root = context.root();
     var time = overview.controls(root);
     var data = filters.visible();
@@ -104,85 +102,78 @@ final class ServiceDemo {
     var active = cursor.current(chart.readings);
     var position = cursor.position(chart.readings);
     var pinned = filters.pinned().filter(_ -> filters.sameFilters());
+    var bind = new Bindings(root);
+    var plots =
+        cursor
+            .link(
+                root,
+                chart.readings,
+                sample -> {
+                  var pair = sample.value();
+                  pair.current().or(pair::reference).ifPresent(filters::pin);
+                })
+            .tooltip((hint, sample) ->
+                hint.text(chart.hint(sample))
+                    .maxInlineSize(CssLength.min(dvw(85), rem(21)))
+                    .p(px(10))
+                    .rounded(px(8))
+                    .bg(INK)
+                    .textColor(BASE)
+                    .fontSize(rem(.875)));
+    Function<Sample<Aligned<Report>>, String> label = chart::reading;
+    var header =
+        title(view.following() ? "Live" : "Paused")
+            .child(bind.button(primary(view.following() ? "Pause" : "Follow live"), this::toggle));
     var tree =
         LiveElement.of(panel())
-            .child(
-                Live.compose(at -> {
-                  var bind = new Bindings(root, at);
-                  var plots =
-                      cursor
-                          .link(
-                              root,
-                              at,
-                              chart.readings,
-                              sample -> {
-                                var pair = sample.value();
-                                pair.current().or(pair::reference).ifPresent(filters::pin);
-                              })
-                          .tooltip((hint, sample) ->
-                              hint.text(chart.hint(sample))
-                                  .maxInlineSize(CssLength.min(dvw(85), rem(21)))
-                                  .p(px(10))
-                                  .rounded(px(8))
-                                  .bg(INK)
-                                  .textColor(BASE)
-                                  .fontSize(rem(.875)));
-                  Function<Sample<Aligned<Report>>, String> label = chart::reading;
-                  var header =
-                      title(view.following() ? "Live" : "Paused")
-                          .child(
-                              bind.button(
-                                  primary(view.following() ? "Pause" : "Follow live"),
-                                  this::toggle));
-                  return fragment(
-                      header,
-                      navigation(time, bind),
-                      range(time, bind),
-                      filters.controls(bind),
-                      chart.totals,
-                      chart.comparison,
-                      chart.timeline.key(),
-                      readout(chart, active),
-                      PlotFrame.stack(
-                              card(
-                                  chart.latency,
-                                  active,
-                                  pinned,
-                                  plots.plot(latency, chart.latency.plot(), label)),
-                              card(
-                                  chart.traffic,
-                                  active,
-                                  pinned,
-                                  plots.plot(requests, chart.traffic.plot(), label)))
-                          .rowGap(px(14)),
-                      chart.distribution.panel(
-                          active,
-                          position,
-                          pinned,
-                          plots.plot(density, chart.distribution.heat, chart::heatReading),
-                          (bucket, count) ->
-                              inspector.count(
-                                  bind,
-                                  position.orElseThrow().value().current().orElseThrow(),
-                                  bucket,
-                                  count),
-                          (bucket, bar) -> filters.band(bind, bucket, bar)),
-                      detail(chart, bind),
-                      small(
-                              "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
-                          .textColor(DIM),
-                      note(),
-                      checkouts.render(bind),
-                      bind.place(samples.render(root, chart)),
-                      bind.place(inspector.dialog(root, panel)));
-                }));
+            .children(
+                header,
+                navigation(time, bind),
+                range(time, bind),
+                filters.controls(bind),
+                chart.totals,
+                chart.comparison,
+                chart.timeline.key(),
+                readout(chart, active),
+                PlotFrame.stack(
+                        card(
+                            chart.latency,
+                            active,
+                            pinned,
+                            plots.plot(latency, chart.latency.plot(), label)),
+                        card(
+                            chart.traffic,
+                            active,
+                            pinned,
+                            plots.plot(requests, chart.traffic.plot(), label)))
+                    .rowGap(px(14)),
+                chart.distribution.panel(
+                    active,
+                    position,
+                    pinned,
+                    plots.plot(density, chart.distribution.heat, chart::heatReading),
+                    (bucket, count) ->
+                        inspector.count(
+                            bind,
+                            position.orElseThrow().value().current().orElseThrow(),
+                            bucket,
+                            count),
+                    (bucket, bar) -> filters.band(bind, bucket, bar)),
+                detail(chart, bind),
+                small(
+                        "Arrows pause live updates to inspect seconds. Tab keeps your place across charts. Enter pins a second. Escape clears the cursor. Click or tap to keep the counts at a second. Choose a count to inspect the requests.")
+                    .textColor(DIM),
+                note(),
+                checkouts.render(bind),
+                samples.render(root, chart),
+                inspector.dialog(root, panel));
     return tree.child(live.watch("feed", panel, Duration.ofSeconds(1), overview::dragging));
   }
 
-  private IntoElement range(TimeControls time, Bindings bind) {
+  private Content range(TimeControls time, Bindings bind) {
     return div(
-            div(bind.place(overview)).fontSize(px(11)).textColor(DIM),
-            div(bind.place(time.endpoints("Start", "End"))).accentColor(MINT).fontSize(px(14)),
+            div(overview).fontSize(px(11)).textColor(DIM),
+            div(time.endpoints("Start", "End")).accentColor(MINT).fontSize(px(14)),
             small(
                     "Overview of all checkouts · 60 seconds retained. Drag to select seconds or tap to center. Use + and − to zoom, arrows to pan, Home to reset and Escape to cancel.")
                 .textColor(DIM))
@@ -191,7 +182,7 @@ final class ServiceDemo {
         .minInlineSize(zero());
   }
 
-  private IntoElement detail(ServiceChart chart, Bindings bind) {
+  private Content detail(ServiceChart chart, Bindings bind) {
     var row = row();
     var pinned = filters.pinned();
     if (pinned.isPresent()) {
@@ -270,16 +261,15 @@ final class ServiceDemo {
           control(n + " s")
               .on(State.PRESSED, s -> s.bg(MINT).textColor(BASE).border(Border.hairline(MINT)));
       zoom.child(
-          bind.place(
-              time.preset(
-                  button,
-                  n,
-                  current ->
-                      filters
-                          .pinned()
-                          .map(Sample::time)
-                          .filter(current.domain()::contains)
-                          .orElse(current.window().timeAt(.5)))));
+          time.preset(
+              button,
+              n,
+              current ->
+                  filters
+                      .pinned()
+                      .map(Sample::time)
+                      .filter(current.domain()::contains)
+                      .orElse(current.window().timeAt(.5))));
     }
     var spike = ServiceTimeline.comparableSpike(view.viewport().domain());
     zoom.child(
@@ -297,7 +287,7 @@ final class ServiceDemo {
     var pan = row();
     for (int direction : new int[] {-1, 1}) {
       var button = control(direction < 0 ? "Earlier" : "Later");
-      pan.child(bind.place(time.panBuckets(button, direction * 5L)));
+      pan.child(time.panBuckets(button, direction * 5L));
     }
     return row().child(zoom).child(pan);
   }

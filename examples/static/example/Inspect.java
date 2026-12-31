@@ -8,7 +8,6 @@ import dev.nthings.tessera.compiler.Inspector;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentComponent;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.PageTree;
@@ -62,7 +61,7 @@ public class Inspect {
                   show();
                   """
                       .formatted(BrowserStyleReport.script())));
-          return Documents.fragment(document.bodyRoot(), Elements.output());
+          return Elements.fragment(document.bodyRoot(), Elements.output());
         };
     var html = compiler.compile(PageDocument.of(document.title(), preview)).html();
     var file = Path.of("target", "inspect-example.html");

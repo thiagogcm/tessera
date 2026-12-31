@@ -127,7 +127,7 @@ Grid construction validates topology immediately and throws `IllegalArgumentExce
 | `cornerHeader(...)` | Marks the intersection of row and column headers without associating it with data cells |
 | `data(...)` | Standard table data cell |
 
-Data cells, column headers, and row headers accept plain text or any portable `IntoElement`, including links, code spans, or nested tables. Section and corner headers accept plain text only. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
+Data cells, column headers, and row headers accept plain text or any `Content`, including links, code spans, or nested tables. Section and corner headers accept plain text only. When a column header contains rich elements and the table uses card mode, pass `columnHeader(plainTextLabel, content)` so card labels remain readable plain text.
 
 Control cell alignment with `cell.withAlign(TableGrid.Align)`:
 

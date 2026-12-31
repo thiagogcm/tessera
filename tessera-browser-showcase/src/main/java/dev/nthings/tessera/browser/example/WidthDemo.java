@@ -8,10 +8,10 @@ import dev.nthings.tessera.browser.Cancellable;
 import dev.nthings.tessera.browser.Effect;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveComponent;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.Events;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -31,7 +31,7 @@ final class WidthDemo implements LiveComponent {
   private int width = 50;
 
   @Override
-  public LiveContent expand(LiveContext context) {
+  public Content expand(LiveContext context) {
     var root = context.root();
     var services = root.services();
     var slider =

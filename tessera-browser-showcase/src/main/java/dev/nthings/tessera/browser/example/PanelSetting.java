@@ -2,8 +2,8 @@ package dev.nthings.tessera.browser.example;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserStorage;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
@@ -40,7 +40,7 @@ final class PanelSetting {
         };
   }
 
-  LiveContent editor(BrowserRoot root, BrowserStorage store, String scope) {
+  Content editor(BrowserRoot root, BrowserStorage store, String scope) {
     var field =
         LiveElement.of(Elements.input(InputType.TEXT))
             .bindValue(value)

@@ -16,8 +16,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Card;
-import dev.nthings.tessera.core.DocumentContent;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
@@ -29,7 +28,6 @@ import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TrackList;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
@@ -82,7 +80,7 @@ class FramePlacementTest {
   @ParameterizedTest
   @MethodSource("unplaced")
   @DisplayName("a child or text without a placement is reported")
-  void reportsMissingPlacement(IntoElement content, String tag) {
+  void reportsMissingPlacement(Content content, String tag) {
     var expected = tuple("frame-placement", tag);
     assertThat(Diagnostics.of(() -> page(main().child(content))))
         .extracting(Found::rule, Found::tag)
@@ -150,7 +148,7 @@ class FramePlacementTest {
   @ParameterizedTest
   @MethodSource("accepted")
   @DisplayName("placed children and children outside the grid are accepted")
-  void acceptsPlacedChildren(IntoElement content) {
+  void acceptsPlacedChildren(Content content) {
     page(main().child(content));
     render(main().child(content));
   }
@@ -158,23 +156,23 @@ class FramePlacementTest {
   @Test
   @DisplayName("late content is checked in the frame, deferred content where it moves")
   void documentContentIsCheckedWhereItLands() {
-    var late = DocumentElement.of(frame()).child(Documents.late(_ -> paragraph()));
-    var deferred = DocumentElement.of(frame()).child(Documents.deferred(paragraph()));
+    var late = frame().child(Documents.late(_ -> paragraph()));
+    var deferred = frame().child(Documents.deferred(paragraph()));
 
     assertThat(Diagnostics.rules(() -> page(late))).containsExactly("frame-placement");
     assertThat(page(deferred).select("body > p").text()).isEqualTo("Coastal light");
   }
 
   /// A document scope whose rules place paragraphs, holding `content`.
-  private record Placing(DocumentContent content) implements DocumentScope {
+  private record Placing(Content content) implements DocumentScope {
     @Override
     public void configureScope(ScopeStyle scope) {
       scope.select("p", FRAME.content());
     }
 
     @Override
-    public DocumentElement expand(DocumentContext context) {
-      return DocumentElement.of(div()).child(content);
+    public TagElement expand(DocumentContext context) {
+      return div().child(content);
     }
   }
 
@@ -183,15 +181,14 @@ class FramePlacementTest {
   void deferredFrameLeavesScopeStyles() {
     var unplaced = frame().child(paragraph());
 
-    page(DocumentElement.of(main()).child(new Placing(unplaced)));
+    page(main().child(new Placing(unplaced)));
     assertThat(
-            Diagnostics.rules(() ->
-                page(DocumentElement.of(main()).child(new Placing(Documents.deferred(unplaced))))))
+            Diagnostics.rules(() -> page(main().child(new Placing(Documents.deferred(unplaced))))))
         .containsExactly("frame-placement");
   }
 
   /// A frame that is the root of a scope with `styles`.
-  private record Styled(ScopeBlock styles, IntoElement content) implements Scope {
+  private record Styled(ScopeBlock styles, Content content) implements Scope {
     @Override
     public void configureScope(ScopeStyle scope) {
       styles.configure(scope);

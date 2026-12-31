@@ -13,16 +13,15 @@ import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
 import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Border;
@@ -48,7 +47,7 @@ final class BuildDemo {
   private final TimeBrush brush =
       TimeBrush.svg(plot, (services, row) -> services.element(row.value().detail()).goToFragment());
 
-  static IntoElement fallback() {
+  static Content fallback() {
     var chart = new BuildChart();
     var panel =
         chart
@@ -69,7 +68,7 @@ final class BuildDemo {
     return BrowserRoot.mount(host, new BuildDemo()::view);
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     var marks = new LinkedMarks<>(root, selection);
     var selected = selection.selected();
@@ -82,18 +81,14 @@ final class BuildDemo {
         || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
     }
+    BiFunction<String, TagElement, Content> bind = (key, link) -> marks.bind(link, key);
     return LiveElement.of(chart.panel().id(panel))
-        .child(
-            Live.compose(at -> {
-              BiFunction<String, TagElement, IntoElement> bind =
-                  (key, link) -> at.place(marks.bind(link, key));
-              return Elements.fragment(
-                  chart.graph(selected, active, bind),
-                  inspector,
-                  at.place(controls(root)),
-                  at.place(overview(root)),
-                  chart.rows(navigation.viewport().window(), selected, active, critical, bind));
-            }))
+        .children(
+            chart.graph(selected, active, bind),
+            inspector,
+            controls(root),
+            overview(root),
+            chart.rows(navigation.viewport().window(), selected, active, critical, bind))
         .child(
             Live.effect(
                 "navigation",
@@ -103,7 +98,7 @@ final class BuildDemo {
                 }));
   }
 
-  private LiveContent overview(BrowserRoot root) {
+  private Content overview(BrowserRoot root) {
     var window = navigation.viewport().window();
     var svg =
         plot.svg("Build overview")
@@ -128,7 +123,7 @@ final class BuildDemo {
         .child(brush.overlay().bg(PAPER).opacity(.32));
   }
 
-  private LiveContent controls(BrowserRoot root) {
+  private Content controls(BrowserRoot root) {
     var pinned = run.row(selection.selected());
     var range = new TimeControls(root, navigation, n -> n + " s");
     return LiveElement.of(div().grid().gap(px(10)))

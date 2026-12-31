@@ -1,9 +1,8 @@
 package dev.nthings.tessera.document.components;
 
-import dev.nthings.tessera.core.DocumentContent;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssLength;
@@ -11,7 +10,6 @@ import dev.nthings.tessera.css.Tokens;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.foundation.FluentBuilder;
-import dev.nthings.tessera.internal.document.DocumentTree;
 import org.jspecify.annotations.Nullable;
 
 /// One footnote definition: its body, an optional identity, and an optional preview. Place
@@ -19,8 +17,8 @@ import org.jspecify.annotations.Nullable;
 /// later occurrences reuse it and add their own backlink. The body is expanded once, in the
 /// [Footnotes] list. A plain-text note previews that text, because the preview is new text and not
 /// a second copy of an element. A markup body is not copied into the preview; supply
-/// [#preview(String)] or [#preview(IntoElement)] when a hover preview is wanted. A preview element
-/// is placed at every reference, so keep element ids out of a preview that is reused.
+/// [#preview(String)] or [#preview(Content)] when a hover preview is wanted. A preview element is
+/// placed at every reference, so keep element ids out of a preview that is reused.
 ///
 /// Set [#id(String)] before the note is referenced. It names the endnote in the footnotes scope
 /// (`fn-<id>`). Without it, the number is used. Reusing an id for two definitions reports
@@ -28,11 +26,11 @@ import org.jspecify.annotations.Nullable;
 /// contribution, not a portable component.
 public final class Footnote implements FluentBuilder<Footnote> {
 
-  private final DocumentContent body;
+  private final Content body;
   private @Nullable String id;
   private @Nullable Element preview;
 
-  private Footnote(DocumentContent body) {
+  private Footnote(Content body) {
     this.body = body;
   }
 
@@ -42,9 +40,9 @@ public final class Footnote implements FluentBuilder<Footnote> {
   }
 
   /// A note whose body is `body`. The body is placed only in the endnote. There is no preview until
-  /// [#preview(String)] or [#preview(IntoElement)].
-  public static Footnote of(DocumentContent body) {
-    return new Footnote(DocumentTree.of(body));
+  /// [#preview(String)] or [#preview(Content)].
+  public static Footnote of(Content body) {
+    return new Footnote(body.intoElement());
   }
 
   @Override
@@ -66,15 +64,15 @@ public final class Footnote implements FluentBuilder<Footnote> {
 
   /// Shows `preview` in each reference's hover preview. The note body is not used as the preview.
   /// The same preview element is placed at every reference.
-  public Footnote preview(IntoElement preview) {
+  public Footnote preview(Content preview) {
     this.preview = preview.intoElement();
     return this;
   }
 
   /// A reference to this note. Each call is a separate occurrence with its own marker and backlink.
   /// Numbering and the endnote list are document assembly, so the reference is document content:
-  /// place it in a [dev.nthings.tessera.document.DocumentElement], such as a paragraph.
-  public DocumentContent reference() {
+  /// place it in the text of a page, such as a paragraph.
+  public Content reference() {
     return new FootnoteReference(this);
   }
 
@@ -82,7 +80,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
     return id;
   }
 
-  DocumentContent body() {
+  Content body() {
     return body;
   }
 
@@ -95,7 +93,7 @@ public final class Footnote implements FluentBuilder<Footnote> {
   private record FootnoteReference(Footnote note) implements DocumentComponent {
 
     @Override
-    public DocumentContent expand(DocumentContext context) {
+    public Content expand(DocumentContext context) {
       var entry = Footnotes.reference(context, note);
       var label = "[" + entry.number() + "]";
       var link =

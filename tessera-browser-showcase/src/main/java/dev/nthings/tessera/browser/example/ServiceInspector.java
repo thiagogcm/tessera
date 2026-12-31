@@ -6,8 +6,6 @@ import static dev.nthings.tessera.core.Elements.*;
 import static dev.nthings.tessera.css.CssLength.*;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveDialog;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
@@ -16,8 +14,8 @@ import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.components.Modal;
 import dev.nthings.tessera.core.AriaPopup;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
-import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.GridTrack;
@@ -67,7 +65,7 @@ final class ServiceInspector {
   }
 
   /// The `count` of requests in `bucket`, as a button that opens them unless there are none.
-  IntoElement count(Bindings bind, Sample<Report> report, Bucket bucket, TagElement count) {
+  Content count(Bindings bind, Sample<Report> report, Bucket bucket, TagElement count) {
     if (bucket.count() == 0) {
       return count;
     }
@@ -84,12 +82,12 @@ final class ServiceInspector {
   }
 
   /// The ID of a `checkout` in `report`, as a button that opens it.
-  IntoElement checkout(Bindings bind, Sample<Report> report, Checkout checkout) {
+  Content checkout(Bindings bind, Sample<Report> report, Checkout checkout) {
     var button = linkButton(text(checkout.id())).ariaLabel("Open checkout " + checkout.id());
     return trigger(bind, button, new Inspection(report, null, checkout.id()));
   }
 
-  private IntoElement trigger(Bindings bind, TagElement button, Inspection target) {
+  private Content trigger(Bindings bind, TagElement button, Inspection target) {
     return bind.button(
         button.ariaHasPopup(AriaPopup.DIALOG),
         () -> {
@@ -98,19 +96,16 @@ final class ServiceInspector {
         });
   }
 
-  LiveContent dialog(BrowserRoot root, ElementRef fallback) {
+  Content dialog(BrowserRoot root, ElementRef fallback) {
     var current = inspection;
-    return Live.compose(at -> {
-      var modal = Modal.of("Checkout details").scopeId("checkout-detail");
-      if (current != null) {
-        modal.body(content(new Bindings(root, at), current));
-      }
-      return at.place(
-          LiveDialog.of(modal)
-              .bindOpen(current != null)
-              .onDismiss(() -> inspection = null)
-              .focusFallback(fallback));
-    });
+    var modal = Modal.of("Checkout details").scopeId("checkout-detail");
+    if (current != null) {
+      modal.body(content(new Bindings(root), current));
+    }
+    return LiveDialog.of(modal)
+        .bindOpen(current != null)
+        .onDismiss(() -> inspection = null)
+        .focusFallback(fallback);
   }
 
   private TagElement content(Bindings bind, Inspection current) {
@@ -135,7 +130,6 @@ final class ServiceInspector {
       body.child(
           field(
               "Band in this second",
-              bind,
               LiveElement.of(menu(bands))
                   .bindValue(band == null ? "" : ServiceDistribution.key(band))
                   .onValueChange(value ->
@@ -159,7 +153,6 @@ final class ServiceInspector {
       body.child(
           field(
               "Checkout, slowest first",
-              bind,
               LiveElement.of(menu(requests))
                   .bindValue(checkout.id())
                   .onValueChange(value -> inspection = new Inspection(sample, band, value))));
@@ -209,12 +202,12 @@ final class ServiceInspector {
     return select.inlineSize(pct(100)).minInlineSize(zero()).p(px(8)).fontInherit();
   }
 
-  private static TagElement field(String name, Bindings bind, LiveElement select) {
-    return label(name).child(bind.place(select)).grid().gap(px(4)).minInlineSize(zero());
+  private static TagElement field(String name, LiveElement select) {
+    return label(name).child(select).grid().gap(px(4)).minInlineSize(zero());
   }
 
   /// Applies `run` to the monitor and closes the dialog.
-  private IntoElement action(Bindings bind, String title, Runnable run) {
+  private Content action(Bindings bind, String title, Runnable run) {
     return bind.button(
         control(title),
         () -> {

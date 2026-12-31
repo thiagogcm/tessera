@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.p;
 
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.BrowserServices;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Badge;
@@ -13,6 +12,7 @@ import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.Field;
 import dev.nthings.tessera.components.Forms;
 import dev.nthings.tessera.components.Variant;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -41,12 +41,11 @@ final class HomeDemo {
     return BrowserRoot.mount(
         host,
         _ ->
-            LiveContent.of(
-                Field.of("Notes", Forms.input("notes", InputType.TEXT))
-                    .hint("An independent mounted root")));
+            Field.of("Notes", Forms.input("notes", InputType.TEXT))
+                .hint("An independent mounted root"));
   }
 
-  private LiveContent view(LiveContext context) {
+  private Content view(LiveContext context) {
     var root = context.root();
     return LiveElement.of(
             Elements.main()

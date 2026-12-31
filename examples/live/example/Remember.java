@@ -63,6 +63,6 @@ public class Remember {
   public static void main(String[] args) {
     var app = new Remember();
     app.restore(new BrowserStorage.Present(""));
-    app.view(() -> {}, () -> {}).intoLiveTree();
+    app.view(() -> {}, () -> {}).intoElement();
   }
 }

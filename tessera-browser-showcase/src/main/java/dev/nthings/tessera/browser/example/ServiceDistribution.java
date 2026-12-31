@@ -11,7 +11,7 @@ import static dev.nthings.tessera.css.CssLength.*;
 import dev.nthings.tessera.browser.example.ServiceFeed.Checkout;
 import dev.nthings.tessera.browser.example.ServiceFeed.Report;
 import dev.nthings.tessera.components.Icon;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Container;
@@ -135,9 +135,9 @@ final class ServiceDistribution {
       Optional<? extends Sample<?>> active,
       Optional<? extends Sample<?>> position,
       Optional<Sample<Report>> pinned,
-      Function<TagElement, IntoElement> bind,
-      BiFunction<Bucket, TagElement, IntoElement> inspect,
-      BiFunction<Bucket, TagElement, IntoElement> bar) {
+      Function<TagElement, Content> bind,
+      BiFunction<Bucket, TagElement, Content> inspect,
+      BiFunction<Bucket, TagElement, Content> bar) {
     var narrow = CARD.below(rem(32));
     var card =
         box(div(heading))
@@ -185,7 +185,7 @@ final class ServiceDistribution {
       String title,
       List<Bucket> buckets,
       boolean range,
-      BiFunction<Bucket, TagElement, IntoElement> render) {
+      BiFunction<Bucket, TagElement, Content> render) {
     var list =
         dl().m(zero())
             .grid()

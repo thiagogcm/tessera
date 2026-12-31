@@ -1,9 +1,8 @@
 package dev.nthings.tessera.support;
 
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.internal.css.StyleSheet;
-import dev.nthings.tessera.internal.engine.Placement;
 import dev.nthings.tessera.internal.live.ViewRenderer;
 import dev.nthings.tessera.internal.live.ViewSnapshot;
 import java.util.List;
@@ -13,18 +12,18 @@ public final class Snapshots {
   private Snapshots() {}
 
   /// Renders portable `content` as a mounted view with page-level ids.
-  public static ViewSnapshot<Void> render(IntoElement content) {
+  public static ViewSnapshot<Void> render(Content content) {
     return render(content, "");
   }
 
-  public static ViewSnapshot<Void> render(IntoElement content, String scope) {
+  public static ViewSnapshot<Void> render(Content content, String scope) {
     return render(content, scope, new StyleSheet());
   }
 
   /// Renders `content` like a root turn after one that rendered `previous`.
-  public static ViewSnapshot<Void> render(IntoElement content, String scope, StyleSheet previous) {
-    var node = new Placement.Portable<ViewContext, Void>(content.intoElement());
-    return ViewRenderer.render(_ -> node, scope, previous, base -> base, (_, _, _, _, _) -> {});
+  public static ViewSnapshot<Void> render(Content content, String scope, StyleSheet previous) {
+    return ViewRenderer.<ViewContext, Void>render(
+        _ -> content, scope, previous, base -> base, _ -> null, (_, _, _, _, _) -> {});
   }
 
   /// The text of each embedded style rule of `snapshot`, in order.

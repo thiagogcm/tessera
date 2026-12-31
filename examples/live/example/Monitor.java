@@ -5,15 +5,13 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.SeriesOverview;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.visualization.Distribution;
 import dev.nthings.tessera.visualization.Bands;
@@ -44,8 +42,8 @@ public class Monitor {
   private final SeriesView<Distribution> view;
   private final SeriesOverview<Distribution> overview;
   private SeriesChart<Distribution> detail;
-  private IntoElement distribution;
-  private LiveContent rows;
+  private Content distribution;
+  private Content rows;
   private Optional<Sample<Distribution>> pinned = Optional.empty();
   private final TimeCursor cursor;
   private final ElementRef surface = ElementRef.scoped("latency");
@@ -82,7 +80,7 @@ public class Monitor {
     return new TimeHeatmap(data, WIDTH, 112, Bands.splitAt(100, 200, 500));
   }
 
-  private static IntoElement distribution(TimeHeatmap heat) {
+  private static Content distribution(TimeHeatmap heat) {
     var p95 = heat.total().percentile(95);
     if (p95.isEmpty()) return div("Waiting for requests");
     var frame = heat.frame(heat.window().ticks(2, n -> n + " s"), heat.ticks());
@@ -102,22 +100,20 @@ public class Monitor {
   }
 
   // Prepare the table once per snapshot. Its cursor updates the focused row without rebuilding it.
-  private LiveContent rows(BrowserRoot root, TimeSeries<Distribution> data) {
-    return Live.compose(at -> {
-      var buttons = cursor.rows(root);
-      var samples = Elements.tbody();
-      for (var report : data.samples().reversed()) {
-        var time = report.time();
-        var open = button(time + " s").ariaLabel("Pin " + describe(report));
-        samples.child(Elements.tr(
-            Elements.th(at.place(buttons.button(time, open, () -> pin(report)))).attr("scope", "row"),
-            Elements.td(P95.reading(report.value()))).key(Long.toString(time)));
-      }
-      return Elements.table(Elements.caption("p95 by second, newest first"), samples);
-    });
+  private Content rows(BrowserRoot root, TimeSeries<Distribution> data) {
+    var buttons = cursor.rows(root);
+    var samples = Elements.tbody();
+    for (var report : data.samples().reversed()) {
+      var time = report.time();
+      var open = button(time + " s").ariaLabel("Pin " + describe(report));
+      samples.child(Elements.tr(
+          Elements.th(buttons.button(time, open, () -> pin(report))).attr("scope", "row"),
+          Elements.td(P95.reading(report.value()))).key(Long.toString(time)));
+    }
+    return Elements.table(Elements.caption("p95 by second, newest first"), samples);
   }
 
-  private LiveContent render(BrowserRoot root) {
+  private Content render(BrowserRoot root) {
     var data = view.visible().series();
     if (detail == null || detail.plot().series() != data) {
       detail = chart(view.visible(), "95th percentile per second", 140);
@@ -134,10 +130,10 @@ public class Monitor {
         .child(range.panBuckets(button("Earlier"), -5))
         .child(range.panBuckets(button("Later"), 5))
         .child(chart.legend(active))
-        .child(Live.compose(at -> chart.layout(active,
-            cursor.link(root, at, data, this::pin)
+        .child(chart.layout(active,
+            cursor.link(root, data, this::pin)
                 .tooltip((hint, report) -> hint.text(describe(report)).p(px(6)))
-                .plot(surface, chart.plot(), Monitor::describe))))
+                .plot(surface, chart.plot(), Monitor::describe)))
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
         .child(distribution)
         .child(div(pinned.map(Monitor::describe).orElse("No pin")))

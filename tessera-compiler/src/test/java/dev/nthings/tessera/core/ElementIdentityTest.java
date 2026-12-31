@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ElementIdentityTest {
 
   /// Wraps content in a nested id scope.
-  record Panel(String id, IntoElement content) implements Scope {
+  record Panel(String id, Content content) implements Scope {
 
     @Override
     public String scopeId() {
@@ -168,7 +168,7 @@ class ElementIdentityTest {
   @ParameterizedTest
   @MethodSource("ambiguousTargets")
   @DisplayName("an ambiguous command target reports only its binding error")
-  void reportsAmbiguousTargets(IntoElement body, String rule, String domId) {
+  void reportsAmbiguousTargets(Content body, String rule, String domId) {
     assertThat(Diagnostics.of(() -> render(body)))
         .singleElement()
         .satisfies(found -> {

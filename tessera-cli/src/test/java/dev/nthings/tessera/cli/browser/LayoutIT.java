@@ -65,7 +65,7 @@ class LayoutIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     assertThat(reply.exit()).as(reply.text()).isZero();
     assertThat(reply.next())
         .anySatisfy(command ->
@@ -121,7 +121,7 @@ class LayoutIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())
@@ -179,7 +179,7 @@ class LayoutIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
         JsonParser.parseString(reply.json())

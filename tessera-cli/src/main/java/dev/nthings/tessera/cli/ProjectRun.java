@@ -80,7 +80,7 @@ record ProjectRun(
                 .filter(k -> k.equals("site") || k.endsWith(".site"))
                 .sorted()
                 .map(k -> k.equals("site") ? "" : k.substring(0, k.length() - 5))
-                .map(name -> new Project(root, name).command("routes"))
+                .map(name -> new Project(root, name, false).command("routes"))
                 .toList());
       }
       var site = config.getProperty(prefix + "site", "").strip();
@@ -117,7 +117,8 @@ record ProjectRun(
             List.of());
       }
       return command.execute(
-          new ProjectRun(new Project(root, target), folder, site, profile, javac, resolve, reuse));
+          new ProjectRun(
+              new Project(root, target, !javac), folder, site, profile, javac, resolve, reuse));
     } catch (IOException failure) {
       return Reply.fail(4, "project.io", failure.toString(), List.of(Reply.command("doctor")));
     }

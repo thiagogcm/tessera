@@ -57,7 +57,8 @@ class KeyboardIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "web")));
+            BrowserInspection.Input.project(
+                new Project(Path.of("").toAbsolutePath(), "web", true)));
     assertThat(reply.error().code()).isEqualTo("keyboard.navigation");
     assertThat(reply.error().next())
         .singleElement()
@@ -107,7 +108,7 @@ class KeyboardIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     var step = viewport(reply).getAsJsonArray("steps").get(1).getAsJsonObject();
     assertThat(step.get("url").getAsString()).isEqualTo("/#details");
     assertThat(name(step)).isEqualTo("Order details");
@@ -151,7 +152,7 @@ class KeyboardIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     var steps = viewport(reply).getAsJsonArray("steps");
     assertThat(steps.get(0).getAsJsonObject().get("focus").isJsonNull()).isTrue();
     assertThat(name(steps.get(1).getAsJsonObject())).isEqualTo("View checkout");
@@ -195,7 +196,7 @@ class KeyboardIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())

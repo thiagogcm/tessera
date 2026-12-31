@@ -4,8 +4,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/// A trusted project root and the site selected in its `tessera.properties`.
-public record Project(Path root, String target) {
+/// A trusted project root and the site selected in its `tessera.properties`. A project is reusable
+/// when its commands accept `--reuse`, because its build leaves the classes in place.
+public record Project(Path root, String target, boolean reusable) {
   /// A complete command line for the same project and site.
   public List<String> command(String... arguments) {
     var argv = new ArrayList<>(Reply.command(arguments));

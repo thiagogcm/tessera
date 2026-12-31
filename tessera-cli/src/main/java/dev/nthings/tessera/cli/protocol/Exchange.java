@@ -13,7 +13,12 @@ public record Exchange(Path folder) {
   public record Question(String site, Project project, Request request) {}
 
   private record Message(
-      String site, String root, String target, String type, JsonElement request) {}
+      String site,
+      String root,
+      String target,
+      boolean reusable,
+      String type,
+      JsonElement request) {}
 
   public void ask(Question question) throws IOException {
     var project = question.project();
@@ -23,6 +28,7 @@ public record Exchange(Path folder) {
             question.site(),
             project.root().toString(),
             project.target(),
+            project.reusable(),
             request.getClass().getName(),
             Packaged.JSON.toJsonTree(request));
     Files.writeString(questionFile(), Packaged.JSON.toJson(message));
@@ -33,7 +39,7 @@ public record Exchange(Path folder) {
     var type = Class.forName(message.type()).asSubclass(Request.class);
     return new Question(
         message.site(),
-        new Project(Path.of(message.root()), message.target()),
+        new Project(Path.of(message.root()), message.target(), message.reusable()),
         Packaged.JSON.fromJson(message.request(), type));
   }
 

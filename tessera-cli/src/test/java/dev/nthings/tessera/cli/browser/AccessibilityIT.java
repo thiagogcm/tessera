@@ -59,7 +59,7 @@ class AccessibilityIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
         JsonParser.parseString(reply.json())

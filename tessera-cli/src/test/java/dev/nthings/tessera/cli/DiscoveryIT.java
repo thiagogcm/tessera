@@ -98,9 +98,17 @@ class DiscoveryIT {
     Files.writeString(source, "class Site {");
     assertThat(run(4, "build").getAsJsonObject("error").get("code").getAsString())
         .isEqualTo("project.build");
-    assertThat(Publications.load(new Project(directory, ""), id, "").site().page("/").html())
+    assertThat(Publications.load(new Project(directory, "", true), id, "").site().page("/").html())
         .contains("Billing");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
+  }
+
+  @Test
+  void followsAnInspectionOfAProjectWithoutMaven() throws Exception {
+    sources();
+    var inspected = run(0, "inspect", "/", "--accessibility");
+    var layout = follow(inspected.getAsJsonArray("next").get(0).getAsJsonArray());
+    assertThat(layout.getAsJsonObject("data").get("viewports").toString()).contains("\"body\"");
   }
 
   public static final class Background implements SiteProject {
@@ -745,7 +753,7 @@ class DiscoveryIT {
     suggestion.add("--reuse");
     var build = follow(suggestion).getAsJsonObject("data");
     var id = build.getAsJsonObject("snapshot").get("id").getAsString();
-    var replay = Publications.load(new Project(directory, ""), id, "");
+    var replay = Publications.load(new Project(directory, "", true), id, "");
     var copy = target.resolve("copy");
     SiteWriter.writeToDirectory(replay.site(), copy);
     var edition = Files.readString(target.resolve("site/edition.txt"));
@@ -838,7 +846,7 @@ class DiscoveryIT {
         assertThat(busy.get("code").getAsString()).isEqualTo("project.busy");
         Files.writeString(headline, "Weekend");
         assertThat(
-                Publications.load(new Project(directory, ""), id, "")
+                Publications.load(new Project(directory, "", true), id, "")
                     .site()
                     .pages()
                     .firstEntry()

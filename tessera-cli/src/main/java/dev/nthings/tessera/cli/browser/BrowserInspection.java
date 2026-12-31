@@ -338,10 +338,10 @@ public final class BrowserInspection {
     var command =
         new ArrayList<>(List.of("inspect", request.route(), "--engine", request.engine()));
     var snapshot = target.snapshot();
-    if (snapshot == null) {
-      command.add("--reuse");
-    } else {
+    if (snapshot != null) {
       command.addAll(List.of("--snapshot", snapshot.id()));
+    } else if (target.project().reusable()) {
+      command.add("--reuse");
     }
     for (int width : widths) {
       command.addAll(List.of("--width", Integer.toString(width)));

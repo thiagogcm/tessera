@@ -72,7 +72,7 @@ class SourceInspectionIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "", true)));
     var result = report(reply);
     var urls =
         JsonParser.parseString(reply.json())
@@ -135,7 +135,8 @@ class SourceInspectionIT {
                     "/",
                     snapshot.site(),
                     snapshot.styles(),
-                    BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), ""))))
+                    BrowserInspection.Input.project(
+                        new Project(Path.of("").toAbsolutePath(), "", true))))
             .getAsJsonArray("boxes");
     assertThat(boxes.asList())
         .hasSize(2)

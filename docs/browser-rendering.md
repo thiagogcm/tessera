@@ -4,9 +4,9 @@ Build the experimental `tessera-browser` module from source with the opt-in `was
 
 A browser root renders `LiveContent`: portable `IntoElement` content plus live handlers, form bindings, widget adapters, and effects. Placement types enforce separation at compile time: live content cannot enter portable or static document trees, and document-only content (raw HTML, deferred or late nodes, document components) cannot enter a browser root.
 
-Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement`, `Events` and
-`BrowserServices` from `dev.nthings.tessera.browser`. This package also contains the typed
-events and live widget adapters. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
+Import live authoring types such as `BrowserEntry`, `BrowserRoot`, `LiveElement` and
+`BrowserServices` from `dev.nthings.tessera.browser`, which also contains the live widget adapters.
+Import `Events`, `EventOption` and the typed events from `dev.nthings.tessera.browser.event`. Import the time cursor, brushes, rolling displays and facet menus from `dev.nthings.tessera.browser.visualization`. Modular Java applications require `dev.nthings.tessera.browser`, which exports `dev.nthings.tessera` transitively.
 
 ## Preview and inspect the Web Image showcase
 
@@ -41,7 +41,7 @@ keeps all seven task details and their links available without starting Java.
 On the interactive page, follow a task in the graph and another in the timing list.
 Back restores the preceding selection and returns focus to the link that opened the next task.
 
-Use `services.restoreFragmentFocus(region)` in a keyed effect on a stable container of
+Use `services.element(region).restoreFragmentFocus()` in a keyed effect on a stable container of
 ordinary fragment links. On browsers with the Navigation API the effect remembers the
 origin per history entry. Native fragment scrolling, URLs, Back and Forward stay under
 browser control. The effect leaves focus alone if the link was removed or its destination
@@ -59,8 +59,8 @@ boundaries. Child spans overlap their parents, so durations do not add up to the
 Start with `tessera api waterfall` for a portable build-task example. In the
 [checkout example](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/Checkout.java),
 `Interval.key()` identifies a row across sorts while a scoped `ElementRef` links to its details.
-[WaterfallDemo](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/WaterfallDemo.java)
-reads `fragmentTarget(ref)` after the first commit and on native fragment changes, including Back.
+[DetailLinks](../tessera-browser-showcase/src/main/java/dev/nthings/tessera/browser/example/DetailLinks.java)
+reads `services.element(ref).fragmentTarget()` after the first commit and on native fragment changes, including Back.
 [TimeBrush](../tessera-browser/src/main/java/dev/nthings/tessera/browser/visualization/TimeBrush.java)
 keeps pointer movement out of the render loop. It maps the release through the full request
 window. Only the detail rows use the zoomed window. The two native sliders reach the same
@@ -179,7 +179,7 @@ a render even if the change throws. After the root closes the action does nothin
 | User edit of a control with `bindValue`, `bindChecked` or `bindSelectedValues` | Automatically. Accept the edit in the bound state or the render restores the old value. |
 | `services.timeout` or `interval` | After the callback. |
 | `services.frame` | After the batch of frame callbacks, before that frame paints. |
-| `services.pollVisible` | Only when the poll returns `true`. |
+| `services.element(ref).pollVisible` | Only when the poll returns `true`. |
 | `submit` on a `services.previewFrame()` slot | No render. Keep one slot per gesture. Only its latest pending task runs in a frame. |
 | `services.afterRender` | Scheduling requests a render. The callback runs after the DOM commit and requests no further render. |
 
@@ -201,21 +201,22 @@ lets the browser own the slider during the drag. Copy event data while the handl
 The queued task uses the sample, never the event.
 
 ```java
-// Keep frame = services.previewFrame() across renders.
+// Keep preview = Effect.resource(BrowserServices::previewFrame) across renders and place it
+// with Live.effect("preview", preview).
 slider.onValueChange(value -> {
   var sample = Integer.parseInt(value);
-  frame.submit(() -> services.previewNumber(bar, WIDTH, sample));
+  preview.get().submit(() -> services.element(bar).previewNumber(WIDTH, sample));
 }).on(Events.CHANGE, event -> {
-  frame.cancel();
+  preview.get().cancel();
   width = Integer.parseInt(event.control().value());
-  services.afterRender(() -> services.clearPreview(bar, WIDTH));
+  services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
 });
 ```
 
 The bar reads `CssNumber.property(WIDTH)` with a stylesheet default of `CssNumber.of(width)`.
 Clearing the preview after the commit reveals the new default. For a custom drag, cancel the
 slot and clear its override on cancellation too. If a render can replace the target, use
-`services.hold(bar)` at the start. Its optional held element keeps `previewNumber`,
+`services.element(bar).hold()` at the start. Its optional held element keeps `previewNumber`,
 `clearPreview` and `releasePointer` on the original node.
 
 ## Mount details
@@ -248,10 +249,13 @@ LiveElement.of(Elements.div())
 ```
 
 - Handlers execute synchronously within native browser dispatch and user activation, so `preventDefault()`, `stopPropagation()`, and gesture-gated operations such as `showModal()` work immediately.
-- Each `Events` key determines which event type the handler receives. The sealed `BrowserEvent`
-  hierarchy includes mouse, pointer, wheel, keyboard, control and motion events. Use
-  `Events.custom(name)` for a `BasicEvent`. An exhaustive switch over `BrowserEvent` must
-  now handle `MotionEvent` or both `AnimationEvent` and `TransitionEvent`.
+- Each `Events` key determines which event type the handler receives. `BrowserEvent` has mouse,
+  pointer, wheel, keyboard, control and motion subtypes. Other events, including those of
+  `Events.custom(name)`, arrive as a plain `BrowserEvent`. Compare `type()` when several event types
+  share a handler. A type pattern matches every native event, because one object implements the
+  whole hierarchy.
+- The event types are interfaces without a DOM dependency. Implement one to call a handler from a
+  unit test.
 - `Events.POINTERDOWN` supplies pointer ID, type, contact size, tilt, pressure and pressed buttons. Match updates by ID and handle `POINTERCANCEL` and `LOSTPOINTERCAPTURE`. Mouse and wheel events share coordinates and modifiers. Wheel deltas use `PIXEL`, `LINE` or `PAGE` units. Preserve browser zoom on Ctrl+wheel.
 
 - `KeyboardEvent.composing()` is `true` for keys that belong to an input method composition, such as the Enter that confirms a candidate. Skip shortcuts while it is `true`.
@@ -259,13 +263,13 @@ LiveElement.of(Elements.div())
 - A `ONCE` listener remains spent across subsequent renders until a render omits it and a later render attaches it again.
 
 For horizontal brushing, give the host `touchAction(TouchAction.PAN_Y_PINCH_ZOOM)`. Call
-`services.capturePointer(plot, event.pointerId())` during pointer down and use
-`services.svgPoint(plot, event.clientX(), event.clientY())` on each sample. Skip samples without
+`services.element(plot).capturePointer(event.pointerId())` during pointer down and use
+`services.element(plot).svgPoint(event.clientX(), event.clientY())` on each sample. Skip samples without
 an invertible matrix. Match the pointer ID before committing on release. Discard incomplete gestures
 on cancellation or lost capture. Use `releasePointer` for an early exit such as Escape.
 
-Use `services.bounds(plot)` to position a separate HTML inspector in viewport coordinates.
-Register `services.observeSize(plot, this::resize)` in an effect with the same lifetime as the
+Use `services.element(plot).bounds()` to position a separate HTML inspector in viewport coordinates.
+Register `services.element(plot).observeSize(this::resize)` in an effect with the same lifetime as the
 observed node. Recompute placement on scroll and zoom too.
 
 ## Bind form values
@@ -365,14 +369,15 @@ Use `controls.bind` for specialized live components. Only one callback runs. In 
 
 ## Adapt portable widgets
 
-Browser roots do not load static component ES modules. Wrap built-in portable widgets with live adapters to run their interactive behavior in Java while sharing identical markup and CSS. Elements configured with `tooltip(...)` need no adapter:
+Browser roots do not load static component ES modules. Place `CopyButton`, `ColorSchemeToggle`, `ColorSchemeSelect` and elements with `tooltip(...)` as they are: the root runs their behavior. Wrap other interactive widgets with live adapters, which share the same markup and CSS:
 
 | Adapter | Behavior and state ownership |
 | --- | --- |
 | `LiveTabs.of(tabs)` | Browser owns selection by default; if the selected tab disappears, selection moves to the next enabled tab, then previous, or none. Use `bindSelection(Optional<String>)` and `onSelectionRequest` for application ownership. Give `ContentTabs` an explicit `scopeId`. |
 | `LiveField.of(field, bindControl)` | Passes the field's control to `bindControl`. Set `Field.validation(invalid, message)` on each render to toggle the error without resetting the control. |
-| `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
-| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. |
+| `LiveDialog.of(modalOrDrawer)` | Browser owns open state by default; use `bindOpen`, `onOpenRequest`, and `onDismiss` for application ownership. Select `mode(Mode.NON_MODAL)` for non-modal opening; a changed mode applies from the next opening. Closing returns focus to the opener, or to the menu button when a menu item opened the dialog. Use `focusFallback(ref)` when the opener may vanish or cannot take focus; focus the user moved elsewhere stays there. |
+| `LiveSearchPalette.of(palette)` | Place `triggerButton()` and the adapter in the root. Preserves query and result focus across list updates, handles arrow keys, and dismisses on Escape or link activation. A browser root does not handle the palette's keyboard shortcuts, so call `shortcuts()` without arguments to keep the trigger from advertising them. |
+| `LiveTable.of(table, onOrder)` | Application owns the `TableOrder`. Adds buttons to the sortable headers of a table built with `TableColumns`. A click, Enter or Space passes the next order to `onOrder` and requests a render. See [Add live sorting](tables.md#add-live-sorting). |
 
 ```java
 var dialog =
@@ -386,6 +391,7 @@ var dialog =
 return LiveElement.of(Elements.div()).child(dialog.triggerButton("Discard")).child(dialog);
 ```
 
+- A color scheme picker in a root restores the saved choice when the root mounts. To restore it before the first paint, keep a picker in the static part of the page or in the [fallback](#publish-a-browser-bundle).
 - For `LiveTabs`, automatic activation applies by default; `ContentTabs.Activation.MANUAL` moves focus with arrows, Home, and End, and requests selection on Enter or Space. A bound selection must name an enabled tab (or `Optional.empty()` when none are enabled); update the binding in the same render that removes a selected tab or the candidate is rejected with `tab-selection`.
 - For bound `LiveDialog`, update bound state to `false` in `onDismiss` to accept dismissal, or leave it `true` to keep the dialog open. The adapter invalidates the root after each callback.
 
@@ -486,7 +492,7 @@ root closes unless cancelled first.
 
 Bind `Events.ANIMATIONEND` and `Events.ANIMATIONCANCEL` for an `AnimationEvent`, or
 `Events.TRANSITIONEND` and `Events.TRANSITIONCANCEL` for a `TransitionEvent`. Both extend
-`MotionEvent` in `dev.nthings.tessera.browser`. They dispatch synchronously like clicks and
+`MotionEvent` in `dev.nthings.tessera.browser.event`. They dispatch synchronously like clicks and
 expose `elapsedSeconds()`, `directTarget()` and `pseudoElement()`. A child can bubble an event.
 A pseudo-element such as `::after` reports its host as the target. Filter both with
 `event.matches(Keyframes.SCALE_IN)` or `event.matches(Animatable.TRANSLATE)`. For other checks,
@@ -519,7 +525,7 @@ final class ReviewCard {
   }
 
   private void checkMove(BrowserRoot root) {
-    if (moving && !root.services().transitioning(card, Animatable.TRANSLATE)) {
+    if (moving && !root.services().element(card).transitioning(Animatable.TRANSLATE)) {
       moving = false;
       root.invalidate();
     }
@@ -539,7 +545,7 @@ also shows a reversible transition with plain opacity feedback.
 
 ## Use browser host services
 
-Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. Element operations resolve an `ElementRef` against the root's committed DOM:
+Access browser APIs through `root.services()`, or the `BrowserServices` of an effect, without handling raw JavaScript objects. `services.element(ref)` gives the operations on one element, and resolves the `ElementRef` against the root's committed DOM each time you call one:
 
 ```java
 final class Discard {
@@ -555,8 +561,8 @@ final class Discard {
                 Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
                 Modal.of("Discard changes?").bindDialog(confirm)))
         .children(
-            LiveElement.of(Button.of("Discard")).onClick(() -> services.showModal(confirm)),
-            LiveElement.of(Button.of("Select draft")).onClick(() -> services.selectAll(draft)),
+            LiveElement.of(Button.of("Discard")).onClick(() -> services.element(confirm).showModal()),
+            LiveElement.of(Button.of("Select draft")).onClick(() -> services.element(draft).selectAll()),
             LiveElement.of(Button.of("Autosave"))
                 .onClick(
                     () ->
@@ -578,13 +584,25 @@ final class Discard {
 
 - See [Schedule updates](#schedule-updates) to choose a timer, frame, poll or post-commit callback.
 - **Threads**: `thread(task)` runs a task that [waits](#wait-in-a-thread).
-- **Requests**: `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
+- **Requests**: A URL that starts with `/` starts at the root of the site, also when the site is [published under a path](sites.md#publish-under-a-path). `fetchText(url, onResult)` delivers a sealed `FetchResult` (`Ok`, `HttpError`, or `NetworkError`) and aborts automatically when cancelled or disposed. `fetchBytes(url, onResult)` does the same for a file that is not text, and its `Ok` holds a `byte[]`. Let the server compress the response with `Content-Encoding`, which the browser undoes: `CRC32` works in an image, but `GZIPInputStream` and the other classes that use `Inflater` or `Deflater` do not.
+- **Clipboard**: Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
+- **Fragments**: `onFragmentChange(changed)` runs on native fragment changes, including Back and Forward. Read the initial target with `fragmentTarget`.
+- **Replacement**: `latest()` [replaces an operation](#replace-work-while-the-view-stays-open) and retires its callbacks.
+- **Preferences**: `matchesMedia` and `onMediaChange` [follow a media query](#follow-browser-preferences).
+- **Storage**: `localStorage()` and `sessionStorage()` [remember a setting](#remember-a-setting).
+- **Workers**: `worker(name, receive)` [computes off the UI thread](#compute-in-a-dedicated-worker).
+- **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
+
+The `BrowserElement` that `services.element(ref)` returns covers:
+
 - **Focus and selection**: `focus`, `focused`, `selection`, `select`, and `selectAll`.
 - **Scrolling**: `scrollIntoView` scrolls just far enough to show an element, and respects its scroll margin.
-- **Clipboard** — Call `copyText(text, copied, failed)` from a user event handler. The write starts immediately. While the owner is active, one callback runs asynchronously and requests a render, even if clipboard access failed before the write began. Removing the effect or closing the root drops pending callbacks.
-- **Dialogs and popovers**: `showModal`, `show`, `close`, `open`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
-- **Cleanup**: `onDispose` registers a cleanup for when the owner is disposed.
-- **Media**: `play`, `pause`, `seek`, `muted`, and `media`.
+- **Dialogs and popovers**: `showModal`, `show`, `close`, `isOpen`, `showPopover`, `hidePopover`, and `togglePopover`. Closing a dialog returns focus to the element that had it.
+- **Playback**: `play`, `pause`, `seek`, `muted`, and `media`.
+- **Fragments**: `fragmentTarget`, `goToFragment`, and `restoreFragmentFocus`.
+- **Visibility**: `pollVisible` runs only while the element is on screen.
+- **Geometry and gestures**: `bounds`, `observeSize`, `svgPoint`, `capturePointer`, `releasePointer`, and [`previewNumber`, `clearPreview` and `hold`](#try-a-pointer-preview).
+- **Motion**: `animating` and `transitioning` report whether [a motion is running](#complete-a-motion-once).
 
 References resolve against the latest committed tree. Synchronous event handlers may use refs created during that render; asynchronous work (timers, requests, effects, `afterRender`) must use a ref stored in application state and passed to the component on every render (such as `Modal.bindDialog(ref)`, `Drawer.bindDialog(ref)`, or `Dropdown.bindPanel(ref)`).
 
@@ -696,7 +714,7 @@ See [Browser runtime internals](browser-internals.md) for commit phases, reconci
 
 ## Rebuild one Web Image
 
-Run `dev.nthings.tessera.inspect.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
+Run `dev.nthings.tessera.webimage.WebImageBuild` in a Java process on the application runtime class path during Maven packaging. Pass the entry properties file, compiled application directory and output directory. The [showcase POM](../tessera-browser-showcase/pom.xml) runs this step before publication. Keep source-tracked output in its own directory and pass `-Dtessera.sources=true` to the process for that profile.
 
 ```properties
 search.main=example.search.Main

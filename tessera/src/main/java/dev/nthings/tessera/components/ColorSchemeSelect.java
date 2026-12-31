@@ -1,20 +1,16 @@
 package dev.nthings.tessera.components;
 
-import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.option;
 import static dev.nthings.tessera.core.Elements.select;
 
 import dev.nthings.tessera.components.ColorSchemeToggle.Choice;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
-import dev.nthings.tessera.internal.authoring.BundledBehavior;
 import java.util.List;
 
-/// Native scheme picker for a static page. Shares the saved preference, first-paint restoration and
-/// cross-tab updates with [ColorSchemeToggle]. The browser supplies the default appearance. Use
-/// [#CONTROL] to style the select inside its own scope.
+/// Native scheme picker. Shares the saved preference, its restoration and cross-tab updates with
+/// [ColorSchemeToggle]. The browser supplies the default appearance. Use [#CONTROL] to style the
+/// select inside its own scope.
 public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
   /// The native select.
   public static final ComponentPart<ColorSchemeSelect> CONTROL =
@@ -64,7 +60,7 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   /// Hides the select until its script runs when a saved scheme was restored, because it would show
   /// the system option. It keeps its space, and stays visible on a page without scripts.
-  private static void styles(ScopeStyle scope) {
+  private static void styles(ComponentStyle<ColorSchemeSelect> scope) {
     scope.select(
         ":root[data-color-scheme] :scope:not(:defined) > select",
         s -> s.css("visibility", "hidden"));
@@ -72,7 +68,6 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
 
   @Override
   TagElement expand(ViewContext context) {
-    Choice.register(context, order);
     var picker = select().ariaLabel(label).attr("autocomplete", "off");
     for (var choice : order) {
       picker.child(
@@ -84,8 +79,6 @@ public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
                 case DARK -> dark;
               }));
     }
-    var root = div().onlyIf(animated, el -> el.attr("data-animated", "")).child(picker);
-    AuthoringAccess.get().tag(root).behavior = BundledBehavior.COLOR_SCHEME;
-    return root;
+    return Choice.host(context, order, animated).child(picker);
   }
 }

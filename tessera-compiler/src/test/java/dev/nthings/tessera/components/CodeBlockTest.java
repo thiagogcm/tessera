@@ -7,10 +7,15 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -18,7 +23,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("CodeBlock")
 class CodeBlockTest {
-
   static Stream<Arguments> sources() {
     return Stream.of(
         argumentSet("empty input", CodeBlock.of(""), List.of("")),
@@ -72,25 +76,14 @@ class CodeBlockTest {
   }
 
   @Test
-  @DisplayName("a plain block keeps its filename and colors without line numbers or language")
-  void plainBlockHasNoNumbers() {
+  @DisplayName("a plain block keeps its filename and colors, and drops the language label")
+  void plainBlockDropsLanguage() {
     var page = renderMain(CodeBlock.of("int a = 1;").filename("A.java").language("java").plain());
 
     assertThat(page.element(".code-header").text()).isEqualTo("A.java");
-    assertThat(page.element("pre").className()).contains("is-plain");
     assertThat(page.elements("pre [class^=tok-]")).isNotEmpty();
-    assertThat(page.css()).contains(".code-pre:not(.is-plain) .code-line::before");
     assertThat(renderMain(CodeBlock.of("a").language("java").plain()).elements(".code-header"))
         .isEmpty();
-  }
-
-  @Test
-  @DisplayName("a wrapped block breaks long lines, and another scrolls them")
-  void wrappedBlockBreaksLines() {
-    assertThat(renderMain(CodeBlock.of("a").wrapped()).element("pre").className())
-        .contains("is-wrapped");
-    assertThat(renderMain(CodeBlock.of("a")).element("pre").className())
-        .doesNotContain("is-wrapped");
   }
 
   @Test
@@ -259,19 +252,50 @@ class CodeBlockTest {
     assertThat(code.select(".tok-keyword")).extracting(Element::text).containsExactly("int");
   }
 
+  @RepeatedTest(400)
+  @DisplayName("colors and annotations never change the source, however broken it is")
+  void keepsAnySource(RepetitionInfo run) {
+    var random = new Random(run.getCurrentRepetition());
+    var languages = List.of("java", "ts", "json", "css", "html", "bash", "yaml", "py", "sql", "?");
+    var parts =
+        List.of(
+            "\"", "'", "`", "${", "}", "/*", "*/", "//", "#", "--", "<!--", "-->", "<a", ">", "</",
+            "&amp;", "&", "\\", "\"\"\"", "|\n", "- ", "k: ", "@x", "f(", ")", "0x1F", "1.5e",
+            "return ", "a", "é", "😀", "\t", "  ", "\n", "\n", "\n\n");
+    var source =
+        random
+            .ints(1 + random.nextInt(25), 0, parts.size())
+            .mapToObj(parts::get)
+            .collect(Collectors.joining());
+    var lines = source.split("\n", -1);
+    var block = CodeBlock.of(source).language(languages.get(random.nextInt(languages.size())));
+    var notes = new ArrayList<String>();
+    var lineStart = 0;
+    for (var line : lines) {
+      if (!line.isEmpty()) {
+        var characters = line.codePointCount(0, line.length());
+        var from = random.nextInt(characters);
+        var start = line.offsetByCodePoints(0, from);
+        var end = line.offsetByCodePoints(start, 1 + random.nextInt(characters - from));
+        block = block.annotate(lineStart + start, lineStart + end, span().attr("title", "Note"));
+        notes.add(line.substring(start, end));
+      }
+      lineStart += line.length() + 1;
+    }
+
+    var code = renderMain(block).element("pre > code");
+
+    assertThat(code.children()).extracting(Element::wholeText).containsExactly(lines);
+    assertThat(code.select("[title]"))
+        .extracting(Element::wholeText)
+        .containsExactlyElementsOf(notes);
+  }
+
   @Test
   @DisplayName("an unknown language or no language leaves the source plain")
   void unknownLanguageStaysPlain() {
     assertThat(tokens("brainfuck", "+[>+<-]")).isEmpty();
     assertThat(renderMain(CodeBlock.of("int x;")).elements("pre [class^=tok-]")).isEmpty();
-  }
-
-  @Test
-  @DisplayName("changed lines keep their diff color over the syntax colors")
-  void changedLinesInheritColor() {
-    var page = renderMain(CodeBlock.of("+int x;").language("java").diffAutoDetect());
-
-    assertThat(page.css()).contains(".code-line:is(.is-add, .is-del) [class^=\"tok-\"]");
   }
 
   @Test

@@ -13,7 +13,8 @@ import dev.nthings.tessera.internal.engine.Placement;
 import java.util.function.Function;
 
 /// Document content lowered at the place that authored it, ready for a parent or the compiler.
-public record DocumentTree(Placement<DocumentContext, String> node) implements DocumentContent {
+public record DocumentTree(Placement<DocumentContext, DocumentPayload> node)
+    implements DocumentContent {
 
   /// Lowers `content` at the moment it is placed, so source tracking records the placing call.
   public static DocumentTree of(DocumentContent content) {
@@ -42,7 +43,7 @@ public record DocumentTree(Placement<DocumentContext, String> node) implements D
   }
 
   /// The placement `content` lowers to.
-  public static Placement<DocumentContext, String> capture(DocumentContent content) {
+  public static Placement<DocumentContext, DocumentPayload> capture(DocumentContent content) {
     return of(content).node;
   }
 
@@ -60,13 +61,12 @@ public record DocumentTree(Placement<DocumentContext, String> node) implements D
   }
 
   /// The placements only the static compiler lowers.
-  public sealed interface Special extends Placement.Extension<DocumentContext, String> {}
+  public sealed interface Special extends Placement.Extension<DocumentContext, DocumentPayload> {}
 
-  public record Raw(String html) implements Special {}
+  /// Content with no element of its own. `readable` tells whether it supplies readable text.
+  public record Leaf(DocumentPayload payload, boolean readable) implements Special {}
 
-  public record Script(String type, String source) implements Special {}
-
-  public record Deferred(Placement<DocumentContext, String> child, int priority)
+  public record Deferred(Placement<DocumentContext, DocumentPayload> child, int priority)
       implements Special {}
 
   public record Late(Function<DocumentContext, ? extends DocumentContent> content)
@@ -79,6 +79,6 @@ public record DocumentTree(Placement<DocumentContext, String> node) implements D
       String view,
       WasmBundle bundle,
       WasmActivation activation,
-      Placement<DocumentContext, String> fallback)
+      Placement<DocumentContext, DocumentPayload> fallback)
       implements Special {}
 }

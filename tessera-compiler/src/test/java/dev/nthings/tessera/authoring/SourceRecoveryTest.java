@@ -5,10 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.Inspector;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.inspect.PageTree;
-import dev.nthings.tessera.inspect.SourceOverlay;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.webimage.SourceOverlay;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -42,9 +44,7 @@ class SourceRecoveryTest {
 
   private static void run(String... args) throws Exception {
     var process = new ProcessBuilder(args).redirectErrorStream(true).start();
-    var output =
-        new String(
-            process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
     assertThat(process.waitFor()).as("%s", output).isZero();
   }
 
@@ -67,9 +67,7 @@ class SourceRecoveryTest {
       var cards = List.of(status).stream().map(label -> section().text(label)).toList();
       var tree =
           Inspector.of(Compiler.forPage())
-              .tree(
-                  PageDocument.of(
-                      "Orders", dev.nthings.tessera.core.Elements.main(cards.getFirst())));
+              .tree(PageDocument.of("Orders", Elements.main(cards.getFirst())));
       var body = (PageTree.Tag) tree.body().getFirst();
       var item = (PageTree.Tag) body.children().getFirst();
       return item.source().provenance().caller();

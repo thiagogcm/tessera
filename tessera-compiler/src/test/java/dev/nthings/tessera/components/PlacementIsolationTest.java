@@ -14,8 +14,11 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.IntoElement;
+import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
@@ -60,6 +63,14 @@ class PlacementIsolationTest {
     return div().children(modal.triggerButton("Open"), modal);
   }
 
+  private static IntoElement detailsWithTrigger() {
+    var details = ElementRef.scoped("details");
+    return div()
+        .children(
+            Button.of("Details").command(details, BuiltinCommand.TOGGLE_POPOVER),
+            div().id(details).popover(PopoverMode.AUTO).text("Isolated workers."));
+  }
+
   private static Arguments placed(String name, Function<String, IntoElement> component) {
     return argumentSet(name, component);
   }
@@ -96,6 +107,7 @@ class PlacementIsolationTest {
                             body(row(rowHeader("US"), data("12")))))
                     .scopeId("sales")),
         placed("modal and its trigger", _ -> modalWithTrigger()),
+        placed("popover an author wires to a button", _ -> detailsWithTrigger()),
         placed(
             "button with a tooltip",
             _ -> Button.of("Save").tooltip(tip -> tip.child(span().text("Saves a draft")))));

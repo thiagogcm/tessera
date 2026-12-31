@@ -2,24 +2,24 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.css.FontStack;
+import dev.nthings.tessera.internal.foundation.BasePath;
 import dev.nthings.tessera.site.FontFace;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.owasp.encoder.Encode;
 
-/// The CSS and HTML that load the fonts of a site.
+/// The CSS rules and early loads of the fonts of a site.
 final class FontRules {
   private FontRules() {}
 
-  static String css(List<FontFace> fonts) {
-    return fonts.stream().map(FontRules::rule).collect(Collectors.joining());
+  static String css(List<FontFace> fonts, BasePath basePath) {
+    return fonts.stream().map(font -> rule(font, basePath)).collect(Collectors.joining());
   }
 
-  private static String rule(FontFace font) {
+  private static String rule(FontFace font, BasePath basePath) {
     return "@font-face{font-family:"
         + FontStack.named(font.family()).toCss()
         + ";src:"
-        + font.files().stream().map(FontRules::source).collect(Collectors.joining(","))
+        + font.files().stream().map(file -> source(file, basePath)).collect(Collectors.joining(","))
         + ";font-weight:"
         + font.weight()
         + ";font-style:"
@@ -31,7 +31,7 @@ final class FontRules {
         + ";font-display:swap}";
   }
 
-  private static String source(Asset file) {
+  private static String source(Asset file, BasePath basePath) {
     var format =
         switch (file.contentType()) {
           case "font/woff2" -> "woff2";
@@ -40,22 +40,13 @@ final class FontRules {
           case "font/otf" -> "opentype";
           default -> "";
         };
-    return "url(\"" + file.url() + "\")" + (format.isEmpty() ? "" : " format(\"" + format + "\")");
+    return "url(\""
+        + basePath.url(file.url())
+        + "\")"
+        + (format.isEmpty() ? "" : " format(\"" + format + "\")");
   }
 
-  static List<String> preloads(List<FontFace> fonts) {
-    return fonts.stream()
-        .flatMap(face -> face.preload().stream())
-        .map(FontRules::preloadLink)
-        .distinct()
-        .toList();
-  }
-
-  private static String preloadLink(Asset file) {
-    return "<link rel=\"preload\" href=\""
-        + Encode.forHtmlAttribute(file.url())
-        + "\" as=\"font\" type=\""
-        + Encode.forHtmlAttribute(file.contentType())
-        + "\" crossorigin>";
+  static List<Asset> preloads(List<FontFace> fonts) {
+    return fonts.stream().flatMap(face -> face.preload().stream()).distinct().toList();
   }
 }

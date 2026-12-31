@@ -9,7 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
 import javax.imageio.IIOImage;
@@ -64,24 +64,26 @@ final class RasterImage {
               ? path.substring(0, path.lastIndexOf('.'))
               : path;
       var extension = format.equals("png") ? ".png" : ".jpg";
-      var variants = new ArrayList<Variant>(widths.length);
-      BufferedImage source = null;
-      for (int width : widths) {
+      var variants = new ArrayDeque<Variant>(widths.length);
+      Scaler scaler = null;
+      // Widest first, so a narrower variant starts from the reductions the wider ones made.
+      for (int i = widths.length - 1; i >= 0; i--) {
+        int width = widths[i];
         int height = height(width, sourceWidth, sourceHeight);
         var encoded = cache == null ? ImageCache.MISS : cache.read(width);
         if (encoded.length == 0) {
-          if (source == null) {
-            source = reader.read(0);
+          if (scaler == null) {
+            scaler = new Scaler(reader.read(0), orientation);
           }
-          encoded = encode(scale(source, width, height, orientation), format);
+          encoded = encode(scaler.scale(width, height), format);
           if (cache != null) {
             cache.write(width, encoded);
           }
         }
         var name = stem + "-" + width + "-" + ImageCache.fingerprint(encoded) + extension;
-        variants.add(new Variant(Asset.of(name, encoded), width, height));
+        variants.addFirst(new Variant(Asset.of(name, encoded), width, height));
       }
-      return variants;
+      return List.copyOf(variants);
     } finally {
       reader.dispose();
     }
@@ -91,18 +93,47 @@ final class RasterImage {
     return Math.max(1, (int) Math.round((double) width * sourceHeight / sourceWidth));
   }
 
-  /// Reduce by at most two in each pass to limit aliasing. The first pass also applies the EXIF
-  /// transform. Premultiplied alpha keeps transparent edges free of color fringes.
-  private static BufferedImage scale(BufferedImage source, int width, int height, int orientation) {
-    int type =
-        source.getColorModel().hasAlpha()
-            ? BufferedImage.TYPE_INT_ARGB_PRE
-            : BufferedImage.TYPE_INT_RGB;
-    int w = orientation >= 5 ? source.getHeight() : source.getWidth();
-    int h = orientation >= 5 ? source.getWidth() : source.getHeight();
-    do {
-      w = Math.max(width, w / 2);
-      h = Math.max(height, h / 2);
+  /// Reduces an image to successively smaller sizes, by at most two in each pass to limit aliasing.
+  /// The first pass also applies the EXIF transform. Premultiplied alpha keeps transparent edges
+  /// free of color fringes.
+  private static final class Scaler {
+    private final int type;
+
+    /// The source, or its smallest half that every size so far was made from.
+    private BufferedImage image;
+
+    /// The EXIF orientation still to apply to `image`.
+    private int orientation;
+
+    private Scaler(BufferedImage source, int orientation) {
+      this.image = source;
+      this.orientation = orientation;
+      type =
+          source.getColorModel().hasAlpha()
+              ? BufferedImage.TYPE_INT_ARGB_PRE
+              : BufferedImage.TYPE_INT_RGB;
+    }
+
+    /// The image at a size no larger than the one before.
+    private BufferedImage scale(int width, int height) {
+      int w = orientation >= 5 ? image.getHeight() : image.getWidth();
+      int h = orientation >= 5 ? image.getWidth() : image.getHeight();
+      for (; w / 2 > width && h / 2 > height; w /= 2, h /= 2) {
+        image = draw(image, w / 2, h / 2, orientation);
+        orientation = 1;
+      }
+      var result = image;
+      int remaining = orientation;
+      do {
+        w = Math.max(width, w / 2);
+        h = Math.max(height, h / 2);
+        result = draw(result, w, h, remaining);
+        remaining = 1;
+      } while (w > width || h > height);
+      return result;
+    }
+
+    private BufferedImage draw(BufferedImage source, int w, int h, int orientation) {
       var result = new BufferedImage(w, h, type);
       var g = result.createGraphics();
       try {
@@ -114,10 +145,8 @@ final class RasterImage {
       } finally {
         g.dispose();
       }
-      source = result;
-      orientation = 1;
-    } while (w > width || h > height);
-    return source;
+      return result;
+    }
   }
 
   private static AffineTransform transform(int orientation, int width, int height) {

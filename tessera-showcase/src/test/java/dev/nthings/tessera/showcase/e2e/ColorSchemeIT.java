@@ -7,7 +7,6 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ColorScheme;
-import com.microsoft.playwright.options.ReducedMotion;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.css.CssColor;
@@ -18,6 +17,7 @@ import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.page.PageDocument;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -62,9 +62,11 @@ class ColorSchemeIT {
     var page = session.page();
     page.addInitScript(
         """
+        globalThis.started = 0;
         globalThis.changes = [];
         const start = document.startViewTransition.bind(document);
         document.startViewTransition = options => {
+          started++;
           const transition = start(options);
           transition.ready.then(() => changes.push(
             options.types.join() + " " + document.getAnimations()
@@ -75,13 +77,13 @@ class ColorSchemeIT {
         """);
     session.colorScheme(ColorScheme.LIGHT).open("/");
     toggle(page).click();
-    page.waitForCondition(() -> page.evaluate("changes.length").equals(1));
+    page.waitForFunction("() => changes.length === 1");
     assertThat(page.evaluate("changes[0]")).isEqualTo("color-scheme ::view-transition-group(root)");
 
-    page.emulateMedia(new Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE));
+    session.reducedMotion();
     toggle(page).click();
     assertThat(toggle(page)).hasAccessibleName("Color scheme: dark");
-    assertThat(page.evaluate("changes.length")).isEqualTo(1);
+    assertThat(page.evaluate("started")).isEqualTo(1);
   }
 
   @BrowserTest
@@ -145,8 +147,8 @@ class ColorSchemeIT {
         });
     session.open("/");
     page.waitForCondition(() -> page.evaluate(FIRST_PAINT) != null);
-    var painted = ((Number) page.evaluate(FIRST_PAINT)).doubleValue();
-    var restored = ((Number) page.evaluate("restoredAt")).doubleValue();
+    var painted = Session.number(page.evaluate(FIRST_PAINT));
+    var restored = Session.number(page.evaluate("restoredAt"));
     assertThat(restored).isGreaterThan(400);
     assertThat(painted).isGreaterThanOrEqualTo(restored);
   }
@@ -192,6 +194,7 @@ class ColorSchemeIT {
   }
 
   @BrowserTest
+  @DisplayName("images and shadows of a nested theme follow the scheme chosen for the page")
   void adaptiveLayersFollowThePageChoiceInsideNestedThemes(Session session) {
     var art = new DesignToken.Image("art", CssImage.none());
     var edge = new DesignToken.Shadow("edge", CssShadow.none());
@@ -241,6 +244,19 @@ class ColorSchemeIT {
       page.goBack();
       assertThat(select).hasValue("dark");
       assertThat(button).hasAccessibleName("Switch to light");
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("a saved scheme the page does not offer falls back to its default")
+  void unknownSavedScheme(Session session) {
+    var page = session.colorScheme(ColorScheme.LIGHT).open("/fixtures/night/");
+    for (var saved : List.of("sepia", "system", "")) {
+      page.evaluate("saved => localStorage.setItem('tessera-color-scheme', saved)", saved);
+      page.reload();
+      assertThat(page.getByRole(AriaRole.COMBOBOX)).hasValue("dark");
+      assertThat(page.getByRole(AriaRole.BUTTON)).hasAccessibleName("Switch to light");
+      assertThat(scheme(page)).as("scheme for saved '%s'", saved).isEqualTo("dark");
     }
   }
 

@@ -5,7 +5,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /// Validates the CSS identifiers that name [Container], [Keyframes], [Group], [Anchor], [Counter],
-/// [CustomProperty] and [DesignToken] handles.
+/// [TransitionKey], [CustomProperty] and [DesignToken] handles.
 final class CssIdent {
 
   private static final Pattern PLAIN = Pattern.compile("-?[A-Za-z_][A-Za-z0-9_-]*");
@@ -16,14 +16,23 @@ final class CssIdent {
   private static final Set<String> RESERVED =
       Set.of("initial", "inherit", "unset", "revert", "revert-layer", "default", "none");
 
+  private static final Set<String> GRID_KEYWORDS = Set.of("auto", "span");
+
   private CssIdent() {}
 
   /// Requires `name` to be a plain name, such as `metric-card`. Throws IllegalArgumentException for
   /// a dashed name, for `none`, `default`, or a CSS-wide keyword in any letter case, and for text
   /// that is not an identifier.
   static void requirePlain(String name) {
+    requirePlain(name, Set.of());
+  }
+
+  /// Requires a plain name that is also none of `keywords`, the lowercase words the property or
+  /// rule taking the name reads as something else.
+  static void requirePlain(String name, Set<String> keywords) {
     require(PLAIN, name);
-    if (RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
+    var word = name.toLowerCase(Locale.ROOT);
+    if (RESERVED.contains(word) || keywords.contains(word)) {
       throw new IllegalArgumentException("'" + name + "' is a CSS keyword, not a name");
     }
   }
@@ -36,10 +45,7 @@ final class CssIdent {
 
   /// Grid line names also exclude the placement keywords auto and span.
   static void requireGridName(String name) {
-    requirePlain(name);
-    if (name.equalsIgnoreCase("auto") || name.equalsIgnoreCase("span")) {
-      throw new IllegalArgumentException("Reserved grid name: " + name);
-    }
+    requirePlain(name, GRID_KEYWORDS);
   }
 
   static void requireFontTag(String tag) {

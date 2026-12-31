@@ -22,6 +22,7 @@ import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.css.Cursor;
 import dev.nthings.tessera.css.Easing;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Tokens;
@@ -32,7 +33,7 @@ import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.components.Icons;
-import dev.nthings.tessera.internal.components.Tints;
+import dev.nthings.tessera.internal.css.Tints;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -220,13 +221,12 @@ public final class TableOfContents extends BuiltinDocumentComponent
                       .select(
                           ":scope details::details-content",
                           s ->
-                              s.transition(
-                                  Transition.of(
-                                          CssDuration.ms(300),
-                                          Easing.ease(),
-                                          Animatable.BLOCK_SIZE,
-                                          Animatable.CONTENT_VISIBILITY)
-                                      .allowingDiscrete())))
+                              s.blockSize(CssLength.px(0))
+                                  .overflow(Overflow.CLIP)
+                                  .transition(Transition.disclosure()))
+                      .select(
+                          ":scope details:open::details-content",
+                          s -> s.blockSize(CssLength.auto())))
           .part(
               DISCLOSURE,
               s ->

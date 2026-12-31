@@ -8,6 +8,7 @@ import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.support.Diagnostics;
+import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 
 class GeneratedBoxTest {
@@ -39,7 +40,7 @@ class GeneratedBoxTest {
             .styles(Layout.overlay(s -> s.on(Media.FORCED_COLORS, h -> h.hidden())));
     assertThat(preset.needsColumn()).isTrue();
     var shape = new Declarations();
-    preset.writeLiveShape(shape, new java.util.LinkedHashMap<>(), _ -> {});
+    preset.writeLiveShape(shape, new LinkedHashMap<>(), _ -> {});
     var sink = new CssSink.Text();
     shape.writeBody(sink);
     assertThat(sink.toString())
@@ -86,5 +87,16 @@ class GeneratedBoxTest {
     assertThatIllegalArgumentException()
         .isThrownBy(
             () -> div().after(s -> s.on(Media.FORCED_COLORS, m -> m.after(h -> h.hidden()))));
+  }
+
+  @Test
+  void rejectsThemesThatFollowTheReaderInsideGeneratedBoxes() {
+    var themed = new Declarations().theme(Theme.defaults());
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> div().before(s -> s.theme(Theme.defaults())));
+    assertThatIllegalArgumentException().isThrownBy(() -> div().before(s -> s.mergeFrom(themed)));
+
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    assertThat(renderMain(div().before(s -> s.theme(dark))).css()).contains("color-scheme:dark");
   }
 }

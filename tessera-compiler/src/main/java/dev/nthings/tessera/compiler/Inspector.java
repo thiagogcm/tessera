@@ -1,7 +1,5 @@
 package dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.inspect.PageTree;
 import dev.nthings.tessera.inspect.PageTree.Node;
@@ -10,24 +8,25 @@ import dev.nthings.tessera.inspect.PageTree.Tag;
 import dev.nthings.tessera.inspect.PageTree.Text;
 import dev.nthings.tessera.inspect.SourceTracking;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.page.PageCompiler;
 import dev.nthings.tessera.internal.page.PreparedPage;
-import dev.nthings.tessera.internal.page.SizeMeter;
 import dev.nthings.tessera.internal.page.WarningPolicy;
-import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.site.SiteCompilation;
+import dev.nthings.tessera.internal.site.SiteCompiler;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.site.SiteRoute;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
-import org.jspecify.annotations.Nullable;
 
 /// Explains what a [Compiler] does with a page: the elements it lays out, the style declarations
 /// behind each rule, and both beside the published site. It applies the compiler's theme, document
@@ -47,7 +46,7 @@ public final class Inspector {
   /// Lays out and validates one document. Wrap the authoring and this call in [SourceTracking#run]
   /// to include Java call sites in the result.
   public PageTree tree(PageDocument document) {
-    var page = prepare(document, OutputMode.inline());
+    var page = prepare(document);
     return new PageTree(convert(page.headNodes()), convert(page.bodyNodes()), page.warnings());
   }
 
@@ -57,94 +56,89 @@ public final class Inspector {
   /// compilation. The report covers document, theme, component and utility rules.
   public StyleReport styles(Supplier<PageDocument> build) {
     return traced(() -> {
-      var page = prepare(build.get(), compiler.outputMode());
+      var settings = compiler.settings;
+      var page = prepare(build.get());
       var diagnostics = new ArrayList<>(page.warnings());
-      page.styles()
-          .registerDocument(
-              compiler.documentStyles(), nested -> diagnostics.addAll(ThemeContrast.check(nested)));
+      settings.addDocumentStyles(page.styles(), diagnostics);
       WarningPolicy.requireNoErrors(diagnostics);
-      return page.styles().report(compiler.theme(), page.warnings());
+      return page.styles().report(settings.theme(), page.warnings());
     });
   }
 
   /// Published output and authored declarations for one route in that exact build.
-  public record SiteInspection(CompiledSite site, String documentUri, StyleReport styles) {}
+  public record RouteInspection(CompiledSite site, StyleReport styles) {}
 
   /// Builds and compiles the site once with declaration tracing enabled. An unknown route returns
   /// empty. Only the selected page and shared document styles contribute placements to the report.
-  public Optional<SiteInspection> site(Supplier<SiteDefinition> build, String route) {
+  public Optional<RouteInspection> route(Supplier<SiteDefinition> build, String route) {
     return traced(() -> {
       var definition = build.get();
       return definition
           .route(route)
           .map(selected -> {
-            var styles = new LinkedHashMap<String, StyleReport>();
-            var site = compiler.withSources(true).compile(definition, styles, selected, null);
-            return new SiteInspection(
-                site,
-                selected.documentUri().toString(),
-                Objects.requireNonNull(styles.get(selected.path().value())));
+            var result = compile(definition, candidate -> candidate == selected);
+            return new RouteInspection(
+                result.site(),
+                Objects.requireNonNull(result.styles().get(selected.path().value())));
           });
     });
   }
 
   /// Every page and its declaration history from one inspection build. Keys are route paths
   /// matching [CompiledSite#pages()].
-  public record Publication(CompiledSite site, Map<String, StyleReport> styles) {
-    public Publication {
+  public record SiteInspection(CompiledSite site, Map<String, StyleReport> styles) {
+    public SiteInspection {
       styles = Map.copyOf(styles);
     }
   }
 
   /// Traces all routes in a single pass on the authoring thread. Each route receives the shared
   /// document declarations and its own placements, including previous writes.
-  public Publication site(Supplier<SiteDefinition> build) {
-    return publication(build, null);
+  public SiteInspection site(Supplier<SiteDefinition> build) {
+    var result = traced(() -> compile(build.get(), _ -> true));
+    return new SiteInspection(result.site(), result.styles());
   }
 
-  /// Traces every route and measures the same output, including the authoring attributes.
-  public Compiler.Measured<Publication> siteWithSizes(Supplier<SiteDefinition> build) {
-    var sizes = new SizeMeter();
-    var result = publication(build, sizes);
-    return new Compiler.Measured<>(result, sizes.report(result.site().assets().values()));
-  }
-
-  private Publication publication(Supplier<SiteDefinition> build, @Nullable SizeMeter sizes) {
-    return traced(() -> {
-      var styles = new LinkedHashMap<String, StyleReport>();
-      var site = compiler.withSources(true).compile(build.get(), styles, null, sizes);
-      return new Publication(site, styles);
-    });
+  private SiteCompilation compile(SiteDefinition site, Predicate<SiteRoute> traced) {
+    return SiteCompiler.compile(site, compiler.settings.withSources(true), traced);
   }
 
   private static <R> R traced(Supplier<R> work) {
     return SourceTracking.run(true, () -> CssAccess.get().inspect(work));
   }
 
-  private PreparedPage prepare(PageDocument document, OutputMode mode) {
-    return PageCompiler.prepare(
-        document,
-        null,
-        document.seo().canonicalUrl(),
-        new BundlePublication(mode, true),
-        compiler.warnings(),
-        false);
+  private PreparedPage prepare(PageDocument document) {
+    return PageCompiler.prepare(document, compiler.settings.withSources(true));
   }
 
-  private static List<Node> convert(List<LinkedNode<String>> nodes) {
+  private static List<Node> convert(List<LinkedNode<DocumentPayload>> nodes) {
     var converted = new ArrayList<Node>(nodes.size());
     convert(nodes, converted);
     return converted;
   }
 
   /// Converts `nodes` into `converted`, emitting each group's children in its place.
-  private static void convert(List<LinkedNode<String>> nodes, List<Node> converted) {
+  private static void convert(List<LinkedNode<DocumentPayload>> nodes, List<Node> converted) {
     for (var node : nodes) {
       switch (node) {
-        case LinkedNode.Group<String> group -> convert(group.children(), converted);
+        case LinkedNode.Group<DocumentPayload> group -> convert(group.children(), converted);
         case LinkedNode.Text(var content) -> converted.add(new Text(content));
-        case LinkedNode.Special<String> raw -> converted.add(new Raw(raw.payload().length()));
-        case LinkedNode.Tag<String> tag -> {
+        case LinkedNode.Special<DocumentPayload> raw -> {
+          switch (raw.payload()) {
+            case DocumentPayload.Html(var html) -> converted.add(new Raw(html.length()));
+            case DocumentPayload.Script(var type, var source) ->
+                converted.add(
+                    new Tag(
+                        "script",
+                        List.of(),
+                        null,
+                        Map.of("type", type),
+                        List.of(new Text(source))));
+            case DocumentPayload.MountHost _ ->
+                throw new IllegalStateException("A mount host is an element");
+          }
+        }
+        case LinkedNode.Tag<DocumentPayload> tag -> {
           var location = tag.location();
           converted.add(
               new Tag(

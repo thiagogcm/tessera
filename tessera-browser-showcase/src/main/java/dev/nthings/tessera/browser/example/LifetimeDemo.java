@@ -34,15 +34,18 @@ final class LifetimeDemo {
 
   /// Mounts the panel; the toolbar also uses it to reopen the panel after it closes.
   BrowserRoot mount(String host) {
-    var preferences = new PreferencePanel(activity);
-    var mounted = BrowserRoot.mount(host, context -> view(context, preferences));
-    preferences.followMotion(mounted);
-    mounted.services().onDispose(() -> activity.record("panel closed"));
-    title.restore(mounted.services().localStorage());
-    note.restore(mounted.services().sessionStorage());
-    mounted.invalidate();
     this.host = host;
-    return mounted;
+    var preferences = new PreferencePanel(activity);
+    return BrowserRoot.mount(host, context -> view(context, preferences));
+  }
+
+  private void open(BrowserRoot root, BrowserServices services, PreferencePanel preferences) {
+    // The root releases its own work last, so this follows what each effect reports.
+    root.services().onDispose(() -> activity.record("panel closed"));
+    preferences.followMotion(services);
+    title.restore(services.localStorage());
+    note.restore(services.sessionStorage());
+    root.invalidate();
   }
 
   /// Mounts the toolbar, which outlives the panel.
@@ -66,6 +69,7 @@ final class LifetimeDemo {
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
         .child(preferences.view(root))
         .children(
+            Live.effect("open", services -> open(root, services, preferences)),
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Live.fragment(),
@@ -76,7 +80,7 @@ final class LifetimeDemo {
             Ui.button("Load preview", root.update(() -> preview = true)),
             Ui.button("Cancel preview", root.update(() -> preview = false)),
             Ui.button("Load report", () -> loadReport(root)),
-            Ui.button("Open settings", () -> root.services().showModal(settings)),
+            Ui.button("Open settings", () -> root.services().element(settings).showModal()),
             LiveElement.of(
                     Elements.dialog()
                         .id(settings)
@@ -86,7 +90,7 @@ final class LifetimeDemo {
                     title.editor(root, root.services().localStorage(), "Across visits"),
                     note.editor(root, root.services().sessionStorage(), "Only in this tab"),
                     Ui.button("Copy settings", () -> copySettings(root.services())),
-                    Ui.button("Done", () -> root.services().close(settings)),
+                    Ui.button("Done", () -> root.services().element(settings).close()),
                     Ui.button("Close panel", root::close)),
             Ui.button("Close", root::close));
   }
@@ -109,7 +113,7 @@ final class LifetimeDemo {
         "Auto-refresh: " + (timer == null ? "off" : "every second"),
         () -> {
           activity.record("settings copied");
-          owner.close(settings);
+          owner.element(settings).close();
         },
         reason -> activity.record("copy failed: " + reason));
   }

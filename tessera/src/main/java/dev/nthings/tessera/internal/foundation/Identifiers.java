@@ -16,31 +16,32 @@ public final class Identifiers {
     }
     var sb = new StringBuilder(raw.length());
     for (int i = 0, len = raw.length(); i < len; i++) {
-      var c = raw.charAt(i);
-      if ((c >= 'a' && c <= 'z')
-          || (c >= 'A' && c <= 'Z')
-          || (c >= '0' && c <= '9')
-          || c == '_'
-          || c == '-') {
-        sb.append(c);
-      } else {
-        sb.append('-');
-      }
+      sb.append(sanitize(raw.charAt(i)));
     }
     return sb.toString();
+  }
+
+  private static char sanitize(char c) {
+    var allowed =
+        (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+    return allowed ? c : '-';
   }
 
   /// Compiler-facing: sanitizes `raw` as [#sanitize(String)] does, then collapses runs of `-` to
   /// one, so the result never contains `--`, the separator of id-scoped DOM ids. Throws
   /// IllegalArgumentException if `raw` is empty.
   public static String sanitizeLocalId(String raw) {
-    var sanitized = sanitize(raw);
-    var sb = new StringBuilder(sanitized.length());
-    for (int i = 0, len = sanitized.length(); i < len; i++) {
-      var c = sanitized.charAt(i);
-      if (c != '-' || sb.isEmpty() || sb.charAt(sb.length() - 1) != '-') {
+    if (raw.isEmpty()) {
+      throw new IllegalArgumentException("Identifier cannot be empty");
+    }
+    var sb = new StringBuilder(raw.length());
+    var previous = '\0';
+    for (int i = 0, len = raw.length(); i < len; i++) {
+      var c = sanitize(raw.charAt(i));
+      if (c != '-' || previous != '-') {
         sb.append(c);
       }
+      previous = c;
     }
     return sb.toString();
   }

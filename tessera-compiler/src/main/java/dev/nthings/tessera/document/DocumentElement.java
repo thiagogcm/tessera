@@ -7,6 +7,7 @@ import dev.nthings.tessera.core.TagHost;
 import dev.nthings.tessera.foundation.FluentBuilder;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.document.DocumentAccess;
+import dev.nthings.tessera.internal.document.DocumentPayload;
 import dev.nthings.tessera.internal.document.DocumentTree;
 import dev.nthings.tessera.internal.engine.Placement;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
   }
 
   private final TagElement host;
-  private final List<Placement<DocumentContext, String>> children = new ArrayList<>();
+  private final List<Placement<DocumentContext, DocumentPayload>> children = new ArrayList<>();
 
   private DocumentElement(TagElement host) {
     this.host = host;
@@ -90,7 +91,7 @@ public final class DocumentElement implements DocumentContent, FluentBuilder<Doc
     return this;
   }
 
-  private DocumentElement append(Placement<DocumentContext, String> child) {
+  private DocumentElement append(Placement<DocumentContext, DocumentPayload> child) {
     AuthoringAccess.get().tag(host).requireChildren();
     children.add(child);
     return this;

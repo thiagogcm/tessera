@@ -6,7 +6,7 @@ import java.util.function.DoubleFunction;
 import java.util.function.ToDoubleFunction;
 
 /// A measurement and its unit-aware formatter. Use it directly in projected paths or give each
-/// appearance a label and color with [#as].
+/// appearance a label and color with [#trace].
 public record SeriesMetric<T>(ToDoubleFunction<T> value, DoubleFunction<String> format)
     implements ToDoubleFunction<T> {
   @Override
@@ -18,7 +18,9 @@ public record SeriesMetric<T>(ToDoubleFunction<T> value, DoubleFunction<String> 
     return format.apply(applyAsDouble(observation));
   }
 
-  public Trace<T> as(String label, CssColor color) {
+  /// A trace of this measurement for [SeriesChart#line] or [SeriesChart#step], named `label` in the
+  /// legend and readings.
+  public Trace<T> trace(String label, CssColor color) {
     return new Trace<>(this, label, color, Optional.empty());
   }
 

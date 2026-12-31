@@ -101,16 +101,14 @@ class TableIT {
   @DisplayName("a second launch control respects focus moved outside the host during download")
   void leaveDuringDownload(Session session) {
     var page = session.page();
-    var pending = new java.util.ArrayList<com.microsoft.playwright.Route>();
-    page.route("**/*.wasm", pending::add);
+    var images = session.hold("**/*.wasm");
     session.open("/tables/explore/");
     assertThat(session.button("Run")).isEnabled();
     session.button("Run").press("Enter");
-    page.waitForCondition(() -> !pending.isEmpty());
+    page.waitForCondition(() -> !images.isEmpty());
     var guide = session.role(AriaRole.LINK, "Read the static report");
     guide.focus();
-    page.unrouteAll();
-    pending.forEach(com.microsoft.playwright.Route::resume);
+    session.release(images);
     assertThat(session.button("Latency")).isVisible();
     assertThat(guide).isFocused();
   }

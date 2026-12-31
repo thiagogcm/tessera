@@ -83,7 +83,7 @@ For duplicate DOM IDs, reference bindings, sibling keys, transition names and si
 to the original. Enable [Java source tracking](#trace-elements-to-java-source) while building
 the content to include file positions. Formatted output shows both locations when they differ.
 
-Standalone pages omit routes from locations, and site-level file collisions and theme diagnostics omit both route and page. Deferred, head, and document-end content retains the component path that registered it.
+Standalone pages omit routes from locations, and site-level file collisions and diagnostics of the compiler theme omit both route and page. Deferred, head, and document-end content retains the component path that registered it.
 
 ### Repair a broken link
 
@@ -99,9 +99,9 @@ The theme is checked before any stage, when the `Compiler` is created. The compi
 
 | Stage | Scope and ordering |
 | --- | --- |
-| 1. Site paths | Checks duplicate routes and registered or reserved file collisions before preparing pages; a standalone page skips this stage |
+| 1. Site paths | Checks duplicate routes, registered or reserved file collisions, and redirect targets before preparing pages; a standalone page skips this stage |
 | 2. Page preparation | Checks identity, references, images, markup, controls, widgets, accessibility, and URL syntax; site failures are ordered by route declaration |
-| 3. Site validation | Runs after all pages prepare; checks cross-route links, fragments, shared transition keys, and generated asset collisions |
+| 3. Site validation | Runs after all pages prepare; checks cross-route links, fragments, images loaded by styles, shared transition keys, and generated asset collisions |
 
 Ambiguous duplicate bindings and unresolved references are excluded from target-dependent checks to prevent cascading noise. Cross-route link diagnostics report the first location where a broken URL appears on a page. See [Compiler internals](compiler.md#coordinate-a-site) for the complete stage machine.
 
@@ -109,19 +109,7 @@ Exceptions thrown inside application callbacks (`expand`, `configureScope`, `lat
 
 ## Rule reference
 
-### Identity, markup, and security
-
-See [`duplicate-id`](rules.md#duplicate-id), [`conflicting-element-id`](rules.md#conflicting-element-id), [`duplicate-reference-binding`](rules.md#duplicate-reference-binding), [`unbound-reference`](rules.md#unbound-reference), [`duplicate-key`](rules.md#duplicate-key), [`generated-scope-id`](rules.md#generated-scope-id), [`unstable-scope-name`](rules.md#unstable-scope-name), [`cross-root-id`](rules.md#cross-root-id), [`svg-namespace`](rules.md#svg-namespace), [`script-url`](rules.md#script-url), [`invalid-url`](rules.md#invalid-url), [`missing-fragment`](rules.md#missing-fragment), [`missing-command-target`](rules.md#missing-command-target), [`incompatible-command-target`](rules.md#incompatible-command-target), [`foreign-placement`](rules.md#foreign-placement), [`image-alt`](rules.md#image-alt), [`decorative-image`](rules.md#decorative-image), [`image-dimensions`](rules.md#image-dimensions), [`picture-ratio`](rules.md#picture-ratio), [`image-generated-box`](rules.md#image-generated-box), [`frame-placement`](rules.md#frame-placement), [`duplicate-hero-image`](rules.md#duplicate-hero-image), [`social-meta-url`](rules.md#social-meta-url), [`heading-permalink`](rules.md#heading-permalink), [`callback-failure`](rules.md#callback-failure).
-
-### Form controls
-
-See [`initial-value`](rules.md#initial-value), [`initial-checked`](rules.md#initial-checked), [`initial-selection`](rules.md#initial-selection), [`initial-control-conflict`](rules.md#initial-control-conflict), [`control-value`](rules.md#control-value), [`control-checked`](rules.md#control-checked), [`control-selection`](rules.md#control-selection).
-
-See [Set form defaults](components.md#set-form-defaults) and [Bind form values](browser-rendering.md#bind-form-values).
-
-### Widgets, mounts, and sites
-
-See [`empty-content-tabs`](rules.md#empty-content-tabs), [`duplicate-tab`](rules.md#duplicate-tab), [`tab-selection`](rules.md#tab-selection), [`wasm-mount-placement`](rules.md#wasm-mount-placement), [`wasm-activation`](rules.md#wasm-activation), [`script-module-conflict`](rules.md#script-module-conflict), [`unembeddable-module`](rules.md#unembeddable-module), [`invalid-worker-module`](rules.md#invalid-worker-module), [`page-script-conflict`](rules.md#page-script-conflict), [`host-route-conflict`](rules.md#host-route-conflict), [`invalid-redirect`](rules.md#invalid-redirect), [`duplicate-route`](rules.md#duplicate-route), [`file-path-collision`](rules.md#file-path-collision), [`not-found-relative-link`](rules.md#not-found-relative-link), [`missing-route-or-asset`](rules.md#missing-route-or-asset), [`missing-route-fragment`](rules.md#missing-route-fragment), [`duplicate-transition-key`](rules.md#duplicate-transition-key), [`unshared-transition-key`](rules.md#unshared-transition-key).
+[Tessera diagnostic rules](rules.md) lists every rule with its check and correction. The sections below explain the rules that need more context. For form controls, see [Set form defaults](components.md#set-form-defaults) and [Bind form values](browser-rendering.md#bind-form-values).
 
 ### Theme contrast
 
@@ -134,11 +122,9 @@ A backend checks each `Theme` it receives, before anything renders, and each one
 | Either | `theme(theme)` on an element or scope | Reports the same diagnostics once per theme, at the element or scope, together with the other problems of the page or live render. |
 
 ```text
-[theme-contrast] the solid accent label color (#ffffff) on --accent-primary (#008c2f) has a contrast ratio of 4.36:1 in the light scheme, below the WCAG AA minimum of 4.5:1 for text in accent solid buttons and badges
-  Fix: To reach 4.5:1 in the light scheme, darken --accent-primary. Use CssColor.lightDark(light, dark) to give a token separate light and dark values.
+[theme-contrast] --text-muted (#979fab) on --surface-subtle (#ebeff5) has a contrast ratio of 2.30:1 in the light scheme, below the WCAG AA minimum of 4.5:1 for text in table headers and code captions
+  Fix: To reach 4.5:1 in the light scheme, darken --text-muted or lighten --surface-subtle. Use CssColor.lightDark(light, dark) to give a token separate light and dark values.
 ```
-
-See [`theme-contrast`](rules.md#theme-contrast), [`color-scheme-toggle-locked`](rules.md#color-scheme-toggle-locked).
 
 `Compiler.withTheme(...)` checks all built-in pairs eagerly, including `SYNTAX_*` tokens and table of contents tints, so adding a `CodeBlock` or `TableOfContents` later cannot silently introduce a contrast failure. For any opaque color, `contrast-color()` always reaches at least `4.58:1` (`sqrt(21)`), so solid tones remain readable automatically; checks focus on text tokens, translucent fills, and tinted surfaces.
 
@@ -150,7 +136,8 @@ The check covers the text and surface pairs built-in components draw from color 
 | `ACCENT_TEXT` (active tabs, pager links, eyebrows) | `SURFACE_CANVAS`, `SURFACE_CARD`, and `SURFACE_SUBTLE` |
 | Each `Tone.textColor()` (`ACCENT_TEXT`, `STATUS_*_TEXT`) | `SURFACE_CANVAS` and `SURFACE_CARD` |
 | Each `Tone.onSolid()` label color | The tone's solid fill (`ACCENT_PRIMARY`, `STATUS_*`) |
-| `SURFACE_CARD` | Solid neutral fills of `TEXT_PRIMARY` (buttons) and `TEXT_MUTED` (badges) |
+| `SYNTAX_*` | `SURFACE_CARD` |
+| `SURFACE_CARD` | Solid neutral fills of `TEXT_PRIMARY` (buttons and badges) |
 | The text each tinted surface carries | Every tinted surface, in every tone that paints it, over each surface beneath it |
 
 Built-in components paint their tinted surfaces from one set of recipes, and the check measures exactly those recipes, so the two cannot drift:
@@ -163,7 +150,7 @@ Built-in components paint their tinted surfaces from one set of recipes, and the
 | Current table of contents entry | Accent at 24% over the canvas or a card | `ACCENT_TEXT` |
 | Callouts | Tone color mixed 14% into `SURFACE_CARD` | `CONTROL_FG` |
 | Inserted and deleted code lines | Success or danger at 16% over `SURFACE_CARD` | `STATUS_SUCCESS_TEXT`, `STATUS_DANGER_TEXT` |
-| Highlighted code lines | Accent at 15% over `SURFACE_CARD` | `TEXT_PRIMARY` |
+| Highlighted code lines | Accent at 15% over `SURFACE_CARD` | `TEXT_PRIMARY`, `SYNTAX_*` |
 | Invalid form fields | Danger mixed 8% into `SURFACE_CARD` | `TEXT_PRIMARY` |
 | Highlight sections | Accent mixed 6% into `SURFACE_CARD` | `TEXT_PRIMARY`, `TEXT_MUTED`, `ACCENT_TEXT` |
 | `StepList` numbers | Accent mixed 20% to 60% into `SURFACE_SUBTLE`, both ends checked | `TEXT_PRIMARY` |
@@ -172,22 +159,17 @@ Non-text indicators such as focus rings, borders, and switch tracks use `ACCENT_
 
 Colors resolve the way the browser computes them: token aliases follow the theme, `light-dark()` picks the scheme's branch, and `sameHue`, `color-mix()`, and `contrast-color()` are evaluated in OKLab, OKLCH, and sRGB. Translucent colors composite over the layers beneath them, and colors outside the sRGB gamut clip per channel. Ratios use WCAG 2.x relative luminance and print truncated to two decimals, so a failing pair never prints as `4.50:1`. The check skips a pair, rather than guessing, when a color depends on the page: `currentColor`, a token the theme does not define, a cycle of token aliases (or a token that follows one), or a `color-mix()` weight that is not a plain percentage.
 
-Fix a failure by adjusting the named token for the reported scheme. For dual-scheme themes (`ColorScheme.LIGHT_DARK`), use `CssColor.lightDark(light, dark)` so each scheme gets its own lightness; single-scheme themes (`Theme.withColorScheme(ColorScheme.DARK)` or `ColorScheme.LIGHT`) are checked only against their active scheme. Call `ThemeContrast.check(theme)` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so checking it again returns the same list.
+Fix a failure by adjusting the named token for the reported scheme. For dual-scheme themes (`ColorScheme.LIGHT_DARK`), use `CssColor.lightDark(light, dark)` so each scheme gets its own lightness; single-scheme themes (`Theme.withColorScheme(ColorScheme.DARK)` or `ColorScheme.LIGHT`) are checked only against their active scheme. Call `theme.contrastFailures()` to inspect a theme without a backend, such as in a unit test. A `Theme` is immutable, so checking it again returns the same list.
 
 ### Accessibility rules
 
 Use [typed roles and states](components.md#declare-roles-and-accessibility-states) to declare semantics. Role-specific checks apply to explicit roles and recognized native elements. Names are not required inside `aria-hidden` subtrees. A form field takes its name from a `<label>`, an ARIA label, or a `title`; a placeholder does not count, because it disappears once the field has a value. The outline rules (`landmark-name-unique`, `multiple-main`, and `heading-level-skip`) and `missing-fragment` apply only to static pages, and dialogs, popovers, and `aria-hidden` subtrees are not part of the page outline.
 
-See [`role-name-required`](rules.md#role-name-required), [`role-required-children`](rules.md#role-required-children), [`role-required-attribute`](rules.md#role-required-attribute), [`aria-attribute-not-allowed`](rules.md#aria-attribute-not-allowed), [`landmark-name-unique`](rules.md#landmark-name-unique), [`multiple-main`](rules.md#multiple-main), [`heading-level-skip`](rules.md#heading-level-skip), [`tabindex-positive`](rules.md#tabindex-positive), [`label-target`](rules.md#label-target), [`aria-hidden-focusable`](rules.md#aria-hidden-focusable), [`nested-interactive`](rules.md#nested-interactive).
-
 ## Trace Markdown diagnostics
-
-See [`markdown-front-matter`](rules.md#markdown-front-matter).
-
 
 `diagnostic.location().source()` identifies the Markdown file or supplied source name, line and column. Positions start at one and include front matter. For example, a broken `[link]` after `See ` on line 12 reports `guide.md:12:5`. Links and images use the start of the parsed construct, falling back to its enclosing node when the parser supplies no span.
 
-Invalid YAML fails during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and stay out of HTML.
+Invalid YAML and front matter without a closing `---` fail during `Markdown.parse` with `MarkdownParseException`. Its `diagnostic()` has rule `markdown-front-matter` and maps the YAML parser position to the original document. Compilation errors arrive later through `CompilationException.diagnostics()`. Markdown positions are available without Java source tracking and stay out of HTML.
 
 ## Trace elements to Java source
 
@@ -217,7 +199,7 @@ tessera explain /overlays/
 
 For a development build of the showcase, pass `-Dtessera.sources=true` to the Wasm build. Keep debug line numbers and source filenames when compiling Java. The normal build omits instrumentation. A development image contains class names, members and filenames. Keep these builds local. Load bundles on any thread. Compile with `withSources(true)` for local development. Ordinary compilation rejects traced bundles, including cached and embedded ones.
 
-For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. Run `dev.nthings.tessera.inspect.SourceOverlay` on the application's runtime class path before invoking Native Image. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
+For another project, use the [showcase Maven configuration](../tessera-browser-showcase/pom.xml) as a working example. It passes the `tessera.sources` property to [WebImageBuild](browser-rendering.md#rebuild-one-web-image), which traces the application classes of each entry when the value is `true`. To invoke Native Image yourself, first run `dev.nthings.tessera.webimage.SourceOverlay` on the application's runtime class path. Pass an argument file path followed by the class directories to trace. Use `@path/to/that-file` in place of Native Image's class path arguments. Pass `-Dtessera.sources=true` to the Java process that prepares the file to enable tracing.
 
 The JDK 25 Class-File API copies the instrumented classes to a private jar. The Web Image embeds the site index in the code that uses it. Each image registers sites lazily in the document, so two images can mount together. The normal attribute reconciliation updates references on retained nodes. No sidecar lookup or runtime stack walk is needed. Read a locator with `BrowserSource.from(locator.evaluate(BrowserSource.script()))`. A node without evidence has status `unknown`, even if a parent has a Java source.
 
@@ -248,7 +230,7 @@ For rules that survive in different selectors or conditions, compare the paths i
 
 ### Trace a whole publication
 
-Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `site(project::definition, "/forms")` to keep the remaining routes parallel.
+Use `Inspector.of(compiler).site(project::definition)` when comparing routes. It calls the supplier once. The result pairs `site()` with `styles()`, a map of route paths to declaration histories. Each report contains the shared document declarations and the placements for that route, even when another page uses the same generated CSS class. Tracing every page runs page preparation on the authoring thread. For one route, use `route(project::definition, "/forms")` to keep the remaining routes parallel.
 
 ### Follow a theme token
 
@@ -279,16 +261,16 @@ With Playwright Java, evaluate the compiler's inspection function on one element
 
 ```java
 var tab = page.locator("[role=tab][aria-selected=true]");
-var result = BrowserStyleReport.from(tab.evaluate(BrowserStyles.script(), "font-weight"));
+var result = BrowserStyleReport.from(tab.evaluate(BrowserStyleReport.script(), "font-weight"));
 System.out.println(result.nodes().getFirst().matches());
 System.out.print(result.toText(report)); // Use the StyleReport for this same page.
 ```
 
-The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, a structured `origin` when tracked, its own `computed` value and `matches` in descending author cascade order. For size queries, `sizeContext` adds computed geometry on the parent and nearest grid or flex ancestor. Each match has a CSSOM `path`, `value`, `priority` and a Tessera `key` when recognized. A direct utility match has a `writer` only when its selector, property and normalized value agree with that element’s captured declaration. Conditional, shorthand and scope matches can lack a writer. The separate authored list can contain other placements and inactive rules. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
+The result has `property`, `computed`, `warnings` and `nodes`. The first node is the target. Each subsequent node is its parent, through the document root. Each has an `element`, a structured `origin` when tracked, its own `computed` value and `matches` in descending author cascade order. For size queries, `sizeContext` adds computed geometry on the parent and nearest grid or flex ancestor. Each match has a CSSOM `path`, `property`, `value`, `priority` and a Tessera `key` when recognized. The `property` differs from the inspected one when a shorthand such as `padding-block: var(--space)` sets it. A direct utility match has a `writer` only when its selector, property and normalized value agree with that element’s captured declaration. Conditional and scope matches lack a writer, as do longhand values expanded from a shorthand without variables. The separate authored list can contain other placements and inactive rules. A matching ancestor can explain inheritance. A matching ancestor alone doesn't prove the property inherits.
 
 The probe temporarily adds a private custom property to readable CSS rules and a depth marker in an adopted stylesheet. The browser resolves conditions, selector lists, nesting, scope, cascade layers and importance. Removing each winning marker reveals the next contender. Inline declarations are ranked at the front of their importance group without changing the style attribute. The probe removes its markers before returning.
 
-Use a light DOM element and a CSS longhand or custom property. Results cover declarations exposed under that name by the CSSOM. Logical and physical equivalents, some shorthands containing variables, `all`, user and browser styles, shadow trees and pseudo-elements are outside this ranking. Unreadable stylesheets and active animations produce warnings. The first match is the strongest visible author declaration on that node. Reversion, invalid values after substitution, animations and transitions can all make the final computed value differ.
+Use a light DOM element and a CSS longhand or custom property. Results cover declarations exposed under that name by the CSSOM. A shorthand is accepted with a warning, because rules for only some of its parts are left out. Logical and physical equivalents, `all`, user and browser styles, shadow trees and pseudo-elements are outside this ranking. Unreadable stylesheets and active animations produce warnings. The first match is the strongest visible author declaration on that node. Reversion, invalid values after substitution, animations and transitions can all make the final computed value differ.
 
 ### Find the definition behind a live token
 

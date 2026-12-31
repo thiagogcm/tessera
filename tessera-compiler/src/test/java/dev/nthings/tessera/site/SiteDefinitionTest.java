@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("SiteDefinition")
 class SiteDefinitionTest {
@@ -50,13 +52,22 @@ class SiteDefinitionTest {
     assertThat(site.route("/missing")).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/guide//", "/a//b", "/a/../b", "/a?b"})
+  @DisplayName("a route path that names no file is rejected when the route is created")
+  void rejectsInvalidRoutePaths(String path) {
+    var document = documentationRoutes().getFirst().document();
+
+    assertThatIllegalArgumentException().isThrownBy(() -> SiteRoute.of(path, document));
+  }
+
   @Test
-  @DisplayName("a site needs a route, and its base URL must be an absolute origin")
+  @DisplayName("a site needs a route, and its base URL must be absolute and without a query")
   void rejectsInvalidSettings() {
     var site = SiteDefinition.of(documentationRoutes());
 
     assertThatIllegalArgumentException().isThrownBy(() -> SiteDefinition.of());
     assertThatIllegalArgumentException()
-        .isThrownBy(() -> site.withBaseUrl(URI.create("https://example.com/docs")));
+        .isThrownBy(() -> site.withBaseUrl(URI.create("https://example.com/docs?lang=en")));
   }
 }

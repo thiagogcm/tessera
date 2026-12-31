@@ -2,6 +2,7 @@ package dev.nthings.tessera.inspect;
 
 import dev.nthings.tessera.diagnostic.SourceLocation.CallSite;
 import dev.nthings.tessera.diagnostic.StyleReport;
+import dev.nthings.tessera.document.PageScript;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,10 +33,12 @@ public record BrowserStyleReport(
   /// layout clues, not proof that an ancestor imposed a constraint.
   public record SizeContext(String display, String inlineSize, String blockSize, String columns) {}
 
-  /// One matched declaration. The first match on each node ranks highest on that node.
+  /// One matched declaration. The first match on each node ranks highest on that node. The
+  /// `property` is the inspected one, or the shorthand whose `var()` value sets it.
   public record Match(
       List<String> path,
       @Nullable String key,
+      String property,
       String value,
       String priority,
       @Nullable CallSite writer) {
@@ -48,7 +51,21 @@ public record BrowserStyleReport(
   /// no definition was visible. Computed is read where the reference occurs.
   public record Token(String name, String computed, int depth, @Nullable Match declaration) {}
 
-  /// Reads the map returned by Playwright's `locator.evaluate(BrowserStyles.script(), property)`.
+  /// A JavaScript function for Playwright's `locator.evaluate(BrowserStyleReport.script(),
+  /// "color")`. Pass a CSS longhand name or custom property, then read the result with
+  /// [#from(Object)]. It is for a disposable page and never part of a published one. Each node's
+  /// matches are in descending author cascade order for that element. Ancestors are reported
+  /// independently of inheritance.
+  ///
+  /// This temporarily adds private custom properties to readable author rules. Use on a test page
+  /// with a light DOM. See the diagnostics guide for limitations.
+  public static String script() {
+    return PageScript.fromResource("browser-styles", BrowserStyleReport.class, "browser-styles.js")
+        .module()
+        .replace("/* Java source */", BrowserSource.reader());
+  }
+
+  /// Reads the result of [#script()].
   public static BrowserStyleReport from(Object result) {
     var map = fields(result);
     return new BrowserStyleReport(
@@ -100,6 +117,7 @@ public record BrowserStyleReport(
     return new Match(
         strings(map, "path"),
         (String) map.get("key"),
+        string(map, "property"),
         string(map, "value"),
         string(map, "priority"),
         BrowserSource.site(map.get("writer")));
@@ -109,7 +127,7 @@ public record BrowserStyleReport(
     if (value instanceof Map<?, ?> map) {
       return map;
     }
-    throw new IllegalArgumentException("Expected the result of BrowserStyles.script()");
+    throw new IllegalArgumentException("Expected the result of BrowserStyleReport.script()");
   }
 
   private static String string(Map<?, ?> map, String name) {
@@ -170,7 +188,11 @@ public record BrowserStyleReport(
       }
       for (int rank = 0; rank < node.matches().size(); rank++) {
         var match = node.matches().get(rank);
-        out.append(rank == 0 ? "  Strongest  " : "  Overridden ").append(match.value());
+        out.append(rank == 0 ? "  Strongest  " : "  Overridden ");
+        if (!match.property().equals(property)) {
+          out.append(match.property()).append(": ");
+        }
+        out.append(match.value());
         if (!match.priority().isEmpty()) {
           out.append(" !").append(match.priority());
         }

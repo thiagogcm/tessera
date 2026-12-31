@@ -1,9 +1,7 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.internal.foundation.Identifiers;
-import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /// Identity shared by counterpart elements on different routes for cross-document view transitions.
@@ -17,20 +15,7 @@ import org.jspecify.annotations.Nullable;
 /// `TagElement.transitionKey`.
 public record TransitionKey(String name, @Nullable String transitionClass) {
 
-  private static final Set<String> RESERVED =
-      Set.of(
-          "root",
-          "auto",
-          "match-element",
-          "none",
-          "default",
-          "initial",
-          "inherit",
-          "unset",
-          "revert",
-          "revert-layer");
-
-  private static final Pattern IDENT = Pattern.compile("-?[A-Za-z_][A-Za-z0-9_-]*");
+  private static final Set<String> KEYWORDS = Set.of("root", "auto", "match-element");
 
   /// Sanitizes `name` and `transitionClass`: characters outside `[A-Za-z0-9_-]` become `-`. Throws
   /// IllegalArgumentException for an empty name, for `root`, `auto` or `match-element` in any case,
@@ -42,14 +27,8 @@ public record TransitionKey(String name, @Nullable String transitionClass) {
     }
   }
 
-  /// Reserved names are case-insensitive.
   private static String requireName(String name) {
-    if (RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
-      throw new IllegalArgumentException("TransitionKey name is reserved: " + name);
-    }
-    if (!IDENT.matcher(name).matches()) {
-      throw new IllegalArgumentException("Not a CSS identifier: '" + name + "'");
-    }
+    CssIdent.requirePlain(name, KEYWORDS);
     return name;
   }
 

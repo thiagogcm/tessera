@@ -2,6 +2,7 @@ package dev.nthings.tessera.browser;
 
 import dev.nthings.tessera.internal.diagnostic.SourceProvenance;
 import dev.nthings.tessera.internal.engine.Placement;
+import dev.nthings.tessera.internal.mount.LiveBehavior;
 import java.util.function.Function;
 
 /// Live content lowered at the place that authored it, ready for a parent or a browser root. Only

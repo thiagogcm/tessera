@@ -232,7 +232,7 @@
   {
     "code": "missing-route-or-asset",
     "when": "An internal link or root-relative style image has no registered destination",
-    "fix": "Check the resolved path against registered routes, assets and dynamic endpoints."
+    "fix": "Check the resolved path against registered routes, assets and dynamic endpoints. Write it from the site root, without the path of the base URL."
   },
   {
     "code": "missing-route-fragment",
@@ -252,7 +252,7 @@
   {
     "code": "theme-contrast",
     "when": "A text color that built-in components draw falls below 4.5:1 (WCAG 2.2 SC 1.4.3, level AA) on its surface in any active color scheme of the theme",
-    "fix": "Adjust the reported token in the failing scheme and recheck with `ThemeContrast.check(theme)`."
+    "fix": "Adjust the reported token in the failing scheme and recheck with `theme.contrastFailures()`."
   },
   {
     "code": "color-scheme-choices",
@@ -331,7 +331,12 @@
   },
   {
     "code": "markdown-front-matter",
-    "when": "A Markdown document has invalid YAML front matter",
+    "when": "A Markdown document has invalid YAML front matter, or front matter without a closing `---`",
     "fix": "Correct the YAML at the file, line and column in the parse diagnostic."
+  },
+  {
+    "code": "markdown-image",
+    "when": "A Markdown image has no source, or a size that is not a whole number of pixels",
+    "fix": "Write the source and size as in `![Chart](/chart.png){width=640 height=480}`."
   }
 ]

@@ -12,12 +12,12 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.BrowserServices;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.LiveContext;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.example.BuildRun.Task;
+import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.ElementRef;
@@ -39,13 +39,14 @@ final class BuildDemo {
   private final ElementRef panel = ElementRef.scoped("tasks");
   private final BuildChart chart = new BuildChart();
   private final BuildRun run = chart.run;
-  private final LinkedSelection<String> selection = new LinkedSelection<>("image");
+  private final DetailLinks<Task> links = new DetailLinks<>(run.tasks, Task::detail, "image");
+  private final LinkedSelection<String> selection = links.selection;
   private final TimeNavigation navigation = TimeNavigation.full(run.full);
   private boolean critical;
 
   private final IntervalPlot<Task> plot = new IntervalPlot<>(run.tasks, run.full, 1000, 10);
   private final TimeBrush brush =
-      TimeBrush.svg(plot, (services, row) -> services.goToFragment(row.value().detail()));
+      TimeBrush.svg(plot, (services, row) -> services.element(row.value().detail()).goToFragment());
 
   static IntoElement fallback() {
     var chart = new BuildChart();
@@ -68,25 +69,15 @@ final class BuildDemo {
     return BrowserRoot.mount(host, new BuildDemo()::view);
   }
 
-  private void restore(BrowserServices services) {
-    selection.select(
-        run.tasks.rows().stream()
-            .filter(row -> services.fragmentTarget(row.value().detail()))
-            .map(row -> row.key())
-            .findFirst()
-            .orElse("image"));
-  }
-
   private LiveContent view(LiveContext context) {
     var root = context.root();
+    var marks = new LinkedMarks<>(root, selection);
     var selected = selection.selected();
     var active = selection.highlighted();
     var pinned = run.row(selected);
-    var inspector = Elements.aside().ariaLabel("Task details");
-    for (var row : run.tasks.rows()) {
-      inspector.child(Elements.span().id(row.value().detail()));
-    }
-    inspector.child(chart.detail(pinned).role(Role.STATUS));
+    var inspector =
+        Elements.aside(links.anchors(), chart.detail(pinned).role(Role.STATUS))
+            .ariaLabel("Task details");
     if (critical && run.slack(selected) > 0
         || navigation.viewport().window().clip(pinned).isEmpty()) {
       inspector.child(small("Outside the visible tasks").textColor(GOLD));
@@ -95,7 +86,7 @@ final class BuildDemo {
         .child(
             Live.compose(at -> {
               BiFunction<String, TagElement, IntoElement> bind =
-                  (key, link) -> at.place(LiveElement.of(link).highlight(root, selection, key));
+                  (key, link) -> at.place(marks.bind(link, key));
               return Elements.fragment(
                   chart.graph(selected, active, bind),
                   inspector,
@@ -107,9 +98,8 @@ final class BuildDemo {
             Live.effect(
                 "navigation",
                 services -> {
-                  services.restoreFragmentFocus(panel);
-                  services.onFragmentChange(() -> restore(services));
-                  root.update(() -> restore(services)).run();
+                  services.element(panel).restoreFragmentFocus();
+                  links.follow(root, services);
                 }));
   }
 

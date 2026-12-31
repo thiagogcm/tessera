@@ -12,10 +12,8 @@ import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.Role;
-import dev.nthings.tessera.css.Border;
 import dev.nthings.tessera.css.CssNumber;
 import dev.nthings.tessera.css.Cursor;
-import dev.nthings.tessera.css.Media;
 import dev.nthings.tessera.visualization.TimeNavigation;
 
 /// The overview always spans the full request. Only the detail rows zoom.
@@ -38,24 +36,10 @@ final class RangeBrush {
             .rounded(px(6))
             .py(px(10))
             .child(
-                FULL.clip(window)
-                    .orElseThrow()
-                    .bar()
-                    .blockSize(px(10))
-                    .rounded(px(3))
-                    .bg(Checkout.Service.CHECKOUT.color)
-                    .on(
-                        Media.FORCED_COLORS,
-                        s ->
-                            s.borderBlockStart(
-                                Border.solid(px(4), Checkout.Service.CHECKOUT.color))))
+                Ui.paint(FULL.clip(window).orElseThrow().bar(), Checkout.Service.CHECKOUT.color)
+                    .rounded(px(3)))
             .child(
-                Elements.div()
-                    .blockSize(px(10))
-                    .bg(Checkout.Service.STOCK.color)
-                    .on(
-                        Media.FORCED_COLORS,
-                        s -> s.borderBlockStart(Border.solid(px(4), Checkout.Service.STOCK.color)))
+                Ui.paint(Elements.div(), Checkout.Service.STOCK.color)
                     .ms(pct(100).times(CssNumber.property(TimeBrush.START)))
                     .inlineSize(pct(100).times(CssNumber.property(TimeBrush.WIDTH))));
     var surface = brush.bind(root, range, navigation);

@@ -1,5 +1,7 @@
 package dev.nthings.tessera.showcase.e2e;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.Clip;
@@ -40,9 +42,16 @@ final class Screenshots {
     return sum;
   }
 
+  /// Fails unless a line is drawn under `active` and not under `other`.
+  static void assertUnderlined(Page page, Locator active, Locator other) {
+    assertThat(difference(bottomEdge(page, active), bottomEdge(page, other)))
+        .as("line under %s and not under %s", active, other)
+        .isGreaterThan(40);
+  }
+
   /// The mean color of the bottom two pixel rows of `element`, where tab bars draw the line that
   /// marks the current item.
-  static double[] bottomEdge(Page page, Locator element) {
+  private static double[] bottomEdge(Page page, Locator element) {
     var box = Session.box(element);
     return meanColor(page, box.x + 2, box.y + box.height - 2, box.width - 4, 2);
   }

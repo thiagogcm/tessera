@@ -97,8 +97,7 @@ class AccessibilityIT {
     for (var scheme : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
       session.colorScheme(scheme);
       // Controls fade to the colors of the new scheme.
-      page.waitForFunction(
-          "() => !document.getAnimations().some((a) => a instanceof CSSTransition)");
+      session.waitForTransitions();
       softly.assertThat(Axe.violations(page)).as("axe on %s in %s", subject, scheme).isEmpty();
     }
     softly.assertAll();
@@ -109,7 +108,8 @@ class AccessibilityIT {
   void switchStateSurvivesForcedColors(Session session) {
     forcedColors(session).open("/forms/");
     var toggle = session.role(AriaRole.SWITCH, "Weekly digest");
-    toggle.scrollIntoViewIfNeeded();
+    // Checking it leaves the pointer on it, so both screenshots show the hover style.
+    toggle.hover();
     var off = toggle.screenshot();
 
     toggle.check();
@@ -123,12 +123,11 @@ class AccessibilityIT {
   void selectionSurvivesForcedColors(Session session) {
     var page = forcedColors(session).open("/navigation/");
     var nav = session.role(AriaRole.NAVIGATION, "Primary navigation");
-    DisclosureIT.assertUnderlined(
-        page, Session.link(nav, "Navigation"), Session.link(nav, "Forms"));
+    Screenshots.assertUnderlined(page, Session.link(nav, "Navigation"), Session.link(nav, "Forms"));
 
     var java = session.role(AriaRole.TAB, "Java");
     java.scrollIntoViewIfNeeded();
-    DisclosureIT.assertUnderlined(page, java, session.role(AriaRole.TAB, "HTML"));
+    Screenshots.assertUnderlined(page, java, session.role(AriaRole.TAB, "HTML"));
   }
 
   @BrowserTest
@@ -150,7 +149,7 @@ class AccessibilityIT {
   @DisplayName("in forced colors, the focused search result is visibly focused")
   void searchFocusSurvivesForcedColors(Session session) {
     var page = forcedColors(session).open("/");
-    var dialog = SearchIT.openSearch(session);
+    var dialog = session.openSearch();
     dialog.getByRole(AriaRole.SEARCHBOX).fill("drawer");
     var first = dialog.getByRole(AriaRole.LINK).first();
     var resting = first.screenshot();

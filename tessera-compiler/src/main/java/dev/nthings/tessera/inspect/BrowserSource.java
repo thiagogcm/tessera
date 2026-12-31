@@ -21,13 +21,13 @@ public record BrowserSource(
   /// A function for Playwright's locator.evaluate. Reads an element and the document's own Web
   /// Image index in the same browser task.
   public static String script() {
-    return Script.READ;
+    return "element => (" + reader() + ")().origin(element)";
   }
 
-  private static final class Script {
-    static final String READ =
-        PageScript.fromResource("browser-source", BrowserSource.class, "browser-source.js")
-            .module();
+  /// A function that returns `origin(element)` and `writer(element, match)`, for other scripts.
+  static String reader() {
+    return PageScript.fromResource("browser-source", BrowserSource.class, "browser-source.js")
+        .module();
   }
 
   public static BrowserSource from(@Nullable Object result) {

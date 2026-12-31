@@ -57,19 +57,6 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
     return samples.isEmpty() ? Optional.empty() : Optional.of(samples.getLast());
   }
 
-  /// Nearest observed tick in logarithmic time. An exact tie goes to the earlier observation.
-  public Optional<Sample<T>> nearest(long time) {
-    if (samples.isEmpty()) {
-      return Optional.empty();
-    }
-    int i = lowerBound(time);
-    if (i == samples.size()
-        || (i > 0 && time - samples.get(i - 1).time() <= samples.get(i).time() - time)) {
-      i--;
-    }
-    return Optional.of(samples.get(i));
-  }
-
   /// Move to the next observation in the indicated direction, skipping gaps.
   public Optional<Sample<T>> step(long time, int direction) {
     if (direction != 1 && direction != -1) {
@@ -103,7 +90,9 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
     if (window.equals(range)) {
       return this;
     }
-    checkRange(range);
+    if (!window.contains(range)) {
+      throw new IllegalArgumentException("Choose a range inside the snapshot");
+    }
     int end = lowerBound(range.end());
     if (end < samples.size() && samples.get(end).time() == range.end()) {
       end++;
@@ -154,11 +143,5 @@ public record TimeSeries<T>(TimeWindow window, List<Sample<T>> samples) {
   /// Declare the spacing of regular reports. Absent samples remain gaps.
   public RegularSeries<T> regular(long step) {
     return new RegularSeries<>(this, step);
-  }
-
-  private void checkRange(TimeWindow range) {
-    if (range.start() < window.start() || range.end() > window.end()) {
-      throw new IllegalArgumentException("Choose a range inside the snapshot");
-    }
   }
 }

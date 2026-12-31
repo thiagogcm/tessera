@@ -134,14 +134,9 @@ public final class Tint {
     return texts.stream().map(text -> text.apply(tone)).toList();
   }
 
-  /// The tones this tint paints, in [Tone] order.
-  public List<Tone> tones() {
-    return tones;
-  }
-
   /// The components that paint this tint in `tone`, such as `info tinted badges`. A tint with one
   /// tone omits it.
-  public String use(Tone tone) {
+  private String use(Tone tone) {
     return tones.size() == 1 ? use : tone.name().toLowerCase(Locale.ROOT) + " " + use;
   }
 

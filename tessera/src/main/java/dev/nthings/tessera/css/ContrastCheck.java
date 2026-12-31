@@ -18,12 +18,12 @@ import org.jspecify.annotations.Nullable;
 /// draws the pairs supplies them.
 final class ContrastCheck {
 
-  static final String RULE = "theme-contrast";
+  private static final String RULE = "theme-contrast";
 
   /// WCAG 2.2 success criterion 1.4.3 (AA) minimum for text below the large-text size. Every pair
   /// is text at component sizes; non-text indicators such as focus rings and switch tracks use
   /// [Tokens#ACCENT_PRIMARY], which its text pairs already hold to this stricter minimum.
-  static final double TEXT_MINIMUM = 4.5;
+  private static final double TEXT_MINIMUM = 4.5;
 
   private ContrastCheck() {}
 
@@ -46,7 +46,7 @@ final class ContrastCheck {
   }
 
   /// One pair evaluated in one scheme, when every color in it resolves statically.
-  record Measurement(ColorMath.Lab text, ColorMath.Lab surface, double ratio) {}
+  private record Measurement(ColorMath.Lab text, ColorMath.Lab surface, double ratio) {}
 
   /// The failures of `pairs` in `theme` across its active color schemes, light scheme first, in the
   /// order given.
@@ -70,13 +70,6 @@ final class ContrastCheck {
     return List.copyOf(diagnostics);
   }
 
-  /// `text` over `layers` (painted upward over the scheme's canvas) in `scheme`, or null if any
-  /// color depends on runtime state such as `currentColor`, an undefined token, or a token cycle.
-  static @Nullable Measurement measure(
-      Theme theme, Scheme scheme, CssColor text, List<CssColor> layers) {
-    return new Colors(theme, scheme).measure(text, layers);
-  }
-
   /// The colors of one theme in one scheme. Each token resolves once, however many pairs use it.
   private static final class Colors {
     private final Theme theme;
@@ -88,6 +81,8 @@ final class ContrastCheck {
       this.scheme = scheme;
     }
 
+    /// `text` over `layers`, painted upward over the scheme's canvas, or null if any color depends
+    /// on runtime state such as `currentColor`, an undefined token, or a token cycle.
     @Nullable Measurement measure(CssColor text, List<CssColor> layers) {
       var surface = scheme.canvas;
       for (var layer : layers) {
@@ -230,7 +225,7 @@ final class ContrastCheck {
   }
 
   /// `#rrggbb` of an opaque measured color.
-  static String hex(ColorMath.Lab color) {
+  private static String hex(ColorMath.Lab color) {
     return ColorMath.toSrgb(color).toCss();
   }
 

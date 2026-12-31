@@ -1,14 +1,12 @@
 package dev.nthings.tessera.internal.engine;
 
 import dev.nthings.tessera.core.BuiltinCommand;
-import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.HtmlTag;
-import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Declarations;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.CssAccess;
+import dev.nthings.tessera.internal.diagnostic.DiagnosticSink;
 import dev.nthings.tessera.internal.diagnostic.Spelling;
 import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
@@ -24,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -50,7 +49,7 @@ public final class ViewValidation {
   final Map<String, Tag<?>> elementsById = new HashMap<>();
   final Set<String> labelledControlIds = new HashSet<>();
   private final Map<String, Location> links = new LinkedHashMap<>();
-  private final boolean document;
+  final boolean document;
   private final DiagnosticSink reporter;
 
   private ViewValidation(boolean document, DiagnosticSink reporter) {
@@ -82,7 +81,7 @@ public final class ViewValidation {
     index(body, attributed);
     index(head, attributed);
     attributed.forEach(this::checkTag);
-    AccessibilityRules.check(body, this, document);
+    AccessibilityRules.check(body, this);
   }
 
   private void index(List<? extends LinkedNode<?>> nodes, List<Tag<?>> attributed) {
@@ -115,8 +114,11 @@ public final class ViewValidation {
   private void checkTag(Tag<?> tag) {
     tag.attributes()
         .forEach((name, value) -> {
-          if (name.equals("srcset") || name.equals("imagesrcset")) {
-            checkCandidates(tag, name, value);
+          if (UrlAttributes.isSourceSet(name)) {
+            for (var candidate : UrlAttributes.candidates(value)) {
+              checkScheme(tag, name, candidate.url());
+              checkLink(tag, name, candidate.url());
+            }
           } else if (TagData.URL_ATTRIBUTES.contains(name) && !value.isBlank()) {
             checkScheme(tag, name, value);
             if (LINK_ATTRIBUTES.contains(name)) {
@@ -128,47 +130,6 @@ public final class ViewValidation {
     if (commandFor != null) {
       checkCommand(tag, commandFor);
     }
-  }
-
-  // HTML takes the whole non-whitespace token as the URL. A comma inside a
-  // URL (including a data URL) is significant. A trailing comma ends a bare candidate.
-  private void checkCandidates(Tag<?> tag, String name, String input) {
-    int index = 0;
-    while (index < input.length()) {
-      char first = input.charAt(index);
-      if (first == ',' || htmlSpace(first)) {
-        index++;
-        continue;
-      }
-      int start = index;
-      while (index < input.length() && !htmlSpace(input.charAt(index))) {
-        index++;
-      }
-      int end = index;
-      while (input.charAt(end - 1) == ',') {
-        end--;
-      }
-      var url = input.substring(start, end);
-      checkScheme(tag, name, url);
-      checkLink(tag, name, url);
-      if (end == index) {
-        // Skip descriptors to the next comma outside parentheses.
-        boolean inParens = false;
-        while (index < input.length()) {
-          char ch = input.charAt(index++);
-          if (ch == ',' && !inParens) {
-            break;
-          }
-          if (ch == '(' || ch == ')') {
-            inParens = ch == '(';
-          }
-        }
-      }
-    }
-  }
-
-  private static boolean htmlSpace(char ch) {
-    return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f';
   }
 
   private void checkLink(Tag<?> tag, String attribute, String url) {
@@ -293,27 +254,31 @@ public final class ViewValidation {
     }
   }
 
-  /// Checks a `<picture>` while the declarations of its `<img>` are at hand. The browser applies
-  /// them to the file of every `<source>`.
-  static void checkPicture(
-      Location picture, List<? extends Element> children, DiagnosticSink reporter) {
-    var tags =
-        children.stream()
-            .filter(TagElement.class::isInstance)
-            .map(child -> AuthoringAccess.get().tag((TagElement) child))
-            .toList();
-    if (tags.stream().anyMatch(tag -> tag.tag == HtmlTag.SOURCE)
-        && tags.stream()
-            .anyMatch(
-                tag -> tag.tag == HtmlTag.IMG && CssAccess.get().stretchesToRatio(tag.style))) {
+  /// Checks a `<picture>`, given the images `stretched` to a fixed ratio by their styles. The
+  /// browser applies the styles of its `<img>` to the file of every `<source>`.
+  static <M> void checkPicture(
+      ViewNode.Tag<M> picture, Set<ViewNode.Tag<M>> stretched, DiagnosticSink reporter) {
+    if (hasChild(picture.children(), tag -> tag.tag() == HtmlTag.SOURCE)
+        && hasChild(picture.children(), stretched::contains)) {
       reporter.report(
-          picture,
+          picture.location(),
           "picture-ratio",
           "The <img> of a <picture> with sources has a fixed CSS 'aspect-ratio', so the browser"
               + " stretches every source that has another ratio",
           "Set .dimensions(width, height) on the fallback image instead, so each source keeps its"
               + " own ratio, or crop all of them to the ratio with .objectFit(ObjectFit.COVER).");
     }
+  }
+
+  /// Whether a child element among `nodes`, looking through groups, matches `test`.
+  private static <M> boolean hasChild(List<ViewNode<M>> nodes, Predicate<ViewNode.Tag<M>> test) {
+    return nodes.stream()
+        .anyMatch(node ->
+            switch (node) {
+              case ViewNode.Tag<M> tag -> test.test(tag);
+              case ViewNode.Group<M> group -> hasChild(group.children(), test);
+              default -> false;
+            });
   }
 
   /// Checks a direct child of a content frame while its authored declarations are at hand. A child
@@ -402,7 +367,7 @@ public final class ViewValidation {
 
   static boolean hasAriaName(Tag<?> tag) {
     var attrs = tag.attributes();
-    return tag.unresolvedAttributes().contains("aria-labelledby")
+    return tag.unresolvedLabel()
         || isNonBlank(attrs.get("aria-label"))
         || isNonBlank(attrs.get("aria-labelledby"));
   }
@@ -417,7 +382,7 @@ public final class ViewValidation {
             case Tag<?> nested ->
                 !hiddenFromAssistiveTechnology(nested)
                     && ((nested.tag() == HtmlTag.IMG && isNonBlank(nested.attributes().get("alt")))
-                        || isNonBlank(nested.attributes().get("aria-label"))
+                        || hasAriaName(nested)
                         || containsReadableText(nested.children()));
           };
       if (found) {

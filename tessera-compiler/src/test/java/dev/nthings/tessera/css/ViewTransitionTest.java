@@ -9,10 +9,8 @@ import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalStateE
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
 import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.support.Scoped;
 import org.junit.jupiter.api.Test;
 
 class ViewTransitionTest {
@@ -71,22 +69,10 @@ class ViewTransitionTest {
   @Test
   void componentScopesRejectViewTransitions() {
     var root = ViewTransition.root().timing(CssDuration.ms(180), Easing.ease());
-    assertThatIllegalStateException().isThrownBy(() -> renderMain(new Panel(root)));
+    assertThatIllegalStateException().isThrownBy(() -> renderMain(new Scoped(div(), root)));
     assertThatIllegalStateException()
-        .isThrownBy(() -> renderMain(new Panel(scope -> scope.on(Media.MOTION_SAFE, root))))
+        .isThrownBy(() -> renderMain(new Scoped(div(), scope -> scope.on(Media.MOTION_SAFE, root))))
         .withMessageContaining("Compiler.withDocumentStyles");
-  }
-
-  private record Panel(ScopeBlock styles) implements Scope {
-    @Override
-    public void configureScope(ScopeStyle scope) {
-      styles.configure(scope);
-    }
-
-    @Override
-    public TagElement expand(ViewContext context) {
-      return div().text("Panel");
-    }
   }
 
   @Test

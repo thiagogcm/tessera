@@ -14,9 +14,12 @@ import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.Size;
 import dev.nthings.tessera.components.StyleRecipe;
 import dev.nthings.tessera.components.Variant;
+import dev.nthings.tessera.css.CssColor;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.CssShadow;
 import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Media;
+import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.State;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.css.Tokens;
@@ -27,15 +30,17 @@ import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.util.List;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
 class StyleReportTest {
   @Test
   void measuredSiteAndDeclarationHistoryBelongToTheSameEdition() {
-    var editions = java.util.List.of("Morning", "Evening").iterator();
+    var editions = List.of("Morning", "Evening").iterator();
     var snapshot =
         Inspector.of(Compiler.forSite())
-            .site(
+            .route(
                 () -> {
                   var edition = editions.next();
                   var headline =
@@ -74,7 +79,7 @@ class StyleReportTest {
                             "Story", main(p("Story").fontWeight(400).fontWeight(600))))));
     for (var path : publication.site().pages().keySet()) {
       var block =
-          java.util.Objects.requireNonNull(publication.styles().get(path))
+          Objects.requireNonNull(publication.styles().get(path))
               .overrides()
               .forProperty("font-weight")
               .blocks()
@@ -242,6 +247,19 @@ class StyleReportTest {
             "--label-size: 20px")
         .doesNotContain("--space-4:");
     assertThat(report.forToken("--absent").blocks()).isEmpty();
+  }
+
+  @Test
+  void tokenTraceShowsTheDarkValueOfTheRootTheme() {
+    var ring = new DesignToken.Shadow("ring", CssShadow.none());
+    var glow = Shadow.ring(CssLength.px(1), CssColor.white());
+    var theme = Theme.defaults().with(ring, CssShadow.lightDark(CssShadow.none(), glow));
+    var report =
+        Inspector.of(Compiler.forPage().withTheme(theme))
+            .styles(() -> PageDocument.of("Example", main(p("Hello"))));
+    assertThat(report.forToken("--ring").toText())
+        .containsSubsequence(
+            "--ring: none", "data-color-scheme=dark", "--ring: 0px 0px 0px 1px #ffffff");
   }
 
   @Test

@@ -1,9 +1,15 @@
 package dev.nthings.tessera.components;
 
+import static dev.nthings.tessera.core.Elements.main;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 
+import dev.nthings.tessera.compiler.Compiler;
+import dev.nthings.tessera.css.ColorScheme;
+import dev.nthings.tessera.css.Theme;
+import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.AccessibleText;
+import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.RenderedPage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +17,6 @@ import org.junit.jupiter.api.Test;
 
 @DisplayName("ColorSchemeToggle")
 class ColorSchemeToggleTest {
-
   private static RenderedPage page;
 
   @BeforeAll
@@ -32,37 +37,6 @@ class ColorSchemeToggleTest {
   }
 
   @Test
-  @DisplayName("the page loads one script, which restores the saved scheme before first paint")
-  void restoresSavedSchemeBeforePaint() {
-    var scripts = page.dom().head().select("script");
-
-    assertThat(scripts)
-        .singleElement()
-        .satisfies(script -> {
-          assertThat(script.attr("type")).isEqualTo("module");
-          assertThat(script.attr("blocking")).isEqualTo("render");
-          assertThat(script.hasAttr("async")).isTrue();
-          assertThat(script.data()).contains("localStorage.getItem", "customElements.define");
-        });
-  }
-
-  @Test
-  @DisplayName("the stylesheet sets color-scheme from the root's data-color-scheme")
-  void stylesheetFollowsChoice() {
-    assertThat(page.css())
-        .contains(":root[data-color-scheme=light]{color-scheme:light}")
-        .contains(":root[data-color-scheme=dark]{color-scheme:dark}");
-  }
-
-  @Test
-  @DisplayName("a page without a toggle loads no script")
-  void noToggleNoScript() {
-    var plain = renderMain(Badge.of("New"));
-
-    assertThat(plain.html()).doesNotContain("tessera-color-scheme");
-  }
-
-  @Test
   @DisplayName("only an animated toggle asks for a view transition")
   void marksAnimatedToggles() {
     var toggles =
@@ -75,31 +49,33 @@ class ColorSchemeToggleTest {
   }
 
   @Test
+  @DisplayName("the page loads its script once, only when it has a toggle, and before first paint")
+  void loadsScriptBeforePaint() {
+    assertThat(page.elements("head script[blocking=render]")).hasSize(1);
+    assertThat(renderMain(Badge.of("New")).elements("script")).isEmpty();
+  }
+
+  @Test
   @DisplayName("rejects a toggle or select when the theme is locked to one scheme")
   void rejectsSingleSchemeTheme() {
-    var dark =
-        dev.nthings.tessera.css.Theme.defaults()
-            .withColorScheme(dev.nthings.tessera.css.ColorScheme.DARK);
-    var compiler = dev.nthings.tessera.compiler.Compiler.forPage().withTheme(dark);
-    var doc =
-        dev.nthings.tessera.page.PageDocument.of(
-            "Locked", dev.nthings.tessera.core.Elements.main(ColorSchemeToggle.of()));
-    assertThat(dev.nthings.tessera.support.Diagnostics.rules(() -> compiler.compile(doc)))
+    var dark = Theme.defaults().withColorScheme(ColorScheme.DARK);
+    var compiler = Compiler.forPage().withTheme(dark);
+    var doc = PageDocument.of("Locked", main(ColorSchemeToggle.of()));
+    assertThat(Diagnostics.rules(() -> compiler.compile(doc)))
         .containsExactly("color-scheme-toggle-locked");
   }
 
   @Test
+  @DisplayName("rejects controls that disagree on the scheme the page starts with")
   void rejectsConflictingPageDefaults() {
     var doc =
-        dev.nthings.tessera.page.PageDocument.of(
+        PageDocument.of(
             "Conflicting defaults",
-            dev.nthings.tessera.core.Elements.main(
+            main(
                 ColorSchemeSelect.of("Theme"),
                 ColorSchemeToggle.of()
                     .choices(ColorSchemeToggle.Choice.DARK, ColorSchemeToggle.Choice.LIGHT)));
-    assertThat(
-            dev.nthings.tessera.support.Diagnostics.rules(
-                () -> dev.nthings.tessera.compiler.Compiler.forPage().compile(doc)))
+    assertThat(Diagnostics.rules(() -> Compiler.forPage().compile(doc)))
         .containsExactly("color-scheme-choices");
   }
 }

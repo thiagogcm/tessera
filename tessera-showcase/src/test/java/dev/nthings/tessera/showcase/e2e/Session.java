@@ -11,6 +11,7 @@ import com.microsoft.playwright.Request;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.TimeoutError;
 import com.microsoft.playwright.Tracing;
+import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.ColorScheme;
@@ -80,7 +81,7 @@ final class Session {
     return baseUrl + path;
   }
 
-  /// Opens a site path and returns once its custom elements are defined.
+  /// Opens a site path and checks that its custom elements are defined.
   ///
   /// Module scripts run before `load`, so an element still undefined then means its behavior never
   /// loaded; the request guard reports why.
@@ -88,7 +89,11 @@ final class Session {
     var response = page.navigate(url(path));
     assertThat(response).as("response for %s", path).isNotNull();
     assertThat(response.status()).as("status of %s", path).isLessThan(400);
-    page.waitForFunction("() => document.querySelectorAll(':not(:defined)').length === 0");
+    assertThat(
+            page.evaluate(
+                "Array.from(document.querySelectorAll(':not(:defined)'), el => el.localName)"))
+        .as("undefined elements on %s", path)
+        .isEqualTo(List.of());
     return page;
   }
 
@@ -115,6 +120,11 @@ final class Session {
     return page.getByRole(role, new Page.GetByRoleOptions().setName(name).setExact(true));
   }
 
+  /// An element of the given role inside `container` by exact accessible name.
+  static Locator role(Locator container, AriaRole role, String name) {
+    return container.getByRole(role, new Locator.GetByRoleOptions().setName(name).setExact(true));
+  }
+
   /// A button by exact accessible name.
   Locator button(String name) {
     return role(AriaRole.BUTTON, name);
@@ -127,8 +137,7 @@ final class Session {
 
   /// A link inside `container` by exact accessible name.
   static Locator link(Locator container, String name) {
-    return container.getByRole(
-        AriaRole.LINK, new Locator.GetByRoleOptions().setName(name).setExact(true));
+    return role(container, AriaRole.LINK, name);
   }
 
   /// A dialog by exact accessible name.
@@ -146,9 +155,22 @@ final class Session {
     return page.getByRole(AriaRole.TOOLTIP).filter(new Locator.FilterOptions().setHasText(text));
   }
 
+  /// The summary of a disclosure by the text it contains.
+  Locator summary(String text) {
+    return page.locator("summary").filter(new Locator.FilterOptions().setHasText(text));
+  }
+
   /// Text by exact content.
   Locator text(String text) {
     return page.getByText(text, new Page.GetByTextOptions().setExact(true));
+  }
+
+  /// Opens the page's search palette from its button.
+  Locator openSearch() {
+    button("Search").click();
+    var dialog = page.getByRole(AriaRole.DIALOG);
+    PlaywrightAssertions.assertThat(dialog).isVisible();
+    return dialog;
   }
 
   /// Presses Tab from the start of the page until `target` has focus, as a keyboard user reaches
@@ -169,6 +191,50 @@ final class Session {
     var box = element.boundingBox();
     assertThat(box).as("box of %s", element).isNotNull();
     return box;
+  }
+
+  /// Scrolls `element` to the middle of the window, without the page's smooth scrolling.
+  static void center(Locator element) {
+    element.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })");
+  }
+
+  /// Fails unless `popup` sits just above or below `trigger` and overlaps it horizontally.
+  static void assertNextTo(Locator popup, Locator trigger) {
+    var p = box(popup);
+    var t = box(trigger);
+    assertOverlapsInline(p, t);
+    var gapAbove = t.y - (p.y + p.height);
+    var gapBelow = p.y - (t.y + t.height);
+    assertThat(Math.max(gapAbove, gapBelow))
+        .as("gap between popup and trigger")
+        .isBetween(-1.0, 16.0);
+  }
+
+  /// Fails unless `popup` sits within 8px above `trigger` and overlaps it horizontally.
+  static void assertAbove(Locator popup, Locator trigger) {
+    var p = box(popup);
+    var t = box(trigger);
+    assertOverlapsInline(p, t);
+    assertThat(t.y - (p.y + p.height)).as("gap below the popup").isBetween(-1.0, 8.0);
+  }
+
+  private static void assertOverlapsInline(BoundingBox popup, BoundingBox trigger) {
+    assertThat(popup.x)
+        .as("popup starts before the trigger ends")
+        .isLessThan(trigger.x + trigger.width);
+    assertThat(popup.x + popup.width)
+        .as("popup ends after the trigger starts")
+        .isGreaterThan(trigger.x);
+  }
+
+  /// Waits until the animations of `element` have finished.
+  static void waitForAnimations(Locator element) {
+    waitUntil(element, "el => el.getAnimations().every(a => a.playState === 'finished')");
+  }
+
+  /// Waits until no transition runs on the page.
+  void waitForTransitions() {
+    page.waitForFunction("() => !document.getAnimations().some(a => a instanceof CSSTransition)");
   }
 
   /// Waits until `predicate`, a JavaScript function of the element, holds.
@@ -252,10 +318,18 @@ final class Session {
     return problems;
   }
 
-  /// Waits for one round trip to the page, so events it sent before the test ended are recorded.
+  /// Waits for one frame of the page, so events it sent before the test ended are recorded.
+  ///
+  /// A page still waiting for its stylesheet draws no frame, and `evaluate` has no timeout.
   void settle(List<Throwable> errors) {
     try {
-      page.evaluate("() => new Promise((resolve) => requestAnimationFrame(() => resolve()))");
+      page.evaluate(
+          """
+          () => new Promise((resolve) => {
+            requestAnimationFrame(() => resolve());
+            setTimeout(resolve, 250);
+          })
+          """);
     } catch (PlaywrightException e) {
       errors.add(e);
     }

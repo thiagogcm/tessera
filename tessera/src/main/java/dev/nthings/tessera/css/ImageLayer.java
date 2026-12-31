@@ -39,19 +39,24 @@ public final class ImageLayer implements CssValue {
     this.box = box;
   }
 
-  /// Centered at natural size without tiling. Gradients fill the positioning area.
+  /// Centered at natural size without tiling. Gradients fill the positioning area. Throws
+  /// IllegalArgumentException for a stack from [CssImage#of(CssImage, CssImage...)], whose images
+  /// each need their own layer.
   public static ImageLayer of(CssImage image) {
+    if (SchemePair.light(image) instanceof ImageStack) {
+      throw new IllegalArgumentException("Give each image of a stack its own layer");
+    }
     return new ImageLayer(image, "center", "auto", Repeat.NO_REPEAT, null);
   }
 
   /// Offsets from the left and top. Percentages refer to the space left after sizing the image.
   public ImageLayer at(CssLength x, CssLength y) {
-    return new ImageLayer(image, x.toCss() + " " + y.toCss(), size, repeat, box);
+    return new ImageLayer(image, CssText.spaced(x, y).toCss(), size, repeat, box);
   }
 
   /// The size of one tile.
   public ImageLayer size(CssLength width, CssLength height) {
-    return sized(width.toCss() + " " + height.toCss());
+    return sized(CssText.spaced(width, height).toCss());
   }
 
   /// Fill the box, cropping any excess.

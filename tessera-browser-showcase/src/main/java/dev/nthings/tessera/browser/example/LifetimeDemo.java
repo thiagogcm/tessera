@@ -34,15 +34,18 @@ final class LifetimeDemo {
 
   /// Mounts the panel; the toolbar also uses it to reopen the panel after it closes.
   BrowserRoot mount(String host) {
-    var preferences = new PreferencePanel(activity);
-    var mounted = BrowserRoot.mount(host, context -> view(context, preferences));
-    preferences.followMotion(mounted);
-    mounted.services().onDispose(() -> activity.record("panel closed"));
-    title.restore(mounted.services().localStorage());
-    note.restore(mounted.services().sessionStorage());
-    mounted.invalidate();
     this.host = host;
-    return mounted;
+    var preferences = new PreferencePanel(activity);
+    return BrowserRoot.mount(host, context -> view(context, preferences));
+  }
+
+  private void open(BrowserRoot root, BrowserServices services, PreferencePanel preferences) {
+    // The root releases its own work last, so this follows what each effect reports.
+    root.services().onDispose(() -> activity.record("panel closed"));
+    preferences.followMotion(services);
+    title.restore(services.localStorage());
+    note.restore(services.sessionStorage());
+    root.invalidate();
   }
 
   /// Mounts the toolbar, which outlives the panel.
@@ -66,6 +69,7 @@ final class LifetimeDemo {
                     Elements.p().role(Role.STATUS).text("Refreshed " + ticks + " times")))
         .child(preferences.view(root))
         .children(
+            Live.effect("open", services -> open(root, services, preferences)),
             refreshing
                 ? Live.effect("refresh-" + current, effect -> refresh(effect, current))
                 : Live.fragment(),

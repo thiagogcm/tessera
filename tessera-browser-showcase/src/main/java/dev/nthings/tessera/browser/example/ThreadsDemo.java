@@ -42,10 +42,7 @@ final class ThreadsDemo {
             Elements.section()
                 .ariaLabel("Threads")
                 .children(
-                    Elements.p().role(Role.STATUS).text("Clicks: " + clicks),
-                    Elements.ol()
-                        .ariaLabel("Log")
-                        .children(log.stream().map(Elements::li).toList())))
+                    Elements.p().role(Role.STATUS).text("Clicks: " + clicks), Ui.log("Log", log)))
         .children(
             Ui.button("Click", root.update(() -> clicks++)),
             Ui.button("Count down", () -> services.thread(() -> countDown(root))),

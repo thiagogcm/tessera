@@ -201,12 +201,13 @@ lets the browser own the slider during the drag. Copy event data while the handl
 The queued task uses the sample, never the event.
 
 ```java
-// Keep frame = services.previewFrame() across renders.
+// Keep preview = Effect.resource(BrowserServices::previewFrame) across renders and place it
+// with Live.effect("preview", preview).
 slider.onValueChange(value -> {
   var sample = Integer.parseInt(value);
-  frame.submit(() -> services.element(bar).previewNumber(WIDTH, sample));
+  preview.get().submit(() -> services.element(bar).previewNumber(WIDTH, sample));
 }).on(Events.CHANGE, event -> {
-  frame.cancel();
+  preview.get().cancel();
   width = Integer.parseInt(event.control().value());
   services.afterRender(() -> services.element(bar).clearPreview(WIDTH));
 });

@@ -96,7 +96,7 @@ public final class PublishedWeb implements SiteProject {
                 mount("forms", demo, p("The profile form is loading.")),
                 mount("defaults", demo, p("The defaults form is loading.")),
                 mount("shipping", demo, p("Shipping is loading."))),
-            page("/forms/static", "Static forms", DefaultsDemo.staticForm()),
+            page("/forms/static", "Static forms", new DefaultsDemo().fallback()),
             page("/lists", "Lists", mount("lists", demo, p("Loading."))),
             page("/lists/static", "Static lists", KeyedListDemo.content()),
             page("/tables", "Service health", mount("tables", demo, new TableDemo().fallback())),
@@ -126,24 +126,11 @@ public final class PublishedWeb implements SiteProject {
                 Documents.wasmMount("first", "waterfall", demo, WaterfallDemo.fallback("first")),
                 Documents.wasmMount("second", "waterfall", demo, WaterfallDemo.fallback("second"))),
             page("/waterfall/static", "Checkout trace", WaterfallDemo.fallback("waterfall")),
-            SiteRoute.of(
-                "/monitor",
-                PageDocument.of(
-                    "Checkout monitor",
-                    DocumentElement.of(Elements.main())
-                        .child(mount("monitor", demo, ServiceDemo.fallback())))),
-            SiteRoute.of(
-                "/monitor/static",
-                PageDocument.of("Checkout monitor", Elements.main(ServiceDemo.fallback()))),
-            SiteRoute.of(
-                "/build",
-                PageDocument.of(
-                    "Release build",
-                    DocumentElement.of(Elements.main())
-                        .child(mount("build", demo, BuildDemo.fallback())))),
-            SiteRoute.of(
-                "/build/static",
-                PageDocument.of("Release build", Elements.main(BuildDemo.fallback()))),
+            application(
+                "/monitor", "Checkout monitor", mount("monitor", demo, ServiceDemo.fallback())),
+            application("/monitor/static", "Checkout monitor", ServiceDemo.fallback()),
+            application("/build", "Release build", mount("build", demo, BuildDemo.fallback())),
+            application("/build/static", "Release build", BuildDemo.fallback()),
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
@@ -278,6 +265,12 @@ public final class PublishedWeb implements SiteProject {
 
   private static SiteRoute page(String path, String title, DocumentContent... content) {
     var document = DocumentElement.of(Elements.main(h1(title))).children(content);
+    return SiteRoute.of(path, PageDocument.of(title, document));
+  }
+
+  /// A page whose content brings its own heading.
+  private static SiteRoute application(String path, String title, DocumentContent content) {
+    var document = DocumentElement.of(Elements.main()).child(content);
     return SiteRoute.of(path, PageDocument.of(title, document));
   }
 }

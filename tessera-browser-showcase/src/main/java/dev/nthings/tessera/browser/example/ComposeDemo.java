@@ -80,7 +80,8 @@ final class ComposeDemo {
             Events.KEYDOWN,
             event -> {
               if (event.key().equals("Enter") && event.ctrlKey()) {
-                root.update(() -> fields.add(fields.removeFirst())).run();
+                fields.add(fields.removeFirst());
+                root.invalidate();
               }
             });
   }

@@ -126,7 +126,8 @@ public final class HtmlWriter {
     }
     for (var worker : page.workers()) {
       open("script", List.of("type", "application/json", "data-tessera-worker", worker.name()));
-      out.append(resources.workerData(worker)).append("</script>\n");
+      writeScriptBody(worker.name(), resources.workerData(worker));
+      out.append('\n');
     }
     for (var font : site.preloads()) {
       link(

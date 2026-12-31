@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Card;
+import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.Scope;
@@ -27,7 +28,9 @@ import dev.nthings.tessera.css.Layout;
 import dev.nthings.tessera.css.ScopeBlock;
 import dev.nthings.tessera.css.ScopeStyle;
 import dev.nthings.tessera.css.TrackList;
+import dev.nthings.tessera.document.DocumentContext;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.DocumentScope;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -160,6 +163,31 @@ class FramePlacementTest {
 
     assertThat(Diagnostics.rules(() -> page(late))).containsExactly("frame-placement");
     assertThat(page(deferred).select("body > p").text()).isEqualTo("Coastal light");
+  }
+
+  /// A document scope whose rules place paragraphs, holding `content`.
+  private record Placing(DocumentContent content) implements DocumentScope {
+    @Override
+    public void configureScope(ScopeStyle scope) {
+      scope.select("p", FRAME.content());
+    }
+
+    @Override
+    public DocumentElement expand(DocumentContext context) {
+      return DocumentElement.of(div()).child(content);
+    }
+  }
+
+  @Test
+  @DisplayName("a deferred frame leaves the reach of the scope that placed it")
+  void deferredFrameLeavesScopeStyles() {
+    var unplaced = frame().child(paragraph());
+
+    page(DocumentElement.of(main()).child(new Placing(unplaced)));
+    assertThat(
+            Diagnostics.rules(() ->
+                page(DocumentElement.of(main()).child(new Placing(Documents.deferred(unplaced))))))
+        .containsExactly("frame-placement");
   }
 
   /// A frame that is the root of a scope with `styles`.

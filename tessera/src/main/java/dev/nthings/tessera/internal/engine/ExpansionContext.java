@@ -38,7 +38,7 @@ public record ExpansionContext(
   /// The context of content that keeps this component path and id scope but leaves its parent for
   /// the end of the body, out of reach of what the elements around it imply.
   public ExpansionContext atDocumentEnd() {
-    return withNamespace(TagName.Namespace.HTML).withFrame(null);
+    return withNamespace(TagName.Namespace.HTML).withFrame(null).withScopedColumns(false);
   }
 
   ExpansionContext withNamespace(TagName.Namespace namespace) {

@@ -95,7 +95,7 @@ record RoleRules(
           PLAIN
               .containing(Role.RADIO)
               .allowing("aria-activedescendant", "aria-readonly", "aria-required");
-      case GROUP -> PLAIN.allowing("aria-activedescendant", "aria-readonly", "aria-required");
+      case GROUP -> PLAIN.allowing("aria-activedescendant");
       case COMBOBOX ->
           NAMED.allowing(
               "aria-activedescendant",

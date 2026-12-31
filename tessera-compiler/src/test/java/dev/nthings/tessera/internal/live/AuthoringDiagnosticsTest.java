@@ -89,6 +89,20 @@ class AuthoringDiagnosticsTest {
     render(content);
   }
 
+  @Test
+  @DisplayName("a descendant named by aria-labelledby names its control")
+  void labelledDescendantNames() {
+    var caption = ElementRef.scoped("caption");
+    var content =
+        main()
+            .children(
+                p().id(caption).text("Search"),
+                button().child(span().role(Role.IMG).ariaLabelledBy(caption)));
+
+    page(content);
+    render(content);
+  }
+
   static Stream<Arguments> unnamedFields() {
     return Stream.of(
         argumentSet("text field", Elements.input(InputType.TEXT), "input"),

@@ -417,7 +417,7 @@ public final class ViewValidation {
             case Tag<?> nested ->
                 !hiddenFromAssistiveTechnology(nested)
                     && ((nested.tag() == HtmlTag.IMG && isNonBlank(nested.attributes().get("alt")))
-                        || isNonBlank(nested.attributes().get("aria-label"))
+                        || hasAriaName(nested)
                         || containsReadableText(nested.children()));
           };
       if (found) {

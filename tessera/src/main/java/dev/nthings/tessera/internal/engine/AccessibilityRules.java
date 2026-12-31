@@ -1,5 +1,6 @@
 package dev.nthings.tessera.internal.engine;
 
+import dev.nthings.tessera.core.CustomElement;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
@@ -123,7 +124,7 @@ final class AccessibilityRules {
           describe(tag) + " has no accessible name",
           nameFix(tag, role));
     }
-    if (role != null && state.document && !context.detached()) {
+    if (role != null && state.document && !context.within(tag).detached()) {
       recordStructure(tag, role);
     }
   }
@@ -347,20 +348,18 @@ final class AccessibilityRules {
     } else if (RoleRules.of(role).namedLandmark()) {
       landmarks.computeIfAbsent(role, _ -> new ArrayList<>()).add(new Landmark(tag, nameKey(tag)));
     } else if (role == Role.HEADING) {
-      var level = tag.tag().headingLevel();
-      if (level == 0) {
-        level = ariaLevel(tag);
-      }
+      var level = headingLevel(tag);
       if (level > 0) {
         headings.add(new Heading(tag, level));
       }
     }
   }
 
-  private static int ariaLevel(Tag<?> tag) {
+  /// The exposed level of a heading, where `aria-level` overrides the native one, or 0 if unknown.
+  private static int headingLevel(Tag<?> tag) {
     var declared = tag.attributes().get("aria-level");
     // Only TagElement.ariaLevel writes it, already checked to be 1-6.
-    return declared == null ? 0 : Integer.parseInt(declared);
+    return declared == null ? tag.tag().headingLevel() : Integer.parseInt(declared);
   }
 
   /// Comparable form of the author-supplied name: label text, or the text of the elements that
@@ -533,7 +532,8 @@ final class AccessibilityRules {
 
   private static boolean isLabelable(Tag<?> tag) {
     if (!(tag.tag() instanceof HtmlTag html)) {
-      return false;
+      // A label can name a form-associated custom element, which only its script tells apart.
+      return tag.tag() instanceof CustomElement;
     }
     return switch (html) {
       case BUTTON, SELECT, TEXTAREA, OUTPUT -> true;

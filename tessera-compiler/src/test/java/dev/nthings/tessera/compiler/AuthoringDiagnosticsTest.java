@@ -2,12 +2,14 @@ package dev.nthings.tessera.compiler;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.button;
+import static dev.nthings.tessera.core.Elements.custom;
 import static dev.nthings.tessera.core.Elements.dialog;
 import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.core.Elements.el;
 import static dev.nthings.tessera.core.Elements.h1;
 import static dev.nthings.tessera.core.Elements.h2;
 import static dev.nthings.tessera.core.Elements.h3;
+import static dev.nthings.tessera.core.Elements.h4;
 import static dev.nthings.tessera.core.Elements.img;
 import static dev.nthings.tessera.core.Elements.input;
 import static dev.nthings.tessera.core.Elements.label;
@@ -202,6 +204,18 @@ class AuthoringDiagnosticsTest {
             "h3",
             1),
         argumentSet(
+            "a native heading whose aria-level skips",
+            main().children(h1().text("Title"), h2().ariaLevel(3).text("Detail")),
+            "heading-level-skip",
+            "h2",
+            1),
+        argumentSet(
+            "a required state on a group, which cannot expose it",
+            main().child(div().role(Role.GROUP).ariaRequired(true).text("Options")),
+            "aria-attribute-not-allowed",
+            "div",
+            1),
+        argumentSet(
             "an empty heading",
             main().children(h1().text("Title"), h2()),
             "role-name-required",
@@ -275,6 +289,21 @@ class AuthoringDiagnosticsTest {
                     h1().text("Page"),
                     dialog().ariaLabel("Details").children(h3().text("Inside"), nav().text("A")),
                     nav().text("B"))),
+        argumentSet(
+            "landmarks that are themselves hidden or popovers",
+            main()
+                .children(
+                    nav().ariaHidden(true).text("A"),
+                    nav().popover(PopoverMode.AUTO).text("B"),
+                    nav().text("C"))),
+        argumentSet(
+            "a native heading lowered to the next level by aria-level",
+            main().children(h2().text("Part"), h4().ariaLevel(3).text("Detail"))),
+        argumentSet(
+            "a label for a custom element, which may be form-associated",
+            main()
+                .children(
+                    label().labelFor(control).text("Date"), custom("date-field").id(control))),
         argumentSet(
             "a presentational image and a link named by aria-label",
             main()

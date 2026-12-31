@@ -28,6 +28,10 @@
     {"action": "measure", "selector": "input#lucene-query"},
     {"action": "reveal", "selector": ".results > li:first-child"},
     {"action": "waitState", "selector": ".results > li:first-child", "state": "inViewport", "value": "true"},
-    {"action": "measure", "selector": ".results > li:first-child"}
+    {"action": "measure", "selector": ".results > li:first-child"},
+    {"action": "activate", "selector": ".results a[href$='#SdkExporters']"},
+    {"action": "waitVisible", "selector": "details[open] #SdkExporters:target"},
+    {"action": "waitState", "selector": "#SdkExporters", "state": "inViewport", "value": "true"},
+    {"action": "measure", "selector": "#SdkExporters"}
   ]
 }

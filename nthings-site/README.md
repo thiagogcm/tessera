@@ -34,6 +34,21 @@ Use `tessera --json prepare` to build with live Java source references. The inst
 
 The site reads the documented projects from GitHub into `site/target/sources`. To work offline, set `NTHINGS_SOURCES` to a directory containing local clones of adf4j, otlp4j and helm4j. It reads each clone’s `origin/main`.
 
+## Preview under a path
+
+Set `RECONSTRUCTION_URL` on the build to publish this draft under a project path. Keep application routes and CLI journey arguments relative to the site root. Tessera adds the prefix when it publishes links and serves the snapshot.
+
+```sh
+RECONSTRUCTION_URL=https://example.org/demos/nthings \
+  tessera --json build --resolve --sizes --output target/site-prefix > target/preview.json
+id=$(jq -er '.data.snapshot.id' target/preview.json)
+tessera serve --snapshot "$id" --port 8080
+```
+
+Open `http://localhost:8080/demos/nthings/`. To replay the plans on this build, read the ID from `target/preview.json` in the commands below.
+
+The first pass builds the Lucene index with site-relative links. The final pass sets the public address for navigation, search and link previews. The prefixed preview runs all three labs with local data. Importing a public Confluence page requires the server endpoint. The supplied Cloudflare configuration serves the domain root from `target/site`.
+
 ## Activation and download sizes
 
 The directory, snapshot and size report come from one compilation. Keep the ID in `target/release.json` when replaying a release. Regenerating the Lucene index can change its bytes even when the documents stay the same.
@@ -44,7 +59,7 @@ jq '.data.sizes.bundles[] | {page, entry, activationBytes, resources}' target/re
 
 Each launch button shows `activationBytes` in decimal MB before compression. The calculation covers the launcher and WebAssembly image. Search declares the generated index as `lucene.index`, so the same bundle publishes it and includes it in the label. Tessera counts the shared bootstrap once in the file total. The home page starts none of the lab images.
 
-The three benches implement `SharedView`. A starter occupies the status slot in the published sample. Search hands the same reference to the live field. The editor, search jobs and shop start after the view commits. Their effects own request cancellation, clipboard feedback and the shop subscription.
+The three benches implement `SharedView`. A starter occupies the status slot in the published sample. Search hands the same reference to the live field. The editor, search jobs and shop start after the view commits. The effects cancel superseded requests and release the shop subscription. The converter renders the same `CopyButton` for each format before and after activation. A new document, selection or format replaces the button, so an earlier clipboard result cannot overwrite current feedback.
 
 ## Verification
 
@@ -60,7 +75,7 @@ Run `PublishedIT` after publishing the full site. It serves the actual files on 
 
 ### Browser journeys
 
-Use the publication ID from the build. Review each [plan](journeys/) before passing `--run`. Omit that flag to validate the plan without executing it.
+Use the publication ID from the build. Review each [plan](journeys/) before passing `--run`. Omit that flag to validate the plan and snapshot without installing browser tools.
 
 ```sh
 id=$(jq -er '.data.snapshot.id' target/release.json)
@@ -74,14 +89,14 @@ done
 ```
 
 - **Appearance** checks theme and animation preferences through a reload and a change to reduced motion.
-- **Search** fails `lucene.image` and `lucene.index` separately. Retry the image by keyboard, edit the query and retry the index. The field must recover its value and focus, and the first result must be visible after scrolling.
-- **Converter** checks that Java output survives a reload at 320 px, then repairs malformed JSON and reads the resulting document.
+- **Search** fails `lucene.image` and `lucene.index` separately. Retry the image by keyboard, edit the query and retry the index. The field must recover its value and focus. Follow the `SdkExporters` result and check that the public type opens in view, including under a project path.
+- **Converter** checks the copy control in the sample and live view, verifies that Java output survives a reload at 320 px, then repairs malformed JSON and reads the resulting document.
 - **Trace** follows a delayed payment from five spans to seven. It checks the selected stock call, both zoom endpoints and the scroll offset inside the byte table.
 - **History** filters for a declined payment, checks the empty latency bucket, opens the matching trace and returns to the same checkout by keyboard.
 
 Read `data.network` for the named resources, HTTP statuses and the steps where requests started and finished. The simulated 503s have no measured transfer size. A successful local response reports its encoded body size when available. Compression and caching can change transfer costs in production.
 
-The published-site tests cover a separate network failure during WebAssembly activation. They check the readable sample, keyboard retry and transfer of focus to the search field. They also exercise a late clipboard completion after the selected format changes.
+The published-site tests check that copying the example writes the displayed Java once, both before and after activation. They cover clipboard denial and a separate network failure during WebAssembly activation. They check the readable sample, keyboard retry and transfer of focus to the search field. They also exercise a late clipboard completion after the selected format changes.
 
 Compare the recorded report and live filters on the same publication.
 

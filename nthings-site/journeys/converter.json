@@ -7,6 +7,7 @@
   "forcedColors": "none",
   "timeoutMs": 30000,
   "steps": [
+    {"action": "waitAccessible", "selector": ".form button[aria-label='Copy Java']", "role": "button", "name": "Copy Java"},
     {"action": "waitEnabled", "selector": "button#bench-state"},
     {"action": "focus", "selector": "button#bench-state"},
     {"action": "press", "key": "Enter"},
@@ -14,6 +15,7 @@
     {"action": "waitText", "selector": "#bench-state strong", "text": "Java is running here"},
     {"action": "activate", "selector": ".tabs button:text-is(\"Java\")"},
     {"action": "waitState", "selector": ".tabs button:text-is(\"Java\")", "state": "pressed", "value": "true"},
+    {"action": "waitAccessible", "selector": ".form.open button", "role": "button", "name": "Copy Java"},
     {"action": "reload"},
     {"action": "waitEnabled", "selector": "button#bench-state"},
     {"action": "focus", "selector": "button#bench-state"},

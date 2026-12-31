@@ -36,13 +36,14 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | --- | --- | --- |
 | `ContentTabs` | `tessera-tabs.js` (`<tessera-tabs>`) | Sync panel selection through `aria-controls`; manage Arrow Left, Arrow Right, Home, and End focus |
 | `SearchPalette` | `tessera-search.js` (customized `<dialog>`) | Filter rendered links or [search a site index](sites.md#add-navigation-and-search), move result focus, and handle shortcuts |
-| `ColorSchemeToggle`, `ColorSchemeSelect` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Restore the choice saved in `localStorage` before the first paint; cycle the root's `data-color-scheme` through system, light, and dark; follow other tabs; change the scheme in a view transition when `animated()` |
+| `ColorSchemeToggle`, `ColorSchemeSelect` | `tessera-color-scheme.js` (`<tessera-color-scheme>`) | Restore the choice saved in `localStorage` before the first paint; set the root's `data-color-scheme` to the next or selected choice (system, light, and dark by default); follow other tabs; change the scheme in a view transition when `animated()` |
 | `Dropdown` with command or custom items | `tessera-menu.js` (`<tessera-menu>`) | Return focus to the menu button after a dialog opened from the menu closes |
 | `CopyButton` (and `CodeControls.copyButton()`) | `tessera-copy.js` | Copy `data-tessera-copy` text via the clipboard API and announce results in the adjacent live region |
+| `CodeControls.wrapButton()` | `code-controls.js` | Toggle line wrapping in the listing |
 | `Carousel` with external controls | `tessera-carousel.js` | Handle `--tessera-carousel-prev` and `--tessera-carousel-next` invoker commands and sync button disabled state |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 
-The tabs, menu, search, and color scheme modules listen on their own host element, so their listeners go away with it. The tooltip module listens for Escape on the document while a tooltip is shown. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
+The tabs, menu, search, and color scheme modules listen on their own host element, so those listeners go away with it. The search module also listens on the document for the shortcuts of its triggers, and the color scheme module on the window for a choice made in another tab. The copy module listens for clicks on the document. The tooltip module listens for Escape on the document while a tooltip is shown. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
 
 ## Verification boundary
 

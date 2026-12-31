@@ -117,7 +117,7 @@ var rail = TableOfContents.of("In this guide")
 var layout = DocLayout.of(Section.of("install", "Install")).tableOfContents(rail);
 ```
 
-To migrate, replace `.tocTitle(title)` with `.tableOfContents(TableOfContents.of(title))`. Declare reusable outline styles as `ComponentStyle.Block<TableOfContents>` in place of `ScopeBlock`. Inline `root`, `select` and `on` calls still work.
+Declare reusable outline styles as `ComponentStyle.Block<TableOfContents>`. `root`, `select` and `on` calls work there too.
 
 Run `tessera examples check outline` for the [compact version](../examples/static/example/Outline.java) and `tessera examples check rail` for the [sidebar](../examples/static/example/Rail.java).
 
@@ -148,7 +148,7 @@ var controls = CodeControls.of(listing).copyButton().wrapButton();
 
 Copy sends `listing.source()` to the Clipboard API. It preserves spaces, tabs and final newlines, normalizes CRLF and CR to LF, and excludes tooltips and line numbers. Copy embeds one extra copy of the source in an escaped attribute. It requires a secure context such as HTTPS or localhost. The button reports success or failure beside it.
 
-Wrap starts from the block's `wrapped()` setting. Each placement toggles independently. A page with controls loads one module. A standalone portable block and a decorator with no buttons add no script.
+Wrap starts from the block's `wrapped()` setting. Each placement toggles independently. A page loads one module for its copy buttons and one for its wrap buttons. A standalone portable block and a decorator with no buttons add no script.
 
 Run `tessera examples check listing` for the [annotated example](../examples/static/example/Listing.java).
 

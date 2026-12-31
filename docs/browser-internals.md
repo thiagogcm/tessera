@@ -2,6 +2,18 @@
 
 This guide documents the implementation contracts of the experimental `tessera-browser` runtime. See [Browser rendering](browser-rendering.md) for user-facing authoring and setup, and [Architecture](architecture.md) for shared module boundaries.
 
+## Runtime layers
+
+The public package `browser` holds handles and adapters. The runtime behind it is not exported:
+
+| Package | Owns |
+| --- | --- |
+| `internal.mount` | `MountedRoot`, the lifecycle behind `BrowserRoot`; `Lifetime`, the ownership behind `BrowserServices`; `DomReconciler`, `SiblingPlan`, `FormControl`, and `StyleSink`; and `WidgetController`, the contract of a stateful widget |
+| `internal.widget` | The controllers of `LiveDialog`, `LiveTabs`, and `LiveSearchPalette` |
+| `internal.dom` | `Dom`, `WidgetDom`, and `NativeEvent`, the only code that calls JavaScript |
+
+The runtime calls no public type of `browser`. `BrowserRoot` gives `MountedRoot` a function that renders one candidate, and `LiveElement` gives the reconciler `LiveBehavior` data: listeners, control properties, a widget binding, or an effect as a `Reaction` that receives its `Lifetime`.
+
 ## Live rendering pipeline
 
 `ViewRenderer.render(...)` (qualified-exported from `dev.nthings.tessera.internal.live` only to `dev.nthings.tessera.browser`) lowers `Placement<C, M>` trees through shared `ViewExpansion`, `ReferenceLinker`, and `ViewValidation` before any DOM mutation occurs. `tessera-browser` supplies a `LiveContext` wrapper around the shared `ExpansionContext`, while portable callbacks still receive only `ViewContext`.
@@ -10,13 +22,13 @@ The browser module owns the concrete payload type `M` carrying event listeners, 
 
 ## Commit phases and root lifecycle
 
-Each `BrowserRoot` owns its committed tree and runs one commit at a time. Every native listener, widget controller, and effect belongs to the mounted node that holds it, and `DomReconciler` releases a node's resources once, either when a commit replaces the node or when the root closes.
+Each `MountedRoot` owns its committed tree and runs one commit at a time. Every native listener, widget controller, and effect belongs to the mounted node that holds it, and `DomReconciler` releases a node's resources once, either when a commit replaces the node or when the root closes.
 
 ```mermaid
 sequenceDiagram
     accTitle: Browser commit phases
-    accDescr: BrowserRoot expands and validates a candidate, adds its style rules, patches the DOM, commits the tree with its references and IDs, retires obsolete work, hands off fallback focus and scroll on the first commit, and starts new effects only if the root remains open.
-    participant Root as BrowserRoot
+    accDescr: MountedRoot expands and validates a candidate, adds its style rules, patches the DOM, commits the tree with its references and IDs, retires obsolete work, hands off fallback focus and scroll on the first commit, and starts new effects only if the root remains open.
+    participant Root as MountedRoot
     participant Render as ViewRenderer
     participant Reconcile as DomReconciler
     participant App as Application callbacks
@@ -39,11 +51,11 @@ sequenceDiagram
     end
 ```
 
-`BrowserRoot` records its lifecycle in one private `Phase` enum (`OPEN`, `EXPANDING`, `COMMITTING`, `CLOSED`). A render turn first prepares a candidate (expansion, linking, and validation, leaving the DOM untouched), then commits it, retires what it replaced, and activates what it placed. `CLOSED` is terminal and idempotent: `close()` enters it before releasing anything, so callbacks that run during the release see a closed root.
+`MountedRoot` records its lifecycle in one private `Phase` enum (`OPEN`, `EXPANDING`, `COMMITTING`, `CLOSED`). A render turn first prepares a candidate (expansion, linking, and validation, leaving the DOM untouched), then commits it, retires what it replaced, and activates what it placed. `CLOSED` is terminal and idempotent: `close()` enters it before releasing anything, so callbacks that run during the release see a closed root.
 
 ```mermaid
 stateDiagram-v2
-    accTitle: BrowserRoot lifecycle states
+    accTitle: Browser root lifecycle states
     accDescr: An open root runs render turns. Closing an open root releases every owned resource at once; closing a rendering root releases them when its turn ends.
     [*] --> Open
     Open --> Expanding: Prepare a candidate
@@ -101,7 +113,7 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 ## Event dispatch and form property synchronization
 
-- **Native events**: The package-private `NativeEvent` record implements every sealed public event interface and holds only the dispatched JavaScript event, which it reads when an accessor is called; the `EventType` of the handler selects the interface it receives. A property the event lacks reads as its default. `KeyboardEvent.composing()` reads the native `isComposing` flag, which the built-in widget adapters also check before acting on a key.
+- **Native events**: The `NativeEvent` record implements every public event interface and holds only the dispatched JavaScript event, which it reads when an accessor is called; the `EventType` of the handler selects the interface it receives. A property the event lacks reads as its default. `KeyboardEvent.composing()` reads the native `isComposing` flag, which the built-in widget adapters also check before acting on a key.
 - **Listeners**: Listener identity is `(type, capture)`. Re-rendering with unchanged `EventOption` flags swaps the Java callback behind the single native listener without re-registering; changed flags re-register, and omitted listeners detach immediately. A spent `ONCE` listener stays spent until a render omits it.
 - **Portable defaults**: Shared `ControlLowerer` lowers `initialValue`, `initialChecked`, and `initialSelectedValues` identically for both backends and tags each default declaration in `ViewSnapshot`. On insertion, `DomReconciler` establishes the native reset baseline; on updates to retained controls, user edits survive. Newly added `<option>` elements still apply their declared default on arrival.
 - **Live control bindings**: Each mounted input, textarea, or select has one `FormControl`, which holds its native state across a commit. It applies the `ControlProperties` (bound values, checked flags, and multi-select lists) after DOM children are patched so native radio-group updates settle first. When a render removes a binding, it captures the native state of the control before patching and restores it afterwards, so control returns to the browser seamlessly. Only actual property differences are written.
@@ -109,9 +121,9 @@ For each parent, the pure `SiblingPlan` decides which previous sibling each cand
 
 ## Effects and host services
 
-`Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `BrowserServices`. Disposing a `BrowserServices` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `BrowserServices` runs it immediately.
+`Live.effect(key, effect)` lowers into a keyed `LinkedNode.Group` leaf holding an effect payload, anchored by a comment node. Each started effect owns one `Lifetime`, which its `BrowserServices` starts work in. Disposing a `Lifetime` runs its `onDispose` cleanups newest first, then cancels its pending work; subtrees dispose descendant first. Registering a cleanup on a disposed `Lifetime` runs it immediately.
 
-`BrowserRoot.services()` returns the `BrowserServices` the root owns, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
+`BrowserRoot.services()` uses the `Lifetime` of the root, which is disposed after every effect when the root closes. Pending timers (`timeout`, `interval`, `frame`) and requests (`fetchText`, `fetchBytes`) own individual native cancellation handles and `AbortController` instances that release automatically upon cancellation or when the owner is disposed.
 
 Operations on `BrowserElement`, the handle that `BrowserServices.element` returns, resolve `ElementRef` through the latest committed `ViewSnapshot.references()` map and look up the element inside the root's own host container, preventing cross-root access and never exposing raw JS objects.
 
@@ -170,6 +182,6 @@ Each root owns one constructed `CSSStyleSheet` (`StyleSink`), adopted into `docu
 
 ## Scheduling internals
 
-`BrowserRoot` schedules flushes into a macrotask queue, coalescing repeated `invalidate()` calls before the flush runs. Each flush applies up to 8 turns (`WORK_BUDGET`) before yielding to `requestAnimationFrame` so the browser can paint. If 32 consecutive turns (`RUNAWAY_LIMIT`) each invalidate the root again, scheduling halts with one browser `Error` and preserves the last committed tree until an external event or call invalidates the root.
+`MountedRoot` schedules flushes into a macrotask queue, coalescing repeated `invalidate()` calls before the flush runs. Each flush applies up to 8 turns (`WORK_BUDGET`) before yielding to `requestAnimationFrame` so the browser can paint. If 32 consecutive turns (`RUNAWAY_LIMIT`) each invalidate the root again, scheduling halts with one browser `Error` and preserves the last committed tree until an external event or call invalidates the root.
 
 `BrowserServices.frame` tasks of one root share a single native `requestAnimationFrame` request. When it fires, the root runs every task queued for that frame, then flushes synchronously within the same callback if any task invalidated it, cancelling the flush that invalidation scheduled. The render therefore commits before the browser paints that frame, under the same limits. A task queued while the batch runs waits for the next frame, as with native `requestAnimationFrame`.

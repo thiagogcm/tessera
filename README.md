@@ -2,7 +2,7 @@
 
 Tessera compiles Java components into HTML, CSS, and static assets. It provides typed element and style builders, reusable UI components, and tools for compiling and publishing multi-page sites.
 
-Use Tessera to build documentation, content sites, or server-rendered HTML in Java applications. The compiler checks element references, local links, form defaults, and accessibility rules before returning output. Built-in components rely on native browser controls and add small ES modules only when filtering, tab selection, menu focus return, or tooltips require them.
+Use Tessera to build documentation, content sites, or server-rendered HTML in Java applications. The compiler checks element references, local links, form defaults, and accessibility rules before returning output. Built-in components rely on native browser controls and add small ES modules only for behavior that needs a script, such as filtering, tab selection, menu focus return, or tooltips.
 
 Tessera requires **JDK 25** and targets current stable **Chromium and Firefox**. See [Browser support](docs/browser-support.md) for platform features and progressive fallbacks. An opt-in [browser rendering backend](docs/browser-rendering.md) mounts the same portable components in the browser through WebAssembly.
 

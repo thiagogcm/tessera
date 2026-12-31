@@ -39,7 +39,7 @@ Front matter is YAML between `---` lines at the top of the file.
 | --- | --- |
 | `frontMatter().value("title")` | The first value of a key, or empty when the key is missing or has no value |
 | `frontMatter().list("tags")` | Every value of a key, such as a YAML list |
-| `frontMatter().values()` | All keys with their values as strings |
+| `frontMatter().values()` | Every key with a scalar or flat list value, with its values as strings |
 | `frontMatter().yaml()` | The raw YAML, for a YAML library when you need nested maps or typed values |
 
 A page without front matter returns `FrontMatter.NONE`. The parser reads block lists and inline lists such as `tags: ["Java, JVM", web]`. Dates, booleans and numbers stay strings. Use `frontMatter().yaml()` for nested structures. Invalid YAML, duplicate keys, non-mapping roots and a missing closing `---` throw `MarkdownParseException`, an `IllegalArgumentException` with the position in the file. Write a thematic break at the very start of a page as `***`, because `---` opens front matter there. You can also read a standalone YAML mapping with `FrontMatter.parse(yaml)`.

@@ -44,11 +44,11 @@ This example uses standard SAM lambdas with `it`. Enabling the optional receiver
 | `CssLength.plus`, `minus`, `times` | Available as `+`, `-`, and `*` operators |
 | `Component` SAM interface | `Component { context -> ... }` |
 | `Scope` interface | Implement a class or `data class` with `expand` and optional `scopeId`/`configureScope` |
-| Accessors | Use `diagnostic.rule` for records and `page.html()` or `site.pages()` for compiled results |
-| Public sealed hierarchies | Exhaustive `when` over `Element`, `TagName`, `Condition`, `OutputMode`, `BrowserEvent`, `FetchResult`, and `PageTree.Node` |
+| Accessors | Read record components as properties, such as `diagnostic.rule`, `page.html` or `site.pages`, and call other accessors as methods, such as `page.sizes()` |
+| Public sealed hierarchies | Exhaustive `when` over `TagName`, `OutputMode`, `WorkerEvent`, `FetchResult`, `BrowserStorage.Read`, `BrowserStorage.Change`, and `PageTree.Node`. `Element` and `Condition` have internal variants, so add an `else` branch |
 | `@CheckReturnValue` value types | Pass `-Xreturn-value-checker=check` to flag discarded derived values |
 
-Tessera member names avoid Kotlin keywords and standard scope-function names. For example, `div().apply { child(span()) }` invokes Kotlin's `apply` cleanly. Component identity, keying, and expansion rules match [Components](components.md).
+Tessera builders define no member with the name of a Kotlin keyword or a standard scope function, so `div().apply { child(span()) }` invokes Kotlin's `apply`. Component identity, keying, and expansion rules match [Components](components.md).
 
 ## Enable receiver lambdas
 

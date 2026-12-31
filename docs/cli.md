@@ -414,7 +414,7 @@ Read `origin` on a layout box, a CSS node, an accessibility report or a keyboard
 
 Follow an argument array from `next` to repeat the same viewport, readiness condition and key sequence. Inspecting a group offers individual targets common to the requested widths. Snapshot follow-ups retain their publication ID. Other follow-ups reuse existing classes. After editing Java, run `prepare` again or inspect without `--reuse`.
 
-Fresh `serve`, `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. The showcase stores instrumented images and its development publication under `tessera-browser-showcase/target/inspection`. Use the same property to read the matching images from your site project. The CLI keeps separate runtime classpaths. A release reads only release assets. Keep development output local. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
+Fresh `prepare`, `serve`, `inspect` and `build --sources` commands set the Maven property `tessera.sources=true`. The showcase stores instrumented images and its development publication under `tessera-browser-showcase/target/inspection`. Use the same property to read the matching images from your site project. The CLI keeps separate runtime classpaths. A release reads only release assets. Keep development output local. A previously built release image is still inspectable with `--reuse`, with source information limited to the tracked parts of the page.
 
 ## Agent use
 

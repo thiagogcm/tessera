@@ -77,7 +77,7 @@ Compile a standalone page with external assets:
 var page = Compiler.forPage().withOutputMode(OutputMode.external("/assets")).compile(document);
 ```
 
-Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
+Under external output, vendored modules that page scripts import are published as `<assetBase>/modules/<sanitized-name>-<hash>/<entry>`, dedicated workers under `<assetBase>/workers/`, and [browser bundles](browser-rendering.md#publish-a-browser-bundle) under `<assetBase>/wasm/`; see [Import a vendored module](documents.md#import-a-vendored-module).
 
 Asset base paths must be absolute URL paths of ASCII letters, digits, `.`, `_` and `-`; relative paths, `//`, and `..` are rejected. Because filenames include content hashes, changing a resource produces a new URL.
 
@@ -139,18 +139,18 @@ erDiagram
 
 | Result type | Accessors |
 | --- | --- |
-| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()` |
-| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()` |
+| `CompiledPage` | `html()`, `css()`, `assets()`, `headers()`, `bundles()`, `embedded()`, `warnings()`, `sizes()` |
+| `CompiledSite` | `pages()` (in route order), `stylesheets()`, `assets()`, `headers()`, `siteHeaders()`, `redirects()`, `bundles()`, `embedded()`, `warnings()`, `headersFile()`, `searchIndexJson()`, `sitemapXml()`, `sizes()` |
 
 `site.stylesheets("/guide/")` gives the generated stylesheet URLs in link order. The full map uses the same normalized keys as `site.pages()`. Read the files from `site.assets()` or use `site.page("/guide/").css()` for the combined text. Use `site.pages()` to read HTML without decoding CSS.
 
 ## Measure published bytes
 
-Use `compileWithSizes` to get a [size report](../examples/static/example/Sizes.java) and the output from the same compilation. Plain `compile` skips accounting.
+Call `sizes()` on a compiled page or site for a [size report](../examples/static/example/Sizes.java) of that exact output.
 
 ```java
-var publication = Compiler.forSite().compileWithSizes(site);
-SiteWriter.writeToDirectory(publication.output(), Path.of("target/site"));
+var publication = Compiler.forSite().compile(site);
+SiteWriter.writeToDirectory(publication, Path.of("target/site"));
 var sizes = publication.sizes();
 System.out.printf("%d HTML + %d external = %d bytes%n",
     sizes.htmlBytes(), sizes.externalBytes(), sizes.totalBytes());
@@ -160,9 +160,9 @@ sizes.files().stream().limit(5)
 
 `files()` lists every emitted path, largest first. A shared font counts once. Identical bytes at two paths count twice. The total includes lazy images, the search index and deployment files such as `_headers`, `_redirects` and `sitemap.xml` when present. The writer’s `.tessera-site` marker and files retained from earlier builds are outside the report.
 
-For a standalone document, use `Compiler.forPage().compileWithSizes(document)`. The HTML has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
+The HTML of a standalone document has no assigned path. In inline mode its UTF-8 length is the entire publication. `sizes.embedded()` lists payloads already counted inside that HTML. Each entry compares the emitted bytes with `sourceBytes()` before escaping or compression and Base64 encoding. A generated import map includes its module URLs. Raw HTML stays opaque.
 
-`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. `publication.output().bundles()` also works without size measurement. Each entry maps stable resource IDs to output paths. For example, `search.image` resolves to the hashed Wasm file for that build.
+`sizes.bundles()` groups [Web Image activations](browser-rendering.md#choose-when-the-application-starts) by page and bundle. The bootstrap runs at page load. If any host starts on `LOAD`, all hosts of that bundle start then. Otherwise the first applicable `VISIBLE` or `PRESS` event starts them. `publication.bundles()` gives the same list. Each entry maps stable resource IDs to output paths. For example, `search.image` resolves to the hashed Wasm file for that build.
 
 Declare files fetched by the application on activation with the entry. Tessera publishes them at their original paths and checks collisions. The application decides when to fetch them.
 
@@ -451,11 +451,11 @@ DocumentComponent layout =
     };
 ```
 
-| `PageAddress` member | Value for route `/guide` under `baseUrl("https://example.com")` |
+| `PageAddress` member | Value for route `/guide` under `withBaseUrl(URI.create("https://example.com"))` |
 | --- | --- |
 | `routePath()` | `/guide` |
 | `documentUri()` | `/guide/` |
-| `absoluteUrl()` | `https://example.com/guide/` (empty without a `baseUrl`) |
+| `absoluteUrl()` | `https://example.com/guide/` (empty without a base URL) |
 | `isCurrent(href)` | `true` for `/guide`, `/guide/`, `/guide/index.html`, `./`, `#install`, and same-origin absolute URLs of the page |
 
 `isCurrent` resolves the link against `documentUri()` exactly as [site link validation](#write-links-as-browser-urls) does, ignoring the query and fragment. A page compiled on its own with `Compiler.forPage()` has no address, so `context.address()` is empty.

@@ -211,6 +211,16 @@ class SiteCompilationTest {
             "an asset below the marker of a published directory",
             List.of(pageAt("/")),
             List.of(Asset.text("/.tessera-site/sub", "a")),
+            tuple("file-path-collision", null)),
+        argumentSet(
+            "two routes that differ only in letter case",
+            List.of(pageAt("/about"), pageAt("/About")),
+            List.of(),
+            tuple("file-path-collision", "/About")),
+        argumentSet(
+            "two assets that differ only in letter case",
+            List.of(pageAt("/")),
+            List.of(Asset.text("/Logo.svg", "a"), Asset.text("/logo.svg", "b")),
             tuple("file-path-collision", null)));
   }
 

@@ -231,7 +231,7 @@
   },
   {
     "code": "file-path-collision",
-    "when": "Two outputs claim the same URL or file, or a file is also needed as a directory",
+    "when": "Two outputs claim the same URL or file, differ only in letter case, or need a path both as a file and as a directory",
     "fix": "Move one output and check each parent directory for competing file paths."
   },
   {

@@ -493,7 +493,7 @@ Site validation resolves local URLs in `href`, `src`, `poster`, `srcset` and `im
 | `/` | `/guides/caf%C3%A9/#caf%C3%A9%2Bintro` | Route `/guides/café`, ID `café+intro` |
 | `/guide` | `../assets/manual%20v1.pdf?download=1` | Asset `/assets/manual v1.pdf` |
 
-Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
+Define route and asset paths in unescaped logical form (such as `/guides/café`) and URL-encode them in links. Use `asset.url()` for the encoded link, including filenames with spaces or percent signs. Keep `asset.path().value()` for a lookup in `CompiledSite.assets()`. Every path the compiler accepts is an `OutputPath`: it starts with `/`, has no empty, `.` or `..` segment (a final `/` is allowed), and holds no `\`, `?`, `#`, `*` or control character. Routes are normalized first, so `guide/` becomes `/guide`. Paths that differ only in letter case collide, because macOS and Windows disks usually ignore case. Duplicate routes, file path collisions, missing targets, missing fragments, and malformed URLs report [compilation diagnostics](diagnostics.md).
 
 ### Combine static pages with a backend
 

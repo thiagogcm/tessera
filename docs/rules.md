@@ -280,7 +280,7 @@ Compare the page titles at both locations and change one normalized route path.
 
 ## file-path-collision
 
-Two outputs claim the same URL or file, or a file is also needed as a directory
+Two outputs claim the same URL or file, differ only in letter case, or need a path both as a file and as a directory
 
 Move one output and check each parent directory for competing file paths.
 

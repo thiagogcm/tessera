@@ -3,12 +3,13 @@ package dev.nthings.tessera.internal.resource;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.asset.OutputPath;
-import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.document.Integrity;
+import dev.nthings.tessera.internal.document.MountAttributes;
+import dev.nthings.tessera.page.PublicationSizes.Bundle;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Collections;
@@ -29,11 +30,6 @@ public final class BundlePublication {
       "default-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:;"
           + " style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
           + " connect-src 'self' data: blob:; object-src 'none'";
-
-  /// Marks a mount host; the bootstrap module starts every element carrying it.
-  public static final String MOUNT_ATTRIBUTE = "data-tessera-bundle";
-
-  public static final String START_ATTRIBUTE = "data-tessera-start";
 
   private static final byte[] BOOTSTRAP =
       PageScript.fromResource("wasm-bootstrap", BundlePublication.class, "wasm-bootstrap.js")
@@ -159,12 +155,12 @@ public final class BundlePublication {
     var launcher = file(bundle.launcher(), bundle.launcherIntegrity(), ".js");
     var image = file(bundle.image(), bundle.imageIntegrity(), ".wasm");
     var attributes = new LinkedHashMap<String, String>();
-    attributes.put(MOUNT_ATTRIBUTE, "");
-    attributes.put("data-tessera-entry", launcher.asset().path().value());
-    attributes.put("data-tessera-integrity", launcher.integrity());
-    attributes.put("data-tessera-image", image.asset().path().value());
-    attributes.put("data-tessera-image-integrity", image.integrity());
-    attributes.put("data-tessera-image-size", Integer.toString(image.asset().byteLength()));
+    attributes.put(MountAttributes.BUNDLE, "");
+    attributes.put(MountAttributes.LAUNCHER, launcher.asset().path().value());
+    attributes.put(MountAttributes.LAUNCHER_INTEGRITY, launcher.integrity());
+    attributes.put(MountAttributes.IMAGE, image.asset().path().value());
+    attributes.put(MountAttributes.IMAGE_INTEGRITY, image.integrity());
+    attributes.put(MountAttributes.IMAGE_SIZE, Integer.toString(image.asset().byteLength()));
     var paths = new LinkedHashMap<String, String>();
     paths.put("bootstrap", bootstrap.asset().path().value());
     var prefix = bundle.entry() + ".";

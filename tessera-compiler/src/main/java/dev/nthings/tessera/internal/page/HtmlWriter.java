@@ -1,7 +1,6 @@
 package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.PublicationSizes.Kind;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.internal.css.StyleSheet;
@@ -10,6 +9,7 @@ import dev.nthings.tessera.internal.engine.LinkedNode.Tag;
 import dev.nthings.tessera.internal.engine.LinkedNode.Text;
 import dev.nthings.tessera.internal.page.SizeMeter.PageSizes;
 import dev.nthings.tessera.internal.resource.PageResources;
+import dev.nthings.tessera.page.PublicationSizes.Kind;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;

@@ -2,7 +2,6 @@ package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
 import dev.nthings.tessera.css.TransitionKey;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
@@ -16,6 +15,7 @@ import dev.nthings.tessera.internal.resource.BundlePublication;
 import dev.nthings.tessera.internal.resource.BundlePublication.File;
 import dev.nthings.tessera.internal.resource.PageResources;
 import dev.nthings.tessera.page.PageDocument;
+import dev.nthings.tessera.page.PublicationSizes.Bundle;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;

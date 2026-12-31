@@ -1,4 +1,4 @@
-package dev.nthings.tessera.internal.site;
+package dev.nthings.tessera.internal.resource;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
@@ -46,7 +46,7 @@ public final class OutputPaths {
   }
 
   /// Claims the route path, the document URL and the output file of `route`.
-  void page(SiteRoute route) {
+  public void page(SiteRoute route) {
     var path = route.path().value();
     var output = route.address().outputPath().value();
     var claim = new Claim("Route \"" + path + "\"", route, output.equals(path));
@@ -73,23 +73,23 @@ public final class OutputPaths {
   }
 
   /// Claims `path` for a file the compilation writes later.
-  void reserve(String path, String kind) {
+  public void reserve(String path, String kind) {
     claim(path, new Claim(kind + " \"" + path + "\"", null, true));
   }
 
   /// Claims `path` for a `kind` of host handler, such as "Redirect".
-  void host(String path, String kind) {
+  public void host(String path, String kind) {
     claim(path, new Claim(kind + " \"" + path + "\"", null, false));
   }
 
   /// The route whose page answers `path` exactly, or null.
-  @Nullable SiteRoute route(String path) {
+  public @Nullable SiteRoute route(String path) {
     var claim = claims.get(path);
     return claim == null ? null : claim.route();
   }
 
   /// Every claimed path.
-  Set<String> claimed() {
+  public Set<String> claimed() {
     return Collections.unmodifiableSet(claims.keySet());
   }
 

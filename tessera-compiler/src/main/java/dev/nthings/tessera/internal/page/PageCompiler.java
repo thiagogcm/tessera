@@ -10,12 +10,13 @@ import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.internal.document.MountAttributes;
 import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.engine.LinkedNode;
 import dev.nthings.tessera.internal.engine.ViewValidation;
 import dev.nthings.tessera.internal.resource.BundlePublication;
+import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.internal.resource.PageResources;
-import dev.nthings.tessera.internal.site.OutputPaths;
 import dev.nthings.tessera.page.CompilationException;
 import dev.nthings.tessera.page.CompiledPage;
 import dev.nthings.tessera.page.PageDocument;
@@ -193,7 +194,7 @@ public final class PageCompiler {
     for (var node : nodes) {
       switch (node) {
         case LinkedNode.Tag<String> tag -> {
-          var mount = tag.attributes().containsKey(BundlePublication.MOUNT_ATTRIBUTE);
+          var mount = tag.attributes().containsKey(MountAttributes.BUNDLE);
           if (mount && forbidden) {
             reporter.report(
                 tag.location(),
@@ -207,7 +208,7 @@ public final class PageCompiler {
                   reporter,
                   forbidden || mount || MOUNT_UNAVAILABLE.contains(tag.tag()));
           if (mount) {
-            if ("press".equals(tag.attributes().get("data-tessera-activation")) && !childStart) {
+            if ("press".equals(tag.attributes().get(MountAttributes.ACTIVATION)) && !childStart) {
               reporter.report(
                   tag.location(),
                   "wasm-activation",
@@ -218,7 +219,7 @@ public final class PageCompiler {
             start |=
                 childStart
                     || tag.tag() == HtmlTag.BUTTON
-                        && tag.attributes().containsKey(BundlePublication.START_ATTRIBUTE)
+                        && tag.attributes().containsKey(MountAttributes.START)
                         && tag.attributes().containsKey("disabled")
                         && "button".equals(tag.attributes().get("type"));
           }

@@ -1,12 +1,12 @@
 package dev.nthings.tessera.internal.page;
 
 import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.PublicationSizes;
-import dev.nthings.tessera.compiler.PublicationSizes.Bundle;
-import dev.nthings.tessera.compiler.PublicationSizes.Embedded;
-import dev.nthings.tessera.compiler.PublicationSizes.File;
-import dev.nthings.tessera.compiler.PublicationSizes.Kind;
 import dev.nthings.tessera.document.PageAddress;
+import dev.nthings.tessera.page.PublicationSizes;
+import dev.nthings.tessera.page.PublicationSizes.Bundle;
+import dev.nthings.tessera.page.PublicationSizes.Embedded;
+import dev.nthings.tessera.page.PublicationSizes.File;
+import dev.nthings.tessera.page.PublicationSizes.Kind;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;

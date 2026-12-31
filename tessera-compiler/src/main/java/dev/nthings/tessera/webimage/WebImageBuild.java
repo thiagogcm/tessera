@@ -1,7 +1,6 @@
-package dev.nthings.tessera.inspect;
+package dev.nthings.tessera.webimage;
 
-import dev.nthings.tessera.document.GraalWebImage;
-import dev.nthings.tessera.internal.resource.ImageArchive;
+import dev.nthings.tessera.inspect.SourceOverlay;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -129,10 +128,8 @@ public final class WebImageBuild {
         classpath.add(isolated.toString());
         dependencies.forEach(path -> classpath.add(path.toString()));
         var file = stage.resolve("image.args");
-        SourceOverlay.arguments(
-            file,
-            String.join(File.pathSeparator, classpath),
-            new String[] {file.toString(), isolated.toString()});
+        SourceOverlay.writeArguments(
+            file, String.join(File.pathSeparator, classpath), List.of(isolated));
         var command = new ArrayList<String>();
         command.add(executable.toString());
         command.addAll(FLAGS);

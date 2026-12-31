@@ -39,16 +39,17 @@ The reactor defines four library artifacts, each a JPMS module, plus two showcas
 | `dev.nthings.tessera` | `internal.live` | Live rendering entry point (`ViewRenderer`, `EffectPlacement`, `ViewSnapshot`, `ViewException`); qualified-exported only to `dev.nthings.tessera.browser` |
 | `dev.nthings.tessera.compiler` (`tessera-compiler`) | `asset` | Public `Asset`, `OutputPath`, and `OutputMode`: published files, their paths, and whether a page links or holds them |
 | `dev.nthings.tessera.compiler` | `image` | Public `ImageVariants`: resolution variants of a local image and the component that shows them; the only package that uses `java.desktop` |
-| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, `GraalWebImage`, and document-only components |
-| `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, and its results `CompiledPage` and `CompilationException` |
+| `dev.nthings.tessera.compiler` | `document`, `document.components` | Public document placement (`DocumentElement`, `Documents`, `DocumentComponent`, `DocumentScope`), `WasmBundle`, and document-only components |
+| `dev.nthings.tessera.compiler` | `page` | Public `PageDocument` and `SeoMetadata`, the definition of one page, its results `CompiledPage` and `CompilationException`, and `PublicationSizes`, the bytes a page or site publishes |
 | `dev.nthings.tessera.compiler` | `site` | Public `SiteDefinition`, `SiteRoute`, route-derived `SiteNavigation`, `FontFace`, `LinkSpeculation`, and the result `CompiledSite` |
 | `dev.nthings.tessera.compiler` | `compiler` | Public `Compiler`, the entry point that compiles pages and sites, `Inspector`, which explains what a compiler does with a page, and `SiteProject`, which pairs a site with its compiler for tools |
 | `dev.nthings.tessera.compiler` | `publish` | Public `SiteWriter` and `SitePreviewServer`: a compiled site on disk or over HTTP |
 | `dev.nthings.tessera.compiler` | `inspect` | Public `PageTree`, `SourceTracking`, `BrowserStyles`, `BrowserStyleReport`, and `SourceOverlay`: where elements and styles come from, on the JVM, in the browser, and in a Web Image |
+| `dev.nthings.tessera.compiler` | `webimage` | Public `WebImageBuild`, which builds GraalVM Web Images, and `GraalWebImage`, which reads them as a `WasmBundle` |
 | `dev.nthings.tessera.compiler` | `internal.page` | Unexported page preparation and HTML emission (`PageCompiler`, `DocumentPass`, `HtmlWriter`) and the bundled widget scripts |
-| `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads (`PageResources`, `ScriptModules`, `BundlePublication`) |
-| `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `OutputPaths`, `SiteArtifacts`) |
-| `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, and cross-package builder access |
+| `dev.nthings.tessera.compiler` | `internal.resource` | Unexported files and inline code a page loads and the registry of published paths (`PageResources`, `ScriptModules`, `BundlePublication`, `OutputPaths`) |
+| `dev.nthings.tessera.compiler` | `internal.site` | Unexported site coordination, validation, and generated files (`SiteCompiler`, `SiteValidator`, `SiteArtifacts`) |
+| `dev.nthings.tessera.compiler` | `internal.document` | Unexported `DocumentTree`, its document-only placements, the attributes of a Wasm mount host, and cross-package builder access |
 | `dev.nthings.tessera.markdown` (`tessera-markdown`) | `markdown` | Public `Markdown` parser and `MarkdownPage`; converts commonmark-java syntax trees to document content |
 | `dev.nthings.tessera.browser` (`tessera-browser`) | `browser` | Public live authoring (`LiveContent`, `LiveElement`, `Live`, `BrowserEntry`, `BrowserRoot`, `BrowserServices`, live adapters); reconciliation, control sync, and Web Image DOM bridge stay package-private |
 | `dev.nthings.tessera.browser` | `browser.visualization` | Public browser input for plots (`TimeCursor`, `TimeBrush`, `TimeSlider`, `TimeControls`, `SeriesOverview`, `LiveSeries`, `FacetMenu`), built only on the public API of `browser` |
@@ -63,17 +64,16 @@ Inside `tessera-compiler`, every dependency points down. Definitions and results
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera-compiler
-    accDescr: The compiler package uses inspect and internal.site. The publish package uses internal.site. Both reach internal.page and site, which use internal.resource and page. The inspect and image packages know neither the compiler nor the site. All of them build on document and asset.
+    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. The publish package also uses internal.resource, which uses site. The site package uses page, and page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
     compiler --> inspect
     compiler --> isite["internal.site"]
-    publish --> isite
     isite --> ipage["internal.page"]
-    isite --> site
     ipage --> iresource["internal.resource"]
-    ipage --> page
+    publish --> iresource
+    iresource --> site
     site --> page
-    iresource --> document["document, asset"]
-    page --> document
+    page --> document["document, asset"]
+    webimage --> inspect
     inspect --> document
     image --> document
 ```

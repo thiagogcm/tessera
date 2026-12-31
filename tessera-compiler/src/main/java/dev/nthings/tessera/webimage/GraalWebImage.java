@@ -1,6 +1,6 @@
-package dev.nthings.tessera.document;
+package dev.nthings.tessera.webimage;
 
-import dev.nthings.tessera.internal.resource.ImageArchive;
+import dev.nthings.tessera.document.WasmBundle;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -41,8 +41,8 @@ public final class GraalWebImage {
 
   private GraalWebImage() {}
 
-  /// Reads and verifies a complete launcher and image published by
-  /// [dev.nthings.tessera.inspect.WebImageBuild]. The archive name before `.twi` is the entry.
+  /// Reads and verifies a complete launcher and image published by [WebImageBuild]. The archive
+  /// name before `.twi` is the entry.
   public static WasmBundle read(Path archive) {
     try {
       return ImageArchive.read(archive).bundle();

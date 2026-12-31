@@ -1,6 +1,6 @@
 package dev.nthings.tessera.cli;
 
-import dev.nthings.tessera.inspect.WebImageBuild;
+import dev.nthings.tessera.webimage.WebImageBuild;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;

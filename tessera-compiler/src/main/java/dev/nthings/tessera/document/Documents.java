@@ -7,8 +7,8 @@ import dev.nthings.tessera.core.Placer;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.internal.authoring.Composition;
 import dev.nthings.tessera.internal.document.DocumentTree;
+import dev.nthings.tessera.internal.document.MountAttributes;
 import dev.nthings.tessera.internal.engine.Placement;
-import dev.nthings.tessera.internal.resource.BundlePublication;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -70,7 +70,7 @@ public final class Documents {
   /// starts. Place as many as needed among ordinary controls. Each stays disabled until the
   /// bootstrap can respond. Use [TagElement#child] for a richer label.
   public static TagElement wasmStart(String label) {
-    return Elements.button(label).boolAttr("disabled").attr(BundlePublication.START_ATTRIBUTE, "");
+    return Elements.button(label).boolAttr("disabled").attr(MountAttributes.START, "");
   }
 
   /// Declares a host for `view` from an already built `bundle`. The compiler validates and

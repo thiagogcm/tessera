@@ -332,5 +332,13 @@ class OverlaysIT {
     assertThat(tooltip).isVisible();
     trigger.press("Escape");
     assertThat(tooltip).isHidden();
+
+    trigger.blur();
+    trigger.hover();
+    tooltip.hover();
+    session.page().keyboard().press("Escape");
+    assertThat(tooltip).isHidden();
+    trigger.focus();
+    assertThat(tooltip).isVisible();
   }
 }

@@ -55,8 +55,8 @@ class Tooltip {
       event.key !== "Escape" || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
     ) return;
     event.preventDefault();
-    this.#dismissed = true;
     this.#overPopup = false;
+    this.#dismissed = this.#overTrigger || this.#focused;
     clearTimeout(this.#timer);
     this.#popup.hidePopover();
   }

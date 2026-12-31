@@ -102,8 +102,8 @@ final class TooltipController extends WidgetController {
         && !WidgetDom.reserved(event)
         && Dom.popoverOpen(popup)) {
       Dom.preventDefault(event);
-      dismissed = true;
       overPopup = false;
+      dismissed = overTrigger || focused;
       timer = Dom.cancel(timer);
       hide();
     }

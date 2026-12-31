@@ -1,11 +1,12 @@
 package example;
 
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.Breadcrumbs;
-import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.ComponentPart;
 import dev.nthings.tessera.components.ContentTabs;
 import dev.nthings.tessera.components.SearchPalette;
+import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.components.TableOfContents;
 
 class Rejected {
@@ -14,9 +15,9 @@ class Rejected {
     Breadcrumbs.of();
   }
 
-  // try LiveElement.of(button).onClick(handler) for Java events. See tessera api Button.onClick
-  void liveActionOnPortableButton() {
-    Button.of("Save").onClick(() -> {});
+  // try LiveElement.of(input).on(Events.KEYDOWN, handler) for events other than clicks. See tessera api LiveElement
+  void otherEventOnPortableElement() {
+    Elements.textarea().on(Events.KEYDOWN, event -> {});
   }
 
   // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See tessera api metric

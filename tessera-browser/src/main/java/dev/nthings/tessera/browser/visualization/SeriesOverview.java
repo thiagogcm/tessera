@@ -61,8 +61,8 @@ public final class SeriesOverview<T> implements LiveComponent {
   }
 
   /// Native endpoints and range actions sharing this view and its time formatter.
-  public TimeControls controls(BrowserRoot root) {
-    return new TimeControls(root, view, format);
+  public TimeControls controls() {
+    return new TimeControls(view, format);
   }
 
   /// Pass this to [LiveSeries#watch] to hold the displayed domain during a drag.

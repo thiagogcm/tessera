@@ -41,10 +41,7 @@ final class ComposeDemo {
             LiveTabs.of(
                 ContentTabs.of("Order sections")
                     .scopeId("sections")
-                    .tab(
-                        "summary",
-                        "Summary",
-                        Ui.button("Cancel order", root.update(() -> confirming = true)))
+                    .tab("summary", "Summary", Ui.button("Cancel order", () -> confirming = true))
                     .tab("details", "Details", details(root))),
             confirmation(root));
   }
@@ -56,8 +53,8 @@ final class ComposeDemo {
         .body(fields.stream().map(name -> field(root, name).key(name)).toArray(Content[]::new));
   }
 
-  private LiveElement field(BrowserRoot root, String name) {
-    return LiveElement.of(Elements.div())
+  private Content field(BrowserRoot root, String name) {
+    return Elements.div()
         .child(input(root, name))
         .child(Elements.p(name + ": " + values.getOrDefault(name, "")));
   }
@@ -84,10 +81,10 @@ final class ComposeDemo {
                 .actions(
                     Ui.button(
                         "Confirm",
-                        root.update(() -> {
+                        () -> {
                           status = "cancelled, " + values.get("Reason");
                           confirming = false;
-                        }))))
+                        })))
         .bindOpen(confirming)
         .onDismiss(() -> confirming = false);
   }

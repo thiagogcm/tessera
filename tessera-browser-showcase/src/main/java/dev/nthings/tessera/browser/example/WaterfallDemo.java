@@ -5,7 +5,6 @@ import static dev.nthings.tessera.css.CssLength.px;
 import dev.nthings.tessera.browser.BrowserRoot;
 import dev.nthings.tessera.browser.Live;
 import dev.nthings.tessera.browser.LiveContext;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.Elements;
@@ -58,25 +57,27 @@ final class WaterfallDemo {
               .textColor(Checkout.Service.STOCK.color));
     }
     var inspector = Elements.aside(links.anchors(), card).ariaLabel(checkout.label("Span details"));
-    return LiveElement.of(checkout.panel())
+    return checkout
+        .panel()
         .child(checkout.services(selected))
         .child(brush.view(root))
         .child(
-            LiveElement.of(Elements.div().flex().flexWrap().gap(px(8)))
+            Elements.div()
+                .flex()
+                .flexWrap()
+                .gap(px(8))
                 .child(
                     Ui.button(
                         "Zoom to span",
-                        root.update(() ->
+                        () ->
                             navigation.navigate(
-                                navigation.viewport().brush(pinned.start(), pinned.end())))))
+                                navigation.viewport().brush(pinned.start(), pinned.end()))))
                 .child(
                     Ui.button(
-                        "Reset range",
-                        root.update(() -> navigation.navigate(navigation.viewport().reset()))))
+                        "Reset range", () -> navigation.navigate(navigation.viewport().reset())))
                 .child(
                     Ui.button(
-                        longest ? "Order by start" : "Longest first",
-                        root.update(() -> longest = !longest))))
+                        longest ? "Order by start" : "Longest first", () -> longest = !longest)))
         .child(
             checkout.rows(
                 window,

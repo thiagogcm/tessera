@@ -136,6 +136,11 @@ public final class TimeCursor {
         private boolean tabStop;
 
         @Override
+        public Content still() {
+          return host.copy().onClick(activate);
+        }
+
+        @Override
         public Content expand(LiveContext context) {
           long at = position.orElse(latest);
           boolean current = time == (times.contains(at) ? at : latest);
@@ -145,11 +150,10 @@ public final class TimeCursor {
                 LiveElement.of(host.tabIndex(current ? 0 : -1))
                     .on(Events.FOCUS, _ -> navigate(root, time))
                     .on(Events.KEYDOWN, event -> move(event, index))
-                    .onClick(
-                        root.update(() -> {
-                          seek(time);
-                          activate.run();
-                        }))
+                    .onClick(() -> {
+                      seek(time);
+                      activate.run();
+                    })
                     .intoElement();
           }
           return cached;

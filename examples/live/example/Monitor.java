@@ -5,7 +5,6 @@ import static dev.nthings.tessera.core.Elements.div;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.LiveSeries;
 import dev.nthings.tessera.browser.visualization.SeriesOverview;
 import dev.nthings.tessera.browser.visualization.TimeCursor;
@@ -122,8 +121,8 @@ public class Monitor {
     }
     var chart = detail;
     var active = cursor.current(data);
-    var range = overview.controls(root);
-    var panel = LiveElement.of(div())
+    var range = overview.controls();
+    var panel = div()
         .child(overview)
         .child(range.endpoints("Start", "End"))
         .child(range.preset(button("15 seconds"), 15))
@@ -137,18 +136,18 @@ public class Monitor {
         .child(div(active.map(s -> "Time " + s.time() + " s").orElse("Waiting for observations")))
         .child(distribution)
         .child(div(pinned.map(Monitor::describe).orElse("No pin")))
-        .child(LiveElement.of(button(view.following() ? "Pause" : "Follow live"))
-            .onClick(root.update(live::toggle)));
+        .child(button(view.following() ? "Pause" : "Follow live")
+            .onClick(live::toggle));
     if (!view.following()) {
       if (rows == null) rows = rows(root, data);
       panel.child(rows);
     }
-    data.latest().ifPresent(latest -> panel.child(LiveElement.of(button("Inspect latest report"))
-        .onClick(root.update(() -> {
+    data.latest().ifPresent(latest -> panel.child(button("Inspect latest report")
+        .onClick(() -> {
           view.pause();
           cursor.seek(latest.time());
           root.services().element(surface).focus();
-        }))));
+        })));
     return panel.child(live.watch("refresh", surface, Duration.ofSeconds(1), overview::dragging));
   }
 

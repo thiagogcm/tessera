@@ -27,6 +27,11 @@ public final class LiveSearchPalette extends BuiltinLiveComponent {
   }
 
   @Override
+  Content still() {
+    return palette;
+  }
+
+  @Override
   Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(palette),

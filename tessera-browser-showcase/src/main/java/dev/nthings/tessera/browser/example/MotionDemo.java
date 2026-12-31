@@ -42,7 +42,7 @@ final class MotionDemo {
   private boolean instant;
 
   Content view(BrowserRoot root) {
-    return LiveElement.of(Elements.section(Elements.h3("Review card")))
+    return Elements.section(Elements.h3("Review card"))
         .children(
             Live.effect(
                 "motion",
@@ -60,7 +60,7 @@ final class MotionDemo {
                 }),
             stamp(root),
             Ui.button("Stamp card", () -> startStamp(root)),
-            Ui.button("Skip stamp", root.update(() -> skipping = true)),
+            Ui.button("Skip stamp", () -> skipping = true),
             card(root),
             Ui.button("Send to review", () -> move(root, true)),
             Ui.button("Return to draft", () -> move(root, false)),

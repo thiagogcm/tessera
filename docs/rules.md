@@ -96,7 +96,7 @@ Place it in the page around the browser root, or build it from elements.
 
 A page holds content that works only in a browser root, such as an element with a handler or an effect
 
-Return it from the view passed to `BrowserRoot.mount`.
+Mount the view that holds it with `Documents.wasmMount`, or show its initial state with `Documents.still`.
 
 ## image-alt
 

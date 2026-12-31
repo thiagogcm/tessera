@@ -88,6 +88,11 @@ public final class LiveDialog extends BuiltinLiveComponent implements FluentBuil
   }
 
   @Override
+  Content still() {
+    return dialog;
+  }
+
+  @Override
   Content expand(LiveContext context) {
     var portable = WidgetBridge.scope(dialog);
     return new WidgetScope(

@@ -74,7 +74,7 @@ For the last check, open the generated `inspect-example.html` and switch tabs wi
 
 - Use `div("Total")` or `output("42")` for escaped text. Pass elements to compose markup, as in `div(span("Total"), output("42"))`.
 - Any parent accepts any content. For an automatic outline, place a `TableOfContents` in the page. Use `Section.of(id, title)` to register each destination. A plain heading alone does not register an outline entry.
-- For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, wrap the button with `LiveElement.of(...)` and call `onClick`. Use `root.update(change)` when the change should trigger another render.
+- For a native dialog command, use the drawer's `triggerButton`. For a Java click handler, call `onClick(action)` on the button or any element. The root renders again after the action. For another event, use `LiveElement.of(element).on(event, handler)`.
 - Use a part published by the component you are styling. For example, `ContentTabs.SELECTED_TAB` belongs to `ContentTabs`. The compiler rejects a `CodeBlock` part in that scope.
 - Keep the value returned by `withCategory` or `withDescription`. Each call creates a changed copy.
 

@@ -47,6 +47,11 @@ public final class LiveTabs extends BuiltinLiveComponent implements FluentBuilde
   }
 
   @Override
+  Content still() {
+    return tabs;
+  }
+
+  @Override
   Content expand(LiveContext context) {
     return new WidgetScope(
         WidgetBridge.scope(tabs),

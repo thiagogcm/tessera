@@ -77,7 +77,7 @@
   {
     "code": "live-outside-root",
     "when": "A page holds content that works only in a browser root, such as an element with a handler or an effect",
-    "fix": "Return it from the view passed to `BrowserRoot.mount`."
+    "fix": "Mount the view that holds it with `Documents.wasmMount`, or show its initial state with `Documents.still`."
   },
   {
     "code": "image-alt",

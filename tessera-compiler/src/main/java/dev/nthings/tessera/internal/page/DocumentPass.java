@@ -18,6 +18,7 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.document.WasmActivation;
 import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.BundledBehavior;
+import dev.nthings.tessera.internal.authoring.Interaction;
 import dev.nthings.tessera.internal.authoring.TagData;
 import dev.nthings.tessera.internal.css.StyleSheet;
 import dev.nthings.tessera.internal.diagnostic.SourceAttributes;
@@ -46,6 +47,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 /// The document backend of the shared [ViewExpansion]: orders one page's expansion (body, late
@@ -60,6 +62,9 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
   final @Nullable URI canonicalUrl;
   private final CompilationSettings settings;
   final BundlePublication.Mounts mounts;
+
+  /// Whether the content being expanded stands in for a browser root that has not started.
+  private boolean still;
 
   private final ArrayDeque<Runnable> late = new ArrayDeque<>();
   private final List<Deferred> deferred = new ArrayList<>();
@@ -171,12 +176,48 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
     if (content instanceof DocumentTree(var node)) {
       return lower(node, context);
     }
-    state.report(
-        context.location(),
-        "live-outside-root",
-        content.describe() + " runs only in a browser root",
-        "Place it in the view of a browser root, or use a native control here.");
+    if (still) {
+      return expand(content.still().intoElement(), context);
+    }
+    reportLive(content.describe(), context.location());
     return new ViewNode.Empty<>();
+  }
+
+  @Override
+  protected @Nullable DocumentPayload interact(
+      Interaction interaction,
+      @Nullable DocumentPayload payload,
+      Location location,
+      ExpansionContext context) {
+    if (!still) {
+      reportLive("An element with a Java handler", location);
+    }
+    return payload;
+  }
+
+  @Override
+  protected boolean still() {
+    return still;
+  }
+
+  private void reportLive(String content, Location location) {
+    state.report(
+        location,
+        "live-outside-root",
+        content + " runs only in a browser root",
+        "Mount the view that holds it with Documents.wasmMount, or show its initial state with"
+            + " Documents.still.");
+  }
+
+  /// Runs `expansion` with live content shown as it looks before its root starts.
+  private <T> T showing(boolean stillContent, Supplier<T> expansion) {
+    var outer = still;
+    still = stillContent;
+    try {
+      return expansion.get();
+    } finally {
+      still = outer;
+    }
   }
 
   @Override
@@ -189,9 +230,11 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
           defer(expand(deferred.child(), context.atDocumentEnd()), deferred.priority());
       case DocumentTree.Late(var section) -> {
         var slot = new ViewNode.Slot<DocumentPayload>();
-        late.add(() -> slot.fill(expandWith("Late", section, context)));
+        var stillHere = still;
+        late.add(() -> slot.fill(showing(stillHere, () -> expandWith("Late", section, context))));
         yield slot;
       }
+      case DocumentTree.Still(var child) -> showing(true, () -> expand(child, context));
       case DocumentTree.Mount mount -> {
         var host = Elements.div().id(ElementRef.page(mount.id()));
         mounts.mount(mount.bundle(), mount.activation()).forEach(host::attr);
@@ -206,7 +249,10 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
         var fallbackScope = ViewScope.host(mount.id());
         yield tag(
             host,
-            child -> List.of(expand(mount.fallback(), child.withRootScope(fallbackScope))),
+            child ->
+                List.of(
+                    showing(
+                        true, () -> expand(mount.fallback(), child.withRootScope(fallbackScope)))),
             new DocumentPayload.MountHost(mount.activation()),
             context);
       }

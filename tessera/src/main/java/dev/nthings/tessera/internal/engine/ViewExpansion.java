@@ -19,6 +19,7 @@ import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.internal.authoring.AuthoringAccess;
 import dev.nthings.tessera.internal.authoring.BackendContent;
 import dev.nthings.tessera.internal.authoring.ClassNames;
+import dev.nthings.tessera.internal.authoring.Interaction;
 import dev.nthings.tessera.internal.authoring.PortableNode;
 import dev.nthings.tessera.internal.authoring.SharedStyles;
 import dev.nthings.tessera.internal.authoring.TagData;
@@ -84,6 +85,15 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
 
   /// Lowers content of either backend. Content of the other one is reported and left out.
   protected abstract ViewNode<M> backend(BackendContent content, ExpansionContext context);
+
+  /// The payload of an element that carries `interaction` and, from its own placement, `payload`.
+  protected abstract @Nullable M interact(
+      Interaction interaction, @Nullable M payload, Location location, ExpansionContext context);
+
+  /// Whether interactive elements show their initial state without running.
+  protected boolean still() {
+    return false;
+  }
 
   protected final ViewNode<M> lower(Placement<C, M> content, ExpansionContext context) {
     return switch (content) {
@@ -315,7 +325,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
   protected final ViewNode.Tag<M> tag(
       TagElement host,
       Function<ExpansionContext, List<ViewNode<M>>> extra,
-      @Nullable M payload,
+      @Nullable M placed,
       ExpansionContext context) {
     var element = AuthoringAccess.get().tag(host);
     var tagName = element.tag;
@@ -347,6 +357,19 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
       attrs.put("id", domId);
     }
     validateNamespace(tagName, context.namespace(), location);
+
+    var payload = placed;
+    var initial = element.initial;
+    var interaction = element.interaction;
+    if (interaction != Interaction.NONE) {
+      payload = interact(interaction, placed, location, context);
+      if (still()) {
+        initial = interaction.initial(initial);
+        if (interaction.click() != null && tagName == HtmlTag.BUTTON) {
+          attrs.put("disabled", "");
+        }
+      }
+    }
 
     var style = identityStyles(element, domId, location);
     Map<String, String> live = Map.of();
@@ -413,15 +436,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
     }
     var node =
         new ViewNode.Tag<>(
-            tagName,
-            location,
-            payload,
-            attrs,
-            references,
-            children,
-            live,
-            element.initial,
-            companion);
+            tagName, location, payload, attrs, references, children, live, initial, companion);
     if (context.frame() != null) {
       ViewValidation.checkFrameChild(node, style, state);
     }

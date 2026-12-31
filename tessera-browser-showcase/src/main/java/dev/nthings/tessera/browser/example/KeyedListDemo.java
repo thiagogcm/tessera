@@ -50,21 +50,14 @@ public final class KeyedListDemo {
   private Content view(LiveContext context) {
     var root = context.root();
     var actions = new Actions(root, revision);
-    return LiveElement.of(
-            Elements.aside()
-                .ariaLabel("Keyed list example")
-                .p(Tokens.SPACE_6)
-                .children(
-                    Elements.h2().text("Keyed entries"),
-                    Elements.p()
-                        .role(Role.STATUS)
-                        .text(
-                            "Revision: "
-                                + revision
-                                + "; choices: "
-                                + choices
-                                + "; last: "
-                                + lastChoice)))
+    return Elements.aside()
+        .ariaLabel("Keyed list example")
+        .p(Tokens.SPACE_6)
+        .children(
+            Elements.h2().text("Keyed entries"),
+            Elements.p()
+                .role(Role.STATUS)
+                .text("Revision: " + revision + "; choices: " + choices + "; last: " + lastChoice))
         .child(
             feed
                 ? Live.effect(
@@ -74,20 +67,22 @@ public final class KeyedListDemo {
                             Duration.ofMinutes(1), () -> keys.addFirst("item-" + nextKey++)))
                 : Elements.fragment())
         .child(
-            LiveElement.of(Elements.div().flex().gap(Tokens.SPACE_2))
+            Elements.div()
+                .flex()
+                .gap(Tokens.SPACE_2)
                 .children(
                     Ui.checkbox("Live feed", feed, value -> feed = value),
-                    Ui.button("Reverse entries", root.update(() -> Collections.reverse(keys))),
+                    Ui.button("Reverse entries", () -> Collections.reverse(keys)),
                     Ui.button(
                         "Remove first entry",
-                        root.update(() -> {
+                        () -> {
                           if (!keys.isEmpty()) {
                             keys.removeFirst();
                           }
-                        })),
-                    Ui.button("Refresh entries", root.update(() -> revision++)),
-                    Ui.button("Toggle details", root.update(() -> details = !details)),
-                    Ui.button("Replace entry type", root.update(() -> alternate = !alternate))))
+                        }),
+                    Ui.button("Refresh entries", () -> revision++),
+                    Ui.button("Toggle details", () -> details = !details),
+                    Ui.button("Replace entry type", () -> alternate = !alternate)))
         .child(content(keys, details, alternate, actions));
   }
 
@@ -139,7 +134,7 @@ public final class KeyedListDemo {
 
   private static Content content(
       List<String> keys, boolean details, boolean alternate, Actions actions) {
-    var section = LiveElement.of(section());
+    var section = section();
     for (var key : keys) {
       Content row =
           alternate && key.equals("b")

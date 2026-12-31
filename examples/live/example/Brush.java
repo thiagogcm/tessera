@@ -5,7 +5,6 @@ import static dev.nthings.tessera.css.CssLength.pct;
 import static dev.nthings.tessera.css.CssLength.px;
 
 import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.TagElement;
@@ -38,15 +37,15 @@ public class Brush {
     return svg;
   }
 
-  private LiveElement render(BrowserRoot root) {
+  private TagElement render(BrowserRoot root) {
     var surface = brush.bind(root, overview(), navigation);
-    var panel = LiveElement.of(div("Drag to zoom. Home resets the range."))
-        .child(LiveElement.of(div().relative()).child(surface)
+    var panel = div("Drag to zoom. Home resets the range.")
+        .child(div().relative().child(surface)
             .child(brush.overlay().bg(CssColor.srgb(0xffc777, .6))))
-        .child(new TimeControls(root, navigation, n -> n + " s").endpoints("Start", "End"));
+        .child(new TimeControls(navigation, n -> n + " s").endpoints("Start", "End"));
     for (var task : tasks.rows()) {
-      panel.child(LiveElement.of(dev.nthings.tessera.core.Elements.button(task.value()))
-          .onClick(root.update(() -> zoom(task))));
+      panel.child(dev.nthings.tessera.core.Elements.button(task.value())
+          .onClick(() -> zoom(task)));
     }
     return panel;
   }

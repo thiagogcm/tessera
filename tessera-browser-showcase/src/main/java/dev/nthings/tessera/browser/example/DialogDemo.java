@@ -104,10 +104,10 @@ final class DialogDemo {
     }
     return page.child(sessionWarning)
         .child(
-            LiveElement.of(
-                    Elements.button().onlyIf(confirming || saving, el -> el.boolAttr("disabled")))
+            Elements.button()
+                .onlyIf(confirming || saving, el -> el.boolAttr("disabled"))
                 .text(saving ? "Saving" : "Save")
-                .onClick(root.update(() -> confirming = true)))
+                .onClick(() -> confirming = true))
         .child(confirmation)
         .child(Ui.button("Show filters", () -> root.services().element(filtersRef).show()))
         .child(filters)

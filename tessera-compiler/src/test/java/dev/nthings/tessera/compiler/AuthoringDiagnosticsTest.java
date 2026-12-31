@@ -86,6 +86,18 @@ class AuthoringDiagnosticsTest {
             "button",
             1),
         argumentSet(
+            "a click handler on a page that starts no browser root",
+            main().child(button("Save").onClick(() -> {})),
+            "live-outside-root",
+            "button",
+            1),
+        argumentSet(
+            "a bound field beside a mounted view",
+            main().child(input(InputType.TEXT).ariaLabel("Name").bindValue("Ada", _ -> {})),
+            "live-outside-root",
+            "input",
+            1),
+        argumentSet(
             "an image with neither dimensions nor aspect-ratio",
             main().child(img("/banner.jpg", "Banner")),
             "image-dimensions",

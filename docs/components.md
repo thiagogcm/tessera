@@ -34,7 +34,7 @@ Elements, components, scopes, [document content](documents.md) and [live content
 
 ```java
 Callout.of(Callout.Kind.NOTE, Footnote.of("Tested on Linux.").reference());
-Card.of("Order").actions(LiveElement.of(Button.of("Cancel")).onClick(cancel));
+Card.of("Order").actions(Button.of("Cancel").onClick(this::cancel));
 ```
 
 Where content can run is checked when the page or browser root is built:
@@ -43,7 +43,7 @@ Where content can run is checked when the page or browser root is built:
 | --- | --- | --- |
 | Elements, `Component`, `Scope`, and the built-in components of this guide | Yes | Yes |
 | `Documents`, `DocumentComponent`, `DocumentScope`, and `document.components` | Yes | Reports [`document-only-content`](rules.md#document-only-content) |
-| `LiveElement`, `LiveComponent`, `LiveScope`, `Live.effect`, and live adapters | Reports [`live-outside-root`](rules.md#live-outside-root) | Yes |
+| Elements with `onClick`, `bindValue` or `bindChecked`, `LiveElement`, `LiveComponent`, `LiveScope`, `Live.effect`, and live adapters | Only as the [initial state of a view](browser-rendering.md#show-the-view-before-it-starts). Anywhere else, reports [`live-outside-root`](rules.md#live-outside-root) | Yes |
 
 A value passed to a parent is read when the page or root is built, so later edits to an element still show. Use `copy()` to keep a version apart from later edits, as in the [capture example](../examples/static/example/Capture.java).
 
@@ -440,9 +440,9 @@ var close =
 
 For a decorative icon before the visible label, use `tab(key, label, icon, content)` or `disabledTab(key, label, icon, content)`. The icon must be non-interactive. The text label names both the tab and its panel.
 
-Buttons are portable and carry no Java event handlers. Wrap a configured button in `LiveElement.of(button)` to add one. For example, disable a trigger before wrapping it. Calling `disabled()` later only affects future conversions.
+Call `onClick(action)` on a `Button` or any element to run Java code in a browser root. See [Mount a view](browser-rendering.md#mount-a-view) for this and the other handlers.
 
-`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. `LiveElement.of` calls it once.
+`TagElement`, `Button`, `Image` and `Picture` all implement `TagHost`. Each call to `toTagElement()` produces an independently editable tag with the current settings. `LiveElement.of` calls it once, so configure a button before you wrap it.
 
 ## Link elements with identity references
 

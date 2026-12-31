@@ -53,6 +53,14 @@ public record DocumentTree(Placement<DocumentContext, DocumentPayload> node)
     }
   }
 
+  /// Live content that a page shows as it looks before its root starts.
+  public record Still(Element child) implements Special {
+    @Override
+    public String describe() {
+      return "Still content";
+    }
+  }
+
   public record Late(Function<DocumentContext, ? extends Content> content) implements Special {
     @Override
     public String describe() {

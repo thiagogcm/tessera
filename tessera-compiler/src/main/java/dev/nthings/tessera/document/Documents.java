@@ -62,6 +62,13 @@ public final class Documents {
     return place(new DocumentTree.Late(content));
   }
 
+  /// Shows `content` as it looks before its browser root starts, on a page that never starts one.
+  /// Buttons with a click handler are disabled, bound controls show their value, and effects are
+  /// left out. The fallback of a [#wasmMount] needs no such call.
+  public static Content still(Content content) {
+    return place(new DocumentTree.Still(content.intoElement()));
+  }
+
   /// A start button for a [WasmActivation#PRESS] fallback. Give it a label describing what it
   /// starts. Place as many as needed among ordinary controls. Each stays disabled until the
   /// bootstrap can respond. Use [TagElement#child] for a richer label.
@@ -70,10 +77,11 @@ public final class Documents {
   }
 
   /// Declares a host for `view` from an already built `bundle`. The compiler validates and
-  /// publishes the fallback as document content, with generated and
-  /// [dev.nthings.tessera.core.ElementRef#scoped] ids prefixed by the host id as the live root
-  /// prefixes its own, so the first live render can hand focus and the reading position over to the
-  /// elements with the same ids. The host id is a page-wide DOM id and cannot contain `=` (the
+  /// publishes the fallback as it looks before the root starts: buttons with a click handler are
+  /// disabled and bound controls show their value. It gives generated and
+  /// [dev.nthings.tessera.core.ElementRef#scoped] ids the host id as a prefix, as the live root
+  /// does with its own, so the first live render can hand focus and the reading position over to
+  /// the elements with the same ids. The host id is a page-wide DOM id and cannot contain `=` (the
   /// host/view separator) or a null character. A view must be nonblank and contain no null
   /// character.
   public static Content wasmMount(String id, String view, WasmBundle bundle, Content fallback) {

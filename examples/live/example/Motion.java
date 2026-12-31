@@ -8,6 +8,7 @@ import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.event.TransitionEvent;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
+import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Animatable;
 import dev.nthings.tessera.css.Animation;
 import dev.nthings.tessera.css.CssDuration;
@@ -45,7 +46,7 @@ public class Motion {
     root.invalidate();
   }
 
-  private LiveElement view(Runnable claim, Runnable settle) {
+  private TagElement view(Runnable claim, Runnable settle) {
     var slide = Transition.of(CssDuration.ms(500), Easing.easeOut(), Animatable.TRANSLATE);
     var label = Elements.div("Rewards " + rewards).id(badge)
         .translate(Translation.x(CssLength.rem(shifted ? 1 : 0)))
@@ -59,13 +60,13 @@ public class Motion {
     Consumer<TransitionEvent> transition = event -> {
       if (event.matches(Animatable.TRANSLATE)) settle.run();
     };
-    return LiveElement.of(Elements.section())
+    return Elements.section()
         .child(LiveElement.of(label)
             .on(Events.ANIMATIONEND, animation)
             .on(Events.ANIMATIONCANCEL, animation)
             .on(Events.TRANSITIONEND, transition)
             .on(Events.TRANSITIONCANCEL, transition))
-        .child(LiveElement.of(Elements.button("Claim")).onClick(claim));
+        .child(Elements.button("Claim").onClick(claim));
   }
 
   public BrowserRoot mount(String hostId) {

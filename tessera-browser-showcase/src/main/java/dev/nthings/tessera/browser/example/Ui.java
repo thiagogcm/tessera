@@ -1,6 +1,5 @@
 package dev.nthings.tessera.browser.example;
 
-import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.components.Button;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
@@ -18,22 +17,14 @@ final class Ui {
   private Ui() {}
 
   /// A [Button] labelled `label` that runs `onClick` when clicked.
-  static LiveElement button(String label, Runnable onClick) {
-    return button(Button.of(label), onClick);
-  }
-
-  /// `button`'s element, running `onClick` when clicked.
-  static LiveElement button(Button button, Runnable onClick) {
-    return LiveElement.of(button).onClick(onClick);
+  static Button button(String label, Runnable onClick) {
+    return Button.of(label).onClick(onClick);
   }
 
   /// A labelled checkbox bound to `checked`. The edit passed to `onChange` renders the root.
-  static LiveElement checkbox(String label, boolean checked, Consumer<Boolean> onChange) {
-    return LiveElement.of(Elements.label())
-        .child(
-            LiveElement.of(Elements.input(InputType.CHECKBOX))
-                .bindChecked(checked)
-                .onCheckedChange(onChange))
+  static TagElement checkbox(String label, boolean checked, Consumer<Boolean> onChange) {
+    return Elements.label()
+        .child(Elements.input(InputType.CHECKBOX).bindChecked(checked, onChange))
         .text(label);
   }
 

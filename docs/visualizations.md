@@ -170,7 +170,7 @@ The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two 
 | Tap an SVG bar | Select the hit row or handle the local point |
 | Left or Right | Pan by one tenth of the visible duration, at least one unit |
 | + or − | Zoom around the center |
-| Alt + wheel | Zoom around the cursor, clamped to the visible range |
+| Alt + wheel | Zoom around the cursor, clamped to the visible range. Small movements add up |
 | Home | Restore the full domain |
 | Native range input | Adjust one endpoint, with its formatted value announced through `aria-valuetext` |
 

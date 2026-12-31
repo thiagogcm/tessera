@@ -50,6 +50,7 @@ public final class TimeBrush {
   private final ElementRef preview;
   private final double svgWidth;
   private final BiConsumer<BrowserServices, SvgPoint> pick;
+  private final WheelZoom zoom = new WheelZoom();
   private @Nullable Drag drag;
 
   private record Drag(
@@ -344,16 +345,15 @@ public final class TimeBrush {
     }
     e.preventDefault();
     var view = navigation.viewport();
-    var anchor = view.window().fraction(time(view.domain(), at.orElseThrow()));
-    var delta =
+    double turn =
         e.deltaY()
             * switch (e.deltaMode()) {
               case PIXEL -> .002;
               case LINE -> .04;
               case PAGE -> .5;
             };
-    var next = view.zoom(Math.pow(2, -Math.clamp(delta, -1, 1)), anchor);
-    commit(root, navigation, next);
+    long time = time(view.domain(), at.orElseThrow());
+    commit(root, navigation, zoom.turn(view, Math.clamp(turn, -1, 1), time));
   }
 
   private static void commit(BrowserRoot root, TimeNavigation navigation, TimeViewport next) {

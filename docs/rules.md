@@ -224,6 +224,12 @@ A `WasmActivation.PRESS` fallback has no start button
 
 Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`.
 
+## wasm-policy
+
+The `Content-Security-Policy` in `withHeaders` blocks WebAssembly on a site with a browser bundle
+
+Add `'wasm-unsafe-eval'` to `script-src`. This is a warning, so the site is still published.
+
 ## script-module-conflict
 
 A page imports two different modules under one name or declares conflicting workers

@@ -21,7 +21,7 @@ tessera diagnose '[missing-route-fragment] Route "/manual"'
 
 ## Warn on imported content
 
-Every rule is an error by default. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
+Every rule is an error by default, except [`wasm-policy`](rules.md#wasm-policy), which is always a warning. To publish a handbook while its imported chapters still skip heading levels, give the importer and compiler the same `ContentOrigin` handle.
 
 ```java
 import dev.nthings.tessera.compiler.Compiler;
@@ -44,9 +44,9 @@ A custom importer can mark each element as it builds it with `Elements.at(archiv
 An imported component also marks elements created during expansion. Prebuilt children keep their own origins.
 Java source tracking has no effect on the permission. Raw HTML still bypasses validation, so import only trusted documents.
 
-`EditorialRule.HEADING_LEVEL_SKIP` is the only eligible rule. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
+`EditorialRule.HEADING_LEVEL_SKIP` is the only rule an origin can turn into a warning. Broken local links, unsafe URLs, duplicate IDs and missing accessible names still block publication. Use `tessera diagnose heading-level-skip` to see the rule and its eligibility.
 
-Successful page and site builds expose `warnings()`. Site warnings follow route declaration order. Use `site.page(path).warnings()` for one route.
+Successful page and site builds expose `warnings()`. Site warnings follow route declaration order, then come those about the site itself. Use `site.page(path).warnings()` for one route.
 If another issue blocks the build, `CompilationException.diagnostics()` includes the warnings collected so far alongside the errors.
 
 ## Read a diagnostic

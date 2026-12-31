@@ -185,6 +185,11 @@
     "fix": "Place `Documents.wasmStart(label)` in the fallback, or choose `LOAD` or `VISIBLE`."
   },
   {
+    "code": "wasm-policy",
+    "when": "The `Content-Security-Policy` in `withHeaders` blocks WebAssembly on a site with a browser bundle",
+    "fix": "Add `'wasm-unsafe-eval'` to `script-src`. This is a warning, so the site is still published."
+  },
+  {
     "code": "script-module-conflict",
     "when": "A page imports two different modules under one name or declares conflicting workers",
     "fix": "Share one module definition or give different sources separate names."

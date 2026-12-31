@@ -194,9 +194,10 @@ public final class SiteDefinition {
   }
 
   /// Returns a copy that sends `headers` with every page and file, replacing the earlier ones (by
-  /// default [#DEFAULT_HEADERS]), such as a `Content-Security-Policy` or `Permissions-Policy`. Pass
-  /// an empty map to send none. Throws IllegalArgumentException if a name is not an HTTP token or a
-  /// value holds a line break.
+  /// default [#DEFAULT_HEADERS]), such as a `Permissions-Policy`. Pass an empty map to send none. A
+  /// `Content-Security-Policy` replaces the one the compiler writes for pages with a browser
+  /// bundle, and one that blocks WebAssembly there is reported as a `wasm-policy` warning. Throws
+  /// IllegalArgumentException if a name is not an HTTP token or a value holds a line break.
   @CheckReturnValue
   public SiteDefinition withHeaders(SequencedMap<String, String> headers) {
     var checked = new LinkedHashMap<String, String>();

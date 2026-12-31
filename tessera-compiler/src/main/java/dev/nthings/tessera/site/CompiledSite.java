@@ -33,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 /// - `bundles`: Web Image resources and triggers in page and mount order.
 /// - `workers`: the files of each dedicated worker, in page and declaration order.
 /// - `embedded`: the payloads that the pages hold in their HTML, in page order.
-/// - `warnings`: the editorial diagnostics in route declaration order.
+/// - `warnings`: the editorial diagnostics in route declaration order, then those of the site.
 ///
 /// The `/_headers` asset holds every rule in the format Cloudflare Pages and Netlify read: the site
 /// headers for `/*`, `Cache-Control: public, max-age=31536000, immutable` for the content-hashed

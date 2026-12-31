@@ -157,25 +157,25 @@ class SitePreviewServerTest {
   @Test
   @DisplayName("a page header joins the site header of the same name, as in the published rules")
   void combinesHeaders() throws Exception {
-    var policies =
+    var combined =
         new CompiledSite(
             "",
             site.pages(),
             site.stylesheets(),
             site.assets(),
-            Map.of("/guide", Map.of("Content-Security-Policy", "script-src 'self'")),
-            new LinkedHashMap<>(Map.of("Content-Security-Policy", "img-src 'self'")),
+            Map.of("/guide", Map.of("Speculation-Rules", "\"/page.json\"")),
+            new LinkedHashMap<>(Map.of("Speculation-Rules", "\"/site.json\"")),
             Map.of(),
             List.of(),
             List.of(),
             List.of(),
             List.of());
-    try (var preview = SitePreviewServer.start(policies, 0)) {
+    try (var preview = SitePreviewServer.start(combined, 0)) {
       var request = HttpRequest.newBuilder(URI.create(preview.baseUrl() + "/guide/")).build();
       var response = client.send(request, HttpResponse.BodyHandlers.discarding());
 
-      assertThat(response.headers().allValues("Content-Security-Policy"))
-          .containsExactlyInAnyOrder("img-src 'self'", "script-src 'self'");
+      assertThat(response.headers().allValues("Speculation-Rules"))
+          .containsExactlyInAnyOrder("\"/site.json\"", "\"/page.json\"");
     }
   }
 

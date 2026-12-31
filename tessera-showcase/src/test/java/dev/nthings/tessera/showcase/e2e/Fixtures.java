@@ -259,8 +259,16 @@ final class Fixtures {
                       tab.on(
                           State.FOCUS_VISIBLE,
                           f -> f.focusRing(Tokens.TEXT_PRIMARY).outlineOffset(CssLength.px(-3)))));
-      modal.scopeStyles(s -> s.root(root -> root.grid()));
-      drawer.scopeStyles(s -> s.root(root -> root.flex()));
+      modal.scopeStyles(s ->
+          s.root(root -> root.grid())
+              .part(Modal.TITLE, title -> title.fontSize(CssLength.px(31)))
+              .part(Modal.BODY, body -> body.gap(CssLength.px(7)))
+              .part(Modal.FOOTER, footer -> footer.pt(CssLength.px(5))));
+      drawer.scopeStyles(s ->
+          s.root(root -> root.flex())
+              .part(Drawer.TITLE, title -> title.fontSize(CssLength.px(31)))
+              .part(Drawer.BODY, body -> body.gap(CssLength.px(7)))
+              .part(Drawer.HEADER, header -> header.pt(CssLength.px(5))));
       search.scopeStyles(s -> s.part(SearchPalette.AUTHORED_RESULT, link -> link.grid()));
     }
     return DocumentElement.of(

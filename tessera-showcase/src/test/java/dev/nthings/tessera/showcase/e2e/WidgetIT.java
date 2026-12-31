@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.microsoft.playwright.options.AriaRole;
 import java.util.List;
+import org.junit.jupiter.api.DisplayName;
 
 class WidgetIT {
   static List<String> modes() {
@@ -63,5 +64,20 @@ class WidgetIT {
     assertThat(page.getByRole(AriaRole.LINK)).hasCount(1);
     keys.press("Escape");
     assertThat(find).isFocused();
+  }
+
+  @BrowserTest
+  @DisplayName("a refinement of a dialog's title, body, header or footer replaces the default")
+  void dialogPartsAreRefined(Session session) {
+    var page = session.open("/fixtures/widgets-refined/");
+    for (var name : List.of("Details", "Options")) {
+      session.button(name).click();
+      var dialog = session.dialog(name);
+      assertThat(dialog.getByRole(AriaRole.HEADING)).hasCSS("font-size", "31px");
+      assertThat(dialog.locator(".dialog-body")).hasCSS("row-gap", "7px");
+      assertThat(dialog.locator("header, footer")).hasCSS("padding-top", "5px");
+      page.keyboard().press("Escape");
+      assertThat(dialog).isHidden();
+    }
   }
 }

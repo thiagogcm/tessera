@@ -54,8 +54,7 @@ public final class Modal extends DialogView<Modal> {
 
   /// Adds a muted paragraph to the body.
   public Modal bodyText(String text) {
-    body.add(p().attr("class", "modal-text").text(text));
-    return this;
+    return body(p().attr("class", "modal-text").text(text));
   }
 
   /// Adds buttons or links to the footer, before the close button.
@@ -79,28 +78,21 @@ public final class Modal extends DialogView<Modal> {
             .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)))
             .p(Tokens.SPACE_6)
             .rounded(Tokens.RADIUS_XL));
-    scope.select(
-        BODY.selector() + " > .modal-text",
-        s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY));
+    titles(scope, ":scope > div > .dialog-titles");
+    scope
+        .select(":scope > div", s -> s.flex().flexCol().gap(Tokens.SPACE_5))
+        .select(BODY.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_3))
+        .select(
+            BODY.selector() + " > .modal-text",
+            s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))
+        .select(
+            FOOTER.selector(),
+            s -> s.flex().itemsCenter().justifyEnd().gap(Tokens.SPACE_3).pt(Tokens.SPACE_2));
     Overlays.dialog(scope, s -> s.opacity(0).transform(Transform.scale(0.95)));
   }
 
   @Override
-  TagElement content(TagElement titles) {
-    return div()
-        .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_5))
-        .children(
-            titles,
-            div()
-                .attr("class", "dialog-body")
-                .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_3))
-                .children(body),
-            footer()
-                .onlyIf(
-                    styled(),
-                    el ->
-                        el.flex().itemsCenter().justifyEnd().gap(Tokens.SPACE_3).pt(Tokens.SPACE_2))
-                .children(actions)
-                .child(closeButton()));
+  TagElement content(TagElement titles, TagElement body) {
+    return div().children(titles, body, footer().children(actions).child(closeButton()));
   }
 }

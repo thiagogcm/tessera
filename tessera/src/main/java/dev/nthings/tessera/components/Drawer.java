@@ -86,6 +86,19 @@ public final class Drawer extends DialogView<Drawer> {
         s.styles(Overlays.PANEL)
             .inlineSize(CssLength.min(CssLength.rem(24), CssLength.dvw(85)))
             .p(Tokens.SPACE_6));
+    titles(scope, HEADER.selector() + " > .dialog-titles");
+    scope
+        .select(":scope > div", s -> s.flex().flexCol().blockSize(CssLength.pct(100)))
+        .select(
+            HEADER.selector(),
+            s ->
+                s.flex()
+                    .itemsCenter()
+                    .justifyBetween()
+                    .gap(Tokens.SPACE_4)
+                    .py(Tokens.SPACE_2)
+                    .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
+        .select(BODY.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4));
     // The start edge is the left one in left-to-right text and the right one in right-to-left.
     Overlays.dialog(scope, offscreen(start ? -100 : 100));
     Overlays.motion(scope, ":scope:dir(rtl)", ":open", "", offscreen(start ? 100 : -100));
@@ -97,26 +110,8 @@ public final class Drawer extends DialogView<Drawer> {
   }
 
   @Override
-  TagElement content(TagElement titles) {
-    return div()
-        .onlyIf(styled(), el -> el.flex().flexCol().blockSize(CssLength.pct(100)))
-        .children(
-            header()
-                .onlyIf(
-                    styled(),
-                    el ->
-                        el.flex()
-                            .itemsCenter()
-                            .justifyBetween()
-                            .gap(Tokens.SPACE_4)
-                            .py(Tokens.SPACE_2)
-                            .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
-                .children(
-                    titles,
-                    closeButton().tone(Tone.NEUTRAL).variant(Variant.OUTLINE).size(Size.SM)),
-            div()
-                .attr("class", "dialog-body")
-                .onlyIf(styled(), el -> el.flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4))
-                .children(body));
+  TagElement content(TagElement titles, TagElement body) {
+    var close = closeButton().tone(Tone.NEUTRAL).variant(Variant.OUTLINE).size(Size.SM);
+    return div().children(header().children(titles, close), body);
   }
 }

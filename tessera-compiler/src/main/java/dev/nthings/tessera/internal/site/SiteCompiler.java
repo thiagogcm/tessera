@@ -2,7 +2,6 @@ package dev.nthings.tessera.internal.site;
 
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.components.ThemeContrast;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.diagnostic.Diagnostic;
@@ -25,7 +24,6 @@ import dev.nthings.tessera.site.CompiledSite;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -201,11 +199,10 @@ public final class SiteCompiler {
     // A wildcard immutable rule must never cover a page, endpoint, redirect or other file.
     files.put(
         CompiledSite.HEADERS_PATH,
-        new Asset(
-            OutputPath.of(CompiledSite.HEADERS_PATH),
-            "text/plain; charset=utf-8",
-            SiteArtifacts.generateHeadersFile(site.headers(), hashedFiles, paths.claimed(), headers)
-                .getBytes(StandardCharsets.UTF_8)));
+        Asset.text(
+            CompiledSite.HEADERS_PATH,
+            SiteArtifacts.generateHeadersFile(
+                site.headers(), hashedFiles, paths.claimed(), headers)));
     var compiled =
         new CompiledSite(
             html,

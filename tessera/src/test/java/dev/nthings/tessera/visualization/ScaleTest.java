@@ -22,6 +22,16 @@ class ScaleTest {
   }
 
   @Test
+  void aDragSelectsWholeBucketsOrNothing() {
+    var clock = new TimeViewport(new TimeWindow(0, 60000), new TimeWindow(10000, 20000), 1000);
+    assertThat(clock.selection(5100, 5400)).isEmpty();
+    assertThat(clock.brush(5100, 5400)).isEqualTo(clock);
+    assertThat(clock.selection(6600, 5100)).contains(new TimeWindow(5000, 7000));
+    assertThat(clock.selection(70000, 90000)).isEmpty();
+    assertThat(clock.selection(Long.MAX_VALUE, 58600)).contains(new TimeWindow(59000, 60000));
+  }
+
+  @Test
   void labelsUseTheSameProjectionAsPicking() {
     var scale = new LinearScale(-20, 60);
     assertThat(scale.valueAt(.25)).isZero();

@@ -162,7 +162,7 @@ The [brush example](../examples/live/example/Brush.java) shows the complete moun
 
 Keep one brush per stable host. Pass an `IntervalPlot` to receive a picked row, or a zero-based SVG width in user units to receive a local point. The SVG band is optional. To show it, place `brush.overlay()` beside the bound SVG in a positioned container. For an HTML overview use `TimeBrush.html()` and read `START` and `WIDTH` on a child with `CssNumber.property`. Label the host. Binding installs the internal refs, focusability, vertical scrolling and pinch zoom policy, and preview properties. You can still add your own ref for resize observation.
 
-The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two custom properties once per animation frame. Release commits a nonempty range once. Escape, cancellation, blur, lost capture and disposal discard a pending preview. Keep the binding stable during unrelated updates and key the surface by snapshot when replacing it.
+The brush owns its pointer, keyboard, wheel and blur handlers. Moves update two custom properties once per animation frame, showing the range that release would commit. Escape, cancellation, blur, lost capture and disposal discard a pending preview. Keep the binding stable during unrelated updates and key the surface by snapshot when replacing it.
 
 | Input | Result |
 | --- | --- |

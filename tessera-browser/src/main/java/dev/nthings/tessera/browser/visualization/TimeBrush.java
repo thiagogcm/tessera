@@ -58,7 +58,7 @@ public final class TimeBrush {
       double x,
       double y,
       long start,
-      TimeWindow domain,
+      TimeViewport view,
       BrowserServices.PreviewFrame frame,
       BrowserElement.Held target,
       BrowserElement.@Nullable Held overlay) {
@@ -196,7 +196,7 @@ public final class TimeBrush {
       element.attr("dir", "ltr").styles(PREVIEW);
     }
     return LiveElement.of(element)
-        .on(Events.POINTERDOWN, e -> begin(root, e, navigation.viewport().domain()))
+        .on(Events.POINTERDOWN, e -> begin(root, e, navigation.viewport()))
         .on(Events.POINTERMOVE, e -> move(services, e))
         .on(Events.POINTERUP, e -> finish(root, e, navigation))
         .on(Events.POINTERCANCEL, e -> cancel(e.pointerId()))
@@ -207,7 +207,7 @@ public final class TimeBrush {
         .child(Live.effect("time-brush", owner -> owner.onDispose(this::cancel)));
   }
 
-  private void begin(BrowserRoot root, PointerEvent e, TimeWindow domain) {
+  private void begin(BrowserRoot root, PointerEvent e, TimeViewport view) {
     if (drag != null || !e.isPrimary() || e.button() != 0) {
       return;
     }
@@ -227,8 +227,8 @@ public final class TimeBrush {
             id,
             e.clientX(),
             e.clientY(),
-            time(domain, at.orElseThrow()),
-            domain,
+            time(view.domain(), at.orElseThrow()),
+            view,
             services.previewFrame(),
             target,
             overlay);
@@ -250,11 +250,13 @@ public final class TimeBrush {
         .submit(() ->
             point(services, x, y)
                 .ifPresent(p -> {
-                  var domain = active.domain();
-                  double start = domain.fraction(active.start());
-                  double end = domain.fraction(time(domain, p));
-                  overlay.previewNumber(START, Math.min(start, end));
-                  overlay.previewNumber(WIDTH, Math.abs(end - start));
+                  // Show the range that releasing here would commit.
+                  var view = active.view();
+                  var domain = view.domain();
+                  var mark =
+                      view.selection(active.start(), time(domain, p)).flatMap(domain::clip);
+                  overlay.previewNumber(START, mark.map(TimeWindow.Mark::offset).orElse(0.0));
+                  overlay.previewNumber(WIDTH, mark.map(TimeWindow.Mark::length).orElse(0.0));
                 }));
   }
 
@@ -266,7 +268,7 @@ public final class TimeBrush {
     var at = point(root.services(), e.clientX(), e.clientY());
     cancel();
     var view = navigation.viewport();
-    if (at.isEmpty() || !active.domain().equals(view.domain())) {
+    if (at.isEmpty() || !active.view().domain().equals(view.domain())) {
       return;
     }
     var p = at.orElseThrow();

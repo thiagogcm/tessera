@@ -1,5 +1,7 @@
 package dev.nthings.tessera.visualization;
 
+import java.util.Optional;
+
 /// A fixed overview and its visible detail. Navigation never changes the source data. Pan by bucket
 /// count or elapsed time, zoom around a position on the visible axis, brush in overview time. A
 /// step greater than one keeps the endpoints on the reporting grid, including across gaps.
@@ -24,11 +26,19 @@ public record TimeViewport(TimeWindow domain, TimeWindow window, long step) {
     return new TimeViewport(domain, domain, step);
   }
 
-  /// Reverse drags work too. A click or a drag entirely outside the overview leaves it unchanged.
-  public TimeViewport brush(long first, long last) {
+  /// The range a drag between two times selects on the reporting grid. Reverse drags work too. A
+  /// click or a drag entirely outside the overview selects nothing.
+  public Optional<TimeWindow> selection(long first, long last) {
     long a = snap(Math.min(first, last));
     long b = snap(Math.max(first, last));
-    return a < b ? new TimeViewport(domain, new TimeWindow(a, b), step) : this;
+    return a < b ? Optional.of(new TimeWindow(a, b)) : Optional.empty();
+  }
+
+  /// Show the [#selection] of a drag. An empty one leaves the range unchanged.
+  public TimeViewport brush(long first, long last) {
+    return selection(first, last)
+        .map(selected -> new TimeViewport(domain, selected, step))
+        .orElse(this);
   }
 
   // Work relative to the origin, in integers. Even half a step can overflow an epoch value.

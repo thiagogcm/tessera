@@ -150,7 +150,9 @@ final class WorkerGraph {
               reference,
               null,
               "A worker dependency must be known before starting the worker.",
-              "Use a static import with a literal relative path or bundle the dependency.");
+              "Use a static import with a literal relative path or bundle the dependency. For a"
+                  + " loader generated for several hosts, write an entry that imports only its"
+                  + " browser files.");
       case COMPUTED_URL, META_URL, RESOLVE ->
           source.report(
               reference,

@@ -83,7 +83,8 @@ For a single property, `Elements.section().token(Tokens.RADIUS_MD, CssLength.px(
 writes only `--radius-md`. The value must match the token's category. This low-level
 override does not check contrast or recompute aliases inherited from an ancestor.
 Use a complete theme for density, color palettes and other changes with dependent tokens.
-Neither operation paints a background or selects a color scheme by itself.
+Neither operation paints a background. A complete theme also sets `color-scheme` to the schemes
+it supports.
 
 ### Style what no component owns
 
@@ -276,7 +277,7 @@ Later writes replace earlier declarations for the same property. A shorthand cle
 | `rowGap(...).gap(...)` | Gap shorthand only                |
 | `gap(...).rowGap(...)` | Gap shorthand and row gap         |
 
-The same rule applies to borders and merged `Declarations`. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
+The same rule applies to borders, to merged `Declarations` and to shorthands written with `css(...)`, such as `css("padding", "0").pt(...)`. `whiteSpace(...)` and `textWrap(...)` both decide whether lines wrap, so call `textWrap` last to keep it. Immutable value types (`Theme`, `CssLength`, `Transition`, `Animation`, `Spring`) carry `@CheckReturnValue`, so always retain their returned values.
 
 Tessera reserves a stable scrollbar gutter on the document root. For a full-width layout, use
 `document.root(s -> s.scrollbarGutter(ScrollbarGutter.AUTO))` in `withDocumentStyles`.
@@ -610,7 +611,7 @@ Call `on(condition, styles)` to apply declarations while a `Condition` holds. Co
 | Condition, in emission order | Matches |
 | --- | --- |
 | Container query | Size, stuck-edge, or snapped-axis conditions on a `Container` handle, in call order. |
-| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
+| `State` | An element state, in fixed order: `HOVER`, `FOCUS_WITHIN`, `FOCUS_VISIBLE`, `ACTIVE`, `CHECKED`, `OPEN`, `POPOVER_OPEN`, `SELECTED`, `CURRENT`, `TARGET`, `PRESSED`, `EXPANDED`, `BUSY`, `USER_INVALID`, `USER_VALID`, `DISABLED`. |
 | `Group` state | An enclosing element marked with the `Group` in that state, in the same state order. |
 | `Media` | `MOTION_SAFE` (`prefers-reduced-motion: no-preference`), then `FORCED_COLORS`. |
 
@@ -732,7 +733,7 @@ sanitize CSS, validate property grammars or limit URLs.
 
 - Pass a plain property name and a single value without a final semicolon or `!important`.
   Use `customProperty` for custom properties. Known properties share the typed setters'
-  slots and shorthand handling. Other properties follow them in first-use order. Tessera
+  slots and shorthand handling. Other properties follow them in the order you last wrote them. Tessera
   cannot infer the longhands of unknown shorthands.
 - `stylesheet` appends rules verbatim after typed selectors and before grouped queries.
   A call inside `scope.on` stays inside that query. Text and whitespace affect scope reuse.

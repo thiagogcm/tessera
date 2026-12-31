@@ -1,66 +1,92 @@
 package dev.nthings.tessera.css;
 
 import dev.nthings.tessera.internal.foundation.Identifiers;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/// The CSS properties [Declarations] can declare. Declarations are emitted in constant order, and
-/// every shorthand precedes its longhands, so a longhand written after its shorthand wins in the
-/// cascade. Writing a shorthand removes its longhands ([#longhands()]), so the last call wins
+/// The CSS properties [Declarations] can declare: those the typed setters write, and the shorthands
+/// that contain them. Each longhand names its shorthand, which Java requires to be declared first.
+/// Declarations are emitted in constant order, so a longhand written after its shorthand wins in
+/// the cascade. Writing a shorthand removes its longhands ([#longhands()]), so the last call wins
 /// either way.
+///
+/// `border-color`, `border-width` and `border-style` overlap the side borders without either
+/// containing the other, so neither clears the other and a side border keeps its own values.
+/// `white-space` and `text-wrap` also overlap, in whether lines wrap. `text-wrap` counts as a
+/// longhand so that the later call decides. The triggers count as longhands of `animation` because
+/// an [Animation] writes them only when it needs them, and must clear those of the one it replaces.
 enum CssProperty {
   COLOR_SCHEME,
   CONTENT,
   DISPLAY,
   POSITION,
   INSET,
-  INSET_BLOCK_START,
-  INSET_BLOCK_END,
-  INSET_INLINE_START,
-  INSET_INLINE_END,
+  INSET_BLOCK(INSET),
+  INSET_INLINE(INSET),
+  INSET_BLOCK_START(INSET_BLOCK),
+  INSET_BLOCK_END(INSET_BLOCK),
+  INSET_INLINE_START(INSET_INLINE),
+  INSET_INLINE_END(INSET_INLINE),
   Z_INDEX,
   OVERFLOW,
-  OVERFLOW_X,
-  OVERFLOW_Y,
+  OVERFLOW_X(OVERFLOW),
+  OVERFLOW_Y(OVERFLOW),
   OVERFLOW_ANCHOR,
   SCROLL_TIMELINE,
   TIMELINE_SCOPE,
-
   SCROLL_BEHAVIOR,
   SCROLL_SNAP_TYPE,
   SCROLL_SNAP_ALIGN,
-  SCROLL_MARGIN_BLOCK_START,
-  SCROLL_MARGIN_BLOCK_END,
-  SCROLL_PADDING_BLOCK_START,
+  SCROLL_MARGIN,
+  SCROLL_MARGIN_BLOCK(SCROLL_MARGIN),
+  SCROLL_MARGIN_BLOCK_START(SCROLL_MARGIN_BLOCK),
+  SCROLL_MARGIN_BLOCK_END(SCROLL_MARGIN_BLOCK),
+  SCROLL_PADDING,
+  SCROLL_PADDING_BLOCK(SCROLL_PADDING),
+  SCROLL_PADDING_BLOCK_START(SCROLL_PADDING_BLOCK),
   SCROLL_TARGET_GROUP,
   SCROLL_MARKER_GROUP,
-  OVERSCROLL_BEHAVIOR_X,
+  OVERSCROLL_BEHAVIOR,
+  OVERSCROLL_BEHAVIOR_X(OVERSCROLL_BEHAVIOR),
   SCROLLBAR_GUTTER,
   SCROLLBAR_WIDTH,
   SCROLLBAR_COLOR,
   LIST_STYLE,
   COUNTER_RESET,
   COUNTER_INCREMENT,
-  FLEX_DIRECTION,
-  FLEX_WRAP,
-  FLEX_BASIS,
-  ALIGN_ITEMS,
-  JUSTIFY_CONTENT,
-  ALIGN_SELF,
-  JUSTIFY_SELF,
-  FLEX_GROW,
-  FLEX_SHRINK,
+  FLEX_FLOW,
+  FLEX_DIRECTION(FLEX_FLOW),
+  FLEX_WRAP(FLEX_FLOW),
+  FLEX,
+  FLEX_BASIS(FLEX),
+  PLACE_ITEMS,
+  PLACE_CONTENT,
+  PLACE_SELF,
+  ALIGN_ITEMS(PLACE_ITEMS),
+  JUSTIFY_CONTENT(PLACE_CONTENT),
+  ALIGN_SELF(PLACE_SELF),
+  JUSTIFY_SELF(PLACE_SELF),
+  FLEX_GROW(FLEX),
+  FLEX_SHRINK(FLEX),
   ORDER,
-  GRID_TEMPLATE_COLUMNS,
-  GRID_TEMPLATE_ROWS,
-  GRID_TEMPLATE_AREAS,
-  GRID_COLUMN,
-  GRID_ROW,
+  GRID,
+  GRID_TEMPLATE(GRID),
+  GRID_TEMPLATE_COLUMNS(GRID_TEMPLATE),
+  GRID_TEMPLATE_ROWS(GRID_TEMPLATE),
+  GRID_TEMPLATE_AREAS(GRID_TEMPLATE),
+  GRID_AREA,
+  GRID_COLUMN(GRID_AREA),
+  GRID_COLUMN_START(GRID_COLUMN),
+  GRID_COLUMN_END(GRID_COLUMN),
+  GRID_ROW(GRID_AREA),
+  GRID_ROW_START(GRID_ROW),
+  GRID_ROW_END(GRID_ROW),
   GAP,
-  ROW_GAP,
-  COLUMN_GAP,
+  ROW_GAP(GAP),
+  COLUMN_GAP(GAP),
   INLINE_SIZE,
   BLOCK_SIZE,
   MIN_INLINE_SIZE,
@@ -72,36 +98,38 @@ enum CssProperty {
   OBJECT_POSITION,
   CONTENT_VISIBILITY,
   CONTAIN_INTRINSIC_BLOCK_SIZE,
-  PADDING_INLINE,
-  PADDING_BLOCK,
-  PADDING_BLOCK_START,
-  PADDING_INLINE_START,
-  PADDING_BLOCK_END,
-  PADDING_INLINE_END,
-  MARGIN_INLINE,
-  MARGIN_BLOCK,
-  MARGIN_BLOCK_START,
-  MARGIN_BLOCK_END,
-  MARGIN_INLINE_START,
-  MARGIN_INLINE_END,
+  PADDING,
+  PADDING_INLINE(PADDING),
+  PADDING_BLOCK(PADDING),
+  PADDING_BLOCK_START(PADDING_BLOCK),
+  PADDING_INLINE_START(PADDING_INLINE),
+  PADDING_BLOCK_END(PADDING_BLOCK),
+  PADDING_INLINE_END(PADDING_INLINE),
+  MARGIN,
+  MARGIN_INLINE(MARGIN),
+  MARGIN_BLOCK(MARGIN),
+  MARGIN_BLOCK_START(MARGIN_BLOCK),
+  MARGIN_BLOCK_END(MARGIN_BLOCK),
+  MARGIN_INLINE_START(MARGIN_INLINE),
+  MARGIN_INLINE_END(MARGIN_INLINE),
   BACKGROUND,
-  BACKGROUND_IMAGE,
-  BACKGROUND_SIZE,
-  BACKGROUND_POSITION,
-  BACKGROUND_REPEAT,
-  BACKGROUND_ORIGIN,
-  BACKGROUND_CLIP,
-  BACKGROUND_ATTACHMENT,
-  BACKGROUND_COLOR,
+  BACKGROUND_IMAGE(BACKGROUND),
+  BACKGROUND_SIZE(BACKGROUND),
+  BACKGROUND_POSITION(BACKGROUND),
+  BACKGROUND_REPEAT(BACKGROUND),
+  BACKGROUND_ORIGIN(BACKGROUND),
+  BACKGROUND_CLIP(BACKGROUND),
+  BACKGROUND_ATTACHMENT(BACKGROUND),
+  BACKGROUND_COLOR(BACKGROUND),
   MASK,
-  MASK_IMAGE,
-  MASK_POSITION,
-  MASK_SIZE,
-  MASK_REPEAT,
-  MASK_ORIGIN,
-  MASK_CLIP,
-  MASK_MODE,
-  MASK_COMPOSITE,
+  MASK_IMAGE(MASK),
+  MASK_POSITION(MASK),
+  MASK_SIZE(MASK),
+  MASK_REPEAT(MASK),
+  MASK_ORIGIN(MASK),
+  MASK_CLIP(MASK),
+  MASK_MODE(MASK),
+  MASK_COMPOSITE(MASK),
   CLIP_PATH,
   ISOLATION,
   MIX_BLEND_MODE,
@@ -116,16 +144,17 @@ enum CssProperty {
   STROKE_DASHARRAY,
   STROKE_DASHOFFSET,
   FONT,
-  FONT_FAMILY,
-  FONT_SIZE,
-  FONT_STYLE,
-  FONT_WEIGHT,
-  FONT_STRETCH,
-  FONT_OPTICAL_SIZING,
-  FONT_VARIATION_SETTINGS,
-  FONT_FEATURE_SETTINGS,
-  FONT_VARIANT_NUMERIC,
-  LINE_HEIGHT,
+  FONT_FAMILY(FONT),
+  FONT_SIZE(FONT),
+  FONT_STYLE(FONT),
+  FONT_WEIGHT(FONT),
+  FONT_STRETCH(FONT),
+  FONT_OPTICAL_SIZING(FONT),
+  FONT_VARIATION_SETTINGS(FONT),
+  FONT_FEATURE_SETTINGS(FONT),
+  FONT_VARIANT(FONT),
+  FONT_VARIANT_NUMERIC(FONT_VARIANT),
+  LINE_HEIGHT(FONT),
   LETTER_SPACING,
   WORD_SPACING,
   TEXT_INDENT,
@@ -133,28 +162,36 @@ enum CssProperty {
   TEXT_ALIGN,
   TEXT_TRANSFORM,
   VERTICAL_ALIGN,
-  TEXT_WRAP,
-  TEXT_OVERFLOW,
   WHITE_SPACE,
+  TEXT_WRAP(WHITE_SPACE),
+  TEXT_OVERFLOW,
   OVERFLOW_WRAP,
-  TEXT_DECORATION_LINE,
-  TEXT_DECORATION_STYLE,
-  TEXT_DECORATION_COLOR,
-  TEXT_DECORATION_THICKNESS,
+  TEXT_DECORATION,
+  TEXT_DECORATION_LINE(TEXT_DECORATION),
+  TEXT_DECORATION_STYLE(TEXT_DECORATION),
+  TEXT_DECORATION_COLOR(TEXT_DECORATION),
+  TEXT_DECORATION_THICKNESS(TEXT_DECORATION),
   TEXT_UNDERLINE_OFFSET,
   TEXT_DECORATION_SKIP_INK,
   BORDER,
-  BORDER_COLOR,
-  BORDER_BLOCK_START,
-  BORDER_BLOCK_END,
-  BORDER_INLINE_START,
-  BORDER_INLINE_END,
+  BORDER_WIDTH(BORDER),
+  BORDER_STYLE(BORDER),
+  BORDER_COLOR(BORDER),
+  BORDER_BLOCK(BORDER),
+  BORDER_INLINE(BORDER),
+  BORDER_BLOCK_START(BORDER_BLOCK),
+  BORDER_BLOCK_END(BORDER_BLOCK),
+  BORDER_INLINE_START(BORDER_INLINE),
+  BORDER_INLINE_END(BORDER_INLINE),
   TABLE_LAYOUT,
   BORDER_COLLAPSE,
   BORDER_SPACING,
   BORDER_RADIUS,
   BOX_SHADOW,
   OUTLINE,
+  OUTLINE_WIDTH(OUTLINE),
+  OUTLINE_STYLE(OUTLINE),
+  OUTLINE_COLOR(OUTLINE),
   OUTLINE_OFFSET,
   OPACITY,
   TRANSFORM,
@@ -162,21 +199,21 @@ enum CssProperty {
   TRANSLATE,
   CURSOR,
   TOUCH_ACTION,
-
   POINTER_EVENTS,
-  TRANSITION_PROPERTY,
-  TRANSITION_DURATION,
-  TRANSITION_TIMING_FUNCTION,
-  TRANSITION_DELAY,
-  TRANSITION_BEHAVIOR,
+  TRANSITION,
+  TRANSITION_PROPERTY(TRANSITION),
+  TRANSITION_DURATION(TRANSITION),
+  TRANSITION_TIMING_FUNCTION(TRANSITION),
+  TRANSITION_DELAY(TRANSITION),
+  TRANSITION_BEHAVIOR(TRANSITION),
   ANIMATION,
-  ANIMATION_DURATION,
-  ANIMATION_TIMING_FUNCTION,
-  ANIMATION_DELAY,
-  ANIMATION_ITERATION_COUNT,
-  ANIMATION_DIRECTION,
-  ANIMATION_TIMELINE,
-  ANIMATION_RANGE,
+  ANIMATION_DURATION(ANIMATION),
+  ANIMATION_TIMING_FUNCTION(ANIMATION),
+  ANIMATION_DELAY(ANIMATION),
+  ANIMATION_ITERATION_COUNT(ANIMATION),
+  ANIMATION_DIRECTION(ANIMATION),
+  ANIMATION_TIMELINE(ANIMATION),
+  ANIMATION_RANGE(ANIMATION),
   CONTAINER,
   ANCHOR_NAME,
   POSITION_ANCHOR,
@@ -188,14 +225,17 @@ enum CssProperty {
   ACCENT_COLOR,
   RESIZE,
   FIELD_SIZING,
-  TIMELINE_TRIGGER,
-  ANIMATION_TRIGGER;
+  TIMELINE_TRIGGER(ANIMATION),
+  ANIMATION_TRIGGER(ANIMATION);
 
   private static final Map<String, CssProperty> BY_NAME = new HashMap<>();
 
   static {
     for (var property : values()) {
       BY_NAME.put(property.cssName(), property);
+      for (var outer = property.shorthand; outer != null; outer = outer.shorthand) {
+        outer.longhands.add(property);
+      }
     }
   }
 
@@ -204,84 +244,25 @@ enum CssProperty {
   }
 
   private final String cssName = Identifiers.fromConstant(name());
+  private final @Nullable CssProperty shorthand;
+  private final List<CssProperty> longhands = new ArrayList<>(0);
+
+  CssProperty() {
+    this(null);
+  }
+
+  CssProperty(@Nullable CssProperty shorthand) {
+    this.shorthand = shorthand;
+  }
 
   /// The kebab-case CSS property name, such as `padding-inline`.
   String cssName() {
     return cssName;
   }
 
-  /// The declarable properties that writing this one removes; empty for a longhand. `border-color`
-  /// and the side borders overlap without either containing the other, so neither clears the other
-  /// and a side border keeps its own color. A [Transition] and an [Animation] write their first
-  /// property and then only the others they need, so that first property clears the rest of the
-  /// value it replaces.
+  /// The declarable properties that writing this one removes, directly or through a shorthand
+  /// between them; empty for a longhand.
   List<CssProperty> longhands() {
-    return switch (this) {
-      case INSET ->
-          List.of(INSET_BLOCK_START, INSET_BLOCK_END, INSET_INLINE_START, INSET_INLINE_END);
-      case OVERFLOW -> List.of(OVERFLOW_X, OVERFLOW_Y);
-      case FONT ->
-          List.of(
-              FONT_FAMILY,
-              FONT_SIZE,
-              FONT_STYLE,
-              FONT_WEIGHT,
-              FONT_STRETCH,
-              FONT_OPTICAL_SIZING,
-              FONT_VARIATION_SETTINGS,
-              FONT_FEATURE_SETTINGS,
-              FONT_VARIANT_NUMERIC,
-              LINE_HEIGHT);
-      case GAP -> List.of(ROW_GAP, COLUMN_GAP);
-      case PADDING_INLINE -> List.of(PADDING_INLINE_START, PADDING_INLINE_END);
-      case PADDING_BLOCK -> List.of(PADDING_BLOCK_START, PADDING_BLOCK_END);
-      case MARGIN_INLINE -> List.of(MARGIN_INLINE_START, MARGIN_INLINE_END);
-      case MARGIN_BLOCK -> List.of(MARGIN_BLOCK_START, MARGIN_BLOCK_END);
-      case BACKGROUND ->
-          List.of(
-              BACKGROUND_IMAGE,
-              BACKGROUND_SIZE,
-              BACKGROUND_POSITION,
-              BACKGROUND_REPEAT,
-              BACKGROUND_ORIGIN,
-              BACKGROUND_CLIP,
-              BACKGROUND_ATTACHMENT,
-              BACKGROUND_COLOR);
-      case MASK ->
-          List.of(
-              MASK_IMAGE,
-              MASK_POSITION,
-              MASK_SIZE,
-              MASK_REPEAT,
-              MASK_ORIGIN,
-              MASK_CLIP,
-              MASK_MODE,
-              MASK_COMPOSITE);
-      case BORDER ->
-          List.of(
-              BORDER_COLOR,
-              BORDER_BLOCK_START,
-              BORDER_BLOCK_END,
-              BORDER_INLINE_START,
-              BORDER_INLINE_END);
-      case TRANSITION_PROPERTY ->
-          List.of(
-              TRANSITION_DURATION,
-              TRANSITION_TIMING_FUNCTION,
-              TRANSITION_DELAY,
-              TRANSITION_BEHAVIOR);
-      case ANIMATION ->
-          List.of(
-              ANIMATION_DURATION,
-              ANIMATION_TIMING_FUNCTION,
-              ANIMATION_DELAY,
-              ANIMATION_ITERATION_COUNT,
-              ANIMATION_DIRECTION,
-              ANIMATION_TIMELINE,
-              ANIMATION_RANGE,
-              TIMELINE_TRIGGER,
-              ANIMATION_TRIGGER);
-      default -> List.of();
-    };
+    return longhands;
   }
 }

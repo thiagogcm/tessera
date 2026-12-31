@@ -61,7 +61,27 @@ class CascadeTest {
             "gap",
             (StyleBlock) s -> s.gap(CssLength.rem(0.5)),
             (StyleBlock) s -> s.rowGap(CssLength.rem(1)),
-            "row-gap"));
+            "row-gap"),
+        argumentSet(
+            "authored padding",
+            (StyleBlock) s -> s.css("padding", "0"),
+            (StyleBlock) s -> s.pt(CssLength.rem(2)),
+            "padding-block-start"),
+        argumentSet(
+            "authored grid area",
+            (StyleBlock) s -> s.css("grid-area", "1 / 2"),
+            (StyleBlock) s -> s.gridColumn(GridPlacement.at(3)),
+            "grid-column"),
+        argumentSet(
+            "authored transition",
+            (StyleBlock) s -> s.css("transition", "none"),
+            (StyleBlock) s -> s.transition(Transition.controlFeedback()),
+            "transition-behavior"),
+        argumentSet(
+            "white space and wrapping",
+            (StyleBlock) s -> s.whiteSpace(WhiteSpace.NOWRAP),
+            (StyleBlock) s -> s.textWrap(TextWrap.BALANCE),
+            "text-wrap"));
   }
 
   @ParameterizedTest
@@ -77,6 +97,31 @@ class CascadeTest {
     assertThat(longhandLast).endsWith(name);
     assertThat(longhandLast.size()).isGreaterThan(1);
     assertThat(properties(page.ruleOf(page.element("main > p")))).doesNotContain(name);
+  }
+
+  @Test
+  @DisplayName("an authored longhand refines a transition instead of clearing its timing")
+  void authoredLonghandKeepsTheRestOfTheTransition() {
+    var page =
+        renderMain(
+            div()
+                .transition(Transition.controlFeedback())
+                .css("transition-property", "opacity"));
+
+    assertThat(page.ruleOf(page.element("main > div")))
+        .contains("transition-property:opacity;")
+        .contains("transition-duration:var(--control-feedback-duration)");
+  }
+
+  @Test
+  @DisplayName("the last write of a property outside the typed set is emitted last")
+  void unknownPropertiesFollowTheirLastWrite() {
+    var page =
+        renderMain(
+            div().css("offset-path", "none").css("offset", "none").css("offset-path", "inherit"));
+
+    assertThat(properties(page.ruleOf(page.element("main > div"))))
+        .containsExactly("offset", "offset-path");
   }
 
   @Test

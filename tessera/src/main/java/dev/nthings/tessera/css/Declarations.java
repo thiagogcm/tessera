@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -29,8 +30,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// each mark or table cell. Most elements set only a handful.
   private final Map<CssProperty, String> declarations = new TreeMap<>();
 
-  /// Custom properties (with --) and authored properties outside CssProperty.
-  private final Map<String, String> namedProperties = new LinkedHashMap<>();
+  /// Custom properties (with --) and authored properties outside CssProperty, in the order of their
+  /// last write, since any of them may be a shorthand of another.
+  private final SequencedMap<String, String> namedProperties = new LinkedHashMap<>();
 
   /// Dark overrides for adaptive custom properties in a nested theme.
   private @Nullable Map<String, String> darkProperties;
@@ -155,7 +157,7 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     if (history != null) {
       history.record(this, name, value, from, namedProperties.get(name), List.of(), declarations);
     }
-    namedProperties.put(name, value);
+    namedProperties.putLast(name, value);
     if (darkProperties != null) {
       darkProperties.remove(name);
     }
@@ -380,9 +382,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
   /// Whether a column placement is declared here or in a conditional rule.
   boolean placesColumn() {
     return declarations.containsKey(CssProperty.GRID_COLUMN)
-        || namedProperties.containsKey("grid-column-start")
-        || namedProperties.containsKey("grid-column-end")
-        || namedProperties.containsKey("grid-area")
+        || declarations.containsKey(CssProperty.GRID_COLUMN_START)
+        || declarations.containsKey(CssProperty.GRID_COLUMN_END)
+        || declarations.containsKey(CssProperty.GRID_AREA)
         || nested.stream()
             .anyMatch(
                 rule -> !(rule.condition() instanceof Generated) && rule.style().placesColumn());
@@ -414,12 +416,9 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
     // Falling back to the initial transition-property (all) keeps an in-flight transition
     // running. Exclude motion when its media rule goes away. A plain list already does this,
     // and must survive even when it was written separately or merged from another style.
-    if (!nested.isEmpty()
-        && !declarations.containsKey(CssProperty.TRANSITION_PROPERTY)
-        && !namedProperties.containsKey("transition")) {
+    if (!nested.isEmpty() && !hasTransition()) {
       for (var rule : nested) {
-        if (rule.condition() == Media.MOTION_SAFE
-            && rule.style().declarations.containsKey(CssProperty.TRANSITION_PROPERTY)) {
+        if (rule.condition() == Media.MOTION_SAFE && rule.style().hasTransition()) {
           sink.declaration(CssProperty.TRANSITION_PROPERTY.cssName(), "none");
           break;
         }
@@ -432,6 +431,11 @@ public final class Declarations implements Styled<Declarations>, FluentBuilder<D
       rule.style().writeBody(sink);
       sink.close();
     }
+  }
+
+  private boolean hasTransition() {
+    return declarations.containsKey(CssProperty.TRANSITION)
+        || declarations.containsKey(CssProperty.TRANSITION_PROPERTY);
   }
 
   // Keep the specificity of the owning selector. An explicit page choice beats the OS

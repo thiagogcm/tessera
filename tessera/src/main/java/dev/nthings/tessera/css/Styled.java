@@ -78,7 +78,7 @@ public interface Styled<SELF extends Styled<SELF>>
   /// `gridColumns(TrackList...)`, `gridRows(TrackList...)`, `bg(token)`, `shadow(token)`). Pass a
   /// plain property name and a value without a trailing semicolon or `!important`. Never pass user
   /// input. Known properties share the typed setters' precedence. Other names are emitted after
-  /// them in first-use order.
+  /// them in the order of their last write.
   default SELF css(String property, String value) {
     return styles(style -> style.authored(property, value));
   }

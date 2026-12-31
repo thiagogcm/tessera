@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -66,6 +67,16 @@ public record Asset(OutputPath path, String contentType, byte[] content) {
     } catch (URISyntaxException failure) {
       throw new IllegalArgumentException("Invalid asset path: " + path, failure);
     }
+  }
+
+  /// The file itself as a `data:` URL, for a page that travels as a single document. It takes about
+  /// a third more bytes than the file. Pass it wherever [#url()] goes, such as `CssImage.url`, and
+  /// store an image that several styles use in a `DesignToken.Image` to hold it once.
+  public String dataUrl() {
+    return "data:"
+        + contentType.replace(" ", "")
+        + ";base64,"
+        + Base64.getEncoder().encodeToString(content);
   }
 
   /// The length of the file in bytes, without copying its content.

@@ -14,6 +14,7 @@ import static dev.nthings.tessera.support.RenderedPage.render;
 import static dev.nthings.tessera.support.RenderedPage.renderMain;
 import static dev.nthings.tessera.support.SiteFixtures.widget;
 
+import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.components.ContentTabs;
@@ -23,7 +24,10 @@ import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.HtmlTag;
 import dev.nthings.tessera.core.PopoverMode;
 import dev.nthings.tessera.core.StateKey;
+import dev.nthings.tessera.css.CssImage;
 import dev.nthings.tessera.css.CssLength;
+import dev.nthings.tessera.css.DesignToken;
+import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
@@ -32,6 +36,7 @@ import dev.nthings.tessera.document.ScriptModule;
 import dev.nthings.tessera.support.Json;
 import dev.nthings.tessera.support.RenderedPage;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -140,6 +145,30 @@ class PageOutputTest {
       assertThat(page.compiled().assets()).isEmpty();
       assertThat(page.elements("link[rel=stylesheet]")).isEmpty();
       assertThat(page.element("head > style").data()).contains(page.css());
+    }
+
+    @Test
+    @DisplayName("one document holds its font, and once an image that several styles share")
+    void inlineOutputHoldsAssets() {
+      var paper = Asset.of("/paper.png", "paper".getBytes(StandardCharsets.UTF_8));
+      var inter = Asset.of("/inter.woff2", "inter".getBytes(StandardCharsets.UTF_8));
+      var texture = new DesignToken.Image("texture", CssImage.none());
+      var face = "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }";
+      var compiled =
+          Compiler.forPage()
+              .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
+              .withDocumentStyles(sheet -> sheet.stylesheet(face))
+              .compile(
+                  PageDocument.of(
+                      "Paper",
+                      main(
+                          div().backgroundImage(texture),
+                          div().p(CssLength.rem(1)).backgroundImage(texture))));
+
+      assertThat(compiled.assets()).isEmpty();
+      assertThat(compiled.html())
+          .containsOnlyOnce("cGFwZXI=")
+          .contains("src: url(data:font/woff2;base64,aW50ZXI=)");
     }
 
     @Test

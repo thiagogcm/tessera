@@ -133,11 +133,34 @@ Without it, the browser blocks the `<style>` and reports a policy violation. The
 
 ### Hold everything in one document
 
-With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written.
+With `OutputMode.inline()` one HTML document holds every file Tessera generates: the stylesheet, page scripts, vendored modules, and browser bundles. Use it for a page that travels as a single file, such as the content of a sandboxed frame. URLs you write, such as an image `src`, stay as written. To hold your own files too, [write them as data URLs](#hold-images-and-fonts).
 
 - Compiling a `SiteDefinition` with this mode throws `IllegalStateException`: the pages of a site share their files, so a site needs `OutputMode.external(assetBase)`.
 - When the page runs code, `headers()` holds the policy it needs: `script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:`, with `data:` and `blob:` also allowed for images and connections. A host that embeds the HTML another way must allow the same sources.
 - That policy protects less against script injection than the one of external output, so serve the page isolated from your other pages.
+
+#### Hold images and fonts
+
+`asset.dataUrl()` gives the content of a file as a URL. Pass it where you would write `asset.url()`:
+
+```java
+var paper = Asset.file("/paper.webp", Path.of("assets/paper.webp"));
+var inter = Asset.file("/inter.woff2", Path.of("assets/inter.woff2"));
+var texture = new DesignToken.Image("texture", CssImage.none());
+
+var page =
+    Compiler.forPage()
+        .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
+        .withDocumentStyles(document -> document.stylesheet(
+            "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }"))
+        .compile(PageDocument.of("Report", Elements.main(
+            Elements.header(Elements.h1("Report")).backgroundImage(texture),
+            Elements.footer(Elements.p("End")).backgroundImage(texture))));
+```
+
+- A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
+- `sizes().embedded()` counts these bytes in the `stylesheet` entry. Compare them with `asset.byteLength()`.
+- Under external output, register the file and use `asset.url()`, so that the browser can cache it.
 
 ### Understand compiled outputs
 

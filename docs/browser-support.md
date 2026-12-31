@@ -42,7 +42,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | `Carousel` with external controls | `tessera-carousel.js` | Handle `--tessera-carousel-prev` and `--tessera-carousel-next` invoker commands and sync button disabled state |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 
-The tabs, menu, search, and color scheme modules listen on their own host element, so their listeners go away with it. The tooltip module listens on the document for the page's lifetime. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
+The tabs, menu, search, and color scheme modules listen on their own host element, so their listeners go away with it. The tooltip module listens for Escape on the document while a tooltip is shown. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
 
 ## Verification boundary
 

@@ -301,4 +301,28 @@ class OverlaysIT {
         .isCloseTo(f.y, within(8.0));
     assertThat(t.x).isLessThan(f.x + f.width);
   }
+
+  @BrowserTest
+  @DisplayName("Escape with a modifier, or already handled, leaves a tooltip shown")
+  void tooltipIgnoresOtherEscapes(Session session) {
+    session.open("/overlays/");
+    var trigger = session.button("Hover me");
+    var tooltip = session.tooltip("Saved 2 minutes ago");
+    trigger.focus();
+    assertThat(tooltip).isVisible();
+
+    var escape =
+        """
+        (el, [ctrlKey, handled]) => {
+          if (handled) el.addEventListener('keydown', e => e.preventDefault(), { once: true });
+          el.dispatchEvent(new KeyboardEvent('keydown',
+              { key: 'Escape', ctrlKey, bubbles: true, cancelable: true }));
+        }
+        """;
+    trigger.evaluate(escape, List.of(true, false));
+    trigger.evaluate(escape, List.of(false, true));
+    assertThat(tooltip).isVisible();
+    trigger.evaluate(escape, List.of(false, false));
+    assertThat(tooltip).isHidden();
+  }
 }

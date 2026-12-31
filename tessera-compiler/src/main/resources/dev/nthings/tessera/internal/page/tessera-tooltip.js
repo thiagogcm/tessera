@@ -25,8 +25,13 @@ class Tooltip {
     );
     popup.addEventListener("pointerenter", () => this.#update(() => (this.#overPopup = true)));
     popup.addEventListener("pointerleave", () => this.#update(() => (this.#overPopup = false)));
-    document.addEventListener("keydown", (event) => this.#dismiss(event));
-    this.#update(() => (this.#focused = trigger.contains(document.activeElement)));
+    // A page can hold many tooltips, so each listens for Escape only while it is shown.
+    const dismiss = (event) => this.#dismiss(event);
+    popup.addEventListener("beforetoggle", (event) => {
+      if (event.newState === "open") document.addEventListener("keydown", dismiss);
+      else document.removeEventListener("keydown", dismiss);
+    });
+    if (trigger.contains(document.activeElement)) this.#update(() => (this.#focused = true));
   }
 
   #update(change) {
@@ -45,7 +50,10 @@ class Tooltip {
   }
 
   #dismiss(event) {
-    if (event.key !== "Escape" || event.isComposing || !this.#popup.matches(":popover-open")) return;
+    if (
+      event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey
+    ) return;
     event.preventDefault();
     this.#dismissed = true;
     this.#overPopup = false;

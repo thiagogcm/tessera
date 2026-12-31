@@ -80,4 +80,31 @@ class WidgetIT {
       assertThat(dialog).isHidden();
     }
   }
+
+  @BrowserTest
+  @DisplayName("tabs and search leave alone the events that content of theirs has handled")
+  void handledEventsAreLeftAlone(Session session) {
+    var page = session.open("/fixtures/widgets-default/");
+    var first = session.role(AriaRole.TAB, "First");
+    var second = session.role(AriaRole.TAB, "Second");
+    second.evaluate("el => el.addEventListener('click', e => e.preventDefault(), { once: true })");
+    second.click();
+    assertThat(first).hasAttribute("aria-selected", "true");
+    second.click();
+    assertThat(second).hasAttribute("aria-selected", "true");
+    second.evaluate(
+        """
+        el => el.dispatchEvent(new KeyboardEvent('keydown',
+            { key: 'ArrowLeft', isComposing: true, bubbles: true, cancelable: true }))
+        """);
+    assertThat(second).hasAttribute("aria-selected", "true");
+
+    session.button("Find").click();
+    var query = session.role(AriaRole.SEARCHBOX, "Search query");
+    query.evaluate("el => el.addEventListener('keydown', e => e.preventDefault(), { once: true })");
+    page.keyboard().press("ArrowDown");
+    assertThat(query).isFocused();
+    page.keyboard().press("ArrowDown");
+    assertThat(session.link("First result")).isFocused();
+  }
 }

@@ -174,7 +174,9 @@ class TesseraSearch extends HTMLDialogElement {
   }
 
   #navigate(event) {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey
+    ) return;
     if (event.target !== this.#input && !event.target.matches(".palette-item")) return;
 
     if (event.key === "Escape") {

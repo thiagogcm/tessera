@@ -32,11 +32,13 @@ final class Investigation {
         return Reply.usage("Choose a new project directory under an existing parent.");
       }
       try (var stage = Scratch.in(parent, ".investigation-")) {
-        Files.createDirectories(stage.resolve("src/main/java/example"));
+        // A temporary directory is private to its owner. A new project follows the user's defaults.
+        var files = Files.createDirectory(stage.resolve("project"));
+        Files.createDirectories(files.resolve("src/main/java/example"));
         for (var file : FILES) {
-          Files.writeString(stage.resolve(file), Packaged.source("examples/investigation/" + file));
+          Files.writeString(files.resolve(file), Packaged.source("examples/investigation/" + file));
         }
-        Files.move(stage.folder(), project);
+        Files.move(files, project);
       }
       return Reply.ok(
               Map.of("directory", project.toString(), "files", FILES),

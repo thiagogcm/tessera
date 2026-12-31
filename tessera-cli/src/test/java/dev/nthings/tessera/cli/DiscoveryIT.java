@@ -111,6 +111,20 @@ class DiscoveryIT {
     assertThat(layout.getAsJsonObject("data").get("viewports").toString()).contains("\"body\"");
   }
 
+  @Test
+  void createsAProjectOthersCanReadLikeAnyNewDirectory() throws Exception {
+    assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    var project = directory.resolve("shared");
+    run(0, "examples", "create", project.toString());
+    var plain = Files.createDirectory(directory.resolve("plain"));
+    assertThat(Files.getPosixFilePermissions(project))
+        .isEqualTo(Files.getPosixFilePermissions(plain));
+    try (var files = Files.list(directory)) {
+      assertThat(files.map(file -> file.getFileName().toString()))
+          .noneMatch(name -> name.startsWith(".investigation"));
+    }
+  }
+
   public static final class Background implements SiteProject {
     @Override
     public SiteDefinition definition() {

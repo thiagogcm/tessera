@@ -144,9 +144,6 @@ final class Scratch implements AutoCloseable {
   }
 
   private void delete() throws IOException {
-    if (!Files.exists(folder)) {
-      return;
-    }
     try (var files = Files.walk(folder)) {
       for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
         Files.deleteIfExists(file);

@@ -56,6 +56,18 @@ An SVG shape sits outside `<svg>`, or an HTML element sits inside `<svg>`
 
 Place shapes inside SVG and move HTML outside the SVG namespace.
 
+## invalid-nesting
+
+An HTML parser would move, split or drop an element because of the elements around it: a block in a `<p>`, a form in a form, a heading in a heading, a list or description item in another, or content outside its place in a table
+
+Place the element in a parent that keeps it. For Markdown blocks, use a `<div>` or `<section>` in place of a `<p>`.
+
+## nesting-depth
+
+Content is nested more than 512 levels deep, counting elements, components and fragments
+
+Check whether the component named by the diagnostic places itself without an end. Flatten content that is deep on purpose.
+
 ## script-url
 
 A `javascript:` URL appears in `href`, `xlink:href`, `src`, `srcset`, `imagesrcset`, `action`, `formaction`, `poster`, or `data`, or an `<iframe>` `src` holds a `data:` URL (checked case-insensitively)

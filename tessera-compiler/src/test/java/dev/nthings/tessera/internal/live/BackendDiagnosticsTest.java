@@ -16,6 +16,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.components.Card;
 import dev.nthings.tessera.components.Icon;
+import dev.nthings.tessera.core.Component;
 import dev.nthings.tessera.core.Content;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
@@ -24,6 +25,7 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.SvgTag;
 import dev.nthings.tessera.core.TagElement;
+import dev.nthings.tessera.core.ViewContext;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.support.Diagnostics;
 import dev.nthings.tessera.support.Diagnostics.Found;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("Authoring diagnostics in both backends")
 class BackendDiagnosticsTest {
@@ -115,6 +118,111 @@ class BackendDiagnosticsTest {
                         Elements.img("/square.png", "Harbor").aspectRatio(1, 1).key("fallback")));
 
     assertBothReport(main().child(picture), "picture-ratio", "picture");
+  }
+
+  static Stream<Arguments> rewrittenNesting() {
+    return Stream.of(
+        argumentSet(
+            "a block in a paragraph, through an inline element", p(span().child(div())), "div"),
+        argumentSet("Markdown-like paragraphs in a paragraph", p(p("Read the guide.")), "p"),
+        argumentSet(
+            "a form in a form",
+            Elements.form().child(div().child(Elements.form().ariaLabel("Search"))),
+            "form"),
+        argumentSet(
+            "a heading in a heading",
+            Elements.h2().children(span().text("A"), Elements.h3("B")),
+            "h3"),
+        argumentSet(
+            "a list item without its own list",
+            Elements.ul().child(Elements.li().child(div().child(Elements.li("Nested")))),
+            "li"),
+        argumentSet(
+            "a description in a term",
+            Elements.dl().child(Elements.dt().child(Elements.dd().text("Meaning"))),
+            "dd"),
+        argumentSet("a cell outside a row", Elements.table().child(Elements.td().text("1")), "td"),
+        argumentSet("a row outside a table", div().child(Elements.tr()), "tr"),
+        argumentSet(
+            "a block between the rows of a table",
+            Elements.table().child(Elements.tbody().child(div().text("Total"))),
+            "div"),
+        argumentSet("text in a row", Elements.table().child(Elements.tr().text("Total")), "tr"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("rewrittenNesting")
+  @DisplayName("nesting that an HTML parser would rewrite is reported where it breaks")
+  void reportsRewrittenNesting(TagElement content, String tag) {
+    assertBothReport(main().child(content), "invalid-nesting", tag);
+  }
+
+  @Test
+  @DisplayName("nesting that an HTML parser keeps is accepted")
+  void acceptsKeptNesting() {
+    var content =
+        main()
+            .children(
+                p().child(button().child(div().text("Card button"))),
+                Elements.ul()
+                    .child(
+                        Elements.li()
+                            .children(p("Outer"), Elements.ul().child(Elements.li("Inner")))),
+                Elements.table()
+                    .children(
+                        Elements.tr()
+                            .child(
+                                Elements.td()
+                                    .children(
+                                        p("Cell"),
+                                        Elements.table()
+                                            .child(Elements.tr().child(Elements.td("1"))))),
+                        Elements.tr()
+                            .child(
+                                Elements.td().child(Elements.form().child(button().text("Send"))))),
+                Elements.dl()
+                    .child(div().children(Elements.dt("Term"), Elements.dd().child(p("Text")))));
+
+    page(content);
+    render(content);
+  }
+
+  /// A component that places itself `branches` times without an end.
+  record Endless(int branches) implements Component {
+    @Override
+    public TagElement expand(ViewContext context) {
+      var body = div();
+      for (var i = 0; i < branches; i++) {
+        body.child(new Endless(branches));
+      }
+      return body;
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 2})
+  @DisplayName("content that places itself without an end is reported once, naming the component")
+  void reportsEndlessContent(int branches) {
+    for (var found :
+        List.of(
+            Diagnostics.of(() -> page(main().child(new Endless(branches)))),
+            Diagnostics.of(() -> render(main().child(new Endless(branches)))))) {
+      assertThat(found).extracting(Found::rule).containsExactly("nesting-depth");
+      assertThat(found.getFirst().components()).contains("Endless").hasSizeLessThan(10);
+    }
+  }
+
+  @Test
+  @DisplayName("a deep thread of nested comments compiles")
+  void acceptsDeepContent() {
+    var thread = div().text("Last reply");
+    for (var i = 0; i < 400; i++) {
+      thread = div().child(thread);
+    }
+    var content = main().child(thread);
+
+    assertThat(page(content).select("main div")).hasSize(401);
+    render(content);
   }
 
   static Stream<Arguments> unnamedFields() {

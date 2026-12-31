@@ -6,6 +6,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.options.ReducedMotion;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
@@ -16,7 +17,7 @@ import dev.nthings.tessera.inspect.BrowserStyleReport;
 import dev.nthings.tessera.inspect.BrowserStyles;
 import dev.nthings.tessera.publish.SitePreviewServer;
 import dev.nthings.tessera.site.CompiledSite;
-import java.nio.file.Path;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,11 +29,11 @@ public final class BrowserInspection {
 
   /// The project and publication that a report names.
   public record Input(
-      String target,
-      Publications.@Nullable Snapshot snapshot,
-      @Nullable Map<String, String> paths) {
-    public static Input project(String target) {
-      return new Input(target, null, null);
+      Project project, Publications.@Nullable Snapshot snapshot, Map<String, String> paths) {
+    /// The project whose classes this process loaded.
+    public static Input project(Project project) {
+      var classpath = System.getProperty("java.class.path", "").split(File.pathSeparator);
+      return new Input(project, null, ProjectSources.capture(project.root(), List.of(classpath)));
     }
   }
 
@@ -335,22 +336,12 @@ public final class BrowserInspection {
   private static List<String> next(
       Measure request, Input target, List<Integer> widths, String selector, String... mode) {
     var command =
-        new ArrayList<>(
-            Reply.command(
-                "inspect",
-                request.route(),
-                "--project",
-                Path.of("").toAbsolutePath().toString(),
-                "--engine",
-                request.engine()));
+        new ArrayList<>(List.of("inspect", request.route(), "--engine", request.engine()));
     var snapshot = target.snapshot();
     if (snapshot == null) {
       command.add("--reuse");
     } else {
       command.addAll(List.of("--snapshot", snapshot.id()));
-    }
-    if (!target.target().isEmpty()) {
-      command.addAll(List.of("--target", target.target()));
     }
     for (int width : widths) {
       command.addAll(List.of("--width", Integer.toString(width)));
@@ -366,7 +357,7 @@ public final class BrowserInspection {
     }
     command.addAll(List.of("--state", request.state(), "--selector", selector));
     command.addAll(List.of(mode));
-    return List.copyOf(command);
+    return target.project().command(command.toArray(String[]::new));
   }
 
   private static @Nullable Reply play(

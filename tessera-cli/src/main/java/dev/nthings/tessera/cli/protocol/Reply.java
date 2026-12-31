@@ -14,38 +14,21 @@ public record Reply(
     List<List<String>> next,
     List<?> diagnostics,
     List<Image> images) {
-  public record Image(String entry, String action, String reason) {}
-
-  /// The Web Image compiler emits one decision per entry, in invocation order.
-  public Reply withImages(List<String> decisions) {
-    if (decisions.isEmpty()) {
-      return this;
+  /// What the Web Image compiler decided for one entry.
+  public record Image(String entry, String action, String reason) {
+    /// Reads a line such as `search rebuild missing image`.
+    static Image parse(String line) {
+      var parts = line.split(" ", 3);
+      return new Image(parts[0], parts[1], parts[2]);
     }
-    var report = imageDecisions(decisions);
-    var lines = new StringBuilder();
-    for (var image : report) {
-      lines
-          .append("Web Image ")
-          .append(image.entry())
-          .append(' ')
-          .append(image.action())
-          .append(' ')
-          .append(image.reason())
-          .append('\n');
-    }
-    return new Reply(exit, lines.toString() + text, data, error, next, diagnostics, report);
   }
 
-  public static List<Image> imageDecisions(List<String> decisions) {
-    var report = new ArrayList<Image>();
-    for (var line : decisions) {
-      var parts = line.split(" ", 3);
-      if (parts.length != 3) {
-        continue;
-      }
-      report.add(new Image(parts[0], parts[1], parts[2]));
+  public Reply withImages(List<Image> decisions) {
+    var lines = new StringBuilder();
+    for (var image : decisions) {
+      lines.append("Web Image %s %s %s\n".formatted(image.entry, image.action, image.reason));
     }
-    return List.copyOf(report);
+    return new Reply(exit, lines + text, data, error, next, diagnostics, decisions);
   }
 
   public record Problem(String code, String message, List<List<String>> next) {}
@@ -90,27 +73,12 @@ public record Reply(
     return new Reply(exit, text, data, error, List.copyOf(commands), diagnostics, images);
   }
 
-  /// The command that lists the routes of a project.
-  public static List<String> routes(java.nio.file.Path root, String target) {
-    return target.isEmpty()
-        ? command("routes", "--project", root.toString())
-        : command("routes", "--project", root.toString(), "--target", target);
-  }
-
   // Keep the worker envelope readable even if the project's class path lacks Tessera.
-  // Use the original diagnostics for structured output, preserving the order of errors and
-  // warnings.
+  /// Attaches compilation issues in their original order and lists them in the text.
   public Reply withDiagnostics(List<Diagnostic> issues) {
-    if (issues.isEmpty()) {
-      return this;
-    }
-    String rendered = text;
-    if (error == null || !error.code().equals("site.invalid")) {
-      var lines = new StringBuilder(text.stripTrailing());
-      issues.forEach(issue -> lines.append('\n').append(issue.format()));
-      rendered = lines.toString();
-    }
-    return new Reply(exit, rendered, data, error, next, issues, images);
+    var lines = new StringBuilder(text.stripTrailing());
+    issues.forEach(issue -> lines.append('\n').append(issue.format()));
+    return new Reply(exit, lines.toString(), data, error, next, issues, images);
   }
 
   public Reply explainFailure(String context) {

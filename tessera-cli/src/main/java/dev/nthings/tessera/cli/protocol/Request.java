@@ -4,26 +4,29 @@ import java.util.List;
 
 /// One question for the worker process. The JSON form of the record is the wire format.
 public sealed interface Request {
-  /// Whether the answer comes from a saved publication, without the project.
-  default boolean replay() {
-    return this instanceof Replay || this instanceof Journey;
+  /// Answered from a saved publication, without the project.
+  sealed interface Saved extends Request {}
+
+  /// Answered by loading the project's classes and compiling its site.
+  sealed interface Live extends Request {
+    /// Whether the build and the compilation include Java source locations.
+    default boolean sources() {
+      return false;
+    }
   }
 
   record Journey(
       String route, String id, String engine, String plan, boolean run, String screenshots)
-      implements Request {}
+      implements Saved {}
 
-  /// Whether the worker compiles with Java source locations.
-  default boolean sources() {
-    return this instanceof Preview || this instanceof Measure;
-  }
+  record Replay(String id, Measure measure) implements Saved {}
 
-  record ListRoutes() implements Request {}
+  record ListRoutes() implements Live {}
 
-  record Tree(String route) implements Request {}
+  record Tree(String route) implements Live {}
 
   record Declarations(String route, String property, String key, String token, boolean overrides)
-      implements Request {}
+      implements Live {}
 
   enum Inspection {
     PROPERTY,
@@ -43,13 +46,21 @@ public sealed interface Request {
       String ready,
       String from,
       List<String> keys)
-      implements Request {}
+      implements Live {
+    @Override
+    public boolean sources() {
+      return true;
+    }
+  }
 
   /// An empty output requests a snapshot only.
-  record Publish(String output, boolean sources, boolean sizes) implements Request {}
+  record Publish(String output, boolean sources, boolean sizes) implements Live {}
 
   /// Compiles the site into a temporary archive for the preview server.
-  record Preview(String destination) implements Request {}
-
-  record Replay(String id, Measure measure) implements Request {}
+  record Preview(String destination) implements Live {
+    @Override
+    public boolean sources() {
+      return true;
+    }
+  }
 }

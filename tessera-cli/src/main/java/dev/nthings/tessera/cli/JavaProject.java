@@ -1,9 +1,9 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.webimage.WebImageBuild;
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,19 +16,18 @@ final class JavaProject {
   private JavaProject() {}
 
   static String compile(
-      Path root, Path classes, Path runtime, boolean sources, Path log, Path images)
-      throws IOException, InterruptedException, URISyntaxException {
-    var libraries = Catalog.libraries().resolveSibling("examples");
-    var path =
-        String.join(
-            File.pathSeparator,
-            ChildProcess.jarsIn(libraries.resolve("common")),
-            ChildProcess.jarsIn(libraries.resolve("static")),
-            ChildProcess.jarsIn(libraries.resolve("live")));
+      Path root,
+      Scratch work,
+      Path classes,
+      Path runtime,
+      boolean sources,
+      Map<String, String> environment)
+      throws IOException, InterruptedException {
+    var path = Installation.jars("examples/common", "examples/static", "examples/live");
     var javac =
         new ArrayList<>(
             List.of(
-                ChildProcess.javaTool("javac"),
+                Scratch.javaTool("javac"),
                 "-proc:none",
                 "-encoding",
                 "UTF-8",
@@ -47,7 +46,7 @@ final class JavaProject {
           .map(Path::toString)
           .forEach(javac::add);
     }
-    var error = ChildProcess.run(javac, root, log, 120);
+    var error = work.run(javac, root, 120);
     if (!error.isEmpty()) {
       return error;
     }
@@ -56,20 +55,18 @@ final class JavaProject {
     if (!Files.isRegularFile(entries)) {
       return "";
     }
-    var output = root.resolve(sources ? "target/inspection" : "target");
-    return ChildProcess.run(
+    return work.run(
         List.of(
-            ChildProcess.javaTool("java"),
+            Scratch.javaTool("java"),
             "-Dtessera.sources=" + sources,
             "-cp",
             classes + File.pathSeparator + path,
             WebImageBuild.class.getName(),
             entries.toString(),
             classes.toString(),
-            output.toString()),
+            root.resolve(Project.outputs(sources)).toString()),
         root,
-        log,
         1200,
-        Map.of("TESSERA_IMAGE_REPORT", images.toString()));
+        environment);
   }
 }

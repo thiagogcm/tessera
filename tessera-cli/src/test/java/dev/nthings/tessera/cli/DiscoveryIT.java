@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.publication.Publications;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
@@ -80,7 +81,8 @@ class DiscoveryIT {
     Files.writeString(source, "class Site {");
     assertThat(run(4, "build").getAsJsonObject("error").get("code").getAsString())
         .isEqualTo("project.build");
-    assertThat(Publications.preview(directory, "", id).site().page("/").html()).contains("Billing");
+    assertThat(Publications.load(new Project(directory, ""), id, "").site().page("/").html())
+        .contains("Billing");
     assertThat(Files.readString(directory.resolve("target/site/index.html"))).contains("Checkout");
   }
 
@@ -639,7 +641,7 @@ class DiscoveryIT {
     suggestion.add("--reuse");
     var build = follow(suggestion).getAsJsonObject("data");
     var id = build.getAsJsonObject("snapshot").get("id").getAsString();
-    var replay = Publications.preview(directory, "", id);
+    var replay = Publications.load(new Project(directory, ""), id, "");
     var copy = target.resolve("copy");
     SiteWriter.writeToDirectory(replay.site(), copy);
     var edition = Files.readString(target.resolve("site/edition.txt"));
@@ -732,7 +734,12 @@ class DiscoveryIT {
         var busy = run(4, "prepare", "--release", "--reuse").getAsJsonObject("error");
         assertThat(busy.get("code").getAsString()).isEqualTo("project.busy");
         Files.writeString(headline, "Weekend");
-        assertThat(Publications.preview(directory, "", id).site().pages().firstEntry().getValue())
+        assertThat(
+                Publications.load(new Project(directory, ""), id, "")
+                    .site()
+                    .pages()
+                    .firstEntry()
+                    .getValue())
             .contains("Morning");
       } finally {
         Files.delete(hold);

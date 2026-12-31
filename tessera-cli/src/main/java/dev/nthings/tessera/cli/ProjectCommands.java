@@ -1,5 +1,6 @@
 package dev.nthings.tessera.cli;
 
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Declarations;
 import dev.nthings.tessera.cli.protocol.Request.ListRoutes;
@@ -72,7 +73,7 @@ abstract class ProjectCommands extends Action {
     @Override
     Reply execute(ProjectRun site) throws InterruptedException {
       if (output.isEmpty()) {
-        output = sources ? "target/inspection/site" : "target/site";
+        output = Project.outputs(sources) + "/site";
       }
       if (output.isBlank()) {
         return Reply.usage("Choose a dedicated output directory.");

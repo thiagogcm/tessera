@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
 import dev.nthings.tessera.compiler.Compiler;
@@ -13,6 +14,7 @@ import dev.nthings.tessera.core.InputType;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -53,7 +55,11 @@ class AccessibilityIT {
             List.of());
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
         JsonParser.parseString(reply.json())

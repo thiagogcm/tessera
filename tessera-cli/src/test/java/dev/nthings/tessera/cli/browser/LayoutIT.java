@@ -5,6 +5,7 @@ import static dev.nthings.tessera.css.CssLength.px;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.Inspector;
@@ -14,6 +15,7 @@ import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -59,7 +61,11 @@ class LayoutIT {
             List.of());
     var reply =
         BrowserInspection.inspect(
-            request, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            request,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     assertThat(reply.exit()).as(reply.text()).isZero();
     assertThat(reply.next())
         .anySatisfy(command ->
@@ -111,7 +117,11 @@ class LayoutIT {
             List.of());
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())
@@ -165,7 +175,11 @@ class LayoutIT {
             List.of());
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var report =
         JsonParser.parseString(reply.json())

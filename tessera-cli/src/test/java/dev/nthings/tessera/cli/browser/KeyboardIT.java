@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
@@ -16,6 +17,7 @@ import dev.nthings.tessera.core.BuiltinCommand;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -55,7 +57,7 @@ class KeyboardIT {
             "/",
             snapshot.site(),
             snapshot.styles(),
-            BrowserInspection.Input.project("web"));
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "web")));
     assertThat(reply.error().code()).isEqualTo("keyboard.navigation");
     assertThat(reply.error().next())
         .singleElement()
@@ -101,7 +103,11 @@ class KeyboardIT {
             List.of("Enter"));
     var reply =
         BrowserInspection.inspect(
-            request, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            request,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     var step = viewport(reply).getAsJsonArray("steps").get(1).getAsJsonObject();
     assertThat(step.get("url").getAsString()).isEqualTo("/#details");
     assertThat(name(step)).isEqualTo("Order details");
@@ -141,7 +147,11 @@ class KeyboardIT {
             List.of("Tab", "Enter", "Escape", "Tab", "Shift+Tab"));
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     var steps = viewport(reply).getAsJsonArray("steps");
     assertThat(steps.get(0).getAsJsonObject().get("focus").isJsonNull()).isTrue();
     assertThat(name(steps.get(1).getAsJsonObject())).isEqualTo("View checkout");
@@ -181,7 +191,11 @@ class KeyboardIT {
             List.of("Enter", "Tab"));
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     assertThat(reply.exit()).as(reply.text()).isZero();
     var views =
         JsonParser.parseString(reply.json())

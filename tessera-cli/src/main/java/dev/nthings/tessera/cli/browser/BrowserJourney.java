@@ -12,11 +12,11 @@ import dev.nthings.tessera.cli.browser.JourneyPlan.Action;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Preferences;
 import dev.nthings.tessera.cli.browser.JourneyPlan.Step;
 import dev.nthings.tessera.cli.protocol.Packaged;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request;
 import dev.nthings.tessera.cli.publication.ProjectSources;
 import dev.nthings.tessera.cli.publication.Publications;
-import dev.nthings.tessera.cli.publication.SiteArchive;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.inspect.BrowserSource;
 import dev.nthings.tessera.publish.SitePreviewServer;
@@ -63,7 +63,7 @@ public final class BrowserJourney {
 
   private final Request.Journey request;
   private final JourneyPlan plan;
-  private final SiteArchive.Contents content;
+  private final Publications.Publication content;
   private final List<List<String>> review;
   private final List<Observation> steps = new ArrayList<>();
   private final JourneyNetwork network;
@@ -73,18 +73,18 @@ public final class BrowserJourney {
   private String problem = "Could not start the browser or open the local page.";
 
   private BrowserJourney(
-      String target,
+      Project project,
       Request.Journey request,
       JourneyPlan plan,
-      SiteArchive.Contents content,
+      Publications.Publication content,
       JourneyNetwork network) {
     this.network = network;
     this.request = request;
     this.plan = plan;
     this.content = content;
-    var command =
-        new ArrayList<>(
-            Reply.command(
+    review =
+        List.of(
+            project.command(
                 "journey",
                 request.route(),
                 "--snapshot",
@@ -92,18 +92,12 @@ public final class BrowserJourney {
                 "--engine",
                 request.engine(),
                 "--plan",
-                request.plan(),
-                "--project",
-                Path.of("").toAbsolutePath().toString()));
-    if (!target.isEmpty()) {
-      command.addAll(List.of("--target", target));
-    }
-    review = List.of(List.copyOf(command));
+                request.plan()));
   }
 
   private Report report() {
     return new Report(
-        new Publications.Snapshot(request.id(), Objects.requireNonNull(content.publication())),
+        content.snapshot(),
         request.engine(),
         engineVersion,
         plan.width(),
@@ -117,8 +111,7 @@ public final class BrowserJourney {
         network.observations());
   }
 
-  public static Reply run(String target, Request.Journey request) {
-    var root = Path.of("").toAbsolutePath();
+  public static Reply run(Project project, Request.Journey request) {
     JourneyPlan plan;
     PageAddress address;
     try {
@@ -138,11 +131,11 @@ public final class BrowserJourney {
     } catch (IllegalArgumentException invalid) {
       return Reply.usage("Choose a valid local route.");
     }
-    SiteArchive.Contents content;
+    Publications.Publication content;
     try {
-      content = Publications.load(root, target, request.id(), "");
+      content = Publications.load(project, request.id(), "");
     } catch (IOException | RuntimeException missing) {
-      return Publications.unavailable(root, target, request.id());
+      return Publications.unavailable(project, request.id());
     }
     if (!content.site().pages().containsKey(address.routePath())) {
       return Reply.fail(
@@ -157,7 +150,7 @@ public final class BrowserJourney {
     } catch (IllegalArgumentException invalid) {
       return Reply.usage(invalid.getMessage());
     }
-    var journey = new BrowserJourney(target, request, plan, content, network);
+    var journey = new BrowserJourney(project, request, plan, content, network);
     if (!request.run()) {
       var report = journey.report();
       return Reply.ok(

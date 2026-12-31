@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +18,10 @@ import org.aesh.command.option.Option;
     groupCommands = Browsers.Install.class)
 public final class Browsers extends Action {
   static final List<String> ENGINES = List.of("chromium", "firefox");
+
+  static boolean installed() {
+    return Files.isDirectory(Installation.folder("browser"));
+  }
 
   static Reply unavailable() {
     return Reply.fail(
@@ -45,36 +48,30 @@ public final class Browsers extends Action {
       if (!engine.isEmpty() && !ENGINES.contains(engine)) {
         return Reply.usage("Choose chromium or firefox.");
       }
-      try {
-        var tools = Catalog.libraries().resolveSibling("browser");
-        if (!Files.isDirectory(tools)) {
-          return unavailable();
-        }
-        var path = Catalog.library(Gson.class) + File.pathSeparator + ChildProcess.jarsIn(tools);
-        var args =
-            new ArrayList<>(
-                List.of(
-                    ChildProcess.javaTool("java"),
-                    "-cp",
-                    path,
-                    "com.microsoft.playwright.CLI",
-                    "install"));
-        if (deps) {
-          args.add("--with-deps");
-        }
-        var engines = engine.isEmpty() ? ENGINES : List.of(engine);
-        args.addAll(engines);
-        var log = Files.createTempFile("tessera-browsers-", ".log");
-        try {
-          var failure = ChildProcess.run(args, tools, log, 900);
-          if (!failure.isEmpty()) {
-            return Reply.fail(4, "browser.install", failure, List.of());
-          }
-          return Reply.ok(engines, "Installed " + String.join(" and ", engines));
-        } finally {
-          Files.deleteIfExists(log);
-        }
-      } catch (IOException | URISyntaxException failure) {
+      if (!installed()) {
+        return unavailable();
+      }
+      var args =
+          new ArrayList<>(
+              List.of(
+                  Scratch.javaTool("java"),
+                  "-cp",
+                  Installation.library(Gson.class)
+                      + File.pathSeparator
+                      + Installation.jars("browser"),
+                  "com.microsoft.playwright.CLI",
+                  "install"));
+      if (deps) {
+        args.add("--with-deps");
+      }
+      var engines = engine.isEmpty() ? ENGINES : List.of(engine);
+      args.addAll(engines);
+      try (var work = Scratch.create("tessera-browsers-")) {
+        var failure = work.run(args, work.folder(), 900);
+        return failure.isEmpty()
+            ? Reply.ok(engines, "Installed " + String.join(" and ", engines))
+            : Reply.fail(4, "browser.install", failure, List.of());
+      } catch (IOException failure) {
         return Reply.fail(4, "browser.install", failure.toString(), List.of());
       }
     }

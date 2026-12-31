@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.nthings.tessera.asset.OutputMode;
+import dev.nthings.tessera.cli.protocol.Project;
 import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.cli.protocol.Request.Inspection;
 import dev.nthings.tessera.cli.protocol.Request.Measure;
@@ -17,6 +18,7 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.site.SiteDefinition;
 import dev.nthings.tessera.site.SiteRoute;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -66,7 +68,11 @@ class SourceInspectionIT {
             List.of());
     var reply =
         BrowserInspection.inspect(
-            measure, "/", snapshot.site(), snapshot.styles(), BrowserInspection.Input.project(""));
+            measure,
+            "/",
+            snapshot.site(),
+            snapshot.styles(),
+            BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), "")));
     var result = report(reply);
     var urls =
         JsonParser.parseString(reply.json())
@@ -129,7 +135,7 @@ class SourceInspectionIT {
                     "/",
                     snapshot.site(),
                     snapshot.styles(),
-                    BrowserInspection.Input.project("")))
+                    BrowserInspection.Input.project(new Project(Path.of("").toAbsolutePath(), ""))))
             .getAsJsonArray("boxes");
     assertThat(boxes.asList())
         .hasSize(2)

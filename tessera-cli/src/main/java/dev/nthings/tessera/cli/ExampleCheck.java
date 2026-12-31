@@ -4,15 +4,12 @@ import dev.nthings.tessera.cli.protocol.Packaged;
 import dev.nthings.tessera.cli.protocol.Reply;
 import java.io.File;
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /// Run only the installed sources, independent of the caller's project, classpath and working tree.
 final class ExampleCheck {
@@ -32,11 +29,11 @@ final class ExampleCheck {
     if (examples.isEmpty()) {
       return Example.unknown(name);
     }
-    return temporary((jars, work) -> check(jars, work, examples, output));
+    return temporary(work -> check(work, examples, output));
   }
 
   static Reply guide(String output) throws InterruptedException {
-    return temporary((jars, work) -> {
+    return temporary(work -> {
       var target = Path.of(output).toAbsolutePath().normalize();
       var guide = Example.named("guide").orElseThrow();
       var source = Files.createDirectory(work.resolve("example")).resolve("Guide.java");
@@ -47,7 +44,7 @@ final class ExampleCheck {
               "java",
               List.of(
                   "--class-path",
-                  libraries(jars, guide.group()),
+                  libraries(guide.group(), false),
                   source.toString(),
                   target.toString()));
       if (!failure.isEmpty()) {
@@ -60,22 +57,12 @@ final class ExampleCheck {
   }
 
   private interface Task {
-    Reply run(Path jars, Path work) throws IOException, InterruptedException;
+    Reply run(Scratch work) throws IOException, InterruptedException;
   }
 
   private static Reply temporary(Task task) throws InterruptedException {
-    try {
-      var jars = Catalog.libraries().resolveSibling("examples");
-      var work = Files.createTempDirectory("tessera-examples-");
-      try {
-        return task.run(jars, work);
-      } finally {
-        try (var files = Files.walk(work)) {
-          for (var file : files.sorted(Comparator.reverseOrder()).toList()) {
-            Files.delete(file);
-          }
-        }
-      }
+    try (var work = Scratch.create("tessera-examples-")) {
+      return task.run(work);
     } catch (FileAlreadyExistsException error) {
       return Reply.fail(
           4,
@@ -84,16 +71,15 @@ final class ExampleCheck {
           List.of());
     } catch (InvalidPathException error) {
       return Reply.usage(error.getMessage());
-    } catch (IOException | URISyntaxException error) {
+    } catch (IOException error) {
       return Reply.fail(4, "example.io", error.toString(), List.of(Reply.command("doctor")));
     }
   }
 
-  private static Reply check(Path jars, Path work, List<Example> examples, String output)
+  private static Reply check(Scratch work, List<Example> examples, String output)
       throws IOException, InterruptedException {
     var group = examples.getFirst().group();
     String module = group.equals("static") ? "example.pages" : "example.live";
-    String libraries = libraries(jars, group);
     var descriptor = "examples/" + group + "/module-info.java";
     Files.writeString(work.resolve("module-info.java"), Packaged.source(descriptor));
     var sources = new ArrayList<String>();
@@ -105,6 +91,7 @@ final class ExampleCheck {
     var modes = List.of("class-path", "module-path");
     for (var mode : modes) {
       boolean modular = mode.equals("module-path");
+      var libraries = libraries(group, modular);
       var compile =
           new ArrayList<>(
               List.of("-proc:none", "-encoding", "UTF-8", "-d", mode, "--" + mode, libraries));
@@ -145,25 +132,20 @@ final class ExampleCheck {
     return Reply.ok(new Checks(names, modes, output, "jvm"), text);
   }
 
-  private static String libraries(Path jars, String group) throws IOException {
-    return path(jars.resolve("common")) + File.pathSeparator + path(jars.resolve(group));
+  // Only the class path accepts wildcards. The module path takes the folders themselves.
+  private static String libraries(String group, boolean modular) {
+    var common = "examples/common";
+    var specific = "examples/" + group;
+    return modular
+        ? Installation.folder(common) + File.pathSeparator + Installation.folder(specific)
+        : Installation.jars(common, specific);
   }
 
-  private static String path(Path directory) throws IOException {
-    try (var files = Files.list(directory)) {
-      return files
-          .filter(path -> path.toString().endsWith(".jar"))
-          .sorted()
-          .map(Path::toString)
-          .collect(Collectors.joining(File.pathSeparator));
-    }
-  }
-
-  private static String execute(Path work, String tool, List<String> args)
+  private static String execute(Scratch work, String tool, List<String> args)
       throws IOException, InterruptedException {
     var command = new ArrayList<String>();
-    command.add(ChildProcess.javaTool(tool));
+    command.add(Scratch.javaTool(tool));
     command.addAll(args);
-    return ChildProcess.run(command, work, work.resolve("log"), 90);
+    return work.run(command, work.folder(), 90);
   }
 }

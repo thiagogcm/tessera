@@ -7,7 +7,6 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -32,21 +31,12 @@ final class Investigation {
       if (directory.isBlank() || parent == null || !Files.isDirectory(parent)) {
         return Reply.usage("Choose a new project directory under an existing parent.");
       }
-      var stage = Files.createTempDirectory(parent, ".investigation-");
-      try {
+      try (var stage = Scratch.in(parent, ".investigation-")) {
         Files.createDirectories(stage.resolve("src/main/java/example"));
         for (var file : FILES) {
           Files.writeString(stage.resolve(file), Packaged.source("examples/investigation/" + file));
         }
-        Files.move(stage, project);
-      } finally {
-        if (Files.exists(stage)) {
-          try (var tree = Files.walk(stage)) {
-            for (var path : tree.sorted(Comparator.reverseOrder()).toList()) {
-              Files.delete(path);
-            }
-          }
-        }
+        Files.move(stage.folder(), project);
       }
       return Reply.ok(
               Map.of("directory", project.toString(), "files", FILES),

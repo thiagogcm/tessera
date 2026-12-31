@@ -5,7 +5,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.cli.protocol.Packaged;
-import dev.nthings.tessera.cli.protocol.Reply;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.StyleReport;
 import dev.nthings.tessera.page.PublicationSizes.Bundle;
@@ -18,6 +17,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -48,8 +48,7 @@ public final class SiteArchive {
       Publications.@Nullable Build publication,
       Map<String, String> paths) {}
 
-  /// A saved site with its publication, its Java source paths and the report of one route.
-  public record Contents(
+  record Contents(
       CompiledSite site,
       Publications.@Nullable Build publication,
       Map<String, String> paths,
@@ -57,10 +56,9 @@ public final class SiteArchive {
 
   private record Resource(String path, String type) {}
 
-  public static Reply write(Path destination, CompiledSite site) {
+  public static void write(Path destination, CompiledSite site) {
     try (var out = Files.newOutputStream(destination)) {
       write(out, site, null, Map.of(), Map.of());
-      return Reply.text("Snapshot compiled");
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
@@ -115,11 +113,14 @@ public final class SiteArchive {
   }
 
   public static CompiledSite read(Path source) throws IOException {
-    return read(source, "").site();
+    try (var in = new BufferedInputStream(Files.newInputStream(source))) {
+      return read(in, "").site();
+    }
   }
 
-  static Contents read(Path source, String selected) throws IOException {
-    try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(source)))) {
+  /// Reads a site with the declaration report of one route, or no report when it is empty.
+  static Contents read(InputStream source, String selected) throws IOException {
+    try (var in = new DataInputStream(source)) {
       var manifest = Packaged.JSON.fromJson(new String(read(in), UTF_8), Manifest.class);
       var pages = new LinkedHashMap<String, String>();
       for (var route : manifest.stylesheets().keySet()) {
@@ -163,7 +164,7 @@ public final class SiteArchive {
     int length = in.readInt();
     var bytes = in.readNBytes(length);
     if (bytes.length != length) {
-      throw new EOFException("Incomplete preview snapshot");
+      throw new EOFException("Incomplete site archive");
     }
     return bytes;
   }

@@ -65,6 +65,16 @@ class CardTest {
             ":scope[data-stretched-link] :is(a:not(.card-link),button,input,select,textarea){position:relative;z-index:1}");
   }
 
+  @Test
+  @DisplayName("an image that is the whole body does not turn the card into a media card")
+  void bodyImageIsNotTheCardMedia() {
+    var page =
+        renderMain(Card.of("Chart").body(Image.of("/chart.webp", "Sales").dimensions(16, 9)));
+
+    assertThat(page.elements("article img")).hasSize(1);
+    assertThat(page.elements("article > img")).isEmpty();
+  }
+
   static Stream<Arguments> choices() {
     return Stream.of(
         argumentSet("checked radio", Card.of("Pro").radio("plan", "pro").checked(), "radio", true),

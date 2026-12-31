@@ -238,7 +238,7 @@ public final class Card extends BuiltinScope<Card> {
       // Firefox can miss the descendant stacking rule when :has(.card-link) first
       // matches during parsing. Make the root's interaction known before its children.
       if (current instanceof StretchedLink) {
-        root.attr("data-stretched-link", "");
+        root.boolAttr("data-stretched-link");
       }
       var heading =
           Elements.el(HtmlTag.heading(headingLevel))
@@ -263,10 +263,9 @@ public final class Card extends BuiltinScope<Card> {
       root.child(header.attr("class", "card-header"));
     }
 
-    // Region 3: body. Several items share one wrapper div so they occupy one grid row.
-    if (body.size() == 1) {
-      root.child(body.getFirst());
-    } else if (body.size() > 1) {
+    // Region 3: body. The wrapper takes one grid row, and keeps an image, input or footer in the body
+    // from matching the selectors of the other regions.
+    if (!body.isEmpty()) {
       root.child(Elements.div().flex().flexCol().gap(Tokens.SPACE_2).children(body));
     }
 

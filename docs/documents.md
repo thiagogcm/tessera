@@ -179,7 +179,7 @@ SocialMeta.of(title)
     .withArticle();
 ```
 
-You can also attach the component through `document.withSeo(SeoMetadata.defaults().withSocial(preview))`. Choose one placement per page. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
+Place it once per page, for example with `Documents.fragment(preview, body)`. `SocialMeta` sets `og:title`, `og:type`, `og:url` (from `context.canonicalUrl()`), and, when given, the description, site name, and image, with matching `twitter:` tags. Relative images resolve against the published URL, falling back to the canonical URL. Without either, a relative image reports `social-meta-url`.
 
 ## Contribute a page script
 

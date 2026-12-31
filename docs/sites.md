@@ -25,13 +25,12 @@ SiteWriter.writeToDirectory(compiled, Path.of("target/site"));
 | --- | --- |
 | `.withLang(Locale)` | `<html lang>` with the BCP 47 language tag |
 | `.withDescription(String)` | `<meta name="description">`, the route's `search-index.json` entry, and its `SiteNavigation.searchPalette` item |
-| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, sitemap settings and social previews |
+| `.withSeo(SeoMetadata)` | Canonical URL, robots directives, and sitemap settings |
 
 Navigation and site search each default to the document title. Set them independently when several projects share a heading:
 
 ```java
-var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5))
-    .withSocial(SocialMeta.of("Tessera architecture").withImage("/preview.png"));
+var seo = SeoMetadata.defaults().withLastModified(LocalDate.of(2026, 1, 5));
 var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
     .withNavigation(NavigationMetadata.of("Architecture").withGroup("tessera"))
     .withSearch(SearchMetadata.of("Architecture (Tessera)").withCategory("Docs")
@@ -40,7 +39,7 @@ var route = SiteRoute.of("/tessera/architecture", document.withSeo(seo))
 
 The pager skips `.withHidden()` routes and stays in the current group. A hidden page has no pager links. Search `.withExcluded()` removes a page and its headings from the index and fallback palette. An optional `category` groups fallback links and matches with the keyword weight in indexed search. Search descriptions default to the document description.
 
-`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. These settings leave site search and navigation unchanged.
+`SeoMetadata.defaults().withCanonicalUrl(uri)` overrides the canonical link with an absolute HTTP(S) URL. The sitemap lists only routes whose canonical URL is their published URL. `.withNoIndex()` also removes a page from the sitemap, `.withNoFollow()` controls link crawling, and `.withoutSitemap()` omits a page without changing robots directives. `.withLastModified(date)` supplies `<lastmod>`. Add link previews with the [`SocialMeta`](documents.md#add-link-preview-tags) component. These settings leave site search and navigation unchanged.
 
 | Logical route | Public document URL (`documentUri()`) | Generated file     |
 | ------------- | ------------------------------------- | ------------------ |

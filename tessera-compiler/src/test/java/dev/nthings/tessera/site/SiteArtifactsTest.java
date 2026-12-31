@@ -14,6 +14,7 @@ import dev.nthings.tessera.components.Section;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.document.DocumentElement;
+import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
 import dev.nthings.tessera.document.components.Footnotes;
 import dev.nthings.tessera.document.components.SocialMeta;
@@ -80,12 +81,10 @@ class SiteArtifactsTest {
 
   @Test
   void socialPreviewsUseCanonicalUrlAndPublishedImageOrigin() {
-    var seo =
-        SeoMetadata.defaults()
-            .withCanonicalUrl(URI.create("https://original.example/post/"))
-            .withSocial(SocialMeta.of("Post").withImage("/preview.png"));
+    var seo = SeoMetadata.defaults().withCanonicalUrl(URI.create("https://original.example/post/"));
+    var body = Documents.fragment(SocialMeta.of("Post").withImage("/preview.png"), main("Copy"));
     var route =
-        SiteRoute.of("/copy", PageDocument.of("Copy", main().text("Copy")).withSeo(seo))
+        SiteRoute.of("/copy", PageDocument.of("Copy", body).withSeo(seo))
             .withSearch(SearchMetadata.of("Copy").withExcluded());
     var site =
         Compiler.forSite()
@@ -102,13 +101,11 @@ class SiteArtifactsTest {
   void separatesSearchFromPageAndCrawlerMetadata() {
     var hidden = SearchMetadata.of("Hidden").withExcluded();
     var doc =
-        PageDocument.of("Architecture", main().text("Components"))
+        PageDocument.of(
+                "Architecture",
+                Documents.fragment(SocialMeta.of("Preview"), main().text("Components")))
             .withDescription("Page summary")
-            .withSeo(
-                SeoMetadata.defaults()
-                    .withNoIndex()
-                    .withNoFollow()
-                    .withSocial(SocialMeta.of("Preview")));
+            .withSeo(SeoMetadata.defaults().withNoIndex().withNoFollow());
     var site =
         Compiler.forSite()
             .compile(

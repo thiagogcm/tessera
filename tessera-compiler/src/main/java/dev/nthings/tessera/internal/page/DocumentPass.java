@@ -14,7 +14,6 @@ import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
 import dev.nthings.tessera.diagnostic.SourceLocation;
 import dev.nthings.tessera.document.DocumentContext;
-import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.PageAddress;
 import dev.nthings.tessera.document.PageScript;
 import dev.nthings.tessera.document.ScriptModule;
@@ -102,11 +101,8 @@ final class DocumentPass extends ViewExpansion<DocumentContext, DocumentPayload>
       List<PageHeading> headings) {}
 
   Layout layout() {
-    var social = document.seo().social();
-    var body =
-        social == null ? document.bodyRoot() : Documents.fragment(social, document.bodyRoot());
     var bodyNodes = new ArrayList<ViewNode<DocumentPayload>>();
-    bodyNodes.add(expand(DocumentTree.capture(body), root));
+    bodyNodes.add(expand(DocumentTree.capture(document.bodyRoot()), root));
     resolveLate();
     var headNodes = new ArrayList<ViewNode<DocumentPayload>>();
     // Sections and head content may register further sections and head content in either direction.

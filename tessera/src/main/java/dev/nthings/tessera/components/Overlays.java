@@ -37,7 +37,7 @@ final class Overlays {
 
   /// The theme of a dialog in the middle of the page, at most `maxInlineSize` wide, that grows into
   /// view.
-  static void centered(ScopeStyle scope, CssLength maxInlineSize) {
+  static void centered(ComponentStyle<?> scope, CssLength maxInlineSize) {
     scope.root(s ->
         s.styles(PANEL)
             .maxInlineSize(maxInlineSize)

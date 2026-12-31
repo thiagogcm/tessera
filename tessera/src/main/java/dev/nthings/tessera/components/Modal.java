@@ -76,12 +76,12 @@ public final class Modal extends DialogView<Modal> {
     scope
         .root(s -> s.p(Tokens.SPACE_6))
         .select(":scope > div", s -> s.flex().flexCol().gap(Tokens.SPACE_5))
-        .select(BODY.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_3))
+        .part(BODY, s -> s.flex().flexCol().gap(Tokens.SPACE_3))
         .select(
             BODY.selector() + " > .modal-text",
             s -> s.textColor(Tokens.TEXT_MUTED).textWrap(TextWrap.PRETTY))
-        .select(
-            FOOTER.selector(),
+        .part(
+            FOOTER,
             s -> s.flex().itemsCenter().justifyEnd().gap(Tokens.SPACE_3).pt(Tokens.SPACE_2));
   }
 

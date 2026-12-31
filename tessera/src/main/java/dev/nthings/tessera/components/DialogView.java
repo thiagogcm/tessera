@@ -101,7 +101,7 @@ abstract class DialogView<D extends DialogView<D>> extends CustomizableScope<D> 
   }
 
   /// Styles the heading block that `titles` selects: the title over the muted description.
-  static void titles(ScopeStyle scope, String titles) {
+  static void titles(ComponentStyle<?> scope, String titles) {
     scope
         .select(titles, s -> s.flex().flexCol().gap(Tokens.SPACE_1))
         .select(titles + " > h2", s -> s.fontSize(Tokens.FONT_SIZE_LG).textWrap(TextWrap.BALANCE))

@@ -219,23 +219,23 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
   void configureTheme(ComponentStyle<Dropdown> scope) {
     scope
         .root(s -> s.inlineFlex())
-        .select(
-            PANEL.selector(),
+        .part(
+            PANEL,
             s ->
                 s.styles(Overlays.PANEL)
                     .mt(Tokens.SPACE_1_5)
                     .minInlineSize(CssLength.rem(14))
                     .p(Tokens.SPACE_1_5)
                     .rounded(Tokens.RADIUS_XL))
-        .select(OPEN_PANEL.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
+        .part(OPEN_PANEL, s -> s.flex().flexCol().gap(Tokens.SPACE_0_5))
         .select(
             PANEL.selector() + " > hr",
             s ->
                 s.border(Border.none())
                     .borderBlockStart(Border.hairline(Tokens.BORDER_SUBTLE))
                     .my(Tokens.SPACE_1))
-        .select(
-            ITEM.selector(),
+        .part(
+            ITEM,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -253,8 +253,8 @@ public final class Dropdown extends CustomizableScope<Dropdown> {
                     .cursor(Cursor.POINTER)
                     .textDecorationNone()
                     .on(State.HOVER, h -> h.bg(Tokens.SURFACE_SUBTLE)))
-        .select(
-            HINT.selector(),
+        .part(
+            HINT,
             s -> s.textColor(Tokens.TEXT_MUTED).fontSize(Tokens.FONT_SIZE_XS).ms(CssLength.auto()));
     Overlays.motion(
         scope,

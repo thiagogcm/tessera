@@ -452,8 +452,8 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
     Overlays.centered(scope, CssLength.rem(42));
     scope
         .root(s -> s.insetBlockStart(CssLength.rem(5)).overflow(Overflow.HIDDEN))
-        .select(
-            HEADER.selector(),
+        .part(
+            HEADER,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -462,8 +462,8 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .py(Tokens.SPACE_3)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE))
                     .textColor(Tokens.TEXT_MUTED))
-        .select(
-            INPUT.selector(),
+        .part(
+            INPUT,
             s ->
                 s.flexGrow(1)
                     .inlineSize(CssLength.zero())
@@ -472,19 +472,19 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .bg(CssColor.transparent())
                     .border(Border.none())
                     .on(State.FOCUS_VISIBLE, f -> f.focusRing(Tokens.ACCENT_PRIMARY)))
-        .select(
-            RESULTS.selector(),
+        .part(
+            RESULTS,
             s -> s.maxBlockSize(CssLength.rem(24)).overflowY(Overflow.AUTO).p(Tokens.SPACE_3))
-        .select(
-            GROUP_TITLE.selector(),
+        .part(
+            GROUP_TITLE,
             s ->
                 s.fontSize(Tokens.FONT_SIZE_XS)
                     .fontWeight(600)
                     .textColor(Tokens.TEXT_MUTED)
                     .px(Tokens.SPACE_3)
                     .py(Tokens.SPACE_1_5))
-        .select(
-            RESULT.selector(),
+        .part(
+            RESULT,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -505,9 +505,9 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                     .outline(Border.solid(CssLength.px(2), CssColor.transparent()))
                     .outlineOffset(CssLength.px(-2)))
         .select(":scope .palette-item-main", s -> s.flex().flexCol().gap(CssLength.rem(0.15)))
-        .select(RESULT_TITLE.selector(), s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
-        .select(
-            DESCRIPTION.selector(),
+        .part(RESULT_TITLE, s -> s.fontSize(Tokens.FONT_SIZE_SM).fontWeight(500))
+        .part(
+            DESCRIPTION,
             s -> s.fontSize(Tokens.FONT_SIZE_XS).textColor(Tokens.TEXT_MUTED))
         .select(
             // The arrow of a result without a badge.
@@ -516,8 +516,8 @@ public final class SearchPalette extends CustomizableScope<SearchPalette> {
                 s.content(CssContent.decorative("→"))
                     .textColor(Tokens.TEXT_MUTED)
                     .fontSize(Tokens.FONT_SIZE_SM))
-        .select(
-            FOOTER.selector(),
+        .part(
+            FOOTER,
             s ->
                 s.flex()
                     .itemsCenter()

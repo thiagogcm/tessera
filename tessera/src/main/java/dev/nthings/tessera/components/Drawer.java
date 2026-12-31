@@ -89,8 +89,8 @@ public final class Drawer extends DialogView<Drawer> {
     titles(scope, HEADER.selector() + " > .dialog-titles");
     scope
         .select(":scope > div", s -> s.flex().flexCol().blockSize(CssLength.pct(100)))
-        .select(
-            HEADER.selector(),
+        .part(
+            HEADER,
             s ->
                 s.flex()
                     .itemsCenter()
@@ -98,7 +98,7 @@ public final class Drawer extends DialogView<Drawer> {
                     .gap(Tokens.SPACE_4)
                     .py(Tokens.SPACE_2)
                     .borderBlockEnd(Border.hairline(Tokens.BORDER_SUBTLE)))
-        .select(BODY.selector(), s -> s.flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4));
+        .part(BODY, s -> s.flex().flexCol().gap(Tokens.SPACE_4).py(Tokens.SPACE_4));
     // The start edge is the left one in left-to-right text and the right one in right-to-left.
     Overlays.dialog(scope, offscreen(start ? -100 : 100));
     Overlays.motion(scope, ":scope:dir(rtl)", ":open", "", offscreen(start ? 100 : -100));

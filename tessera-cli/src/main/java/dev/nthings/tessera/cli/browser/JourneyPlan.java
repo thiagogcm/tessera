@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,6 +51,20 @@ public record JourneyPlan(
           "scroll",
           "pageScroll");
 
+  /// The choices of each display preference a plan can set.
+  public static final Map<String, List<String>> PREFERENCES = choices();
+
+  private static Map<String, List<String>> choices() {
+    var choices = new LinkedHashMap<String, List<String>>();
+    choices.put("scheme", List.of("light", "dark"));
+    choices.put("motion", List.of("reduce", "no-preference"));
+    choices.put("forcedColors", List.of("none", "active"));
+    return Collections.unmodifiableMap(choices);
+  }
+
+  private static final List<String> SETTINGS =
+      List.of("width", "height", "density", "timeoutMs", "steps");
+
   enum Action {
     FOCUS("focus", "selector"),
     PRESS("press", "key"),
@@ -80,7 +95,10 @@ public record JourneyPlan(
     }
 
     static Action parse(String id) {
-      return Arrays.stream(values()).filter(a -> a.id.equals(id)).findFirst().orElseThrow();
+      return Arrays.stream(values())
+          .filter(a -> a.id.equals(id))
+          .findFirst()
+          .orElseThrow(() -> new Invalid("Unknown action"));
     }
   }
 
@@ -90,7 +108,7 @@ public record JourneyPlan(
       result.put(
           action.id,
           action == Action.PREFERENCES
-              ? List.of("scheme?", "motion?", "forcedColors?")
+              ? PREFERENCES.keySet().stream().map(name -> name + "?").toList()
               : action.fields);
     }
     return result;
@@ -113,27 +131,35 @@ public record JourneyPlan(
   record Preferences(String scheme, String motion, String forcedColors) {
     Preferences apply(JsonObject data) {
       return new Preferences(
-          choice(data, "scheme", scheme, "light", "dark"),
-          choice(data, "motion", motion, "reduce", "no-preference"),
-          choice(data, "forcedColors", forcedColors, "none", "active"));
+          choice(data, "scheme", scheme),
+          choice(data, "motion", motion),
+          choice(data, "forcedColors", forcedColors));
     }
   }
 
-  private static String choice(
-      JsonObject object, String field, String fallback, String... choices) {
+  /// A rule of the language that a plan breaks. The message never quotes the plan.
+  private static final class Invalid extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    Invalid(String message) {
+      super(message);
+    }
+  }
+
+  private static String choice(JsonObject object, String field, String fallback) {
     if (!object.has(field)) {
       return fallback;
     }
     var value = string(object.get(field));
-    if (!List.of(choices).contains(value)) {
-      throw new IllegalArgumentException("Invalid " + field);
+    if (!PREFERENCES.get(field).contains(value)) {
+      throw new Invalid("Invalid " + field);
     }
     return value;
   }
 
   private static String string(JsonElement value) {
     if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
-      throw new IllegalArgumentException("Expected text");
+      throw new Invalid("Expected text");
     }
     return value.getAsString();
   }
@@ -144,11 +170,11 @@ public record JourneyPlan(
     }
     var value = data.getAsJsonPrimitive(field);
     if (!value.isNumber()) {
-      throw new IllegalArgumentException("Expected a number");
+      throw new Invalid("Expected a number");
     }
     var n = value.getAsBigDecimal().intValueExact();
     if (n < min || n > max) {
-      throw new IllegalArgumentException("Value out of range");
+      throw new Invalid("Value out of range");
     }
     return n;
   }
@@ -156,13 +182,13 @@ public record JourneyPlan(
   private static List<String> properties(JsonElement input) {
     var names = input.getAsJsonArray();
     if (names.isEmpty() || names.size() > PROPERTIES.size()) {
-      throw new IllegalArgumentException("Choose checkpoint properties");
+      throw new Invalid("Choose checkpoint properties");
     }
     var result = new ArrayList<String>();
     for (var item : names) {
       var name = string(item);
       if (!PROPERTIES.contains(name) || result.contains(name)) {
-        throw new IllegalArgumentException("Unknown or duplicate property");
+        throw new Invalid("Unknown or duplicate property");
       }
       result.add(name);
     }
@@ -173,27 +199,19 @@ public record JourneyPlan(
     int index = 0;
     try {
       var object = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-      if (!List.of(
-              "width",
-              "height",
-              "density",
-              "scheme",
-              "motion",
-              "forcedColors",
-              "timeoutMs",
-              "steps")
-          .containsAll(object.keySet())) {
-        throw new IllegalArgumentException("Unknown plan field");
+      if (!object.keySet().stream()
+          .allMatch(key -> SETTINGS.contains(key) || PREFERENCES.containsKey(key))) {
+        throw new Invalid("Unknown plan field");
       }
       var width = number(object, "width", 1440, 1, 8192);
       var height = number(object, "height", 900, 1, 8192);
       var timeout = number(object, "timeoutMs", 10000, 1, 30000);
       if (object.has("density") && !object.getAsJsonPrimitive("density").isNumber()) {
-        throw new IllegalArgumentException("Expected numeric density");
+        throw new Invalid("Expected numeric density");
       }
       var density = object.has("density") ? object.getAsJsonPrimitive("density").getAsDouble() : 1;
       if (!(density >= 0.5 && density <= 4) || width * height * density * density > 64000000) {
-        throw new IllegalArgumentException("Invalid pixel density");
+        throw new Invalid("Invalid pixel density");
       }
       var current = new Preferences("light", "reduce", "none").apply(object);
       var initial = current;
@@ -201,7 +219,7 @@ public record JourneyPlan(
       var checkpoints = new HashMap<String, Step>();
       var input = object.getAsJsonArray("steps");
       if (input.isEmpty() || input.size() > 128) {
-        throw new IllegalArgumentException("Choose 1 to 128 steps");
+        throw new Invalid("Choose 1 to 128 steps");
       }
       for (var raw : input) {
         index++;
@@ -211,20 +229,23 @@ public record JourneyPlan(
         List<String> properties = List.of();
         if (action == Action.PREFERENCES) {
           if (step.size() == 1
-              || !List.of("action", "scheme", "motion", "forcedColors")
-                  .containsAll(step.keySet())) {
-            throw new IllegalArgumentException("Unknown preference");
+              || !step.keySet().stream()
+                  .allMatch(key -> key.equals("action") || PREFERENCES.containsKey(key))) {
+            throw new Invalid("Unknown preference");
           }
           current = current.apply(step);
         } else {
           if (step.size() != 1 + action.fields.size()) {
-            throw new IllegalArgumentException("Wrong arguments");
+            throw new Invalid("Wrong arguments");
           }
           for (var field : action.fields) {
             var name =
                 field.equals("resource|path")
                     ? (step.has("resource") ? "resource" : "path")
                     : field;
+            if (!step.has(name)) {
+              throw new Invalid("Missing " + name);
+            }
             if (name.equals("properties")) {
               properties = properties(step.get(name));
               continue;
@@ -234,17 +255,17 @@ public record JourneyPlan(
                     ? Integer.toString(
                         number(step, "status", 0, action == Action.FAIL_ONCE ? 400 : 100, 599))
                     : string(step.get(name));
-            if (!step.has(name) || value.isBlank() && !name.equals("value")) {
-              throw new IllegalArgumentException("Missing argument");
+            if (value.isBlank() && !name.equals("value")) {
+              throw new Invalid("Empty " + name);
             }
             if (name.equals("path")) {
               validatePath(value);
             }
             if (name.equals("state") && !STATES.contains(value)) {
-              throw new IllegalArgumentException("Unknown state");
+              throw new Invalid("Unknown state");
             }
             if (name.equals("role") && !AccessibilityReport.ROLES.contains(value)) {
-              throw new IllegalArgumentException("Unknown role");
+              throw new Invalid("Unknown role");
             }
             values.put(name, value);
           }
@@ -254,14 +275,14 @@ public record JourneyPlan(
         if (action == Action.CHECKPOINT) {
           if (!name.matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}")
               || checkpoints.put(name, parsed) != null) {
-            throw new IllegalArgumentException("Invalid or duplicate checkpoint");
+            throw new Invalid("Invalid or duplicate checkpoint");
           }
         } else if (action == Action.COMPARE) {
           // Bind the selector and property set during validation. A comparison cannot silently
           // switch targets or omit one of the requested checks.
           var saved = checkpoints.get(name);
           if (saved == null) {
-            throw new IllegalArgumentException("Unknown checkpoint");
+            throw new Invalid("Unknown checkpoint");
           }
           parsed = new Step(action, saved.arguments(), current, saved.properties());
         }
@@ -272,7 +293,9 @@ public record JourneyPlan(
       throw new IllegalArgumentException(
           "Invalid journey "
               + (index == 0 ? "environment or steps" : "step " + index)
-              + ". Check tessera api journey.",
+              + ". "
+              + (invalid instanceof Invalid ? invalid.getMessage() + ". " : "")
+              + "Check tessera api journey.",
           invalid);
     }
   }
@@ -283,7 +306,7 @@ public record JourneyPlan(
         || path.startsWith("//")
         || !path.equals(uri.getRawPath())
         || !uri.normalize().equals(uri)) {
-      throw new IllegalArgumentException("Expected a local resource path");
+      throw new Invalid("Expected a local resource path");
     }
   }
 }

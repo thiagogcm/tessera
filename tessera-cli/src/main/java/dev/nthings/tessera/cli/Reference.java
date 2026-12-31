@@ -61,7 +61,7 @@ final class Reference {
       JsonElement example,
       Map<String, List<String>> actions,
       String observations,
-      JsonElement preferences,
+      Map<String, List<String>> preferences,
       List<String> states,
       List<String> checkpointProperties,
       String timeoutMs,
@@ -98,10 +98,7 @@ final class Reference {
                 + " (for example search.image or search.index) from data.resources or path for a"
                 + " local file. Network events give startedStep, completedStep, publishedBytes and"
                 + " encodedBodyBytes. Null means unavailable.",
-            JsonParser.parseString(
-                """
-                {"scheme": ["dark", "light"], "motion": ["reduce", "no-preference"], "forcedColors": ["active", "none"]}
-                """),
+            JourneyPlan.PREFERENCES,
             JourneyPlan.STATES,
             JourneyPlan.PROPERTIES,
             "Per wait, 1 to 30000. Default 10000.",

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class JourneyPlanTest {
@@ -57,5 +58,24 @@ class JourneyPlanTest {
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("step 3")
         .hasMessageNotContaining("Private");
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          {"action":"wait"}                                                       | Unknown action
+          {"action":"waitRequest","path":"/a","status":999}                       | Value out of range
+          {"action":"waitState","selector":"a","state":"Private","value":"true"}  | Unknown state
+          {"action":"fill","selector":"input","text":"Private"}                   | Missing value
+          {"action":"preferences","scheme":"Private"}                             | Invalid scheme
+          """)
+  void namesTheBrokenRuleWithoutQuotingThePlan(String step, String reason, @TempDir Path directory)
+      throws IOException {
+    var path =
+        Files.writeString(directory.resolve("plan.json"), "{\"steps\":[%s]}".formatted(step));
+    assertThatThrownBy(() -> JourneyPlan.read(path))
+        .hasMessage("Invalid journey step 1. " + reason + ". Check tessera api journey.");
   }
 }

@@ -20,7 +20,7 @@ import org.graalvm.webimage.api.JSObject;
 /// such as showing a `<div>` without `popover` as a popover.
 ///
 /// Work that continues after the call, such as [#observeSize] or [#play], belongs to the owner of
-/// the services that created this handle.
+/// the services that created this handle; once that owner is gone, starting it does nothing.
 public final class BrowserElement {
   private final BrowserServices services;
   private final BrowserRoot root;
@@ -122,13 +122,11 @@ public final class BrowserElement {
   /// Starts playback of an `<audio>` or `<video>`. `playing` runs once playback has started;
   /// `failed` receives the browser's reason, for example an autoplay policy rejection.
   public void play(Runnable playing, Consumer<String> failed) {
-    var node = mediaElement();
     services.start(handle -> {
       Dom.play(
-          node,
-          () -> handle.complete(root.update(playing)),
-          reason ->
-              handle.complete(root.update(() -> failed.accept(BrowserServices.text(reason)))));
+          mediaElement(),
+          () -> handle.completeUpdate(playing),
+          reason -> handle.completeUpdate(() -> failed.accept(BrowserServices.text(reason))));
       // A play request cannot be withdrawn; cancelling only drops its callbacks.
       return BrowserServices.NO_CLEANUP;
     });
@@ -219,12 +217,7 @@ public final class BrowserElement {
     return services.start(handle -> {
       var node = node();
       return BrowserServices.releasing(
-          Dom.observeSize(
-              node,
-              () ->
-                  handle.run(() -> {
-                    root.update(() -> changed.accept(measure(node))).run();
-                  })));
+          Dom.observeSize(node, () -> handle.update(() -> changed.accept(measure(node)))));
     });
   }
 

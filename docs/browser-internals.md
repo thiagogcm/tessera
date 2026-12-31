@@ -78,7 +78,7 @@ Failures are surfaced as readable browser `Error` reports naming the host root r
 | Event handler or effect startup failure | Reports the error and disposes any partial effect immediately. Siblings continue unless the root closes. |
 | `update(change)` wrapper whose change throws | Invalidates the root anyway, so state changed before the failure renders; the failure propagates to the caller (an event handler reports it). |
 | Cleanup failure during retirement or close | Continues running all remaining cleanups and reports collected failures together once. |
-| Async completion after cancellation or close | Ignored; never invokes application callback or invalidates the root. |
+| Async completion after cancellation or close | Ignored; never invokes application callback or invalidates the root. A cancelled `thread` is interrupted instead, and an open root still renders once its task ends. |
 
 ## Native identity and DOM reconciliation
 

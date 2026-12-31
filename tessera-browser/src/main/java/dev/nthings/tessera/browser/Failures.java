@@ -35,12 +35,12 @@ final class Failures {
     }
   }
 
-  /// Reports collected failures as one browser error under `header`, if there are any.
-  static void reportAll(String header, List<RuntimeException> failures) {
+  /// Reports collected failures as one browser error, if there are any.
+  static void reportAll(String what, String hostId, List<RuntimeException> failures) {
     if (failures.isEmpty()) {
       return;
     }
-    var message = new StringBuilder(header).append(':');
+    var message = new StringBuilder(inRoot(what, hostId)).append(':');
     failures.forEach(failure -> message.append('\n').append(describe(failure)));
     Dom.reportError(message.toString());
   }

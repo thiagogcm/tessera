@@ -462,6 +462,6 @@ public final class BrowserRoot implements AutoCloseable {
     styles.close();
     Dom.removeAttribute(hostElement, StyleSheet.ROOT_ATTRIBUTE);
     Dom.removeAttribute(hostElement, StyleSheet.THEME_ATTRIBUTE);
-    Failures.reportAll("Cleanup failed while closing browser root '" + hostId + "'", failures);
+    Failures.reportAll("Cleanup failed while closing", hostId, failures);
   }
 }

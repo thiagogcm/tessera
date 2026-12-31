@@ -109,7 +109,7 @@ final class DomReconciler {
     var failures = new ArrayList<RuntimeException>();
     retiring.forEach(instance -> release(instance, failures));
     retiring.clear();
-    report("Effect cleanup failed", failures);
+    Failures.reportAll("Effect cleanup failed", root.hostId(), failures);
   }
 
   /// Creates and updates the widget controllers, once the tree and references are committed.
@@ -156,21 +156,11 @@ final class DomReconciler {
       var placement = (LinkedNode.Special<LiveBehavior>) instance.view;
       var effect = ((LiveBehavior.Reaction) placement.payload()).effect();
       var services = new BrowserServices(root);
-      try {
-        effect.start(services);
-        instance.effect = services;
-      } catch (RuntimeException failure) {
-        failures.add(failure);
-        services.dispose(failures);
-      }
+      instance.effect = services;
+      services.begin(effect, failures);
     }
     starting.clear();
-    report("Effect failed to start", failures);
-  }
-
-  /// Reports `failures`, if any.
-  private void report(String what, List<RuntimeException> failures) {
-    Failures.reportAll(Failures.inRoot(what, root.hostId()), failures);
+    Failures.reportAll("Effect failed to start", root.hostId(), failures);
   }
 
   /// Releases every listener and effect, closes open dialogs and popovers, then empties the owned

@@ -515,16 +515,8 @@ final class Dom {
       value = "location.hash=encodeURIComponent(node.id);")
   static native void goToFragment(JSObject node);
 
-  @JS.Coerce
-  @JS(
-      args = {"changed"},
-      value =
-          """
-          const listener=()=>changed();
-          window.addEventListener('hashchange', listener);
-          return ()=>window.removeEventListener('hashchange',listener);
-          """)
-  static native JSObject listenFragment(Runnable changed);
+  @JS("return window;")
+  static native JSObject window();
 
   // The entry we leave owns the return link. A fragment alone cannot distinguish two
   // visits or different links to the same task. Do not keep detached controls alive.

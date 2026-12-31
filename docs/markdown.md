@@ -93,6 +93,17 @@ Raw HTML bypasses escaping, so parse only Markdown you trust. It works in any bl
 
 The compiler checks the links in raw HTML and accepts its ids as targets, so `[Jump](#here)` can lead to `<a id="here"></a>`. It does not check the rest, such as alternative text or nesting. `withUrlResolver` does not rewrite the links in raw HTML.
 
+## Place several texts on a page
+
+Two texts with a `## Setup` heading would give one page two `setup` ids, which reports `duplicate-id`. Give each text a prefix:
+
+```java
+var java = Markdown.of().withHeadingIdPrefix("java-").parse(javaGuide).body();
+var kotlin = Markdown.of().withHeadingIdPrefix("kotlin-").parse(kotlinGuide).body();
+```
+
+The headings become `java-setup` and `kotlin-setup`, and a link to `#setup` inside each text leads to its own heading. Links from elsewhere use the full id.
+
 ## Render fences with components
 
 `withFence(language, renderer)` replaces the `CodeBlock` for one fence language. The renderer receives a `Fence` with the language, the whole info string, the code, and the line on which the code starts:

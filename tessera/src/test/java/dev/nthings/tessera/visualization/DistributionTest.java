@@ -94,6 +94,20 @@ class DistributionTest {
   }
 
   @Test
+  void poolingAddsTheCountsOfSharedValuesInAnyOrder() {
+    var a = Distribution.of(30, 10, 30, -5);
+    var b = Distribution.counted(Map.of(30L, 4L, 20L, 1L, 99L, 0L));
+    var pooled = Distribution.combine(List.of(b, Distribution.of(), a));
+    var bands = Bands.splitAt(0, 11, 21, 31);
+    assertThat(pooled.histogram(bands))
+        .extracting(Bucket::count)
+        .containsExactly(1L, 1L, 1L, 6L, 0L);
+    assertThat(pooled.size()).isEqualTo(9);
+    assertThat(pooled.histogram(bands)).isEqualTo(a.merge(b).histogram(bands));
+    assertThat(Distribution.combine(List.of()).percentile(50)).isEmpty();
+  }
+
+  @Test
   void anUnreportedIntervalHasNoLatencyEstimateOrPickableCells() {
     var heat =
         new TimeHeatmap(

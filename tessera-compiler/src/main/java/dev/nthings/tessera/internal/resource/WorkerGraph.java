@@ -8,15 +8,11 @@ import dev.nthings.tessera.internal.engine.DiagnosticSink;
 import dev.nthings.tessera.internal.resource.ModuleFiles.Source;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Kind;
 import dev.nthings.tessera.internal.resource.ModuleReferences.Reference;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.StringJoiner;
 import org.jspecify.annotations.Nullable;
 
@@ -25,96 +21,85 @@ final class WorkerGraph {
   static final String RUNTIME =
       PageScript.fromResource("workers", WorkerGraph.class, "workers.js").module();
 
-  private record Link(Reference reference, OutputPath target) {}
+  /// The slot of a file whose dependencies are still being visited.
+  private static final int ACTIVE = -1;
 
-  private record Visit(Source source, Iterator<Reference> remaining, List<Link> links) {
-    Visit(Source source) {
-      this(source, ModuleReferences.of(source.text).iterator(), new ArrayList<>());
-    }
-  }
+  /// A reference to the file at `slot` of the visited files.
+  private record Link(Reference reference, int slot) {}
 
+  private record Visit(Source source, List<Link> links) {}
+
+  /// Every reachable file after its dependencies, so the entry is last.
   private final List<Visit> ordered = new ArrayList<>();
 
+  /// The position in `ordered` of each path reached so far.
+  private final Map<OutputPath, Integer> slots = new HashMap<>();
+
   WorkerGraph(ScriptModule worker, DiagnosticSink reporter) {
-    var module = new ModuleFiles(worker, "invalid-worker-module", reporter);
-    var entry = module.entry();
+    var entry = new ModuleFiles(worker, "invalid-worker-module", reporter).entry();
     if (!ModuleFiles.script(entry.file)) {
       throw new IllegalArgumentException(
           "Worker entry must have a JavaScript content type: " + entry.file.path());
     }
-    var complete = new HashSet<OutputPath>();
-    var active = new HashSet<OutputPath>();
-    var stack = new ArrayDeque<Visit>();
-    stack.push(new Visit(entry));
-    active.add(entry.file.path());
-    while (!stack.isEmpty()) {
-      var visit = stack.getFirst();
-      var source = visit.source();
-      if (!visit.remaining().hasNext()) {
-        stack.pop();
-        active.remove(source.file.path());
-        complete.add(source.file.path());
-        ordered.add(visit);
-        continue;
-      }
-      var reference = visit.remaining().next();
+    visit(entry);
+  }
+
+  /// Visits the dependencies of `source`, then adds it, and returns its slot.
+  private int visit(Source source) {
+    slots.put(source.file.path(), ACTIVE);
+    var links = new ArrayList<Link>();
+    for (var reference : ModuleReferences.of(source.text)) {
       var target = resolve(source, reference);
       if (target == null) {
         continue;
       }
-      if (active.contains(target.path())) {
+      var known = slots.get(target.path());
+      int slot = known == null ? visit(source.child(target)) : known;
+      if (slot == ACTIVE) {
         source.report(
             reference,
             target.path().value(),
             "This reference creates a cycle in the worker.",
             "Move shared code into a dependency that does not import either caller.");
-        continue;
-      }
-      visit.links().add(new Link(reference, target.path()));
-      if (!complete.contains(target.path())) {
-        active.add(target.path());
-        stack.push(new Visit(source.child(target)));
+      } else {
+        links.add(new Link(reference, slot));
       }
     }
+    ordered.add(new Visit(source, links));
+    slots.put(source.file.path(), ordered.size() - 1);
+    return ordered.size() - 1;
   }
 
   List<Asset> files() {
     return ordered.stream().map(visit -> visit.source().file).toList();
   }
 
-  /// Data for workers.js. Each path owns one slot, independent of content equality and the number
-  /// of incoming edges. The worker creates its own object URLs in this order.
+  /// Data for workers.js: the type and content of each file, in slot order. The worker creates its
+  /// own object URLs in this order.
   String embedded() {
-    var slots = new HashMap<OutputPath, Integer>();
-    var files = new StringBuilder("[");
+    var files = new StringJoiner(",", "[", "]");
     for (var visit : ordered) {
-      if (!slots.isEmpty()) {
-        files.append(',');
-      }
       var file = visit.source().file;
-      files.append('[').append(Json.string(file.contentType())).append(',');
-      if (ModuleFiles.script(file)) {
-        files.append(parts(visit, slots));
-      } else {
-        // Base64 has no characters that need JSON or HTML escaping.
-        files.append('"').append(Base64.getEncoder().encodeToString(file.content())).append('"');
-      }
-      files.append(']');
-      slots.put(file.path(), slots.size());
+      // Base64 has no characters that need JSON or HTML escaping.
+      var content =
+          ModuleFiles.script(file)
+              ? parts(visit)
+              : '"' + Base64.getEncoder().encodeToString(file.content()) + '"';
+      files.add("[" + Json.string(file.contentType()) + "," + content + "]");
     }
     // HTML's script data state also recognizes comments and mixed-case closing tags.
-    return files.append(']').toString().replace("<", "\\u003c");
+    return files.toString().replace("<", "\\u003c");
   }
 
   /// The source as strings interleaved with the slot numbers of earlier dependencies. Only the
   /// literal is replaced. Neither path length nor depth duplicates the module's bytes.
-  private static String parts(Visit visit, Map<OutputPath, Integer> slots) {
+  private static String parts(Visit visit) {
     var source = visit.source().text;
     var parts = new StringJoiner(",", "[", "]");
     var copied = 0;
     for (var link : visit.links()) {
       parts.add(Json.string(source.substring(copied, link.reference().start())));
-      parts.add(Objects.requireNonNull(slots.get(link.target())).toString());
+      parts.add(Integer.toString(link.slot()));
       copied = link.reference().end();
     }
     return parts.add(Json.string(source.substring(copied))).toString();

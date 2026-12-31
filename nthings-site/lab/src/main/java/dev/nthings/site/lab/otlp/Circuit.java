@@ -8,10 +8,10 @@ import static dev.nthings.tessera.css.CssLength.zero;
 
 import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.Station.Wire;
-import dev.nthings.tessera.browser.AnimationEvent;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.SharedView.Controls;
+import dev.nthings.tessera.browser.event.AnimationEvent;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.core.IntoElement;
 import dev.nthings.tessera.core.Scope;
 import dev.nthings.tessera.core.TagElement;

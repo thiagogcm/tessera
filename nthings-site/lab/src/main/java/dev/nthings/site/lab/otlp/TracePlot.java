@@ -12,6 +12,7 @@ import dev.nthings.site.design.Look;
 import dev.nthings.site.lab.otlp.TraceIndex.Row;
 import dev.nthings.tessera.browser.*;
 import dev.nthings.tessera.browser.SharedView.Controls;
+import dev.nthings.tessera.browser.visualization.LinkedMarks;
 import dev.nthings.tessera.browser.visualization.TimeBrush;
 import dev.nthings.tessera.browser.visualization.TimeControls;
 import dev.nthings.tessera.core.*;
@@ -107,8 +108,8 @@ final class TracePlot {
     return wiring.bind(
         () -> button.boolAttr("disabled"),
         root ->
-            LiveElement.of(button)
-                .highlight(root, selection, row)
+            new LinkedMarks<>(root, selection)
+                .bind(button, row)
                 .onClick(root.update(() -> selection.select(row))));
   }
 

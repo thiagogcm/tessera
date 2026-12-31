@@ -13,10 +13,10 @@ import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.compiler.SiteProject;
 import dev.nthings.tessera.css.ScopeBlock;
-import dev.nthings.tessera.document.GraalWebImage;
 import dev.nthings.tessera.document.WasmBundle;
 import dev.nthings.tessera.site.FontFace;
 import dev.nthings.tessera.site.SiteDefinition;
+import dev.nthings.tessera.webimage.GraalWebImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -39,8 +39,10 @@ public final class Site implements SiteProject {
               Path.of("site/content"),
               Path.of("site/target/sources"),
               local == null ? null : Path.of(local));
-      return definition(
-          library, new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene")));
+      var labs = new Trial.Labs(lab(images, "adf"), lab(images, "otlp"), lab(images, "lucene"));
+      var site = definition(library, labs);
+      var url = System.getenv("RECONSTRUCTION_URL");
+      return url == null ? site : site.withBaseUrl(URI.create(url));
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);
     }
@@ -58,14 +60,15 @@ public final class Site implements SiteProject {
     for (var project : library.projects()) {
       related.putAll(Related.of(Entries.docs(entries, project)));
     }
-    return pages(library, labs, new Pages.Findings(SearchIndex.write(entries), related));
+    // The index stores site-relative links. Only the final publication adds the host path.
+    return pages(library, labs, new Pages.Findings(SearchIndex.write(entries), related))
+        .withBaseUrl(URI.create("https://nthings.dev"));
   }
 
   private static SiteDefinition pages(
       Library library, Trial.Labs labs, Pages.@Nullable Findings findings) throws IOException {
     var shell = new Shell(Pages.revision(library.revision(), null));
     return SiteDefinition.of(new Pages(library, shell, labs, findings).routes())
-        .withBaseUrl(URI.create("https://nthings.dev"))
         .withAssets(library.assets())
         .withFonts(fonts())
         .withIcon(resource("favicon.svg"))

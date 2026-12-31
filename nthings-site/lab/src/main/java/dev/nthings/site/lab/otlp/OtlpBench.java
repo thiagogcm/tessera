@@ -192,8 +192,9 @@ public final class OtlpBench implements SharedView {
     station.inspect(journey);
     var services = shopServices.get();
     services.afterRender(() -> {
-      services.focus(inspector);
-      services.scrollIntoView(inspector);
+      var detail = services.element(inspector);
+      detail.focus();
+      detail.scrollIntoView();
     });
   }
 

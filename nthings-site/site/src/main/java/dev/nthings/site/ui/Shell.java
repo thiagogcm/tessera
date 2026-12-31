@@ -20,7 +20,6 @@ import dev.nthings.tessera.document.DocumentElement;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.SocialMeta;
 import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.page.SeoMetadata;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -113,9 +112,9 @@ public final class Shell {
         SocialMeta.of(title.isEmpty() ? NAME : title)
             .withSiteName(NAME)
             .withDescription(description);
-    return PageDocument.of(title.isEmpty() ? NAME : title + " | " + NAME, root)
-        .withDescription(description)
-        .withSeo(SeoMetadata.defaults().withSocial(social));
+    return PageDocument.of(
+            title.isEmpty() ? NAME : title + " | " + NAME, Documents.fragment(social, root))
+        .withDescription(description);
   }
 
   public static final String LINKEDIN = "https://linkedin.com/in/thiago-moura-77a30030";

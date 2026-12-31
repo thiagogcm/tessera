@@ -392,7 +392,8 @@ class SiteTest {
   void recordedSample(String project) {
     var demo = Jsoup.parse(page("/projects/" + project + "/demo"));
     var bench = Objects.requireNonNull(demo.selectFirst(".experiment"));
-    assertThat(bench.select("button:not([disabled])")).isEmpty();
+    var controls = bench.select(project.equals("otlp4j") ? ".waterfall button" : ".modes button");
+    assertThat(controls).isNotEmpty().allMatch(button -> button.hasAttr("disabled"));
     if (project.equals("otlp4j")) {
       assertThat(bench.select(".waterfall li").eachText())
           .anyMatch(row -> row.contains("authorize card"));

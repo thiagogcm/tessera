@@ -78,8 +78,8 @@ final class CheckoutPlots {
                     .stroke(Look.PACKAGE_EDGE)
                     .strokeDashes(5, 4))
             .layer(duration.band(MEAN, PEAK).fill(Look.SIGNAL_LINE).opacity(.22))
-            .line(MEAN.as("Mean", BLUE))
-            .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
+            .line(MEAN.trace("Mean", BLUE))
+            .line(PEAK.trace("Peak", LIME), path -> path.strokeWidth(px(3)));
     int max = Math.max(busiest(data), previous.map(p -> busiest(p.source())).orElse(0));
     int ceiling = Math.max(2, (max + 1) / 2 * 2);
     var volume = new SeriesPlot<>(reports, new LinearScale(0, ceiling), WIDTH, 66);
@@ -90,10 +90,10 @@ final class CheckoutPlots {
                 Look.GRID,
                 ticks,
                 volume.scale().ticks(2, n -> Integer.toString((int) n)))
-            .step(RATE.as("Traffic", Look.PAD), path -> path.strokeWidth(px(3)));
+            .step(RATE.trace("Traffic", Look.PAD), path -> path.strokeWidth(px(3)));
     previous.ifPresent(prior -> {
-      latency.line(PEAK.as("Previous peak", Look.PAD).against(prior));
-      traffic.step(RATE.as("Previous", BLUE).against(prior));
+      latency.line(PEAK.trace("Previous peak", Look.PAD).against(prior));
+      traffic.step(RATE.trace("Previous", BLUE).against(prior));
     });
     for (var sample : data.samples()) {
       if (sample.value().errors() > 0) {
@@ -112,7 +112,7 @@ final class CheckoutPlots {
     return plot.chart(
             "Checkout range", Look.GRID, data.window().ticks(4, CheckoutPlots::clock), List.of())
         .layer(plot.area(PEAK, 0).fill(Look.SIGNAL_LINE).opacity(.24))
-        .line(PEAK.as("Peak", LIME), path -> path.strokeWidth(px(3)));
+        .line(PEAK.trace("Peak", LIME), path -> path.strokeWidth(px(3)));
   }
 
   private static SeriesPlot<CheckoutHistory> latency(

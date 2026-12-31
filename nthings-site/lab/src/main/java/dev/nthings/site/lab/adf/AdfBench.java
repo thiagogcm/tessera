@@ -27,6 +27,7 @@ import dev.nthings.tessera.browser.LiveContent;
 import dev.nthings.tessera.browser.SharedView;
 import dev.nthings.tessera.browser.SharedView.Controls;
 import dev.nthings.tessera.components.CodeBlock;
+import dev.nthings.tessera.components.CopyButton;
 import dev.nthings.tessera.core.AriaCurrent;
 import dev.nthings.tessera.core.AriaLive;
 import dev.nthings.tessera.core.ElementRef;
@@ -39,7 +40,6 @@ import dev.nthings.tessera.css.*;
 import dev.nthings.tessera.css.Border;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -59,6 +59,7 @@ public final class AdfBench implements SharedView {
   private static final String UNEXPECTED = "The site did not answer as expected. Try again later.";
 
   private String source;
+  private long revision;
   private ParseResult parsed;
   private double reading;
   private double writing;
@@ -69,12 +70,9 @@ public final class AdfBench implements SharedView {
   private static final ElementRef PROBLEMS = ElementRef.scoped("adf-problems");
   private static final String FORMAT = "nthings.adf.format";
 
-  private record Editor(
-      BrowserServices services, BrowserServices.Latest request, BrowserServices.Latest feedback) {}
+  private record Editor(BrowserServices services, BrowserServices.Latest request) {}
 
   private final Effect.Resource<Editor> editor = Effect.resource(this::start);
-  private String copied = "";
-  private String copyError = "";
   private String form = "Markdown";
 
   AdfBench() {
@@ -97,8 +95,9 @@ public final class AdfBench implements SharedView {
         && List.of("Markdown", "Java", "ADF JSON").contains(saved)) {
       services.frame(() -> form = saved);
     }
-    if (services.focused(BenchFrame.STATE)) services.scrollIntoView(BenchFrame.STATE);
-    return new Editor(services, services.latest(), services.latest());
+    var status = services.element(BenchFrame.STATE);
+    if (status.focused()) status.scrollIntoView();
+    return new Editor(services, services.latest());
   }
 
   // --- State --------------------------------------------------------------------------------
@@ -106,6 +105,7 @@ public final class AdfBench implements SharedView {
   /// Shows the document in `json`, and measures how long adf4j takes to read and to write it.
   private void read(String json) {
     source = json;
+    revision++;
     var start = System.nanoTime();
     parsed = AdfJson.parse(json);
     var read = System.nanoTime();
@@ -122,7 +122,6 @@ public final class AdfBench implements SharedView {
 
   private void select(String pointer) {
     selected = pointer;
-    clearCopy();
   }
 
   /// Moves the selection by `step` in document order, through every node that can be pressed.
@@ -137,7 +136,7 @@ public final class AdfBench implements SharedView {
     var at = pointers.indexOf(selected);
     select(pointers.get(Math.clamp((long) at + step, 0, pointers.size() - 1)));
     var host = editor.get().services();
-    host.afterRender(() -> host.scrollIntoView(AdfSheet.SELECTED));
+    host.afterRender(host.element(AdfSheet.SELECTED)::scrollIntoView);
   }
 
   private static void collect(AdfNode parent, String pointer, List<String> pointers) {
@@ -195,28 +194,6 @@ public final class AdfBench implements SharedView {
     notice = "Showing \u201c" + title + "\u201d.";
   }
 
-  private void clearCopy() {
-    editor.get().feedback().cancel();
-    copied = "";
-    copyError = "";
-  }
-
-  private void copy(String title, String text) {
-    copied = "";
-    copyError = "";
-    editor
-        .get()
-        .feedback()
-        .replace(action ->
-            action.copyText(
-                text,
-                () -> {
-                  copied = title;
-                  action.timeout(Duration.ofSeconds(2), () -> copied = "");
-                },
-                _ -> copyError = title));
-  }
-
   // --- Markup -------------------------------------------------------------------------------
 
   @Override
@@ -266,7 +243,6 @@ public final class AdfBench implements SharedView {
                   .onlyIf(document == null, field -> field.ariaErrorMessage(PROBLEMS)),
               source,
               json -> {
-                clearCopy();
                 cancelOpen();
                 read(json);
               });
@@ -303,22 +279,21 @@ public final class AdfBench implements SharedView {
             .attr("class", "node"),
         div(tab("Markdown", wiring), tab("Java", wiring), tab("ADF JSON", wiring))
             .attr("class", "tabs"),
-        form("Markdown", "markdown", markdown(node), wiring),
-        form("Java", "java", JavaText.of(node), wiring),
-        form("ADF JSON", "json", json(node), wiring));
+        form("Markdown", "markdown", markdown(node)),
+        form("Java", "java", JavaText.of(node)),
+        form("ADF JSON", "json", json(node)));
   }
 
   private IntoElement tab(String title, Controls wiring) {
     return wiring.button(
         choice(title).ariaPressed(form.equals(title)),
         () -> {
-          clearCopy();
           form = title;
           editor.get().services().localStorage().write(FORMAT, title);
         });
   }
 
-  private IntoElement form(String title, String language, String code, Controls wiring) {
+  private IntoElement form(String title, String language, String code) {
     var block =
         CodeBlock.of(code)
             .language(language)
@@ -330,16 +305,14 @@ public final class AdfBench implements SharedView {
     return div(
             div(
                     h3(title),
-                    wiring.button(
-                        choice(copied.equals(title) ? "Copied" : "Copy")
-                            .ariaLabel(copied.equals(title) ? title + " copied" : "Copy " + title),
-                        () -> copy(title, code)))
+                    CopyButton.of(code)
+                        .unstyled()
+                        .label("Copy " + title)
+                        .content(text("Copy"))
+                        // Dispose pending feedback when the document, selection or visible format
+                        // changes.
+                        .key(revision + ":" + selected + ":" + form))
                 .attr("class", "head"),
-            p(copyError.equals(title)
-                    ? "Clipboard unavailable. Select and copy the text below."
-                    : "")
-                .ariaLive(AriaLive.POLITE)
-                .attr("class", "copy-result"),
             language.equals("markdown") ? block.wrapped() : block)
         .attr("class", form.equals(title) ? "form open" : "form");
   }
@@ -497,8 +470,7 @@ public final class AdfBench implements SharedView {
               ":scope .node", s -> s.flex().flexWrap().itemsCenter().justifyBetween().gap(rem(0.5)))
           .select(":scope .node ol", s -> s.listStyleNone().flex().flexWrap())
           .select(":scope .head", s -> s.flex().itemsCenter().justifyBetween().mb(rem(0.375)))
-          .select(":scope .copy-result:empty", s -> s.hidden())
-          .select(":scope .copy-result", s -> s.fontSize(Tokens.FONT_SIZE_SM))
+          .select(":scope .head [aria-live]", s -> s.fontSize(Tokens.FONT_SIZE_SM))
           .select(":scope .head h3", s -> s.fontSize(rem(1)))
           .select(":scope .form", s -> s.minInlineSize(zero()))
           .select(
@@ -542,10 +514,10 @@ public final class AdfBench implements SharedView {
                       .borderBlockStart(Border.solid(px(2), Look.RULE)))
           .select(":scope.live .tabs", s -> s.flex())
           .select(":scope.live .form:not(.open), :scope.live .head h3", s -> s.hidden())
-          // Share the tab row only when the Copy button fits alongside the formats.
+          // Share the tab row only when the Copy button and feedback fit alongside the formats.
           .select(":scope.live .head", s -> s.justifyEnd())
           .on(
-              FRAME.atLeast(rem(23)),
+              FRAME.atLeast(rem(30)),
               row ->
                   row.select(":scope.live .form", s -> s.relative())
                       .select(

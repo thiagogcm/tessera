@@ -4,9 +4,9 @@ import static dev.nthings.tessera.core.Elements.*;
 
 import dev.nthings.adf4j.ast.*;
 import dev.nthings.site.design.Look;
-import dev.nthings.tessera.browser.Events;
 import dev.nthings.tessera.browser.LiveElement;
 import dev.nthings.tessera.browser.SharedView.Controls;
+import dev.nthings.tessera.browser.event.Events;
 import dev.nthings.tessera.components.Callout;
 import dev.nthings.tessera.components.Icon;
 import dev.nthings.tessera.core.ElementRef;

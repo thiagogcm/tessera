@@ -116,11 +116,14 @@ final class CheckoutChart {
         root ->
             LiveElement.of(choice("Back to checkout history"))
                 .onClick(() -> {
-                  var services = root.services();
                   var target =
-                      view.following() || plots.readings.samples().isEmpty() ? panel : origin;
-                  services.focus(target);
-                  services.scrollIntoView(target);
+                      root.services()
+                          .element(
+                              view.following() || plots.readings.samples().isEmpty()
+                                  ? panel
+                                  : origin);
+                  target.focus();
+                  target.scrollIntoView();
                 }));
   }
 
@@ -255,7 +258,8 @@ final class CheckoutChart {
                               at,
                               plots.readings,
                               sample -> {
-                                origin = root.services().focused(traffic) ? traffic : latency;
+                                origin =
+                                    root.services().element(traffic).focused() ? traffic : latency;
                                 open(sample);
                               })
                           .tooltip((hint, sample) ->

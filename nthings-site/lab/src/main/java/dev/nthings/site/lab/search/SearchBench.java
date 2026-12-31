@@ -88,9 +88,10 @@ public final class SearchBench implements SharedView {
   }
 
   private Jobs open(BrowserServices services) {
-    if (services.focused(BenchFrame.STATE) || services.focused(QUERY)) {
-      services.focus(QUERY);
-      services.selectAll(QUERY);
+    var field = services.element(QUERY);
+    if (services.element(BenchFrame.STATE).focused() || field.focused()) {
+      field.focus();
+      field.selectAll();
     }
     var active = new Jobs(services, services.latest(), services.latest());
     load(active.loading());
@@ -202,7 +203,7 @@ public final class SearchBench implements SharedView {
               choice("Retry search"),
               () -> {
                 var active = jobs.get();
-                active.services().focus(QUERY);
+                active.services().element(QUERY).focus();
                 load(active.loading());
               }));
     }

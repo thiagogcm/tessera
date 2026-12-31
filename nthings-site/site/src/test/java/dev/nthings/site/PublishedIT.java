@@ -121,18 +121,7 @@ class PublishedIT {
       wrap.click();
       assertThat(wrap).hasAttribute("aria-pressed", "true");
       assertThat(example.locator(".code-line").first()).hasCSS("white-space", "pre-wrap");
-      page.evaluate(
-          """
-          () => {
-            Object.defineProperty(navigator, "clipboard", {
-              value: { writeText: async text => { window.copied = text; } }
-            });
-          }
-          """);
-      example.locator("[data-tessera-copy]").press("Enter");
-      assertThat(example.locator("[data-tessera-copy-status]")).hasText("Copied");
-      assertThat(page.evaluate("window.copied"))
-          .isEqualTo(String.join("\n", example.locator(".code-line").allTextContents()));
+      copyListing(page, example);
       example.locator(".api a").first().click();
       assertThat(page.locator("[data-types] details[open] .open:target")).isVisible();
 
@@ -160,6 +149,10 @@ class PublishedIT {
       for (var path : List.of("/projects/adf4j/demo/", "/projects/otlp4j/demo/", "/search/")) {
         page.navigate(base + path);
         var launcher = page.locator("button#bench-state");
+        if (path.contains("adf4j")) {
+          // The published Java example can be copied before starting the converter.
+          copyListing(page, page.locator(".form:has(h3:text-is('Java'))"));
+        }
         if (path.contains("otlp4j")) {
           assertThat(page.locator(".waterfall button:disabled")).hasCount(7);
           assertThat(page.locator(".plot svg")).isVisible();
@@ -243,6 +236,24 @@ class PublishedIT {
     assertThat(downloads.get(4)).isEqualTo(downloads.get(3));
   }
 
+  private static void copyListing(Page page, Locator listing) {
+    page.evaluate(
+        """
+        () => {
+          window.writes = [];
+          Object.defineProperty(navigator, "clipboard", {
+            configurable: true,
+            value: { writeText: async text => { window.writes.push(text); } }
+          });
+        }
+        """);
+    listing.locator("button[data-tessera-copy]").press("Enter");
+    assertThat(listing.locator("[aria-live=polite]")).hasText("Copied");
+    var expected = String.join("\n", listing.locator(".code-line").allTextContents());
+    assertThat(expected).isNotBlank();
+    assertThat(page.evaluate("window.writes")).isEqualTo(List.of(expected));
+  }
+
   private static void inspectDocument(Page page) {
     page.setViewportSize(390, 844);
     var java =
@@ -259,9 +270,12 @@ class PublishedIT {
     assertThat(editor).not().hasAttribute("aria-invalid", "true");
     assertThat(java).hasAttribute("aria-pressed", "true");
     page.setViewportSize(320, 844);
-    page.locator("button[aria-label='Copy Java']").click();
-    assertThat(page.locator(".form.open"))
-        .containsText(Pattern.compile("Copied|Clipboard unavailable"));
+    var output = page.locator(".form.open");
+    copyListing(page, output);
+    page.evaluate(
+        "() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; }");
+    output.locator("button[aria-label='Copy Java']").click();
+    assertThat(output.locator("[aria-live=polite]")).hasText("Copy failed");
     // A delayed clipboard completion belongs to the selected block and format.
     page.evaluate(
         """
@@ -270,12 +284,12 @@ class PublishedIT {
           value: {writeText: () => new Promise(resolve => window.finishCopy = resolve)}
         }) && true
         """);
-    java.click();
-    page.locator("button[aria-label='Copy Java']").click();
+    output.locator("button[aria-label='Copy Java']").click();
     page.locator(".tabs").getByText("Markdown").click();
     page.evaluate("() => window.finishCopy()");
     java.click();
-    assertThat(page.locator(".form.open button")).hasAccessibleName("Copy Java");
+    assertThat(output.locator("button")).hasAccessibleName("Copy Java");
+    assertThat(output.locator("[aria-live=polite]")).isEmpty();
     page.setViewportSize(1440, 900);
   }
 

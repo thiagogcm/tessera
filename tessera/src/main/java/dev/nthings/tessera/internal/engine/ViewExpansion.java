@@ -350,7 +350,7 @@ public abstract class ViewExpansion<C extends ViewContext, M> {
             : context.fallbackSource();
     var location = new Location(null, null, placedBy.components(), tagName.tagName(), null, source);
     String domId = null;
-    var refs = element.refs;
+    var refs = element.refs();
     if (!refs.isEmpty()) {
       location = state.bind(refs, context.idScope(), location);
       domId = Objects.requireNonNull(location.domId());

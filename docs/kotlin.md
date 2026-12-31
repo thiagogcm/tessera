@@ -59,7 +59,7 @@ Tessera member names avoid Kotlin keywords and standard scope-function names. Fo
 | Standard SAM    | `div().on(State.HOVER) { it.bg(Tokens.SURFACE_SUBTLE) }` |
 | Receiver plugin | `div().on(State.HOVER) { bg(Tokens.SURFACE_SUBTLE) }`    |
 
-The plugin applies to all three callback types in the configured module; enabled callbacks no longer have an `it` parameter. Match the plugin version to your Kotlin compiler version.
+The plugin applies to every annotated callback type in the configured module; enabled callbacks no longer have an `it` parameter. Match the plugin version to your Kotlin compiler version.
 
 ### Gradle (Kotlin DSL)
 

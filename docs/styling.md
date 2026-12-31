@@ -312,7 +312,7 @@ div().rounded(CssLength.rem(1))
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
 `CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
 the file as a site asset. The site compiler reports
-[`missing-route-or-asset`](diagnostics.md#widgets-mounts-and-sites) for a root-relative image that
+[`missing-route-or-asset`](rules.md#missing-route-or-asset) for a root-relative image that
 nothing serves. It does not check other relative URLs, which the browser resolves against the
 stylesheet, or URLs in authored CSS text.
 
@@ -346,7 +346,7 @@ and the overlay uses 1. For a host that must remain sticky or absolute, keep its
 `isolate()` and `before` or `after` directly.
 
 Browsers generate no boxes for an image. To tint a photo, apply the overlay to an element around
-it. The compiler reports [`image-generated-box`](diagnostics.md#identity-markup-and-security) for
+it. The compiler reports [`image-generated-box`](rules.md#image-generated-box) for
 decorations on the image itself.
 
 ```java
@@ -549,7 +549,7 @@ Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
 Give every direct child of a frame or band a placement. Without one, the browser
 puts the child in the next free column, which is usually a gutter. Both the
 compiler and browser roots reject the child with
-[`frame-placement`](diagnostics.md#identity-markup-and-security). Wrap text in an
+[`frame-placement`](rules.md#frame-placement). Wrap text in an
 element, because text alone cannot have a placement.
 
 The check covers frames applied to an element with `styles`. It accepts:

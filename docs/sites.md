@@ -303,7 +303,7 @@ one loading policy on the fallback `img`:
 
 - **Ratio:** set `dimensions` on the fallback. A CSS `aspect-ratio` would stretch the other
   compositions, so the compiler reports
-  [`picture-ratio`](diagnostics.md#identity-markup-and-security). To crop every composition
+  [`picture-ratio`](rules.md#picture-ratio). To crop every composition
   to one ratio, add `objectFit(ObjectFit.COVER)`.
 - **Focus:** `ImageFocus.crop` computes one position from the fallback's coordinates and
   applies it to every source. Use it only when the subject sits at the same relative point

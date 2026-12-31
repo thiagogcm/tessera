@@ -5,7 +5,8 @@ package dev.nthings.tessera.visualization;
 public interface TimeNavigation {
   TimeViewport viewport();
 
-  /// Commit synchronously. A replacement must belong to the current domain.
+  /// Commit synchronously. A replacement must belong to the current domain. Repeating the current
+  /// viewport changes nothing.
   void navigate(TimeViewport next);
 
   static TimeNavigation full(TimeWindow domain) {

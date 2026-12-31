@@ -104,6 +104,17 @@ class SeriesViewTest {
   }
 
   @Test
+  void repeatingTheCurrentRangeLeavesALiveDisplayRunning() {
+    var history = new RollingSeries<Integer>(60, 1, Integer::sum);
+    var view = history.snapshot(59).view();
+    view.navigate(view.viewport().centeredBuckets(30, 60));
+    assertThat(view.following()).isTrue();
+    history.add(60, 4);
+    assertThat(view.update(history.snapshot(60))).isTrue();
+    assertThat(view.visible().series().latest()).isPresent();
+  }
+
+  @Test
   void anEmptyPausedWindowStaysEmptyUntilFollow() {
     var history = new RollingSeries<String>(3, 1, String::concat);
     var view = history.snapshot(7).view();

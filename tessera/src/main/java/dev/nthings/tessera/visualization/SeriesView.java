@@ -59,14 +59,15 @@ public final class SeriesView<T> implements TimeNavigation {
     return viewport;
   }
 
-  /// Synchronize every detail plot, keeping the overview fixed until [#follow].
+  /// Synchronize every detail plot, keeping the overview fixed until [#follow]. A live display that
+  /// already shows this range keeps following. Use [#pause] to freeze it.
   @Override
   public void navigate(TimeViewport next) {
     if (!viewport.domain().equals(next.domain()) || next.step() != viewport.step()) {
       throw new IllegalArgumentException("Navigate within the displayed snapshot");
     }
-    pause();
     if (!next.equals(viewport)) {
+      pause();
       visible = displayed.slice(next.window());
       viewport = next;
     }

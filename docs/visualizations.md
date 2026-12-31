@@ -310,8 +310,8 @@ selection five seconds on either clock. For elapsed time use `viewport.panTime(5
 a millisecond clock. Half steps round away from zero in either direction. Style `State.PRESSED` on preset buttons and `State.DISABLED`
 on pan buttons. To center on the latest report instead of the middle of the displayed range,
 use `range.preset(button("Latest 15 s"), 15, current -> current.domain().end())`. The center
-is read when the button is activated. Returning to the full range keeps the display paused
-until the reader resumes the live feed.
+is read when the button is activated. Choosing the range already shown changes nothing.
+Returning to the full range keeps the display paused until the reader resumes the live feed.
 
 ### Cross-filter individual requests
 

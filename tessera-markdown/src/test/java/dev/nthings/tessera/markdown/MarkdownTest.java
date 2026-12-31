@@ -604,6 +604,42 @@ class MarkdownTest {
     }
 
     @Test
+    @DisplayName("smart quotes open and close around inline markup, dashes and other quotes")
+    void curlsQuotesAroundMarkup() {
+      var dom =
+          render(
+              MARKDOWN.withSmartPunctuation(),
+              """
+              "*word*" "`c`" "[l](https://e.com/)" "'in' out" said---"yes" *don*'t
+
+              <b>"hi"</b> a<br>"next" &nbsp;"x" "a
+              b"
+              """);
+
+      var paragraphs = dom.select("main > p");
+      assertThat(paragraphs.get(0).text())
+          .isEqualTo(
+              "\u201cword\u201d \u201cc\u201d \u201cl\u201d \u201c\u2018in\u2019 out\u201d"
+                  + " said\u2014\u201cyes\u201d don\u2019t");
+      assertThat(paragraphs.get(1).text().replace('\u00a0', ' '))
+          .isEqualTo(
+              "\u201chi\u201d a \u201cnext\u201d \u201cx\u201d \u201ca b\u201d");
+    }
+
+    @Test
+    @DisplayName("smart punctuation leaves bare URLs and raw code elements as written")
+    void keepsUrlsAndRawCode() {
+      var dom =
+          render(
+              MARKDOWN.withSmartPunctuation(),
+              "https://example.com/a--b www.example.com/c--d <kbd>--port \"x\"</kbd> a--b");
+
+      assertThat(first(dom, "main > p").text())
+          .isEqualTo(
+              "https://example.com/a--b www.example.com/c--d --port \"x\" a\u2013b");
+    }
+
+    @Test
     @DisplayName("smart headings keep ids from the plain text")
     void keepsPlainHeadingIds() {
       var dom = render(MARKDOWN.withSmartPunctuation(), "## Don't panic\n");

@@ -284,16 +284,8 @@ final class MarkdownConverter {
         .ariaLabel(marker.isChecked() ? "Done" : "Not done");
   }
 
-  /// A text run that follows inline content, such as the `'s` after `*word*`, starts mid-word.
   private String smart(Text text) {
-    if (!options.smartPunctuation) {
-      return text.getLiteral();
-    }
-    var previous = text.getPrevious();
-    boolean midWord =
-        previous != null
-            && !(previous instanceof SoftLineBreak || previous instanceof HardLineBreak);
-    return SmartPunctuation.apply(text.getLiteral(), midWord);
+    return options.smartPunctuation ? SmartPunctuation.apply(text) : text.getLiteral();
   }
 
   /// The text of `node` without markup, reading each text run with `run`.

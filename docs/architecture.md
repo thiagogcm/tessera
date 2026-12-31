@@ -6,7 +6,7 @@ This guide helps maintainers navigate module boundaries, placement types, identi
 
 ## Rendering paths
 
-Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Compile-time placement types guarantee that document-only content never reaches a browser root and live content never reaches the static compiler.
+Static compilation prepares complete HTML pages, shared stylesheets, and static assets. Browser rendering produces a linked `ViewSnapshot` for a single mounted root and reconciles it against the live DOM. Every kind of content shares the `Content` type, so diagnostics keep each kind in its place: [`document-only-content`](rules.md#document-only-content) keeps document content out of browser roots, and [`live-outside-root`](rules.md#live-outside-root) keeps event handlers out of static pages.
 
 ```mermaid
 flowchart LR

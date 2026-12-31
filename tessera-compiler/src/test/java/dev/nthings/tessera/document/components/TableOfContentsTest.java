@@ -69,6 +69,20 @@ class TableOfContentsTest {
   }
 
   @Test
+  @DisplayName("the list animates between no height and its own height")
+  void animatesTheDisclosure() {
+    var page = renderDocumentMain(Section.of("intro", "Intro"), TableOfContents.of("Contents"));
+    var motion =
+        CssBlocks.block(
+            page.scopeBody(page.element("nav")), "@media (prefers-reduced-motion: no-preference){");
+
+    assertThat(CssBlocks.block(motion, ":scope details::details-content{"))
+        .contains("block-size:0", "overflow:clip", "transition-property:block-size");
+    assertThat(CssBlocks.block(motion, ":scope details:open::details-content{"))
+        .contains("block-size:auto");
+  }
+
+  @Test
   void fixedAndAutomaticOutlinesCanShareATitleWithDistinctLandmarkNames() {
     var heading = new OutlineHeading(ElementRef.page("intro"), "Introduction", 2);
     var page =

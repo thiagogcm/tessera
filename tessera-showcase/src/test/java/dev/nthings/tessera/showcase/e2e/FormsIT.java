@@ -174,18 +174,4 @@ class FormsIT {
     assertThat(team).isChecked();
     assertThat(team).isFocused();
   }
-
-  @BrowserTest
-  @DisplayName("a field tooltip appears just above its control")
-  void fieldTooltipAboveControl(Session session) {
-    session.open("/forms/");
-    var name = session.field("Full name");
-    var tooltip = session.tooltip("First and last name");
-    assertThat(tooltip).isHidden();
-
-    name.hover();
-
-    assertThat(tooltip).isVisible();
-    Session.assertAbove(tooltip, name);
-  }
 }

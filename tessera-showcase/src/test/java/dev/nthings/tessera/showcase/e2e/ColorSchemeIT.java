@@ -17,6 +17,7 @@ import dev.nthings.tessera.css.DesignToken;
 import dev.nthings.tessera.css.Shadow;
 import dev.nthings.tessera.css.Theme;
 import dev.nthings.tessera.page.PageDocument;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 
@@ -193,6 +194,7 @@ class ColorSchemeIT {
   }
 
   @BrowserTest
+  @DisplayName("images and shadows of a nested theme follow the scheme chosen for the page")
   void adaptiveLayersFollowThePageChoiceInsideNestedThemes(Session session) {
     var art = new DesignToken.Image("art", CssImage.none());
     var edge = new DesignToken.Shadow("edge", CssShadow.none());
@@ -242,6 +244,19 @@ class ColorSchemeIT {
       page.goBack();
       assertThat(select).hasValue("dark");
       assertThat(button).hasAccessibleName("Switch to light");
+    }
+  }
+
+  @BrowserTest
+  @DisplayName("a saved scheme the page does not offer falls back to its default")
+  void unknownSavedScheme(Session session) {
+    var page = session.colorScheme(ColorScheme.LIGHT).open("/fixtures/night/");
+    for (var saved : List.of("sepia", "system", "")) {
+      page.evaluate("saved => localStorage.setItem('tessera-color-scheme', saved)", saved);
+      page.reload();
+      assertThat(page.getByRole(AriaRole.COMBOBOX)).hasValue("dark");
+      assertThat(page.getByRole(AriaRole.BUTTON)).hasAccessibleName("Switch to light");
+      assertThat(scheme(page)).as("scheme for saved '%s'", saved).isEqualTo("dark");
     }
   }
 

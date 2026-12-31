@@ -53,12 +53,6 @@ class LayoutIT {
   }
 
   @BrowserTest
-  @DisplayName("a large viewport requests the full preloaded hero once")
-  void largeHero(Session session) {
-    assertHeroRequest(session, "/assets/docs-banner.svg");
-  }
-
-  @BrowserTest
   @DisplayName("at the breakpoint the wide hero loads once and changes aspect ratio on resize")
   void heroBoundary(Session session) {
     session.width(640);

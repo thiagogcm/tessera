@@ -57,6 +57,10 @@ class ModuleReferencesTest {
             "class A { #import(a) {} b() { this.#import('./a.js') } }",
             List.of()),
         argumentSet(
+            "a block on the line after a call without a semicolon",
+            "await import(name)\n{ let a }\nimport(name) // load\n{ let b }",
+            List.of("COMPUTED ", "COMPUTED ")),
+        argumentSet(
             "a binding named from",
             "import { from } from './a.js'; import from from './b.js'",
             List.of("IMPORT ./a.js", "IMPORT ./b.js")),

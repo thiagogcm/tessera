@@ -691,8 +691,7 @@ class MarkdownTest {
               "\u201cword\u201d \u201cc\u201d \u201cl\u201d \u201c\u2018in\u2019 out\u201d"
                   + " said\u2014\u201cyes\u201d don\u2019t");
       assertThat(paragraphs.get(1).text().replace('\u00a0', ' '))
-          .isEqualTo(
-              "\u201chi\u201d a \u201cnext\u201d \u201cx\u201d \u201ca b\u201d");
+          .isEqualTo("\u201chi\u201d a \u201cnext\u201d \u201cx\u201d \u201ca b\u201d");
     }
 
     @Test
@@ -704,8 +703,7 @@ class MarkdownTest {
               "https://example.com/a--b www.example.com/c--d <kbd>--port \"x\"</kbd> a--b");
 
       assertThat(first(dom, "main > p").text())
-          .isEqualTo(
-              "https://example.com/a--b www.example.com/c--d --port \"x\" a\u2013b");
+          .isEqualTo("https://example.com/a--b www.example.com/c--d --port \"x\" a\u2013b");
     }
 
     @Test

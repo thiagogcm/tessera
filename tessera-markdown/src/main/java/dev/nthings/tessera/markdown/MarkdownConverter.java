@@ -275,7 +275,8 @@ final class MarkdownConverter {
   private IntoElement image(org.commonmark.node.Image node) {
     var source = options.urlResolver.apply(node.getDestination());
     if (source.isBlank()) {
-      return imageProblem("Image has no source", "Write its path or URL, as in `![Logo](/logo.svg)`.");
+      return imageProblem(
+          "Image has no source", "Write its path or URL, as in `![Logo](/logo.svg)`.");
     }
     var size = new HashMap<String, String>();
     // The extension appends the attributes to the image they follow, with names in any case.

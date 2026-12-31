@@ -82,7 +82,8 @@ class SiteArtifactsTest {
   @Test
   void socialPreviewsUseCanonicalUrlAndPublishedImageOrigin() {
     var seo = SeoMetadata.defaults().withCanonicalUrl(URI.create("https://original.example/post/"));
-    var body = Documents.fragment(SocialMeta.of("Post").withImage("/preview.png"), main("Copy"));
+    var body =
+        Documents.fragment(SocialMeta.of("Post").withImage("/preview.png"), main().text("Copy"));
     var route =
         SiteRoute.of("/copy", PageDocument.of("Copy", body).withSeo(seo))
             .withSearch(SearchMetadata.of("Copy").withExcluded());

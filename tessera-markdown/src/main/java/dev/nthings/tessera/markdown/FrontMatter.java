@@ -61,7 +61,8 @@ public final class FrontMatter {
           if (key instanceof String name
               && items.stream().allMatch(item -> item == null || item instanceof String)) {
             fields.put(
-                name, items.stream().filter(String.class::isInstance).map(String.class::cast).toList());
+                name,
+                items.stream().filter(String.class::isInstance).map(String.class::cast).toList());
           }
         });
       } else if (root != null) {

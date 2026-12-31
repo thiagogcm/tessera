@@ -13,11 +13,10 @@ import org.commonmark.node.Text;
 /// Typographic punctuation for one text run: curly quotes, en and em dashes, and ellipses.
 final class SmartPunctuation {
 
-  /// Raw inline HTML whose text is code. Group 1 is `/` in an end tag.
+  /// A start or end tag of raw inline HTML whose text is code.
   private static final Pattern CODE_TAG =
       Pattern.compile(
-          "<(/?)(?:code|kbd|samp|pre|script|style)\\b.*",
-          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+          "</?(?:code|kbd|samp|pre|script|style)\\b.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   private static final Pattern LINE_BREAK_TAG =
       Pattern.compile("<br\\b.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -82,9 +81,9 @@ final class SmartPunctuation {
   private static boolean isRawCode(Text text) {
     for (var node = text.getPrevious(); node != null; node = node.getPrevious()) {
       if (node instanceof HtmlInline html) {
-        var tag = CODE_TAG.matcher(html.getLiteral());
-        if (tag.matches()) {
-          return tag.group(1).isEmpty();
+        var tag = html.getLiteral();
+        if (CODE_TAG.matcher(tag).matches()) {
+          return !tag.startsWith("</");
         }
       }
     }

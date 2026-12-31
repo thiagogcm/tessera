@@ -36,6 +36,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /// Site compilation behind `Compiler.compile(SiteDefinition)`: path checks, concurrent page
 /// preparation, cross-route validation, stylesheet merge, concurrent painting and artifacts.
@@ -55,7 +56,7 @@ public final class SiteCompiler {
     // Every path but the generated resources is known up front: reject conflicts before rendering.
     var diagnostics = new ArrayList<Diagnostic>();
     var paths = new OutputPaths(diagnostics);
-    site.routes().forEach(paths::page);
+    site.routes().forEach(route -> paths.page(route.address(), route.document().title()));
     for (var asset : site.assets()) {
       paths.file(asset, "File");
     }
@@ -73,6 +74,7 @@ public final class SiteCompiler {
           .forEach((from, to) -> rules.append(from).append(' ').append(to).append(" 301\n"));
       paths.file(Asset.text(CompiledSite.REDIRECTS_PATH, rules.toString()), "Redirect rules");
     }
+    paths.reserve(CompiledSite.MARKER_PATH, "Publication marker");
     paths.reserve(CompiledSite.SEARCH_INDEX_PATH, "Generated file");
     paths.reserve(CompiledSite.HEADERS_PATH, "Generated file");
     if (baseUrl != null) {
@@ -146,7 +148,7 @@ public final class SiteCompiler {
       PageCompiler.checkColorSchemeToggle(theme, page.prepared(), diagnostics);
     }
     SiteValidator.validateLinks(site, pages, paths, diagnostics);
-    SiteValidator.validateStyleImages(site, documentImages, pages, paths, diagnostics);
+    SiteValidator.validateStyleImages(documentImages, pages, paths, diagnostics);
     SiteValidator.validateViewTransitions(pages, diagnostics);
     WarningPolicy.requireNoErrors(diagnostics);
 
@@ -182,23 +184,18 @@ public final class SiteCompiler {
         headers.put(page.path(), own);
       }
     }
-    var files = paths.files();
     if (baseUrl != null) {
-      files.put(
-          CompiledSite.SITEMAP_PATH,
-          Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
+      paths.fill(Asset.text(CompiledSite.SITEMAP_PATH, SiteArtifacts.generateSitemapXml(pages)));
     }
     var searchEntries =
         parallelMap(
             pages.stream().filter(page -> page.route().search().included()).toList(),
             SiteArtifacts::searchEntry);
-    files.put(
-        CompiledSite.SEARCH_INDEX_PATH,
+    paths.fill(
         Asset.text(
             CompiledSite.SEARCH_INDEX_PATH, "[\n" + String.join(",\n", searchEntries) + "\n]\n"));
     // A wildcard immutable rule must never cover a page, endpoint, redirect or other file.
-    files.put(
-        CompiledSite.HEADERS_PATH,
+    paths.fill(
         Asset.text(
             CompiledSite.HEADERS_PATH,
             SiteArtifacts.generateHeadersFile(
@@ -207,7 +204,7 @@ public final class SiteCompiler {
         new CompiledSite(
             html,
             stylesheets,
-            files,
+            paths.files(),
             headers,
             site.headers(),
             site.redirects(),
@@ -264,11 +261,8 @@ public final class SiteCompiler {
     return new SiteResources(common, routes, assets);
   }
 
-  private sealed interface Preparation permits Prepared, Failed {}
-
-  private record Prepared(SitePage page) implements Preparation {}
-
-  private record Failed(List<Diagnostic> diagnostics) implements Preparation {}
+  /// The page with its warnings, or no page with the errors that prevent it.
+  private record Preparation(@Nullable SitePage page, List<Diagnostic> diagnostics) {}
 
   private static List<SitePage> preparePages(
       SiteDefinition site,
@@ -287,19 +281,12 @@ public final class SiteCompiler {
             canonicalUrl = address.absoluteUrl().orElse(null);
           }
           try {
-            return new Prepared(
-                new SitePage(
-                    route,
-                    address,
-                    PageCompiler.prepare(
-                        route.document(),
-                        address,
-                        canonicalUrl,
-                        bundles,
-                        warnings,
-                        evidence.sizes())));
+            var prepared =
+                PageCompiler.prepare(
+                    route.document(), address, canonicalUrl, bundles, warnings, evidence.sizes());
+            return new Preparation(new SitePage(route, address, prepared), prepared.warnings());
           } catch (CompilationException failure) {
-            return new Failed(failure.diagnostics());
+            return new Preparation(null, failure.diagnostics());
           }
         };
     // The declaration history belongs to the authoring thread. Prepare traced pages there.
@@ -319,12 +306,9 @@ public final class SiteCompiler {
             });
     var pages = new ArrayList<SitePage>(preparations.size());
     for (var preparation : preparations) {
-      switch (preparation) {
-        case Prepared(var page) -> {
-          pages.add(page);
-          diagnostics.addAll(page.prepared().warnings());
-        }
-        case Failed(var errors) -> diagnostics.addAll(errors);
+      diagnostics.addAll(preparation.diagnostics());
+      if (preparation.page() != null) {
+        pages.add(preparation.page());
       }
     }
     WarningPolicy.requireNoErrors(diagnostics);

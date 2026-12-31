@@ -4,7 +4,7 @@ import dev.nthings.tessera.asset.Asset;
 import dev.nthings.tessera.asset.OutputPath;
 import dev.nthings.tessera.diagnostic.Diagnostic;
 import dev.nthings.tessera.diagnostic.Location;
-import dev.nthings.tessera.site.SiteRoute;
+import dev.nthings.tessera.document.PageAddress;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -19,19 +19,11 @@ import org.jspecify.annotations.Nullable;
 /// path collide, and a written file must not sit where another written file needs a directory.
 public final class OutputPaths {
 
-  /// What takes a path: a page, a file `written` to the output, or a handler of the host. The file
-  /// that marks a directory as written by the site writer.
-  public static final String PUBLICATION_MARKER = ".tessera-site";
-
-  private record Claim(String label, @Nullable SiteRoute route, boolean written) {
+  /// What takes a path: a page, a file `written` to the output, or a handler of the host.
+  private record Claim(
+      String label, @Nullable PageAddress page, Location location, boolean written) {
     boolean host() {
-      return !written && route == null;
-    }
-
-    Location location() {
-      return route == null
-          ? Location.ROOT
-          : new Location(route.path().value(), route.document().title(), List.of(), "", null, null);
+      return !written && page == null;
     }
   }
 
@@ -45,20 +37,21 @@ public final class OutputPaths {
     this.diagnostics = Objects.requireNonNull(diagnostics);
   }
 
-  /// Claims the route path, the document URL and the output file of `route`.
-  public void page(SiteRoute route) {
-    var path = route.path().value();
-    var output = route.address().outputPath().value();
-    var claim = new Claim("Route \"" + path + "\"", route, output.equals(path));
+  /// Claims the route path, the document URL and the output file of the page titled `title`.
+  public void page(PageAddress page, String title) {
+    var path = page.routePath();
+    var output = page.outputPath().value();
+    var location = new Location(path, title, List.of(), "", null, null);
+    var claim = new Claim("Route \"" + path + "\"", page, location, output.equals(path));
     if (!claim(path, claim)) {
       return;
     }
-    var document = Objects.requireNonNull(route.documentUri().getPath());
+    var document = Objects.requireNonNull(page.documentUri().getPath());
     if (!document.equals(path)) {
       claim(document, claim);
     }
     if (!claim.written()) {
-      claim(output, new Claim("Route \"" + path + "\" output " + output, route, true));
+      claim(output, new Claim(claim.label() + " output " + output, page, location, true));
     }
   }
 
@@ -72,20 +65,28 @@ public final class OutputPaths {
     }
   }
 
-  /// Claims `path` for a file the compilation writes later.
+  /// Claims `path` for a file whose content [#fill] adds later, or that the writer adds.
   public void reserve(String path, String kind) {
-    claim(path, new Claim(kind + " \"" + path + "\"", null, true));
+    claim(path, new Claim(kind + " \"" + path + "\"", null, Location.ROOT, true));
+  }
+
+  /// Adds the content of a reserved path.
+  public void fill(Asset file) {
+    var path = file.path().value();
+    if (!claims.containsKey(path) || files.putIfAbsent(path, file) != null) {
+      throw new IllegalStateException("Not a reserved path without content: " + path);
+    }
   }
 
   /// Claims `path` for a `kind` of host handler, such as "Redirect".
   public void host(String path, String kind) {
-    claim(path, new Claim(kind + " \"" + path + "\"", null, false));
+    claim(path, new Claim(kind + " \"" + path + "\"", null, Location.ROOT, false));
   }
 
-  /// The route whose page answers `path` exactly, or null.
-  public @Nullable SiteRoute route(String path) {
+  /// The page that answers `path` exactly, or null.
+  public @Nullable PageAddress page(String path) {
     var claim = claims.get(path);
-    return claim == null ? null : claim.route();
+    return claim == null ? null : claim.page();
   }
 
   /// Every claimed path.
@@ -93,9 +94,9 @@ public final class OutputPaths {
     return Collections.unmodifiableSet(claims.keySet());
   }
 
-  /// The claimed files with content, in claim order. The compilation adds the files it reserved.
+  /// The claimed files with content, in the order it was added.
   public SequencedMap<String, Asset> files() {
-    return files;
+    return Collections.unmodifiableSequencedMap(files);
   }
 
   /// Takes `path` for `claim`, reporting what already holds it or the directory it needs.
@@ -107,12 +108,6 @@ public final class OutputPaths {
     }
     if (!claim.written()) {
       return true;
-    }
-    // The writer owns this path. It is not a published URL that links may target.
-    var marker = "/" + PUBLICATION_MARKER;
-    if (path.equals(marker) || path.startsWith(marker + "/")) {
-      report(claim, claim.label() + " conflicts with the publication marker " + marker);
-      return false;
     }
     if (directories.contains(path)) {
       report(claim, claim.label() + " is written where other outputs need the directory " + path);
@@ -131,13 +126,12 @@ public final class OutputPaths {
   }
 
   private void report(String path, Claim claim, Claim existing) {
-    var route = claim.route();
-    var other = existing.route();
-    if (route != null && other != null && route.path().equals(other.path())) {
+    var page = claim.page();
+    if (page != null && page.equals(existing.page())) {
       diagnostics.add(
           Diagnostic.error(
               "duplicate-route",
-              "Route path \"" + route.path() + "\" is declared more than once",
+              "Route path \"" + page.routePath() + "\" is declared more than once",
               "Give each route a distinct path, or remove the duplicate route.",
               claim.location(),
               existing.location()));
@@ -148,7 +142,7 @@ public final class OutputPaths {
             claim.host() || existing.host() ? "host-route-conflict" : "file-path-collision",
             claim.label() + " takes " + path + " from " + existing.label(),
             "Give each page, file, endpoint and redirect its own path.",
-            route != null ? claim.location() : existing.location(),
+            page != null ? claim.location() : existing.location(),
             null));
   }
 

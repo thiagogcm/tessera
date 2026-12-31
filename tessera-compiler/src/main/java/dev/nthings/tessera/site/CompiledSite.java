@@ -48,6 +48,10 @@ public record CompiledSite(
   public static final String HEADERS_PATH = "/_headers";
   public static final String REDIRECTS_PATH = "/_redirects";
 
+  /// The file with which [SiteWriter][dev.nthings.tessera.publish.SiteWriter] marks a directory as
+  /// its own. No page or asset may take it.
+  public static final String MARKER_PATH = "/.tessera-site";
+
   public CompiledSite {
     pages = copy(pages);
     assets = copy(assets);

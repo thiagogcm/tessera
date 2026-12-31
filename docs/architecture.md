@@ -66,13 +66,14 @@ Inside `tessera-compiler`, every dependency points down. Definitions and results
 ```mermaid
 flowchart TD
     accTitle: Package dependencies inside tessera-compiler
-    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. The publish package also uses internal.resource, which uses site. The site package uses page, and page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
+    accDescr: The compiler package uses inspect and internal.site. The internal.site package uses internal.page, which uses internal.resource. Internal.site and publish use site, which uses page, as internal.resource does. Page uses document and asset. The webimage package uses inspect. The inspect and image packages know neither the compiler nor the site.
     compiler --> inspect
     compiler --> isite["internal.site"]
     isite --> ipage["internal.page"]
     ipage --> iresource["internal.resource"]
-    publish --> iresource
-    iresource --> site
+    isite --> site
+    publish --> site
+    iresource --> page
     site --> page
     page --> document["document, asset"]
     webimage --> inspect

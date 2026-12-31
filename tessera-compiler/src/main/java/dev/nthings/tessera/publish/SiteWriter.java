@@ -1,7 +1,6 @@
 package dev.nthings.tessera.publish;
 
 import dev.nthings.tessera.document.PageAddress;
-import dev.nthings.tessera.internal.resource.OutputPaths;
 import dev.nthings.tessera.site.CompiledSite;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -26,6 +25,8 @@ import org.jspecify.annotations.Nullable;
 /// The writer leaves a `.tessera-site` file in each directory whose files are all its own, and
 /// replaces the contents of no other directory. The file lists the paths it published, one a line.
 public final class SiteWriter {
+  private static final String MARKER = CompiledSite.MARKER_PATH.substring(1);
+
   private SiteWriter() {}
 
   /// How to handle files outside the new build.
@@ -76,11 +77,10 @@ public final class SiteWriter {
       try {
         var staged = Files.createDirectory(work.resolve("site"));
         var files = writeSite(site, staged);
-        var marker = staged.resolve(OutputPaths.PUBLICATION_MARKER);
+        var marker = staged.resolve(MARKER);
         if (!Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
           // A case-insensitive filesystem may alias a distinct URL to the ownership marker.
-          throw new IllegalArgumentException(
-              "Reserved publication marker: " + OutputPaths.PUBLICATION_MARKER);
+          throw new IllegalArgumentException("Reserved publication marker: " + MARKER);
         }
         if (existing) {
           var retained = new Retention(target, staged, cleanup, published);
@@ -152,8 +152,7 @@ public final class SiteWriter {
   }
 
   private static boolean isMarked(Path directory) {
-    return Files.isRegularFile(
-        directory.resolve(OutputPaths.PUBLICATION_MARKER), LinkOption.NOFOLLOW_LINKS);
+    return Files.isRegularFile(directory.resolve(MARKER), LinkOption.NOFOLLOW_LINKS);
   }
 
   /// The files that the marker of `directory` lists, relative to it.
@@ -161,7 +160,7 @@ public final class SiteWriter {
     if (!isMarked(directory)) {
       return Set.of();
     }
-    return Files.readAllLines(directory.resolve(OutputPaths.PUBLICATION_MARKER)).stream()
+    return Files.readAllLines(directory.resolve(MARKER)).stream()
         .map(directory.getFileSystem()::getPath)
         .collect(Collectors.toSet());
   }
@@ -244,7 +243,7 @@ public final class SiteWriter {
     @Override
     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
       var relative = root.relativize(file);
-      if (relative.toString().equals(OutputPaths.PUBLICATION_MARKER) && attrs.isRegularFile()) {
+      if (relative.toString().equals(MARKER) && attrs.isRegularFile()) {
         return FileVisitResult.CONTINUE;
       }
       var ours = previous.contains(relative);

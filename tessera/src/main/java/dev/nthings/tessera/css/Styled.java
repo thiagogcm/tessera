@@ -26,7 +26,8 @@ import java.util.function.Function;
 ///   `writingMode`, `textIndent`, `wordSpacing`, `textAlign`, [#textWrap(TextWrap)], `whiteSpace`,
 ///   `underline`, `strikethrough`, `highlight`.
 /// - Effects: [#transition(Transition, Transition...)] (including [Spring] transitions),
-///   [#animation(Animation, Animation...)], `transform`, `translate`, `backdropFilter`, [#cursor(Cursor)].
+///   [#animation(Animation, Animation...)], `transform`, `translate`, `backdropFilter`,
+///   [#cursor(Cursor)].
 /// - Conditions: [#on(Condition, StyleBlock)] for states, group states, media features and
 ///   container queries.
 /// - Presets: [#styles(StyleBlock)] runs a shared [StyleBlock] on this target.

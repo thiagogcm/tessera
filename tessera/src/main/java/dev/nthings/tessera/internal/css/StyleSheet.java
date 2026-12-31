@@ -115,10 +115,10 @@ public final class StyleSheet {
   }
 
   /// Backend-facing: creates an empty stylesheet for the render after `previous`'s, which reuses
-  /// every rule and shared scope of `previous` that is registered again. Element and scope keys are structural
-  /// hashes of the styles a rule serializes, so an equal key means equal text. Only `previous`'s
-  /// own rules are referenced, not those it reused from its predecessor, so a chain of renders
-  /// keeps one render's rules alive.
+  /// every rule and shared scope of `previous` that is registered again. Element and scope keys are
+  /// structural hashes of the styles a rule serializes, so an equal key means equal text. Only
+  /// `previous`'s own rules are referenced, not those it reused from its predecessor, so a chain of
+  /// renders keeps one render's rules alive.
   public StyleSheet(StyleSheet previous) {
     this.reused = previous.rules;
     this.reusedScopes = previous.shared;
@@ -312,7 +312,8 @@ public final class StyleSheet {
     return urls;
   }
 
-  /// Compiler-facing: the root-relative image URLs the tokens of `theme` load, for [#render(Theme)].
+  /// Compiler-facing: the root-relative image URLs the tokens of `theme` load, for
+  /// [#render(Theme)].
   public static List<String> imageUrls(Theme theme) {
     return CssUrls.rootRelative(CssAccess.get().themeTokens(theme));
   }

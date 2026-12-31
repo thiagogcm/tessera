@@ -364,10 +364,10 @@ class CssValueTest {
 
     var drop =
         Shadow.drop(CssLength.px(4), CssLength.px(8), CssLength.px(-1), CssColor.hex("#000"))
-                .offsetX(CssLength.px(2));
+            .offsetX(CssLength.px(2));
     var inset =
         Shadow.inset(CssLength.px(2), CssLength.px(3), CssLength.px(0), CssColor.hex("#fff"))
-                .offsetX(CssLength.px(1));
+            .offsetX(CssLength.px(1));
     assertThat(drop.toCss()).isEqualTo("2px 4px 8px -1px #000000");
     assertThat(inset.toCss()).isEqualTo("inset 1px 2px 3px 0px #ffffff");
 

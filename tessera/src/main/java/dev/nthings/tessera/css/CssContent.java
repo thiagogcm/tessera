@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-
 /// A `content` value: text, a counter, or a string custom property, combined as needed. Set it with
 /// [Styled#content(CssContent)]. Build values with the static factories.
 public sealed interface CssContent extends CssValue permits CssText {

@@ -1,6 +1,5 @@
 package dev.nthings.tessera.css;
 
-
 /// A `font-family` list: a named family, a [Generic] family, a font family token, or several of
 /// them in order of preference. Set it with [Styled#fontFamily(FontStack)], or give a
 /// [DesignToken.FontFamily] a stack with [Theme#with].

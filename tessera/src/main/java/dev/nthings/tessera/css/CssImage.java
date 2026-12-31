@@ -40,13 +40,13 @@ public sealed interface CssImage extends CssValue
 
   /// A circular gradient from the center to the closest side.
   static CssImage radialGradient(Stop first, Stop second, Stop... rest) {
-    return gradient("radial-gradient", CssText.spaced(Shape.CIRCLE, Extent.CLOSEST_SIDE), first, second, rest);
+    return gradient(
+        "radial-gradient", CssText.spaced(Shape.CIRCLE, Extent.CLOSEST_SIDE), first, second, rest);
   }
 
   /// Repeat the interval from the first stop to the last along a line.
   static CssImage repeatingLinearGradient(double degrees, Stop first, Stop second, Stop... rest) {
-    return gradient(
-        "repeating-linear-gradient", CssText.of(degrees, "deg"), first, second, rest);
+    return gradient("repeating-linear-gradient", CssText.of(degrees, "deg"), first, second, rest);
   }
 
   /// Geometry of a radial gradient.

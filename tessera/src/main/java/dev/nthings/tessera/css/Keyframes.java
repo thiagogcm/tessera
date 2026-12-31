@@ -85,8 +85,8 @@ public final class Keyframes {
   }
 
   /// Keyframes named `name`, with no steps yet. Throws IllegalArgumentException if `name` is not a
-  /// CSS identifier, starts with `--`, or is `none`, `default`, a CSS-wide keyword or a keyword of the
-  /// `animation` shorthand, such as `reverse` or `paused`.
+  /// CSS identifier, starts with `--`, or is `none`, `default`, a CSS-wide keyword or a keyword of
+  /// the `animation` shorthand, such as `reverse` or `paused`.
   public static Keyframes named(String name) {
     return new Keyframes(name, new TreeMap<>());
   }

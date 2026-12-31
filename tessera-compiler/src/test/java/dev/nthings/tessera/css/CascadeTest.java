@@ -102,9 +102,7 @@ class CascadeTest {
   void authoredLonghandKeepsTheRestOfTheTransition() {
     var page =
         renderMain(
-            div()
-                .transition(Transition.controlFeedback())
-                .css("transition-property", "opacity"));
+            div().transition(Transition.controlFeedback()).css("transition-property", "opacity"));
 
     assertThat(page.ruleOf(page.element("main > div")))
         .contains("transition-property:opacity;")

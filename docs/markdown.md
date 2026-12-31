@@ -67,7 +67,7 @@ Pass the tags to site search with `route.withSearch(route.search().withKeywords(
 | Paragraphs, emphasis, strong, inline code, line breaks | Native elements |
 | `~~strikethrough~~` | `<del>` |
 | Links, autolinks (`https://`, `www.`, email) | `<a href>`, checked by site link validation |
-| Images, with an optional size in pixels, `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` unless both are given |
+| Images, with an optional size in pixels, `{width=640 height=480}` | `Image` with dimensions, or `unknownDimensions()` unless both are given. Without alternative text, as in `![](wave.png)`, the image is decorative and gets `role="presentation"` |
 | Bullet and ordered lists, task lists `- [x]` | Lists; tight items drop their `<p>`; a task starts with a disabled, labelled checkbox |
 | Tables with `:---:` alignment | Native `<table>` with aligned cells in a keyboard-focusable scrolling box. Named headings use `th scope="col"`. Empty header cells use `td` to preserve alignment |
 | Fenced and indented code | `CodeBlock` with the fence's language, syntax-colored when `CodeBlock` knows it |

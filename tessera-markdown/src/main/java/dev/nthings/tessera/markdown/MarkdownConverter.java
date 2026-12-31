@@ -31,6 +31,7 @@ import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.Elements;
 import dev.nthings.tessera.core.InputType;
+import dev.nthings.tessera.core.Role;
 import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.css.Overflow;
 import dev.nthings.tessera.css.TextAlign;
@@ -285,9 +286,12 @@ final class MarkdownConverter {
             "Write the size as in `{width=640 height=480}`, or leave it out.");
       }
     }
+    var alt = plainText(node, this::smart);
     var image =
-        Image.of(source, plainText(node, this::smart))
-            .element(img -> img.ifPresent(node.getTitle(), TagElement::title));
+        Image.of(source, alt)
+            .element(img ->
+                img.ifPresent(node.getTitle(), TagElement::title)
+                    .onlyIf(alt.isEmpty(), decorative -> decorative.role(Role.PRESENTATION)));
     var width = size.get("width");
     var height = size.get("height");
     if (width != null && height != null) {

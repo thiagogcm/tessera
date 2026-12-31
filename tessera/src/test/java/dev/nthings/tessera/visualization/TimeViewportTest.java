@@ -3,11 +3,10 @@ package dev.nthings.tessera.visualization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import java.util.List;
-import java.util.stream.IntStream;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 
-class ScaleTest {
+class TimeViewportTest {
   @Test
   void panningKeepsTheRangeLengthAndStopsAtTheDomain() {
     var millis = new TimeViewport(new TimeWindow(42, 60042), new TimeWindow(20042, 35042), 1000);
@@ -38,50 +37,6 @@ class ScaleTest {
     assertThat(view.withStart(t + 3000).window()).isEqualTo(new TimeWindow(t + 2000, t + 3000));
     assertThat(view.withEnd(Long.MAX_VALUE).window()).isEqualTo(new TimeWindow(t + 1000, t + 5000));
     assertThat(view.withEnd(Long.MIN_VALUE).window()).isEqualTo(new TimeWindow(t + 1000, t + 2000));
-  }
-
-  @Test
-  void labelsUseTheSameProjectionAsPicking() {
-    var scale = new LinearScale(-20, 60);
-    assertThat(scale.valueAt(.25)).isZero();
-    assertThat(scale.fraction(100)).isOne();
-    assertThat(scale.ticks(4, x -> x + "°").get(1)).isEqualTo(new Tick<>(0.0, .25, "0.0°"));
-    assertThat(scale.valueAt(-2)).isEqualTo(-20);
-    assertThatIllegalArgumentException().isThrownBy(() -> scale.valueAt(Double.NaN));
-    assertThatIllegalArgumentException()
-        .isThrownBy(() -> new LinearScale(-Double.MAX_VALUE, Double.MAX_VALUE));
-    assertThatIllegalArgumentException().isThrownBy(() -> scale.ticks(1001, String::valueOf));
-    assertThatIllegalArgumentException().isThrownBy(() -> new Tick<>(1, Double.NaN, ""));
-  }
-
-  @Test
-  void shortWindowsAndExtremeEpochsStayExact() {
-    var window = new TimeWindow(Long.MAX_VALUE - 2, Long.MAX_VALUE);
-    assertThat(window.ticks(6, String::valueOf))
-        .extracting(Tick::value)
-        .containsExactly(window.start(), window.start() + 1, window.end());
-    var wide = new TimeWindow(Long.MIN_VALUE, -1);
-    assertThat(wide.ticks(1000, String::valueOf))
-        .hasSize(1001)
-        .last()
-        .isEqualTo(new Tick<>(-1L, 1, "-1"));
-    assertThatIllegalArgumentException().isThrownBy(() -> wide.ticks(0, String::valueOf));
-  }
-
-  @Test
-  void categoriesRoundTripAtEdgesAndCenters() {
-    var keys = IntStream.range(0, 97).boxed().toList();
-    var bands = new BandScale<>(keys);
-    for (int key : keys) {
-      assertThat(bands.keyAt(key / 97.0)).contains(key);
-      assertThat(bands.keyAt((key + .5) / 97)).contains(key);
-    }
-    assertThat(bands.keyAt(1)).contains(96);
-    assertThat(bands.keyAt(-.01)).isEmpty();
-    assertThat(bands.ticks(Object::toString).get(48).label()).isEqualTo("48");
-    assertThatIllegalArgumentException().isThrownBy(() -> bands.start(97));
-    assertThatIllegalArgumentException().isThrownBy(() -> new BandScale<>(List.of()));
-    assertThatIllegalArgumentException().isThrownBy(() -> new BandScale<>(List.of("x", "x")));
   }
 
   @Test
@@ -139,5 +94,65 @@ class ScaleTest {
     var high = TimeViewport.full(new TimeWindow(Long.MAX_VALUE - 50, Long.MAX_VALUE));
     assertThat(high.centeredBuckets(Long.MAX_VALUE, 2).window().start())
         .isEqualTo(Long.MAX_VALUE - 1);
+  }
+
+  @Test
+  void everyGestureEndsOnTheNearestReportsOfTheDomain() {
+    for (var seed = 0; seed < 20_000; seed++) {
+      var random = new Random(seed);
+      var step = 1L + random.nextInt(7);
+      var buckets = 1 + random.nextInt(40);
+      var domain = domain(random, buckets * step);
+      var first = random.nextInt(buckets);
+      var last = first + 1 + random.nextInt(buckets - first);
+      var viewport =
+          new TimeViewport(
+              domain,
+              new TimeWindow(domain.start() + first * step, domain.start() + last * step),
+              step);
+      var context = "seed " + seed + ": " + viewport;
+
+      var moved = random.nextLong(-50, 50);
+      var shift = Math.clamp(moved, -first, buckets - last);
+      assertThat(offsets(viewport.panBuckets(moved)))
+          .as(context + " panned by " + moved)
+          .isEqualTo(new TimeWindow((first + shift) * step, (last + shift) * step));
+
+      var from = random.nextLong(0, domain.duration() + 1);
+      var to = random.nextLong(0, domain.duration() + 1);
+      var a = (2 * Math.min(from, to) + step) / (2 * step);
+      var b = (2 * Math.max(from, to) + step) / (2 * step);
+      var brushed = viewport.brush(domain.start() + from, domain.start() + to);
+      assertThat(offsets(brushed))
+          .as(context + " brushed from " + from + " to " + to)
+          .isEqualTo(a < b ? new TimeWindow(a * step, b * step) : offsets(viewport));
+
+      var count = 2 + random.nextInt(buckets + 3);
+      var centered = viewport.centeredBuckets(domain.start() + from, count);
+      var span = Math.min(count - 1, buckets) * step;
+      assertThat(centered.window().duration()).as(context).isEqualTo(span);
+      var middle = offsets(centered).start() + span / 2.0;
+      var reachable = Math.clamp(from, span / 2.0, domain.duration() - span / 2.0);
+      assertThat(Math.abs(middle - reachable))
+          .as(context + " centered on " + from + " with " + count)
+          .isLessThanOrEqualTo(step);
+    }
+  }
+
+  /// A window of `duration` near zero or at either end of the clock.
+  private static TimeWindow domain(Random random, long duration) {
+    var start =
+        switch (random.nextInt(3)) {
+          case 0 -> Long.MIN_VALUE;
+          case 1 -> Long.MAX_VALUE - duration;
+          default -> random.nextLong(-1000, 1000);
+        };
+    return new TimeWindow(start, start + duration);
+  }
+
+  /// The visible window relative to the start of its domain.
+  private static TimeWindow offsets(TimeViewport viewport) {
+    var origin = viewport.domain().start();
+    return new TimeWindow(viewport.window().start() - origin, viewport.window().end() - origin);
   }
 }

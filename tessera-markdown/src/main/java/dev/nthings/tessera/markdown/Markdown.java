@@ -1,6 +1,7 @@
 package dev.nthings.tessera.markdown;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.diagnostic.ContentOrigin;
 import java.io.IOException;
@@ -8,7 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.commonmark.Extension;
@@ -57,31 +61,48 @@ public final class Markdown {
           .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
           .build();
 
-  final Map<String, Function<Fence, ? extends DocumentContent>> fences;
-  final @Nullable Function<Fence, ? extends DocumentContent> code;
-  final UnaryOperator<String> urlResolver;
-  final boolean permalinks;
-  final boolean smartPunctuation;
-  final @Nullable ContentOrigin origin;
+  private final Settings settings;
 
-  private Markdown(
-      Map<String, Function<Fence, ? extends DocumentContent>> fences,
-      @Nullable Function<Fence, ? extends DocumentContent> code,
-      UnaryOperator<String> urlResolver,
-      boolean permalinks,
-      boolean smartPunctuation,
-      @Nullable ContentOrigin origin) {
-    this.fences = Map.copyOf(fences);
-    this.code = code;
-    this.urlResolver = urlResolver;
-    this.permalinks = permalinks;
-    this.smartPunctuation = smartPunctuation;
-    this.origin = origin;
+  /// The options of one [Markdown], assigned only before the value that holds them exists.
+  static final class Settings {
+    Map<String, Function<Fence, ? extends DocumentContent>> fences = Map.of();
+    Function<Fence, ? extends DocumentContent> code = Markdown::codeBlock;
+    UnaryOperator<String> urlResolver = UnaryOperator.identity();
+    boolean permalinks;
+    boolean smartPunctuation;
+    @Nullable ContentOrigin origin;
+
+    private Settings() {}
+
+    private Settings(Settings other) {
+      this.fences = other.fences;
+      this.code = other.code;
+      this.urlResolver = other.urlResolver;
+      this.permalinks = other.permalinks;
+      this.smartPunctuation = other.smartPunctuation;
+      this.origin = other.origin;
+    }
+  }
+
+  private Markdown(Settings settings) {
+    this.settings = settings;
+  }
+
+  /// A copy with `change` applied to its settings.
+  private Markdown with(Consumer<Settings> change) {
+    var copy = new Settings(settings);
+    change.accept(copy);
+    return new Markdown(copy);
+  }
+
+  private static CodeBlock codeBlock(Fence fence) {
+    var block = CodeBlock.of(fence.code());
+    return fence.language().isEmpty() ? block : block.language(fence.language());
   }
 
   /// Markdown with no fence renderers and URLs kept as written.
   public static Markdown of() {
-    return new Markdown(Map.of(), null, UnaryOperator.identity(), false, false, null);
+    return new Markdown(new Settings());
   }
 
   /// Returns a copy that renders fenced code blocks of `language`, such as `mermaid`, with
@@ -93,9 +114,9 @@ public final class Markdown {
     if (language.isBlank()) {
       throw new IllegalArgumentException("Fence language cannot be blank");
     }
-    var copy = new HashMap<>(fences);
-    copy.put(language.strip().toLowerCase(java.util.Locale.ROOT), renderer);
-    return new Markdown(copy, code, urlResolver, permalinks, smartPunctuation, origin);
+    var fences = new HashMap<>(settings.fences);
+    fences.put(language.strip().toLowerCase(Locale.ROOT), renderer);
+    return with(s -> s.fences = Map.copyOf(fences));
   }
 
   /// Returns a copy that renders every other fenced or indented code block with `renderer` instead
@@ -104,21 +125,21 @@ public final class Markdown {
   /// [#withFence(String, Function)] still come first.
   @CheckReturnValue
   public Markdown withCode(Function<Fence, ? extends DocumentContent> renderer) {
-    return new Markdown(fences, renderer, urlResolver, permalinks, smartPunctuation, origin);
+    return with(s -> s.code = renderer);
   }
 
   /// Returns a copy that passes every link and image URL through `resolver` before it is placed,
   /// such as to turn `../guide.md#install` into `/guide/#install`.
   @CheckReturnValue
   public Markdown withUrlResolver(UnaryOperator<String> resolver) {
-    return new Markdown(fences, code, resolver, permalinks, smartPunctuation, origin);
+    return with(s -> s.urlResolver = resolver);
   }
 
   /// Returns a copy that ends each heading below the first level with a link to itself; see
   /// [dev.nthings.tessera.components.Heading#permalink()].
   @CheckReturnValue
   public Markdown withHeadingPermalinks() {
-    return new Markdown(fences, code, urlResolver, true, smartPunctuation, origin);
+    return with(s -> s.permalinks = true);
   }
 
   /// Returns a copy that turns straight quotes into curly ones, `--` into an en dash, `---` into an
@@ -126,20 +147,15 @@ public final class Markdown {
   /// punctuation, so links to them stay the same.
   @CheckReturnValue
   public Markdown withSmartPunctuation() {
-    return new Markdown(fences, code, urlResolver, permalinks, true, origin);
+    return with(s -> s.smartPunctuation = true);
   }
 
   /// Marks parsed content with this project-defined source for editorial diagnostics. The file or
   /// display name passed to parse still supplies the diagnostic coordinates.
   @CheckReturnValue
   public Markdown withOrigin(ContentOrigin origin) {
-    return new Markdown(
-        fences,
-        code,
-        urlResolver,
-        permalinks,
-        smartPunctuation,
-        java.util.Objects.requireNonNull(origin));
+    Objects.requireNonNull(origin);
+    return with(s -> s.origin = origin);
   }
 
   /// Parses `source` into its front matter and document body. Invalid YAML throws
@@ -161,7 +177,8 @@ public final class Markdown {
     }
     var document = (Document) PARSER.parse(source);
     return new MarkdownPage(
-        FrontMatter.of(document, name, origin), new MarkdownConverter(this, name).body(document));
+        FrontMatter.of(document, name, settings.origin),
+        new MarkdownConverter(settings, name).body(document));
   }
 
   private static List<Extension> extensions() {

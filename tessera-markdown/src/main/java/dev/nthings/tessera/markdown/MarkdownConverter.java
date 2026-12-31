@@ -23,7 +23,6 @@ import static dev.nthings.tessera.core.Elements.tr;
 import static dev.nthings.tessera.core.Elements.ul;
 
 import dev.nthings.tessera.components.Callout;
-import dev.nthings.tessera.components.CodeBlock;
 import dev.nthings.tessera.components.Heading;
 import dev.nthings.tessera.components.Image;
 import dev.nthings.tessera.core.DocumentContent;
@@ -41,7 +40,6 @@ import dev.nthings.tessera.document.DocumentComponent;
 import dev.nthings.tessera.document.Documents;
 import dev.nthings.tessera.document.components.Footnote;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -89,35 +87,29 @@ import org.jspecify.annotations.Nullable;
 /// fence renderers' output are document content, placed in it with [Documents#compose].
 final class MarkdownConverter {
 
-  private final Markdown options;
+  private final Markdown.Settings options;
   private final String name;
   private final IdGenerator headingIds = IdGenerator.builder().defaultId("section").build();
   private final DefinitionMap<Footnote> footnotes = new DefinitionMap<>(Footnote.class);
 
-  MarkdownConverter(Markdown options, String name) {
+  MarkdownConverter(Markdown.Settings options, String name) {
     this.options = options;
     this.name = name;
   }
 
   DocumentContent body(Document document) {
-    // Notes may refer to each other, so every note exists before any body is converted.
-    var definitions = new ArrayList<FootnoteDefinition>();
-    var bodies = new HashMap<FootnoteDefinition, DocumentContent>();
+    var content = content(document);
     document.accept(
         new AbstractVisitor() {
           @Override
           public void visit(CustomBlock block) {
-            if (block instanceof FootnoteDefinition definition) {
-              DocumentComponent body = _ -> Objects.requireNonNull(bodies.get(definition));
-              if (footnotes.putIfAbsent(definition.getLabel(), Footnote.of(body)) == null) {
-                definitions.add(definition);
-              }
+            if (block instanceof FootnoteDefinition definition
+                && footnotes.get(definition.getLabel()) == null) {
+              footnotes.putIfAbsent(definition.getLabel(), Footnote.of(content(definition)));
             }
             visitChildren(block);
           }
         });
-    var content = content(document);
-    definitions.forEach(definition -> bodies.put(definition, content(definition)));
     return content;
   }
 
@@ -156,9 +148,11 @@ final class MarkdownConverter {
       case OrderedList list -> orderedList(list).children(children(list, at));
       case ListItem item -> li().children(children(item, at));
       case TaskListItemMarker marker -> taskMarker(marker);
-      case FencedCodeBlock fenced -> fence(fenced, at);
+      case FencedCodeBlock fenced -> at.place(fence(fenced));
       case IndentedCodeBlock indented ->
-          codeBlock(new Fence("", "", trimEnd(indented.getLiteral()), line(indented)), at);
+          at.place(
+              options.code.apply(
+                  new Fence("", "", trimEnd(indented.getLiteral()), line(indented))));
       case ThematicBreak _ -> hr();
       case HtmlBlock html -> at.place(Documents.rawHtml(html.getLiteral()));
       // A table wider than its column scrolls on its own instead of widening the page.
@@ -179,12 +173,18 @@ final class MarkdownConverter {
       case org.commonmark.node.Link link -> link(link).children(children(link, at));
       case org.commonmark.node.Image image -> image(image);
       case HtmlInline html -> at.place(Documents.rawHtml(html.getLiteral()));
-      case FootnoteReference reference ->
-          at.place(Objects.requireNonNull(footnotes.get(reference.getLabel())).reference());
+      case FootnoteReference reference -> at.place(footnote(reference.getLabel()));
       case InlineFootnote note -> at.place(Footnote.of(content(note)).reference());
       // Front matter, link and footnote definitions, and an alert's title are read elsewhere.
       default -> Elements.empty();
     };
+  }
+
+  /// A reference to the note `label`. Notes may refer to each other, so the note is looked up when
+  /// the page compiles, once all of them exist.
+  private DocumentComponent footnote(String label) {
+    var notes = footnotes;
+    return _ -> Objects.requireNonNull(notes.get(label)).reference();
   }
 
   /// The paragraphs of tight list items and of one-paragraph footnotes have no `<p>`.
@@ -197,12 +197,11 @@ final class MarkdownConverter {
 
   private IntoElement heading(org.commonmark.node.Heading heading, Placer<DocumentContent> at) {
     var ref = ElementRef.page(headingIds.generateId(plainText(heading, Text::getLiteral)));
-    var element =
-        Heading.of(heading.getLevel(), plainText(heading, this::smart), new IntoElement[0])
-            .children(children(heading, at))
-            .id(ref)
-            .outline(ref);
-    return options.permalinks && heading.getLevel() > 1 ? element.permalink() : element;
+    return Heading.of(heading.getLevel(), plainText(heading, this::smart), new IntoElement[0])
+        .children(children(heading, at))
+        .id(ref)
+        .outline(ref)
+        .onlyIf(options.permalinks && heading.getLevel() > 1, Heading::permalink);
   }
 
   private static TagElement orderedList(OrderedList list) {
@@ -210,20 +209,14 @@ final class MarkdownConverter {
     return start != null && start != 1 ? ol().attr("start", start.toString()) : ol();
   }
 
-  private IntoElement fence(FencedCodeBlock fenced, Placer<DocumentContent> at) {
+  private DocumentContent fence(FencedCodeBlock fenced) {
     var info = fenced.getInfo() == null ? "" : fenced.getInfo().strip();
     var language = info.split("\\s+", 2)[0];
     var fence = new Fence(language, info, trimEnd(fenced.getLiteral()), line(fenced) + 1);
-    var renderer = options.fences.get(language.toLowerCase(Locale.ROOT));
-    return renderer == null ? codeBlock(fence, at) : at.place(renderer.apply(fence));
-  }
-
-  private IntoElement codeBlock(Fence fence, Placer<DocumentContent> at) {
-    if (options.code != null) {
-      return at.place(options.code.apply(fence));
-    }
-    var block = CodeBlock.of(fence.code());
-    return fence.language().isEmpty() ? block : block.language(fence.language());
+    return options
+        .fences
+        .getOrDefault(language.toLowerCase(Locale.ROOT), options.code)
+        .apply(fence);
   }
 
   /// The line on which `node` starts, counted from 1.
@@ -251,8 +244,8 @@ final class MarkdownConverter {
   }
 
   private TagElement link(org.commonmark.node.Link link) {
-    var anchor = a(options.urlResolver.apply(link.getDestination()));
-    return link.getTitle() == null ? anchor : anchor.title(link.getTitle());
+    return a(options.urlResolver.apply(link.getDestination()))
+        .ifPresent(link.getTitle(), TagElement::title);
   }
 
   private Image image(org.commonmark.node.Image node) {
@@ -270,11 +263,7 @@ final class MarkdownConverter {
     } else {
       image.unknownDimensions();
     }
-    var title = node.getTitle();
-    if (title != null) {
-      image.element(img -> img.title(title));
-    }
-    return image;
+    return image.element(img -> img.ifPresent(node.getTitle(), TagElement::title));
   }
 
   private static int parsePositive(@Nullable String value) {

@@ -44,7 +44,10 @@ public final class TagData {
   public final Map<String, List<ElementRef>> idReferences = new LinkedHashMap<>();
 
   public final List<Element> children = new ArrayList<>();
-  public final List<ElementRef> refs = new ArrayList<>(0);
+
+  /// Pages that share the tag may bind and read its refs at the same time.
+  private final List<ElementRef> refs = new ArrayList<>(0);
+
   public final List<Group> groups = new ArrayList<>(0);
 
   public InitialControl initial = InitialControl.NONE;
@@ -61,6 +64,26 @@ public final class TagData {
   public TagData(TagName tag, @Nullable SourceLocation source) {
     this.tag = tag;
     this.source = source;
+  }
+
+  public synchronized List<ElementRef> refs() {
+    return List.copyOf(refs);
+  }
+
+  /// Binds `ref` unless it is bound already.
+  public synchronized void bind(ElementRef ref) {
+    // ElementRef keeps identity equality, so contains matches the same handle only.
+    if (!refs.contains(ref)) {
+      refs.add(ref);
+    }
+  }
+
+  /// The first ref, or a new anonymous one bound now.
+  public synchronized ElementRef ref() {
+    if (refs.isEmpty()) {
+      refs.add(ElementRef.anonymous());
+    }
+    return refs.getFirst();
   }
 
   public void requireChildren() {

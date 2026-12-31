@@ -44,7 +44,7 @@ public final class Documents {
     if (type.isBlank()) {
       throw new IllegalArgumentException("A script type must not be blank");
     }
-    return place(new DocumentTree.Leaf(new DocumentPayload.Script(type, source), true));
+    return place(new DocumentTree.Leaf(new DocumentPayload.Script(type, source), false));
   }
 
   /// Moves `child` to the end of `<body>` at priority 0, for content that cannot sit in its

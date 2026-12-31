@@ -284,7 +284,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .inlineSize(CssLength.pct(100)).blockSize(CssLength.auto());
+    .inlineSize(CssLength.pct(100));
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));

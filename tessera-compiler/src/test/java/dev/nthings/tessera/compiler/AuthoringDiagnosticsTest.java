@@ -26,6 +26,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 import dev.nthings.tessera.core.AriaChecked;
 import dev.nthings.tessera.core.BuiltinCommand;
+import dev.nthings.tessera.core.DocumentContent;
 import dev.nthings.tessera.core.Element;
 import dev.nthings.tessera.core.ElementRef;
 import dev.nthings.tessera.core.HtmlTag;
@@ -56,7 +57,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("Page authoring diagnostics")
 class AuthoringDiagnosticsTest {
 
-  private static List<Found> diagnosticsOf(Element body) {
+  private static List<Found> diagnosticsOf(DocumentContent body) {
     return Diagnostics.of(() -> RenderedPage.render(body));
   }
 
@@ -78,6 +79,13 @@ class AuthoringDiagnosticsTest {
     return Stream.of(
         argumentSet(
             "a button without a label", main().child(button()), "role-name-required", "button", 1),
+        argumentSet(
+            "a button that holds only a script",
+            DocumentElement.of(
+                main(), DocumentElement.of(button(), Documents.script("application/json", "{}"))),
+            "role-name-required",
+            "button",
+            1),
         argumentSet(
             "an image with neither dimensions nor aspect-ratio",
             main().child(img("/banner.jpg", "Banner")),
@@ -226,7 +234,7 @@ class AuthoringDiagnosticsTest {
   @ParameterizedTest
   @MethodSource("violations")
   @DisplayName("a violation is reported under its rule at the offending element")
-  void reportsViolation(Element body, String rule, String tag, int count) {
+  void reportsViolation(DocumentContent body, String rule, String tag, int count) {
     assertThat(diagnosticsOf(body))
         .hasSize(count)
         .allSatisfy(found -> {

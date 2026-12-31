@@ -1,11 +1,8 @@
 package example;
 
-import dev.nthings.tessera.browser.BrowserRoot;
-import dev.nthings.tessera.browser.Live;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.css.ColorScheme;
-import dev.nthings.tessera.css.Media;
+import module dev.nthings.tessera.browser;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 public class Preferences {
   private static final String DARK = "(prefers-color-scheme: dark)";
@@ -15,11 +12,11 @@ public class Preferences {
 
   private TagElement view() {
     // The application can override the system palette without changing the browser query.
-    return Elements.div()
+    return div()
         .colorScheme(lockLight ? ColorScheme.LIGHT : ColorScheme.LIGHT_DARK)
-        .child(Elements.p(dark ? "System prefers dark" : "System prefers light"))
-        .child(Elements.p(motionSafe ? "Motion allowed" : "Motion reduced"))
-        .child(Elements.button(lockLight ? "Follow system" : "Use light")
+        .child(p(dark ? "System prefers dark" : "System prefers light"))
+        .child(p(motionSafe ? "Motion allowed" : "Motion reduced"))
+        .child(button(lockLight ? "Follow system" : "Use light")
             .onClick(() -> lockLight = !lockLight));
   }
 

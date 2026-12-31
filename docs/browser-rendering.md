@@ -79,7 +79,7 @@ var page =
             PageDocument.of(
                 "Editor",
                 Documents.wasmMount(
-                    "editor", "editor", bundle, Elements.a("/edit/", "Open the static editor"))));
+                    "editor", "editor", bundle, a("/edit/", "Open the static editor"))));
 ```
 
 ```mermaid
@@ -125,10 +125,10 @@ Documents.wasmMount(
     "editor",
     bundle,
     WasmActivation.PRESS,
-    Elements.section(
+    section(
         Documents.wasmStart("Open the editor (6 MB)"),
-        Elements.div()
-            .blockSize(CssLength.px(4))
+        div()
+            .blockSize(px(4))
             .inlineSize(WasmBundle.PROGRESS)
             .bg(Tokens.ACCENT_PRIMARY)));
 ```
@@ -158,7 +158,7 @@ public final class Editor {
     return Elements.main(
         Field.of("Name", Forms.input("name", InputType.TEXT).bindValue(name, text -> name = text)),
         Button.of("Save").onClick(() -> saved = true),
-        Elements.p(saved ? "Saved " + name : "Not saved"));
+        p(saved ? "Saved " + name : "Not saved"));
   }
 }
 ```
@@ -242,11 +242,11 @@ slot and clear its override on cancellation too. If a render can replace the tar
 Wrap an element in `LiveElement` to handle any browser event with `on(EventType<E>, Consumer<E>, EventOption...)`:
 
 ```java
-LiveElement.of(Elements.div())
+LiveElement.of(div())
     .on(Events.CLICK, event -> audit(), EventOption.CAPTURE)
     .on(Events.WHEEL, event -> recordScroll(event.deltaY(), event.deltaMode()), EventOption.PASSIVE)
     .child(
-        LiveElement.of(Elements.a("/help", "Help"))
+        LiveElement.of(a("/help", "Help"))
             .on(
                 Events.CLICK,
                 event -> {
@@ -286,17 +286,17 @@ Declare native reset defaults on portable controls with [`initialValue`, `initia
 
 ```java
 var enabled =
-    Elements.input(InputType.CHECKBOX)
+    input(InputType.CHECKBOX)
         .initialChecked(true)
         .bindChecked(state.enabled, checked -> state.enabled = checked);
 
 var picks =
     LiveElement.of(
-            Elements.select()
+            select()
                 .boolAttr("multiple")
                 .initialSelectedValues("en")
                 .children(
-                    Elements.option("en", "English"), Elements.option("pt", "Portuguese")))
+                    option("en", "English"), option("pt", "Portuguese")))
         .bindSelectedValues(state.picks)
         .onSelectedValuesChange(values -> state.picks = values);
 ```
@@ -329,7 +329,7 @@ Pass elements with handlers, adapters and effects to `Card`, `Modal`, `ContentTa
 ```java
 private Content order() {
   return Card.of("Order")
-      .body(Elements.p("Status: " + status))
+      .body(p("Status: " + status))
       .actions(Button.of("Cancel").onClick(this::cancel));
 }
 ```
@@ -345,8 +345,8 @@ final class Filter {
   private String query = "";
 
   Content render() {
-    return Elements.section(
-        Elements.input(InputType.SEARCH)
+    return section(
+        input(InputType.SEARCH)
             .ariaLabel("Filter")
             .bindValue(query, text -> query = text),
         Button.of("Clear").onClick(() -> query = ""));
@@ -379,7 +379,7 @@ Use `Live.when` where the two sides differ. Only one side is built. Give both el
 ```java
 Live.when(
     () -> Documents.wasmStart("Search").id(QUERY),
-    _ -> Elements.input(InputType.SEARCH)
+    _ -> input(InputType.SEARCH)
         .id(QUERY)
         .ariaLabel("Search")
         .bindValue(query, text -> query = text))
@@ -403,12 +403,12 @@ Browser roots do not load static component ES modules. Place `CopyButton`, `Colo
 var dialog =
     LiveDialog.of(
             Modal.of("Discard changes?")
-                .body(Elements.p().text("Unsaved changes will be lost.")))
+                .body(p().text("Unsaved changes will be lost.")))
         .bindOpen(state.confirming)
         .onOpenRequest(() -> state.confirming = true)
         .onDismiss(() -> state.confirming = false);
 
-return Elements.div(dialog.triggerButton("Discard"), dialog);
+return div(dialog.triggerButton("Discard"), dialog);
 ```
 
 - A color scheme picker in a root restores the saved choice when the root mounts. To restore it before the first paint, keep a picker in the static part of the page or in the [fallback](#publish-a-browser-bundle).
@@ -420,10 +420,10 @@ return Elements.div(dialog.triggerButton("Discard"), dialog);
 Call `key(String)` on elements, components, scopes, or `Elements.fragment(...)` children whose sibling positions change:
 
 ```java
-var entries = Elements.div();
+var entries = div();
 for (var item : items) {
   entries.child(
-      Elements.fragment(
+      fragment(
               Field.of(item.label(), Forms.input(item.id(), InputType.TEXT)),
               Button.of("Choose " + item.label()).onClick(() -> choose(item)))
           .key(item.id()));
@@ -463,7 +463,7 @@ private final Effect.Resource<BrowserServices.Latest> requests =
     Effect.resource(BrowserServices::latest);
 
 Content view() {
-  return Elements.fragment(
+  return fragment(
       Button.of("Retry").onClick(() -> load(requests.get())),
       Live.effect("requests", requests));
 }
@@ -543,8 +543,8 @@ final class ReviewCard {
 
   LiveElement view(BrowserRoot root) {
     var slide = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE);
-    var offset = Translation.x(CssLength.rem(review ? 2 : 0));
-    return LiveElement.of(Elements.div().id(card).translate(offset).transition(slide))
+    var offset = Translation.x(rem(review ? 2 : 0));
+    return LiveElement.of(div().id(card).translate(offset).transition(slide))
         .on(Events.TRANSITIONEND, event -> {
           if (event.matches(Animatable.TRANSLATE)) checkMove(root);
         })
@@ -592,8 +592,8 @@ final class Discard {
 
   Content view(LiveContext context) {
     var services = context.root().services();
-    return Elements.main(
-        Elements.input(InputType.TEXT).id(draft).ariaLabel("Draft"),
+    return main(
+        input(InputType.TEXT).id(draft).ariaLabel("Draft"),
         Modal.of("Discard changes?").bindDialog(confirm),
         Button.of("Discard").onClick(() -> services.element(confirm).showModal()),
         Button.of("Select draft").onClick(() -> services.element(draft).selectAll()),
@@ -736,9 +736,9 @@ Try `/workers/` in the showcase. Choose **Keep refining**, then edit the measure
 Ordinary CSS declarations generate one content-addressed rule per distinct value. For values that change frequently across renders, wrap them in `live(...)`:
 
 ```java
-Elements.div()
-    .blockSize(CssLength.px(4))
-    .live(style -> style.inlineSize(CssLength.px(progress)));
+div()
+    .blockSize(px(4))
+    .live(style -> style.inlineSize(px(progress)));
 ```
 
 In a browser root, `live(...)` keeps one stable CSS rule and updates an element-local custom property through CSSOM, staying compatible with `style-src 'self'`. Static pages compile `live(...)` like ordinary declarations.

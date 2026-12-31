@@ -1,39 +1,10 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.a;
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.h2;
-import static dev.nthings.tessera.core.Elements.nav;
-import static dev.nthings.tessera.core.Elements.p;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.asset.Asset;
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.compiler.SiteProject;
-import dev.nthings.tessera.components.Image;
-import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.AriaCurrent;
-import dev.nthings.tessera.core.Content;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.Scope;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssColor;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.css.CssNumber;
-import dev.nthings.tessera.css.Layout;
-import dev.nthings.tessera.css.ScopeStyle;
-import dev.nthings.tessera.css.Theme;
-import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.components.TableOfContents;
-import dev.nthings.tessera.publish.SiteWriter;
-import dev.nthings.tessera.site.SiteDefinition;
-import dev.nthings.tessera.site.SiteNavigation;
-import dev.nthings.tessera.site.SiteRoute;
-import java.nio.file.Path;
-import java.util.List;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 /// Runnable two-page site example using only public library APIs.
 public final class Guide implements SiteProject {
@@ -44,11 +15,9 @@ public final class Guide implements SiteProject {
 
   public static Theme theme() {
     return Theme.defaults()
-        .with(
-            Tokens.ACCENT_PRIMARY,
-            CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)))
+        .with(Tokens.ACCENT_PRIMARY, CssColor.lightDark("#15753a", "#3fb465"))
         .with(Tokens.DENSITY, CssNumber.of(0.9))
-        .with(Tokens.RADIUS_XL, CssLength.rem(1));
+        .with(Tokens.RADIUS_XL, rem(1));
   }
 
   @Override
@@ -57,7 +26,7 @@ public final class Guide implements SiteProject {
             SiteRoute.of(
                     "/",
                     "My Tessera site",
-                    Elements.fragment(
+                    fragment(
                         Image.of("assets/logo.svg", "Site logo").dimensions(64, 64),
                         new MetricCard("builds", "Successful builds", "128"),
                         a("guide/?source=home#installation", "Read the installation guide")))
@@ -65,7 +34,7 @@ public final class Guide implements SiteProject {
             SiteRoute.of(
                 "/guide",
                 "Guide",
-                Elements.fragment(
+                fragment(
                     TableOfContents.of("On this page"),
                     Section.of("installation", "Installation")
                         .child(p("Build with JDK 25 and Maven.")),

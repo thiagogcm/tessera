@@ -2,21 +2,20 @@
 
 Build portable UI from typed element factories, reusable components, and styled scopes. Everything in this guide belongs to `dev.nthings.tessera.core`, `dev.nthings.tessera.components`, and `dev.nthings.tessera.css` and renders identically in static pages and [browser roots](browser-rendering.md).
 
-For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
+The snippets assume the [short imports](getting-started.md#import-the-api). For static document assembly such as raw HTML, deferred content, outlines, and footnotes, see [Documents](documents.md). For multi-axis data tables, see [Tables](tables.md). Run `tessera api <query>` to look up public types, methods, and component parts.
 
 ## Compose elements
 
 `Elements` provides typed factories such as `div(...)`, `h1(...)`, `p(...)`, `blockquote(...)`, `a(href, text)`, and `input(InputType)`. Zero-arg factories return mutable `TagElement` builders for chaining attributes and styles; container and text overloads build common markup concisely, and text is always HTML-escaped.
 
 ```java
-var content =
-    Elements.main(Elements.h1("Build status"), Elements.p("All checks passed."));
+var content = main(h1("Build status"), p("All checks passed."));
 ```
 
-Use `Elements.fragment(...)` to group siblings without emitting a wrapper tag:
+Use `fragment(...)` to group siblings without emitting a wrapper tag:
 
 ```java
-Elements.ul(Elements.fragment(Elements.li("One"), Elements.li("Two")));
+ul(fragment(li("One"), li("Two")));
 ```
 
 Special tags and namespaces follow strict validation rules:
@@ -64,7 +63,7 @@ A contract decides which context a component receives and where the component ca
 A `Component` can be a concise lambda:
 
 ```java
-Component notice = context -> Elements.p().text("Build completed");
+Component notice = context -> p().text("Build completed");
 ```
 
 A `Scope` can be a Java record. This example also appears in [Guide.java](../examples/static/example/Guide.java):
@@ -88,7 +87,7 @@ public record MetricCard(String id, String title, String value) implements Scope
 
   @Override
   public TagElement expand(ViewContext context) {
-    return Elements.div().children(Elements.h2().text(title), Elements.p().text(value));
+    return div().children(h2().text(title), p().text(value));
   }
 }
 ```
@@ -151,20 +150,20 @@ Call `scopeStyles` on a scoped built-in to adjust one instance. Use a `Component
 ```java
 ComponentStyle.Block<ContentTabs> compact = scope ->
     scope.root(s -> s.border(Border.none()))
-        .part(ContentTabs.TAB_LIST, s -> s.p(CssLength.px(4)))
-        .part(ContentTabs.TAB, s -> s.gap(CssLength.px(6)))
+        .part(ContentTabs.TAB_LIST, s -> s.p(px(4)))
+        .part(ContentTabs.TAB, s -> s.gap(px(6)))
         .part(ContentTabs.SELECTED_TAB, s -> s.fontWeight(700))
-        .part(ContentTabs.PANEL, s -> s.p(CssLength.zero()));
+        .part(ContentTabs.PANEL, s -> s.p(zero()));
 
 var command = CodeBlock.of("tool init").plain()
     .scopeStyles(scope -> scope
-        .root(s -> s.my(CssLength.zero()))
-        .part(CodeBlock.LINE, s -> s.px(CssLength.px(12))));
+        .root(s -> s.my(zero()))
+        .part(CodeBlock.LINE, s -> s.px(px(12))));
 
 var tools = ContentTabs.of("Tools")
     .scopeStyles(compact)
     .tab("init", "Initialize", Icon.stroked(16, Icon.path("M5 12h14M12 5v14")), command)
-    .tab("help", "Help", Elements.p("Choose a project directory."));
+    .tab("help", "Help", p("Choose a project directory."));
 ```
 
 Each callback runs after the built-in rules, in registration order. Matching selectors extend the same rule and later declarations replace earlier values for the same property. The usual cascade still applies to different selectors. Element utilities have priority over scoped rules. Scopes stop at nested components, so the code block above controls its own line padding. Identical finished scopes share one CSS block.
@@ -212,8 +211,8 @@ var tabs = StyleRecipe.component(ContentTabs.class, Treatment.LINE, Size.MD,
 
 var mailbox = ContentTabs.of("Mailbox")
     .scopeStyles(tabs.resolve(Treatment.PILL, Size.SM))
-    .tab("sent", "Sent", Elements.p("Sent messages"))
-    .tab("trash", "Trash", Elements.p("Deleted messages"));
+    .tab("sent", "Sent", p("Sent messages"))
+    .tab("trash", "Trash", p("Deleted messages"));
 ```
 
 The base runs first, followed by the selected variant, size and exact combination. An omitted rule adds nothing. Repeated registrations for the same choice compose in call order. Normal cascade and selector specificity still apply. Each registration returns a new recipe. Keep the returned value when extending a shared one.
@@ -261,7 +260,7 @@ public final class Status extends ScopedComponent<Status> {
   @Override public Status self() { return this; }
 
   @Override protected TagElement buildHost(ViewContext context) {
-    return Elements.div(Elements.span("Ready"));
+    return div(span("Ready"));
   }
 
   @Override protected void defaultStyles(ComponentStyle<Status> styles) {
@@ -317,9 +316,9 @@ ComponentStyle.Block<ContentTabs> row = s -> s
 var inbox = ContentTabs.of("Mailbox")
     .unstyled()
     .scopeStyles(row.andThen(compact))
-    .tabLabel(tab -> Elements.span(tab.label()).attr("data-mailbox", tab.key()))
-    .tab("sent", "Sent", Elements.p("Sent messages"))
-    .disabledTab("trash", "Trash", Elements.p("Deleted messages"));
+    .tabLabel(tab -> span(tab.label()).attr("data-mailbox", tab.key()))
+    .tab("sent", "Sent", p("Sent messages"))
+    .disabledTab("trash", "Trash", p("Deleted messages"));
 ```
 
 A `Slot<T>` returns fresh portable content on each render. You can also use slots with the default theme. The component keeps the enclosing control, its references and its behavior. Keep interactive elements outside a button or link; the compiler reports [`nested-interactive`](diagnostics.md#accessibility-rules) otherwise. Include the original label in the visible wording when the host uses it as its accessible name.
@@ -360,10 +359,10 @@ The compiler reports conflicting policies on a page. The built-in script synchro
 ```java
 var palette = SearchPalette.of()
     .triggerLabel("Find articles")
-    .triggerContent(label -> Elements.span(label))
-    .resultContent(result -> Elements.span(result.item().title()))
-    .emptyContent(message -> Elements.span("No matching articles"))
-    .footerContent(Elements.span("Use the arrow keys to navigate"))
+    .triggerContent(label -> span(label))
+    .resultContent(result -> span(result.item().title()))
+    .emptyContent(message -> span("No matching articles"))
+    .footerContent(span("Use the arrow keys to navigate"))
     .item("Guides", SearchPalette.Item.of("/coffee/", "Coffee").withDescription("Espresso"));
 ```
 
@@ -398,10 +397,10 @@ var updates = Forms.switchInput("updates").initialChecked(true);
 var region =
     Select.of("region").initialValue("br").option("br", "Brazil").option("ca", "Canada");
 var languages =
-    Elements.select()
+    select()
         .boolAttr("multiple")
         .initialSelectedValues("en", "pt")
-        .children(Elements.option("en", "English"), Elements.option("pt", "Portuguese"));
+        .children(option("en", "English"), option("pt", "Portuguese"));
 ```
 
 Select defaults match option `value` attributes, or collapsed option text when no `value` attribute is present:
@@ -421,7 +420,7 @@ var confirm = Modal.of("Confirm");
 var open = Button.of("Review").command(confirm.dialogRef(), BuiltinCommand.SHOW_MODAL);
 var save = Button.of("Save").submit().variant(Variant.OUTLINE);
 var close =
-    Button.icon("Close", Elements.span().text("x"))
+    Button.icon("Close", span().text("x"))
         .command(confirm.dialogRef(), BuiltinCommand.CLOSE);
 ```
 
@@ -450,9 +449,9 @@ Create an `ElementRef`, bind it to a target element with `id(ref)`, and pass the
 
 ```java
 var target = ElementRef.scoped("help");
-var trigger = Elements.button().command(target, BuiltinCommand.SHOW_MODAL).text("Help");
-var dialog = Elements.dialog().id(target).ariaLabel("Help").text("Contact support");
-var body = Elements.main().children(trigger, dialog);
+var trigger = button().command(target, BuiltinCommand.SHOW_MODAL).text("Help");
+var dialog = dialog().id(target).ariaLabel("Help").text("Contact support");
+var body = main().children(trigger, dialog);
 ```
 
 | Factory | Resulting DOM ID |
@@ -471,13 +470,13 @@ Use `id(ElementRef)` on elements and scope-free components such as `Button`. Sco
 Assign stable keys with `key(String)` to list items that can be inserted, removed, or reordered when they bind IDs, hold references, or preserve browser DOM state:
 
 ```java
-var list = Elements.ul().id(ElementRef.scoped("posts"));
+var list = ul().id(ElementRef.scoped("posts"));
 for (var post : posts) {
   var title = ElementRef.scoped("title");
   list.child(
-      Elements.li()
+      li()
           .ariaLabelledBy(title)
-          .children(Elements.h2().id(title).text(post.title()), Elements.a(post.url()).text("Read"))
+          .children(h2().id(title).text(post.title()), a(post.url()).text("Read"))
           .key(post.slug()));
 }
 ```
@@ -494,7 +493,7 @@ Keying rules apply consistently in static and live output:
 Use `role(Role)` and typed `aria*` methods to express semantics. Generic `attr`, `boolAttr`, and `removeAttr` reject `id`, `role`, and `aria-*` so all accessibility attributes stay checked.
 
 ```java
-Elements.a("/guide/").ariaCurrent(AriaCurrent.PAGE).text("Guide");
+a("/guide/").ariaCurrent(AriaCurrent.PAGE).text("Guide");
 ```
 
 Give repeated landmarks distinct names with methods like `Breadcrumbs.label(...)` and `DocPager.label(...)`, and align `Card.headingLevel(...)` with the surrounding document outline. See [Diagnostics](diagnostics.md#accessibility-rules) for checked rules and [Browser verification](development.md#browser-verification) for runtime accessibility audits.

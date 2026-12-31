@@ -9,9 +9,9 @@ Compile routes and static assets together into a validated, publishable site. Th
 ```java
 var site =
     SiteDefinition.of(
-            SiteRoute.of("/", "Home", Elements.main(Elements.h1("Home")))
+            SiteRoute.of("/", "Home", main(h1("Home")))
                 .withDocumentTitle("Tessera, a static site compiler"),
-            SiteRoute.of("/guide", "Installation guide", Elements.main(Elements.h1("Guide")))
+            SiteRoute.of("/guide", "Installation guide", main(h1("Guide")))
                 .withDescription("How to set up Tessera")
                 .withLabel("Install")
                 .withGroup("Guides"))
@@ -43,7 +43,7 @@ static Content layout(SiteRoute page, List<SiteRoute> pages) {
         a(other.path(), other.navigation().label())
             .onlyIf(other == page, link -> link.ariaCurrent(AriaCurrent.PAGE)));
   }
-  return Elements.fragment(menu, page.document().body());
+  return fragment(menu, page.document().body());
 }
 
 SiteDefinition.of(routes).withLayout(Docs::layout);
@@ -106,8 +106,8 @@ A GitHub Pages project site shares the origin of its owner and lives under a pat
 ```java
 var site =
     SiteDefinition.of(
-            SiteRoute.of("/", "Home", Elements.main(Elements.a("/guide/", "Guide"))),
-            SiteRoute.of("/guide", "Guide", Elements.main(Elements.h1("Guide"))))
+            SiteRoute.of("/", "Home", main(a("/guide/", "Guide"))),
+            SiteRoute.of("/guide", "Guide", main(h1("Guide"))))
         .withBaseUrl(URI.create("https://user.github.io/project"));
 ```
 
@@ -192,9 +192,9 @@ var page =
         .withTheme(Theme.defaults().with(texture, CssImage.url(paper.dataUrl())))
         .withDocumentStyles(document -> document.stylesheet(
             "@font-face { font-family: Inter; src: url(" + inter.dataUrl() + ") }"))
-        .compile(PageDocument.of("Report", Elements.main(
-            Elements.header(Elements.h1("Report")).backgroundImage(texture),
-            Elements.footer(Elements.p("End")).backgroundImage(texture))));
+        .compile(PageDocument.of("Report", main(
+            header(h1("Report")).backgroundImage(texture),
+            footer(p("End")).backgroundImage(texture))));
 ```
 
 - A data URL takes about a third more bytes than its file, and each place that writes it holds a copy. Store an image that several styles use in a `DesignToken.Image`, as above. The page then holds it once, in a custom property.
@@ -278,7 +278,7 @@ Style an `Image` directly or pass a shared block to `styles(...)`. Use `element(
 Image.of("/assets/divider.svg", "")
     .dimensions(640, 8)
     .element(img -> img.ariaHidden(true))
-    .inlineSize(CssLength.pct(100));
+    .inlineSize(pct(100));
 ```
 
 The compiler requires non-empty `alt` text and explicit dimensions or an aspect ratio. When an image comes from an external or user-supplied source whose intrinsic dimensions are unknown at authoring time, opt out of `image-dimensions` explicitly with `.unknownDimensions()` on `Image` or `Elements.img(...)` rather than guessing a fixed ratio. Decorative images must use empty `alt` text paired with `role(Role.PRESENTATION)` or `ariaHidden(true)`.
@@ -367,7 +367,7 @@ switches to a landscape at 640 CSS pixels, and offers two resolutions of a panor
 ```java
 var detail = Image.of("/assets/detail.jpg", "Fishing boats in the harbor")
     .dimensions(480, 480)
-    .inlineSize(CssLength.pct(100));
+    .inlineSize(pct(100));
 var panorama = ImageSources.widths("100vw",
     new ImageSources.Width("/assets/harbor.jpg", 1280),
     new ImageSources.Width("/assets/harbor-large.jpg", 2560));
@@ -405,10 +405,10 @@ The same point drives both crops.
 ```java
 var frame = Container.named("headland", Container.Type.INLINE_SIZE);
 var lantern = new ImageFocus(1080, 600, 720, 210);
-Elements.div().container(frame).child(
+div().container(frame).child(
     Image.of("/assets/coast.svg", "Lighthouse at dusk")
         .styles(lantern.crop(1, 1))
-        .on(frame.atLeast(CssLength.px(480)), lantern.crop(3, 1)));
+        .on(frame.atLeast(px(480)), lantern.crop(3, 1)));
 ```
 
 Run `tessera examples check crop` for the [complete example](../examples/static/example/Crop.java).
@@ -558,7 +558,7 @@ var search =
                 .withDescription("Upload the generated site")
                 .withBadge("New"));
 
-Elements.main(search.triggerButton(), Documents.deferred(search, 10));
+main(search.triggerButton(), Documents.deferred(search, 10));
 ```
 
 For a narrow bar, use `triggerIcon()`. The trigger label names the icon. It advertises the same shortcuts as `triggerButton()` and leaves out the visible key hint.
@@ -639,7 +639,7 @@ A directive you leave out falls back to `default-src`. The compiler checks only 
 Add a not-found route to replace the host's generic error page:
 
 ```java
-SiteRoute.notFound("Not found", Elements.main(h1("Page not found"), a("/", "Home")));
+SiteRoute.notFound("Not found", main(h1("Page not found"), a("/", "Home")));
 ```
 
 It is an ordinary route at `/404.html`, hidden from navigation and search, which Cloudflare Pages, Netlify and GitHub Pages serve with status 404 for a URL that matches nothing. It gets no canonical link or `og:url` unless its document sets a canonical URL, so it stays out of `sitemap.xml`. Because the host serves it at any depth, a relative link on it reports `not-found-relative-link`; start links with `/`. An asset at `/_headers` reports `file-path-collision`.

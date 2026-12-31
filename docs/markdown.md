@@ -30,6 +30,20 @@ var route =
 
 For an imported collection, use `Markdown.of().withOrigin(archive)` to associate a host-defined source with the parsed elements. The compiler can then [warn on skipped heading levels in that collection](diagnostics.md#warn-on-imported-content) while requiring a complete outline elsewhere.
 
+## Write Markdown inside Java
+
+Use `md` for a few sentences with emphasis, code or links:
+
+```java
+import static dev.nthings.tessera.markdown.Markdown.md;
+
+var intro = section(
+    h2("Predictable"),
+    md("Redux helps you write applications that **behave consistently** and are *easy to test*."));
+```
+
+`md` returns the same blocks as a page body, so a sentence becomes a `<p>`. Place it in a parent such as `section`, `div` or `li`, not in `p`. A diagnostic names the text by its first words, as in `md("Redux helps you write applications that ...")`.
+
 ## Read front matter
 
 Front matter is YAML between `---` lines at the top of the file.
@@ -86,7 +100,7 @@ The compiler does not read the ids in raw HTML, so a link such as `[Jump](#here)
 ```java
 var markdown =
     Markdown.of()
-        .withFence("mermaid", fence -> Elements.custom("mermaid-diagram").text(fence.code()));
+        .withFence("mermaid", fence -> custom("mermaid-diagram").text(fence.code()));
 ```
 
 Languages match case-insensitively on the first word of the info string. Register the element's script with a document component as described in [Documents](documents.md#contribute-a-page-script).

@@ -1,15 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.Border;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.document.components.TableOfContents;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Outline {
   public static void main(String[] args) {
@@ -21,7 +15,7 @@ public class Outline {
                     .scopeStyles(s ->
                         s.part(TableOfContents.DISCLOSURE, box -> box.border(Border.none()))
                             .part(
-                                TableOfContents.SUMMARY, label -> label.fontSize(CssLength.px(15)))
+                                TableOfContents.SUMMARY, label -> label.fontSize(px(15)))
                             .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
                             .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1))))
             .child(Section.of("install", "Install").child(p("Install the library.")))

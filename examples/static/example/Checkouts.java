@@ -1,19 +1,11 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.visualization.Bands;
-import dev.nthings.tessera.visualization.CrossFilter;
-import dev.nthings.tessera.visualization.Distribution;
-import dev.nthings.tessera.visualization.TimeHeatmap;
-import dev.nthings.tessera.visualization.TimeSeries;
+import static dev.nthings.tessera.core.Elements.*;
+
 import dev.nthings.tessera.visualization.TimeSeries.Sample;
-import dev.nthings.tessera.visualization.TimeWindow;
-import java.util.List;
 
 public class Checkouts {
   record Checkout(String id, String service, String result, long millis) {}

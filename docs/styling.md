@@ -13,7 +13,7 @@ var theme =
     Theme.defaults()
         .with(Tokens.FONT_BODY, FontStack.of(FontStack.named("Georgia"), FontStack.Generic.SERIF))
         .with(Tokens.DENSITY, CssNumber.of(0.8))
-        .with(Tokens.RADIUS_XL, CssLength.rem(1))
+        .with(Tokens.RADIUS_XL, rem(1))
         .with(Tokens.CONTROL_FG, Tokens.ACCENT_TEXT);
 
 var site = Compiler.forSite().withTheme(theme).compile(siteDefinition);
@@ -31,10 +31,10 @@ Token names accept `[A-Za-z0-9_-]` and cannot start with `-`. Invalid names thro
 ```java
 var theme =
     Theme.defaults()
-        .with(
-            Tokens.ACCENT_PRIMARY,
-            CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)));
+        .with(Tokens.ACCENT_PRIMARY, CssColor.lightDark("#15753a", "#3fb465"));
 ```
+
+`lightDark` takes two hex strings, as above, or two `CssColor` values such as `CssColor.oklch(50, 0.16, 150)`.
 
 | Family | Tokens | Default values or behavior |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ container whose descendants should inherit the values:
 
 ```java
 var compact = siteTheme.with(Tokens.DENSITY, CssNumber.of(0.75));
-Elements.section().theme(compact).child(Button.of("Run"));
+section().theme(compact).child(Button.of("Run"));
 scope.root(s -> s.theme(compact));
 ```
 
@@ -96,7 +96,7 @@ var site =
         .withDocumentStyles(
             document ->
                 document
-                    .root(s -> s.scrollPaddingBlockStart(CssLength.rem(5)))
+                    .root(s -> s.scrollPaddingBlockStart(rem(5)))
                     .select("::selection", s -> s.bg(Tokens.ACCENT_PRIMARY)));
 ```
 
@@ -120,7 +120,7 @@ Inside `scopeStyles`, use `onlyIf` and `ifPresent` to keep the component's part 
 `TagElement`, `Badge`, `Button`, `CopyButton`, `Heading`, `Image` and `Declarations` implement `Styled`. Write a declaration directly or reuse a `StyleBlock` with `styles(block)`. For a widget with multiple parts, use `scopeStyles` and choose a typed part.
 
 ```java
-StyleBlock corners = s -> s.rounded(CssLength.px(8));
+StyleBlock corners = s -> s.rounded(px(8));
 var save = Button.of("Save").styles(corners);
 var photo = Image.of("/coast.svg", "Lighthouse").dimensions(1080, 600).styles(corners);
 var tabs = ContentTabs.of("Format").scopeStyles(s -> s.part(ContentTabs.SELECTED_TAB, corners));
@@ -129,13 +129,13 @@ var tabs = ContentTabs.of("Format").scopeStyles(s -> s.part(ContentTabs.SELECTED
 See the complete [image crop](../examples/static/example/Crop.java) and [tabs](../examples/static/example/Tabs.java) examples.
 
 ```java
-Elements.div()
+div()
     .p(Tokens.SPACE_4)
     .bg(Tokens.SURFACE_CARD)
     .border(Border.hairline(Tokens.BORDER_SUBTLE))
     .rounded(Tokens.RADIUS_XL)
-    .gridColumns(TrackList.autoFit(CssLength.rem(16)))
-    .inlineSize(CssLength.pct(100).minus(CssLength.rem(2)));
+    .gridColumns(TrackList.autoFit(rem(16)))
+    .inlineSize(pct(100).minus(rem(2)));
 ```
 
 | Need | Values and operations |
@@ -166,8 +166,8 @@ decreases to 1.25rem.
 
 ```java
 var range = FluidRange.container(rem(20), rem(30), rem(50));
-Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE))
-    .child(Elements.h2("Coastal light")
+div().container(Container.unnamed(Container.Type.INLINE_SIZE))
+    .child(h2("Coastal light")
         .fontSize(range.scale(rem(1.25), rem(2), rem(2.5)))
         .px(range.scale(rem(0.75), rem(1.5), rem(1))));
 ```
@@ -194,14 +194,14 @@ but the smaller heading uses a fixed size:
 ```java
 var display = Typography.of(Tokens.FONT_BODY)
     .weight(680).stretch(114)
-    .size(CssLength.fluid(CssLength.rem(2), CssLength.cqi(7.5), CssLength.rem(6)))
-    .lineHeight(1.05).tracking(CssLength.em(-0.025))
+    .size(fluid(rem(2), cqi(7.5), rem(6)))
+    .lineHeight(1.05).tracking(em(-0.025))
     .wrap(TextWrap.BALANCE)
     .axes(new OpenType.Axis("GRAD", -15))
     .opticalSizing(OpticalSizing.AUTO);
-var headline = display.size(CssLength.rem(2)).lineHeight(1.15);
+var headline = display.size(rem(2)).lineHeight(1.15);
 
-Elements.h1("Overview").typography(display);
+h1("Overview").typography(display);
 scope.select(":scope h2", headline);
 ```
 
@@ -214,12 +214,12 @@ and `lineHeight(CssLength.pct(150))` pass their computed length to the child.
 
 ```java
 var copy = Typography.empty()
-    .lineHeight(CssLength.px(24))
-    .textIndent(CssLength.em(1.25))
-    .wordSpacing(CssLength.em(-0.03));
-Elements.p("A paragraph with a first-line indent").typography(copy);
-Elements.p("縦書き").writingMode(WritingMode.VERTICAL_RL).inlineSize(CssLength.rem(12));
-Elements.table().inlineSize(CssLength.pct(100)).tableLayout(TableLayout.FIXED);
+    .lineHeight(px(24))
+    .textIndent(em(1.25))
+    .wordSpacing(em(-0.03));
+p("A paragraph with a first-line indent").typography(copy);
+p("縦書き").writingMode(WritingMode.VERTICAL_RL).inlineSize(rem(12));
+table().inlineSize(pct(100)).tableLayout(TableLayout.FIXED);
 ```
 
 Negative indents and word spacing are valid. Word spacing takes a length.
@@ -233,8 +233,8 @@ for horizontal text.
 backgrounds. For an accent underline, request that color explicitly.
 
 ```java
-Elements.a("/guide/", "Guide").underline();
-Elements.a("/releases/", "Releases").underline(UnderlineStyle.SOLID, Tokens.ACCENT_PRIMARY);
+a("/guide/", "Guide").underline();
+a("/releases/", "Releases").underline(UnderlineStyle.SOLID, Tokens.ACCENT_PRIMARY);
 ```
 
 ### Set variable font axes and OpenType features
@@ -243,7 +243,7 @@ Use `fontWeight` and `fontStretch` to select a face by weight and width. For a f
 grade axis and stylistic alternates, you can also write:
 
 ```java
-Elements.div()
+div()
     .opticalSizing(OpticalSizing.AUTO)
     .fontAxes(new OpenType.Axis("GRAD", -12.5))
     .fontFeatures(new OpenType.Feature("liga", 0), new OpenType.Feature("ss01", 1));
@@ -258,7 +258,7 @@ surrounding text. To animate axes, transition `Animatable.FONT_VARIATION_SETTING
 same tags in both states:
 
 ```java
-Elements.a("/guide/", "Guide")
+a("/guide/", "Guide")
     .fontAxes(new OpenType.Axis("GRAD", 0))
     .transition(
         Transition.of(
@@ -296,15 +296,15 @@ border. The surface above it stops at the padding box.
 
 ```java
 var rim = CssImage.linearGradient(120,
-    new CssImage.Stop(CssColor.srgb(0x645bff), CssLength.pct(0)),
-    new CssImage.Stop(CssColor.srgb(0x2ad9c2), CssLength.pct(100)));
+    new CssImage.Stop(CssColor.srgb(0x645bff), pct(0)),
+    new CssImage.Stop(CssColor.srgb(0x2ad9c2), pct(100)));
 var surface = ImageLayer.of(CssImage.solid(Tokens.SURFACE_CARD));
-div().rounded(CssLength.rem(1))
-    .border(Border.solid(CssLength.px(2), CssColor.transparent()))
+div().rounded(rem(1))
+    .border(Border.solid(px(2), CssColor.transparent()))
     .background(Background.over(Tokens.SURFACE_CARD,
         surface.box(ImageLayer.Box.PADDING_BOX),
         ImageLayer.of(rim).box(ImageLayer.Box.BORDER_BOX)))
-    .shadow(Shadow.ring(CssLength.px(1), Tokens.BORDER_SUBTLE));
+    .shadow(Shadow.ring(px(1), Tokens.BORDER_SUBTLE));
 ```
 
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
@@ -322,8 +322,8 @@ interactive controls outside. Use `maskComposite` after `mask` to combine layers
 
 ```java
 var fade = CssImage.linearGradient(180,
-    new CssImage.Stop(CssColor.white(), CssLength.pct(55)),
-    new CssImage.Stop(CssColor.transparent(), CssLength.pct(100)));
+    new CssImage.Stop(CssColor.white(), pct(55)),
+    new CssImage.Stop(CssColor.transparent(), pct(100)));
 div().mask(ImageLayer.of(fade)).on(Media.FORCED_COLORS, s -> s.noMask());
 ```
 
@@ -351,7 +351,7 @@ decorations on the image itself.
 
 ```java
 var solid = ImageLayer.of(CssImage.solid(CssColor.white()));
-link.styles(Layout.overlay(s -> s.p(CssLength.px(3)).backgroundImage(rim)
+link.styles(Layout.overlay(s -> s.p(px(3)).backgroundImage(rim)
     .mask(solid.box(ImageLayer.Box.CONTENT_BOX), solid)
     .maskComposite(MaskComposite.EXCLUDE)));
 ```
@@ -363,12 +363,12 @@ the last two columns even if you change their sizes or insert a new column betwe
 
 ```java
 var columns = NamedTracks.of("project", GridTrack.flexible())
-    .then("build", CssLength.rem(6))
-    .then("test", CssLength.rem(6));
-Elements.div().grid().gridColumns(columns).gap(Tokens.SPACE_2)
+    .then("build", rem(6))
+    .then("test", rem(6));
+div().grid().gridColumns(columns).gap(Tokens.SPACE_2)
     .children(
-        Elements.div().text("Release").gridColumn(columns.track("project")),
-        Elements.div().text("All checks passed").gridColumn(columns.span("build", "test")));
+        div().text("Release").gridColumn(columns.track("project")),
+        div().text("All checks passed").gridColumn(columns.span("build", "test")));
 ```
 
 Each entry emits two CSS line names. Adjacent entries share a line, for example
@@ -393,9 +393,9 @@ var frame = Container.named("edition", Container.Type.INLINE_SIZE);
 var wide = GridAreas.of("cover story", "cover credits");
 var narrow = wide.reflow("cover", "story", "credits");
 
-Elements.div().container(frame).child(
-    Elements.div().grid().gridAreas(wide).gap(Tokens.SPACE_2)
-        .on(frame.below(CssLength.rem(30)), s -> s.gridAreas(narrow))
+div().container(frame).child(
+    div().grid().gridAreas(wide).gap(Tokens.SPACE_2)
+        .on(frame.below(rem(30)), s -> s.gridAreas(narrow))
         .children(
             cover.styles(wide.area("cover")),
             story.styles(wide.area("story")),
@@ -423,19 +423,19 @@ measure the same ancestor.
 enum Edition { COMPACT, SPLIT, FULL }
 var frame = Container.named("report", Container.Type.INLINE_SIZE);
 var sizes = Breakpoints.of(frame, Edition.COMPACT)
-    .at(CssLength.px(360), Edition.SPLIT)
-    .at(CssLength.px(580), Edition.FULL);
+    .at(px(360), Edition.SPLIT)
+    .at(px(580), Edition.FULL);
 var layout = ResponsiveGrid.of(sizes, mode -> switch (mode) {
   case COMPACT -> GridTemplate.of("story", "notes").omit("more");
   case SPLIT -> GridTemplate.of("story notes")
-      .columns(GridTrack.flexible(), CssLength.px(128)).omit("more");
+      .columns(GridTrack.flexible(), px(128)).omit("more");
   case FULL -> GridTemplate.of("story more", "notes more")
-      .columns(GridTrack.flexible(), CssLength.px(168))
-      .rows(CssLength.px(96), CssLength.auto());
+      .columns(GridTrack.flexible(), px(168))
+      .rows(px(96), auto());
 });
 
-Elements.div().container(frame).child(
-    Elements.div().styles(layout).gap(Tokens.SPACE_2).children(
+div().container(frame).child(
+    div().styles(layout).gap(Tokens.SPACE_2).children(
         story.styles(layout.area("story")),
         notes.styles(layout.area("notes")),
         more.flex().styles(layout.area("more"))));
@@ -471,7 +471,7 @@ Reuse declaration sets with `StyleBlock` across elements, conditional callbacks,
 ```java
 StyleBlock card = s -> s.p(Tokens.SPACE_4).rounded(Tokens.RADIUS_XL).bg(Tokens.SURFACE_CARD);
 
-Elements.div().styles(card).on(State.HOVER, s -> s.bg(Tokens.SURFACE_SUBTLE));
+div().styles(card).on(State.HOVER, s -> s.bg(Tokens.SURFACE_SUBTLE));
 scope.select(":scope > article", card);
 ```
 
@@ -480,11 +480,11 @@ A `StyleBlock` also names a flex layout to reuse, and later calls on the element
 ```java
 StyleBlock row = s -> s.flex().flexWrap().itemsCenter().gap(Tokens.SPACE_4);
 
-Elements.nav()
+nav()
     .styles(row)
     .gap(Tokens.SPACE_2)
     .ariaLabel("Site navigation")
-    .children(Elements.a("/").text("Home"), Elements.a("/guide/").text("Guide"));
+    .children(a("/").text("Home"), a("/guide/").text("Guide"));
 ```
 
 For a scrolling panel inside a fixed-height column, give the column a block size and configure the inner panel with `flexGrow(1)`, `flexShrink(1)`, `minBlockSize(CssLength.zero())`, and `overflowY(Overflow.AUTO)`.
@@ -499,14 +499,14 @@ in scoped rules.
 
 ```java
 var gap = Tokens.SPACE_3;
-var frame = Layout.sidebar(CssLength.rem(12), CssLength.rem(24), gap);
-var steps = Layout.switcher(CssLength.rem(32), gap);
+var frame = Layout.sidebar(rem(12), rem(24), gap);
+var steps = Layout.switcher(rem(32), gap);
 
-Elements.div().styles(Layout.center(CssLength.rem(60))).styles(Layout.stack(gap))
+div().styles(Layout.center(rem(60))).styles(Layout.stack(gap))
     .children(
-        Elements.div().styles(frame).children(
+        div().styles(frame).children(
             outline.styles(frame.side()), article.styles(frame.content())),
-        Elements.div().styles(steps).children(
+        div().styles(steps).children(
             draft.styles(steps.item()), review.styles(steps.item()), publish.styles(steps.item())));
 ```
 
@@ -532,14 +532,14 @@ space the article receives from its parent.
 ```java
 var gutter = FluidRange.container(rem(20), rem(60)).scale(rem(1), rem(2));
 var page = Layout.frame(ch(64), rem(72), gutter);
-Elements.div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
-    Elements.article().styles(page).rowGap(rem(2)).children(
+div().container(Container.unnamed(Container.Type.INLINE_SIZE)).child(
+    article().styles(page).rowGap(rem(2)).children(
         intro.styles(page.content()),
         map.styles(page.wide()),
         panorama.styles(page.span(ContentFrame.Edge.CONTENT, ContentFrame.Edge.FULL))
             .inlineSize(pct(100)),
         divider.styles(page.full()),
-        Elements.section().styles(page.band()).bg(Tokens.SURFACE_SUBTLE).py(rem(2))
+        section().styles(page.band()).bg(Tokens.SURFACE_SUBTLE).py(rem(2))
             .child(quote.styles(page.content()))));
 ```
 
@@ -629,9 +629,9 @@ Mark an element with a `Group` to style its descendants by its state. A group st
 
 ```java
 var row = Group.named("row");
-Elements.li()
+li()
     .group(row)
-    .child(Elements.button()
+    .child(button()
         .opacity(0)
         .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN), s -> s.opacity(1))
         .text("Rename"));
@@ -651,9 +651,9 @@ Declare a container once and query it through its handle:
 
 ```java
 var cards = Container.named("cards", Container.Type.INLINE_SIZE);
-Elements.div()
+div()
     .container(cards)
-    .child(Elements.article().on(cards.atLeast(CssLength.rem(30)), s -> s.flexRow()));
+    .child(article().on(cards.atLeast(rem(30)), s -> s.flexRow()));
 ```
 
 Size queries support `atLeast(length)`, `below(length)` and `between(minimum, limit)` (inclusive minimum, exclusive limit). A `SCROLL_STATE` container supports `stuck(edge)` and `snapped(axis)`. An unnamed handle targets the nearest ancestor container of the matching type; `containerNone()` clears a container declaration.
@@ -666,11 +666,11 @@ Give each layout a name when several parts change together. Declare the containe
 enum View { STACKED, SIDE, FULL }
 var frame = Container.named("guide", Container.Type.INLINE_SIZE);
 var sizes = Breakpoints.of(frame, View.STACKED)
-    .at(CssLength.rem(36), View.SIDE)
-    .at(CssLength.rem(60), View.FULL);
+    .at(rem(36), View.SIDE)
+    .at(rem(60), View.FULL);
 
-Elements.div().container(frame).child(
-    Elements.div().grid()
+div().container(frame).child(
+    div().grid()
         .responsive(sizes, (mode, s) -> s.gridColumns(TrackList.equal(switch (mode) {
           case STACKED -> 1;
           case SIDE -> 2;
@@ -687,7 +687,7 @@ The same `responsive` callback is available on scopes and typed component styles
 Callout.of(Callout.Kind.NOTE, "Details")
     .scopeStyles(scope -> scope.responsive(sizes, (mode, view) ->
         view.part(Callout.ICON, s ->
-            s.inlineSize(mode == View.FULL ? CssLength.px(28) : CssLength.px(20)))));
+            s.inlineSize(mode == View.FULL ? px(28) : px(20)))));
 ```
 
 When the modes already select reusable blocks, pass the selector directly. A recipe can use
@@ -696,11 +696,11 @@ your own enum or the built-in `Size`. The same form works for a component recipe
 inside document styles.
 
 ```java
-var widths = Breakpoints.of(frame, Size.SM).at(CssLength.rem(36), Size.LG);
+var widths = Breakpoints.of(frame, Size.SM).at(rem(36), Size.LG);
 var labels = StyleRecipe.element(Variant.SOLID, Size.SM, s -> s.fontWeight(600))
-    .size(Size.SM, s -> s.fontSize(CssLength.rem(0.75)))
-    .size(Size.LG, s -> s.fontSize(CssLength.rem(1.25)));
-Elements.div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
+    .size(Size.SM, s -> s.fontSize(rem(0.75)))
+    .size(Size.LG, s -> s.fontSize(rem(1.25)));
+div().container(frame).child(Badge.of("Published").responsive(widths, labels::forSize));
 ```
 
 Run `tessera examples check responsive` to compile and render the [full example](../examples/static/example/Responsive.java).
@@ -747,7 +747,7 @@ var ink = Transition.of(CssDuration.ms(120), Easing.ease(), Animatable.COLOR);
 var shift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE).delay(CssDuration.ms(40));
 label.transition(ink, shift)
     .on(row.anyOf(State.HOVER, State.FOCUS_WITHIN),
-        s -> s.textColor(Tokens.ACCENT_TEXT).translate(Translation.x(CssLength.rem(0.375))));
+        s -> s.textColor(Tokens.ACCENT_TEXT).translate(Translation.x(rem(0.375))));
 ```
 
 Here the label changes color immediately and starts moving 40 ms later. With reduced motion the position changes at once and the color still fades. Use each property once per call. Separate calls can supply a fallback for the same property under a different motion preference.
@@ -772,10 +772,10 @@ A `Spring` describes motion by feel: a perceptual duration and a bounce from `-0
 ```java
 var lift = Transition.spring(Spring.SNAPPY, Animatable.TRANSLATE);
 
-Elements.div()
+div()
     .transition(Transition.of(CssDuration.ms(150), Easing.ease(), Animatable.OPACITY))
     .transition(lift)
-    .on(State.HOVER, s -> s.translate(Translation.y(CssLength.rem(-0.75))));
+    .on(State.HOVER, s -> s.translate(Translation.y(rem(-0.75))));
 ```
 
 | Bounce | Motion | Presets (500ms) |
@@ -815,19 +815,19 @@ var pulse =
         .at(50, s -> s.opacity(0.5))
         .end(s -> s.opacity(1));
 
-Elements.div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease()));
-Elements.div().animation(Animation.enterViewport(Keyframes.FADE_UP));
+div().animation(Animation.of(pulse, CssDuration.ms(800), Easing.ease()));
+div().animation(Animation.enterViewport(Keyframes.FADE_UP));
 ```
 
 Use `then` for consecutive steps and a single `animation` call for parallel tracks.
 
 ```java
-var lift = Keyframes.named("lift").start(s -> s.translate(Translation.y(CssLength.zero())))
-    .end(s -> s.translate(Translation.y(CssLength.rem(-1))));
+var lift = Keyframes.named("lift").start(s -> s.translate(Translation.y(zero())))
+    .end(s -> s.translate(Translation.y(rem(-1))));
 var land = lift.reversed("land");
 var jump = Animation.of(lift, CssDuration.ms(300), Easing.easeOut())
     .then(Animation.of(land, CssDuration.ms(500), Easing.easeIn()));
-Elements.button().on(State.HOVER,
+button().on(State.HOVER,
     s -> s.animation(jump, Animation.of(pulse, CssDuration.ms(800), Easing.linear())));
 ```
 
@@ -891,7 +891,7 @@ Here the old image fades over 420 ms while the browser interpolates the shared e
 Long documents, lists, and tables can let the browser skip layout and paint for content far from the viewport. Call `contentVisibilityAuto(intrinsicBlockSize)` on each block-level section:
 
 ```java
-Elements.li().contentVisibilityAuto(CssLength.rem(3)).children(title, summary);
+li().contentVisibilityAuto(rem(3)).children(title, summary);
 ```
 
 It emits `content-visibility: auto` with `contain-intrinsic-block-size: auto <length>`. Until a section first renders it reserves the estimated block size, and afterwards the browser remembers the size it last rendered at, so the scrollbar stays steady. Skipped content stays in the accessibility tree, the tab order, and find-in-page, and renders as soon as it is focused, found, or scrolled near.

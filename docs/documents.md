@@ -11,9 +11,9 @@ A `PageDocument` body is any `Content`. Place document content next to elements 
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.");
 var body =
-    Elements.main(
-        Elements.h1("Guide"),
-        Elements.p("Supported engines").child(engine.reference()),
+    main(
+        h1("Guide"),
+        p("Supported engines").child(engine.reference()),
         Card.of("Notice").body(Documents.rawHtml(trustedHtml)),
         Documents.deferred(Modal.of("Help").scopeId("help"), 10));
 ```
@@ -57,7 +57,7 @@ A `DocumentScope` returns a single `TagElement` host and follows the same naming
 
 ```java
 var install = ElementRef.page("install");
-Heading.of(2, "Install", Elements.code().text("mvn"), Elements.text(" verify"))
+Heading.of(2, "Install", code().text("mvn"), text(" verify"))
     .id(install)
     .outline(install);
 ```
@@ -82,7 +82,7 @@ var compact = TableOfContents.of("On this page")
     .initiallyCollapsed()
     .scopeStyles(s -> s
         .part(TableOfContents.DISCLOSURE, box -> box.border(Border.none()))
-        .part(TableOfContents.SUMMARY, label -> label.fontSize(CssLength.px(15)))
+        .part(TableOfContents.SUMMARY, label -> label.fontSize(px(15)))
         .part(TableOfContents.CHEVRON, icon -> icon.opacity(0.5))
         .part(TableOfContents.OPEN_CHEVRON, icon -> icon.opacity(1)));
 ```
@@ -93,7 +93,7 @@ For a sidebar, pass the configured outline to `DocLayout`. Use `LIST` for the li
 var rail = TableOfContents.of("In this guide")
     .levels(2, 3)
     .scopeStyles(s -> s
-        .part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(19)))
+        .part(TableOfContents.linkAtLevel(3), link -> link.ps(px(19)))
         .part(TableOfContents.CURRENT, link -> link.underline()));
 var layout = DocLayout.of(Section.of("install", "Install")).tableOfContents(rail);
 ```
@@ -108,7 +108,7 @@ A `Footnote` defines one note. Use `reference()` to place an inline reference. T
 
 ```java
 var engine = Footnote.of("latest Chromium and Firefox.").id("engine");
-Elements.p("Tessera targets current browsers").child(engine.reference());
+p("Tessera targets current browsers").child(engine.reference());
 Footnotes.of().title("Notes");
 ```
 
@@ -169,7 +169,7 @@ A `PageScript` represents an ES module with a stable ID. Contribute application 
 DocumentComponent widget =
     context -> {
       context.contributeScript(PageScript.of("my-widget", moduleSource));
-      return Elements.custom("my-widget");
+      return custom("my-widget");
     };
 ```
 
@@ -234,7 +234,7 @@ DocumentComponent calculator = context -> {
       await task.ready;
       task.worker.postMessage([2, 3]);
       """));
-  return Elements.main(p("Computing…"));
+  return main(p("Computing…"));
 };
 ```
 

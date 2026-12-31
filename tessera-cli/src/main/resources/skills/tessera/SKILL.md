@@ -16,6 +16,33 @@ Use the installed `tessera` command from a full JDK 25. Check `tessera --json ve
 
 These commands work offline, including in a broken checkout. For a small offline publication use `tessera guide` with a dedicated output directory.
 
+## Write short Java
+
+Copy the style of the examples. In a project with a `module-info.java`, or with `build=javac`, these imports cover a page:
+
+```java
+import module java.base;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
+
+public final class Docs implements SiteProject {
+  public SiteDefinition definition() {
+    return SiteDefinition.of(
+            SiteRoute.of("/", "Home", main(h1("Home"), a("/guide/", "Guide"))),
+            SiteRoute.of("/guide", "Guide", main(h1("Guide")).p(rem(2))))
+        .withTitleSuffix(" | Docs");
+  }
+}
+```
+
+- Import `dev.nthings.tessera.browser` for live views, and `dev.nthings.tessera.markdown` for Markdown in a Maven project. Without `module-info.java` in a Maven project, import each Tessera type by name.
+- In a class with its own `main` method write `Elements.main(...)`. Import `Attributes`, `Condition` and `Field` by full name.
+- Pass elements, components, documents and live content to any parent. No adapter is needed.
+- Handle a click with `Button.of("Save").onClick(this::save)` or `button("Save").onClick(this::save)`. The view renders after it.
+- Put the header, menu and footer of a site in `SiteDefinition.withLayout`.
+
 ## Inspect a trusted project
 
 For an editable chart, run `tessera examples create checkout` in a directory where `checkout` does not exist. Review the generated sources and journey before building with Oracle GraalVM and Binaryen. The `build=javac` project compiles with the installed libraries. Omit Maven flags, including `--reuse` and `--resolve`.

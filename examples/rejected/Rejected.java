@@ -1,13 +1,9 @@
 package example;
 
-import dev.nthings.tessera.browser.event.Events;
-import dev.nthings.tessera.components.Breadcrumbs;
-import dev.nthings.tessera.components.CodeBlock;
-import dev.nthings.tessera.components.ComponentPart;
-import dev.nthings.tessera.components.ContentTabs;
-import dev.nthings.tessera.components.SearchPalette;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.components.TableOfContents;
+import module dev.nthings.tessera.browser;
+import module dev.nthings.tessera.compiler;
+
+import static dev.nthings.tessera.core.Elements.*;
 
 class Rejected {
   // try Breadcrumbs.of(home, guide) with at least one link. See tessera api trail
@@ -17,7 +13,7 @@ class Rejected {
 
   // try LiveElement.of(input).on(Events.KEYDOWN, handler) for events other than clicks. See tessera api LiveElement
   void otherEventOnPortableElement() {
-    Elements.textarea().on(Events.KEYDOWN, event -> {});
+    textarea().on(Events.KEYDOWN, event -> {});
   }
 
   // try ContentTabs.TAB.styles(t -> t.underline()) to keep the owner. See tessera api metric

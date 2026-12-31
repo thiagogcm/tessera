@@ -1,20 +1,8 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.div;
-import static dev.nthings.tessera.core.Elements.span;
-import static dev.nthings.tessera.core.Elements.strong;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ComponentPart;
-import dev.nthings.tessera.components.ComponentStyle;
-import dev.nthings.tessera.components.ScopedComponent;
-import dev.nthings.tessera.components.Size;
-import dev.nthings.tessera.components.StyleRecipe;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.core.TagElement;
-import dev.nthings.tessera.core.ViewContext;
-import dev.nthings.tessera.css.Tokens;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
 
 public final class Metric extends ScopedComponent<Metric> {
   public static final ComponentPart<Metric> VALUE = ComponentPart.of(Metric.class, ":scope > strong");

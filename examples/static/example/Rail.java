@@ -1,15 +1,9 @@
 package example;
 
-import static dev.nthings.tessera.core.Elements.h1;
-import static dev.nthings.tessera.core.Elements.p;
+import module dev.nthings.tessera.compiler;
 
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.Section;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.css.CssLength;
-import dev.nthings.tessera.document.components.DocLayout;
-import dev.nthings.tessera.document.components.TableOfContents;
-import dev.nthings.tessera.page.PageDocument;
+import static dev.nthings.tessera.core.Elements.*;
+import static dev.nthings.tessera.css.CssLength.*;
 
 public class Rail {
   public static void main(String[] args) {
@@ -17,7 +11,7 @@ public class Rail {
         TableOfContents.of("In this guide")
             .levels(2, 3)
             .scopeStyles(s ->
-                s.part(TableOfContents.linkAtLevel(3), link -> link.ps(CssLength.px(19)))
+                s.part(TableOfContents.linkAtLevel(3), link -> link.ps(px(19)))
                     .part(TableOfContents.CURRENT, link -> link.underline()));
     var layout =
         DocLayout.of(

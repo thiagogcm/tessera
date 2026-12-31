@@ -1,14 +1,7 @@
 package example;
 
-import dev.nthings.tessera.asset.OutputMode;
-import dev.nthings.tessera.compiler.Compiler;
-import dev.nthings.tessera.components.ColorSchemeToggle;
-import dev.nthings.tessera.core.Elements;
-import dev.nthings.tessera.document.Documents;
-import dev.nthings.tessera.document.WasmActivation;
-import dev.nthings.tessera.page.PageDocument;
-import dev.nthings.tessera.webimage.GraalWebImage;
-import java.nio.file.Path;
+import module java.base;
+import module dev.nthings.tessera.compiler;
 
 public class Sizes {
   // Pass the launcher, image and view name to measure a local Web Image.

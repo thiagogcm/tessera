@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 /// ```java
 /// var theme = Theme.defaults()
 ///     .with(Tokens.ACCENT_PRIMARY,
-///         CssColor.lightDark(CssColor.oklch(50, 0.16, 150), CssColor.oklch(72, 0.16, 150)))
+///         CssColor.lightDark("#15753a", "#3fb465"))
 ///     .with(Tokens.DENSITY, CssNumber.of(0.9))
 ///     .with(Tokens.RADIUS_XL, CssLength.rem(1));
 /// ```

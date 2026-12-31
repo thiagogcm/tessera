@@ -100,6 +100,11 @@ public sealed interface CssColor extends CssValue
     return new CssColors.LightDark(light, dark);
   }
 
+  /// The pair of [hex colors][#hex(String)] `light` and `dark`, following the page's color scheme.
+  static CssColor lightDark(String light, String dark) {
+    return lightDark(hex(light), hex(dark));
+  }
+
   /// This color at `percent` of full strength over transparency, mixed in OKLCH.
   default CssColor mixTransparent(int percent) {
     return mix(Space.OKLCH, percent, transparent());

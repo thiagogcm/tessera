@@ -66,9 +66,11 @@ public enum State implements Condition {
   }
 
   private final String pseudoClasses;
+  private final String prelude;
 
   State(String pseudoClasses) {
     this.pseudoClasses = pseudoClasses;
+    this.prelude = "&" + pseudoClasses;
   }
 
   /// The pseudo-classes that match the state, such as
@@ -80,6 +82,6 @@ public enum State implements Condition {
   /// The prelude that opens the nested rule, such as
   /// `&:hover:not(:where(:disabled,[aria-disabled="true" i]))`.
   String prelude() {
-    return "&" + pseudoClasses;
+    return prelude;
   }
 }

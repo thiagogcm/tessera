@@ -308,7 +308,7 @@ div().rounded(CssLength.rem(1))
 ```
 
 `ImageLayer.of(image)` centers the image without tiling. Use `at(x, y)`, `size(width, height)`,
-`cover()`, `contain()` and `repeat(...)` to derive new layers. For the former `Background.Dot`,
+`cover()`, `contain()` and `repeat(...)` to derive new layers. For a dot,
 use `CssImage.radialGradient` with two stops and position that layer over the track color.
 `CssImage.url` takes a trusted URL. Use a root-relative path such as `/assets/tile.svg` and register
 the file as a site asset. The site compiler reports

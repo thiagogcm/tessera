@@ -128,7 +128,7 @@ Configure themes and output modes on the immutable [`Compiler`](#choose-an-outpu
 | Mode | Stylesheet | Page scripts | Publication contract |
 | --- | --- | --- | --- |
 | `OutputMode.inline()` | Embedded `<style>` | Embedded `<script type="module">` | Standalone pages only; `assets()` is always empty |
-| `OutputMode.external("/assets")` | `/assets/styles-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
+| `OutputMode.external("/assets")` | `/assets/styles/main-<hash>.css` | `/assets/scripts/<sanitized-id>-<hash>.js` | Publish every returned asset at its path |
 
 Compile a standalone page with external assets:
 
@@ -601,15 +601,15 @@ Every compiled site publishes `/_headers`, the header rules file Cloudflare Page
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
 /editor/
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; ...
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
 
 - `/*` carries the site headers. Replace the defaults with `withHeaders`, for example to add a `Content-Security-Policy` or `Permissions-Policy`, or pass an empty map to send none.
-- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching.
-- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same.
+- Files the compiler names by content hash (the stylesheet, page scripts, vendored modules, browser bundles and speculation rules) are cached for a year as `immutable`. A directory holding only such files gets one `dir/*` rule; a hashed file beside your own assets gets its own rule, so registered files keep the host's default caching. Own assets in `/assets` leave the generated `/assets/styles/*` and `/assets/scripts/*` as they are.
+- Routes with their own deployment headers, such as browser-bundle pages, get a rule at their public URL. Cloudflare Pages combines it with `/*`, and the preview server does the same. Cloudflare Pages ignores the rules after the first 100, so those of pages come before the cache rules.
 
 ### Replace the policy of browser-bundle pages
 

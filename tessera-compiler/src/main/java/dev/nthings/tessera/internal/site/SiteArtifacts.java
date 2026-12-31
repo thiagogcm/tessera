@@ -61,9 +61,11 @@ final class SiteArtifacts {
               .map(directory -> directory + "/*")
               .orElse(file));
     }
-    cached.forEach(path -> rule(sb, path, Map.of("Cache-Control", IMMUTABLE)));
+    // Cloudflare Pages drops the rules past its limit, and a page needs its policy more than a
+    // file needs its cache.
     pageHeaders.forEach((route, headers) ->
         rule(sb, Objects.requireNonNull(PageAddress.of(route).documentUri().getPath()), headers));
+    cached.forEach(path -> rule(sb, path, Map.of("Cache-Control", IMMUTABLE)));
     return sb.toString();
   }
 

@@ -2,16 +2,20 @@ package dev.nthings.tessera.site;
 
 import static dev.nthings.tessera.core.Elements.a;
 import static dev.nthings.tessera.core.Elements.main;
+import static dev.nthings.tessera.core.Elements.p;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThat;
 import static dev.nthings.tessera.support.HtmlAssertions.assertThatIllegalArgumentException;
 
 import dev.nthings.tessera.asset.Asset;
+import dev.nthings.tessera.asset.OutputMode;
 import dev.nthings.tessera.compiler.Compiler;
 import dev.nthings.tessera.core.Content;
+import dev.nthings.tessera.css.CssLength;
 import dev.nthings.tessera.page.PageDocument;
 import dev.nthings.tessera.support.Diagnostics;
 import java.net.URI;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +37,28 @@ class HostRoutesTest {
             .withDynamicRoutes("/assets/activity")
             .withRedirect("/assets/old", "/");
     var result = Compiler.forSite().compile(site);
-    assertThat(result.headersFile()).doesNotContain("/assets/*").contains("/assets/styles-");
+    assertThat(result.headersFile()).doesNotContain("/assets/*").contains("/assets/styles/*");
+  }
+
+  @Test
+  @DisplayName("the stylesheets of all routes share one cache rule beside the site's own assets")
+  void routeStylesheetsShareOneRule() {
+    var routes =
+        IntStream.range(0, 5)
+            .mapToObj(n ->
+                SiteRoute.of(
+                    "/page-" + n, "Page " + n, main(p("Text").fontSize(CssLength.px(20 + n)))))
+            .toList();
+    var result =
+        Compiler.forSite()
+            .withOutputMode(OutputMode.external("/assets", OutputMode.Stylesheets.ROUTE))
+            .compile(
+                SiteDefinition.of(routes)
+                    .withAssets(List.of(Asset.text("/assets/robots-note.txt", "Hello"))));
+
+    assertThat(result.stylesheets("/page-4")).isNotEqualTo(result.stylesheets("/page-1"));
+    assertThat(result.headersFile().lines().filter(line -> line.startsWith("/assets/styles")))
+        .containsExactly("/assets/styles/*");
   }
 
   @Test

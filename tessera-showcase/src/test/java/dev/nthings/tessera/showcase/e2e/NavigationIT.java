@@ -255,7 +255,7 @@ class NavigationIT {
     session.context().addInitScript(RECORD_REVEAL);
     var page = session.open("/");
     var held = new ArrayList<Route>();
-    page.route("**/assets/styles-*.css", held::add);
+    page.route("**/assets/styles/*.css", held::add);
 
     // Chromium loses the race between modules and stylesheet on most navigations, not on all.
     for (var name : List.of("Docs", "Forms", "Motion")) {

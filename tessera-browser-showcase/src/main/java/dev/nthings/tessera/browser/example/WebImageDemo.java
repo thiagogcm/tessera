@@ -31,6 +31,7 @@ public final class WebImageDemo {
             Map.entry("waterfall", WaterfallDemo::mount),
             Map.entry("events", EventsDemo::mount),
             Map.entry("services", ServicesDemo::mount),
+            Map.entry("controls", ControlsDemo::mount),
             Map.entry("threads", ThreadsDemo::mount),
             Map.entry("workers", WorkerDemo::mount),
             Map.entry("activity", activity::mount),

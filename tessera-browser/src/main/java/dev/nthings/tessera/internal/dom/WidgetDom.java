@@ -77,6 +77,125 @@ public final class WidgetDom {
           """)
   public static native boolean reserved(JSObject event);
 
+  /// The text a `CopyButton` copies.
+  @JS.Coerce
+  @JS(
+      args = {"button"},
+      value = "return button.dataset.tesseraCopy;")
+  public static native String copyValue(JSObject button);
+
+  /// What a `CopyButton` shows.
+  public enum CopyState {
+    IDLE,
+    BUSY,
+    COPIED,
+    FAILED
+  }
+
+  /// Shows `state` in the attributes of `button` and in the live region beside it.
+  public static void copyState(JSObject button, CopyState state) {
+    copyState(button, state.name());
+  }
+
+  @JS.Coerce
+  @JS(
+      args = {"button", "state"},
+      value =
+          """
+          const mark = (name, set) =>
+            set ? button.setAttribute(name, 'true') : button.removeAttribute(name);
+          mark('aria-busy', state === 'BUSY');
+          mark('data-copied', state === 'COPIED');
+          mark('data-copy-failed', state === 'FAILED');
+          const status = button.parentElement?.querySelector('[data-tessera-copy-status]');
+          const {copiedLabel, failedLabel} = button.dataset;
+          if (status) status.textContent = {COPIED: copiedLabel, FAILED: failedLabel}[state] ?? '';
+          """)
+  private static native void copyState(JSObject button, String state);
+
+  /// Defines the element of color scheme pickers as `tessera-color-scheme.js` does, unless the page
+  /// or an earlier root did, and restores the saved choice. `host` tells which choices there are.
+  @JS.Coerce
+  @JS(
+      args = {"host"},
+      value =
+          """
+          const KEY = 'tessera-color-scheme';
+          if (customElements.get(KEY)) return;
+          const root = document.documentElement;
+          const picker = host.querySelector('select');
+          const ORDER = picker
+            ? Array.from(picker.options, option => option.value)
+            : Object.keys(host.dataset).filter(name => name.startsWith('label'))
+                .map(name => name.slice('label'.length).toLowerCase());
+          const choice = value => ORDER.includes(value) ? value : ORDER[0];
+          const current = () => choice(root.dataset.colorScheme ?? 'system');
+          const show = scheme => {
+            if (scheme === 'system') delete root.dataset.colorScheme;
+            else root.dataset.colorScheme = scheme;
+            for (const element of document.querySelectorAll(KEY)) element.sync?.();
+          };
+          const restore = () => {
+            try {
+              show(choice(localStorage.getItem(KEY)));
+            } catch {
+              // Keep a page-local choice when storage is disabled.
+            }
+          };
+          const whole = new CSSStyleSheet();
+          whole.replaceSync(
+            ':root:active-view-transition-type(color-scheme){view-transition-name:root!important}' +
+              ':root:active-view-transition-type(color-scheme) *{view-transition-name:none!important}');
+          document.adoptedStyleSheets.push(whole);
+          const moves = matchMedia('(prefers-reduced-motion: no-preference)');
+          customElements.define(KEY, class extends HTMLElement {
+            constructor() {
+              super();
+              this.addEventListener('click', event => {
+                if (event.target.closest('button')) {
+                  this.#choose(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length]);
+                }
+              });
+              this.addEventListener('change', event => {
+                if (event.target.matches('select')) this.#choose(event.target.value);
+              });
+            }
+            #choose(next) {
+              try {
+                if (next === 'system' && ORDER[0] === 'system') localStorage.removeItem(KEY);
+                else localStorage.setItem(KEY, next);
+              } catch {
+                // Storage can be unavailable; the choice then lasts for this page only.
+              }
+              const update = () => show(next);
+              if ('animated' in this.dataset && moves.matches) {
+                document.startViewTransition({update, types: ['color-scheme']});
+              } else update();
+            }
+            connectedCallback() {
+              this.sync();
+            }
+            sync() {
+              const select = this.querySelector('select');
+              if (select) select.value = current();
+              else this.querySelector('button').ariaLabel =
+                this.getAttribute('data-label-' + current());
+            }
+          });
+          restore();
+          addEventListener('pageshow', event => { if (event.persisted) restore(); });
+          addEventListener('storage', event => {
+            if (event.key === KEY || event.key === null) restore();
+          });
+          """)
+  public static native void defineColorScheme(JSObject host);
+
+  /// Names the control of the picker `host` after the current choice.
+  @JS(
+      args = {"host"},
+      value = "host.sync();")
+  public static native void syncColorScheme(JSObject host);
+
   @JS(
       args = {"node"},
       value = "node.requestClose();")

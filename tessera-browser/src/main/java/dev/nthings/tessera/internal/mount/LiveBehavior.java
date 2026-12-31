@@ -35,12 +35,20 @@ public sealed interface LiveBehavior {
   }
 
   /// The widget that drives the element of `tag`, or `null`: the one its live adapter bound, or the
-  /// tooltip of any element configured with `TagElement.tooltip`.
+  /// one that replaces the page script of a portable component that needs no adapter.
   static @Nullable WidgetBinding widget(LinkedNode.Tag<LiveBehavior> tag) {
     var bound = bindings(tag).widget();
-    return bound == null && tag.attributes().containsKey("data-tessera-tooltip")
-        ? TooltipController::new
-        : bound;
+    if (bound != null) {
+      return bound;
+    }
+    var attributes = tag.attributes();
+    if (attributes.containsKey("data-tessera-tooltip")) {
+      return TooltipController::new;
+    }
+    if (attributes.containsKey("data-tessera-copy")) {
+      return CopyController::new;
+    }
+    return tag.tag().equals(ColorSchemeController.HOST) ? ColorSchemeController::new : null;
   }
 
   static void validate(

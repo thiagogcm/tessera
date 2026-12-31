@@ -313,14 +313,14 @@ A `Slot<T>` returns fresh portable content on each render. You can also use slot
 | `DocPager.linkContent` | Link and next flag | Destination and direction. Include the localized direction and link name in your content. |
 | `Dropdown.triggerContent`, `itemContent` | Trigger label, or item label and command flag | Popover positioning, commands, links, names and shortcut hints |
 | `Modal` and `Drawer` · `titleContent`, `closeContent` | Title or final close label | Dialog naming, dismissal and drawer docking |
-| `ColorSchemeToggle.choiceContent` | System, light or dark choice | The static page script switches choices and updates the button name |
+| `ColorSchemeToggle.choiceContent` | System, light or dark choice | Switching choices and updating the button name |
 | `SearchPalette.triggerContent`, `resultContent`, `emptyContent` | Trigger label, grouped item, or default no-match message | Shortcut and dialog wiring, result links, filtering, focus and the status region |
 
 Configure `unstyled()` before creating external triggers. A trigger captures the configuration at creation time. You can also call `Button.unstyled()` directly. The button keeps its type, accessible name, command, disabled and busy states. Supply your own busy indicator. Use `Dropdown.OPEN_PANEL` for an open menu's layout so a display rule cannot force the closed popover into view, `Dropdown.OPEN_TRIGGER` to style the trigger while its menu is open, and `Dropdown.positionArea(...)` to place the panel relative to its trigger. Use `StickyHeader.SURFACE` to customize the header surface. `Modal`, `Drawer` and `SearchPalette` stay hidden while closed even when their root sets a display.
 
 ### Offer a native color scheme picker
 
-Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` on a static page to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. Either control alone includes the restoration script. The default cycle starts at system, then offers light and dark. Choosing system in that cycle clears the saved preference. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
+Use `ColorSchemeSelect.of("Theme").labels("Auto", "Light", "Dark")` to let visitors choose directly. The native select and `ColorSchemeToggle` share one saved preference. On a static page either control alone includes the script that restores it before the first paint. The default cycle starts at system, then offers light and dark. Choosing system in that cycle clears the saved preference. Use `scopeStyles` with `ColorSchemeSelect.CONTROL` to style the select, or `animated()` to opt into the same reduced-motion-aware transition as the button.
 
 For a dark-first page with two choices, use the same order on every picker. The first choice controls cold paint and the fallback for an unavailable or unsupported saved value. An action label names the **next** choice. The select labels name the options themselves.
 

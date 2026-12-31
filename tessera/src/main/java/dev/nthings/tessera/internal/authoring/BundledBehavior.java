@@ -7,8 +7,9 @@ import org.jspecify.annotations.Nullable;
 /// definition of one: the script that implements it, the host that script upgrades and when it must
 /// run. A widget declares the behavior on its host during portable expansion, which emits that host
 /// as the custom element; the static compiler contributes the script once per page. A browser root
-/// loads no scripts, so raw portable placement keeps its readable fallback, while live widget
-/// adapters request plain hosts without a bundled behavior.
+/// loads no scripts. It runs [#TOOLTIP], [#COPY] and [#COLOR_SCHEME] itself, live widget adapters
+/// request plain hosts without a bundled behavior, and any other raw portable placement keeps its
+/// readable fallback.
 public enum BundledBehavior {
   /// Panel selection and keyboard focus for `components.ContentTabs`.
   TABS("tessera-tabs", Host.AUTONOMOUS, false),

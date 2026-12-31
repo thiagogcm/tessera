@@ -369,7 +369,7 @@ Use `controls.bind` for specialized live components. Only one callback runs. In 
 
 ## Adapt portable widgets
 
-Browser roots do not load static component ES modules. Wrap built-in portable widgets with live adapters to run their interactive behavior in Java while sharing identical markup and CSS. Elements configured with `tooltip(...)` need no adapter:
+Browser roots do not load static component ES modules. Place `CopyButton`, `ColorSchemeToggle`, `ColorSchemeSelect` and elements with `tooltip(...)` as they are: the root runs their behavior. Wrap other interactive widgets with live adapters, which share the same markup and CSS:
 
 | Adapter | Behavior and state ownership |
 | --- | --- |
@@ -391,6 +391,7 @@ var dialog =
 return LiveElement.of(Elements.div()).child(dialog.triggerButton("Discard")).child(dialog);
 ```
 
+- A color scheme picker in a root restores the saved choice when the root mounts. To restore it before the first paint, keep a picker in the static part of the page or in the [fallback](#publish-a-browser-bundle).
 - For `LiveTabs`, automatic activation applies by default; `ContentTabs.Activation.MANUAL` moves focus with arrows, Home, and End, and requests selection on Enter or Space. A bound selection must name an enabled tab (or `Optional.empty()` when none are enabled); update the binding in the same render that removes a selected tab or the candidate is rejected with `tab-selection`.
 - For bound `LiveDialog`, update bound state to `false` in `onDismiss` to accept dismissal, or leave it `true` to keep the dialog open. The adapter invalidates the root after each callback.
 

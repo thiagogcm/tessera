@@ -8,9 +8,11 @@ The public package `browser` holds handles and adapters. The runtime behind it i
 
 | Package | Owns |
 | --- | --- |
-| `internal.mount` | `MountedRoot`, the lifecycle behind `BrowserRoot`; `Lifetime`, the ownership behind `BrowserServices`; `DomReconciler`, `SiblingPlan`, `FormControl`, and `StyleSink`; and `WidgetController`, the contract of a stateful widget |
+| `internal.mount` | `MountedRoot`, the lifecycle behind `BrowserRoot`; `Lifetime`, the ownership behind `BrowserServices`; `DomReconciler`, `SiblingPlan`, `FormControl`, and `StyleSink`; `WidgetController`, the contract of a stateful widget; and the controllers of tooltips, copy buttons, and color scheme pickers, which need no adapter |
 | `internal.widget` | The controllers of `LiveDialog`, `LiveTabs`, and `LiveSearchPalette` |
 | `internal.dom` | `Dom`, `WidgetDom`, and `NativeEvent`, the only code that calls JavaScript |
+
+`LiveBehavior` picks those last controllers from the markup that a portable component declares. The controllers do what the bundled scripts do on a static page. On a page that has both, `CopyController` handles a click before the script does and marks it as handled, and `ColorSchemeController` uses the custom element that the script defined.
 
 The runtime calls no public type of `browser`. `BrowserRoot` gives `MountedRoot` a function that renders one candidate, and `LiveElement` gives the reconciler `LiveBehavior` data: listeners, control properties, a widget binding, or an effect as a `Reaction` that receives its `Lifetime`.
 

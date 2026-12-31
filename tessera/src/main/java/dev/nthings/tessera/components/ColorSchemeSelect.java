@@ -8,9 +8,9 @@ import dev.nthings.tessera.core.TagElement;
 import dev.nthings.tessera.core.ViewContext;
 import java.util.List;
 
-/// Native scheme picker for a static page. Shares the saved preference, first-paint restoration and
-/// cross-tab updates with [ColorSchemeToggle]. The browser supplies the default appearance. Use
-/// [#CONTROL] to style the select inside its own scope.
+/// Native scheme picker. Shares the saved preference, its restoration and cross-tab updates with
+/// [ColorSchemeToggle]. The browser supplies the default appearance. Use [#CONTROL] to style the
+/// select inside its own scope.
 public final class ColorSchemeSelect extends BuiltinScope<ColorSchemeSelect> {
   /// The native select.
   public static final ComponentPart<ColorSchemeSelect> CONTROL =

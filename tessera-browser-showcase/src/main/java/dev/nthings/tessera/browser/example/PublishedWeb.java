@@ -43,9 +43,16 @@ import java.util.List;
 
 /// Publishes the showcase with the public document API: the home and guide pages, plus one page per
 /// feature that mounts only that feature's views from the two Web Image entries the build produces,
-/// and the greeting, bytes and sound the services view requests. The browser suite serves exactly
+/// and the greeting, bytes, sound and image those views request. The browser suite serves exactly
 /// these files, and [#embedded(Path, boolean)], one page that needs no other file.
 public final class PublishedWeb implements SiteProject {
+  private static final String MARK =
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2" fill="#2563eb">
+        <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+      </svg>
+      """;
+
   @Override
   public SiteDefinition definition() {
     var build = Path.of("tessera-browser-showcase", "target");
@@ -133,6 +140,8 @@ public final class PublishedWeb implements SiteProject {
             application("/build/static", "Release build", BuildDemo.fallback()),
             page("/events", "Events", mount("events", demo, p("Loading."))),
             page("/services", "Services", mount("services", demo, p("Loading."))),
+            page("/controls", "Controls", mount("controls", demo, ControlsDemo.fallback())),
+            page("/controls/live", "Live controls", mount("controls", demo, p("Loading."))),
             page("/threads", "Threads", mount("threads", demo, p("Loading."))),
             SiteRoute.of("/workers", sampler(demo)),
             page(
@@ -171,6 +180,7 @@ public final class PublishedWeb implements SiteProject {
             List.of(
                 Asset.text("/greeting.txt", "hello from tessera"),
                 Asset.of("/bytes.bin", everyByte()),
+                Asset.text(ControlsDemo.MARK, MARK),
                 new Asset(OutputPath.of("/tone.wav"), "audio/wav", silence())));
   }
 

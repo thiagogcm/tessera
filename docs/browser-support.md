@@ -30,7 +30,7 @@ Static pages load JavaScript only when a page includes a component that requires
 
 A bundled script adds behavior that Chromium and Firefox do not both provide. When both ship a native equivalent, the script gives way to it. For now `ContentTabs` and tooltips need theirs, because Firefox has neither `focusgroup` nor `interestfor`.
 
-Modules are deduplicated once per page and packaged according to the page's [output mode](sites.md#choose-an-output-mode). Browser roots do not load static component modules; use [adaptive widget adapters](browser-rendering.md#adapt-portable-widgets) inside live views instead.
+Modules are deduplicated once per page and packaged according to the page's [output mode](sites.md#choose-an-output-mode). Browser roots do not load static component modules. They run copy buttons, color scheme pickers and tooltips themselves; use [live adapters](browser-rendering.md#adapt-portable-widgets) for the other widgets.
 
 | Component | Bundled ES module | Responsibility |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Modules are deduplicated once per page and packaged according to the page's [out
 | `Carousel` with external controls | `tessera-carousel.js` | Handle `--tessera-carousel-prev` and `--tessera-carousel-next` invoker commands and sync button disabled state |
 | Elements with `tooltip` | `tessera-tooltip.js` | Show the tooltip popover on hover and focus, keep it open while the pointer is over it, and hide it on Escape |
 
-The tabs, menu, search, and color scheme modules listen on their own host element, so those listeners go away with it. The search module also listens on the document for the shortcuts of its triggers, and the color scheme module on the window for a choice made in another tab. The copy module listens for clicks on the document. The tooltip module listens for Escape on the document while a tooltip is shown. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
+The tabs, menu, search, and color scheme modules listen on their own host element, so those listeners go away with it. The search module also listens on the document for the shortcuts of its triggers, and the color scheme module on the window for a choice made in another tab. The copy module listens for clicks on the document and leaves those that a browser root handled. The tooltip module listens for Escape on the document while a tooltip is shown. Native `<dialog>` behavior handles opening, focus trapping, and dismissal.
 
 ## Verification boundary
 

@@ -1,6 +1,8 @@
 const resets = new WeakMap();
 
 document.addEventListener("click", async (event) => {
+  // A browser root runs its own copy buttons.
+  if (event.defaultPrevented) return;
   const button = event.target instanceof Element
     ? event.target.closest("button[data-tessera-copy]")
     : null;

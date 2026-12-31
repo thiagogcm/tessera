@@ -19,7 +19,8 @@ import org.jspecify.annotations.Nullable;
 
 /// Button that copies a fixed text string through the browser clipboard API (which requires a
 /// secure context) and announces the result in an adjacent polite live region. In static output,
-/// the page loads `tessera-copy.js` once regardless of how many copy buttons appear.
+/// the page loads `tessera-copy.js` once regardless of how many copy buttons appear. A browser root
+/// runs the buttons it renders itself.
 public final class CopyButton extends BuiltinComponent
     implements Styled<CopyButton>, FluentBuilder<CopyButton> {
 

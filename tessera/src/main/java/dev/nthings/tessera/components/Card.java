@@ -263,8 +263,7 @@ public final class Card extends BuiltinScope<Card> {
     }
 
     // Region 3: body. The wrapper takes one grid row, and keeps an image, input or footer in the
-    // body
-    // from matching the selectors of the other regions.
+    // body from matching the selectors of the other regions.
     if (!body.isEmpty()) {
       root.child(Elements.div().flex().flexCol().gap(Tokens.SPACE_2).children(body));
     }
